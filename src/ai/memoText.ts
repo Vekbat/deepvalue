@@ -33,7 +33,13 @@ function figureKey(match: RegExpMatchArray, text: string): string {
   return sign + currency + canonical(digits!) + (suffix ?? "").toLowerCase().replace("×", "x") + (scale ? scales[scale] : "");
 }
 
-const keysOf = (text: string) => new Set([...text.matchAll(FIGURE)].filter((match) => !match[1]).map((match) => figureKey(match, text)));
+// The workspace prints losses as ($12.30), (8.0%) or $(125) million.
+// Normalize standalone accounting amounts, without treating the parenthetical
+// details in a disclosure or the bounds of a valuation range as losses.
+function keysOf(text: string): Set<string> {
+  const signed = text.trim().replace(/^([$£€¥₹₩]?)\(([$£€¥₹₩]?\d[\d,.]*(?:%|x)?)\)( (?:million|billion))?$/i, "-$1$2$3");
+  return new Set([...signed.matchAll(FIGURE)].filter((match) => !match[1]).map((match) => figureKey(match, signed)));
+}
 
 /** A year standing alone in a sentence ("in 2026", "FY2025"): words, not a figure. */
 const isYear = (digits: string, unit: boolean): boolean => !unit && /^(19|20)\d\d$/.test(digits);
@@ -85,7 +91,13 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
     at = start + written.length;
     const value = date ? "" : figureKey(match, text);
     const unit = !date && value !== canonical(digits!);
-    if (date || isYear(digits!, unit)) {
+    // The digits in names like L3Harris and in CET1 can coincide with a
+    // count in a disclosure. Keep the whole name out of the source links.
+    const inName = !unit && [request.company, "CET1"].some(name => {
+      const offset = name.indexOf(written);
+      return offset >= 0 && start >= offset && text.startsWith(name, start - offset);
+    });
+    if (date || inName || isYear(digits!, unit)) {
       words(written);
       continue;
     }

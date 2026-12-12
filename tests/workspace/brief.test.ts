@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { digestOf, evidenceKey, specialistBrief } from "@/workspace/brief";
+import { digestOf, evidenceKey, memoByline, resolveBrief, specialistBrief, type SavedBrief } from "@/workspace/brief";
 import { checkMemo, MemoRequestSchema, memoSegments, type Memo } from "@/ai/memo";
 import archive from "@/data/briefs.json";
 import analyst from "@/ai/saved/analyst.json";
@@ -14,12 +14,30 @@ const example = {
 };
 
 describe("default memo publication", () => {
-  it("distinguishes AI drafts from local interpretation", () => {
-    expect(archive.APD.model).toContain("Astra");
-    expect(archive.APD.memo).toEqual(analyst.APD.memo);
-    expect(archive.JPM.model).toBeNull();
-    expect(archive.IFF.memo.caveats.join(" ")).toContain("unavailable");
-    expect(archive.MRNA.memo.summary).not.toContain("$0.00");
+  it("verifies each published note and distinguishes specialist and operating analysis from local fallback", async () => {
+    const drafts: Record<string, SavedBrief> = analyst;
+    for (const [ticker, entry] of Object.entries(archive)) {
+      const note = await resolveBrief(ticker, entry, drafts[ticker]);
+      expect(note, ticker).toBeDefined();
+      if (note?.model) {
+        expect(note.model).toBe("GPT-6.2 Sol High");
+        expect(note.reviewedBy).toBe("GPT-6.3 Astra High");
+        expect(memoByline(note)).toContain("Reviewed by");
+        expect(note.memo.sections).toHaveLength(2);
+      } else {
+        expect(memoByline(note)).toBe("Saved model brief");
+      }
+    }
+  });
+  it("refuses to apply a review to changed text, issuer, author or evidence", async () => {
+    const draft = analyst.APD;
+    const record = {digest: draft.digest, reviewDigest: draft.reviewDigest};
+    expect(await resolveBrief("APD", record, draft)).toEqual(draft);
+    expect(await resolveBrief("LIN", record, draft)).toBeUndefined();
+    expect(await resolveBrief("APD", record, {...draft, model:"other"})).toBeUndefined();
+    expect(await resolveBrief("APD", record, {...draft, memo:{...draft.memo,summary:"Revised"}})).toBeUndefined();
+    expect(await resolveBrief("APD", {...record,digest:"stale"}, draft)).toBeUndefined();
+    expect(await resolveBrief("APD", record, undefined)).toBeUndefined();
   });
   it("invalidates a saved draft on changed issuer, figure or caveat", async () => {
     const key = (ticker: string, v: string) => digestOf(evidenceKey(ticker, [...example.facts, {label:"Note", value:v}]));

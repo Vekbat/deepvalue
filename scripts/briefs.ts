@@ -15,15 +15,17 @@ import { MemoSchema, MemoRequestSchema, type Fact, type Memo } from "../src/ai/m
 import { checkMemo } from "../src/ai/memoText";
 import { specFor } from "../src/workspace/kinds";
 import { perShare, setDisplayCurrency } from "../src/workspace/format";
-import { digestOf, evidenceKey, modelBrief, specialistBrief, type SavedBrief } from "../src/workspace/brief";
+import { digestOf, evidenceKey, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
 import analyst from "../src/ai/saved/analyst.json";
 
 async function run() {
   const source = resolveDataSources({ DATA_MODE: "demo" });
-  const archive: Record<string, SavedBrief> = {};
+  const archive: Record<string, PublishedBrief> = {};
   const drafts: Record<string, SavedBrief> = analyst;
   const file = "src/data/briefs.json";
   const errors = [];
+  const headlines = new Set<string>();
+  const summaries = new Set<string>();
   let authored = 0, operating = 0, figures = 0;
   for (const { ticker } of UNIVERSE.entries) {
     const w = await loadCompany(ticker, source);
@@ -62,18 +64,33 @@ async function run() {
     if (w.kind === "operating" && !MemoRequestSchema.safeParse(req).success) errors.push([ticker, "request invalid"]);
     if (draft && draft.digest !== digest) console.warn(ticker, "Evidence changed. Falling back to the model brief.");
     const saved = draft?.digest === digest ? draft : { digest, savedOn: asOf, model: null, memo };
-    if (saved.model) authored++;
-    if (process.argv.includes("--evidence")) console.log(JSON.stringify({ ...req, digest, facts: facts.map(({label, value}) => ({label, value})) }));
+    if (saved.model) {
+      authored++;
+      const { headline, summary, sections, caveats } = saved.memo;
+      if (headlines.has(headline) || summaries.has(summary)) errors.push([ticker, "Duplicated analysis"]);
+      headlines.add(headline);
+      summaries.add(summary);
+      if (!headline.trim() || !summary.trim() || sections.length < 2 || !caveats.length ||
+          sections.some(s => !s.heading.trim() || !s.paragraphs.length || s.paragraphs.some(p => !p.trim())) ||
+          caveats.some(c => !c.trim())) errors.push([ticker, "Incomplete memo"]);
+      if (!saved.reviewedBy || !saved.reviewDigest || saved.reviewDigest !== await digestOf(reviewKey(ticker, saved))) {
+        errors.push([ticker, "Missing review or changes since review"]);
+      }
+    }
+    if (process.argv.includes("--evidence")) console.log(JSON.stringify({ ...req, digest, kind: w.kind, close: perShare(quote.price), facts: facts.map(({label, value}) => ({label, value})) }));
     for (const candidate of new Set([memo, saved.memo])) {
       MemoSchema.parse(candidate);
       const check = checkMemo(candidate, w.kind === "operating" ? req : { ...req, facts: [...facts, { label: "Share price", value: perShare(quote.price) }] });
       if (check.unsupported.length) errors.push([ticker, check.unsupported]);
       if (candidate === saved.memo) figures += check.figures;
     }
-    archive[ticker] = saved;
+    archive[ticker] = saved.model && saved.reviewDigest ? { digest, reviewDigest: saved.reviewDigest } : saved;
   }
   const count = Object.keys(archive).length;
   console.error({ count, operating, authored, figures, failures: errors.length }, errors.slice(0,12));
+  if (process.argv.includes("--require-reviewed") && (count !== authored || authored !== Object.keys(drafts).length)) {
+    throw new Error("The reviewed draft set must exactly match the published universe");
+  }
   if (errors.length || !count) throw new Error("Invalid memo evidence");
   const output = JSON.stringify(archive, null, 2) + "\n";
   if (process.argv.includes("--write")) writeFileSync(file, output);

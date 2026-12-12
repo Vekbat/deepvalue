@@ -11,7 +11,31 @@ export interface SavedBrief {
   digest: string;
   savedOn: string;
   model: string | null;
+  reviewedBy?: string;
+  reviewDigest?: string;
   memo: Memo;
+}
+
+// Changing the copy, evidence or attribution requires a fresh review.
+export function reviewKey(ticker: string, brief: SavedBrief) {
+  return JSON.stringify([ticker, brief.digest, brief.savedOn, brief.model, brief.reviewedBy, brief.memo]);
+}
+
+// Keep the edited text in one place. Each refreshed snapshot either pins an
+// approved revision or stores a deterministic interpretation for that issuer.
+export type PublishedBrief = { digest: string; reviewDigest: string } | SavedBrief;
+
+export async function resolveBrief(ticker: string, entry?: PublishedBrief, draft?: SavedBrief): Promise<SavedBrief | undefined> {
+  if (!entry) return undefined;
+  if ("memo" in entry) return entry.model === null ? entry : undefined;
+  if (!draft?.model || !draft.reviewedBy || draft.digest !== entry.digest || draft.reviewDigest !== entry.reviewDigest) return undefined;
+  return await digestOf(reviewKey(ticker, draft)) === entry.reviewDigest ? draft : undefined;
+}
+
+export function memoByline(brief?: SavedBrief) {
+  if (!brief) return "Model brief";
+  if (!brief.model) return "Saved model brief";
+  return "Saved AI memo · " + brief.model + (brief.reviewedBy ? " · Reviewed by " + brief.reviewedBy : "");
 }
 
 // A snapshot is specific to the issuer and its evidence, including warnings,

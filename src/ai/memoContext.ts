@@ -4,14 +4,14 @@
 const metrics = [
   /wacc|weighted[- ]average cost of capital|discount rate/,
   /gross (?:profit )?margin/,
-  /ebitda margin/,
+  /ebitda margins?/,
   /(?:ebit|operating(?: income)?) margin/,
   /net (?:income |profit )?margin/,
-  /(?:sales|revenue) growth/,
+  /(?:sales|revenue) (?:growth|cagr)/,
   /terminal growth(?: rate)?|perpetuity growth(?: rate)?/,
   /terminal value/,
-  /ev\s*\/\s*ebitda/,
-  /ev\s*\/\s*(?:revenue|sales)/,
+  /ev\s*\/\s*ebitda|ebitda-based peer (?:estimate|value|valuation)/,
+  /ev\s*\/\s*(?:revenue|sales)|(?:revenue|sales)-based peer (?:estimate|value|valuation)/,
   /p\s*\/\s*e|price[- ]to[- ]earnings/,
   /enterprise value|ev/,
   /equity value|market cap(?:italization)?/,
@@ -20,7 +20,7 @@ const metrics = [
   /net income|net profit/,
   /net debt/,
   /gross debt|total debt/,
-  /free cash flow|fcf/,
+  /free cash flow|ufcf|fcf/,
   /irr|internal rate of return/,
   /moic|multiple of money/,
   /premium/,
@@ -54,7 +54,11 @@ export function claimMatches(text: string, start: number, end: number) {
   const after = text.slice(end, end + 110).split(boundary)[0]!;
   const preceding = before.match(phrases)?.at(-1);
   const following = after.match(phrases)?.[0];
-  const name = preceding ?? following;
+  // "The $A P/E estimate exceeds the $B EV/EBITDA estimate" gives each
+  // figure its own adjacent metric. Do not inherit P/E from the other price.
+  const postModifier = /^\s*(?:(?:base|upside|downside|median|peer|forecast|projected|annual|price-implied|implied|case|(?:first|opening|final)[ -]year)\s+)*/i.exec(after)![0];
+  const adjacent = following && after.slice(postModifier.length).toLowerCase().startsWith(following.toLowerCase());
+  const name = adjacent && !/\b(?:is|was|at|of|gives|yields)\s*$/i.test(before) ? following : preceding ?? following;
   const metric = name && metrics.find((p) => p.test(name));
   const local = before + " " + after;
   // In "In FY2024, WACC was ..." the leading period is set off by a
@@ -63,16 +67,28 @@ export function claimMatches(text: string, start: number, end: number) {
   const qualifier = /\b(?:fy\s*|fiscal (?:year )?|q[1-4]\s*)(?:19|20)\d\d,\s*$/i.exec(prefix)?.[0] ?? "";
   // In "from X in the opening year to Y in the final year" the qualifier
   // after each amount belongs to that amount, even across a range.
-  const forecastYear = /^\s*(?:million |billion )?(?:in|for) the (first|opening|final) year\b/i.exec(after)?.[1] ??
+  const forecastYear = /^\s*(?:million |billion )?(?:(?:in|for) the )?(first|opening|final)[ -]year\b/i.exec(after)?.[1] ??
     /\b(first|opening|final)[ -]year\b(?!\s+to\s*$)/i.exec(before)?.[1];
+  const growth = name && /(?:sales|revenue) (?:growth|cagr)/i.test(name);
+  const growthPhrase = adjacent && name === following ? after : before;
+  const implied = growth && /reverse dcf|implied|(?:price|quote) (?:requires|implies)/i.test(growthPhrase);
+  const forecast = growth && !implied && /\bforecast\b/i.test(growthPhrase);
+  // In “the $A peer estimate exceeds the $B close” the adjacent noun
+  // identifies the quote independently of the metric describing $A.
+  const close = /^\s+(?:closing price|share price|quote|close|market price)\b/i.test(after);
+  const specialistValue = /^\s+model value\b/i.test(after);
   const namedPeriods = periods(qualifier + " " + local);
   const namedCase = scenario.exec(local)?.[0]?.toLowerCase();
 
   return (label: string) => {
+    if (namedPeriods.length && !namedPeriods.every((p) => periods(label).includes(p))) return false;
+    if (close) return /^share price\b/i.test(label);
+    if (specialistValue && /^value per share$/i.test(label) && !namedCase && !forecastYear) return true;
+    if (implied && !/impli(?:ed|es)|reverse dcf/i.test(label)) return false;
+    if (forecast && !/projected|forecast/i.test(label)) return false;
     if (forecastYear && !label.toLowerCase().includes(forecastYear.toLowerCase() === "final" ? "final year" : "first year")) return false;
     if (metric && !label.match(phrases)?.some((phrase) => metrics.find((p) => p.test(phrase)) === metric)) return false;
     if (namedCase && !label.toLowerCase().includes(namedCase)) return false;
-    if (namedPeriods.length && !namedPeriods.every((p) => periods(label).includes(p))) return false;
     return true;
   };
 }

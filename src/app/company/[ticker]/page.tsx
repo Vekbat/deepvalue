@@ -1,5 +1,6 @@
 import archive from "@/data/briefs.json";
-import type { SavedBrief } from "@/workspace/brief";
+import analyst from "@/ai/saved/analyst.json";
+import { resolveBrief, type PublishedBrief, type SavedBrief } from "@/workspace/brief";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CoverageProvider, type CompanyCoverage } from "@/components/shell/Coverage";
@@ -134,7 +135,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps) {
   }
   // Send only this issuer's public snapshot. The memo tab checks its evidence before use.
   const symbol = result.data.company.identity.ticker;
-  if (Object.hasOwn(archive, symbol)) result.data.brief = (archive as Record<string, SavedBrief>)[symbol];
+  if (Object.hasOwn(archive, symbol)) {
+    result.data.brief = await resolveBrief(symbol, (archive as Record<string, PublishedBrief>)[symbol], (analyst as Record<string, SavedBrief>)[symbol]);
+  }
   // A saved company valued on a different lens says so in the company bar, with why.
   const entry = universeEntry(decodeTicker(ticker));
   const note = entry ? lensNote(entry) : null;

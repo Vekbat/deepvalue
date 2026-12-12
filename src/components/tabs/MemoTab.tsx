@@ -3,8 +3,8 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import type { Memo } from "@/ai/memo";
 import { memoSegments, memoText, type MemoCheck } from "@/ai/memoText";
-import { modelBrief } from "@/workspace/brief";
-import { useSavedBrief } from "./SavedBrief";
+import { memoByline, modelBrief } from "@/workspace/brief";
+import { renderMemoProse, useSavedBrief } from "./SavedBrief";
 import { modelName } from "@/ai/modelName";
 import { longDate } from "@/workspace/format";
 import { useAiStatus } from "@/components/ai/useAiStatus";
@@ -118,39 +118,17 @@ function MemoFigure({ id, text, fact, wasUnsupported, now }: { id: string; text:
   );
 }
 
-/** Punctuation that must stay on the line of the figure before it. */
-const TRAILING = /^[.,;:)\]%]+/;
-
 /** Prose with every figure in it traced to the fact it came from. */
 function Prose({ id, text, reading }: { id: string; text: string; reading: Reading }): ReactNode {
-  const segments = memoSegments(text, reading);
-  const out: ReactNode[] = [];
-  let carried = 0;
-  segments.forEach((segment, i) => {
-    if (segment.kind === "text") {
-      // A spaced ratio name ("P / E", "EV / EBITDA") is one term and never breaks across lines.
-      out.push(segment.text.slice(carried).replace(/\b([A-Z]{1,3}) \/ ([A-Z]{1,6})\b/g, "$1\u00a0/\u00a0$2"));
-      carried = 0;
-      return;
-    }
-    // A figure is a control, and a line may break after one; the full stop or comma after it is kept with it.
-    const next = segments[i + 1];
-    const tail = next?.kind === "text" ? (next.text.match(TRAILING)?.[0] ?? "") : "";
-    carried = tail.length;
-    out.push(
-      <span key={i} className="whitespace-nowrap">
-        <MemoFigure
-          id={`memo/${id}/${i}`}
-          text={segment.text}
-          fact={segment.fact === null ? null : reading.facts[segment.fact]!}
-          wasUnsupported={reading.unsupportedAtWriting.includes(segment.text)}
-          now={segment.fact === null && !reading.unsupportedAtWriting.includes(segment.text) ? nowValue(segment.text, reading) : null}
-        />
-        {tail}
-      </span>,
-    );
-  });
-  return out;
+  return renderMemoProse(memoSegments(text, reading), (segment, i) => (
+    <MemoFigure
+      id={`memo/${id}/${i}`}
+      text={segment.text}
+      fact={segment.fact === null ? null : reading.facts[segment.fact]!}
+      wasUnsupported={reading.unsupportedAtWriting.includes(segment.text)}
+      now={segment.fact === null && !reading.unsupportedAtWriting.includes(segment.text) ? nowValue(segment.text, reading) : null}
+    />
+  ));
 }
 
 /** The memo as a page of prose: a summary, sections, then what to know before relying on it. The headline is the exhibit's title. */
@@ -305,7 +283,7 @@ export function MemoTab() {
     );
   };
 
-  const byline = custom ? "Custom memo · " + modelName(custom.model) : snapshot?.model ? "Saved AI memo · " + snapshot.model : snapshot ? "Saved model brief" : "Model brief";
+  const byline = custom ? "Custom memo · " + modelName(custom.model) : memoByline(snapshot);
   const sourceLine = edited
     ? "The model brief follows your edits. A custom memo sends the evidence below to Claude only when requested."
     : "Saved assumptions and filings. Edit the model to test a different case.";
