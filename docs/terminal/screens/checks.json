@@ -1,0 +1,341 @@
+{
+  "checks": [
+    {
+      "name": "Monitor",
+      "width": 1440,
+      "content": 1440,
+      "overflow": []
+    },
+    {
+      "name": "Peers",
+      "width": 1440,
+      "content": 1440,
+      "overflow": []
+    },
+    {
+      "name": "Valuation attribution",
+      "width": 1440,
+      "content": 1440,
+      "overflow": []
+    },
+    {
+      "name": "Charts",
+      "width": 1440,
+      "content": 1440,
+      "overflow": []
+    },
+    {
+      "name": "Rolling multiples",
+      "width": 1440,
+      "content": 1440,
+      "overflow": []
+    },
+    {
+      "name": "Deals",
+      "width": 1440,
+      "content": 1440,
+      "overflow": []
+    },
+    {
+      "name": "Research",
+      "width": 1440,
+      "content": 1440,
+      "overflow": []
+    },
+    {
+      "name": "Returns",
+      "width": 1440,
+      "content": 1440,
+      "overflow": []
+    },
+    {
+      "name": "Portfolio",
+      "width": 1440,
+      "content": 1440,
+      "overflow": []
+    },
+    {
+      "name": "Inbox",
+      "width": 1440,
+      "content": 1440,
+      "overflow": []
+    },
+    {
+      "name": "Monitor",
+      "width": 1280,
+      "content": 1280,
+      "overflow": []
+    },
+    {
+      "name": "Peers",
+      "width": 1280,
+      "content": 1280,
+      "overflow": []
+    },
+    {
+      "name": "Charts",
+      "width": 1280,
+      "content": 1280,
+      "overflow": []
+    },
+    {
+      "name": "Deals",
+      "width": 1280,
+      "content": 1280,
+      "overflow": []
+    },
+    {
+      "name": "Research",
+      "width": 1280,
+      "content": 1280,
+      "overflow": []
+    },
+    {
+      "name": "Portfolio",
+      "width": 1280,
+      "content": 1280,
+      "overflow": []
+    },
+    {
+      "name": "Inbox",
+      "width": 1280,
+      "content": 1280,
+      "overflow": []
+    },
+    {
+      "name": "Monitor",
+      "width": 1920,
+      "content": 1920,
+      "overflow": []
+    },
+    {
+      "name": "Peers",
+      "width": 1920,
+      "content": 1920,
+      "overflow": []
+    },
+    {
+      "name": "Charts",
+      "width": 1920,
+      "content": 1920,
+      "overflow": []
+    },
+    {
+      "name": "Deals",
+      "width": 1920,
+      "content": 1920,
+      "overflow": []
+    },
+    {
+      "name": "Research",
+      "width": 1920,
+      "content": 1920,
+      "overflow": []
+    },
+    {
+      "name": "Portfolio",
+      "width": 1920,
+      "content": 1920,
+      "overflow": []
+    },
+    {
+      "name": "Inbox",
+      "width": 1920,
+      "content": 1920,
+      "overflow": []
+    },
+    {
+      "name": "Monitor",
+      "width": 768,
+      "content": 768,
+      "overflow": []
+    },
+    {
+      "name": "Peers",
+      "width": 768,
+      "content": 768,
+      "overflow": []
+    },
+    {
+      "name": "Charts",
+      "width": 768,
+      "content": 768,
+      "overflow": []
+    },
+    {
+      "name": "Deals",
+      "width": 768,
+      "content": 768,
+      "overflow": []
+    },
+    {
+      "name": "Research",
+      "width": 768,
+      "content": 768,
+      "overflow": []
+    },
+    {
+      "name": "Portfolio",
+      "width": 768,
+      "content": 768,
+      "overflow": []
+    },
+    {
+      "name": "Inbox",
+      "width": 768,
+      "content": 768,
+      "overflow": []
+    },
+    {
+      "name": "Monitor",
+      "width": 430,
+      "content": 430,
+      "overflow": []
+    },
+    {
+      "name": "Peers",
+      "width": 430,
+      "content": 430,
+      "overflow": []
+    },
+    {
+      "name": "Charts",
+      "width": 430,
+      "content": 430,
+      "overflow": []
+    },
+    {
+      "name": "Deals",
+      "width": 430,
+      "content": 430,
+      "overflow": []
+    },
+    {
+      "name": "Research",
+      "width": 430,
+      "content": 430,
+      "overflow": []
+    },
+    {
+      "name": "Portfolio",
+      "width": 430,
+      "content": 430,
+      "overflow": []
+    },
+    {
+      "name": "Inbox",
+      "width": 430,
+      "content": 430,
+      "overflow": []
+    },
+    {
+      "name": "Monitor",
+      "width": 390,
+      "content": 390,
+      "overflow": []
+    },
+    {
+      "name": "Peers",
+      "width": 390,
+      "content": 390,
+      "overflow": []
+    },
+    {
+      "name": "Valuation attribution",
+      "width": 390,
+      "content": 390,
+      "overflow": []
+    },
+    {
+      "name": "Charts",
+      "width": 390,
+      "content": 390,
+      "overflow": []
+    },
+    {
+      "name": "Deals",
+      "width": 390,
+      "content": 390,
+      "overflow": []
+    },
+    {
+      "name": "Research",
+      "width": 390,
+      "content": 390,
+      "overflow": []
+    },
+    {
+      "name": "Returns",
+      "width": 390,
+      "content": 390,
+      "overflow": []
+    },
+    {
+      "name": "Portfolio",
+      "width": 390,
+      "content": 390,
+      "overflow": []
+    },
+    {
+      "name": "Inbox",
+      "width": 390,
+      "content": 390,
+      "overflow": []
+    },
+    {
+      "name": "Monitor",
+      "width": 360,
+      "content": 360,
+      "overflow": []
+    },
+    {
+      "name": "Peers",
+      "width": 360,
+      "content": 360,
+      "overflow": []
+    },
+    {
+      "name": "Charts",
+      "width": 360,
+      "content": 360,
+      "overflow": []
+    },
+    {
+      "name": "Rolling multiples",
+      "width": 360,
+      "content": 360,
+      "overflow": []
+    },
+    {
+      "name": "Deals",
+      "width": 360,
+      "content": 360,
+      "overflow": []
+    },
+    {
+      "name": "Research",
+      "width": 360,
+      "content": 360,
+      "overflow": []
+    },
+    {
+      "name": "Portfolio",
+      "width": 360,
+      "content": 360,
+      "overflow": []
+    },
+    {
+      "name": "Inbox",
+      "width": 360,
+      "content": 360,
+      "overflow": []
+    },
+    {
+      "name": "Financials",
+      "width": 360,
+      "content": 360,
+      "overflow": []
+    }
+  ],
+  "errors": []
+}

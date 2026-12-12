@@ -1,0 +1,16 @@
+Ticker,Annual end,Balance residual USD m,Cash before reconciliation USD m,FX then discontinued CFO CFI CFF USD m,Residual USD m,10-K
+AAPL,2026-09-26,0,0,No residual,0.000000,
+MSFT,2026-06-30,0,-196,-196,0.000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm
+AMZN,2025-12-31,0,1164,1164,0.000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm
+NVDA,2026-01-25,0,0,No residual,0.000000,
+GOOGL,2025-12-31,0,208,208,0.000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm
+APD,2026-09-30,0,7.2,7.2,0.000000,https://www.sec.gov/Archives/edgar/data/2969/000000296926000050/apd-20260930.htm
+LIN,2025-12-31,0,131,131,0.000000,https://www.sec.gov/Archives/edgar/data/1707925/000162828026011430/lin-20251231.htm
+PPG,2025-12-31,0,202,197 + 5 + 0 + 0,0.000000,https://www.sec.gov/Archives/edgar/data/79879/000007987926000046/ppg-20251231.htm
+Q,2025-12-31,0,9,9,0.000000,https://www.sec.gov/Archives/edgar/data/2058873/000205887326000010/q-20251231.htm
+DD,2025-12-31,0,432,11 + 852 + -313 + -118,0.000000,https://www.sec.gov/Archives/edgar/data/1666700/000166670026000013/dd-20251231.htm
+IFF,2025-12-31,0,91,91,0.000000,https://www.sec.gov/Archives/edgar/data/51253/000005125326000006/iff-20251231.htm
+JPM,2025-12-31,0,17835,17835,0.000000,https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/jpm-20251231.htm
+MRNA,2025-12-31,0,2,2,0.000000,https://www.sec.gov/Archives/edgar/data/1682852/000168285226000033/mrna-20251231.htm
+PLD,2025-12-31,0,12.688,12.688,0.000000,https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm
+MET,2025-12-31,0,316,316,0.000000,https://www.sec.gov/Archives/edgar/data/1099219/000109921926000013/met-20251231.htm
