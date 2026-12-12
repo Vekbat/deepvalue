@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { Exhibit } from "@/components/ui/Exhibit";
-import { Notice } from "@/components/ui/Notice";
+import { SpecialistBrief } from "../SavedBrief";
 import { Sheet } from "@/components/ui/Sheet";
 import type { BankResults } from "@/workspace/kinds/bank";
 import type { KindSpec } from "@/workspace/kinds/types";
@@ -44,7 +44,7 @@ export function BankMemo() {
   const title =
     h.perShare !== null
       ? `${name}: ${perShare(h.perShare)} a share on ${h.method}${f && f.rotce.returnOnBook !== null ? `, on ${withArticle(percent(f.rotce.returnOnBook))} return on tangible common equity` : ""}${f && f.cet1Ratio !== null ? ` and ${withArticle(percent(f.cet1Ratio))} common equity tier 1 (CET1) ratio` : ""}`
-      : `${name} cannot be valued on ${h.method}: the facts a memo would rest on are below`;
+      : `${name} cannot be valued on ${h.method}: the facts a memo rests on are below`;
   const groups = [...new Set(facts.map((fact) => fact.group))];
 
   return (
@@ -55,7 +55,7 @@ export function BankMemo() {
       source="Source: computed by this app from the bank's filings and the settings in each tab."
     >
       <div className="mb-4 max-w-[68ch]">
-        <Notice>Claude does not write a memo for a bank in this version of the app, so nothing here is sent to it. These are the facts a memo would be written from.</Notice>
+        <SpecialistBrief facts={facts} head={h} />
       </div>
       {rows.length > 0 && (
         <div className="max-w-[60rem]">

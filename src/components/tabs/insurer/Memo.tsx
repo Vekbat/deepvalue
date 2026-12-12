@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { Exhibit } from "@/components/ui/Exhibit";
-import { Notice } from "@/components/ui/Notice";
+import { SpecialistBrief } from "../SavedBrief";
 import { Sheet } from "@/components/ui/Sheet";
 import type { InsurerResults } from "@/workspace/kinds/insurer";
 import type { KindSpec } from "@/workspace/kinds/types";
@@ -50,7 +50,7 @@ export function InsurerMemo() {
   const title =
     h.perShare !== null
       ? `${name}: ${perShare(h.perShare)} a share on ${h.method}${ret !== null ? `, on ${withArticle(percent(ret))} ${roe}` : ""}${results.underwriting.combinedRatioApplies && year?.combinedRatio != null ? ` and ${withArticle(percent(year.combinedRatio))} whole-company combined ratio (derived)` : ""}`
-      : `${name} cannot be valued on ${h.method}: the facts a memo would rest on are below`;
+      : `${name} cannot be valued on ${h.method}: the facts a memo rests on are below`;
   const groups = [...new Set(facts.map((fact) => fact.group))];
   const failed = checks.filter((check) => !check.ok).length;
 
@@ -63,7 +63,7 @@ export function InsurerMemo() {
         source="Source: computed by this app from the insurer's filings and the settings in each tab."
       >
         <div className="mb-4 max-w-[68ch]">
-          <Notice>Claude does not write a memo for an insurer in this version of the app, so nothing here is sent to it. These are the facts a memo would be written from.</Notice>
+          <SpecialistBrief facts={facts} head={h} />
         </div>
         {rows.length > 0 && (
           <div className="max-w-[60rem]">

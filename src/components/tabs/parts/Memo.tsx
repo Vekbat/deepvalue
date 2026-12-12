@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { Exhibit } from "@/components/ui/Exhibit";
-import { Notice } from "@/components/ui/Notice";
+import { SpecialistBrief } from "../SavedBrief";
 import { Sheet } from "@/components/ui/Sheet";
 import type { PartsResults } from "@/workspace/kinds/parts";
 import type { KindSpec } from "@/workspace/kinds/types";
@@ -49,7 +49,7 @@ export function PartsMemo() {
   const title =
     h.perShare !== null
       ? `${name}: ${perShare(h.perShare)} a share as the sum of ${valued} parts${unvalued.length ? `, before ${listed(unvalued.map((p) => p.label))}, which ${unvalued.length === 1 ? "is" : "are"} not valued` : ""}`
-      : `${name} cannot be valued as the sum of its parts: the facts a memo would rest on are below`;
+      : `${name} cannot be valued as the sum of its parts: the facts a memo rests on are below`;
   const groups = [...new Set(facts.map((fact) => fact.group))];
   const failed = checks.filter((check) => !check.ok).length;
 
@@ -62,7 +62,7 @@ export function PartsMemo() {
         source="Source: computed by this app from the company's filings, the peers' saved figures and the settings in each tab."
       >
         <div className="mb-4 max-w-[68ch]">
-          <Notice>Claude does not write a memo for a sum of the parts in this version of the app, so nothing here is sent to it. These are the facts a memo would be written from.</Notice>
+          <SpecialistBrief facts={facts} head={h} />
         </div>
         {rows.length > 0 && (
           <div className="max-w-[60rem]">

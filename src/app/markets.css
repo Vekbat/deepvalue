@@ -338,3 +338,15 @@
   .market-detail .price-pair { flex-wrap: nowrap; }
   .market-detail .market-mobile-method { display: none; }
 }
+
+/* Keep traced figures clear of the source drawer when a phone turns sideways. */
+@media (width <= 73.75rem) {
+  .valuation-shell .cell-inline { scroll-margin-block: 3rem max(3.5rem, var(--sheet-h, 0px)); }
+}
+@media (width <= 73.75rem) and (height <= 32rem) {
+  .valuation-head { position: static; }
+  .valuation-head > header { padding-block: .55rem .25rem; }
+  .valuation-head h1 { font-size: 1.35rem; }
+  .valuation-head h1 .logo { width: 1.8rem; height: 1.8rem; }
+  .market-tabs li button { height: 2.8rem; }
+}

@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { digestOf, evidenceKey, specialistBrief } from "@/workspace/brief";
+import { checkMemo, MemoRequestSchema, memoSegments, type Memo } from "@/ai/memo";
+import archive from "@/data/briefs.json";
+import analyst from "@/ai/saved/analyst.json";
+
+const example = {
+  company: "Example", ticker: "EX", asOf: "2026-12-08",
+  facts: [
+    { label: "EBITDA margin, LTM", value: "20.0%" },
+    { label: "Projected EBITDA margin, first year, base case", value: "20.0%" },
+    { label: "Projected EBITDA margin, final year, base case", value: "24.0%" },
+  ],
+};
+
+describe("default memo publication", () => {
+  it("distinguishes AI drafts from local interpretation", () => {
+    expect(archive.APD.model).toContain("Astra");
+    expect(archive.APD.memo).toEqual(analyst.APD.memo);
+    expect(archive.JPM.model).toBeNull();
+    expect(archive.IFF.memo.caveats.join(" ")).toContain("unavailable");
+    expect(archive.MRNA.memo.summary).not.toContain("$0.00");
+  });
+  it("invalidates a saved draft on changed issuer, figure or caveat", async () => {
+    const key = (ticker: string, v: string) => digestOf(evidenceKey(ticker, [...example.facts, {label:"Note", value:v}]));
+    expect(await key("EX","a")).not.toBe(await key("EX","b"));
+    expect(await key("EX","a")).not.toBe(await key("Y","a"));
+    expect(evidenceKey("EX", example.facts)).not.toBe(evidenceKey("EX",example.facts.slice(1)));
+  });
+  it("links a forecast to its own year even if the historical margin is identical", () => {
+    const prose = "The first-year EBITDA margin is 20.0%. The final-year EBITDA margin is 24.0%.";
+    expect(memoSegments(prose,example).filter(s => s.kind === "figure").map(s => s.fact)).toEqual([1,2]);
+    const range = "EBITDA margin rises from 20.0% in the opening year to 24.0% in the final year.";
+    expect(memoSegments(range,example).filter(s => s.kind === "figure").map(s => s.fact)).toEqual([1,2]);
+    const memo: Memo = {headline:"", summary:"The final-year EBITDA margin is 20.0%.", sections:[],caveats:[]};
+    expect(checkMemo(memo,example).unsupported).toEqual(["20.0%"]);
+  });
+  it("accepts a long disclosure while retaining a hard aggregate cap", () => {
+    const note = {label:"Data note",value:"a".repeat(1125)};
+    expect(MemoRequestSchema.safeParse({...example,facts:[...example.facts,note]}).success).toBe(true);
+    expect(MemoRequestSchema.safeParse({...example,facts:Array(80).fill(note)}).success).toBe(false);
+  });
+  it("distinguishes price inside the range from missing quotes", () => {
+    const value = { method: "NAV", perShare: 10, low: 8, high: 12 };
+    expect(specialistBrief("reit",value,11,[]).summary).toContain("inside");
+    expect(specialistBrief("reit",value,null,[]).summary).toContain("unavailable");
+  });
+});

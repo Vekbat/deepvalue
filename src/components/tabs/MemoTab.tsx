@@ -3,7 +3,8 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import type { Memo } from "@/ai/memo";
 import { memoSegments, memoText, type MemoCheck } from "@/ai/memoText";
-import { savedMemo } from "@/ai/saved";
+import { modelBrief } from "@/workspace/brief";
+import { useSavedBrief } from "./SavedBrief";
 import { modelName } from "@/ai/modelName";
 import { longDate } from "@/workspace/format";
 import { useAiStatus } from "@/components/ai/useAiStatus";
@@ -50,7 +51,7 @@ function nowValue(text: string, reading: Reading): string | null {
   return then ? (reading.facts.find((fact) => fact.label === then.label)?.value ?? null) : null;
 }
 
-const FIGURES_COLUMN: SheetColumn[] = [{ key: "value", label: "As given to Claude" }];
+const FIGURES_COLUMN: SheetColumn[] = [{ key: "value", label: "Current model" }];
 /** Once the model has changed, what Claude was given and what the model says now stand side by side. */
 const STALE_COLUMNS: SheetColumn[] = [
   { key: "given", label: "As given to Claude" },
@@ -81,7 +82,7 @@ function factRows(facts: ModelFact[], given: ModelFact[] | null = null): SheetRo
 
 /** Where a figure in the memo comes from: the source of the fact it was found in. */
 function sourceOf(fact: ModelFact): FigureSource {
-  return fact.source ?? { kind: "model", formula: `Given to Claude in words: "${fact.label}: ${fact.value}"` };
+  return fact.source ?? { kind: "model", formula: `Evidence "${fact.label}: ${fact.value}"` };
 }
 
 /** One figure in the memo's prose: selectable when it was found among the model's results, struck out when not. */
@@ -186,7 +187,7 @@ function MemoPage({ written, reading, company }: { written: Written; reading: Re
         </section>
       )}
       <p className="mt-5 text-note text-ink-3">
-        Written by {modelName(written.model)}{written.savedOn ? `, saved ${longDate(written.savedOn)}` : ""} from {company}&apos;s results in this app. An
+        {written.model ? modelName(written.model) : "DeepValue · rules-based model brief"}{written.savedOn && written.model ? `, saved ${longDate(written.savedOn)}` : ""} from {company}&apos;s results in this app. An
         educational tool, not investment advice.
       </p>
     </article>
@@ -195,20 +196,18 @@ function MemoPage({ written, reading, company }: { written: Written; reading: Re
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
-/**
- * A short valuation note written by Claude from the model's own results. Claude
- * is given the figures the app computed and nothing else; afterwards the app
- * finds every figure in the note among them. Each figure can be selected to see
- * where it comes from; one the app cannot find is struck out.
- */
+/** A saved analysis on matching evidence, local interpretation after edits and optional custom Claude prose. */
 export function MemoTab() {
-  const { company, subject, quote, results, comps, precedents, notes, store } = useWorkspace();
+  const { company, subject, quote, results, comps, precedents, notes, store, lens, edited, brief } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const status = useAiStatus();
   const name = company.identity.name;
   const ticker = company.identity.ticker;
 
-  const facts = useMemo(() => memoFacts({ company, subject, quote, inputs, results, comps, precedents, notes }), [company, subject, quote, inputs, results, comps, precedents, notes]);
+  const evidence = useMemo(() => ({ company, subject, quote, inputs, results, comps, precedents, notes, lens }), [company, subject, quote, inputs, results, comps, precedents, notes, lens]);
+  const facts = useMemo(() => memoFacts(evidence), [evidence]);
+  const snapshot = useSavedBrief(edited ? undefined : brief, ticker, facts);
+  const local = useMemo(() => modelBrief(evidence), [evidence]);
   const sentKey = useMemo(() => JSON.stringify(asSent(facts)), [facts]);
 
   // Kept by the workspace, not by this view: the memo has to be here still after a visit to another tab,
@@ -218,7 +217,7 @@ export function MemoTab() {
   const [problem, setProblem] = useKept<string | null>("memo/problem", null);
 
   const write = async (): Promise<void> => {
-    if (working) return;
+    if (working || !edited || !status.configured) return;
     setWorking(true);
     setProblem(null);
     const asOf = new Date().toISOString().slice(0, 10);
@@ -238,42 +237,42 @@ export function MemoTab() {
     }
   };
 
-  const example = savedMemo(ticker);
-  const noKey = status.configured === false;
-  const shown: Written | null = written ?? (noKey && example ? { ...example, asOf: example.savedOn, facts: null } : null);
-  const stale = written?.facts ? JSON.stringify(asSent(written.facts)) !== sentKey : false;
+  const custom = edited ? written : null;
+  const shown: Written = custom ?? {
+    memo: snapshot?.memo ?? local,
+    asOf: snapshot?.savedOn ?? quote?.asOf ?? "",
+    model: snapshot?.model ?? "",
+    savedOn: snapshot?.savedOn,
+    facts: null,
+    check: { figures: 0, unsupported: [] },
+  };
+  const stale = custom?.facts ? JSON.stringify(asSent(custom.facts)) !== sentKey : false;
 
   // Every figure is read against the model as it stands, so a figure the model has moved away from is struck out.
-  const reading: Reading | null = shown ? { facts, company: name, asOf: shown.asOf, unsupportedAtWriting: shown.check.unsupported, given: shown.facts } : null;
-  const figures = shown && reading ? memoSegments(memoText(shown.memo), reading).filter((segment) => segment.kind === "figure") : [];
+  const reading: Reading = { facts, company: name, asOf: shown.asOf, unsupportedAtWriting: shown.check.unsupported, given: shown.facts };
+  const figures = memoSegments(memoText(shown.memo), reading).filter((segment) => segment.kind === "figure");
   const struck = figures.filter((segment) => segment.fact === null).map((segment) => segment.text);
-  const unsupported = [...new Set(struck.filter((text) => reading?.unsupportedAtWriting.includes(text)))];
-  const changed = [...new Set(struck.filter((text) => !reading?.unsupportedAtWriting.includes(text)))];
+  const unsupported = [...new Set(struck.filter((text) => reading.unsupportedAtWriting.includes(text)))];
+  const changed = [...new Set(struck.filter((text) => !reading.unsupportedAtWriting.includes(text)))];
 
-  // A memo can arrive after the view opened (the saved one waits on the key check, a written one on Claude).
-  // Where there is room for the sources panel, its first headline figure is then selected, as each view's headline is.
+  // A memo can arrive after the view opens.
+  // Where there is room for the sources panel, its first figure is then selected, as each view's headline is.
   const shownHeadline = shown?.memo.headline ?? null;
   useEffect(() => {
     if (!shownHeadline || !window.matchMedia("(min-width: 73.8125rem)").matches) return;
     const frame = requestAnimationFrame(() => {
-      if (store.getState().selected) return;
-      document.querySelector<HTMLButtonElement>('[data-cell-id^="memo/title/"]')?.click();
+      const current = store.getState().selected;
+      if (current && !current.id.startsWith("memo/")) return;
+      document.querySelector<HTMLButtonElement>('[data-cell-id^="memo/"]')?.click();
     });
     return () => cancelAnimationFrame(frame);
   }, [shownHeadline, store]);
 
-  const title: ReactNode =
-    shown && reading ? (
-      <Prose id="title" text={shown.memo.headline} reading={reading} />
-    ) : noKey ? (
-      `No memo can be written for ${name} in this copy of the app`
-    ) : (
-      `A valuation memo for ${name}, written from the ${facts.length} figures and notes in this model`
-    );
+  const title = <Prose id="title" text={shown.memo.headline} reading={reading} />;
 
   // One statement of how the memo stands against the model: either all of it checks, or one notice says what does not.
   const checkLine = (): ReactNode => {
-    if (!shown) return null;
+    if (!custom && !struck.length) return null;
     if (!stale && struck.length === 0) {
       return (
         <p className="mb-4 text-ink-2">
@@ -285,18 +284,6 @@ export function MemoTab() {
       );
     }
     const parts: string[] = [];
-    // A saved memo is read against the model as it stands, like a written one; with no key it cannot be written again.
-    if (!written && changed.length > 0) {
-      parts.push(
-        `The model has changed since this memo was saved: ${changed.length} of its ${figures.length} figures no longer match the tabs and are struck out where they appear; do not rely on them.`,
-        "Writing a new memo needs an Anthropic API key. Reset the assumptions to see the memo as it was saved.",
-      );
-      return (
-        <div className="mb-4">
-          <Notice tone="warning">{parts.join(" ")}</Notice>
-        </div>
-      );
-    }
     if (stale) {
       parts.push(
         changed.length > 0
@@ -310,7 +297,7 @@ export function MemoTab() {
       );
     }
     if (struck.length > 0) parts.push(`${plural(struck.length, "It is", "They are")} struck out where ${plural(struck.length, "it appears", "they appear")}; do not rely on ${plural(struck.length, "it", "them")}.`);
-    parts.push("Write the memo again to bring it up to date.");
+    if (custom) parts.push("Return to the model brief for the latest figures.");
     return (
       <div className="mb-4">
         <Notice tone="warning">{parts.join(" ")}</Notice>
@@ -318,11 +305,10 @@ export function MemoTab() {
     );
   };
 
-  const sourceLine = shown
-    ? written
-      ? "Source: the figures in this app's other tabs as they stood when the memo was written; each figure in the memo is read against them as they stand now."
-      : "Source: the figures in this app's other tabs, on the starting assumptions. Each figure in the memo is looked up among them."
-    : "Source: the figures in this app's other tabs. Nothing is sent to Claude until you ask for the memo.";
+  const byline = custom ? "Custom memo · " + modelName(custom.model) : snapshot?.model ? "Saved AI memo · " + snapshot.model : snapshot ? "Saved model brief" : "Model brief";
+  const sourceLine = edited
+    ? "The model brief follows your edits. A custom memo sends the evidence below to Claude only when requested."
+    : "Saved assumptions and filings. Edit the model to test a different case.";
 
   const words = facts.filter((fact) => !fact.source);
   // Stale: two columns, what Claude was given and what the model says now. The Moved mark keeps its one meaning
@@ -335,60 +321,41 @@ export function MemoTab() {
       <Exhibit
         lead
         title={title}
-        description={
-          shown
-            ? undefined
-            : "Claude writes a short note from the results in the other tabs. It is given those figures and nothing else, and the app then finds every figure in the note among them."
-        }
-        actions={
-          noKey ? undefined : (
-            <TextButton onClick={write} disabled={working}>
-              {working ? "Writing the memo" : written ? "Write it again" : "Write the memo"}
-            </TextButton>
-          )
-        }
+        actions={edited && status.configured ? (
+          <TextButton onClick={write} disabled={working}>
+            {working ? "Writing the memo" : custom ? "Rewrite with Claude" : "Write with Claude"}
+          </TextButton>
+        ) : undefined}
         source={sourceLine}
       >
         <div aria-busy={working} className="max-w-[68ch]">
+          <p className="mb-3 text-note font-semibold text-claret">{byline}{quote && !quote.manual ? " · Price on " + longDate(quote.asOf) : ""}</p>
           {/* Read out when the state changes: writing started, the memo arrived, or it failed. */}
           <p role="status" aria-live="polite" className={working ? "mb-4 text-ink-2" : "sr-only"}>
             {working
               ? `Claude is writing the memo from the ${facts.length} figures and notes below.`
-              : written
+              : custom
                 ? `The memo is written: ${figures.length} figures, ${struck.length === 0 ? "all found in the model's results" : `${struck.length} not found`}.`
                 : ""}
           </p>
-          {problem && (
+          {edited && problem && (
             <div className="mb-4">
               <Notice tone="error">{problem}</Notice>
             </div>
           )}
-          {noKey && (
-            <div className="mb-4">
-              <Notice>
-                Writing a memo uses Claude, and this copy of the app has no Anthropic API key.{" "}
-                {example
-                  ? "Below is a memo saved earlier for this company on its starting assumptions; it does not follow changes you make."
-                  : "No memo was saved for this company. The figures a memo would be written from are listed below."}
-              </Notice>
-            </div>
-          )}
-          {shown && reading && (
-            <>
-              {checkLine()}
-              <MemoPage written={shown} reading={reading} company={name} />
-            </>
-          )}
+          {custom && <TextButton onClick={() => setWritten(null)} disabled={working}>Return to model brief</TextButton>}
+          {checkLine()}
+          <MemoPage written={shown} reading={reading} company={name} />
         </div>
       </Exhibit>
 
       <Exhibit
-        title={`The ${facts.length} figures and notes a memo is written from`}
-        description={`This is everything Claude is given. Select a figure to see where it comes from; a figure in the memo that is not here is struck out.${given ? " The model has changed since the memo was written, so what Claude was given stands beside what the model says now." : ""}`}
+        title={`Model evidence · ${facts.length} figures and notes`}
+        description={`Select a figure to inspect its source. Unsupported figures are struck out.${given ? " The model has changed since the memo was written, so what Claude was given stands beside what the model says now." : ""}`}
         source="Source: computed by this app from the company's filings and the assumptions in each tab."
       >
         <div className="max-w-[60rem]">
-          <Sheet id="memo-facts" caption="The figures given to Claude" unit="Figure" columns={given ? STALE_COLUMNS : FIGURES_COLUMN} rows={rows} />
+          <Sheet id="memo-facts" caption="Model evidence" unit="Figure" columns={given ? STALE_COLUMNS : FIGURES_COLUMN} rows={rows} />
         </div>
         {words.length > 0 && (
           <div className="mt-5 max-w-[78ch]">

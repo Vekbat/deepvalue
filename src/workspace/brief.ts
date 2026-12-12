@@ -1,0 +1,133 @@
+import type { Fact, Memo } from "@/ai/memo";
+import type { SectorKind } from "@/data/sector";
+import { MULTIPLE_LABEL } from "@/engines/comps/engine";
+import { discountStress } from "@/engines/dcf/engine";
+import { headlineWithComps } from "./lens";
+import type { KindHeadline } from "./kinds/types";
+import type { MemoFactsInput } from "./memoFacts";
+import { percent, perShare } from "./format";
+
+export interface SavedBrief {
+  digest: string;
+  savedOn: string;
+  model: string | null;
+  memo: Memo;
+}
+
+// A snapshot is specific to the issuer and its evidence, including warnings,
+// peer membership, price date and the displayed reporting basis.
+export function evidenceKey(ticker: string, facts: Fact[]) {
+  return JSON.stringify([ticker, facts.map(({ label, value }) => [label, value])]);
+}
+
+export async function digestOf(key: string) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const section = (heading: string, ...paragraphs: string[]) => ({ heading, paragraphs });
+
+function diligence(industry: string) {
+  if (/semiconductor|electronic component/i.test(industry)) return "Compare shipments with inventory and purchase commitments. If inventories build faster than sales, test a slower utilization ramp before accepting the projected margin.";
+  if (/chemic|plastic|industrial gas/i.test(industry)) return "Separate volume from price and feedstock pass-through in the segment bridge. Higher sales from passing on input costs would do little to cover the cost of new capacity.";
+  if (/software|programming|computer services|data processing/i.test(industry)) return "Compare the growth in contracted revenue with cash collections and capitalized costs. A longer billing cycle could consume cash even if reported margins hold.";
+  if (/pharma|biolog|medicin/i.test(industry)) return "Separate recurring product revenue from milestone payments, then compare the remaining cash generation with research commitments. A single licensing receipt can disguise a funding gap.";
+  if (/retail|store|restaurant/i.test(industry)) return "Separate sales at existing locations from expansion. Check whether inventory and lease commitments are rising faster than gross profit before crediting new sales with mature margins.";
+  if (/oil|gas extraction|petroleum|mining/i.test(industry)) return "Split realized prices from production volumes. Rebuild cash flow after the spending required to maintain output before capitalizing a favorable point in the commodity cycle.";
+  return "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation.";
+}
+
+/** Local interpretation of explicit model tests. Never attributed to an AI writer. */
+export function modelBrief({ subject, results, comps, lens, quote, company }: MemoFactsInput): Memo {
+  const name = company.identity.name;
+  const base = results.dcf.base;
+  const years = base.projectedFinancials;
+  const first = years[0];
+  const last = years.at(-1);
+  const sections: Memo["sections"] = [];
+  const caveats: string[] = [];
+  const price = quote?.price;
+  const ticker = company.identity.ticker;
+  if (lens?.withheld || !first || !last || base.errors.length) {
+    return { headline: `Resolve the reporting basis before valuing ${name}`,
+      summary: "The model cannot support a base case on these inputs. Reconcile the reporting currency, share count and period with the filing before drawing a conclusion from the price.",
+      sections, caveats: [lens?.withheld ? "Valuation withheld. See the reporting discrepancy in the evidence below." : "The current assumptions do not produce a usable cash flow forecast."] };
+  }
+  const dcf = base.impliedSharePrice;
+  const choice = headlineWithComps(lens, { ltmEbitda: subject.ebitda, terminalShare: base.terminalValue.tvAsPctOfEV, dcfValue: dcf }, comps.result.implied);
+  const peer = comps.result.implied.find(r => r.kind === choice.multiple);
+  const mid = peer?.mid.perShare;
+  const label = MULTIPLE_LABEL[choice.multiple];
+  const favorPeers = choice.lead === "comps";
+  const stressed = price == null ? null : discountStress(base, results.dcfAssumptions.base, dcf >= price ? 0.01 : -0.01);
+  const crosses = price != null && stressed != null && (dcf - price) * (stressed - price) <= 0;
+  const split = price != null && mid != null && mid > 0 && dcf > 0 && (dcf - price) * (mid - price) < 0;
+  const highInvestment = first.ebitda > 0 && first.capex > first.ebitda / 2;
+  const burnsCash = years.every(y => y.ufcf < 0);
+  const headline = burnsCash ? `What would turn ${ticker}’s cash flow positive?`
+    : lens?.utility ? `How quickly can ${ticker} recover new investment in rates?`
+    : lens?.captiveFinance ? `Separate ${ticker}’s lending economics from its industrial returns`
+    : lens?.managedCare ? `How much of ${ticker}’s earnings can reach shareholders?`
+    : split ? `${ticker} looks cheaper on ${dcf > price! ? "cash flow" : "peer multiples"}. Which comparison holds up?`
+    : crosses ? `A shift in the cost of capital changes the case for ${ticker}`
+    : highInvestment ? `How much of ${ticker}’s EBITDA survives reinvestment?`
+    : price == null ? `What drives ${name}’s standalone value?`
+    : dcf < price ? `What would justify the premium at ${name}?` : `How durable is the cash flow behind ${ticker}’s valuation?`;
+  let summary = price == null ? "Without a quote, the model can test operating assumptions but cannot measure a market discount." : `The share price is ${perShare(price)}.`;
+  if (dcf > 0) summary += ` The base case DCF gives ${perShare(dcf)} per share.`;
+  else summary += "The base cash flows leave no positive modeled value for common shareholders. Treat that as a warning about the assumptions rather than a forecast of a wipeout.";
+  if (mid != null && mid > 0) {
+    summary += ` Applying the peer median ${label} gives ${perShare(mid)}.`;
+    if (split) summary += " Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.";
+    const lo = peer?.low.perShare, hi = peer?.high.perShare;
+    if (price != null && lo != null && hi != null && lo < price && price < hi) {
+      summary += " The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.";
+    }
+  } else caveats.push("There is no positive peer median value on the selected basis. Check peer coverage and the claims ahead of equity.");
+  if (lens?.review) caveats.push("The valuation is under review. Read the specific reliability warning in the evidence below before using the result.");
+  if (favorPeers) {
+    sections.push(section("Which earnings deserve a multiple?",
+      lens?.utility ? "Cash leaves the business when construction starts. Recovery through customer rates can come much later. Compare allowed returns and the timing of rate approvals before assigning the peer earnings multiple."
+      : lens?.managedCare ? "Investments supporting medical claims cannot all be paid out. Check reserve development and the medical cost trend before treating reported earnings as a sustainable base for the peer multiple."
+      : lens?.captiveFinance ? "Customer lending mixes financing debt with industrial borrowing. Compare the finance arm’s credit losses and capital needs separately before applying a consolidated earnings multiple."
+      : "Start with the peer range and check the cash conversion of its constituents. A median EBITDA multiple will overstate relative value if this business has to spend more than peers to maintain the same earnings."));
+  }
+  const implied = base.reverseDCF.impliedRevenueCAGR;
+  const compound = years.reduce((p,y) => p * (1 + y.revenueGrowthRate), 1);
+  if (!burnsCash && price != null && implied != null && implied > 0 && compound > 1 && !lens?.captiveFinance) {
+    const forecast = compound ** (1 / years.length) - 1;
+    sections.push(section("What the price requires",
+      `With the other DCF assumptions fixed, the price implies annual revenue growth of ${percent(implied)}. Base case compound annual revenue growth is ${percent(forecast)}. ` +
+      (Math.abs(implied - forecast) < 0.005 ? "Growth alone offers little separation. Test the margin and the timing of investment next."
+      : implied > forecast ? "That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+      : "Slower growth could still support the quote if margins hold. The harder test is whether lower volume would also leave fixed costs underabsorbed.")));
+  }
+  if (dcf > 0 && price != null && stressed != null && stressed > 0) {
+    sections.push(section("Cost of capital",
+      `Move WACC one percentage point ${dcf >= price ? "higher" : "lower"} and hold operations fixed. The DCF moves to ${perShare(stressed)}. ` +
+      (crosses ? "That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
+      : dcf < price ? "That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+      : "The model stays above the price under that stress. The next risk to test is weaker cash generation.")));
+  }
+  sections.push(section("What to check in the next filing", burnsCash
+    ? "Every forecast year consumes cash. Build a runway from unrestricted cash, recurring losses and committed investment, then test whether new financing would dilute existing holders before break-even."
+    : highInvestment && first.revenue > 0
+    ? `First-year capital spending absorbs ${percent(first.capex / first.revenue)} of revenue and more than half of projected EBITDA. Split maintenance spending from expansion. Only the latter offers a plausible source of cash relief once projects finish.`
+    : diligence(company.identity.sicDescription ?? "")));
+  return { headline, summary, sections, caveats };
+}
+
+export function specialistBrief(kind: SectorKind, head: KindHeadline, price: number | null, facts: Fact[]): Memo {
+  const has = (pattern: RegExp) => facts.some(f => pattern.test(f.label));
+  const [headline, test] = {
+    bank: ["What return can the bank earn after retaining capital?", has(/ROTCE the price implies/) ? "Compare the return on tangible equity implied by the price with the terminal return on equity held at the same capital target. Using the reported return on all equity would mix operating performance with the size of the capital buffer. Stress credit losses before counting on buybacks." : "Check the earnings left after rebuilding required capital. A larger balance sheet adds value only if the incremental return covers the cost of equity."],
+    insurer: ["How much of the return on book can recur?", has(/Combined ratio/) ? "Compare the loss ratio with reserve development and catastrophe experience on the same underwriting perimeter. A reserve release can improve reported returns without improving current pricing." : "Separate recurring investment spread from changes in asset marks. Check liability guarantees and the cost of replacing surrendered policies before assuming returns on book persist."],
+    reit: ["What would support the implied property yield?", has(/outside NOI/) ? "The property valuation omits revenue outside rental income. Estimate the recurring earnings behind those fees before attributing the full difference to property cap rates." : "Compare the cap rate implied by the price with yields on similar properties after adjusting for lease terms. Deduct recurring leasing costs and maintenance spending before treating funds from operations as distributable cash."],
+    parts: ["Which parts can support the group valuation?", has(/performance fees/i) ? "Separate fee-related earnings from carried interest. Test the effect of slower fundraising on recurring fees before giving any credit for future realizations." : "Reconcile segment values with corporate costs, holding company debt and minority interests. Check whether distributions from the largest businesses can actually reach the parent before applying a group discount."],
+  }[kind] as [string, string];
+  const summary = head.perShare == null || price == null ? "A direct price comparison is unavailable. Resolve the missing inputs before interpreting any discount."
+    : `At ${perShare(price)}, the shares trade ` + (head.low != null && head.high != null && price >= head.low && price <= head.high
+      ? "inside the modeled range. The midpoint alone offers little evidence of mispricing."
+      : `${price > head.perShare ? "above" : price < head.perShare ? "below" : "at"} the central estimate. Stress the economics behind that estimate before relying on the gap.`);
+  return { headline, summary, sections: [section("The underwriting test",test)], caveats: [] };
+}

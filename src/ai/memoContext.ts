@@ -61,10 +61,15 @@ export function claimMatches(text: string, start: number, end: number) {
   // comma. Retain that one qualifier without importing an adjacent amount.
   const prefix = text.slice(Math.max(0, start - before.length - 40), start - before.length);
   const qualifier = /\b(?:fy\s*|fiscal (?:year )?|q[1-4]\s*)(?:19|20)\d\d,\s*$/i.exec(prefix)?.[0] ?? "";
+  // In "from X in the opening year to Y in the final year" the qualifier
+  // after each amount belongs to that amount, even across a range.
+  const forecastYear = /^\s*(?:million |billion )?(?:in|for) the (first|opening|final) year\b/i.exec(after)?.[1] ??
+    /\b(first|opening|final)[ -]year\b(?!\s+to\s*$)/i.exec(before)?.[1];
   const namedPeriods = periods(qualifier + " " + local);
   const namedCase = scenario.exec(local)?.[0]?.toLowerCase();
 
   return (label: string) => {
+    if (forecastYear && !label.toLowerCase().includes(forecastYear.toLowerCase() === "final" ? "final year" : "first year")) return false;
     if (metric && !label.match(phrases)?.some((phrase) => metrics.find((p) => p.test(phrase)) === metric)) return false;
     if (namedCase && !label.toLowerCase().includes(namedCase)) return false;
     if (namedPeriods.length && !namedPeriods.every((p) => periods(label).includes(p))) return false;

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice } from "@/components/ui/Notice";
+import { SpecialistBrief } from "../SavedBrief";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import { perShare, priceAttribution } from "@/workspace/format";
 import { MEMO_COLUMNS, memoRows, memoWords, type MemoWording } from "./overviewTables";
@@ -48,11 +49,11 @@ export function ReitMemo() {
       <Exhibit
         lead
         title={head.perShare !== null ? `${name}: ${head.method.toLowerCase()}, ${perShare(head.perShare)} a share${head.low != null && head.high != null ? ` (${perShare(head.low)} to ${perShare(head.high)})` : ""}` : `${name}: no value per share on the figures filed`}
-        description={`The ${facts.length} facts a memo on ${name} would rest on, by group, as the model gives them on the settings in use: figures in the table, facts given in words beneath it. Each opens where it came from.${head.fellBack ? ` ${head.fellBack}` : ""}`}
+        description={`The ${facts.length} facts a memo on ${name} rests on, by group, as the model gives them on the settings in use: figures in the table, facts given in words beneath it. Each opens where it came from.${head.fellBack ? ` ${head.fellBack}` : ""}`}
         source={`Source: model output on the settings in use; each figure opens its filing or its formula.${quote ? ` ${priceAttribution(quote)}` : ""}`}
       >
         <div className="mb-4 max-w-[68ch]">
-          <Notice>Claude does not write a memo for a REIT in this version of the app, so nothing here is sent to it. These are the facts a memo would be written from.</Notice>
+          <SpecialistBrief facts={facts} head={head} />
         </div>
         {rows.length > 0 && (
           <div className="max-w-[44rem]">

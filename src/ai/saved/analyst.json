@@ -1,0 +1,265 @@
+{
+  "AAPL": {
+    "digest": "2a27ac7e39cb4e1c950755e84a1d0c380076983c2846e2eb87590b2a04846bad",
+    "savedOn": "2026-12-12",
+    "model": "GPT-6.3 Astra Low · edited",
+    "memo": {
+      "headline": "Apple’s valuation turns on how long growth can last",
+      "summary": "Apple’s trailing EBITDA margin is 35.8%. The base case preserves much of that profitability and still produces a DCF value of $139.37 per share against a share price of $354.05.",
+      "sections": [
+        {
+          "heading": "The cost of an early slowdown",
+          "paragraphs": [
+            "The final-year EBITDA margin is 35.0% and annual revenue growth slows to 3.0%. That combination leaves Apple earning a generous share of each additional dollar of sales, with relatively few new dollars arriving each year. Let revenue carry the entire valuation gap and the price implies annual growth of 27.7% under the remaining assumptions."
+          ]
+        },
+        {
+          "heading": "Where durability would show up",
+          "paragraphs": [
+            "A more gradual slowdown could spread the burden over a longer period. In the next filing, compare sales growth by category with the prior year and trace each category’s contribution to gross profit. Broad gains that also lift gross profit would give a longer growth period more credibility. A temporary shift toward richer margins could flatter the aggregate result."
+          ]
+        }
+      ],
+      "caveats": [
+        "The implied growth rate depends on the chosen forecast horizon. It cannot identify how long investors expect growth to persist."
+      ]
+    }
+  },
+  "AMZN": {
+    "digest": "8421405e12af09d27a689bbb90c46ecc0c09ab20b1d677aa5b024222459267c6",
+    "savedOn": "2026-12-12",
+    "model": "GPT-6.3 Astra Low · edited",
+    "memo": {
+      "headline": "Amazon’s forecast consumes cash before it creates value",
+      "summary": "Terminal value accounts for 104% of Amazon’s base case enterprise value. The projected cash flows before that point have a negative present value in aggregate. That makes the timing of the recovery central to the $82.71 base case DCF value per share.",
+      "sections": [
+        {
+          "heading": "The spending hurdle",
+          "paragraphs": [
+            "First-year capital spending takes 27.0% of projected revenue, while the first-year EBITDA margin is 23.2%. Even before cash taxes and working capital, operations leave a funding gap. By the final year the model produces $36,670 million of unlevered free cash flow despite a lower EBITDA margin.",
+            "The peer median EV / EBITDA implies $318.52 per share, above the quote. That comparison gives Amazon credit for operating earnings before paying for the equipment needed to sustain them."
+          ]
+        },
+        {
+          "heading": "What would bring cash forward",
+          "paragraphs": [
+            "The share price of $259.43 could reflect an earlier end to heavy investment. In the next filing, compare cash purchases of equipment with additions acquired through leases and check commitments for future purchases. A fall in cash purchases alongside rising lease obligations would weaken the argument that the investment burden has eased."
+          ]
+        }
+      ],
+      "caveats": [
+        "With discounted forecast cash flows below zero, a delay in reaching sustainable positive cash flow could materially change the valuation."
+      ]
+    }
+  },
+  "APD": {
+    "digest": "05d899362a685e3daa8661b97dc1a8ee697ee9ede1fb4052241343dba778472d",
+    "savedOn": "2026-12-12",
+    "model": "GPT-6.3 Astra Low · edited",
+    "memo": {
+      "headline": "Air Products needs a return on the spending already in its forecast",
+      "summary": "Air Products starts with a projected EBITDA margin of 36.4% yet generates just $45 million of first-year unlevered free cash flow. The base case DCF gives $86.33 per share against a share price of $310.55.",
+      "sections": [
+        {
+          "heading": "A recovery already built in",
+          "paragraphs": [
+            "Capital spending absorbs 31.7% of first-year revenue. By the final year, unlevered free cash flow reaches $2,027 million with the EBITDA margin unchanged from the opening year. A rebound in cash generation alone would therefore confirm a premise already embedded in the lower valuation.",
+            "The peer median EV / EBITDA implies $352.34 per share. The quote falls inside the peer range, so the interesting question is whether Air Products can turn its spending into the cash returns that a peer multiple assumes."
+          ]
+        },
+        {
+          "heading": "When projects start earning",
+          "paragraphs": [
+            "A stronger case would emerge if completed investments began generating incremental operating earnings sooner than projected. In the next filing, trace transfers from construction in progress into operating assets where disclosed. Compare the associated segment earnings with depreciation and the remaining capital commitments. Lower spending accompanied by delayed project completion would give a misleading impression of progress."
+          ]
+        }
+      ],
+      "caveats": [
+        "The treatment of a potentially recurring charge materially affects the base case. Its classification deserves review before relying on the per-share estimate."
+      ]
+    }
+  },
+  "DD": {
+    "digest": "d11b411327b7594786fd00c9dd8f39f7d501fc046b5440b36d9303890aa270e6",
+    "savedOn": "2026-12-12",
+    "model": "GPT-6.3 Astra Low · edited",
+    "memo": {
+      "headline": "DuPont’s forecast gives up cash as sales grow",
+      "summary": "DuPont’s base case projects compound annual revenue growth of 2.4% while unlevered free cash flow slips from $1,007 million in the opening year to $885 million in the final year. The direction of that cash flow deserves scrutiny.",
+      "sections": [
+        {
+          "heading": "The margin assumption behind the decline",
+          "paragraphs": [
+            "The first-year EBITDA margin is 21.4% and the final-year margin falls to 18.0%. That erosion leaves progressively less operating profit per dollar of sales. At a base case DCF value of $94.75 per share versus a share price of $155.98, the durability of today’s profitability matters even if sales accelerate."
+          ]
+        },
+        {
+          "heading": "How to spot a temporary advantage",
+          "paragraphs": [
+            "In the next filing, reconcile changes in segment profit to price, volume and input costs where disclosed. Stable profitability on rising volume would challenge the projected decline. A margin held up by input cost relief while volumes weaken would leave room for a reversal as selling prices adjust."
+          ]
+        }
+      ],
+      "caveats": [
+        "Cash flow can also fall when inventories or receivables absorb funds. The forecast endpoints alone cannot establish how much of the decline comes from margins."
+      ]
+    }
+  },
+  "GOOGL": {
+    "digest": "800a8f3c6bba20cae0f8f556b1be6834f5d044d05e32112eecb0334164ecb5b8",
+    "savedOn": "2026-12-12",
+    "model": "GPT-6.3 Astra Low · edited",
+    "memo": {
+      "headline": "Alphabet’s cash recovery depends on the cost of growth",
+      "summary": "Alphabet’s base case DCF yields $155.83 per share against a share price of $284.55. The model already assumes a steep recovery in unlevered free cash flow, from $2,053 million in the opening year to $94,663 million in the final year.",
+      "sections": [
+        {
+          "heading": "A demanding starting point",
+          "paragraphs": [
+            "First-year capital spending consumes 33.9% of projected revenue. The forecast then delivers its cash recovery alongside a declining EBITDA margin. If each additional dollar of sales continues to require substantial new equipment, sustaining that recovery could prove difficult even with healthy operating profits."
+          ]
+        },
+        {
+          "heading": "How much capacity is reusable",
+          "paragraphs": [
+            "An alternative explanation for the premium is that current investment could support several years of sales gains with little additional spending. In the next filing, compare growth in revenue and gross profit with additions to property and equipment. Check the accompanying purchase commitments for evidence that another large round of investment is already due."
+          ]
+        }
+      ],
+      "caveats": [
+        "Terminal value represents 90% of base case enterprise value. A brief pause in purchases would provide limited evidence about sustainable reinvestment needs."
+      ]
+    }
+  },
+  "IFF": {
+    "digest": "32c3027ae0a5e6759d1af809b69f920756cfcd6aa58e1d67c7005f54d8c4a8c3",
+    "savedOn": "2026-12-12",
+    "model": "GPT-6.3 Astra Low · edited",
+    "memo": {
+      "headline": "IFF’s apparent fourth-quarter surge needs a clean comparison",
+      "summary": "IFF’s trailing revenue of $10,854 million and trailing EBITDA of $1,841 million span inconsistent reporting bases. The resulting EBITDA margin of 17.0% is a poor starting point for valuing the business that will remain.",
+      "sections": [
+        {
+          "heading": "A quarter assembled by subtraction",
+          "paragraphs": [
+            "The latest interim comparison excludes Food Ingredients, which was classified as held for sale. The earlier annual figure still includes it. Subtracting the revised interim sales from that annual total leaves an unusually large implied final quarter. Real seasonality could contribute, but this calculation can move sales from earlier periods into the apparent year-end result."
+          ]
+        },
+        {
+          "heading": "Rebuilding continuing operations",
+          "paragraphs": [
+            "To assess the share price of $82.44, start with the next annual filing. Match prior annual revenue from continuing operations to the revised interim figures and derive the closing quarter again. Then reconcile operating profit to pretax income and net interest, tracing any remaining difference to separately disclosed charges or income."
+          ]
+        }
+      ],
+      "caveats": [
+        "The DCF is unavailable on the current reporting basis. Even a clean sales comparison would leave the allocation of shared costs to be checked."
+      ]
+    }
+  },
+  "LIN": {
+    "digest": "fb9a83a7cd8dbd92eb6b745ab7bebcf52a743e4b336d9e2eaa76ee955880d0a3",
+    "savedOn": "2026-12-12",
+    "model": "GPT-6.3 Astra Low · edited",
+    "memo": {
+      "headline": "Linde’s premium asks how much growth each investment can buy",
+      "summary": "Linde’s base case DCF value of $251.21 per share sits well below the share price of $517.40. The model keeps the final EBITDA margin at 37.4%, close to the trailing margin of 37.7%. It gives little ground on profitability.",
+      "sections": [
+        {
+          "heading": "The missing volume of sales",
+          "paragraphs": [
+            "Compound annual revenue growth averages 2.7% in the forecast. Holding the other assumptions fixed, the price implies annual revenue growth of 17.5%. A business able to add sales using existing assets could generate more cash at a slower growth rate than that calculation suggests."
+          ]
+        },
+        {
+          "heading": "Following the investment",
+          "paragraphs": [
+            "Look in the next filing for the contribution of new projects and underlying volumes to segment sales. Compare the associated operating profit gains with capital spending in those segments where available. If price increases merely recover higher costs, reported sales could accelerate with little improvement in the return on investment."
+          ]
+        }
+      ],
+      "caveats": [
+        "The gap is sensitive to the required return. The growth calculation holds that return fixed and cannot isolate the value investors place on stable margins."
+      ]
+    }
+  },
+  "MSFT": {
+    "digest": "b04c70df7d861cce847a95df3982b3f12c0340615de84c7efd28e568129bcaa6",
+    "savedOn": "2026-12-12",
+    "model": "GPT-6.3 Astra Low · edited",
+    "memo": {
+      "headline": "Microsoft’s high margins leave a costly question about replacement",
+      "summary": "The model gives Microsoft a first-year EBITDA margin of 59.3% in the base case, with capital spending equal to 39.2% of revenue. How often those assets need replacing will shape the cash available from each year of sales.",
+      "sections": [
+        {
+          "heading": "The useful life of the investment",
+          "paragraphs": [
+            "The model takes unlevered free cash flow from $46,125 million in the opening year to $106,623 million in the final year. Long equipment lives could allow Microsoft to serve more customers from the same investment. Frequent replacement would keep absorbing cash even after the initial expansion slowed."
+          ]
+        },
+        {
+          "heading": "What the asset notes can reveal",
+          "paragraphs": [
+            "The base case DCF gives $262.47 per share against a share price of $476.88. To judge whether the recovery could go further, compare equipment additions and retirements in the next filing with the useful lives used for depreciation. Check whether any reduction in depreciation expense coincides with lower cash purchases or follows a change in accounting estimates."
+          ]
+        }
+      ],
+      "caveats": [
+        "Accounting lives only approximate physical replacement cycles. A longer depreciation schedule by itself creates no cash savings on equipment purchases."
+      ]
+    }
+  },
+  "NVDA": {
+    "digest": "e2173368c5d8b1280e393f8c690206145a1e8905833607ac32917aeccfb11595",
+    "savedOn": "2026-12-12",
+    "model": "GPT-6.3 Astra Low · edited",
+    "memo": {
+      "headline": "NVIDIA’s price leaves room for more than one growth story",
+      "summary": "NVIDIA’s share price is $129.86. Even the upside DCF yields $128.55 per share. Separately, lowering WACC by one percentage point lifts the DCF to $129.15 per share with base operating assumptions unchanged.",
+      "sections": [
+        {
+          "heading": "Two routes to nearly the same price",
+          "paragraphs": [
+            "Under the original discount rate and other operating assumptions, implied annual revenue growth is 9.9%. There is another way to support stronger cash generation. The model takes the EBITDA margin from 67.2% in the opening year to 60.7% in the final year. Retaining more of the opening margin would reduce the sales growth needed to reach a given valuation.",
+            "The peer median EV / EBITDA implies $246.67 per share. Applying it to today’s earnings effectively gives full credit for the current margin. The cash flow model explicitly tests what happens as that margin fades."
+          ]
+        },
+        {
+          "heading": "Testing the quality of demand",
+          "paragraphs": [
+            "In the next filing, compare gross margin with inventory provisions and changes in purchase commitments. Then check whether customer collections keep pace with sales. Strong reported growth alongside rising provisions and slower collections would weaken the case for preserving exceptional profitability."
+          ]
+        }
+      ],
+      "caveats": [
+        "The discount rate sensitivity and upside scenario are separate calculations. Their similar values provide limited independent evidence for any particular outlook."
+      ]
+    }
+  },
+  "PPG": {
+    "digest": "577c0fdeb24b7227d86a8c41b50a0d5ff7aea0e4c185e3d9bd20d19777801dbc",
+    "savedOn": "2026-12-12",
+    "model": "GPT-6.3 Astra Low · edited",
+    "memo": {
+      "headline": "PPG’s apparent discount rests on a wider profit margin",
+      "summary": "PPG’s base case DCF value of $139.03 per share exceeds its share price of $122.79. With projected compound annual revenue growth of just 1.8%, the most revealing part of the forecast is what PPG keeps from each sale.",
+      "sections": [
+        {
+          "heading": "A profitable recovery in slow growth",
+          "paragraphs": [
+            "The model lifts EBITDA margin from 16.8% in the opening year to 18.3% in the final year. That improvement could come from durable cost savings. It could also prove temporary if lower input costs eventually lead customers to negotiate lower prices."
+          ]
+        },
+        {
+          "heading": "What would make savings stick",
+          "paragraphs": [
+            "In the next filing, compare segment selling prices and volumes with raw material costs. Trace any disclosed productivity savings through to operating profit after restructuring expenses. Stable volumes and a wider spread between prices and costs would support the forecast. Falling volumes could leave fixed costs spread over fewer sales and erase the benefit."
+          ]
+        }
+      ],
+      "caveats": [
+        "Terminal value accounts for 81% of base case enterprise value. Extending a temporary margin recovery into perpetuity would overstate the apparent discount."
+      ]
+    }
+  }
+}

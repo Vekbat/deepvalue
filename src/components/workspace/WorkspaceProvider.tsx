@@ -45,6 +45,7 @@ export interface DataSourceInfo {
 }
 
 export interface WorkspaceData {
+  brief?: import("@/workspace/brief").SavedBrief;
   company: CompanyFinancials;
   quote: MarketQuote | null;
   reference: CostOfCapitalReference;
@@ -72,6 +73,7 @@ export interface WorkspaceData {
 }
 
 interface WorkspaceContextValue extends WorkspaceData {
+  edited: boolean;
   /** The price in use: the market quote, or the one the analyst typed when there is none. */
   quote: MarketQuote | null;
   /** False when no market data source supplied a price, so the analyst may type one. */
@@ -297,6 +299,7 @@ export function WorkspaceProvider({
   const value = useMemo(
     () => ({
       ...data,
+      edited,
       lens,
       quote,
       hasMarketQuote: data.quote !== null,
@@ -315,7 +318,7 @@ export function WorkspaceProvider({
       precedents,
       previousPrecedents,
     }),
-    [data, lens, quote, store, kept, restoredAt, startAgain, financials, results, previousResults, subject, peerErrors, retryPeer, comps, previousComps, precedents, previousPrecedents],
+    [data, edited, lens, quote, store, kept, restoredAt, startAgain, financials, results, previousResults, subject, peerErrors, retryPeer, comps, previousComps, precedents, previousPrecedents],
   );
 
   // The shell (sources panel, leader line) reads the selection and recomputes through its own context.
