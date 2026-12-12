@@ -35,13 +35,13 @@ export const MemoSchema = z.object({
         paragraphs: z.array(z.string()).describe("One or two short paragraphs."),
       }),
     )
-    .describe("Two or three sections organized around the investment questions that change the conclusion."),
+    .describe("Four distinct questions that change the conclusion, each developed in two paragraphs."),
   caveats: z.array(z.string()).describe("What a reader must know before relying on this: data that was estimated or missing, methods with no result, assumptions that carry the answer. One sentence each."),
 });
 
 export type Memo = z.infer<typeof MemoSchema>;
 
-export const MEMO_SYSTEM = `You write short valuation notes for an analyst, from results a valuation model has already computed. The reader is a finance professional who will check your figures against the model, so the note must be exact, plain and free of padding.
+export const MEMO_SYSTEM = `You write detailed investment committee memos for an analyst, from results a valuation model has already computed. The reader is a finance professional who will check your figures against the model, so the note must be exact, plain and free of padding.
 
 You are given a list of facts: each is a label and a figure, formatted as the model shows it. These are the only figures you may use.
 
@@ -61,7 +61,7 @@ If the facts say the precedent transactions are sample deals, do not use their f
 
 This is an educational tool. Do not recommend buying, selling or holding the shares, do not give a price target, and do not predict the share price. Describe what the model shows.
 
-Write in plain sentences. No bullet points inside paragraphs, no bold, no headings beyond the section headings asked for. Around 350 words in total.`;
+Write in plain sentences. No bullet points inside paragraphs, no bold, no headings beyond the section headings asked for. Aim for 450 to 550 words. Use four specific headings and two concise paragraphs each. Test whether a sensitivity actually closes the valuation gap, explain which approach deserves the most weight and why, and spell out how competing findings in the next filing would change the model. Avoid repeating the same argument or padding a thin evidence base.`;
 
 export function memoUserMessage(request: MemoRequest): string {
   const facts = request.facts.map((fact) => `- ${fact.label}: ${fact.value}`).join("\n");

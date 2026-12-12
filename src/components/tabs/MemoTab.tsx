@@ -4,7 +4,8 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import type { Memo } from "@/ai/memo";
 import { memoSegments, memoText, type MemoCheck } from "@/ai/memoText";
 import { memoByline, modelBrief } from "@/workspace/brief";
-import { renderMemoProse, useSavedBrief } from "./SavedBrief";
+import { MemoEvidence } from "./MemoEvidence";
+import { MemoArticle, renderMemoProse, useSavedBrief } from "./SavedBrief";
 import { modelName } from "@/ai/modelName";
 import { longDate } from "@/workspace/format";
 import { useAiStatus } from "@/components/ai/useAiStatus";
@@ -131,47 +132,6 @@ function Prose({ id, text, reading }: { id: string; text: string; reading: Readi
   ));
 }
 
-/** The memo as a page of prose: a summary, sections, then what to know before relying on it. The headline is the exhibit's title. */
-function MemoPage({ written, reading, company }: { written: Written; reading: Reading; company: string }) {
-  const { memo } = written;
-  return (
-    <article>
-      <p className="text-lead leading-relaxed text-ink">
-        <Prose id="summary" text={memo.summary} reading={reading} />
-      </p>
-      {memo.sections.map((section, s) => (
-        <section key={section.heading} className="mt-5">
-          <h3 className="font-semibold text-ink">{section.heading}</h3>
-          {section.paragraphs.map((paragraph, p) => (
-            <p key={paragraph.slice(0, 48)} className="mt-1.5 leading-relaxed text-ink">
-              <Prose id={`s${s}p${p}`} text={paragraph} reading={reading} />
-            </p>
-          ))}
-        </section>
-      ))}
-      {memo.caveats.length > 0 && (
-        <section className="mt-5 border-t border-rule pt-3">
-          <h3 className="font-semibold text-ink">Before relying on this</h3>
-          <ol className="mt-1.5 space-y-1 leading-relaxed text-ink-2">
-            {memo.caveats.map((caveat, c) => (
-              <li key={caveat.slice(0, 48)} className="grid grid-cols-[1.25rem_1fr]">
-                <span className="font-semibold text-claret">{c + 1}</span>
-                <span>
-                  <Prose id={`c${c}`} text={caveat} reading={reading} />
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-      <p className="mt-5 text-note text-ink-3">
-        {written.model ? modelName(written.model) : "DeepValue · rules-based model brief"}{written.savedOn && written.model ? `, saved ${longDate(written.savedOn)}` : ""} from {company}&apos;s results in this app. An
-        educational tool, not investment advice.
-      </p>
-    </article>
-  );
-}
-
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
 /** A saved analysis on matching evidence, local interpretation after edits and optional custom Claude prose. */
@@ -228,7 +188,8 @@ export function MemoTab() {
 
   // Every figure is read against the model as it stands, so a figure the model has moved away from is struck out.
   const reading: Reading = { facts, company: name, asOf: shown.asOf, unsupportedAtWriting: shown.check.unsupported, given: shown.facts };
-  const figures = memoSegments(memoText(shown.memo), reading).filter((segment) => segment.kind === "figure");
+  const segments = memoSegments(memoText(shown.memo), reading);
+  const figures = segments.filter((segment) => segment.kind === "figure");
   const struck = figures.filter((segment) => segment.fact === null).map((segment) => segment.text);
   const unsupported = [...new Set(struck.filter((text) => reading.unsupportedAtWriting.includes(text)))];
   const changed = [...new Set(struck.filter((text) => !reading.unsupportedAtWriting.includes(text)))];
@@ -285,8 +246,8 @@ export function MemoTab() {
 
   const byline = custom ? "Custom memo · " + modelName(custom.model) : memoByline(snapshot);
   const sourceLine = edited
-    ? "The model brief follows your edits. A custom memo sends the evidence below to Claude only when requested."
-    : "Saved assumptions and filings. Edit the model to test a different case.";
+    ? "The model brief follows your edits. Requesting a custom memo sends the full model evidence to Claude."
+    : "Saved assumptions and filings. Edit the model to test a different case. For educational use only.";
 
   const words = facts.filter((fact) => !fact.source);
   // Stale: two columns, what Claude was given and what the model says now. The Moved mark keeps its one meaning
@@ -295,52 +256,48 @@ export function MemoTab() {
   const rows = factRows(facts, given);
 
   return (
-    <>
-      <Exhibit
-        lead
-        title={title}
-        actions={edited && status.configured ? (
-          <TextButton onClick={write} disabled={working}>
-            {working ? "Writing the memo" : custom ? "Rewrite with Claude" : "Write with Claude"}
-          </TextButton>
-        ) : undefined}
-        source={sourceLine}
-      >
-        <div aria-busy={working} className="max-w-[68ch]">
-          <p className="mb-3 text-note font-semibold text-claret">{byline}{quote && !quote.manual ? " · Price on " + longDate(quote.asOf) : ""}</p>
-          {/* Read out when the state changes: writing started, the memo arrived, or it failed. */}
-          <p role="status" aria-live="polite" className={working ? "mb-4 text-ink-2" : "sr-only"}>
-            {working
-              ? `Claude is writing the memo from the ${facts.length} figures and notes below.`
-              : custom
-                ? `The memo is written: ${figures.length} figures, ${struck.length === 0 ? "all found in the model's results" : `${struck.length} not found`}.`
-                : ""}
-          </p>
-          {edited && problem && (
-            <div className="mb-4">
-              <Notice tone="error">{problem}</Notice>
-            </div>
-          )}
-          {custom && <TextButton onClick={() => setWritten(null)} disabled={working}>Return to model brief</TextButton>}
-          {checkLine()}
-          <MemoPage written={shown} reading={reading} company={name} />
-        </div>
-      </Exhibit>
-
-      <Exhibit
-        title={`Model evidence · ${facts.length} figures and notes`}
-        description={`Select a figure to inspect its source. Unsupported figures are struck out.${given ? " The model has changed since the memo was written, so what Claude was given stands beside what the model says now." : ""}`}
-        source="Source: computed by this app from the company's filings and the assumptions in each tab."
-      >
+    <Exhibit
+      lead
+      title={title}
+      actions={edited && status.configured ? (
+        <TextButton onClick={write} disabled={working}>
+          {working ? "Writing the memo" : custom ? "Rewrite with Claude" : "Write with Claude"}
+        </TextButton>
+      ) : undefined}
+      source={sourceLine}
+    >
+      <div aria-busy={working} className="max-w-[60rem]">
+        <p className="mb-3 font-semibold text-claret">{byline}{quote && !quote.manual ? " · Price on " + longDate(quote.asOf) : ""}</p>
+        {/* Read out when the state changes: writing started, the memo arrived, or it failed. */}
+        <p role="status" aria-live="polite" className={working ? "mb-4 text-ink-2" : "sr-only"}>
+          {working
+            ? `Claude is writing the memo from the ${facts.length} figures and notes in the model.`
+            : custom
+              ? `The memo is written: ${figures.length} figures, ${struck.length === 0 ? "all found in the model's results" : `${struck.length} not found`}.`
+              : ""}
+        </p>
+        {edited && problem && (
+          <div className="mb-4">
+            <Notice tone="error">{problem}</Notice>
+          </div>
+        )}
+        {custom && <TextButton onClick={() => setWritten(null)} disabled={working}>Return to model brief</TextButton>}
+        {checkLine()}
+        <MemoArticle memo={shown.memo} prose={(text, id) => <Prose id={id} text={text} reading={reading} />} />
+      </div>
+      <MemoEvidence segments={segments} facts={facts} comparison={stale}>
+        <p className="mb-2 text-ink-2">
+          {given ? "Compare the inputs supplied to Claude with the current model." : "All model inputs and notes, including those outside the memo."}
+        </p>
         <div className="max-w-[60rem]">
           <Sheet id="memo-facts" caption="Model evidence" unit="Figure" columns={given ? STALE_COLUMNS : FIGURES_COLUMN} rows={rows} />
         </div>
         {words.length > 0 && (
           <div className="mt-5 max-w-[78ch]">
-            <h3 className="mb-1 font-semibold text-ink">Given in words</h3>
+            <h3 className="mb-1 font-semibold text-ink">Model notes</h3>
             <dl className="text-table">
               {words.map((fact, i) => (
-                <div key={`${fact.label}-${i}`} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1">
+                <div key={`${fact.label}-${i}`} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1 max-[47.5rem]:grid-cols-1 [overflow-wrap:anywhere]">
                   <dt className="text-ink-2">{fact.label}</dt>
                   <dd className="text-ink">{fact.value}</dd>
                 </div>
@@ -348,7 +305,7 @@ export function MemoTab() {
             </dl>
           </div>
         )}
-      </Exhibit>
-    </>
+      </MemoEvidence>
+    </Exhibit>
   );
 }

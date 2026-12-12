@@ -28,7 +28,7 @@ export const reitViews: KindViews = {
     comps: "comps-implied/priceToFfo/mid",
     dcf: "nav-result/navPerShare/",
     lbo: "caprate-implied/implied/",
-    memo: "memo-facts/Valuation-Value per share/",
+    memo: "memo/summary/",
   },
   exportButton: <ReitExportButton />,
 };

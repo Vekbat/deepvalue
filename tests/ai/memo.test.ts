@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { memoCitations } from "@/ai/memoText";
 import { checkMemo, MEMO_SYSTEM, MemoRequestSchema, memoSegments, MemoSchema, memoText, memoUserMessage, type Memo, type MemoRequest } from "@/ai/memo";
 
 const request: MemoRequest = {
@@ -187,5 +188,30 @@ describe("reviewed memo citations", () => {
     ];
     expect(references("UFCF is $105 million. DCF gives $3.20. EBITDA margin is 18.0%.", facts)).toEqual([null,null,null]);
     expect(references("UFCF is −$105 million. DCF gives -$3.20. EBITDA margin is -18.0%.", facts)).toEqual([0,1,2]);
+  });
+});
+
+describe("the memo's cited figures", () => {
+  it("keeps reading order, scale and different range endpoints while omitting unused inputs, repeats and unsupported amounts", () => {
+    const prose = "Revenue was $78,701 million. The DCF range runs from $523.15 to $957.09. Revenue was $78,701 million. Also $12.34.";
+    expect(memoCitations(memoSegments(prose, request))).toEqual([
+      { fact: 4, amount: "$78,701 million" },
+      { fact: 1, amount: "$523.15" },
+      { fact: 1, amount: "$957.09" },
+    ]);
+    expect(memoCitations(memoSegments("No range was supplied.", request))).toEqual([]);
+  });
+  it("keeps the same amount twice when the fiscal basis differs", () => {
+    const facts = [{ label: "FY2024 revenue", value: "$50 million" }, { label: "FY2025 revenue", value: "$50 million" }];
+    expect(memoCitations(memoSegments("FY2024 revenue of $50 million. FY2025 revenue of $50 million.", { ...request, facts })))
+      .toEqual([{ fact: 0, amount: "$50 million" }, { fact: 1, amount: "$50 million" }]);
+  });
+  it("only attributes an insurer's valuation range to peer earnings when that method is supplied", () => {
+    const cite = (method: string) => memoCitations(memoSegments("The peer P/E range starts at $183.42.", {
+      ...request, facts: [{ label: "Method", value: method }, { label: "Value per share", value: "$220.70 ($183.42 to $230.73)" }],
+    }));
+    expect(cite("P/E against peers")).toEqual([{ fact: 1, amount: "$183.42" }]);
+    expect(cite("Excess return on book value")).toEqual([]);
+    expect(cite("")).toEqual([]);
   });
 });

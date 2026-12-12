@@ -72,6 +72,9 @@ export function memoText(memo: Memo): string {
  * which the model is given outside the facts.
  */
 export function memoSegments(text: string, request: Pick<MemoRequest, "company" | "asOf" | "facts">): MemoSegment[] {
+  // Some insurers publish their per-share interval under a generic label
+  // and identify the actual peer method in a separate field.
+  const peerPE = request.facts.some(f => f.label === "Method" && f.value === "P/E against peers");
   const inValue = request.facts.map((fact) => keysOf(fact.value));
   const inLabel = request.facts.map((fact) => keysOf(fact.label));
   const outside = new Set([...numbersOf(request.asOf.replace(/-/g, " ")), ...numbersOf(request.company)].map(canonical));
@@ -102,7 +105,11 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
       continue;
     }
     const matches = claimMatches(text, start, at);
-    const supports = (numbers: Set<string>, index: number) => numbers.has(value) && matches(request.facts[index]!.label);
+    const supports = (numbers: Set<string>, index: number) => {
+      if (!numbers.has(value)) return false;
+      const label = request.facts[index]!.label;
+      return matches(label) || (peerPE && label === "Value per share" && matches("Value per share on peer P/E"));
+    };
     let fact = inValue.findIndex(supports);
     // A label holds a figure only as part of what it names ("a 20% yearly return"), so only a figure with its unit is looked for there.
     if (fact < 0 && unit) fact = inLabel.findIndex(supports);
@@ -123,4 +130,25 @@ export function checkMemo(memo: Memo, request: MemoRequest): MemoCheck {
     if (figure.fact === null && !unsupported.includes(figure.text)) unsupported.push(figure.text);
   }
   return { figures: figures.length, unsupported };
+}
+
+/** The reader's index includes only amounts actually mentioned, in reading
+ * order. A range can supply two different amounts from the same fact. */
+export function memoCitations(segments: MemoSegment[]) {
+  const seen = new Set<string>();
+  const citations: { fact: number; amount: string }[] = [];
+  segments.forEach((segment, index) => {
+    if (segment.kind !== "figure" || segment.fact === null) return;
+    const next = segments[index + 1];
+    const amount = segment.text + (next?.kind === "text" ? memoScale(next.text) : "");
+    const key = segment.fact + "/" + amount;
+    if (seen.has(key)) return;
+    seen.add(key);
+    citations.push({ fact: segment.fact, amount });
+  });
+  return citations;
+}
+
+export function memoScale(text: string) {
+  return /^ ?(?:thousand|million|billion|trillion|bn|mm|mn|tn|m|b|k)\b/i.exec(text)?.[0] ?? "";
 }

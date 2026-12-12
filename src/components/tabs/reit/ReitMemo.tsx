@@ -6,7 +6,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice } from "@/components/ui/Notice";
 import { SpecialistBrief } from "../SavedBrief";
 import { Sheet, type SheetRow } from "@/components/ui/Sheet";
-import { perShare, priceAttribution } from "@/workspace/format";
+import { priceAttribution } from "@/workspace/format";
 import { MEMO_COLUMNS, memoRows, memoWords, type MemoWording } from "./overviewTables";
 import { useReit } from "./useReit";
 
@@ -34,7 +34,6 @@ function Wording({ fact }: { fact: MemoWording }) {
 /** The memo's facts: the figures by group in a table, the facts given in words beneath it, and the checks on the results. */
 export function ReitMemo() {
   const { company, quote, results, spec } = useReit();
-  const name = company.identity.name;
   // The method is said in the title, not set again among the facts.
   const facts = useMemo(() => spec.memoFacts(results, company, quote).filter((fact) => fact.label !== "Method"), [spec, results, company, quote]);
   const multiples = results.valuation.multiples;
@@ -46,15 +45,10 @@ export function ReitMemo() {
 
   return (
     <>
-      <Exhibit
-        lead
-        title={head.perShare !== null ? `${name}: ${head.method.toLowerCase()}, ${perShare(head.perShare)} a share${head.low != null && head.high != null ? ` (${perShare(head.low)} to ${perShare(head.high)})` : ""}` : `${name}: no value per share on the figures filed`}
-        description={`The ${facts.length} facts a memo on ${name} rests on, by group, as the model gives them on the settings in use: figures in the table, facts given in words beneath it. Each opens where it came from.${head.fellBack ? ` ${head.fellBack}` : ""}`}
+      <SpecialistBrief
+        facts={facts} head={head} warning={head.fellBack}
         source={`Source: model output on the settings in use; each figure opens its filing or its formula.${quote ? ` ${priceAttribution(quote)}` : ""}`}
       >
-        <div className="mb-4 max-w-[68ch]">
-          <SpecialistBrief facts={facts} head={head} />
-        </div>
         {rows.length > 0 && (
           <div className="max-w-[44rem]">
             <Sheet id="memo-facts" caption="The figures a memo is written from" unit="Fact" columns={MEMO_COLUMNS} rows={rows} />
@@ -62,7 +56,7 @@ export function ReitMemo() {
         )}
         {words.length > 0 && (
           <div className="mt-5 max-w-[78ch]">
-            <h3 className="mb-1 font-semibold text-ink">Given in words</h3>
+            <h3 className="mb-1 font-semibold text-ink">Model notes</h3>
             <dl className="text-table">
               {words.map((fact) => (
                 <div key={fact.key} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1 max-[47.5rem]:grid-cols-1">
@@ -75,21 +69,26 @@ export function ReitMemo() {
             </dl>
           </div>
         )}
-      </Exhibit>
-      <Exhibit
-        title={checks.every((check) => check.ok) ? "Every check on the results passes" : `${checks.filter((check) => !check.ok).length} of ${checks.length} checks on the results need a look`}
-        source="Source: the checks the app runs on every REIT's results: value against the price, the implied cap rate, and FFO against AFFO."
-      >
-        <ul className="max-w-[78ch] space-y-2">
-          {checks.map((check) => (
-            <li key={check.id}>
-              <Notice tone={check.ok ? "info" : "warning"}>
-                <span className="font-semibold">{check.ok ? "Passes." : "Check."}</span> {check.message}
-              </Notice>
-            </li>
-          ))}
-        </ul>
-      </Exhibit>
+      </SpecialistBrief>
+      <details className="border-t border-rule" open={checks.every(check => check.ok) ? undefined : true}>
+        <summary className="min-h-11 cursor-pointer py-3 font-semibold text-ink-2">
+          {checks.every(check => check.ok) ? "Model checks" : "Model checks requiring review"}
+        </summary>
+        <Exhibit
+          title={checks.every((check) => check.ok) ? "Every check on the results passes" : `${checks.filter((check) => !check.ok).length} of ${checks.length} checks on the results need a look`}
+          source="Source: the checks the app runs on every REIT's results: value against the price, the implied cap rate, and FFO against AFFO."
+        >
+          <ul className="max-w-[78ch] space-y-2">
+            {checks.map((check) => (
+              <li key={check.id}>
+                <Notice tone={check.ok ? "info" : "warning"}>
+                  <span className="font-semibold">{check.ok ? "Passes." : "Check."}</span> {check.message}
+                </Notice>
+              </li>
+            ))}
+          </ul>
+        </Exhibit>
+      </details>
     </>
   );
 }

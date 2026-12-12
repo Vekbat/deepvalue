@@ -1,2002 +1,2002 @@
 {
   "A": {
     "digest": "01f48c619b60692939678126a49ad0bc77ac27b24c8086af43e9a290b6e44c5e",
-    "reviewDigest": "c0be5ac9ca770c72bfbbcd7ccac587d323ad47f5f511dd693f7f61892ef5767c"
+    "reviewDigest": "c90480a850d750243b1333e4d592c1afd801eba08a035b8c201094a1c428aac8"
   },
   "AAPL": {
     "digest": "2a27ac7e39cb4e1c950755e84a1d0c380076983c2846e2eb87590b2a04846bad",
-    "reviewDigest": "13fdc5aff8f07635b954f7a1284752462b8f4023c68222d0a9f974b23e745ccd"
+    "reviewDigest": "1bc81624b4c9656fb4bbe84663f26d78abe6440181913653cdd84ae2ae215b24"
   },
   "ABBV": {
     "digest": "d2570100185d933e2ae2073eb5081d04ebd051020bd4ba1140b9d44a21919230",
-    "reviewDigest": "d275bc6b344fdb865e97a169c911dbb76a38e43b247e486319f038c53bd693a9"
+    "reviewDigest": "05f6b0eef685bac19d9a4b1f51fd0135bfa8737812c0ca7cd037f81c651d82a7"
   },
   "ABNB": {
     "digest": "e5b3480b0d9da2815cf52899ce6634462b9d25bbf4a55a89802e2746f933c5f6",
-    "reviewDigest": "26aacb8a834f2a8678ff61e0783126c9f8915834ed2492b7b4a9d18f63078a00"
+    "reviewDigest": "81e3b8c8d18c9a3a6711d12daeeb070d84cada93da548d4bf90c28df845a2226"
   },
   "ABT": {
     "digest": "1cbe0bb26840de269890c359852d9e8d4d6f4794d3d9efe558e4e30850fff166",
-    "reviewDigest": "2a150ef7a5715f95038eea4e7f721bb3c80b0418eeb54191f6e5ff4d9ad8ed1d"
+    "reviewDigest": "24281a025a2b94240c802900ed21bb2dc89954e07a8a34fbb4efceeb01f5fe9b"
   },
   "ACGL": {
     "digest": "3ed58159889da2b38488ce59d6f7d606994e660f6dceac8b252c42392ec0af37",
-    "reviewDigest": "64f4504505994a4832d06f985d3b40593a3005789795cd45986f9426b248d9ff"
+    "reviewDigest": "f79815ba7ef172c510fe11bfa0a5f9fc9c1a9865270ddd777196735f77becd9b"
   },
   "ACN": {
     "digest": "9be8d40dee047e4b51dd2a6194dba42f08a8c386a0016d08688ee851b8a03c90",
-    "reviewDigest": "4a8487c62ef532c9a01f70ae2aa34d3d59a9acd5b0781d2af4b4f7f836b4ee63"
+    "reviewDigest": "0b2e811aba126141da18a9f37e99bedadd45ae545165a02826b97e3987699603"
   },
   "ADBE": {
     "digest": "26a68ee95c9b2ed2d6f4af4f0c97453bba55f49a3bd3ca3f0c200c7c7c24d7cd",
-    "reviewDigest": "cc98890534da9cbed31c2af8e1a19e22946e238b3994622a87feae7e8c18e8b8"
+    "reviewDigest": "6a89048e86e127f2861ea3ee3175ce541c942e796ec75a80c2e19270a46a9c2b"
   },
   "ADI": {
     "digest": "818389477ea43601bb2b99c4641849bb820f90165502adc5d8a44725a59bd835",
-    "reviewDigest": "b6a9c067e2cf68b2bfa8e6cdebcdbbf16d63dfe804ee50173652502f7bfb4db3"
+    "reviewDigest": "ce7a69c302d94bd5f77dce829a5d6226fafb6a756049e5da33092ee08ccbfebe"
   },
   "ADM": {
     "digest": "d100d93a994ea8d12bdd2639e4a4b8ba8f0c4f3e70fcd808dc0ba719d4710df4",
-    "reviewDigest": "b3782cdd97c556a6c1afbbc49f2d0ffa293ce92772582453c37dec739422849e"
+    "reviewDigest": "9918a2144f9bfa2c0cccb2fdfe6e51135b44fcdcf6a4efa7bffd361fb780b5c0"
   },
   "ADP": {
     "digest": "51aef6c0fd4ded623e2ed91444a3636a827af852fe60c42600a8092b0f9a982a",
-    "reviewDigest": "1c57b0aff46751a0365d722c3706f91e1194a7acc1ec6a0772a8d13f558cc83f"
+    "reviewDigest": "524fd28f8ebe8212ff7c99198b240205612c88e8873875e908aa595a4cf919d0"
   },
   "ADSK": {
     "digest": "20e70fddc285f8b3944175df6d4a6bd84414cb2af61a6ecb2f7b574b0eca2915",
-    "reviewDigest": "be3505990392f055c6d75119e942323146685cf768f284d91dc0e293d4d39893"
+    "reviewDigest": "93569c93efd3abc63147d89c7ee031c0149bbd671c487757496b255a1066290e"
   },
   "AEE": {
     "digest": "cc06d118e532feca1b5858fcfc0c9d17a5918eefade00b4492b31517d9e17e1d",
-    "reviewDigest": "f38c50ac2f2981f7b22a0a529a25e519915258b6ee9fb1a3a5f8552e4a342230"
+    "reviewDigest": "4b3262edbdf21fa40290637d861263721d63006fc24d549fe4cd927b6134f7e8"
   },
   "AEP": {
     "digest": "c47333e5eae63be54904e8fb1799f06e5e3feb8d040f70790f55b071e2155963",
-    "reviewDigest": "b91673ed51fb33f0e0f5a1ad1ab808133055f3eadba84ce527c15bacab9b12c7"
+    "reviewDigest": "074adce7bee7b6691aa4400c5da5918ffccb5085d6e14752302d16b252d9cbbd"
   },
   "AFL": {
     "digest": "d45d75d456bdc6a9fa20af177999b9dcf692c44c023130acaa220f72502959ae",
-    "reviewDigest": "bfc5bc7fac2f592c8c5a035f9fe7beb440c811f4339d0bea570d2260f3015f4c"
+    "reviewDigest": "f49f03b2fc7af42df3828e6cb6ec35345f39a1688762f183f163dcee79a05767"
   },
   "AIG": {
     "digest": "1391e7173f76b9c318b29ec94980495a3baa0ca0f557ec33dd17fbc7a49e6001",
-    "reviewDigest": "7e0a2f4c4d3ed857e044cc90ce30d9f49b863e66cfafbab1a6c7e166db873b02"
+    "reviewDigest": "6f5f984231a65ec916525429d49d5329add7a65ca4bf95f553fee937876373e8"
   },
   "AIZ": {
     "digest": "72a896563049df6bed98d5186a1ed6c3293da47396fa2e3859494e87ac9e2487",
-    "reviewDigest": "24f68c0fb924a368cc3d1be8e75103d829c3fca71fc17e4f228b7321cd5714a2"
+    "reviewDigest": "fe21d8fbbbd5b75acc22e3ca0528a81423b9d5894c7888605c13dc9bd1d74c78"
   },
   "AJG": {
     "digest": "ab68b4dd7cd54bdc7174651ab45950a050e278e396fe5918ac4cb985d58f63b1",
-    "reviewDigest": "9d229bafd4f339de1f16ce875860938c046ff7ab121a0635ddc2f3765b06ade1"
+    "reviewDigest": "c0f99654b7920c97f44464f12eff6818e057a7399307002c083bbbbfe46c4075"
   },
   "AKAM": {
     "digest": "8ae93618dd1d857ad53d865876389edef2d01f3f83d0dd10a0f88df1620659cf",
-    "reviewDigest": "725a84829361844990f6d7517288028fbefbdc365ef528e2fea6617226c5d15b"
+    "reviewDigest": "80dc6ae542bc1e836bca62eef3f2c615dbef1d1a6251e30efe6f70f2b0971b7f"
   },
   "ALB": {
     "digest": "c35b5e8a4c563a83a00be460672521130989e96ccc7935ee6828c3365e49ead3",
-    "reviewDigest": "925285f1f630a4233f93a5f46acb1220ab6895a5194e7f04c8720fb372e9927f"
+    "reviewDigest": "c0a8a4358c22876c3f0c22db5dd805b4c2f897e260c874b1775e48270dedc514"
   },
   "ALGN": {
     "digest": "da7c034eaf42ffb56161ca3cab3cb04cbfcae78583fd3548bf09f7eb449312e7",
-    "reviewDigest": "acf2fc5da4d1a821aacdaf0a55d4e13b3960df71ab7776da5fcb88f5b579c5c2"
+    "reviewDigest": "90c04fb89e4174ab76829bbeb7a17edfeacbf5bbaf05ea54a4e2b96c2b2fd93e"
   },
   "ALL": {
     "digest": "e3d65a626aa6d91a6e14b7d8b3dbb35ef2998ab1ea3f01c51d4d533ee267509b",
-    "reviewDigest": "dcc571f364097f5d3567f842002f98f453460d2080a4edce6b476bd52be7090f"
+    "reviewDigest": "2eba01b2e8f743500593c63060bfd52640e7b2dc8525a282ca72c0f591374207"
   },
   "ALLE": {
     "digest": "08324932fba018ce4a35ea5316da5749da80ec5190af79d80646f92e62f76a4e",
-    "reviewDigest": "ea8599c329bd719b3079b7e552e2845e5f1cf27ffab53f9961a61947ed8e57c0"
+    "reviewDigest": "da9f0ac5a779a1fae2bf5a534bd26f1bbc111b9a9f2cdd666a3f452c88e9e727"
   },
   "AMAT": {
     "digest": "6064e45c0d438b19fa386313d38335c2664f10bc5f025bdefdc844519d49c278",
-    "reviewDigest": "c3fe2a6374cfbd5f661aff16dcf08c2a2f17977740f3c254d24d21d75e822e14"
+    "reviewDigest": "3360382d42a0f127ade2ce2d183f132e2d4d60c57faad5712eefc6e82e3f00fb"
   },
   "AMCR": {
     "digest": "216a3a1b2475c2df9331536ae7d450ecf8029f5718bfa8f121f2902eabda5e60",
-    "reviewDigest": "9e61711865a39b445e82382b0457a358117993d0b7ea17f950ecc5ccda100739"
+    "reviewDigest": "50a2c1562b7d965cee22982046364de227015da1fd68433600f4ceef84beefd6"
   },
   "AMD": {
     "digest": "369e9e357b759d5754c47c7f701989e1858ab3951ac7b7ffea4286e9ab4e95ea",
-    "reviewDigest": "ec17e6ac62752c1d01fd6fa14d7abc4e5add541f8147122efd5f6f9308365724"
+    "reviewDigest": "ef0be255686d7f5e53506c780bb187ac2c6b91f85ff6860bbcc678d99ce632c4"
   },
   "AME": {
     "digest": "e0fb42a449262a2c508757a591c197c6de94cc91d3a7b8e07436d824fa46e3eb",
-    "reviewDigest": "9a1eae5906ce55f33a4c63e4bb08d82e35003f81c653543755a722f0dc9b717d"
+    "reviewDigest": "34a5813654b7a3b185fb8ad4fe888103b5edf0a5e94c72c3cf8261d6c097b27b"
   },
   "AMGN": {
     "digest": "a8ec2c1a46ed0e0da60e502c7910639e29bd9702aadeb5e95adbaace9aae1207",
-    "reviewDigest": "6ebd5d44f9fd571ddc748f50dcb8564ee2b9cf2f3b350ab28536e343835fd58e"
+    "reviewDigest": "8c02e242f1807c28863f85af3e50eab19e42a8bccfc9fcaf385d7870d94582f8"
   },
   "AMP": {
     "digest": "d298f231fa1dc01ae8bb627ee99c74d9eec6025a5c4ca288a2621c7952d0df4e",
-    "reviewDigest": "cda197626b4daff1918e1732e61dee22dd816c497b7d443de3d2ecd51cfff108"
+    "reviewDigest": "33c4b9dc69c25e4e123099662978ec72c80a6ca8cff19a4eb7055c199cb7508f"
   },
   "AMT": {
     "digest": "b055433ed3227e2810ba3377a7ceb2bc3d96be511fe659148608720ccd5c53fd",
-    "reviewDigest": "583339d39996ecb9bd8c2eb7a1b1147acf89f2a5b88ead3fb3d788b1f66014f8"
+    "reviewDigest": "e85bd3abd03043ecb9f023c8b01413780be43b749ac49c57b3a92f12b40df53a"
   },
   "AMZN": {
     "digest": "8421405e12af09d27a689bbb90c46ecc0c09ab20b1d677aa5b024222459267c6",
-    "reviewDigest": "214f6b84ef2f3de2f7386ac6abd3ef455396831ef981834a19cafcefbdd9b609"
+    "reviewDigest": "27e48a081da3c544c37f80e8fb00f5d9c0307edac75b551826fb80ea2c59d85a"
   },
   "ANET": {
     "digest": "efd87d5a67d053de601c216d4437ac58b7ccf65d8b88e2afff1b500c6bafdb02",
-    "reviewDigest": "f400bb9d5ac80f1c8c9aeee5af66294abfef293178063b42fb25b65b9070f8d4"
+    "reviewDigest": "7dbdcfed56ac2b0c84d11ec345fe982d3d921f95dbf6c2831cb5cef8c9d27ac8"
   },
   "AON": {
     "digest": "be8a39a0727d41b382aeeb1c69903e2365b931e58a8701579b5e7f98bc168737",
-    "reviewDigest": "35941b4aab7032a3a495d0a003fc64eb9f445a2e05919015a443adedeb97d714"
+    "reviewDigest": "2e86585fedab06676db8999fbd29625b2b91253d78fe541b731f16d1d9c115c2"
   },
   "AOS": {
     "digest": "e150b6d4fe5502ff4c9c077f43e695cfb60a2fe79c6ae94c4b57ce26c03412f9",
-    "reviewDigest": "da4c8aff2f805fb9c80734d11ed8d766f01658ba335c69c402590d2af45e060b"
+    "reviewDigest": "7d3db421ffce74a71250b10b3b1ec4fd703ff6e1540e44248fa9935f1bfbf164"
   },
   "APA": {
     "digest": "e0bbc9d291024b6ab180c6df51ea87d9c080c223e8603743c4a09803a810ebc2",
-    "reviewDigest": "e766f2425b6c787884950184c6645fe58ec839b7d73c738a108aedb13039f946"
+    "reviewDigest": "c494a2a5e06de8c83da2f4c2efb0378cbbdd8099d436d8b8255f4f212c6a8358"
   },
   "APD": {
     "digest": "05d899362a685e3daa8661b97dc1a8ee697ee9ede1fb4052241343dba778472d",
-    "reviewDigest": "961917f2a6c5cc647e9578b1a47c1053cfbbb3cb2353e0227795de30213bb036"
+    "reviewDigest": "1b1b7cbe7e4efb36f7207d5902f24feca08aee769b763591dfc4a0712b48671d"
   },
   "APH": {
     "digest": "bd4aa64f51d74255adbcd68bd5a6a1002b014ec308f05ac766e85fd933b87230",
-    "reviewDigest": "8d75babbedaa35987f495fe572233f1d49c6bf4ac47e3de1e3782f2990a72dc7"
+    "reviewDigest": "b6210ae72197592d2efa6f2064e19bc36676d397a11d7d11191de526777ecb66"
   },
   "APO": {
     "digest": "a2e4bd7d06de9b8038a148660806efeddc5e1d78ceecd18d67c6193a031f2db9",
-    "reviewDigest": "8af7d9748988e927f20eb188f3115c5626d78c0ca665466fc7d14fa8f9c2a1c0"
+    "reviewDigest": "75786bfa667a1e1c33f87ed723d077822eb715499b493021e883752f1434405a"
   },
   "APP": {
     "digest": "002c3c1d7a2436609000973297c48a7b85acf4154ee4f5fcb644c04b77cc4ce2",
-    "reviewDigest": "3c8bc83f92fdc2239ac510332f1ca99c167ec3f42d5156d88344c5e3cb85af5a"
+    "reviewDigest": "e3d0926363f7e545218fa0f045685afdbfb95db0b0eeb21e047e26591309c05a"
   },
   "APTV": {
     "digest": "350a7f81fae3990c0099535ebf6e313ff91b74f0f4f8e8a692ffc3129cd8401d",
-    "reviewDigest": "72eb80108a655aa17d16d452f2190e2ef4befd3e92672e35f58e95c70a264fa7"
+    "reviewDigest": "9cfb15de3c89facbcfb47607d03d1b5e705f853b4b4078f3a40f052921b202f1"
   },
   "ARE": {
     "digest": "0bc12091107246829c1f131b6363c5e0fa73b51b8c66c0c599fa11fa878a2a3c",
-    "reviewDigest": "8589d09d4191cac1c14771a9821181233699688ecd312a9fbffade8a54271aa6"
+    "reviewDigest": "fd2512145033ecbd128b565e2b3f18735269bc3b7dfba45979de12ee0430fcdd"
   },
   "ARES": {
     "digest": "1590f0da231ff408fb9d59f0141b90d448399fb173debd5e0f3b20972c57c79b",
-    "reviewDigest": "0739cb73f29e4b1839174b7a9abc5ab95dc757d1ad51d58ace914f3b6c809ae7"
+    "reviewDigest": "7352d4f047737af7e1842a1e4a8d414c7d041ba2c41945bdd320395bf1e8c38e"
   },
   "ATO": {
     "digest": "c9cbc66d151614c4ae9f48ce62a7c707eb047eb1a17869b3bb5f35f7bfbfff67",
-    "reviewDigest": "f3e69fcaa12a142dd34ba92ca5fb9f9199e07c1508b88ce160b7e7023ccd9258"
+    "reviewDigest": "2aa4e232939aa4e5140c3dd679ffcae0aa258717e07473d5a806cd25f95c8346"
   },
   "AVGO": {
     "digest": "5889a8824c64aeb21ba8f8f36a63a71dd5a481434e1337e402bda3d324fbaf12",
-    "reviewDigest": "5c854812c1622748866f11fbea10f3e016c8f02e3a280d36d8d198650163ddf2"
+    "reviewDigest": "11552f9a28a69f11f1c8ee356b60b421465a4d5f5c595f73c4393bc3937e61c4"
   },
   "AVY": {
     "digest": "72f24f3ba30ed94f42339c6bd796a3ef9761cbd944d9caaffa8e2bcae4c18e67",
-    "reviewDigest": "9329637f887ef99e4bd85e717c164c38fff23ac8985bc565fca6ebaa338274a4"
+    "reviewDigest": "252b64a0d438185ad83985013b1f2a9ffe600f86c79744322b13f2300d51ace0"
   },
   "AWK": {
     "digest": "7aa4b065ea0994bb7b2b49494eb3e9ac9a9f66e0959155febe2fdfc31b948ff6",
-    "reviewDigest": "caf0b518e0d917c6e5befd2b9d4de90e4984e95ac1fda677f9a9f89f5c93d088"
+    "reviewDigest": "a91654b2944efd6a875e30f111e2920eb7fe8df1412d54ed204dfcc1f8414bb5"
   },
   "AXON": {
     "digest": "9e63146017140c3df99e58c3723eb761d7de836c850ce2b32641f7e8ec5cae3b",
-    "reviewDigest": "d65e29ac2f2fa9de35b3834f5bc83e3664f82b3d2faf0e1c3b0149bb5ad240ac"
+    "reviewDigest": "efbdacea127c2371cd42b0d7d37f1b709578ea2066e0f37b9f9fd10260444841"
   },
   "AXP": {
     "digest": "896b85ca875a6e34f27a007a13a01aa564b07d93e9a4cc9a5728016c5d154ce9",
-    "reviewDigest": "08332748a27265e80d49ec73bf6d6f1473f60c4dd875cadcb4b83906ba4e1800"
+    "reviewDigest": "c5363eeb59d307db12d5b6d9eddaa033cc785c790d4a2c9a85ac6812592deef9"
   },
   "AZO": {
     "digest": "b9c0e1875bf46b3f42b1837e5f2f050c6193b2d8e650a743587f31691a1ecb6e",
-    "reviewDigest": "002227ec965a6df934b4cd384c84d569c41d1d684f816703922db46c6e1869c4"
+    "reviewDigest": "22af03d7180437519206aa7cdf35a92fb604a5aa6098460460a4f0b0eb2a1dbf"
   },
   "BA": {
     "digest": "caf203fa1a9d72649bb87931dcd810546313bfb3735f09740d291d4261549b95",
-    "reviewDigest": "50a35491d4b1da8a7f6247fc93d285a5ad4c86f0fc7d1d32e30884f0d4813a83"
+    "reviewDigest": "eeefc6655c8f9bab38f94fb229e586e1dff44ba39f938917c84748db4014c7a3"
   },
   "BAC": {
     "digest": "4008f9f9dbb78b411e82055e8cb576b991cd8894b5a132151ef2a49528a13bab",
-    "reviewDigest": "a30f3929b114bea8556d0364df1c9b88052428fd04d175ca043d57a55b1b66da"
+    "reviewDigest": "16de3c60ffcdd885ef2925b10bc91c2baf5a16e3cb131fd96bafa73db2aa30d4"
   },
   "BALL": {
     "digest": "abd417d0790e444f22d2cd19a49aad5d7ee5ba955deb6cdf3f2f3a03cce33d34",
-    "reviewDigest": "d7932273a4645359442ff311e4c04aaec609ccf34b6cc014f45202f6846c18e0"
+    "reviewDigest": "e891804d3f3f14ff02d8077f404ae3e00ccaa66cdebfe04ed671d5c343449524"
   },
   "BAX": {
     "digest": "3efebe702667445307eab4fef42497e5b77121f5712c751fcfa0c7f15aa5828d",
-    "reviewDigest": "c4e4ee589586861ab6f0fbabfa143d9dd69272f6ab049b7fe605116044320f96"
+    "reviewDigest": "06488dd5989fa1d210c1e8ca0118ff28a5434186a1a62ead6eae79ce3a71f78e"
   },
   "BBY": {
     "digest": "e75857abf5fdfa055bc76928c30181871a223fe0c8261469ec4ba51cf501a3f6",
-    "reviewDigest": "e506d98966ed6720e5b0d571d636b7c9404711f20932eb6d9da198b002fcd8bc"
+    "reviewDigest": "7d070cf14aafb39ed18cbbd5cb302c841d317daf10f19541015bce2ab19e514e"
   },
   "BDX": {
     "digest": "7a518c9dba2a412394d89a9a9e4265e35b19c11c151625be1d3d0b88f54ab7da",
-    "reviewDigest": "2d9150780d9afec736e33f5ae9f20e14f4573cc075dd5f0e8dac402adfe245ff"
+    "reviewDigest": "57ec9f051caa9ac6f0c9d4902f97e04079dbfd0b385e8a95d5ab4d5eefb276fa"
   },
   "BE": {
     "digest": "63ffb1d84beda56764174e56de0559c69ef2f9dffa2afa81fe2984b41648f93f",
-    "reviewDigest": "a6c21239d7a44d6178a2b7464a9a3a5883f70abd85965cd56a7ff858aff175d3"
+    "reviewDigest": "4a893f6a9dd491663a5c7cbdbd90396f9d4af491665793b69242327883a7b18e"
   },
   "BEN": {
     "digest": "6bfe59940a52ceeef715b58ff427f02663caa78006ca4b4cdeb618c508767d17",
-    "reviewDigest": "1d6baaa9ef29adc4d99ca4faa80aff77682ea77540ce1ada3b922e3334a9db93"
+    "reviewDigest": "b863404bf64abc2a8ad687e2b673f3d8daa5441c3d206e96a4baa15484dc7969"
   },
   "BF-B": {
     "digest": "2aab13b8d45c15749eace8f64e8a646f069040d0b11343cbb641bd6ea0edd28c",
-    "reviewDigest": "a4f69fb45b4923195ed34a3191b975751e1a074ef3b75e1a239f15a3bff3b072"
+    "reviewDigest": "8ad4f30625c54158e6dc5f0cd3afc257e8951b00803ea4e3974fb3b7a25c325c"
   },
   "BG": {
     "digest": "106c7f273d19cec1e5d982158b3b8b29ead5101db07c0147b22ecb8572b9c2e5",
-    "reviewDigest": "068fadfb2a72422b9348f0fe89cb5b0727a86607a0d3e31eb7aeafbb05a195f4"
+    "reviewDigest": "d94ec262dc6ebae8d4dee63863ff81e5b57b8f5157b9338612d59e81109acd06"
   },
   "BIIB": {
     "digest": "6c9eae50e16f17005af67d7376dde7ad8769813e1019ecef9ba8ccee2405a03f",
-    "reviewDigest": "ffc41f29420b37de4c009d3c0fe8b9668cd17bae1d1f059054d0de3d23047095"
+    "reviewDigest": "9b080ada3e1f5c957d982f065c19b1b0aa4864d1c35ca6071f076d163ad35140"
   },
   "BKNG": {
     "digest": "fb9c6bc037a46cd7fe60a7ced2d74013b54bd05c86a5b7be05874837ec92d941",
-    "reviewDigest": "bf4e303921e39fa0fd0c95371f0666cf97c702063541eac1b8cd4a47a24e3f4b"
+    "reviewDigest": "6b5e3d546a88f39fa06d27c213f024f45e6063d9afb94eab5b6c0deee27adf24"
   },
   "BKR": {
     "digest": "99df377580ef19ec2e8b4be4e124d4550eece32af94b02b3e5189db148c63f86",
-    "reviewDigest": "4d541a53fd272507daf5d312a04c591685b10f94a2bd0955b4fa7c8f0a717a70"
+    "reviewDigest": "821dd8a61b22f36456ecaa5a4b7b3944b6796076e83fa268dffee49bdd540ea5"
   },
   "BLK": {
     "digest": "c24f017ce2c16324fea394487e5076b1a0375cd890cf986c8870b254260595c3",
-    "reviewDigest": "6747c764bccbe24ec99c66f25f02ca9e441c5a2990e4c1a63fed6077144a874f"
+    "reviewDigest": "cae34033813288162c087a5a488b111c1af9a3ae43d047f9f66a7a833208ed6d"
   },
   "BMY": {
     "digest": "3b496a5d45ab3fba5dcfd0f25edc4f53da8f828d4523b43c14be1f1489f39976",
-    "reviewDigest": "bb309e7ac838ecb4cd0120e7884f6228cfbb0b7780fddb657f9e7eabce1f4441"
+    "reviewDigest": "b5d2d1e43f269dd1e583429631649330bdd4ca61cea3f7b984286472e2f323da"
   },
   "BNY": {
     "digest": "c6e4fe53e1955dbd7d24ecac4dba372f294d1d8d68c65ef051fbaf4f1ab016ef",
-    "reviewDigest": "61c3f4c03e856db30d0ba344ab28acd1a3b6a58c412ee500eda5b4a4e55146d0"
+    "reviewDigest": "469863bf9a0cf40d2e6d9bb9dfa61509c77c6589d8c7ae1ebfd331d6edba9738"
   },
   "BR": {
     "digest": "f7ab95c79f182a2fb2a8db5d1fbe4973c629caee43744e3baff5559d2675980b",
-    "reviewDigest": "3d2385b6e914f1bdf3ce3ec1809066bcd248f64ce28e2424944133fd040d3254"
+    "reviewDigest": "859e624189a3d581aa9528145f7bbae9db13dac40d856264d66f330d243e88ba"
   },
   "BRK-B": {
     "digest": "f017fe76c90bc9a9d804627071c1695ff27e558d82febe6d9df452af6acf6ab9",
-    "reviewDigest": "1f4018fae5deab83e5edec64e7dd98e6700a02c1d354bba33599ec21b0c999b6"
+    "reviewDigest": "5ad30476fab3cfe24fb991467f9912d0a75a9ff9a8bf6cd5c2e555a10d1cefa5"
   },
   "BRO": {
     "digest": "12ed4d5c8d93c1d25e045e0d67c4c71eff85eb38105f74ef3f0d1fbed270408a",
-    "reviewDigest": "843ba8fcb2f693da80d14f1beacc5d1049fbfc32a5c48a8e8dfb27627f9656bd"
+    "reviewDigest": "13cf9beb090fc50766bf32d34944a7ddafc6c9c6590d8bbb2b84deec7a2ea2bb"
   },
   "BSX": {
     "digest": "8aa4053669cd8f4d11475f19a0b0a76f07478cbdadd9672cb8c82a672f9691aa",
-    "reviewDigest": "00293842e994bcad084e3873b805319d72cca668bb5968e4431fd9930233fe3a"
+    "reviewDigest": "2a19c0f27f44d78dcae44600890c8ff9d61ee4253355f32b592990521e9189a6"
   },
   "BX": {
     "digest": "0012bc89a8d15b4202eeafb58cdd61b6c2d546c65641d79d1a913c0bb5ec3d9c",
-    "reviewDigest": "ddc299b84d79d5818ec31d2a9c5e2a88a72c3c8c59a7fe265ec15a015e0d22a1"
+    "reviewDigest": "b9703e1d30adb529b147581678d8fdd06fb05c9a98141a94af136064fe1ae645"
   },
   "BXP": {
     "digest": "549061d75ed3e654f7b110212fee3a57ab4f2f30a96900cac348169023fa2375",
-    "reviewDigest": "13727a7c7bf6b3f55296e2c99829939a99b4b867b896afcb27e64a7125b6395d"
+    "reviewDigest": "be9fbee1ecf396316408517fa5b6083c61189140b290911d31818203f29dac19"
   },
   "C": {
     "digest": "b6e2fafc21eb1d59336cf59f0d28f1baac89e262768d8c9041285a4b67672409",
-    "reviewDigest": "29d98c3cba1028e87a6a223aaa378c73c743f9863cc4489585a40f16dcbf7afd"
+    "reviewDigest": "f90a7381602f94d41e9db60d9b642e61fbd3650bfcd41c3a2bb6ce1e4009879f"
   },
   "CAH": {
     "digest": "cafa1f36ff363cbed566958103b9e0778d0e94db8a8552462fb00f4d9904be67",
-    "reviewDigest": "093e8d507a676fa6a337a65c10b0d13fd5044814e0a960bfb4eebae131386319"
+    "reviewDigest": "7e94ea7a130304a2456b8dd8d21dbc6fff20a8de170289048d0d0ec3e4575d12"
   },
   "CARR": {
     "digest": "9f4edaf970c1dd708ee25faad536effd58427460f918cbe0ffcb8cc3e2717bfc",
-    "reviewDigest": "dc0b73fd38a1c0d6dbaabedcade97f106a61d124ebb9dab6397739edb15169e4"
+    "reviewDigest": "7e86f7b298e5f35da3f28c3c7f2f52e232cd6fb4d3c32165a7d008f956bb16f3"
   },
   "CASY": {
     "digest": "29f227d83ede200257b7ffca564465409de083971a9f4b042093c76ac0e8b7e7",
-    "reviewDigest": "70cd5ef5e2f89d0e38c39ab572f92e95b107bd6e764fe471e95256708219161c"
+    "reviewDigest": "6ce86d2729959eab073ec5bd7203ef3a9aae7a136fb6af4f794b799f31c69f85"
   },
   "CAT": {
     "digest": "f46da86197f80d0c4731c04738de422dc8e51a7078f06a9eab4b906312c83a75",
-    "reviewDigest": "789420fb04b5f1f9a5a52c38bb359d60cc7641e8275a40f9818d7d6d41e8543c"
+    "reviewDigest": "c8e0aaaba0d9bd74ec0ba14c962c452abaa24e818617536b014f622ac4b6d864"
   },
   "CB": {
     "digest": "571cadb3cf3e7f99fee7acc2095c953eac85f177925be8a41a05165c0ac088e1",
-    "reviewDigest": "6e4a4df13063f632b3db0c82ca594ecb680d6d14599894bda15bc18a675338c0"
+    "reviewDigest": "b4004226f133f9276f09f90de9e8225fecca0b46646a42107e02c81d57e6c8bc"
   },
   "CBOE": {
     "digest": "0841d88c6373c1d0d93c8de657a5d489f979a5fcc0cc18430785620b4b932181",
-    "reviewDigest": "ab310b3c5efcd185b6a4410496f6c50d9ea69fc6b55ae09f8b28064c5eabd282"
+    "reviewDigest": "98efbd5e6d7e6d997055bf6d7b5cdd6173f4865cf46e59efc0d4d3ce26c56e3c"
   },
   "CBRE": {
     "digest": "f019a0db0bad79a58ed542dfaa7e392d2ec3bcf611c18d842d46b963eee80a15",
-    "reviewDigest": "82b8c6cf18d47badadf24db5055c2290bc6e09cc77af99e8b1a385b37fadbc97"
+    "reviewDigest": "0e1c74936b57eba11dcd06c432cb48e2422ed18497f77563936ccde4e2650f2d"
   },
   "CCI": {
     "digest": "8e7966ef2dac9a61710db71483c9c33b54afc12d3135de1e035303120fffb130",
-    "reviewDigest": "079a58aaf2729507e840f162d14bd62072e97db3f55ba34a62cdf39ada515f72"
+    "reviewDigest": "93b70529439f9bc5d4100b24d94eb97db6b97984e91435b595eda04358af53b0"
   },
   "CCL": {
     "digest": "cdab3894447ecb17976cfaccb8538fe26191c023abc7403095915c25c4c76a99",
-    "reviewDigest": "7f7a4d3ff4134be31804138f2d8cbf57fb0a45db9e82bb0e37c2c436bfca22a8"
+    "reviewDigest": "79f8941bd9bfbf4ea529544a4bf0af44072c0b09e1672ee7182ac6d592493c18"
   },
   "CDNS": {
     "digest": "5034bfba693c8bb4748a496095ffafbb4dd510fd762b5b95f32a4fceea31424f",
-    "reviewDigest": "99ccd0815b6fd24ac3f6e1b789a95d74086355cb9a4010ccbd7d1c3bc4f1fa54"
+    "reviewDigest": "01817bd994ea8160945ee9913dce165a7a1b115c017f73daddae3f72e363774a"
   },
   "CDW": {
     "digest": "7a7c7bd63e77eb2220d7772896a79957588c479017f5cc31f27de8fba5b509df",
-    "reviewDigest": "22beeca44652c571ddfe001fac8a724ed0e61421d5e8d67d5ebffed4d04f2f5f"
+    "reviewDigest": "422d283536335bfd17da87f3a7a9ef8b02d38082cea5ac8d11567d8284fe1633"
   },
   "CEG": {
     "digest": "5fcc7b78d762be122052bcdfda14cb4288438987b4c71daa88f6538975c93be2",
-    "reviewDigest": "2f80f170b9ea286cf21249a788270b03190c6837713767f9345720f08a101447"
+    "reviewDigest": "496055ae7d1e0b3603c75e16c880447b17c1e3907d2af748ee4731de84415bfe"
   },
   "CF": {
     "digest": "ff3a855c0d08daa92c5a2c73f421d459898525fa26c777137346c34495fb9423",
-    "reviewDigest": "43b7fe1c2ad48a808a32dcbe1eadf3188ac06f939316c8432c97aa34b511a0d0"
+    "reviewDigest": "19559bc560080a15d2b9923202f57042a6242b595b29129bbdbb5f758088d298"
   },
   "CFG": {
     "digest": "0c06294df9bf31bf8487658a6cff791e0c69926decd9654ecf3516e7c55e5bd5",
-    "reviewDigest": "7b7d2b328425e5fa56a3d087949a2478260d3c1db69800896bc901cdd05b705e"
+    "reviewDigest": "97176e15e623e2c37dff0a143313ff99eceedb74d93f3fc1fda7da3bfdd2db7d"
   },
   "CHD": {
     "digest": "b35fac0ce8d5e275d4bdeba597faa14f46c4320692f0bc24b3facbabbf10c30d",
-    "reviewDigest": "17474d39b856a82ba16f4170e6c20134496189bd2b9677c83faf6d14e17e242f"
+    "reviewDigest": "ccd65dd2c7667c1fc55baca5a3c2f853db9f2d0ddac1b3352bca28827bca8fab"
   },
   "CHRW": {
     "digest": "8fd8e305381e27ed883a633190d31fbd8a1ff5cea3f97e86ffb1c4b6e7d8d458",
-    "reviewDigest": "1b197cd1a89df2ad3348827558d138221065b53c8a9c17949e80412c9498f7fe"
+    "reviewDigest": "9853a1a7d49167d51d0170c9bca76eb9c55a6a4ccf64f6ea1d2c55e92476175b"
   },
   "CHTR": {
     "digest": "daf3152fd1b3821751f942cccdfc513fd18b4a2760c4fbe38f0acfe87cb5a3a3",
-    "reviewDigest": "0689540575692ed3bee5f253b1be51a06fa0ba86262231f4c731c81eba3685f9"
+    "reviewDigest": "faa64b3fd83267635f1c1f7963229b2df4ada120e21402caa34209be975cc79e"
   },
   "CI": {
     "digest": "ccd5e5dacdcbee0188ed3e03de53f3e7156e145a83264eb9cb7fde660f0c0cd1",
-    "reviewDigest": "17b63ed6f800148ca28bdbcb07e64f35ad512278e60064fd6d2787c66c26740f"
+    "reviewDigest": "4d69f8fbc40feb0f698656014b99e21fc8d57784f65d5f460e35b7aba8eb2f14"
   },
   "CIEN": {
     "digest": "52d338048da6edfbae21dd8ea1a89ce1bb8fa747bb4f1d84413a751e7c082573",
-    "reviewDigest": "850f76fa3250fdfa51a42be53ce1cb9c55187b2b36749b55c966321ceee4cecb"
+    "reviewDigest": "df8113061b09011cdb66056632aed42322f02bd716d80b12261f976ceb8fefa9"
   },
   "CINF": {
     "digest": "da212d8e52e8e6df4ebdfbb61964a8743cf5469bc0ad7f466647b1fe18ccc483",
-    "reviewDigest": "f3d82e3a2b58da106ce151448da30a988053fc8384c819c266eb3e8e690b8db7"
+    "reviewDigest": "fd8ff441ab09cca30b689163b2551fa8d21067d89179fbd54a57c5155be94ae9"
   },
   "CL": {
     "digest": "a7ebb671c8658dc6be5a1d8934dcc6b7c8e1aae782caf23bae628b003533e896",
-    "reviewDigest": "17b6afd86a0495a7b71dea813505e8f5d85c6b7968ba4cc026651b0d3a60f1c7"
+    "reviewDigest": "1cc128d394fc1c425ff208ed34a98527a7c8aad03aae5410f1238fbce1444fe1"
   },
   "CLX": {
     "digest": "0daab743ae4c3a315756d4d5566556b8670fd506c8ceb2b91c8af13632e9fdd7",
-    "reviewDigest": "64ca714bd52fad033966d34f01d73b87e6fe86df37b3e0822a5dcf38fb491c09"
+    "reviewDigest": "bd0b80d0880a2bb7b98518a1b44dfd329631bd944173ba5409ccf02a274374b7"
   },
   "CMCSA": {
     "digest": "1c096680b5606ec7c72559592f04430f1ede65656ca8554d0e448e804f4641c8",
-    "reviewDigest": "916d12c13102f0ef854ac7c3d27ba0bba00d83bcdb7eba5f75f9cba34a66cc4c"
+    "reviewDigest": "5efec07771897763930a8437e58f3ce6f3f41c5a2f107dd0632ef0044c01d703"
   },
   "CME": {
     "digest": "8cad93a9c52e1d845a3009abcf5ea0cd9ed6d0195ce7f866a3dab55ef5c6df0a",
-    "reviewDigest": "88771315c6120334b0c9081a69badf61c398ddae3021be35f6f01c6034e189e0"
+    "reviewDigest": "ee1f5502d4eb50862cd88cd4d2d72d5efd05f5fe7fcff79ac608d5ddf348efb4"
   },
   "CMG": {
     "digest": "ec4eec393c6ef4582ff2399d789b4e6d08db91d22350ea7448d4f865ef5fb7de",
-    "reviewDigest": "b87dc7af94f2abc47931a80874b7b22dbc994b76bae2b2d38e1d6fa7d3d53624"
+    "reviewDigest": "32b885df32221da11ae05206509f49d5c4a601376255d6e45fd813fd98615861"
   },
   "CMI": {
     "digest": "90a761fc316c1e83390d526f9e1479d90077a815c136692661a622c2f5c93c9f",
-    "reviewDigest": "622f4066e7fd1cbe1de0411dbe8542837b8be9db2c5eacb8a8e193913ebfecd9"
+    "reviewDigest": "99f61e185f913055a69edf4a77bd02e62b34466dfeb0c3915b0c3b9f49e60038"
   },
   "CMS": {
     "digest": "db63bf9337b0358eb76eb0cfa302d73a2ba811ac7ee6f38928d06ee244f7f046",
-    "reviewDigest": "97de0652ecc54e62f85f13add4c73e5bc591784edd8493c67170317050ca27fe"
+    "reviewDigest": "3a3bf01a6dc0fd9accf30df07e609a3ce9072a59f98938833625992109dad293"
   },
   "CNC": {
     "digest": "9088da84206841529765d47c3b7cb72de2a0d1173925884e9cbe1c0cab2cb796",
-    "reviewDigest": "61bd7f97b2b7d381acd7c19a1dc4bada865a0b81bda4a7db2a7b937565a06574"
+    "reviewDigest": "a42d2c112a2d03930728d2ebf5e9cd352fa941eea9c2d3158fb971d836e7320b"
   },
   "CNP": {
     "digest": "80e4fbb4ba954d0cdd2af971de34f9176432abeb63a9c7b9f35da43c639736d2",
-    "reviewDigest": "9ee9b90e5b333d744acaa7dbaf80fced0260b9aa9ac4c81d4371cb2bbaf21bd3"
+    "reviewDigest": "e5dce61ee44ab3b4f39f27847dcffaa538060dc9b395696feed005b545363300"
   },
   "COF": {
     "digest": "37711619903086f15b7412dc47ef42ad90fcf2acf823a8261502fcf5dcfae1ca",
-    "reviewDigest": "2432603cda0a69660d762d15259ff96fd4f1c0fce18713b4a99e25b6fba73812"
+    "reviewDigest": "981b05a632f721c6c5f71def85a8256d7f594e0043ee9aa0cf29b74a07fa8eac"
   },
   "COHR": {
     "digest": "5ae891c213f7164804cf1cdcd7adda96f18225c841fabeb779e05c4f8f5583ff",
-    "reviewDigest": "04642c25381417e66ea754b8c2a420a8b57529ac05c83292e2c4627989f18c42"
+    "reviewDigest": "12cf8f66739114be29a51f1b0e5b33a4c911aedc0f365b3fb52cd74516e06fd8"
   },
   "COIN": {
     "digest": "b4171b6372ca7f18f013e2c9794e8d2a30fb78a0d0f8dd125aeab0d5acf9c4a0",
-    "reviewDigest": "4c1731a3db38a58f054165cfe6eae41fcd49561377d272d1f30ad75e21a34605"
+    "reviewDigest": "86e6f4fd35254c05bc9641d788796661f3da1120edd16131659bea771b32973f"
   },
   "COO": {
     "digest": "7c1c6a5c3daf979bf6d87ab01f7f952f07e5c1f6b19b393b53222647f576bdeb",
-    "reviewDigest": "717419f88b659b6a6362735c449a4cd983690940bfcfd4d1dae24a7c5503fc52"
+    "reviewDigest": "8a34926c0ae1c806cb49e71db439e67d5972ac0168a87382cdca40bcee9f855b"
   },
   "COP": {
     "digest": "30486a19d45ac14d8926a581baf978023447035d19c9e0e5f4712c7d8eeac359",
-    "reviewDigest": "1f4b7c169d69735d75974d2785851c7ee4a44d836e6526d77254687e5a5bddb0"
+    "reviewDigest": "8f00b0ac99cdce32fa0ca89facf4e6b681fe36d24dcb06449b61ae2c7311380e"
   },
   "COR": {
     "digest": "6d0ff05e1fbd259865bf886cd2b17fa4a947f4caeec0e48c585a065368ac615c",
-    "reviewDigest": "a684725cce68210ed591b55308184d7a5e95fdf8fab62170762d767431c5c5d8"
+    "reviewDigest": "ef34f8b9d956705577de895f1c7f5d7b25145d80fa8802cd2ee3bbeb2d1fe8c9"
   },
   "COST": {
     "digest": "d95156bf5fe049170ac876b01e1c9621f76a8eac3beb36802697a61f6c2e7631",
-    "reviewDigest": "bd7bf21b0cc21c854015e169ef01f4a25f1742d7c6e039c6c930f08fd4e14154"
+    "reviewDigest": "a91880a4bbc966b29120e551e1c63222f583a019fc808fc1cb5946a695cbcb0a"
   },
   "CPAY": {
     "digest": "aba1c5af88482a2adbe1417ffec79e2a53e256e14b055e4b58620fd4d7817a2a",
-    "reviewDigest": "b12cc903947092491699b806d3164f1a83afa5dfb23b9cd971398e8bfd3a05a5"
+    "reviewDigest": "6121032f609e862b6d8e72b7506a95b9d72b3937604240500c316bc2beaca866"
   },
   "CPRT": {
     "digest": "17140cb0e51c67159a9dca782d9329a5bfa716078afc88d241b0e1957021d24a",
-    "reviewDigest": "41a49b4fb889aafd0a1fe51c496dac5eb428b5f737852aecf559ff7e7cd0082d"
+    "reviewDigest": "c19d42be6a9717594129a362910586b0e65fdf61a396be287b5ea1374a5fe3dd"
   },
   "CPT": {
     "digest": "2d45bf380760e416290da94fbd0b563c030a9395d3a23b0fdcd1d44da09c9e3a",
-    "reviewDigest": "5c3be511d520735b83980f7d2ab10c1c50ad1dd5de68b6720098e682932b861f"
+    "reviewDigest": "0aa900b84f81c06a9e7a119cdac6ae0728d7982d355b6a4fb86012b31ee188ce"
   },
   "CRH": {
     "digest": "b6f3e650b74025b4d97c519a3b0510bbdc3c8f91e7c5a23939b215a414ecea33",
-    "reviewDigest": "a7580d7bf6e0aeffce7e172fefff9859a9d09be1d7427c887eefa4dcd1919002"
+    "reviewDigest": "e5449458112f3fa373d686867693425b151bc0a6c286bdb4c64b79d6b49744c0"
   },
   "CRL": {
     "digest": "3640e4101095e6c5acf1e69ff71dcf89df6996cb9e0424b0fa8dc73b1c47ff30",
-    "reviewDigest": "ace5fbb99f71333ed9f910b33d4a8bd985ba4eaab111ca8896ed74b67030f7bc"
+    "reviewDigest": "b834f7082b0164a453704f33927533cd62fb3343486f91b2519836e512d18805"
   },
   "CRM": {
     "digest": "cc4311383589b7131c88643ca35c700841fa2f7b9e4bf60bec4882b474db92ef",
-    "reviewDigest": "b83cb27a135b79a757849664dfa674701bd4c028c4c3c971f421fd431ec28c78"
+    "reviewDigest": "1731371ed4c26da1f87ade729cdd15bded09c9fd83f7e84ca7065d677ac48fb5"
   },
   "CRWD": {
     "digest": "53e145b7dd24d1a12440d5af887190324a828fb75a809c08c40a2f67309f07a3",
-    "reviewDigest": "72b21d4f49666a9c103b7943eff9e662192b4904ae2bb0b204479b55f09b1abf"
+    "reviewDigest": "165c4e096ce10ea3e1f02b23a86aa5dcd49d4f774f264aa9e6ee30926e61d262"
   },
   "CSCO": {
     "digest": "1ca1a876a4c68229e5535471ac281c6d1ace13639f32a1483aa6abaa4d07a52b",
-    "reviewDigest": "cebbc303f1d1f6fabd029142aee1f331d571a1d57603196def7e2bb6865b5188"
+    "reviewDigest": "183ba2a5ae2a9f2cf77d539fdb0310b66751a53ac1296e9626ec223d88d0bd5a"
   },
   "CSGP": {
     "digest": "24da50ffd8fbec7687e8a8507957a816740c8a97d3ac48689613afdabc24459d",
-    "reviewDigest": "2429545255c8a539eb72fc9e1fb9bbff6ae8022542f387f6be4792a5591d82ad"
+    "reviewDigest": "1af3e5154fb1eef6f41d6fbb69b2fe77db32fa29805529d02424515db2fa0dc4"
   },
   "CSX": {
     "digest": "1dec02c6513ee3240b843d33996845579f2d3fdc28de5471914ea7189ef15e41",
-    "reviewDigest": "cdc3398881eebb730bafc6fc2572b1f5b2874427cc0f8ba76bb96d48ccb7a216"
+    "reviewDigest": "ca6991188b739a3a26484e333d29494530fb52d2c806f3c492961d3bc7f67999"
   },
   "CTAS": {
     "digest": "50288963d9ec417046caa1b9b12be9dcab666ba77a77ec58a44e13eb5451f2b7",
-    "reviewDigest": "bbed13f528353c1bc7da992a1b663d04855ac4d07b5c7d9fa68d293ee269fe08"
+    "reviewDigest": "7a17a8352ecf951782c80f9918f20a3a9ba4a34b54353a66a26a006d4f6cc477"
   },
   "CTSH": {
     "digest": "f09e6c578c52408667c8d88ec1835a6e90e645a69044869ff01ff4bc49415e67",
-    "reviewDigest": "add0f31b5fc2253a2823e5f29c2de31255ee6e3bb22e66a3809957e876e9df26"
+    "reviewDigest": "5e864e0386b2f12604d0c987dd57413529a1fbb49db8cddd284959758f2a375a"
   },
   "CVNA": {
     "digest": "0541142e1460aa6de6c41f60002982b5f76f93d9ce938a04b3d473a093cfeae8",
-    "reviewDigest": "424317bd7a8dcda9a63d438cd117a09c75fa90a3a4be34edd80dc6b2f47777c1"
+    "reviewDigest": "6bb4ebe6f603fca89da4ba30425d2b88e3948dfc146094348e95d54c3da67bef"
   },
   "CVS": {
     "digest": "2a7730f69f6c774f294c9b541a3b4f25a28c0068d1ee9f3b8835b948298f066b",
-    "reviewDigest": "b412156ae48599681a609d0cb6af439f52faef7090171bc3ccf6d2d5fcaa18e1"
+    "reviewDigest": "44e1b4985daf6c30e8d5b504b76e5ed2434c55fb4be7574fea5e9dc240c1930b"
   },
   "CVX": {
     "digest": "f37430f4f1b9ec89e315cf02574848a7c2bff85f9e682de4ed7f175faff935c4",
-    "reviewDigest": "07a7fdc86a2d4883391607d79a46996dc442ef80d66f8fd4c9021cdd80b22a39"
+    "reviewDigest": "c4423d003bb19643f69b9aa12e82860f6aca0f0471c9c1083c5c96a1f8021b23"
   },
   "D": {
     "digest": "f4edb4b0eb0f3ff73e8419f7786cf1de938ad52045841503e905fa4a7eedb166",
-    "reviewDigest": "7c2c36c626c07a429fd746ef71d3a98ee5af6dd3573854ba4c5eaf3197924ab3"
+    "reviewDigest": "046cc7a7690ddae63faa9b92fe158d6439241d9714a9acaf1efb85b18427154b"
   },
   "DAL": {
     "digest": "15d14fe76fcafefc5582d4754ea12c078e513aadbc5698992e372c42d4bc6c44",
-    "reviewDigest": "0de2625b2bf841e144fb0f45f21e8366c5d7d331033f700e8cc6bdba63cc65dc"
+    "reviewDigest": "47bc8fd4320e022e44fd11551ae4a07165fdcb6414c9c6414d62380f4e38e9de"
   },
   "DASH": {
     "digest": "762b2c47c19c8b53d70090f984af74c17cb164575c4d05c54454f7e2681843fc",
-    "reviewDigest": "d27753a99e1c3f011ae565bd6f11a131431b996a2c05fd605fb3076b383674ca"
+    "reviewDigest": "280710b746cebf154461ae9b026878d926d4977cb32c8ba7de114b9bd88c32f3"
   },
   "DD": {
     "digest": "d11b411327b7594786fd00c9dd8f39f7d501fc046b5440b36d9303890aa270e6",
-    "reviewDigest": "7ac7844677dd07f43eade6f525db3e85351a378847f8d1a4133c04f32c5fbc2d"
+    "reviewDigest": "20538780f6b8fb98fdd63ba7f2064af08d9de2d67172fd6874059441eb84586f"
   },
   "DDOG": {
     "digest": "2ce6965dd007ae7feebbd5ddb53f4050702e8eee6ac77eaaefc9815c8a2c17a5",
-    "reviewDigest": "612bae6da7317fbc92e2864cfa212c127718803bb281b5438f7eb40407781cd9"
+    "reviewDigest": "de5ba42ed2e305b15d0eb74862b663f92a1f82ecff2d05f92a401ea5e8beb10b"
   },
   "DE": {
     "digest": "cc53764f2d8f4726a2bae3569d31376162b6dc3655e91e2e55ca0cd0889cad08",
-    "reviewDigest": "75289301c13ee0e5c2f8c7977d1c64e32eae8d55d844fcf8222f44ae0697ee86"
+    "reviewDigest": "b3bef1dc859e79678ba1435750e9e8f1eebc655a625876cdd3e353153ba05134"
   },
   "DECK": {
     "digest": "9019976ddcf6c26d19ae1b06b8f475ff4ac21c7e21120ebc682cd1bf0973e507",
-    "reviewDigest": "1fe60cf3119cf3f8f093efe6855d60c38d6de1f40bb608afc2d863884d749b64"
+    "reviewDigest": "3053e0994307d1b854afad7ee4e284ae35881656a2d60ff1ec26ccd5b8d8e2e4"
   },
   "DELL": {
     "digest": "0b97395087bc3865f04e2564771694ab18787784190fac373063c6d2e375255a",
-    "reviewDigest": "db27a9e923d41ce00c75b3678371fa252c937c8d72a8a6eb02b57816352d94da"
+    "reviewDigest": "6a44aac27ab31ca35882d46700c5a81707567cb48b38b2800104c3534063fc22"
   },
   "DG": {
     "digest": "1a384811732d2c0b67f893ba25351160771528d1c7d1d12c3583b7fd262fc838",
-    "reviewDigest": "3f2e760541bffe4872c6b244a81bce426db44c6e18cc42d963c2ac01a723d612"
+    "reviewDigest": "5403dcd4f028ecb89562c9a23c36a1d4e25e6851e51278938699ebebb0017e91"
   },
   "DGX": {
     "digest": "da06c72d03313afb6e906c768b3b709b7bbdce11260182a83d5954bf397e2a3b",
-    "reviewDigest": "0057b0e1b2136d615e7b1964164be2a7c0091b70dc0cb45b6ca9297e18098d0f"
+    "reviewDigest": "40d88c40adfe9124ceff88cbd73ccd91ed4efcfaf6b5398e050d4922e27e1745"
   },
   "DHI": {
     "digest": "5a4c6e1ae2e4fd27251608e3780581c322a6aacb398b1fb57ea2e499eff95a8b",
-    "reviewDigest": "8f653775b0d557a642e14d4d9a542006c9ffd5832dad5532c0ea6364e9c26cc9"
+    "reviewDigest": "86fcb3392c55f3d998bffdeacabf591e7d9dc48db6989eeb20b15c4262b80cbe"
   },
   "DHR": {
     "digest": "2343c3646b687d65597a96350621fce8f2a261150123860d7da7ac20bd5cc91f",
-    "reviewDigest": "7194baac9e922a4302a3d9f0e7f887ea35a9943dc7e854db05b24f88d1f79e07"
+    "reviewDigest": "df6078da7e47bfd9649321c971dac87f70e5828587e3ebebf406100350095c9a"
   },
   "DIS": {
     "digest": "e7abf09828187b048903e6b8406328c20aef77fce8e0a2041ad61cbff9f64717",
-    "reviewDigest": "3a5725d810690412fa369aad12c0c540831c4b8bd1fcce1a49b528918ae5f9f2"
+    "reviewDigest": "5f9b85781098beb92694b91939cf259d89db2e4838d8ccc2334c1830d9293feb"
   },
   "DLR": {
     "digest": "527f22d58bc400ac5787c7006dd23a93b787c73d2efe7f1503310a843b3feeba",
-    "reviewDigest": "244a69d7e3bcc180b96fbe12749f3abc013c05e4ee7c9a8eb7f1431f04e8d02a"
+    "reviewDigest": "ac328da0305603f8087e83b05f2ade9cf4fdb901a7b8c28d585ee978559c2f07"
   },
   "DLTR": {
     "digest": "f1b51a9ba17534fab3e73d9f98f8b793a1f6425b55d88cc204b96df7f5db9fd8",
-    "reviewDigest": "0cbb1eb25fc447850e8dc55fb3a70c7afe3669a064c4490b71ca32f57be71391"
+    "reviewDigest": "985b474bbdbbcecdfdf1deac6321e315df26933554dacf103aff5f0a91f49b9f"
   },
   "DOC": {
     "digest": "7435d779c4dc72a14ef170329eb19ef921eb7d3b47d6da51779c338962207021",
-    "reviewDigest": "2d0b570d2a3629321dfc9b191f05d7e659ad5ad2f4d0fdaf55ab220a74ad1b0b"
+    "reviewDigest": "c7ce47460a5bf5582d1f88d2798eeb355d1fc3f2abeb71af21e688f20ca873f2"
   },
   "DOV": {
     "digest": "a74f080c5da1ba836d63c0404474afdb40d0981dbc28daf473e0ffae938e5786",
-    "reviewDigest": "7a1ac48f3571c7bd4a3a3f8fb39cfbe7937cd3377d57defd0b2bf2c1db575038"
+    "reviewDigest": "1776e42df90bf20a6a8f3ee1d399e57d4619e5d20d61123b6f876d5bfd410020"
   },
   "DOW": {
     "digest": "abcdbfaa99c243968e55b4de04cd2120dc865e50c3e206e2c2d2769dc5ce1da2",
-    "reviewDigest": "4fba6ca2ab5851459afbe8ba1f237348d95f0a9bde06735c3980b9555cc70c86"
+    "reviewDigest": "0fd82ce3f4186d3e1b63f072323e826aec7e2e9e8dbb03ef9a248c5cf3765964"
   },
   "DPZ": {
     "digest": "58f851af2d5e537c39801424b18689d622f3179427b40e16a533ea8663c18643",
-    "reviewDigest": "188a9049c9da75f7382097c24648ba62547e83fba2e1b2b532743f9acef013ed"
+    "reviewDigest": "661b8d64f2f5b7f7ba73a6206d04d1ecee20676065bb5a6f53548187010f346f"
   },
   "DRI": {
     "digest": "55a93f9dfcd40a410afa00bc7be852d64bd2ad268fe5a479f697236a5666c001",
-    "reviewDigest": "6a9ba3b9b7d70d449b54d3e16b8cd78f3d0246e6f098feccb45477a08992a7f0"
+    "reviewDigest": "4dacb211ff978096d7af8a51537044cdf98ed70c449bf33c4a2c31a75d7c257e"
   },
   "DTE": {
     "digest": "5ab22ac49c0c05e321b81836d949c0d4546d32a7994b4fff4de21380daafdb11",
-    "reviewDigest": "274528ffe610844713160b8bb7a29747c21618bc5ca564ad775025ab64e72059"
+    "reviewDigest": "4be1c7768cf9ed00241dd1acac59ba14cc54e7b074578b558126caf4b5ad52cf"
   },
   "DUK": {
     "digest": "3042c11b2a3130d669b2bfd7051787829e3dd226334def3b88da24a41d47ebd7",
-    "reviewDigest": "fab3d224e7b64f4e15ab0a3c24b96c9bc5dd9202a8a534b5e65b16c4efa8e369"
+    "reviewDigest": "3f2d975a09c26179d1b025b93ec98b831f3efee1afde366e1243245b40aa9cf5"
   },
   "DVA": {
     "digest": "953ab847a2bf02d4ba3daf96a83e33ed271dfbef91ed42aeb8993ae56a75e4f1",
-    "reviewDigest": "9dad4784e9330cde866b58eb9f7044353197cdeefc583f685adaa02129db026c"
+    "reviewDigest": "ffc18a5c3e05967a9141e38b72ae34d0280a649fb0d3d050326b08a34fedf20f"
   },
   "DVN": {
     "digest": "abe0060f5e8d661659b1b1d3cd25cd42c70a9047b85e8de4583b98ecabba1938",
-    "reviewDigest": "c8ef4287558dfa8b7339e514a444de5cd7e24e0a1dc9c94e517477de1a00d754"
+    "reviewDigest": "150d55f7030cc9497821a2bfdc50a002cb2a33326aaa096334e444589218e30d"
   },
   "DXCM": {
     "digest": "83eabe75cf8f807cc149e43e789dd468e100c04837a411e45d0818a6b97926a1",
-    "reviewDigest": "cb9bb20b93fe71bcf1d19b7a979acea6da725c5d580c9b14b86806eebe02c89d"
+    "reviewDigest": "071126a7e6864ca51ec84d5538530248cfc21ca396e8ccb00fe48121c5576b44"
   },
   "EBAY": {
     "digest": "783d8621d9640ae95df5cf4bda52222d7fb0642fa24c10b4e6a286c3391f15e7",
-    "reviewDigest": "dfcc8444070de57c776c1173d805f3df6fd893edc221e733c4d20750ac3869ce"
+    "reviewDigest": "c7e7582de33d247c6e6d2bbf68c7317bd392d1918f75d9f1d9c26593d0f96a79"
   },
   "ECHO": {
     "digest": "feed5aff8965f893ef6304feff1fee05a345af5ee008b363f5f5681f1505b4eb",
-    "reviewDigest": "4ffe92457b0865dceb4decf4e2494d8ff667c9b053bc990cdc26dd6d28fa3805"
+    "reviewDigest": "6b18ba43964a34fdb38efd881767f7923a9f4dffe62e32d8d3ef2093f924df75"
   },
   "ECL": {
     "digest": "4eae8c4e133d0fb5a7e896b283f979f801e5f5cee2667dada6ab2846376e355f",
-    "reviewDigest": "9f5d3e75949c7301a107812986b12add53245bb6648951368d155d35fff970d8"
+    "reviewDigest": "69eb0fcdbc87f8566d97469bfa19e9bf1e6caeb42434f482c60bbea7526c840a"
   },
   "ED": {
     "digest": "b1ccee82f30e429fdf31918872e6af5b1a10223475252fe1f95dcb5729690dcd",
-    "reviewDigest": "5749804d372651d7fe53f678677f9a122f0514911bff0461ba08e40274a3cf28"
+    "reviewDigest": "324e75e905ef32012f6e9a7986d73ea4ea6dc78cf64ad208d5370c9b0839aa27"
   },
   "EFX": {
     "digest": "9395957734fa7df489c1a416de108256147659aaca1fe90425d3da439eb0d9f1",
-    "reviewDigest": "418059217474954365784bec013b09cc27a01ac6e2bc32fb7ece90ef482b7516"
+    "reviewDigest": "4010d2197942c61a4e2e6d13d7566bf96b90ab54ae276d19f891c59a52a4aac3"
   },
   "EG": {
     "digest": "06ab19ebbf7f80c1adc61444f010656d0e9748a8a47eb4c7a788ff2404164517",
-    "reviewDigest": "98f9a17394d7d2bcc5713af4e2803dff512b51fa8b8908eac5d8c30df9fb2f57"
+    "reviewDigest": "14725bbe8432d03e9526c2ced02a120e5d32468d1facd6147ff22938a9c56119"
   },
   "EIX": {
     "digest": "9afb1b6b1a75fb60060ee89e3e3df9dbddd81daa51632c2f2eac0b95a0d66371",
-    "reviewDigest": "c057fbe74fc4c5c610115a8bdbbcfa5c86f724e4b34ba8f967e18f0e54569a07"
+    "reviewDigest": "09fb16a4079b97355872f72a3e3273c4b87de7da720ffb8530c94f119c4bb8c5"
   },
   "EL": {
     "digest": "d1fd9111b1f92aeaf71a86b098c6be0b874b16c6ec5efd322d607e27ecc83ddb",
-    "reviewDigest": "8157d2b7406360729893dc474b1b3334c1b94cb19d9c38d6759397aac9d535cd"
+    "reviewDigest": "03459f23212de662391617f16662abd9beee4caa53fbb97b3db5be4643516506"
   },
   "ELV": {
     "digest": "5a71f3d494ff1a083766f35272f8d0fddf87c4b3221f047c5717dea277169243",
-    "reviewDigest": "a56583fe3cda5d9dc6874246a2b1ed9e9124e28ecfa4eb763a4a417259e55efb"
+    "reviewDigest": "f29ba86cb24493c636023f077d5a960bcf00ea533bb8e517d9fdbcabadc82302"
   },
   "EME": {
     "digest": "7bfc579fb044d00b892dfa0a53315acf4d2e10a47c829efd6b15e49953d3c286",
-    "reviewDigest": "c382df3f4581fd1755e63b0dbfd165fae5335f22ade64a3c70e574fb521afe54"
+    "reviewDigest": "8071ec7ffc72af36af182545dd9447d9214562d740c65b57bc25441a3ca82ae0"
   },
   "EMR": {
     "digest": "8606bfc290778f1eeaeb86d46bb94774bdda6cb12a949faf22c939c16b9f7fea",
-    "reviewDigest": "8022e36f31ceffb37b1746e5fd312b8f595a409b0e9df4782d9de7f732c3f3b3"
+    "reviewDigest": "0e0d341551047bf1c0727ba8764f6b27edfa33e64eebb41442f68fcc6170be68"
   },
   "EOG": {
     "digest": "708ec1bf17604ae42ec2fc0a487b86bfecfec4113708a5d17e591f90bf20afb8",
-    "reviewDigest": "f54b673984c6f702d765f89b0d263cd803fb759499ef7f4ee7fad0f370ee6869"
+    "reviewDigest": "d42b48411d18b2f353c863dfe6fd6d510f63be1f89944db2dcfe04c2aeec74a6"
   },
   "EQIX": {
     "digest": "429f7940edae80c33bd53f5c800fbb88618586dc5f0f33f0427efb4530d977a2",
-    "reviewDigest": "f971a789ab8e9a8650a57cc8342f40c1c3f0e3d17fb2b4c8d7e831c90d0716df"
+    "reviewDigest": "a10c1e54b67a0eb3f5bc7ad59f4366587f73c3ad5fdf86bd82e2c962697654cc"
   },
   "EQT": {
     "digest": "5d111899754c70405b8d9d19f077d0d094641a26a9df90b4a6637ef58be58975",
-    "reviewDigest": "300ce09c07c375c2fe9adf817168029c4dfbeecab1088fc425e25eb658d2d68e"
+    "reviewDigest": "c2908f7973585e199380ad5f28d804acda01d35675f7803f288fbe8a65d94e95"
   },
   "ERIE": {
     "digest": "8c38999c0e8a93c424b984780cdca65746217b3a890468add9936454449a789b",
-    "reviewDigest": "26c4ece7464240a71e55cf9b2b0c5804c36725c330afa2a45f18f91b476c19e2"
+    "reviewDigest": "34b7fe90f99a672afba3471671c19b4c9c9e47f66ac2d521232f527541c9ecf9"
   },
   "ES": {
     "digest": "5ab36599cdee32f8234d286cd1342df0b85b426b9cf05c57afaa7ebfd5432e93",
-    "reviewDigest": "e4025422fe657bb59d8f512c071d3d3626336a7772058cc0ca3f4acc7ba90d20"
+    "reviewDigest": "25f4557605df0a23e731f79b1f502a248201ea981245f14cecbd08be35ff96ce"
   },
   "ESS": {
     "digest": "12969b7570274402e0c53b8daa998226e02ab810fc3ba7955986945807e0a1df",
-    "reviewDigest": "d1c7172fad6f9f4a13e6b4ea7aedbd9fad2f8dfde60e0318d7d1d45129cf13f7"
+    "reviewDigest": "2a4bfc10e0f271298092b5ffcde9eaf3cec862e6e83440a26226e38012ef9968"
   },
   "ETN": {
     "digest": "429b57b87c2e77b7b8495f0650ae87c558ce7e3a79293d237f393a29f66d0c34",
-    "reviewDigest": "7dcde309789df70ddf50716e98fd4a19530fe58d87e190b74fe9e841ce417af0"
+    "reviewDigest": "7838320f927d693d2b6bacadfe3c7f70038e8a41837c96c168946a1af1b1347c"
   },
   "ETR": {
     "digest": "4e69e3001f2e5fb0127ba73aa5b0de7007de260b405f7e1145d8a06aa5816f79",
-    "reviewDigest": "e671d6bcd6bc4ebf9dad46aa9423c7e1b105edf2e3a05ab2e6e1b07281b0b2c8"
+    "reviewDigest": "a2ccd713a8794bb4f07f99cc8d8ee2da8d257b58328f30dacce011bf846c4572"
   },
   "EVRG": {
     "digest": "52cb2244ef23276a2a1fd478e88a0ca930ecfe23f83e7071d9efb17a50274762",
-    "reviewDigest": "e227f28cf34ede405cbeb9677f16728b0f140a7738c767207c44f67bb939fa99"
+    "reviewDigest": "641636a1287b0efbc81414bf65ca3acf36a1bfdf19a05efdd00e7caea0ed49d5"
   },
   "EW": {
     "digest": "35d1fce2a1581cc55db6263841163ada8ef49a910bdcd1710b7c7aa7c882d753",
-    "reviewDigest": "0ede5c8bebacb61615cd106eef74a069251c1c6dce1ee46ad299b2c2bea47ed0"
+    "reviewDigest": "cde3b9cdf0944b8f9afb1a0dcdfcd2f3e01b18c8917880473179a54cdd659d6d"
   },
   "EXC": {
     "digest": "a82d9831a8e3563bcf63b33fae8eed4eedb273fbc4276cb4825142c6857dc04a",
-    "reviewDigest": "9f867aa6360433cddc982e84a65a5002a9a0833304c49811e4871ca4999b9347"
+    "reviewDigest": "ff39463418a59816a70f69c3f4e976f88ef1a6bbb5a5a313e22cdd27737f6326"
   },
   "EXE": {
     "digest": "4dc7e0b688102524dfa86ba265f70d0368febcaba8e30e7c57af6eac51e9e0ed",
-    "reviewDigest": "3a8d25322e82fa21355664c5cf142b851d981f732a0bdb8aa551880bcb89737a"
+    "reviewDigest": "3370f89f4582389792f20823bfb3982457a504f4c2237124c3f05c64c1b3193c"
   },
   "EXPD": {
     "digest": "47bdc3464f7647ff9c3d3efbb2a06ea9047dd567d535db9d7a3f0634c07f4154",
-    "reviewDigest": "aee7f0f56c0b79fadacfc7b5eaae70d5bd3d184cadf8d0be0d526b9de64cb663"
+    "reviewDigest": "af5909488346d00d862c23dc6891f2e5b9d4267304cab5bab5bd8640ea74430e"
   },
   "EXPE": {
     "digest": "eda3110ab62c99caa1453ab50083085ee8746b3d55d6562d81d3ccec4c1e3f2b",
-    "reviewDigest": "993863ec92bc78b3d07de1ee3ee7462f0a90aa55169b934754a6c1c49918cc6e"
+    "reviewDigest": "98346e955b666607a0459631ca438272d838f7d5079c1e8ae35a2c2d6e8be051"
   },
   "EXR": {
     "digest": "c4a2851b7c17e17d0f41e64ad8a8e1c5adc72652c0ee07be2d5ea54b2e1a9a44",
-    "reviewDigest": "db052753f0e50a2f9f0562ef4984c6978ec5369e39a29ee82768fc5b3c16e7de"
+    "reviewDigest": "b57b2f1733ed8b6d2ad737f888e6efae34acda203f51586375c0a74b0612e220"
   },
   "F": {
     "digest": "cba84417681df207af62a849bed6d552b52be8f3b5bae5447c00b9e2011abe71",
-    "reviewDigest": "2fcbdb8454e3272fe992cb6cdc5f52ef6eabbe83d0f72225c5b1ebef03e2de6f"
+    "reviewDigest": "fcaa2e1c0e61a531e5325c5dcc179b0a878627e984949bcf3dde3796da5ca66a"
   },
   "FANG": {
     "digest": "babb255c87cf87b844258cabd525238974476be5c1dde3e45ddd6dea9bebf234",
-    "reviewDigest": "0733628b622fe74bcb71a477fd5a8c62f466a603424af2d5b1f7815e18206e35"
+    "reviewDigest": "d1b06e3759e28da570461b493ca0fd1896dc6ac8b35f84b08946c80c41103c11"
   },
   "FAST": {
     "digest": "496ab37c5f3e0ac03afc0f7071b6f502b7ac57634511388050062fe24bc6e00f",
-    "reviewDigest": "14b6de5406cc4e97e8e9379ebaadd9697f0fb53bc2e5726458738d12fd534fbf"
+    "reviewDigest": "40b0e2401ec600bc769d0be0729c803a247f426a35cb8aa3664c5ee115379e7e"
   },
   "FCX": {
     "digest": "c5d1177e25ef964de5d213f966e863816aa45be79373b307395e4547475ea372",
-    "reviewDigest": "4c612630279706d882d106da9f4ccc5a2cb60fc95e67ce0029a60a4fca16ab11"
+    "reviewDigest": "d638c1ff76b12cde09fae6ea001df69b97d772953e2474e5ea9f02a3be0fd8ed"
   },
   "FDS": {
     "digest": "01ddc56f1aac8334a22ab1cd07c457b94681287586acc6ce0f05f2a8cefb7a65",
-    "reviewDigest": "fa20645f282e8275fffc57bd42d99cba95c47b6a419f2fd01b30d3eb49b1d7a0"
+    "reviewDigest": "a107974ef66b3286c42e1842f283bf37a89f68bd0713a0d0f50df40af232d492"
   },
   "FDX": {
     "digest": "7454306ff4be51fa35ac7935e6705da9da72ea58613ff1bbb60287be88109d21",
-    "reviewDigest": "a3c72584b499876719f84fafaf209090da4fb204387f95bbe56c4d4e7744bdbd"
+    "reviewDigest": "9d80bdb6770653826766f7ae92c04039c90f4660fe0488295e8376aa11267365"
   },
   "FDXF": {
     "digest": "8341c248795a90c6752d91b1e4355b61fb8bb886e2789114526d179695ff0e8f",
-    "reviewDigest": "d47c15491f07c6a263543dcff3bcbc275803cb53d76fd0f084e4d5e39ff2d3c1"
+    "reviewDigest": "4af540f69b90884465088398d2320e4b178d3b8f14b9463325e32037cea44f75"
   },
   "FE": {
     "digest": "cba49f87e33fc7435f304cce8a8ce3761ecfff80c0c94c9f5d23de5c02317cb2",
-    "reviewDigest": "37b673e3618049bafed60e2e2281ace4005054f8069afd048011db60240c525c"
+    "reviewDigest": "b332e41a3b7b9987b3e371fba5dc211b6a777285155b339462b5e2f698ffc476"
   },
   "FERG": {
     "digest": "4bf322cc5f9959e637d1d78a734f46218216b5bc9fb114ffda0d726b9c6bdef7",
-    "reviewDigest": "e9cd9331899c508c9e032afeffe8979e4980b012e2727b89516353c76f4204f6"
+    "reviewDigest": "c302913d6bd1f3f21506d343ad0054ca8e20d462b4f29932a15df9523108e90d"
   },
   "FFIV": {
     "digest": "72f7931a07c576f208de4c78e8987aa916afb095a2a047de3ed0d7de7301c9dc",
-    "reviewDigest": "d7d8f254ba5731b1516cb4920b0787c53df9c3bc345a95f61e57b245d5a81c81"
+    "reviewDigest": "17121f8f3d16f9598055e63318e50c5ae85b197c0093904c7f11558e6a0e1cc0"
   },
   "FICO": {
     "digest": "2580d516f40787b1e7aca5012f57d2e743c04a84bb8e6204b09684f6fc9c2ab1",
-    "reviewDigest": "9c52f20af4d2a3f8c4e51428452a6db8a65b4217b8bd7c0c0e2111f473ffceef"
+    "reviewDigest": "04b844786dd35a2d2b51d03f1d10c7768adf437fb7821a9c27e9675d17d0f212"
   },
   "FIS": {
     "digest": "3d00e93d86488942d97b74775ade6dda82ab2e0c9549059ddd2756fbb5826271",
-    "reviewDigest": "7ebb25519613d3280fa0e174b4427c0636529a71d4ed0e563d4d8b243486450c"
+    "reviewDigest": "2266b92ec094f267d54e899810369a64c6c9484db7f7dc08efffd16e079a3de9"
   },
   "FISV": {
     "digest": "4f1856cc8bde19cc3f3d000e07ea65ef336fd06de8f09281640a0fb421e966ee",
-    "reviewDigest": "69471fcfb3b5f96fdbaac4432556344e74b38909026ccb0d9abaa4f90636371c"
+    "reviewDigest": "cef2f9525551ea41aebb9e95f99af22fde5cad4eb3558c377591469781bf3550"
   },
   "FITB": {
     "digest": "6b924149093344f6d12301f423b3bb23c281ec715928a396bb37a7e5e8197267",
-    "reviewDigest": "4956dc3fd7dcff1364f02549507f7235d901c4f3c7f698014d5dcc6550ae38a4"
+    "reviewDigest": "7f4b87169ea44f60271feeef40d443c99bcbd36f22148b47a8c991155720dbf3"
   },
   "FIX": {
     "digest": "7cf2b35361949a2485995a17f51121f0d8fef48965f64a4dd6b767b3bf3e9f38",
-    "reviewDigest": "88d8ea1975a9b1a0a7d4d6a61fb2d2c144e26da083872c90ac15af955639f6a7"
+    "reviewDigest": "75d0db4ec5ac9d704a2487bb8e8f16562b51f5dbed8b738a94fcdf0c2aaa41b2"
   },
   "FLEX": {
     "digest": "f15a1b6fb5a92a691feb098837017c1ef4985db637772ef459c23eaad56640ff",
-    "reviewDigest": "50ccc01ff9b0ceea6fbbec65bbdd403e25df045894211de6ce2ab0d75e4fab86"
+    "reviewDigest": "d0eda186b0e431a514aa34b3ace9c5eec42413136e9cb8f778f3af8e851191b8"
   },
   "FOXA": {
     "digest": "f8191d2830bcd072773e467fd6605e251e8f3775b7b71e4455ec373226e6e22c",
-    "reviewDigest": "f7619e479e899e2c5a64bd51c402d8e39f1e374d71a5da6c61f393547fd6c186"
+    "reviewDigest": "51f2905a7c1cfe70716d8b94c0eb17e84ec1f05006b6711355fffd8babecdbe9"
   },
   "FRT": {
     "digest": "0e9f477966a4ba0bd04bc6749778b115f451f03f8e45fc730d0f73846988081c",
-    "reviewDigest": "cdcea698a1dea23d54c8456b9f84b56f83a61e5da75c7c561c346163ad1a778f"
+    "reviewDigest": "35d297977cfb99c0ed00c43a7883bb3559b4a370d01587d419d1afd4f500b5e5"
   },
   "FSLR": {
     "digest": "8ac63d5baafd89bff48c4437eb2dbce714ad8e43834a10fd67ae64820c3df334",
-    "reviewDigest": "5fa9de0425d01360d78b2b73a8ca248296f46debbdc144e7b75ca2cedb1e78cc"
+    "reviewDigest": "8f991cd641240919889e1a10dc167bf487366206875a98bac11798adeb117a7d"
   },
   "FTNT": {
     "digest": "db131105910e0ec4d5838b576a797bd509147e8d7f988709019ba25a2c539fc4",
-    "reviewDigest": "2384e348af38d0d1683140888ea70735c733bdf317b334857c258ae86e6a629d"
+    "reviewDigest": "179da7ec5ff96795da681393180db2713d38fce3b3fc1836d90b0795c6295d0b"
   },
   "FTV": {
     "digest": "88370518254c63abaa44dfbd7735cef3e7464b3dbcb8db192c12667830a9200a",
-    "reviewDigest": "c574d024ee2d38250b906d9c79b91f46de4f24a46a1b9974453d3f56eb9b6c55"
+    "reviewDigest": "7da436380d5507e868dd1ad905426d30aca2019833833c1ce95930777290a767"
   },
   "GD": {
     "digest": "0209ffb60b7cdaed925870aed1b32c4ad64b04327260118aea691a1b74303641",
-    "reviewDigest": "51f39f46de629694f687629ffbde249048205b48ff65e2aa797950ed1c7a0996"
+    "reviewDigest": "121ddf9124815e71cb36a90f8a549ca5f4d0783e9a56944f1b3eec532f6774c8"
   },
   "GDDY": {
     "digest": "a4299e6fabb6de2098fa3d1e9055b902ded1fd6c676393e74823f4b3e5e19490",
-    "reviewDigest": "56b692a492015c0b5113a8be31b3988f6f20b8dc1c45a90a7aa7bc914509da2f"
+    "reviewDigest": "4effa752bc3bb0936c321eb1eb311bdfcc24a18a46b6a8f0c79cbacfc47b55f2"
   },
   "GE": {
     "digest": "04b5637104c21fa77ca0d622b6c40c5cf907db9701dfcc57a34623d43cc01847",
-    "reviewDigest": "9397b056ce65c07fee92724e86b981c48c07edd98a37f0d33d750480598cafa2"
+    "reviewDigest": "63e2b7f6f67a8f6e1a61164849bb01d6a62f4b72208196284619bdc2cbe6f181"
   },
   "GEHC": {
     "digest": "7a83bc644b7592dd08a1bdf8c502f7909236a26b1c9644e3e35a1bdcb12fce72",
-    "reviewDigest": "86e4860471373d0bd75a423b5f808c458858a7e9cffb614b9faf9cf55c668966"
+    "reviewDigest": "fc0096bee1fb7620e3b011de4508119f14af41b7ed2f15aed0fe3898d2bb88f1"
   },
   "GEN": {
     "digest": "e02f81ca504ad444370f745ea4ec5bed8a9a174a4e404040b7e00ae401c47b24",
-    "reviewDigest": "7a64f5ccbfbde6f7305add21d57eb01c19bc70321b8bbf512ea10de5cf6262e2"
+    "reviewDigest": "c96426ba9aaf51060010ca29e4d8e74d2d5eadd140295b85d1fcc98f377c6d85"
   },
   "GEV": {
     "digest": "d6ad4e3dc4b7cdd720b8b15a874c2a300a0c224658aac47bb7c3ada43c163fea",
-    "reviewDigest": "eb1301a6e5dedf8d8f4c35197ffbda563aa43ff53e47886954c5e839f3f8f351"
+    "reviewDigest": "75beeae52c731575612270f2927eccc8d03d85f93f1bbcfb9c4337dd28775840"
   },
   "GILD": {
     "digest": "0434eeca4f980f5c5ce1d293dc66dfed073c88cb13226948711f7d5726cee74b",
-    "reviewDigest": "75d7a25bb876ae4c32a07262375b00b274b6e7bd7fce67696f1970fe3d531aaa"
+    "reviewDigest": "75f254fc3cabd30d1c8f30d85efeee3044026f3399dcbd3e3f573d82d72f9ca7"
   },
   "GIS": {
     "digest": "ec5b2c2a6483b1e2149a384f74127d10c7d5f78151a798bea7738d3078251c99",
-    "reviewDigest": "cb46037c5c799be997188fe7bafbd7eab20b4b50936a5b7ef50a31e9d71b5b6b"
+    "reviewDigest": "8178d4cef012f87540bca2d67582e9ef312bedc14a579d8e6799a7e90000d5bd"
   },
   "GL": {
     "digest": "bb3d6d032432738402155bee63669c0a74923efd063606f66b7f029de9e41e2e",
-    "reviewDigest": "d5fbb5934fe48ee894f402e4d673a830db4b23fab5f2c5150dde4651867181ee"
+    "reviewDigest": "db03ea9f6cf5650d6a3fcdb23508e11e05dd35ef6ec7fa9cfe46f3de3e4d4357"
   },
   "GLW": {
     "digest": "985717206b073647ac5f8afcde07e08de4ddcdd17d567c7c84e73a4d2eba5321",
-    "reviewDigest": "541bec0304763cf290a7b452c29fee5b72ea8839665fc4b2dc7678c87a548281"
+    "reviewDigest": "22036e534defda1f41af6004961b5115bc54f4e501ac484acc29d2f54d07df8b"
   },
   "GM": {
     "digest": "29608392734d0e9b1aace2c5a86504fa0e0dea65fc7703f86bdd5fbc51f230e0",
-    "reviewDigest": "2b0dadf00c5f24e273808d784673e60bac5e14267a2275a0e8b1123ed449658a"
+    "reviewDigest": "b1826657cbde53fa63f5b0d24df7bcf040adc3e8302df9de7653c69b06ef45af"
   },
   "GNRC": {
     "digest": "88ecfa385f3e9eb200e22b17edeb0495cb248244e60d0cecc15de56f7c127169",
-    "reviewDigest": "e0c0649ff502c2ff4d92b243d407da38a1ffae623f90c06651603663d49b4a08"
+    "reviewDigest": "26bfd305aefddb5a8c3c8fee5f804645fa85ef630f52a61493387a491aa4114e"
   },
   "GOOGL": {
     "digest": "800a8f3c6bba20cae0f8f556b1be6834f5d044d05e32112eecb0334164ecb5b8",
-    "reviewDigest": "b6ade3ca26c579e1d1f1d92a4076dab65892fed7c2f7f4625eb87910d19195ef"
+    "reviewDigest": "31c889f7aa8d68e8d7a55c4496cb2a733b22a23bc20ece13639a19a8da483701"
   },
   "GPC": {
     "digest": "9424e2bd1c26f186952f9a56d442ffe7e251507b3aa5b7eccd7b42c2f6b1d230",
-    "reviewDigest": "aa7456f4bc934a2aacdcdd5013d7162e03c8e35abde1d0a36ce9c14c9f1ada1b"
+    "reviewDigest": "71278b41acbb11af715acc13c9cbd47d99d3604e3cf4dd3e3986dce3bb46ce3a"
   },
   "GPN": {
     "digest": "839649f1a235fc94ce50d2ed6837a3b55bc5c0f2c0566f532345d118bab6194e",
-    "reviewDigest": "4520af21fad5b670ca362637f2aa41c5f1585098105319af54f691ede6813a75"
+    "reviewDigest": "14730ce7683090ce5757d2a87e99505da910e9b537b35bd38dd10beb984e9341"
   },
   "GRMN": {
     "digest": "c505d27c81c8c9ce382c76064c028b6c8d149c59bb6e29be1cb2d5a4a5e32f99",
-    "reviewDigest": "c1515177eedc2b2a680836003a824526ee5a8678fa2479c8b2ef2deff035af46"
+    "reviewDigest": "84e1cdabb411f317698ba5b76f83a6781c59f52271158316793a6873aeb138c6"
   },
   "GS": {
     "digest": "73231a509b03930807795e7b5992c4a1ba5f8c351acb99560ebab54f78aa7467",
-    "reviewDigest": "14126078da0e579b6450c10472623e64ee914c19661d0ee9412549083b97dee3"
+    "reviewDigest": "74ce60b38374f75c2f2d461e56b5856b6eaa2573276c2a9f2aac4ba2e424d49a"
   },
   "GWW": {
     "digest": "a38ec4f145d7a59b70af9091596ddbf1d0b2bcf593636aa644bc1326dc043108",
-    "reviewDigest": "93994e00481926f1cd98a29a0e9fa69eca3d18f6bc58dfb1f5ae241158ea4e72"
+    "reviewDigest": "758b9a30c7ca0328922f76a5b9a395b11eb78825c1e8c1dac482843f4a271d6b"
   },
   "HAL": {
     "digest": "1aced4ae1651f8ba41768aa613e0caba8e48c329268e3b99c233d6e854e8bd20",
-    "reviewDigest": "6b5be9297233360ab055420494cba210c4ecb82e63cfb34d6931c891b8f43023"
+    "reviewDigest": "0b59aa01609089062b1f7e42f5d9a837ffbf1f948ed74416eb6d2c99a643aebf"
   },
   "HAS": {
     "digest": "afb7e58ef140effe87f4a50cdab9af81d93131549cbd3779763654ddaf5de711",
-    "reviewDigest": "705990822978a6113dac9ddd084fcd80a6c5abde527cffb298d36bf2a44a3565"
+    "reviewDigest": "933eb7dc1104edd3e4979e7f9d6c923da458a4806a21061c7b10fcaf351fbe89"
   },
   "HBAN": {
     "digest": "15b384234efeb131c3929c9108ae33b2406e682910e8a085a996c4a25e274e68",
-    "reviewDigest": "83c9b2e88df8359d5a59c051a1730b4e9bbb89776ce79b9694f05178f5d314c4"
+    "reviewDigest": "b755d8b14794165c4a38aaf25b0d7a58e9c6ad843f27aa4ff7faca6788f648fc"
   },
   "HCA": {
     "digest": "1cb16bf1e33dbb4ce551263cd8c6fb6d57b2178d93a68e59a0a08ac297ba7186",
-    "reviewDigest": "d6e884eb87f4861c10235a6a6b37eb0c12da9db34bf9dbe6926da96914b80f10"
+    "reviewDigest": "fd3edbe239451fcc0b70f6adcb6568ecab46467916930d1a04d1588522b075b0"
   },
   "HD": {
     "digest": "344b95586d05158b3479ae57b9201e55861d72691b7af2accbaa256befcbe43d",
-    "reviewDigest": "3d5958f74e8575ee96ec20ad9e482a09384af878dcff7c1e58b1333ca9707238"
+    "reviewDigest": "9a45c83bad4280fae1e9908d20480f3baca5b1e3a98406fcc4c3fc489308b079"
   },
   "HIG": {
     "digest": "a612c72d97876f24771f993b031101d1fbc1d6fa161d8c2518bbed0e03df8e48",
-    "reviewDigest": "43814dff6fc8301d69e572a44d7827de9e565afa23daaeed200d68c6e0da5794"
+    "reviewDigest": "5fd4b26f65faf96b5b1c554d4fa05e9d2b2e938265300e4c6432171f26f08ec3"
   },
   "HII": {
     "digest": "af0748d023e695bf6abbaafb469bc1f8256072bfc2289994ff0349efedde1ca0",
-    "reviewDigest": "f59de9e5d05a031739b3366f3ba0c9399e6c505cdf6cb72e9e723c77797bece8"
+    "reviewDigest": "95498bcb207a25be3387a6b4f2f89c5344ed159b99f1ae848d4d16296e123ca6"
   },
   "HLT": {
     "digest": "4ba8f271773b33f7e7fee20cefad562290489c4c9095fb03fdd2a6cb45fd6e5a",
-    "reviewDigest": "f126365b18b452f68b5a0e8b4591b7f71d550b22a5ba3ed54576a33c2336b6fb"
+    "reviewDigest": "1afe161d1cf73f63ff9e82c5c5340c1675bdb1e4ec435886139f183cbcdd17c2"
   },
   "HON": {
     "digest": "900014f6e3f099a56f41a776e7cf80f5e74676e04cc70f534e632eebb653cdf5",
-    "reviewDigest": "cb5d7f36e30c2835ff0948dd9249bed5f24b1b56e1de74adf08d418dc542f0d8"
+    "reviewDigest": "e0204189d68d1762a230be39de4876e7e2fd35b45eb0a45fc4086bcee03c2966"
   },
   "HONA": {
     "digest": "fdcd4d86874010e97df185259b0223c5ed9c9efbc08dd7e72d205356d3385831",
-    "reviewDigest": "26b79b3d7d6f3ea4ae5252ac04481ccd880a91b56122e9370023278a857c1f18"
+    "reviewDigest": "10ce716d335ba73432386f8392d0c7b7548e339089ce1bd4c56a43b0a4f64240"
   },
   "HOOD": {
     "digest": "8577faff8e474d9d1896b62c863fb3fbda37bfd18bb4b6922843946c040412e2",
-    "reviewDigest": "4c34d9dc17b22dbd71905c7be50fc9cb8e803875c3af674f804e5704933ac486"
+    "reviewDigest": "82b70d202fa7a3a7db941c4eeab8cbf64ca0edf2003f0b9a1296c59e0c8d519c"
   },
   "HPE": {
     "digest": "d89f96ab46cf26849678a5eb28b9436e890df0655d6f30c398663c0a43d0f7a1",
-    "reviewDigest": "a176c3d5d01d74194b3e56a37e249c433d71757e995ccee33c64242a2e9a8fb1"
+    "reviewDigest": "0329e2f080fdb836982ef27b6edca4ed62e8711cbecc016c83f7d243de6891ce"
   },
   "HPQ": {
     "digest": "79a49fd1a5fe2c09893c7f7f4b821c249de2dc98fed106bd47bc0aab685b95b7",
-    "reviewDigest": "12ad6a67785882990aced1378f801aa9fff7807085e15cb2f1319005f0a20e70"
+    "reviewDigest": "8f2c199a20e8f49dc74f7a5d6918d3bd0c3abeff58793beb7eb28bf9e4b1cb93"
   },
   "HRL": {
     "digest": "f11bcec973cc0727feea66a11a69df9fdc7dfe32a75656caeb850c479bf0d43f",
-    "reviewDigest": "e820059f0462ad85b9f121ca7161d8e901b31b87a453be16d197f002374b9819"
+    "reviewDigest": "646ce7ea49762230ca1c28e4a622f3436279617028d02aec2c524f2f4eaa1585"
   },
   "HSIC": {
     "digest": "8f1880a8dc5dd35601d43c7183c233e216c5ee23b2f33a68bd22f958c4aa17b9",
-    "reviewDigest": "5d5ff8474b2fdd3bd56904fdfdcf7095db5261adc4607ae68fcefe908d6697b0"
+    "reviewDigest": "a10dc8e982af32454819dba25bbdbf36e69da47a564acc28940be50a6cb007ad"
   },
   "HST": {
     "digest": "4413f6b024fe1df03ae63d07798c0a4f96eee17b6d6c421bae385efbcffa40d0",
-    "reviewDigest": "cd166dfcc36218b8effac4087a5b78763b4d9627d9280f3220abe31bc0b9f225"
+    "reviewDigest": "c5bb3348fa623d76614b637612316bc30df6ecbd4b576ce173e22eecb44327f6"
   },
   "HSY": {
     "digest": "10d9e712395453f11fc90ced34619e616f32ddc51776f6016454d7369b08c698",
-    "reviewDigest": "8171844d42185b494a0c743863c8bcb9eacf91019d7185358161021023b71011"
+    "reviewDigest": "bd660cdad903030a9b7e46e67fa068fa13ab65cd50a88daba06d8f9e40feaaeb"
   },
   "HUBB": {
     "digest": "59e0d682f1fc75bde37bdfec8e2548c78e2e6a9139256ced556367bcf15c3ca7",
-    "reviewDigest": "e20f99e70424c86f565ad6e19c4876169344382cd4a5929691ca10b46a922be0"
+    "reviewDigest": "7920407ead1c23d42199ba5d819c79082604098a97cf57c592d96ba929e3aaa2"
   },
   "HUM": {
     "digest": "7f188a1c5a22e5acd5427036c4a0e8ea65e943af96b7acd29c1834cada6517b7",
-    "reviewDigest": "d0770bd7f49c364b11546ae91151dfe4b377a3a9484a7a2d801b466a24284ab5"
+    "reviewDigest": "cccb5d1d2a7e0f79cc1798bd87915399fca3bfa9fb4dbbd3d4995a6665888cf0"
   },
   "HWM": {
     "digest": "76cfd144e91a32c037f6ec2950faee943298ce918dad7d9dcd6733b8188a9afa",
-    "reviewDigest": "854680cd471d4963bc463637ae15991a87e6cc60213bffaaaf6b49f35da23c5a"
+    "reviewDigest": "30d1b114b4f39d35b0d699ffb0831dd65a4e89a4b9484feda5107e08cfaf532d"
   },
   "IBKR": {
     "digest": "f080a30a8534903943930d76129e3fce9d8c5594a25388c6f9ecd97b50f18a73",
-    "reviewDigest": "476fe9b8d95f8be6439f5090179f8b6ce890d77d4ec7ab383ccc9331550c3fb0"
+    "reviewDigest": "b2f564dc2045c0fa8b92ad1487e5a588cafcc0cf0ff66601c522d512cbc18f55"
   },
   "IBM": {
     "digest": "a58badf36d139b639d8a36c709a9869a3eb9346f86c873e8a8281e6e2a94f682",
-    "reviewDigest": "8a23622349f0208b6a3339d329fb5feab994fc87b633c6b74d2e57c754dcbd36"
+    "reviewDigest": "44248db0804f8543c32150130c5b2a3154672ddd468c49fd94e0a03f623bdf3c"
   },
   "ICE": {
     "digest": "355b4d15cae0f0c4764936e8c256e16f191322edfa23c2101f0e31e6b552ce66",
-    "reviewDigest": "dcfb343ed8c45018331384c8815776a0827abf535ffd6e89af1b8431f1a549b3"
+    "reviewDigest": "69d0f59f6224c9c03e683de8a30e55a123df2d0d935164e9d4c495c67936f9c3"
   },
   "IDXX": {
     "digest": "93104fa0dab1fa807e5d02ee25939bcb7096d40ff8bad0eac236d08b40d7bfec",
-    "reviewDigest": "5332c74d70a4c144d9ea614d9846ee646ea9131581c49c49b20fa228d0f4ead3"
+    "reviewDigest": "3fbeafd0a6d22dd726b92d81c028fb55c90a7007d334a12c8789462399b3a50a"
   },
   "IEX": {
     "digest": "485ef38a00b87b8ee9adee04a0245220245153291524bb1eeed977177c88daf7",
-    "reviewDigest": "f4052cf75e57c7714eacde91b1e75844e7f7a550eb0099f64fd530154556a153"
+    "reviewDigest": "1f10e4505de5377247c462ecac58ce45a9c5164efd66b92cd3158c2189f2ae44"
   },
   "IFF": {
     "digest": "32c3027ae0a5e6759d1af809b69f920756cfcd6aa58e1d67c7005f54d8c4a8c3",
-    "reviewDigest": "c9c51eec6c7d294b2932aa8127734d6cfbf685a5ccf90fde04fffd42fdfc7ab5"
+    "reviewDigest": "5353f91318eb89ec12aa89342466c038e38693cf044a55bb1ca5a68c8c9f43d7"
   },
   "ILMN": {
     "digest": "c5c01b18f2b7d66b1445f306ed525ab03a60b9bfffe94806f583ea0b0c079245",
-    "reviewDigest": "97238a38dfebf0bf327d7a5f1e02eceb695bebc6bcf5647f40b8dace2e1930de"
+    "reviewDigest": "63e3c54bbf7bad6023d994fda3ef18bef31c5b7faec43f57569b522ac14426ee"
   },
   "INCY": {
     "digest": "ae9b3a6254014048cf3659c19629523e1030892e6b23fbe2d510091459db3987",
-    "reviewDigest": "c2e18e5b836e6482485649a0cb78ed6e48f4c940e354b6f52b805ae5f0e9fd23"
+    "reviewDigest": "f0616b272db6c3bfa657018fec885937a6450d51a4350af7b5632db04783ad21"
   },
   "INTC": {
     "digest": "ffc7dd8a3404114f3aefd73b8aa0ddfa1ff780680427f9b92f3d113aed75ab2a",
-    "reviewDigest": "0c11f15d339de3f262431637a9195b33097bc44e2fd31301cb929d911c98f2c2"
+    "reviewDigest": "f01d7ee98d587adb1570b857ab132a30983ceda5e59d0213fd67439a73c45e58"
   },
   "INTU": {
     "digest": "f48bb85fa8c1dac98b4bf26c390d20ed7f6dfe7098ebf8740e2f0e64ceb87e07",
-    "reviewDigest": "5a5bb717cdd1ba5970f3139c28d466ba1a1c81be60e90534a650e18e67f10363"
+    "reviewDigest": "ff6f7debb6a33902a64c7906e0a584f2f31063f37335731b2240024472fba07b"
   },
   "INVH": {
     "digest": "1a9c4dc41d16a2c51efd47ffd9feabd486b43d32e97fc8ea5df1cb9ed3c67afb",
-    "reviewDigest": "27d84681385c7e8fd9d709aa5960479d3147acdfebd2197cc1e54f90359b8fd7"
+    "reviewDigest": "3b5a2316f4cf5b9e5c4aa47b6ef4aa7a92885107169057fbc7c49a14aa770010"
   },
   "IP": {
     "digest": "e354c546215452997a5ef42a76917a9f93975d36475a9828f6a942ef2018b45d",
-    "reviewDigest": "2d811ca2d412f68865d2523251378bacbdb374b0adb2354856797c61a67bf860"
+    "reviewDigest": "9912579c4936211960e815e65bdcccacb335453ca3c7c2f1636fae0a9f9e1273"
   },
   "IQV": {
     "digest": "f4ca7d19b1effde98c4f2f86a372f7d7b040e6d33dc4e53ea5f0d0cda2c3cbfa",
-    "reviewDigest": "e9e0e9d042fe11ffab169ccae98f04d6bd88cda137ce2092f60049fc7432ecdf"
+    "reviewDigest": "1d9eeeb0f7beb4411f6adb82dc16eb26e7d1e6eb8b4e1301a7ef62b5911870ad"
   },
   "IR": {
     "digest": "9cd9312e3f815ae76ff6dc8388ac51ceca24dcc47f57a74d8e4a01bdfd0c2c40",
-    "reviewDigest": "73f133eabdd020653778372cf7da19cbd045b985993dab4486a3bf0d550ba340"
+    "reviewDigest": "41ee686c7b43f1551c6f64d33bbc71b7f55121cffda0ef62588d9733f447e13e"
   },
   "IRM": {
     "digest": "5b5893651d7a335e223461775e2020933d63d4252cbe4330e9f62ee8bb706a00",
-    "reviewDigest": "1251913b072b97421be36adc0daa57853cc4f3562a735d73856fab66b0ac29a1"
+    "reviewDigest": "1a17ae2399774ed744bd3c2d8e0800ca647fdc47869d022ef239d54a5a7be4c2"
   },
   "ISRG": {
     "digest": "dd36cf41a56e54dd3d9d30a498abb9369156afea9eb0b2eeec92e67ca37ad865",
-    "reviewDigest": "49caba502e57553d41cef57629bcbd024965543756ca42bef6d06d2db482524b"
+    "reviewDigest": "c5c2415ca4310948ee264faf9a0a94c670be004ad943454f61cc073e9e928575"
   },
   "IT": {
     "digest": "ccbadd5eb6e6e65fc1824702effd53ae2351c3aa745bad7c54c0dd84ff2809ce",
-    "reviewDigest": "0d70a10f1303c23a5e86aab15d472d921192583b5e5c18e37fa45751e4503381"
+    "reviewDigest": "23c5ffec19af98d9f8990bb1ffc27446ad0177af886268020886b63107de62b6"
   },
   "ITW": {
     "digest": "97fca777efd5aa66b8c94c079599adbda5206f623e600ff0711b54f531d51100",
-    "reviewDigest": "a9ab073ea0fbfac23de055eb6fc7dbe007d255c0f4c8384c3b04fb84ad78af1b"
+    "reviewDigest": "cb0c5652d81b000a44b6be0c06a7b0c8b799d11e18d40cddafd070a8dc3e44f8"
   },
   "IVZ": {
     "digest": "4e96f7dd4cfdf16ef2abc8a44e4eac7b84d39506a8bbde0d46ce99afb5846c80",
-    "reviewDigest": "b49375764d63828750d601e560452fac19ee24c8add9f11a5ce3ed6585aad7b8"
+    "reviewDigest": "3a1c331d94423697b4b828f57ca668f2241bc9c29885f41832c1f9e891212926"
   },
   "J": {
     "digest": "b9810d9e60864198f6b60a672dc132ef400497db347e843984a16d21252cb5f1",
-    "reviewDigest": "6b1a2a47f7cea2746daa7dd94af776c3b37934a97ee59b674feab48759081be9"
+    "reviewDigest": "91188aa67ae901ba2f206c4f75d890d2576a7f7807e5e41edb07238d27713369"
   },
   "JBHT": {
     "digest": "c3813f2f5cf018cb5f99c62546bda2424911780d89f05ec2a81f37118d04c53a",
-    "reviewDigest": "5af47d7e9db46dd3936cfd6461064bcdb14938816b6aff46b3b18207e27ee52c"
+    "reviewDigest": "7daa993d8ad28bf6e97653a78b0179dca384ea9b44a12327b04d733a51f0e21d"
   },
   "JBL": {
     "digest": "50607ba6a618c8f6142e530c4289d9eeb79c0f716c91e9ccb902d0c6fd951528",
-    "reviewDigest": "9c3f8cd8813a17ed2780a39fe113936475a772333acc911e6683f4f88f611f4e"
+    "reviewDigest": "26abee7f10e1fc53770005e02afc8b8895f31052c113da6472507e0940b2aed6"
   },
   "JCI": {
     "digest": "16f2b402df7d56178a2604925e1ad7e7370daf2d21b39c26f76cde4dda3e9692",
-    "reviewDigest": "4f6f8f7f4d60ccfec5760859b8895a05500c1b99be51b2d63aff5030663cf235"
+    "reviewDigest": "dca21a0e1f1bb0d0643e0c400bd3f045c1a6d7f7fb84ff8f6577a5d023b7fd01"
   },
   "JKHY": {
     "digest": "2e8561f165c7d078d9b28ef0090006f16b0b2c585365419cd5283f9da5c8a846",
-    "reviewDigest": "f78358d5169d47f80513888c45f85ff824a179c748ce60572d650982579e9e0c"
+    "reviewDigest": "abd08b6cbc913ec1a42071b1be1634343f52a9ee67826f556691bed801e7634d"
   },
   "JNJ": {
     "digest": "f505cd08874781e5344b0170d36876d2275ecaabd6db29893bcffced04484f19",
-    "reviewDigest": "28ce210f0979fd2e617ace6b31d4431cb9258b240a7293dab722a1ebebaa5c2f"
+    "reviewDigest": "0ed87f381c649d8a69c034a50178917cabc680f0d6fdfc091438dcfbb8b9fed4"
   },
   "JPM": {
     "digest": "63b3abfb5fccec802c34fa7a1a1daa52bca1b8e63e3917043459fa0a4c32da4a",
-    "reviewDigest": "3229cb4b5888c6c5bf8b577019354c2f1d877d57ff6d8b5618b92f05691170e6"
+    "reviewDigest": "357ebabd32218a5a88286209869d8fe6fffd98a220ba71e3766c5820af701f7a"
   },
   "KDP": {
     "digest": "ecd9877f399db64e9ceaccecbc1bc8e57b32856673a5ad2e51c491cbfbc2bcde",
-    "reviewDigest": "77515b51744a13f8facb5766c1d0a17f5b505899b6f787aca74e92f7ff7e2b5f"
+    "reviewDigest": "6feb24db5a2eaa62ff7e1970e7864e81cf80647144191a786ac2bdc223ab9b7f"
   },
   "KEY": {
     "digest": "dc4bf3051f634f5731946cb56b5b68b3b74a0dbd7a9369bd394be4a3a102cfbc",
-    "reviewDigest": "f1ff53337236c4432a9d5c6421a2e6d4117d8c4bc8ae90159c078163b6caa81c"
+    "reviewDigest": "4da91e8df69ac3155c48cf39fe230c42a9d1fca528e655ace5d86a6fccf2d006"
   },
   "KEYS": {
     "digest": "f97493df41f41fc7f09698e5bd90a26adb3901c31728d80c4c45a1fa6074acd8",
-    "reviewDigest": "364eb7523d646046a5c554e2840fdc79a381f75694ca295830d2301c5ebc1348"
+    "reviewDigest": "3f9cfaa745c7e5d67a25d0e4cab67e0e4297c9c8963c9012ce1f625cc72e073f"
   },
   "KHC": {
     "digest": "6ec343a7f5f7eef42f8bfe6fed5bf9426f2efeaa93710fbd5ad245c24447c4af",
-    "reviewDigest": "de8822e0809eb601c53f94d765a1b6117ba0f077e527b74be9ff38e0deaa1f2e"
+    "reviewDigest": "a3dd2af5aa5a100d28871d263c07a1e64122e7bff8309b9916d43dfc496cdcf2"
   },
   "KIM": {
     "digest": "23ab77f48e59c1024f8c1a227d12ece5cc01583ea201d32d62593c1e6c66dd0d",
-    "reviewDigest": "c96975f1b48b3e60fb894c0c56ca1001884f0bb58659ccbd07620ba05b856976"
+    "reviewDigest": "6f4ff7a23c0689b0ecedbecef800fe615798ce3f50813fa9aadcf578e6fe574c"
   },
   "KKR": {
     "digest": "5e333c4d4a34f39f5756e8967529ebadc5bee60f192d549f7b8052605cd54c5d",
-    "reviewDigest": "85f901b21a83f0c4ee6f455b972a7724aa4ae3e663538b838fff4c4fa3869887"
+    "reviewDigest": "f6e934868dba598bf79d815140b33a57ccdb9ef238a2bc652f2cbdb1a2d3e544"
   },
   "KLAC": {
     "digest": "12bf57e65693eec044e987c4c0f37e4157c08bbb04da51126f68815590110f25",
-    "reviewDigest": "165afa5d128d596e8503ea192f792addd751a2806196accdd370aea5ecc49e24"
+    "reviewDigest": "71251220c85901b3458296d69fa300ac9c4ab5fdd7f3023896936cc5d2b5e266"
   },
   "KMB": {
     "digest": "a42e9c2987b0165c1ed765a8f520165446286cee35a7dc90b74c8dbc3926f474",
-    "reviewDigest": "e57f6dadc4745a2ab80d4c97e24bdf25b603f6862b90b0549a57248faf5586fe"
+    "reviewDigest": "f2f97d1a5c47e6fbadf1062b7d4d86c8cba0645dc2fa2a20e8443c17c2b63811"
   },
   "KMI": {
     "digest": "806c0195127cb806b00b7f98fb3d5fc5510c73e9050b8ff70aae2fa228bbee1b",
-    "reviewDigest": "0cf5eabc1b3377f6705e0251d22dd6ac81de63a3969728b0ac4d84e8ce762e9b"
+    "reviewDigest": "111901d238ebaa26d18e6d9ae1b0c04ae9c23caba6bf2288925d5c001e114d5b"
   },
   "KO": {
     "digest": "2285cd295702afae55b5b3d0c1896b86a979c2283f750b29d534d64b8d502cd7",
-    "reviewDigest": "fd0563933a63dc451cf621f05aac02158b6b993f917d5990835ae852510054c4"
+    "reviewDigest": "fac1b5d27b1052cbbb433d3fce9d78441adb17806f2512b7f6331fa588fd8ac3"
   },
   "KR": {
     "digest": "99e1ade4fa9e915cb0a02a004b25ffc4c3c1741bc319d83d97bd92f7ff039f61",
-    "reviewDigest": "3ba9ce66ed17badae882efdd912140a44c202adfffd0255e7096b15e408f2afb"
+    "reviewDigest": "3f19688ab23a9f37df0d86d932efc4892fec4bf27340b9b05182f73af8bfbe7e"
   },
   "L": {
     "digest": "f5de6bda61741ecaedc37ffd81da31a68313a40e8292f4634bf3fe1e680a8f3e",
-    "reviewDigest": "5350b74cbc1ba1cb8477b42d5f56fff1b00a2f3f3d8981db43e077891d9d52ec"
+    "reviewDigest": "c8c9e828c38b47a5e07ec3dc558248162d0319ff82ba519e8ed8bb210cb0955e"
   },
   "LDOS": {
     "digest": "5c385eb5b1e1a978f98d30e05c9cacc81d9fbd94cd4e44085cb52b541300ccea",
-    "reviewDigest": "41268f34a4103f10f1e72c4bed159ce08e4a95142d2de2401a8c29837768f964"
+    "reviewDigest": "d4d4c9e314bcbc610a459bf61955294eb8e49d42543c2ee051b50f9a247584e1"
   },
   "LEN": {
     "digest": "40b57f127e1bcfce800bfdf71bc16598af5bc9d52ff817cd644244c68a33877e",
-    "reviewDigest": "d066dda4c40696b4d10fdb47b48a1700c02a5d334542cd21f3c6d8b93fab0f87"
+    "reviewDigest": "edcddc87b479a7dceb71be7e34bab1e4cf82f62a3dcf71181d303f92599d32e2"
   },
   "LH": {
     "digest": "2981f271fbfe6ab86a366c9538a87a9ac77bd7718c562309661e241f329adef6",
-    "reviewDigest": "a3a1a50fab8545109f64f71ec00ca97286ad03d98ffeb720725391599867e97f"
+    "reviewDigest": "6014dc2dd18176979e9ea360215ab4621baa9b9d99e78094895ca52722a55d45"
   },
   "LHX": {
     "digest": "f507fcd571e0aa7b9038a76bc21b1c203e1167ef9591ec72181df06744edc6d0",
-    "reviewDigest": "4f7439b5807bbf72653551f0405188257c8e31011e1a07a2bdff3784b529832e"
+    "reviewDigest": "c14c77fafd179a936e2ebdc2eaf2030ecd889c71451745c67012e057bfe167aa"
   },
   "LII": {
     "digest": "66e09737836ff5b39906d9145d4dd88dda97e5716e0ff61c0ed691bfa3d5a743",
-    "reviewDigest": "1a0e50e36585fb3477a889e1ec6e159d8ee5201e2fda0d9ea0cada8732f1ecc1"
+    "reviewDigest": "2e24f74bed7adacc6a9ba6cd3d0c8a0e9380b86a798367fc5753d8759ced99eb"
   },
   "LIN": {
     "digest": "fb9a83a7cd8dbd92eb6b745ab7bebcf52a743e4b336d9e2eaa76ee955880d0a3",
-    "reviewDigest": "91b0686521ca0938876ba470a136106ea0fa8b7e7d6a306cbd2db4d8e1a95b88"
+    "reviewDigest": "c9d7628cd67d00428aaa95e9ea8df4c5876184e806efbc9abda4faa95b5db06d"
   },
   "LITE": {
     "digest": "4baddc8ade287a83fd5356d6c7c325f73da6f5eebc20db1c54f749497d797b31",
-    "reviewDigest": "07ad9419a18afb28e1ae3d2ce4345487084eb183ccd0f30eafd1128d80182825"
+    "reviewDigest": "41820ed055bd3a3aab44abb5814f879dd812511f39e91eb9dc83eb8e3772c008"
   },
   "LLY": {
     "digest": "119bc892d02eb6f5289c7b24b04d51201ec07410c92385df7880f9fee2b1b62b",
-    "reviewDigest": "d8c5721d24adfca7b622de6705d670085c21b9f0fe1b4805fec92e060f51f320"
+    "reviewDigest": "528bba27e140ab4499c4acc28f1dbb229fe11c4895b4b491bf7b26d35bb77625"
   },
   "LMT": {
     "digest": "3b07b4c48d6cd7507bf70e59e979b492777f105a86a14d1f83b66def4ce80eb3",
-    "reviewDigest": "3a964b9a262ea97cfc2c608aab253067b53a0751b6fc3649cbd8643fccd94da4"
+    "reviewDigest": "42cfe99aa0d9a9889403ec07b8040c7aadbda38b3155b097879fb18b38b46500"
   },
   "LNT": {
     "digest": "744d11612c52d6bdfe76017720307f707c421faee7ad33f1c0a560e6b246c265",
-    "reviewDigest": "9d45542456ac5104577f195e7124c444823e642436700a2a8cb74b083bb69777"
+    "reviewDigest": "904f7d4fc42c2878aff2060b537af4dd0750b8818b7f2c3234d1290756b6e6a3"
   },
   "LOW": {
     "digest": "65ad7354e3b345d93592175b8cdd260751c9ad71f18b35611f2199835bc42d32",
-    "reviewDigest": "9e93aac3e502c8d33a433d6a8f3b8e2b35bf5f2b2d6c8fc5900393d27c883a4e"
+    "reviewDigest": "50a11567f8b4772799ec36f1e2313df3a1f426530427c6b553f41cdd6a07ceeb"
   },
   "LRCX": {
     "digest": "e8a93db431fb56c1ef26bc6b513e65836d5a138353a6d449043a58d4649035c2",
-    "reviewDigest": "ae83dea0929c6c61acfa979d863c9054749d9887cade5077a842f167baf28379"
+    "reviewDigest": "5626671309f8bd18982a64e5f34fe3132eb7b8657d5667deaa47c7bb4cd8a13c"
   },
   "LULU": {
     "digest": "60e8e67b3ace3824cd225eb0032381e21d7b20dfb2d288ea01e259d97c1ecf1f",
-    "reviewDigest": "70329cf1b03d299301b7f5690c42e5e5701858936cc1b45d3308f58b52bd4d79"
+    "reviewDigest": "bfb1d0bb12059ff73a0e7ec0d37b6889f25db4c839602d549fbc93db9834f577"
   },
   "LUV": {
     "digest": "13552da347d3dfa6933eba69fab5280d28aea58302b521e4cff7a8ab9b499370",
-    "reviewDigest": "bb6191a67176b965beb51d18b543d8413432af64cf8027ce3109660334443c09"
+    "reviewDigest": "4062bde3ede73abf5d29b50dff99d0dff202628150c3a9fc6e54e4a08beb189b"
   },
   "LVS": {
     "digest": "c0dc99d930499a84da0db708b937bc32bcf3d5c8d801f697de26817c7782657f",
-    "reviewDigest": "c5300c2064bd0d69a61abd988c88cbd96a4679cc061fe18ff02106dbf155545b"
+    "reviewDigest": "b538adfb2b3dc50ebd2f5f30b35461419816b87976bbc78f4cb0dc1bfc16ea52"
   },
   "LYB": {
     "digest": "aad7c50cacfe15c0afce7de4534be1716d139ac5b36e9d83c703af519772d40d",
-    "reviewDigest": "1f19c2150b3c339a1db982851d320f0d01e56e07b2ac32fce8038400e27087d9"
+    "reviewDigest": "a8abea823ec699466d5a31aa0247877e1c73069ec594d8ef7869adfb518124cc"
   },
   "LYV": {
     "digest": "5293a0eb19e1d8276fcd134f38056c53bc186798fa68f1a0f57ec9ddde6c7dcb",
-    "reviewDigest": "77d1769b552dde8e7c83e5bef41b03c6717242b902a74d1b81f2e476142f482e"
+    "reviewDigest": "03d643bb457e62682fa3c8439f03a643d13d406ac9fed96888564eb2214a7bcb"
   },
   "MA": {
     "digest": "652ba465ce2055e37ee20406c1575dba4a4a67fcfc1c3210af70e76575584460",
-    "reviewDigest": "5fcac86882246d630c9bd35d492f72f561fdc1eae3e0082776bc415ea071b854"
+    "reviewDigest": "de43eb143f8af85ef0a7ba8420cefa4b2ff8eb253b74a5f5bfe3ee6dec6d5c58"
   },
   "MAA": {
     "digest": "8db6bf151b0ce2f97da65199319ce92cd80ad77ce57f166cdbd1ab6c1aca0573",
-    "reviewDigest": "632553bdc236cc345372df7860079aef8a2223f7d751df7288ab1d5be9fbd18b"
+    "reviewDigest": "f927097d68f345b49a6aed041b57bf6c1f668ecd8607d054ae8a9b05d71c77bb"
   },
   "MAR": {
     "digest": "84bfdce3dca6f571218dfd57a273ee2cd55ef47fe338ea819372aed6acef96f0",
-    "reviewDigest": "7cd958abc3934205c2d2a053936a6208eea29904c6ac12059a80af1aa241d855"
+    "reviewDigest": "b440370a9ed3cac036d7791940558567bb66daf0b708bb2858ddce362b242347"
   },
   "MAS": {
     "digest": "bdb8c130ddfc485725d3fa43ebb784d03a54584bbd519e298194dac07ea78326",
-    "reviewDigest": "bd1ea1726f1b1b803dd15c43553d3e75e6c1dd02c3dce58943bca57f52cbb29e"
+    "reviewDigest": "d5fa1e7dc610c94ffd6c02243b7ba685ff0409533dd9290ee7baa4f7d5ecdb01"
   },
   "MCD": {
     "digest": "90a5ad06e00bc3001950ba206ec7221573aa934fdb7864bcde0302269e64409b",
-    "reviewDigest": "b26045f95fadda289529cc18a8c3a3ed89c4651bccc07b16f45031e05976f05e"
+    "reviewDigest": "71663fbdccdc60e71dff3edfd2648372c1bc97708643999fc00eda0119cf6132"
   },
   "MCHP": {
     "digest": "cd7df43c904be14cf1db5c363dffbe848d940e285a27437532281190a6338c7d",
-    "reviewDigest": "d13c5155ddde8654fc70dc73b52573f9a7e460c3a364e765e13665a12707c4df"
+    "reviewDigest": "f47b06c01e4c5ba8edfb531c92a7f5e5840ef0ce63b34eec8788be3c6760cb38"
   },
   "MCK": {
     "digest": "360106af9694de6fd53e78eb18322d86b6bc7d179f6f8150e427a9b882af5929",
-    "reviewDigest": "8c8074ba199ab40c6530b872370d189846e11ded0d027fc23780d6df10053857"
+    "reviewDigest": "265c882a0839aafa4686d21de1b5834eb3e60e63f2a53848a9ab9a492679f9b7"
   },
   "MCO": {
     "digest": "b17011548f9afde0531ad18796c86379ba6da4b7732990e1ea10a760fe283a86",
-    "reviewDigest": "ab9c1bab57c9d4ed299bfed0fdb62a648efd83f70b22aa68455b26fbee6ee57f"
+    "reviewDigest": "bb3221c2e1b121afba310df807b53f50ee41686f9d2b119633756ca5f10d70bc"
   },
   "MDLZ": {
     "digest": "f3e2fda630260e4d67f56b57e775dca64c102971633c442784a05ebc72c2ed3d",
-    "reviewDigest": "607ec06228a612351397dfc0527e20f249cc38adb330b0e79c887c0b468bf038"
+    "reviewDigest": "1260030f009bb8c3999e4c58b07b0686bb23b18b9f01042ed5b33984185f623c"
   },
   "MDT": {
     "digest": "da1cc0b86e36066fc8c37e6b4dc8c66329fe0b702df11e763b023d843ddee8e1",
-    "reviewDigest": "4268b01ac3eb7928d169e2d5e43a623b273789fdc16de7b647e6d9792324a44e"
+    "reviewDigest": "789af7aa46e11da4e2323e23c22e9a98ec4c58e91cde4ddcc047cd72e4d80894"
   },
   "MET": {
     "digest": "59380460d31536ffb7cd8c5bf3e6560c9674979bc6e4eedd9b477f9c803201d6",
-    "reviewDigest": "2706c2fd1fc52d11f32fb86d841f2fa21f974c432271a757d552296b7ec9b9d6"
+    "reviewDigest": "c99e496b8522a265623a9d7c698910e6a225f8a37aa979087ba0d9c5264e987a"
   },
   "META": {
     "digest": "5dc9cf232488eb55bd3aabf8c847141fead6487ecab8d68abc98c77e3bdc54ef",
-    "reviewDigest": "a5daf1043f92a40f9a7a24f93586d9ca870b8f5b39f0091b8726b33cdea00e14"
+    "reviewDigest": "3ce66dff4505067e4bc55be45c6a24f2fb2f5180ae8e1a7bea5e66eb8051a459"
   },
   "MGM": {
     "digest": "d81fa7ffa3f02b5f408834ce4a9cb8ac56963886f35a39729a5a70f126579c81",
-    "reviewDigest": "f183db31125465be264176928fe7c97beeddc426d6605a68cbae27f76738fe5e"
+    "reviewDigest": "25af023aac26e2187d8b2d0bcfb1c93eee042be61aa90a12b4ecbddf0204bf77"
   },
   "MKC": {
     "digest": "b8d886b4e4901d12afb6ff409a3e1a00b9fb29f1843b79d7465d679bec1a9eac",
-    "reviewDigest": "043d9ff53280231e35f513cbfdbf7f4b04ac5ded2aa143f470c3b4debdcd75ed"
+    "reviewDigest": "2ee36e05f580772f77ef747bcaff6dd4a922a427cafb83c68f9f55222fbe29ba"
   },
   "MLM": {
     "digest": "ad8d2a69d102864b4b1b7a10726defe22eae94bf445f89eb4b9026cb219905f4",
-    "reviewDigest": "d9d763c0e82a08275fd4a892457aa531ef60a0c57620b390c83ebeb8fd8ec083"
+    "reviewDigest": "1673e84d4d05fe22685207f94a673c1935ff5771160f3ddc5623bbc77fc91e14"
   },
   "MMM": {
     "digest": "1cb27f3d18e1824620b2a31d516087732831c59aed3c065d8c27a1149348aafb",
-    "reviewDigest": "cb5c2def3b83c8ccf405f74ee1809646cf049673b9db54924bc9163c885d4c35"
+    "reviewDigest": "fcc3cc2d4b796bf04921e16d9396ed00dce89dd4a0368a4ba773a8695c176c0a"
   },
   "MNST": {
     "digest": "2ed6ba44b0cbf990b83a61449efc077c049ae3749456977e20a0a38202d44ac5",
-    "reviewDigest": "9b7a1b9bfdeee7143dce8e81cf65291de84ff837fb6c108dc6ed05a202623daf"
+    "reviewDigest": "4578ecc177a644d095b7a250f75896969076a62080d9cdfddc2b474f4f7d8bd7"
   },
   "MO": {
     "digest": "ea12b93ba025577e4229c73b966359bc44be4aae5d8dba5225c1143508123bd3",
-    "reviewDigest": "3c060ce04fe07b7d4b7cc913ac0ca07955c6e633b88ce6d63ff7460677128d3e"
+    "reviewDigest": "a2276607f9ecc165f723f52033405f685c45921cf92a5dc17f7a2aadb66d42c4"
   },
   "MOS": {
     "digest": "956914f988566b681d2dae29a4898a8a756541e1b8ffeff88c0919b2ad1f6984",
-    "reviewDigest": "5a6d175d29302600e13c4ca6326ba9c3345217b3eb0e9ea7a6a471d87a89f7d2"
+    "reviewDigest": "e033fbea4e8d588119a50f1ca6bdc1c1352c0c989e10567e74fb58598f31b920"
   },
   "MPC": {
     "digest": "c0f38919c1918f4d92992d5276ce6ffeec96e5df7444295deb9a80e0104b5013",
-    "reviewDigest": "e50344ed55bb3f3dee51e9bcf95e5c7caf5624a8f9b75170b4c25484dd0d7583"
+    "reviewDigest": "eba942b0f54f2a4810ea43b9eb1fe5a67a833d5206dbc5e3ff0827eb25e05344"
   },
   "MPWR": {
     "digest": "9e45e5b8aaa171c836c9ac7e04aa9d56408b0c43e156fe2378607839aaa61b03",
-    "reviewDigest": "da302391d30dbbc2f524820645fecb68100273fc5dd03c64cb6335dd5499cd39"
+    "reviewDigest": "36e7cc33ed8f25cfd3a6c43dad862a9040496e06d4f6071b6f5cf5feb15d27d4"
   },
   "MRK": {
     "digest": "ee9188230dd60df0b55721b9488f9047ef66055fd9598e66394d1635cf7f7568",
-    "reviewDigest": "cde0632fe7f4a9ac09c9b912e763916d4577be9a24e43d73ac5f1b0b29e0cc7b"
+    "reviewDigest": "84f66daead4d14b9db02c3c35c0e95a5e63c925ba217469abf27720a1b96f021"
   },
   "MRNA": {
     "digest": "41f72e2a0076971d2541a830fffffc76719ec99295f9cc37901cb108c43551b4",
-    "reviewDigest": "733834420bd0ef0c1c720ab937abbc2f95583bf5eb5513ff429ffacc0c7fd45f"
+    "reviewDigest": "480eed95789159111c9742b9ecd3610146c7128763b200f008b5b2183ed15c34"
   },
   "MRSH": {
     "digest": "594b4a3eb9d46bf8f3eb67e09ac378b72f5fff996318320cbf084a688310079d",
-    "reviewDigest": "d6d18b9c639468451dc905ab1d2c7428cfbff92c671582007722711da67e307a"
+    "reviewDigest": "ee865a7a1e17081fae1252cecf78b34d9a776e4c2346f0abe34c49f1a21392a0"
   },
   "MRVL": {
     "digest": "ea4a1280ab24fe8a1a8a5aad65d0728a8f7416e58f3895268ec23e4a52ed9c6e",
-    "reviewDigest": "0889b364d7af1b00fccdd0072fe03fe5ec07cf3ce026f8719154259ba343e57e"
+    "reviewDigest": "dad35a6b7395f7160645fd07c67c69d92521a43f0b413b4918ae424c023b4f93"
   },
   "MS": {
     "digest": "7435d448a42814564d0d3ca1dcf99690324af4d39f73bab9b50804f4b34a0419",
-    "reviewDigest": "ca82daccfc9078708d6567b01e76990594098b458e61617c151b525b14523865"
+    "reviewDigest": "a3e0e0b53cf5d263c95bde1ee56cda3c7cd34f37af3ef79f088787f399f87379"
   },
   "MSCI": {
     "digest": "bf4ede4976f759da809c731a766d3dcec0be823067a3cc1fc7ea7a70be303e3a",
-    "reviewDigest": "a660d5cfaa8b278f474974023d0292943a800f9d3159fd61cfa4e76b34a1bc81"
+    "reviewDigest": "ef082095e1d7fd84c8dc86f51a27b1c5b55875d25e7790d436a97ec61035e2e7"
   },
   "MSFT": {
     "digest": "b04c70df7d861cce847a95df3982b3f12c0340615de84c7efd28e568129bcaa6",
-    "reviewDigest": "b877e5c3d791c0ba6a39c72ce185fc0e1addadd32b677c68809db3700c573fa8"
+    "reviewDigest": "414e18f267ecafa24b0d07a78ee927afe6bfe842955ea7c119eccebbcee2d894"
   },
   "MSI": {
     "digest": "2a6c5b8ade5d3dcf26491ef5150397108e49466561f5a7eeff8a0137ba792124",
-    "reviewDigest": "180bc266ea79d4f0b3fc1896af85eee749e6cf09e206e455458448baf34c2310"
+    "reviewDigest": "89673ed2f9e8caa2b035cdf41e032fdfa6227e039772cee3e8c9795f66e0fb15"
   },
   "MTB": {
     "digest": "6349eab4b82147f36bc2413220d493205236ce43cdf067340e558b8d5083200b",
-    "reviewDigest": "0cd4a98bb142501fbcce2838a691a4fe56299d9a7d3684edb02a4e43802b9a45"
+    "reviewDigest": "d77ae67266087f88d6b1f98d332e078bdca7ca7ab09a39968dd1ef2c65ed226c"
   },
   "MTD": {
     "digest": "4ecb60d30d0aa2d1aa53dde8598096ef49b0a6cab94875a23a5933aadf18ea07",
-    "reviewDigest": "ceac51b812ce37e9c9633e1ac3b50535467af97cdc5f786d617ef3d6cab8d907"
+    "reviewDigest": "42c8b831cfdd51a50b6879a90844e768d7d58b8f36f38d39a807f1a365375818"
   },
   "MU": {
     "digest": "8f77f115dc016fe623b86cb947780e78bab88831faae2ed09d583fcb452cf887",
-    "reviewDigest": "c29f2ac712f70f307aadb20b530a980bafed940da07a79f175715ee02f5c31ba"
+    "reviewDigest": "2289e577ac6d893ba82607745992de52e9afe3dd7eed66648bbf699e611bd4cc"
   },
   "NCLH": {
     "digest": "1200df32d82d5cbfe05e3b7bff22ade35ef6e32c081cbd572822aacd42b3b92c",
-    "reviewDigest": "04609ee3c5e0d5347e5333e9da28cffcbe82e3942a67d2bd88b1dda37e7c0ca5"
+    "reviewDigest": "b508da3629b0f4f27f6a3b08c0f0caac37f1ee876a7a85e198663747317c456c"
   },
   "NDAQ": {
     "digest": "d12d201538e1d8c25d3a3f1e2ee530f007931b0f20fb2d6111bdcf1dd2635c28",
-    "reviewDigest": "94efe301fc13e1c51218676b1d32ac52a9bd1aaeb256230deccbd9915d5f00c9"
+    "reviewDigest": "0aa0e198e668c2b9a413af81329d9f7d742daf48ade188f7fa0e61a342bd3d4d"
   },
   "NDSN": {
     "digest": "ede73e724977ac5db1bd8c49bf447aad813830d5610c457818b4c7b12dfccdeb",
-    "reviewDigest": "21895018a0e7604f0a61e4dc762b89f03751395504571522daa797936b33a23f"
+    "reviewDigest": "0b0a6e07a72b144e1f27ce58fc3f72da03fe4edfa834cb0b8bd0ef84fe0ddf9f"
   },
   "NEE": {
     "digest": "e9cf2f1483059b643109b8f9a1627d96885b8856cf68dcda3e730fdec50603de",
-    "reviewDigest": "2299afa404d9c15c7516b6cf3282935391961e0161d2fe2c61c25e208f1f36e9"
+    "reviewDigest": "34af7fc4855e97d6cf3f7b7f04db8c5a6486e4dfe75a6e30814b37ab7ad3d5d7"
   },
   "NEM": {
     "digest": "7f7ba055a24f178e2b150200ca3da31e3172bba21951caf517896682cda8640d",
-    "reviewDigest": "d1bbf6dd94f22fbdad92da5974680e08f41525130a5c78869001b2c83c8e23b6"
+    "reviewDigest": "592d0fdae57815791a79e9549bf113882be449201b85221f1e0da98d6dd108b1"
   },
   "NFLX": {
     "digest": "6ddecb4c69c3f69f8792df4a68f29fc8b039a96d10f0a49b3f41e261458f4917",
-    "reviewDigest": "1902f5869bb756b05de60d4e5d87dd397e6fefaa82bf8975ff6c012c1ae97a6a"
+    "reviewDigest": "3a1febb00fb70ecc88353c3c257a45ab4a233c7ff52d4e2459c7f4274f56e9fd"
   },
   "NI": {
     "digest": "750cb6b7e5efe670610ec067ce7ce6e41d43f8f76aefcafc1bb81d6eb509c0b6",
-    "reviewDigest": "5f3c5e854889b1d1b3df7cc19cb0185a9e7e6fcb472b1b91754ada2786478364"
+    "reviewDigest": "7087aa651225592922c2c328a4d8df75b659b864a947f3425707f3f46df0e110"
   },
   "NKE": {
     "digest": "c68d70197728d61ecf5093bb7c9d8afd1573ab487b68943f3abc857a820b99d2",
-    "reviewDigest": "7526ae64b41fb61f428bd9feb730b869160897fa103a04e87e8af75daa461fe7"
+    "reviewDigest": "0210417a42fda870ef6c6a2c218b6f83ef885919689c1934e4572d35fdc83e52"
   },
   "NOC": {
     "digest": "3418b4728a754e84f2a008080da7f22bf733de1616cbdd451d7ef22d39b81a10",
-    "reviewDigest": "4eac5eb13765c251f3e5d94332b2b54d3d1f59c52ff92904e24119f7429c0567"
+    "reviewDigest": "5c8e19acfc5ad5694771067ee251a3aa5ceb3f3b913a9c3c4648be0e28cfc629"
   },
   "NOW": {
     "digest": "8ebc0e9b6506ad132f6e0aee05830e778a9fe548d0f84c89dfb41287c25b7f1e",
-    "reviewDigest": "968ef9ba04cdbb68281176d07a8e9f558f1a5db8c7971eba5718f22451a0e79d"
+    "reviewDigest": "d444cacdec36572e65539e507622006dc1c324f2b5ef2150a365f8c10eb3573e"
   },
   "NRG": {
     "digest": "25e4c5dc058f89eb505a320c912751f0463e79738fa5652ababd7819e5c02c3e",
-    "reviewDigest": "79debc4878c54fae7270a896ee541e5bc19616c4fc699886e8e4c6870e1efd3b"
+    "reviewDigest": "14b5a9f1ae957db41e7a73f64a3df6ee4daa3a75751994f878ecbe9a271aafdf"
   },
   "NSC": {
     "digest": "61555e19355c5c000cb1efc59c6ac17f6e54ed38256d2072b0f3418cde471f17",
-    "reviewDigest": "470f863d70004b5a9fa39e261046ee078a8de7d1345d552fd13e80d392318059"
+    "reviewDigest": "393417d6bf56a2703fe6e9030d9cb2da332338681d99891dc6bdbf52663df1c7"
   },
   "NTAP": {
     "digest": "04db707d3dc170979664fbe6f79dd07e6c2fa13bf0c301772e3099f0523c8f87",
-    "reviewDigest": "4da40be8d5f2ddaf1f0dc69d4390813b976f640d2c6f6c6d8192c898e9fa4ed3"
+    "reviewDigest": "9dcdfd99d9514cdf2f9868d1735b147b101262a7dc2b5c95cfb9dd128bd014ba"
   },
   "NTRS": {
     "digest": "38d11148f1545faba473ad4fac8541778cedce682a6973275b2c0aa4cc4f50ef",
-    "reviewDigest": "1c3b1aedecd12ad8d28b6f5ea55a791a945e6a5ad92caff8b9178521e6f1d245"
+    "reviewDigest": "094c573584fc725c82acff632164ce20723475526a94800b9127cb44e0c0d297"
   },
   "NUE": {
     "digest": "c589b51028a7571f660f509230b3c4437127e3a3977371ae8a7f090e1463d655",
-    "reviewDigest": "dfab6bc9d55e066c99c264d06d0568cfc5dbf3f1970c4dc125b86594909ac626"
+    "reviewDigest": "014e2d718ce5b646a3a784fab5c84996a32996090d44d90b4c826f7d5badf890"
   },
   "NVDA": {
     "digest": "e2173368c5d8b1280e393f8c690206145a1e8905833607ac32917aeccfb11595",
-    "reviewDigest": "1771402435e5f6c312f5da30df09b42bdd033ed42b4287ebda9104e66ba1ef07"
+    "reviewDigest": "2a7649d7e2d40603bb452e957040156cf6bbd6c60e92846b0ba40c0b374b4899"
   },
   "NVR": {
     "digest": "173c24a1b14ab513197bf39543dc7fb3a9a6e1c42ec64d4ae4dc8604eeecd908",
-    "reviewDigest": "bcaf6ed4a0da7dfdb1ebb36ad72457c4b85113938481b5c70f50174a58035113"
+    "reviewDigest": "7cf09f92c9fab48663bec3f1ebc07cad816ac78c3928d01ba2ad88f1675c9ad7"
   },
   "NWSA": {
     "digest": "0a994bcc0d1e94b44cafbbe0514988d03ee466903b79a87355a429801ac3ebc1",
-    "reviewDigest": "774545de8b3fe66f0e6d844a485de52a85121d09938972be139572cc41e1d24b"
+    "reviewDigest": "7cc17aa3c2fef24dd93cc11f396794ce950aaa99c41d06c6e94b6a5407b63b8b"
   },
   "NXPI": {
     "digest": "e739d5b7c7c14cf72a810a172cc77109968dd55b21ede2780206f23f41ebf0d1",
-    "reviewDigest": "b1cd666f9ccd01a6129427fb37caac032824b6d3d64689edb7677acffa635dd1"
+    "reviewDigest": "3e9afb7fbabcc431c3c14d87d52dbce9dc8e82ae3826015d36f8fe8fffd1400a"
   },
   "O": {
     "digest": "c6df25efdd263b9f531919e7712f199fc76d9e4c9823d92f04fec4cb84e329be",
-    "reviewDigest": "45309f6ac22284113cf7e7613a0c93a1f76bf879f319058ec55b5d736e437c39"
+    "reviewDigest": "4343ee73737c0f07ab75ff77487557375678e107429893240f97f3980bdcc037"
   },
   "ODFL": {
     "digest": "6006997357d9b2d9ba888c09402ed287a21409433ddd425f89a02070409fabae",
-    "reviewDigest": "4e7b40fe70622ed6927193e61b06fd846bed82af56aa53992452ba35e548a4a3"
+    "reviewDigest": "f88e0fcc80d864293ae5aa2b89da1bf64b64ea86e4c90595cbc1b3800ac3ea12"
   },
   "OKE": {
     "digest": "bdfe36c71d8098ebb081c06949d5a7dd41a022b6355119c0993625d3d56fc385",
-    "reviewDigest": "5a9f4f530fd46a2265cc037dbea2872feba7c20214fb7111028df88bdc58e648"
+    "reviewDigest": "af31302818dd3a4a15c3baae49932616ef38502dc9600c03866ea72729570550"
   },
   "OKTA": {
     "digest": "d8027a349d444437fc6e5814b9732b2a9b95b71ed1c3b132794a0893ae8b8806",
-    "reviewDigest": "d2d5cb4b08c1b42b81db7f28f6848b8094795d0bb8184f1b66552f9387d5c968"
+    "reviewDigest": "1e2aa3fe5662fa4537431377744f9624d29c7efe83cfca7dabb4a4d179fbfa86"
   },
   "OMC": {
     "digest": "e019c9859ef534e1aca38e6bf2f8d463140940feeae4063f30c3ce1ff2035769",
-    "reviewDigest": "05119c2b9774ccc218528056e5fe501be368cfe086aaa8d111ae42b37d259162"
+    "reviewDigest": "b5b84b0ff1e55594834dc25ea762e02c0bd7d91588980d034a98a20f0941082d"
   },
   "ON": {
     "digest": "57bf464741ef4cce8a6d64b1e7ea1287599d05d4a71b114bf0acffc3a504d78f",
-    "reviewDigest": "a324555db51f86c30da7e903c8b84447b2e5e960b6cc0ec62066700c1f1b8e56"
+    "reviewDigest": "657b1b06732adefb917f9cc321c036720fe5bb5ece39a3f3f2eff9d018f21268"
   },
   "ORCL": {
     "digest": "6a061b1cac8d15119545acfd1e3cc514faa7f767aab3835efc0ed6dd478823a9",
-    "reviewDigest": "ec4803941403961723814bc46144a5ae29e0282f1607f4f83991b96d57591d9d"
+    "reviewDigest": "199b528db0fde209a8b3206fa22615e1a751dce7b751d61e64d3492d3bf6433d"
   },
   "ORLY": {
     "digest": "1ddc5d6d03ebcb32e255d87a45fa426ecbbacf250198f3246c1f4321d5fb565f",
-    "reviewDigest": "5818b5fd448fd4e63098a2b94b268d5a9ffea8dd72002ed1ddce83dcf342830e"
+    "reviewDigest": "683d03ad4a881a4a58852876e96ec0fb1f8bce051de6277929766da98c9398f4"
   },
   "OTIS": {
     "digest": "da1260c49e097ea16c7c28952436e3ba1efc47ec8726ea5cbfa26edf8ff95a1e",
-    "reviewDigest": "16906e87695a6649ec7c6bceb515bc8079811347057d0730865c667465cf4dae"
+    "reviewDigest": "a49a46cf0d5e5cec059aaae5bc5b9f0aa544e238464a81079bec9eeecf5bd53b"
   },
   "OXY": {
     "digest": "3594a5bbdd226794a5c2aa278369d7d83a0eb47a793ad8b19110594ade92e252",
-    "reviewDigest": "16335139bff95a98d0d6bcd586934d9c976a6e99943dcce0088d14f715963bea"
+    "reviewDigest": "6532e09fcabc0f3c07d91308ca9a77858d4ed22a0ba368a883fc1e836b33acab"
   },
   "P": {
     "digest": "b139103764d88c5ebc400f10951be8a8fb2168e8f49337bf569807eb60481370",
-    "reviewDigest": "5bc028b6919d6dccb7cf7c84685644758df0814851ab904fbd2924975b3e5cf5"
+    "reviewDigest": "d2541f473b2e657a4b3bb3d6217614daeb70ffa90e274084966981122c2d5491"
   },
   "PANW": {
     "digest": "e8036a3f7c22d880f53c8c47b1d74a794005f4ca6e54fd96d9b3b65f390f8817",
-    "reviewDigest": "f5ad03d3af401e571e2be61cbc6bb6bd57c4fcdd7cc3c8905f0741ad51162d07"
+    "reviewDigest": "afb72e441b779dba078b6a43fa83fd38a47d88a262f56078bda10ee4ed3b6831"
   },
   "PAYX": {
     "digest": "c4aa2c1decd2b5ec0ca88ab5d2b03e5b5b175f3cb0bedd60892e1a24d7fd0478",
-    "reviewDigest": "afb681a7c394ffb32bd0dd4b1c5840be9ad5a7f59b611cb24cada1795d44ee74"
+    "reviewDigest": "554336bdc62f8c62cbc330085ba39d31fba05c3d269fc3426fb2bb7ea93d1a9d"
   },
   "PCAR": {
     "digest": "0b289d15dd53cf16f59344a8ae5d68dbd9f75b3b590b9f6ae46c3cfb5210ec7b",
-    "reviewDigest": "8e4a0e3489669afef7e3a624ffda76bca93a379fa3febb72e51ce262c781a11f"
+    "reviewDigest": "22e73c6a5050ca05ba6af544be06270d606de1a37bae4448f700b32cf4829fd4"
   },
   "PCG": {
     "digest": "a81a5cfa617dd58f5faa7f22cc04490b66622d514a63780904222011ad31618b",
-    "reviewDigest": "b9ac20fb4fb657dbcd91a2cf59447755d501707d8c65732a6ff124cb826eebae"
+    "reviewDigest": "6af0e52c1b53a7f04292f735f39b985f7d3218e53fbe4e3670f633d95d274a72"
   },
   "PEG": {
     "digest": "b8182dd17ddb8d6f6a533d01b0223d636cc27a2117214e8e7514831751fa3504",
-    "reviewDigest": "c8d0bc8f849d848ddd3561e1b48b9e08fc8caac0c4442df179560467cc2c66e2"
+    "reviewDigest": "bb5bdd951ab950ee7034bd4687e9c62f3869391bafa1cf214aaeaf67c6443e59"
   },
   "PEP": {
     "digest": "a2f1dd4e41a957a0d556015793ab2a0b2ff878a0fc86da4dfede50b65536a792",
-    "reviewDigest": "f1f98e70863aab9f3013098bb5de27478da36d1003c3927ab5b268cb983f06f9"
+    "reviewDigest": "f98a3bd6c763ab395d86010e01b85258a88371a9c183b77b0547901a4872dda4"
   },
   "PFE": {
     "digest": "bd99a66db79c867d7c155cd6243b6d5bf07ce821ca3df5b3e9562fa7b11638ae",
-    "reviewDigest": "316e6f497e9b3f6898bd356e74466ea92d758da6c6e429bc60fc4beec0766b04"
+    "reviewDigest": "f1a7bd2f6dd7854537331c79cacdbc660d7a7117e88c3a11ac3fd7523d822491"
   },
   "PFG": {
     "digest": "22ffcd39ca8904d52ca71e0f49e61e26bab5f6492a393e6a591a63271ba387a1",
-    "reviewDigest": "39c1a9ccecba9ed0b95ffed855c5c38c5c9a182295521f23b87d67eff4535767"
+    "reviewDigest": "1a9bea06a1cecc17c9bf3584e9b31a32d39eb3575f48c779870e8700afe99368"
   },
   "PG": {
     "digest": "2632330b97c31dd44a9a0fb6bd05fdcfc997bfa0249ef0cb679da4e62c8e5117",
-    "reviewDigest": "d7efd6d73b02f514d57d1225c77c08009097bb2ceb01960b37a175aca45de4c0"
+    "reviewDigest": "5cb7ee3f169a408d187d7aafa8ee544c52e6862d132f72570b6e3a145b868f98"
   },
   "PGR": {
     "digest": "4d44ffab825990f818f69962f83f382eb50d8d0d2fa53ed46ab048de4794c59a",
-    "reviewDigest": "b6412d74e2e12bffbe5061712552118773263154b99104cfed5d8dc4fdb4c0ce"
+    "reviewDigest": "ed0c6dcd3e45d4b97620673a990a9c6fc1e631982a8b0761bc2603ba4113d1d8"
   },
   "PH": {
     "digest": "80a45868be6bde2e63713cc554e535ae01ac9c5ea50973faba4cb5b6869fb052",
-    "reviewDigest": "13280b93b384dae176ef3997be0cd50722508704b800b619d19946dcc0b7a8be"
+    "reviewDigest": "7a574bf85af384bf17372e7ea977058a160db115c1d57279d398614b23e2a568"
   },
   "PHM": {
     "digest": "ebf834e8048491d9d546079514c988f15851569310bf4a130038d77688822852",
-    "reviewDigest": "05f1045b4d6bf180a348431e01d8c00dada7c353d2d78c4896c40ad699dcc741"
+    "reviewDigest": "ae30b56f0d0a6f3bea5566c6dceab4543c302f8e74a06b915c67ff03ee86f753"
   },
   "PKG": {
     "digest": "4ac2aac06d5a50edc713ffd568eb06e712c57767decb3d9edda98b4569a521d1",
-    "reviewDigest": "b2613df30a4493f2049793e6802434a0edc783fcc57d19a38804715d9bcfaa6a"
+    "reviewDigest": "5b31131d4a81c3e36e03c29df708515180283b9366f6a81c61de6652f4874ffe"
   },
   "PLD": {
     "digest": "f4fcc6eab45ef938a44e5c1b59b28d10ca4d31ef7a6ecb671e4f259b6c1bc04f",
-    "reviewDigest": "777de0491aa2a319285f00cf3d1904ede93c0b13aeff9517ac41f29545b58842"
+    "reviewDigest": "3b46b9f9b3b2f88ef07bb8f06005a2a89bb98128e292c3d1572d519a7ca93ab2"
   },
   "PLTR": {
     "digest": "38ba6c981599665dac5577b41bfb6f61e94d77dd4b8bf3414f58decd9008598e",
-    "reviewDigest": "6c848e0ed34eb2d01750befae9054420e51ddb566777f71f2558d1ba1dad6889"
+    "reviewDigest": "d9da14b8f3b894055a7ffbef5735038006c31a4c3df4d883ef881f7de63fa068"
   },
   "PM": {
     "digest": "89f090e950e2ab1b2064231ea34e5e91ddcb5e71bed3d1c2437c2cf95bf1e9b4",
-    "reviewDigest": "c24079196945951528348536d00a9218de6289553e6b06f489eb64100257942e"
+    "reviewDigest": "b8d8cc8b6206f3ac9fa5fe7a7b456d25c92a5857d5588003712953c408213d63"
   },
   "PNC": {
     "digest": "065d914b4af7545254ea6f2d213d8584ae75019a4a5f1f658d02b3e217b6d488",
-    "reviewDigest": "7427cfb5ffcbe40d6242eebfbfcc3170a253d9c92f870f92ab1c719143169b54"
+    "reviewDigest": "c2fb2d7c1f612c6f65842fc2e5a0f57f07cc057a185d95d12660e11b08502f4b"
   },
   "PNR": {
     "digest": "676c05ca3694a70926536cf99756e78dc5abb12e77af5b528e2def7fbee2622d",
-    "reviewDigest": "29c1ff7cab9dbbc05bab40dbf8faabc4b94e804b45577dd7f38a1edda4f16cb9"
+    "reviewDigest": "902aa29005f6cb9bd34b069bf38163bff4d1f6eeed28ef847ac93e8357aa4271"
   },
   "PNW": {
     "digest": "dd22d2010757907f38858d0089b292bba3aa92748ded6ae61e9270088ff28311",
-    "reviewDigest": "8952c1635f09a0e53d3cd5957f1b73db9f39e902dff1c1757f0d9c565f0354e3"
+    "reviewDigest": "c8bd7b92c8444fe0963b73d334c7b6f881d146a0ee332cb0b014e7479dabadf9"
   },
   "PODD": {
     "digest": "27f8ed5df5034f001c1f43b937b05dcf43bfcbf2b3d622c52c65cffc64e5722f",
-    "reviewDigest": "7da459249018def28b7366c0e169103c9f69d64ff6292cda60fb616eab2f8f1d"
+    "reviewDigest": "2410f2f2c6eb7be3b06bd53c0880a853956fbd8b97a99d02ed4b9fe537135a93"
   },
   "PPG": {
     "digest": "577c0fdeb24b7227d86a8c41b50a0d5ff7aea0e4c185e3d9bd20d19777801dbc",
-    "reviewDigest": "a3eb21773b3feef10d49bcb5613db05aedae01d4c28b77c5954dd3b2d9cb2086"
+    "reviewDigest": "ec2e72b9398a0215720e33f7b292fc87294924282c8c0bf8ec4d5f3e431ba6ce"
   },
   "PPL": {
     "digest": "7cf17c2b956aaeaa1b008c99f6dee0022dc49d49b7f46340ec69d2e04e0e82f7",
-    "reviewDigest": "03a5a2a624f4f79d6411abe31cfb278fdcaa920bc60d002ca182eebdc9f249e3"
+    "reviewDigest": "40b7f5a209bcf5f99f8c59e1fee70f8b56807b1f0e3672eb358f21d779a13459"
   },
   "PRU": {
     "digest": "584bc6ac1f60e41e7051796a1106bc4412d23a12b5658973ed7306f938eda056",
-    "reviewDigest": "ce836b5e914b316997d07d15a4b39bf3905e92e3d900557b84479f28b8fec4c1"
+    "reviewDigest": "07a428a717fc29e456c896f83d1546f288e9abfb6f5e128791a88c5a23e77b4c"
   },
   "PSA": {
     "digest": "16062e8d263484aa1d8cebf95a1f05d00ab38cbf8695dd94c79b6e6f925623a6",
-    "reviewDigest": "ea6e617a7eecb89ff7847f178a6f2ab29ac3aed7369176137739b889c1009810"
+    "reviewDigest": "374c15a8d9b11b96ab5bcbf8e8b8b02e5748a48e65bf38d4b38a931dd504bc9a"
   },
   "PSX": {
     "digest": "0450eab1e791efd217dbc53c2841daa7c96becbcf1dbc255d5c23af6ea4e7291",
-    "reviewDigest": "4ba7502795587a007977507e825ff185323370e92ca814191ab9a8275dc2aedf"
+    "reviewDigest": "030798f4c10de4b8aa6a6fc0530161c8b5e00ae1aa812da8507dedbdc7d968b0"
   },
   "PTC": {
     "digest": "7b52167dc2658ef57a9bd535f029af1bec9602e30547dcecc960187e0fcd8102",
-    "reviewDigest": "e76752f7735f9f1541362857bd078ef9c099428dc8388e58d8e8985d4e4cc691"
+    "reviewDigest": "016a4f462b1a0a1cacca5d373df55e0906e86507629b5bb0b274b6d3ffd0bca3"
   },
   "PWR": {
     "digest": "69500e5d8ea930aa4763a1cdec24b0f29bb180c5644c5026d999b7612f91595f",
-    "reviewDigest": "a34a87620da48fd0e8b11f637772ef2debb17aeaffdce421d01449939320135a"
+    "reviewDigest": "f4ea983e49a2f9d92a0b74d47b8c60d9dd08951433521e3c8c2ecdf7e2b29fbc"
   },
   "PYPL": {
     "digest": "ea7eae8fb138744807278f384440d47ae12cd1d56ca171b4d5820e5608555b28",
-    "reviewDigest": "c2b9782dad8a9e3ef148d42fb6472cd0b26923d2866d257c504480c465a9ca1b"
+    "reviewDigest": "07572342c5e0690f1274458ea05fd6e296bc6b703c3f0f2f44c0fa4b6cd3aa8c"
   },
   "Q": {
     "digest": "17a36a59a7a2480f3b2a3b81e8b76903d06cf049a68eaa7add24126a0c435011",
-    "reviewDigest": "eb762af842b79577112f2633694f654bdc2807ca8f74dda4544f3065534701d9"
+    "reviewDigest": "df2c3698df8d46a31f7f8698493b388a56b672d2647a82dbe3a1942412ecec50"
   },
   "QCOM": {
     "digest": "de117e5ab4e885844c565c1933b2698c1c31152c768f29e211ced9258b549d85",
-    "reviewDigest": "c5e61bb76521133033f820fef09bc05740d0485ae08b4368d98682e81146d8b1"
+    "reviewDigest": "391fa2677a87178db7c4c69636a88e2e0b56c86fcadbce708c6f9195fd0e61ad"
   },
   "RCL": {
     "digest": "edc2ef0d74227a5dfd6c89ea53e8a3b6d491b28b05d5fc3f3d9a384fcce4b518",
-    "reviewDigest": "88ef3ef1c207ab1b11a17300c334a7bc6a1a639e900343231a81fbf076e9ae55"
+    "reviewDigest": "3c18e0c0c0b89c2c9b429420a2d5e2c93fc90c6aa794b1092d103bb3804ddac8"
   },
   "RDDT": {
     "digest": "b6afd327801281b774ad47b8ce8a233dfb13da2806de174f9b0aedd25f5712a9",
-    "reviewDigest": "0351d293bfd96b9be34fd98a0a881bfb021b5427538c4da112f66d396b48a5d3"
+    "reviewDigest": "07fe27e7fc77054acd903b59b1f5dffa8a51d754a7913da3f7f1f3b38cd3f375"
   },
   "REG": {
     "digest": "2de6a59960ae4cda7449fe8c16303dea925ede687113e8884f4263a4b21e4081",
-    "reviewDigest": "f6181ea57f2e1558e4f619cf79f5befd2ca381f184edc8f1e441a4e3e372af60"
+    "reviewDigest": "7c24632e386d0b5072b41788fa074bf11117b5fff34daf80d647092f9b3b3504"
   },
   "REGN": {
     "digest": "022c856cc9fd0e8b5efeacd15383284cddf83822f6f88d51a2991b4b17155183",
-    "reviewDigest": "7eb7be6ff9042ba835652af1048709cdc9a047904a3fbd1b2e8642abf7060c8d"
+    "reviewDigest": "db482dd0b480111f4668d1f7b78547e7e98b97ed0fb4d11a38a114433d9ea58b"
   },
   "RF": {
     "digest": "7bcd7738d89b59c898c10873f6c867e306747ffdcad64746956d2f7d1d187198",
-    "reviewDigest": "e88b20c451e787610267fe823c6e753bb58d292310f42ce0064266076e320975"
+    "reviewDigest": "916c129380f1a163da6d6b72e807ab7eaee25e13caad4e151f037f2ec692be88"
   },
   "RJF": {
     "digest": "386cc042c860640854bf8496d21e3d286109963e69005a97fcdc6a0e8f0381e6",
-    "reviewDigest": "64de8c7bce27e725b26af0b54c9ad2ab2b64eb6167a7998776cc7df93caff63a"
+    "reviewDigest": "2efe953cb6345cee71e0789b8301deaf89e1ac2d769407fd5ca2599a040f849a"
   },
   "RKT": {
     "digest": "c9af934e1d146a3b3b9df134e4a7b1973d5f2efeece25dc81735301f027282c8",
-    "reviewDigest": "aed496720607a1eac06b868d684f50f386798fcb7d6bf195e434d2d17a002741"
+    "reviewDigest": "129e8e3397448a815f4eccbc4e18dfa7c7a49b994186bbf156a138e5ca1a3ce3"
   },
   "RL": {
     "digest": "ed066f90bb1144aed6100af3f4ad90908fd078d0c335e0721f9e72dad811ca1f",
-    "reviewDigest": "ec8016c90d1904c62d884aecb5ce23fa1951963a5d198e4c81e61ca7bb7f39b5"
+    "reviewDigest": "fd335c35837b56f91313fde5ce7df0da965a162ae920af804e84a436042cae8d"
   },
   "RMD": {
     "digest": "00161a73678735c97de9d3f7179f62413283daec22a00c5ed47d0ed13e6d607e",
-    "reviewDigest": "37b5b74dcbd2ba17831abe89cc3b373132a1bbbba967e64b64446c004240d918"
+    "reviewDigest": "f4e5af0e065feb006e34b3fb0e4d1a94d68709c0a6efa1a7187518a0a8f0aca9"
   },
   "ROK": {
     "digest": "47457bb769d861260feaf640f78ecea0cbab75b3d4cb98750e93c30c8b47bebb",
-    "reviewDigest": "75a251c5f98e2dec805541cc083a72dd64b368280b62b8f96ddf9a52defee78e"
+    "reviewDigest": "6c6b66287894893f44ecb2de6c44b4d5a84c6de7847b26ff5ce4978962f242a6"
   },
   "ROL": {
     "digest": "0e83fdcea81b8a359229b6fe05793ca70a02dba458b44a9a02addfe4e86e2d56",
-    "reviewDigest": "e8554bf21464936c46a6703f75576180064fc0e6dfaf0b03e6fbe5b2defcf1c4"
+    "reviewDigest": "ccb316ce60dfdd0ae9fa48546d8d230a3dd54594ade1706245b09faab67a096d"
   },
   "ROP": {
     "digest": "6527711b8aac7b1805c32c487b17c2a45e92d027d23e9dc3b1088e20f5af605d",
-    "reviewDigest": "b6fca7bbca8bef272883b285731b6d119667ce01c02b63eaa8885ecd1c65a0a7"
+    "reviewDigest": "485ef69c2e66177643f4ae1ce05e04c4da4b2c656bd8801ccb2f78a659699c38"
   },
   "ROST": {
     "digest": "d2a3d23cbf58a9557e587a12fd8ad88e26dfab2f3516eae0d4b0c6f1f6f3f284",
-    "reviewDigest": "eed235779bc105dd7da39f88bb40789f07d904464536c52da9ce4ddfc7902d1e"
+    "reviewDigest": "663fa6a642d1db1dcb99fc165a9687d3e99a7e71cd6a23b0a8574618327dca33"
   },
   "RSG": {
     "digest": "1dc63f474ab59908ed63117e907bc68b423dab96010447c9b8e489ab5277155f",
-    "reviewDigest": "f526014492c8cbb61d4d1471b31d381476deb7fcae1b256c295a97fbb6ae588d"
+    "reviewDigest": "8e872f081c1df3592c342b5e3da6d94f689dd635dd9c9d2e012c02b943a13b5e"
   },
   "RTX": {
     "digest": "703315cb49477b12e700d9f32d41710415717c04f84218810ed866a7eb2af385",
-    "reviewDigest": "3bb1714f2b80abe4625d1b5d1764cc0144b657528165748f2c1ceca06743f011"
+    "reviewDigest": "265a7ef9d20774a2d82675d70aba2c552e7ca5ecf22febc2428b68d67d9c0b44"
   },
   "RVTY": {
     "digest": "08c2827c2dbee0d048dc93540bd57d43ae2fdb43202424553e35bf7c2ae2764d",
-    "reviewDigest": "6ad7ea78b6106ff94c1a01c0b68976c58d453a6550b812b2ca77a7021b0e4a43"
+    "reviewDigest": "0bfb40ea27c1317beafeda3502e266fce9385d8faa9206160c35a4a509c21e41"
   },
   "SBAC": {
     "digest": "88c0bfa9c143d7eda3e66d15c4f3729ff258c45c4d7faad0094f5a012f0a5493",
-    "reviewDigest": "32532dac4a618cfc4bf2a015bc74d3ae9b108a6576ede365f56e3e3ec6b3d02c"
+    "reviewDigest": "680bbf9873f387081538a30e9c25ec8dede5aba5ba732bf009429bcc85fadea6"
   },
   "SBUX": {
     "digest": "776d3c64519d41f32f965740c09eb671254a5c436fa31fffbe65a3143934904d",
-    "reviewDigest": "513083ce87d7c446a5fcf3fd17a6327b667c63857aad260d43b2d8df6a64d159"
+    "reviewDigest": "eea34d71b0e1554d0643f38e9874826f5e0fd18f4c8eb06c56ab9fbb9d2c30c5"
   },
   "SCHW": {
     "digest": "7f5b87bd7fb9e8ca42b5c5c770a674c652c382adf2fad4121aebfb7dc53a9fd1",
-    "reviewDigest": "e91197f273a8afd32cd391b80ab1c485f68782be7038957328f1ad2c6f9d7b68"
+    "reviewDigest": "23c6949e72fbad5e4e2a8d82cacd355a6942402cd12a3269384a83ea7df2ebd0"
   },
   "SHW": {
     "digest": "8c4d61814ea9f7778df6e4db1c584ca48efd0f34dbb7c4a225aaabece2e5b33b",
-    "reviewDigest": "83be3686126d94ea057194455c7d985bbf303be6984fa3d71d36f5751669125b"
+    "reviewDigest": "8edc1f07da2d684b893e436253ca91fb5646239f1209982d3d78ec2a48eaa40e"
   },
   "SJM": {
     "digest": "40c5f16f9e83626e9d6978c8d9d743f592925e903346de6bf79b2e63225eb642",
-    "reviewDigest": "22adfb0514aeac70cbb7bf17569b17a7b5ff512aa92c6ffc3eb2c6da214dc656"
+    "reviewDigest": "1f324078bd16953e1da40552f52fbba1cc8aa391b01fc197e15aa8fd6f795ded"
   },
   "SKYD": {
     "digest": "9ea478833b0535a7d69be0fd93ee5d7b14db908ea4fe9f8bc354696d3bac1114",
-    "reviewDigest": "ccea58f48ed5823506a374b7dc9c7ab81bb86a6fdb3bd5d0cff636020abb292b"
+    "reviewDigest": "cb675ed4d91591ae6b6a079f8f64cb39173bfbd4eb581b91316967f63e12541f"
   },
   "SLB": {
     "digest": "ca95c1db741dd38cf37844103c8b05d01fec5a5d19e8dd1f78663ba3d18ce2d5",
-    "reviewDigest": "a327d34ca9b92df9c6bcf8c5d8d214dfeb5a1db980c80645760d0afd7d00bdef"
+    "reviewDigest": "fab341db8a7c41b413f79f427db46dc72a19a5d5471ecfc2be0a52997c0bd829"
   },
   "SMCI": {
     "digest": "89300f1d08c5b5cb7606845a018f3d9b8b4d8d596b36c92025552b05c795f691",
-    "reviewDigest": "2d42044324d668adf708e2c61d602613b70abc7ea193129a23c3f31c381e94c8"
+    "reviewDigest": "377ad8c2cb9767cca83d3c8e0dbd99ce16f5795983eb2b494a599ee87adb1017"
   },
   "SN": {
     "digest": "6dcda6ab924e91d8cecc2c55cef37b1ad6217eced84c079321984271cf0fd886",
-    "reviewDigest": "62e91ed083bd0aa75d72c7a14cfbccb30b3694b960ff276bcd32bbe308bd9fe0"
+    "reviewDigest": "4a921e9e305d944500ef33c61679419293ebde22628ee99a9c7ab381af9d40d7"
   },
   "SNA": {
     "digest": "d2405d260c5bcd451af9768dd82ea719811383f9380c4f40581ff27deed86ddf",
-    "reviewDigest": "ecf40a66a948379017b2e112192f03dde2c5a05e05281e231da1113fe1755cf3"
+    "reviewDigest": "963905613b1db54d762bd685fe4d69466ac60c63a733ba25c2ba7369be1dde75"
   },
   "SNDK": {
     "digest": "b00da6b2b8c55f74e842bd6cef56d6cc4ced9d391c827b4228bca47cb08dbb66",
-    "reviewDigest": "ffef72b93f76bd2823d4d02c777904d25c5c52e45a03f1d9852843b899358799"
+    "reviewDigest": "3b1a8c2001d413e9201d40fb8b6dd33385c4e60416caafc6cffe6ad9730d9398"
   },
   "SNPS": {
     "digest": "b6d986cfc01aefd91770192323900b4a23cd04b32df57d1d3501ab651c15c7a3",
-    "reviewDigest": "998b3c608eadd4e31b00a726e9d3582df3317b7ea58ab2b24199a7a2d9363e06"
+    "reviewDigest": "ece8a5635a97c9ab479158f4c99e293516727db2bdd1d0288ec6e82b9ec20c49"
   },
   "SO": {
     "digest": "63ef2b832e17333bb12d67de1af0f212d6b59fec5401c2a4b649674865eff377",
-    "reviewDigest": "5e85a01852f948966ff451ac3b1d11a46c67d3748e2c7912a49d7dccab012fee"
+    "reviewDigest": "c4164b9bca14fb29881d85a0ca435f2000c6678a29b19241b36b8610efbdf876"
   },
   "SOLV": {
     "digest": "6586f6fcef8316c108df0544d867cee324d4c571ef26e3768664fbd6cc75edf5",
-    "reviewDigest": "de9ba1ece832a7aea6ce56adaf6c2fe1598dcde87e19d4f00461628de8de0e04"
+    "reviewDigest": "a09c572119597b52bf9dff182db875ea108672c2f0db2f99823d299cdf07c624"
   },
   "SPG": {
     "digest": "ae604435fc928e041a5b9196f17ffe198697b75e438a46b380a194352a69f16e",
-    "reviewDigest": "fafd38198f35c686085f17ad36f92e9677a3cb1e51b02fa8da4d9c79dea30b1c"
+    "reviewDigest": "b02b26e58baac09405069ab79e3baa2559a3eba6bd7d10774d7569a5f66c9ece"
   },
   "SPGI": {
     "digest": "be1dbe11a2a4cc27f8e875e3acc357f701d5873196b3e3eb0b60aeb342bf7ee2",
-    "reviewDigest": "4be11d0df17ca70a9d991ea6a726186fa47629e69c2e7e11afb475b9d61d0dc5"
+    "reviewDigest": "1405e3967761de626d1153c1235c44f3943b2177ca7918e62822f190bb27e855"
   },
   "SRE": {
     "digest": "83f8dc9221406d3464f5b6990ba5c21a2ecb7930bac76bc2d16903a37357d576",
-    "reviewDigest": "e28feab01406f8b5e3e82392ae8621fe1247ea31a1e9ffe4545517bc5f4f27cd"
+    "reviewDigest": "75e8757b1968de8938ceaa90f426f3b4382b52699b1f838bedace4fce05ef042"
   },
   "STE": {
     "digest": "2fa5eefac2b8e19cfb1e260598b67ecca47b9f15be3f19826dae12f21c56ecdb",
-    "reviewDigest": "56f792e3fb18bcca9651d9b9be3a018aee4478fa5a2b4844c700a2b280afea2b"
+    "reviewDigest": "c9b72786e745b06700ef5ef2a5b69c4eeb33cff471018b7ed00519521d5335cf"
   },
   "STLD": {
     "digest": "9fb4bbaeb089d920180144ad92f04ed279bba180070e7f841494f162d427f508",
-    "reviewDigest": "962fe9fd5c81e8e0de570f597f848cfb1b8e155bbbb8e1e1208c29d53279bf3f"
+    "reviewDigest": "d285fbe71626a25fb9272026e9e1f156c1d28ad0af8247af0582fb39427c4011"
   },
   "STT": {
     "digest": "66c54e697da1f942de5dfd691572b5f2229dc81833836d4369ff94f68415197a",
-    "reviewDigest": "5c051686165ab94e6169a4e9587259c0bcc095dbc3f235eb26b17be249ae1354"
+    "reviewDigest": "1de46711d7e47473043f93e5865ab90d6fed3d6ae66cb026a6d5af6888aab264"
   },
   "STX": {
     "digest": "e796f68e7abae6e49ea5ca4ebcc51ac4f31d272ff5f0f17c4a144248dac160c6",
-    "reviewDigest": "ad9204d186dd2451e66bf25f7a530258ea830b1f3551908e84ef9ef59c0aef96"
+    "reviewDigest": "1da9c4e203b73b17ff7b703d07f74041309ef42218a16660c3dc12aa3ffa22a1"
   },
   "STZ": {
     "digest": "e4435ce1a4b74f8b28709691da1c2b932f1b6adf4e267ce79612a438f332dc29",
-    "reviewDigest": "052f76663ae739786d6afc1d4dad5472f6b3c2917aab200b653c640326e5b7f3"
+    "reviewDigest": "a068e2ec630bcd5fa10aa5964f8fec91c41e9e96b9e7aef762136d31b93ba3c3"
   },
   "SW": {
     "digest": "12ce457110e8c363cde7a9e140377497646d7c93d691d34c7e31fd72590640a3",
-    "reviewDigest": "517c92285cd5eea7826f9fb65d2da5bc6ec6d8face1df2a2bf2f6270ff76ef9f"
+    "reviewDigest": "d296586d86b192d45d98343c5bbb780e289b810ff2333635fe7868234f9dcb0b"
   },
   "SWK": {
     "digest": "ca16b12667238169f2c79d4a12a8a2a0214eed5d2f9b83dd2ab4424d6ce8ee42",
-    "reviewDigest": "b7e802c99d0efd51f8a21d9d16714f02e65aea41586b2a04581587de800b0e61"
+    "reviewDigest": "7515ac3c1ec9c7e897c639dd4616cc66b2b5f0420514dbee1a042f30cbcb18a5"
   },
   "SWKS": {
     "digest": "5d0999b5b1ab0120153c1b908df0ccb4a0ebcf75b6048d020c2fde8a601572d7",
-    "reviewDigest": "b690ca7df40d2065e4116073c3e51c19c6004ab730a4ed72a4d99b5b9d5a896d"
+    "reviewDigest": "fe486db66e2de330df20b55ec36139a00dd33b8fa81a7b972191cd9c56a4f12d"
   },
   "SYF": {
     "digest": "cde86aea2d41a6129c1df584b7a7fbefc2a3d27d98713cecb5447b5074b52863",
-    "reviewDigest": "c054320938b21e7bce384f0d6e0ba522cdd5bb90a2ea3e24ee778d6bab0c4b19"
+    "reviewDigest": "8a299049098e6a7c020764975e6bac6a80f8fd5f746acb0308950c17ac87f078"
   },
   "SYK": {
     "digest": "e71914888af203e382d94ba720e6afb9d0b9d31ee3cfcc4b1bf60774878d2f57",
-    "reviewDigest": "c00052796e020e3ce787ceafa38c017314ca6bf5deee248eead640dff0e8d103"
+    "reviewDigest": "cc6e3e62d58c1a12d1ad85a205bbe2f0a8bba520c1743c67b3be592cd7f31545"
   },
   "SYY": {
     "digest": "3d3a2df821a7b604fb031860567cecd87dd2ed176452675132697bcd85bbe72c",
-    "reviewDigest": "509faeae1324a526b8cf202805bb91a9bbf3acb51d0286470354c64ebda85923"
+    "reviewDigest": "d306fcdf3d85ae79030cac4a3d78b56259f1d29b857d400ea170b86107edc899"
   },
   "T": {
     "digest": "a5c0c05ba4cb12bbb9628a74b7fb30c09a0184174e689b7c906c7cd26157fe59",
-    "reviewDigest": "50b90127e0a3906db6f3c7703e3f8a212790c4249554a41519c225f8b8adf2a0"
+    "reviewDigest": "3b53e2ee712847989f046499c2cce3eb07beab1b834a08a0d0188f4d1daa720c"
   },
   "TDG": {
     "digest": "e1457c9653dcc918a6259587607fd46b53528af50c7cc186ecbc5e2328160872",
-    "reviewDigest": "21560153f6f8636bc0c44fdc7b3944824291ee2127be3a4b0f99535cd73776ee"
+    "reviewDigest": "81f11b144e891ee5949c54621648de25eb93686ab60bba5989dfd479a9cc8ac3"
   },
   "TDY": {
     "digest": "ef2f19bb3a5df62a868255df24808ad2859807257326d48387d3f7f3279aa855",
-    "reviewDigest": "cbd2408fc3e426034a958520588deb4171fd7a974de5e21a20742e30942e6925"
+    "reviewDigest": "4580330cc245b05406412d16c1580d6c1b7397d5c27d44722987be253c062a0f"
   },
   "TEL": {
     "digest": "ec261d11f22149a5d88fb4ae3b346969e05a44563f9e57d3f5736132a3564859",
-    "reviewDigest": "9f25b2a60dd25d3ab3a3e58ee42a05c73667872a5c45bc3c69ab6962f81e3531"
+    "reviewDigest": "491067389a38c49ab1b0ad5df68345364e32e537c8146b0c851410c663973e3b"
   },
   "TER": {
     "digest": "54014a97b8ee5cbd1deb91c914c1ecfec933c7e3f0fbe01c57e23c5997776646",
-    "reviewDigest": "e2f905995887b5ddac703aa7b12d9f514b61754ec2c78bace75bf3b23dd73676"
+    "reviewDigest": "2102e05d967c5982731593001d12c9f011f49c1b88716195da89977471e03097"
   },
   "TFC": {
     "digest": "8285348698be6fea18d17ca7a91f976b345ce57fe4ad3ca18c9d8fe51d12380b",
-    "reviewDigest": "753beff28a08ebb669e9881b001329e3276da34ffe562157b0fb1884672dc966"
+    "reviewDigest": "26a4be09e8e9ed965372e70c5a9b83415445aa109cf9b21f84b6b9eb1c8bc649"
   },
   "TGT": {
     "digest": "9b503c3c674d0a7dff2c87eb9dbe656b256ce4fe8cbea1af6b38c985f1e42ed8",
-    "reviewDigest": "71d05e89a1b5d7931c2a0bc3479d6251ad269b28628a89cde26d7cbd129d16d6"
+    "reviewDigest": "f11bf62f0b12ff82f3d922a52877209a6d5026e8e004801e739c6026e3fd7c72"
   },
   "TJX": {
     "digest": "4db7ae1598dbc51342a0e1ed890a195377bab57ea514a6adca8a3c1014014da9",
-    "reviewDigest": "ace98e00c5baf58cab8f89112adc6d0e6c0aee91a110e7be101afa8c8f22b047"
+    "reviewDigest": "d290aa19821f5e0bc3ef7275c5252c7027d43a59826fc72536359ae4ee3def4a"
   },
   "TKO": {
     "digest": "a5b3cd8a43694cada4b0df30c79d3a766dfd21b4e0f88a1e05863396046bc16c",
-    "reviewDigest": "9a4a9a653b4f4c3a19adf753f1eb117a9d83bf3c9f6a0dec4c6356b2332f9e84"
+    "reviewDigest": "0464690fb542c6e1c3ebd05d989a82f80b7518e4f1b916aa3da3bafc22cc265f"
   },
   "TMO": {
     "digest": "8be16a710f78d4eb69cef942b2341305115f9a6b879913fbec29df03d2a1f88b",
-    "reviewDigest": "bacded805116a2efd21ef64640f0b350b317be735a3dc5af0c842992fdcb783a"
+    "reviewDigest": "122317be61cf094a9811b9ff8a70cda610b90d6b7d6f68690cd32bbd4def7756"
   },
   "TMUS": {
     "digest": "3b560cad6019f08cf54ebb9501ed927d93731b0f671432035f661eee81f1014d",
-    "reviewDigest": "388e1838a06590c14d0fa07c62934940709c839e2c26e0e4a8c5edb9835aa8b4"
+    "reviewDigest": "4c95621c6659db5fa55d1d33522050c96ba46fc5e29116c61b4ba5d686ab087b"
   },
   "TPL": {
     "digest": "58ce3db291057684a609664b4fa71fc1f47379c58747e876353938bf1da4d72f",
-    "reviewDigest": "339e1212a772705521a42175c1f083bd91b4f9313ef6ba355c24d3517b6c3266"
+    "reviewDigest": "268007058d78994c9c5c988a1f3f3af706066440bb0d87b72a9f3fc6f55741ec"
   },
   "TPR": {
     "digest": "8da31e9d7b82858bb674441391b0d5c1b65ed999db67a587a6f15428d259aa28",
-    "reviewDigest": "1de5221b65939bf6fcdd7a0d4726347e10767c7ffd3bdc5c180965138b60e430"
+    "reviewDigest": "edba61c63af54614459f74e734b7cda7aeedc3b88c7567590c821ae3f1085087"
   },
   "TRGP": {
     "digest": "8d3e710888fd9d14a2d102a82d6484673cf4e2e855ff270da7602f00046a5ac7",
-    "reviewDigest": "e7ac6dedc86329c9ef70393f9a077b0615171718b2874964f0423c38d755894c"
+    "reviewDigest": "a64194190460717e5b7fcdd74cae51f49dd377d9e50bb61c54e305d453459176"
   },
   "TRMB": {
     "digest": "0ea16b808822ae529ecb392bbe300d38971f9a5b0e52319e60c7e4fdeaea696a",
-    "reviewDigest": "869372f0efa4ff89d6bd3b6d4cd29a60d467be3735930e1723954a943b0ebaaa"
+    "reviewDigest": "bd1b930f1af26d4a54da7fc20f41610202f84662d5f1866801bdb73d8d8985ef"
   },
   "TROW": {
     "digest": "d9a58aec47fabbbe5fe0314447d1b06e47a26e53867df23b60e05602a5f21bac",
-    "reviewDigest": "971b9995deac8f8dbb2ea18876b8a4016f7cbc3f7d46ba0a61eedece4b2dab3c"
+    "reviewDigest": "d9f41fbf2439387363a697b74c98ea3aecdde52bdc8deba16bd1f705a0fba959"
   },
   "TRV": {
     "digest": "9887fc86e01431af71483050612bfa6df26b0abcfb962e9caf1efed291aec16e",
-    "reviewDigest": "1e42f766843b9cf8a10aa66d73029d9e4027bb45b5c45ffa318924511ec6a420"
+    "reviewDigest": "11dad55fd8bcc90b5b4c3427f90a2cbfeddf45e2705d341609cf5334c28e7813"
   },
   "TSCO": {
     "digest": "6d7a4395365f0e0be5c5307999c515b8aa169406eb99002a9b88588fa1eac013",
-    "reviewDigest": "353e35123dbc3fddc85e558e230d1ee94827ab947c04642ec9d774470d9277de"
+    "reviewDigest": "0a918647d8ffa1931a4b15657cf79ca7904399368aee9bf42fab26ac988d5475"
   },
   "TSLA": {
     "digest": "29e2818ad74bfa796d5ff0dba956d5607e2088c2a964a8bfddf900467906a5a2",
-    "reviewDigest": "cd60e7b0609036f09100094f130919cc6bdf9b1a5638fc4c4c7e1736e4ba606b"
+    "reviewDigest": "3cfe2c9d89a618690533ddcb6f44e20b3631803ab54cbc8c6dd55aa074436a56"
   },
   "TSN": {
     "digest": "348effa2ed99f89431e427a46836ffdbab4f25121a3edfe70341114048f604f5",
-    "reviewDigest": "5ab0b0fe33ecc83e3f26cc8ce865e7daf1e1e462bedb5522b4c725a465026e45"
+    "reviewDigest": "73fc687b6c2927b1fc87646fd3134827c057cf7e5c1bb5600bda297a818e26c8"
   },
   "TT": {
     "digest": "334f99a7751cc515bf1c0423129e432eef268dbcf59442846c0b9bdade78d0bf",
-    "reviewDigest": "979a142dc1408e99cac35ad603a6db36c641eda94a89e8fa4dd4de8adf79c32f"
+    "reviewDigest": "928d19641702b903b9804e6fd8fef8396ac3ff7f2831011e8f1ee39ef6b62e80"
   },
   "TTWO": {
     "digest": "8f00cabd9f88600e44ebeb7b18f37f52ebfb2f4b1494ac44895f4a690196cb63",
-    "reviewDigest": "c8e08dc25cf489d8cf817a6247032df498a0399fc8683c40270e4695fd7ab7b4"
+    "reviewDigest": "5da44bf7fd2172b730410db339ff16698fb3403d9473c949dc92ac7541876180"
   },
   "TWLO": {
     "digest": "0a55b3e520b5a4b8e8ee28f9535b0bf8ca5d358e90b9f8050741ced6ed76dd2a",
-    "reviewDigest": "46c0c03678a542696cd544688f067dc6280d8297fed220e3b4fc3a14a97cab7a"
+    "reviewDigest": "39bdfe316a71fb7c13b2766b15b781b2952ad5e2282836e0ba07596c1e64a504"
   },
   "TXN": {
     "digest": "9fec95428058f2a446289af6128a32e0ef3e0c232d4ae51a51d57e9ec59405a4",
-    "reviewDigest": "d218f4e537f3526e6c48f78252085f79c1c1120a7c2abb8e855c7ce5460fcdc2"
+    "reviewDigest": "f04e9155f4f15ecc95522ca94072e7e38b7b5c80fb4672fe5786ff7a47458183"
   },
   "TXT": {
     "digest": "c3594677fff7a28e31b8b7189f402381e166d599bd37e755b87e27ff41ae2a2a",
-    "reviewDigest": "eccc9a3f9a638e9899626406e81cc69bf2e9bdfa1e490b874ac412bbf45d32d9"
+    "reviewDigest": "039abb8fe10931456b04882160de4e09f7220a750f93099b23b5089cbd022c33"
   },
   "TYL": {
     "digest": "e03e99d92f3e9da6173b9ddb7baa5ec4b86b90869abda46f6e4aab409d63cf15",
-    "reviewDigest": "6c607a6d100cc95f3f34a1e3ea5f742dddd292dde372f8eee16fa62de999a6f7"
+    "reviewDigest": "c80da92ede776863069504ff3c1eb746b200385bdcf14409eaa6915e240f9fd4"
   },
   "UAL": {
     "digest": "47a993aa2096fe151187aecdf53831c29b2efac4ead745e84e1cabbbe0dab142",
-    "reviewDigest": "f4efe16992e02bc916f91d0f23dc97143814d74a28187a284047efe9feb8d5ec"
+    "reviewDigest": "fcf25e320d008d86c35aad05ea56809b28b0bd8d974ea006ce749c027414ef29"
   },
   "UBER": {
     "digest": "96b8c4d0d0b74db3b591c89b795b1ae33bf8ef720090e10b019734e950a655af",
-    "reviewDigest": "c8f2d7339e0c26102e402b2c50f50f3d1fee67eb5761491c5fcec599657fd247"
+    "reviewDigest": "ed0d7430bd7ac03dd76177601641cd467f161480635bd274fbdd0796901f8712"
   },
   "UDR": {
     "digest": "82c8604efd13d5a9bc59284a9088731b18ddef37dd717bb331855a210c561546",
-    "reviewDigest": "7e0100774e72de3ca8c9470583b4640a2d7784b24cd16e95e2aafeb56e0665ca"
+    "reviewDigest": "367d02d22cc831822d569f32e48230d08bfa86a5c3d2782c938ce7fddb33ecba"
   },
   "UHS": {
     "digest": "49e17a510faf44b23bde4601bad8f24c4c9d871e81df6c8b2f42fc387f48df57",
-    "reviewDigest": "56a2552c7c3b706612d18cdc1bf796ab96cc8aa8e793263abcdd7c8121ec4bbb"
+    "reviewDigest": "16bbf101ff44cc19727090528ae67b8a4d57d035e1c46e00a39866ba12f1fd6b"
   },
   "ULTA": {
     "digest": "6f88d3066e41f337121a69300cf2303e938407844699e6ba8a3de96f31a6b5ea",
-    "reviewDigest": "415d057fa7de1c1baf7ed27a40f957e18848cdf70d53d3685669861da550f827"
+    "reviewDigest": "e6972f57571825aeab21351a4d2f78db5cc66b1166488198154238d22d553f84"
   },
   "UNH": {
     "digest": "c00e9a48dd670f9414d7f8e19c3d71dc0a5944e5bd7a0e3986756219ad0ab4f4",
-    "reviewDigest": "25096f39c976dc29c03a312c66eb6a7b23cd5ebcfa9fc530749bdb03621e6c0f"
+    "reviewDigest": "7a0d676217ee153506a070c9f5483e0f9f6a51f2a723d5ec739eb97b7958e77f"
   },
   "UNP": {
     "digest": "1775935f77d0554c7a2ad7cab56570c78fa5c2160b1684c4e3f9a9a6c2f1b547",
-    "reviewDigest": "3c25712ea3908a53fb798ca0dc35c061127dea43188af91b467aba27c9c9ccef"
+    "reviewDigest": "50054f5bacfddb7f348d88ebd5934d6340582c8e751fb59a2e9c0b4b479678e6"
   },
   "UPS": {
     "digest": "4ceeffab992633040cc7688f8880fa9874e7cdc4ed10a8fdfec0c34825289982",
-    "reviewDigest": "12b16e9c5f8c6c73f65256d83c452c0075b6d7a1a5be7fb08a71ef639a392bdd"
+    "reviewDigest": "3d370f6c5f4951347cc0b0cfe0fc5d00ca3929e5bd00439107b50ba2dfa44442"
   },
   "URI": {
     "digest": "3f246d24110bfbef9794cd3f193dfa622d0b39b61c515bb690dca15e1e97289c",
-    "reviewDigest": "9cdcb3a9bdb0d0ffd6916ac2eba56d12f29ba0e9088ed091e6d756ee321de621"
+    "reviewDigest": "121555ff6c4b0331e1ce5d0438d60c7aa651f3b2c1a46904f4c4dd8eb5808018"
   },
   "USB": {
     "digest": "d0f65a7ce3a2384f3fa6a665d01083f571846d27f9fb747cf12e37f189577a1f",
-    "reviewDigest": "1c75b208fc9550baef3d73a45c5ebdf5e6f574502627227a3ea109301614549c"
+    "reviewDigest": "2fdcc331a73946b2dcaa56734530301ee42676728c47506e530ba63c056cb95c"
   },
   "V": {
     "digest": "446bd4a21683687bb59416b9484e8e474a2692ea94af66636f85b77b0429a24d",
-    "reviewDigest": "5c7799ab3770ac9791098f5af74700ee7e387b4a47df04eb0ac6cac009294286"
+    "reviewDigest": "e6ce012d7eff7ac887561e7008017f12c95f4356c0dea14276e2f925d3c7625a"
   },
   "VEEV": {
     "digest": "267470eb15d1a21d8ce748ce86bad4ec55712ed351c619384da20fbb5fbc2f16",
-    "reviewDigest": "b0a506361d822ba05d840a45bd3f3ef4ba87e3587a2b8b55b2cd8fe45cc7a9bb"
+    "reviewDigest": "9edc239d8390e4259daff9131aead74be61d84734d4654b43c8b814c3a21fd84"
   },
   "VICI": {
     "digest": "a36adf24506644147663b17dea502b1a6b9f61f02b303b7fd14c4bb7c0cc3519",
-    "reviewDigest": "a80cbc4f62ebd9c369f4fe469c8c9fc0d7c49e68c203e491ba9fd3d1a1a933dd"
+    "reviewDigest": "a22c4af85de96dc554d945fbce938fba0face6340dfa9c1c3c4c067584ff4eca"
   },
   "VLO": {
     "digest": "2a030b0cd899099e8abd55013bf8c24b5c1cb7a12f8ca4c6f0f06d2db658d07f",
-    "reviewDigest": "18154376b18bdb9e14fc93c7e8aa693abd22538d93cbc6a431e81ebe696aa775"
+    "reviewDigest": "c344d292882d7a84ba77fd595f3e3849ef6a833ce5fc80144380f3823432cccb"
   },
   "VLTO": {
     "digest": "d3d126e37c2061718cfac35ca9fa2e62da6f132fdc670cf1fa3fc6179cc10ec3",
-    "reviewDigest": "eb749bb158d69b24001b3bc054702362ce53704970e46a09097d32e62d55de0d"
+    "reviewDigest": "a53ab0aec9faee913b52f4ddc8717abc0fc59b5dff35c9bfcb366be616dcb0ac"
   },
   "VMC": {
     "digest": "b0b4dcba7b3b8dd54fec4dc2782bafce278830ad2368c4ae8d7718a746258f90",
-    "reviewDigest": "134cae4af15e08cda601f01b3bb5b630e1fad49ad6a0d0864f092325baea10cd"
+    "reviewDigest": "b48e6d74495802821320e25ed6c99c7d574a2addcf80c061fc6c56ad8da6d638"
   },
   "VMRK": {
     "digest": "efc9132cac679842bf832ed785bd706a8c9cd0bd25794834ac76bbdda0967462",
-    "reviewDigest": "455826311813d72601ef58dc9153abc80144665a5f26057dc9c36bc8d59e59b7"
+    "reviewDigest": "015d7e422de2ccb284084771c9db7c45cfac264a34bef66fba3d4cd306afd462"
   },
   "VRSK": {
     "digest": "6a74bd3bdc25937e95d6e809910cc868d02dbefa54a6ab147985d07c9f06072e",
-    "reviewDigest": "eab3cbe48c278ac0600c826c0d94fe1d48e6de9962776300a7ab9ecea5bc751f"
+    "reviewDigest": "a7242607634562b796957b7b1ec136d4c0472477fc74a8b4a43e1e397dc11e3c"
   },
   "VRSN": {
     "digest": "bf3d97df812e0e38789a91cd4fe37c5a5f2c8e4edbde4b876317157ea690cb73",
-    "reviewDigest": "505b7df730aae2b94297ffb3c01d546f9224cb482665ed0c06f9ceafe78e6d8c"
+    "reviewDigest": "67fe479ceec0939a61abaa20e3538bc008a512f43e1e1f0a7aeeb4d8eba7ff61"
   },
   "VRT": {
     "digest": "be8be8573ed97563810f3d38ef9d60d9b68841a07b5dc7e41cf4304391cd2b08",
-    "reviewDigest": "1ac439b6fcf0294a420366500e0454284829ee84c6365d945e49dd3b80702592"
+    "reviewDigest": "7db0eaa6c74572178626fe1d4ca25b50a20fa4b4681c924f70f6770af9163c88"
   },
   "VRTX": {
     "digest": "8d52b31e2ec9b443961d6a75aa1854ce02ae9af3f88565d754ea49f2600d8a41",
-    "reviewDigest": "bc333ddd657402275c8ccf2bf86ea562f707fb6ae4449dc3f60172c9fefbd01a"
+    "reviewDigest": "cf6f61875f8738e88e770c591f57c77aab80d8bab776260b8e82468154b61a2b"
   },
   "VST": {
     "digest": "7c4c0808c7d0dac8f57691ee10abcbaf2faec83434ccab3b7f03230761094e3a",
-    "reviewDigest": "9ea7824c8dbc79737792e95b2baf579983295194d729bc1c24564b48444b40f4"
+    "reviewDigest": "7ddd84f065d8211f8143a8734dc0eaedeb5bcd20e518384e8fe43ec59af8f717"
   },
   "VTR": {
     "digest": "71eef59798e514faf61c28b0ab33b8a3d7bc958a4db54dcd287d292da9954e91",
-    "reviewDigest": "72e25fd773deef52c8a6b5bd4bb23cfe44bce25c50a29677fc4e649c6abcbc07"
+    "reviewDigest": "537a3f927c3c5dfb4d17568483ebf2c5097d1fba7f06ce347c82d812984f5721"
   },
   "VTRS": {
     "digest": "8f93d66ce1fc0d5f4f8b5ba3096df5c04dc5a4fbe865aec378477f52dae2f1a1",
-    "reviewDigest": "309cd8c4aea10bad2733073472b5a0dd7ad7db1d4896d43c3eeca278e60521ad"
+    "reviewDigest": "b932261cf5c5239bf9def9d1881042dfc066a53dc2f41ab6afb5f620f63d5412"
   },
   "VYLR": {
     "digest": "cc8f9f60759ee25fccb4ef94ed9d7c9fd5037657990cf6928d78675e22e69bf8",
-    "reviewDigest": "2d419fd796b63028d6048103102a956a9529d6a99421a32d34c1c99cf234844e"
+    "reviewDigest": "beba09d071328e3e1a3aabc29ee13a49bb48907ad36fbf334289b3856a4defb4"
   },
   "VZ": {
     "digest": "0b2122b27a05c6ce91e43c3e104bf882c5d60dca37b8c56154f5c55089ca9826",
-    "reviewDigest": "014d78f811930a4b45dd5c2e0b05f5a71efa75c25d9590f1031c7548797be6b3"
+    "reviewDigest": "eb6a31dd4c2f0a0c1d7e6659b94da6e5b4ff4e834fa34b874a6f39b595298566"
   },
   "WAB": {
     "digest": "e7b12581576f6a9ee8a83c3daa43c6976ba015e68da6ccc49c5a694bf267dd96",
-    "reviewDigest": "1736b8ad106a42589debccb0b5de77e8bc472303000c53496ddf56c7e41279cd"
+    "reviewDigest": "418d6cb482a35b7ec53d47e973f16ed8837e07797f84c52ddcfec3c4636c2c12"
   },
   "WAT": {
     "digest": "2766e2a4489036ddd0aa5d71016cabab9c7d5196ee5d546bfe17475bec1243fc",
-    "reviewDigest": "d89915d8d685e03390a0363524a2c54a830b54e0f053b22b26829cc735b96b69"
+    "reviewDigest": "02a30a5964e0fa4a8ae602eecc306a5b848a301e01c35bf81db3ccbab92a1307"
   },
   "WDAY": {
     "digest": "eeee1ed351f7c1e8858f324e968f4b5fd6fa3ae99a9dbaf132d9f9193f941b31",
-    "reviewDigest": "16dbc0966ef9ef547a221e5c75095bd1d16b60c8500151e0908e3d8542a9703a"
+    "reviewDigest": "962c4d860190dde819c380646a1263fcca479897a3f56326cc13c450e231a1c5"
   },
   "WDC": {
     "digest": "2b60bd09e3d8c5391b281a3b98ab4106e1a3315893b9a0e67e973ddb0f84ced3",
-    "reviewDigest": "8b82ddeb02e45d87a45ed61d1a18c3dd6dc057d72d2a2e23f1f8d1c9da9f3f2d"
+    "reviewDigest": "1d506d59217fc032a3dc157846d0c7e74ac9fa5ca4a99ffe2500c1b5a23d4a27"
   },
   "WEC": {
     "digest": "8b2bc84e86cd83b67712c8036f80905c09568c8d837f59a84ebd45e7f48276b3",
-    "reviewDigest": "c7197f104aeb63d96eba59bf0ba976a61d9efbdf54bf9a9491de7c3fcc75bf65"
+    "reviewDigest": "5e7b5f3b9fed33c2fa2f5e4245c27d059894bf669bfd4ad010b0077a5a59bae0"
   },
   "WELL": {
     "digest": "538911c46cfdfa43d065051e926efa3cd09abfeb932ba1b62a7f3346e90b68ca",
-    "reviewDigest": "0b8aa6721e009c80c32cfb3b1d044b2f015f042dd079e6fe824821124fcee1a6"
+    "reviewDigest": "584b117f9a05815b2eb26173445ac229d2eae9208c784b0c1f0b754338fcd05b"
   },
   "WFC": {
     "digest": "d0ef79da73d605295c6cd4371b0dbc6cea06843e2067bca0ab3828d9872896ef",
-    "reviewDigest": "f3153415c9da274e3ea03d22024da3d416d508f9d09f7ebe677cbc7c94fc47f0"
+    "reviewDigest": "80f3f73ad90cc7d60ed9ab20b49420a2479a7cd4e4da588089104feb99d4e727"
   },
   "WM": {
     "digest": "5562bd49e601fea737eea471a01336c229e687fe0b0fbd3634acc6097f572f2f",
-    "reviewDigest": "e614e341589821c77eb62ec462356699f5a100a7885b4e79a94c2d9cf2c18848"
+    "reviewDigest": "9ecc4e4f40b40ca2acacef3653e55c96fb296b31e0b8e5ed9aa299918e33e585"
   },
   "WMB": {
     "digest": "76d9842d4249814f604c43c0daffd3e9ef526b6b523e4cc75d41c8472e2220d4",
-    "reviewDigest": "048012d3719e1fa01809b59454d4271783b7aba0327071fe8aeaa861907b413d"
+    "reviewDigest": "e69d750ab6e75859227afd696bad47b294ad4e9ff6cdb14fa4d3f0f5d77ebfc9"
   },
   "WMT": {
     "digest": "8eef44907b0ced535129f231ab706364e9edf93f9c694d5cae0a4f10dee5d317",
-    "reviewDigest": "7f2b44c06e368a41dbe7bb1c6ac625339a541aefbb1c882fac7307a0215aaeae"
+    "reviewDigest": "6ebe59def6a1b9b0a0fc20fc0672456bdcbf6227946c615dbfb6a1ca5e9952b6"
   },
   "WRB": {
     "digest": "e9e19c132f172f5710a21c32124a41533eec28af1384566d49acda659dc3840d",
-    "reviewDigest": "bde8a49e563cec0049adf9e079ca983e40ea2fdde6e84a0c4c2c2be37c65c425"
+    "reviewDigest": "1699a421b6449e6aa4ef5782e3a45844b1552bd5e589c63a82d25396c5f65f4c"
   },
   "WSM": {
     "digest": "cbc91ba90c1491f3a4d009fc14496d649ca2a1c5bc5ece56f43677e48ca9cd5a",
-    "reviewDigest": "bff0fad981ce5860e92cd546c77344ae17060d4b9ce637cf5a82e5e1997af719"
+    "reviewDigest": "ac901e047d343e630f4c754bb96eba03e6151c2316feb1c8c28f550758774853"
   },
   "WST": {
     "digest": "43e97b92727d0a2bf7cefc5b48518c10b9aa5f9126a3fe8bbb15d871cf64ee9d",
-    "reviewDigest": "bb23793b63fdfa07407118ba3459f839c168b5c77ecf4fd82c5c958243f8f2e2"
+    "reviewDigest": "9246839ae5a5969ac887c92d7d504918f354dc0641ef1aa6f78e2b2100db1304"
   },
   "WTW": {
     "digest": "5efafeb98023f936a8f81b157e751090821dc19180b48d955a405a657d7f6b7b",
-    "reviewDigest": "0d19d13f2d81a2247836a434e5ee4cfa9e9363d1dad5b4a28836c755ada97e68"
+    "reviewDigest": "285e4a0911bdce0696660f4714f18306b793e349365569d3e7c69ada40c04b73"
   },
   "WY": {
     "digest": "33dfa6651b465f0eb00b649f2b4081f0c7b53326d74d1234b63cf7bb5dc3d9ff",
-    "reviewDigest": "ca8ddc861320a4640c810fa82a0ca60b0096bb69a88d7eaba6ece3bc6f31e71d"
+    "reviewDigest": "81439a8e3bddf3eb6ce869bcf16b117335fe23338e7202afb6f05ecd1fb0ab0c"
   },
   "WYNN": {
     "digest": "1d2898a9e0388b4db040e89018fee3e3b787d820c63ed3d2d2170bb95b0b8a20",
-    "reviewDigest": "09819e8ac002f30bdbb2a239057da9b0e94f2e843a25bbc517602a916a536ebf"
+    "reviewDigest": "76db6a593285318d617c2859e652596de4e75b69effa39ae1ea6af6899129b2c"
   },
   "XEL": {
     "digest": "28c91eccea463bba5d36aac7b87137ff166f6b574d3060b46ce503ba3889585f",
-    "reviewDigest": "7ad2be48d40b4a424b973703baa4d0d3f21909d9ed81a2d24ac082ef3b5d1c43"
+    "reviewDigest": "c9d3c5dfcc2609477be6ee8c566c20710cdd3d414b713a058a4a5ebddfc58092"
   },
   "XOM": {
     "digest": "c2b10e9fd9e8c2004656ae2343ba645bd11039154809ccdbafe18b1f9cc9561f",
-    "reviewDigest": "2df8b6400b6054e66349e6a291779ee73b2da32ed5ed07e8ae222ee4e2a74ba2"
+    "reviewDigest": "f2d4386fb17bcfde4be473c8db0a978934284f855b655253b620eac21b32bd02"
   },
   "XYL": {
     "digest": "e1d373149931905e39b1cc40d4a062062ccc4dffe1a2016c3445eaf5fbc1e8f9",
-    "reviewDigest": "a81c11f407b829cbc1c353d4716ae98b590cb308420e956ac6514da7222634d5"
+    "reviewDigest": "89062f341e588536d382a410a72054054bc4a1765b5020d6403fdadc2035202c"
   },
   "XYZ": {
     "digest": "7e2a93e370018906dc3b13761dc6321e2913ffb63664149a0c09d2db670d4605",
-    "reviewDigest": "f5e9ea7d5a394fad0d005ae31fd3761c02679fd3b16695660f4d56c72ec3c3f6"
+    "reviewDigest": "a04a77568274fca6cd3ad58d4c7b3bd01b332b4a347c87737b650a85a100899a"
   },
   "YUM": {
     "digest": "7ed90ebe2e15b102124e07ac54685609a2e2274b0748f4d495387f3e28112bef",
-    "reviewDigest": "77de441b0d3dfc8ce0e776f8d64753c59a66af199b33b6c1f145ab411c28c405"
+    "reviewDigest": "8ff1bbf5302c8361eb1c5cf58622d04b82d4e850b232ddfd4eb9c840fd20abe0"
   },
   "ZBH": {
     "digest": "4a35ffd94825100d2f0d236271a387c2f1905fdba68974374cab91d95026aad2",
-    "reviewDigest": "8266d21e1da9266805167d0196af0ed8f00b5f9f26dfa258fb22191af62e21bf"
+    "reviewDigest": "cf9cda3da2b26d336005fc0994dc2dc793a8a1b23ab866d789667c4ecf925c7a"
   },
   "ZBRA": {
     "digest": "fa7adbe156de0a7b474a0cebf22c51dd586cbff71d80f9764b0f57e86a7e2324",
-    "reviewDigest": "eecb5fd772c7683d0230a56f5ece14844f1ae9ae47e58deefe0d5771b0c0eee3"
+    "reviewDigest": "194e0ac8c6c7dc6b5c895b30587330a1bda7a222b4298ca18562de0788e269e3"
   },
   "ZTS": {
     "digest": "2e7f04c27c1f0f00e664a390bd82ebc0bd4b705938757038f79cb8430b0add78",
-    "reviewDigest": "5224b9c768a369a9f893daf21882cc83dff2d22b41686e50cf24b809d8d8ee37"
+    "reviewDigest": "090124a1179bc7e7e94f23106e04db684451565fdfe0ea2441f500183778c9d4"
   }
 }

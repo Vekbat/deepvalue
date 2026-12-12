@@ -28,7 +28,7 @@ export const insurerViews: KindViews = {
     comps: "insurer-comps-implied/",
     dcf: "insurer-er-summary/perShare/",
     lbo: "insurer-capital/excess/",
-    memo: "insurer-memo/Valuation-1/",
+    memo: "memo/summary/",
   },
   exportButton: <InsurerExportButton />,
 };

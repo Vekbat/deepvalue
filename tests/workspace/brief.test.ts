@@ -23,7 +23,12 @@ describe("default memo publication", () => {
         expect(note.model).toBe("GPT-6.2 Sol High");
         expect(note.reviewedBy).toBe("GPT-6.3 Astra High");
         expect(memoByline(note)).toContain("Reviewed by");
-        expect(note.memo.sections).toHaveLength(2);
+        expect(note.memo.sections, ticker).toHaveLength(4);
+        for (const section of note.memo.sections) {
+          expect(section.paragraphs, ticker).toHaveLength(2);
+        }
+        const body = note.memo.sections.flatMap(s => s.paragraphs).join(" ");
+        expect(body.trim().split(/\s+/).length, ticker).toBeGreaterThanOrEqual(300);
       } else {
         expect(memoByline(note)).toBe("Saved model brief");
       }

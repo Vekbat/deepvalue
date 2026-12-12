@@ -12,7 +12,7 @@ import { periodLabel } from "../src/workspace/tables/statements";
 import { compsFor, precedentsFor } from "../src/workspace/relative";
 import { asSent, memoFacts } from "../src/workspace/memoFacts";
 import { MemoSchema, MemoRequestSchema, type Fact, type Memo } from "../src/ai/memo";
-import { checkMemo } from "../src/ai/memoText";
+import { checkMemo, memoCitations, memoSegments, memoText } from "../src/ai/memoText";
 import { specFor } from "../src/workspace/kinds";
 import { perShare, setDisplayCurrency } from "../src/workspace/format";
 import { digestOf, evidenceKey, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
@@ -26,7 +26,7 @@ async function run() {
   const errors = [];
   const headlines = new Set<string>();
   const summaries = new Set<string>();
-  let authored = 0, operating = 0, figures = 0;
+  let authored = 0, operating = 0, figures = 0, words = 0, citations = 0;
   for (const { ticker } of UNIVERSE.entries) {
     const w = await loadCompany(ticker, source);
     if (!w.ok) {
@@ -80,14 +80,20 @@ async function run() {
     if (process.argv.includes("--evidence")) console.log(JSON.stringify({ ...req, digest, kind: w.kind, close: perShare(quote.price), facts: facts.map(({label, value}) => ({label, value})) }));
     for (const candidate of new Set([memo, saved.memo])) {
       MemoSchema.parse(candidate);
-      const check = checkMemo(candidate, w.kind === "operating" ? req : { ...req, facts: [...facts, { label: "Share price", value: perShare(quote.price) }] });
+      const evidence = w.kind === "operating" ? req : { ...req, facts: [...facts, { label: "Share price", value: perShare(quote.price) }] };
+      const check = checkMemo(candidate, evidence);
       if (check.unsupported.length) errors.push([ticker, check.unsupported]);
-      if (candidate === saved.memo) figures += check.figures;
+      if (candidate === saved.memo) {
+        const text = memoText(candidate);
+        figures += check.figures;
+        words += text.trim().split(/\s+/).length;
+        citations += memoCitations(memoSegments(text, evidence)).length;
+      }
     }
     archive[ticker] = saved.model && saved.reviewDigest ? { digest, reviewDigest: saved.reviewDigest } : saved;
   }
   const count = Object.keys(archive).length;
-  console.error({ count, operating, authored, figures, failures: errors.length }, errors.slice(0,12));
+  console.error({ count, operating, authored, figures, citations, meanWords: count ? Math.round(words / count) : null, failures: errors.length }, errors.slice(0,12));
   if (process.argv.includes("--require-reviewed") && (count !== authored || authored !== Object.keys(drafts).length)) {
     throw new Error("The reviewed draft set must exactly match the published universe");
   }
