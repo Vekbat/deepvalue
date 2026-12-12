@@ -40,12 +40,19 @@ export const clamp = (value: number, low: number, high: number): number => Math.
 
 // ── The three arrangements ──────────────────────────────────────────────────
 
-/**
- * Sectors by their total market value (or count), each company inside its sector by its own. Zoomed into one sector,
- * the groups are its sub-industries instead, so a sector reads as the businesses it is made of.
- */
-export function mapLayout(rows: readonly ScreenRow[], width: number, query: ScreenQuery): Layout {
-  const value = (row: ScreenRow): number => (query.size === "equal" ? 1 : (row.marketCap ?? 0));
+/** Zooming into a sector groups its companies by sub-industry. */
+export function mapLayout(rows: readonly ScreenRow[], width: number, query: ScreenQuery, coarsePointer = false): Layout {
+  const fit = query.size === "fit";
+  const stack = width < 640 || (fit && coarsePointer && width < 1024);
+  // Adding three mean caps gives equal weighting 75% of the layout budget.
+  // Use 90% when stacked so the biggest stocks don't fill the first screen.
+  const caps = fit ? rows.flatMap(({ marketCap }) => marketCap !== null && marketCap > 0 ? [marketCap] : []) : [];
+  const average = caps.length ? caps.reduce((sum, cap) => sum + cap, 0) / caps.length : 0;
+  const base = average * (stack ? 9 : 3);
+  const value = ({ marketCap }: ScreenRow): number => {
+    if (query.size === "equal") return 1;
+    return marketCap !== null && marketCap > 0 ? marketCap + base : 0;
+  };
   const kind: "sector" | "industry" = query.sectors.length === 1 ? "industry" : "sector";
   const byGroup = new Map<string, ScreenRow[]>();
   for (const row of rows) {
@@ -53,17 +60,23 @@ export function mapLayout(rows: readonly ScreenRow[], width: number, query: Scre
     byGroup.set(key, [...(byGroup.get(key) ?? []), row]);
   }
   const groups = [...byGroup].map(([name, items]) => ({ name, items }));
-  // On a phone the sectors stack, each across the full width under its name; wider, they share one rectangle.
-  const narrow = width < 640 && groups.length > 1;
-  const desktopHeight = Math.round(clamp(width * 0.56, 520, 800));
+  // Budget extra space for gaps, headings and large caps above the minimum cell area.
+  const narrow = stack && groups.length > 1;
+  const cell = fit ? (narrow ? { w: 41, h: 32 } : { w: 36, h: 19 }) : undefined;
+  const minHeight = fit ? (rows.length * (narrow ? 1750 : 1020)) / width : 0;
+  const body = narrow ? clamp(width * 2.6, 760, 1400) : clamp(width * 0.56, 520, 800);
+  const mapHeight = Math.round(Math.max(body, minHeight));
   const map = narrow
-    ? stackedTreemap(groups, value, width, Math.round(clamp(width * 2.6, 760, 1400)), { label: 20, gap: 8, least: 60 })
-    : { ...nestedTreemap(groups, value, { x: 0, y: 0, w: width, h: desktopHeight }, { label: 20, gap: 4, least: 0.025 }), height: desktopHeight };
+    ? stackedTreemap(groups, value, width, mapHeight, { label: fit ? 30 : 20, gap: 8, least: 60, cell })
+    : {
+        ...nestedTreemap(groups, value, { x: 0, y: 0, w: width, h: mapHeight }, { label: fit ? 24 : 20, gap: fit ? 6 : 4, least: 0.025, cell }),
+        height: mapHeight,
+      };
   const height = Math.round(map.height);
   const tiles = new Map<string, Placed>();
   for (const { item, box } of map.tiles) tiles.set(item.ticker, { box: { x: box.x, y: box.y, w: Math.max(0, box.w - 1), h: Math.max(0, box.h - 1) }, round: false });
   const labels = map.groups.flatMap((group) => (group.label ? [{ name: group.name, kind, box: group.label, count: group.items.length, median: median(group.items.map((row) => row[query.colour])) }] : []));
-  return { ...EMPTY, height, tiles, labels, raised: query.size === "equal" ? [] : (map.raised ?? []) };
+  return { ...EMPTY, height, tiles, labels, raised: query.size === "cap" ? (map.raised ?? []) : [] };
 }
 
 /** How the spread is fitted: what is trimmed from each end of the axis, and how much of the area the bubbles cover.
@@ -192,5 +205,5 @@ export function chartLayout(rows: readonly ScreenRow[], width: number, query: Sc
   };
 }
 
-export const arrange = (mode: Mode, rows: readonly ScreenRow[], width: number, query: ScreenQuery): Layout =>
-  mode === "map" ? mapLayout(rows, width, query) : mode === "spread" ? spreadLayout(rows, width, query) : chartLayout(rows, width, query);
+export const arrange = (mode: Mode, rows: readonly ScreenRow[], width: number, query: ScreenQuery, coarsePointer = false): Layout =>
+  mode === "map" ? mapLayout(rows, width, query, coarsePointer) : mode === "spread" ? spreadLayout(rows, width, query) : chartLayout(rows, width, query);

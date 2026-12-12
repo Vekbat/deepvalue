@@ -6,6 +6,7 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { Segmented } from "@/components/ui/Segmented";
 import { arrange, clamp, type Layout, type Mode, type Placed } from "./arrange";
+import { tickerStyle } from "./tickerFit";
 import { MarketDetail } from "./MarketDetail";
 import { gapScale, colourScale, nearestTowards, quantile, type Box, type ColourScale, type Direction, type Step } from "./field";
 import { COLOUR_METRICS, COMPARE_LIMIT, METRIC_INFO, METRICS, missingReason, slug, type ColourMetric, type Metric, type ScreenQuery, type ScreenRow } from "./screen";
@@ -147,16 +148,19 @@ const Tile = memo(function Tile({
   let content: ReactNode = null;
   if (placed?.round) {
     if (least >= 18) content = <CompanyLogo ticker={row.ticker} name={row.name} className="" />;
-  } else if (h >= 16 && w >= 8 * row.ticker.length + 4) {
-    const size = clamp(Math.min(w / (0.86 * row.ticker.length), least * 0.23), 10, 31);
-    content = (
-      <>
-        <b style={{ fontSize: size }}>{row.ticker}</b>
-        {w >= 56 && h >= 42 && <small style={{ fontSize: clamp(size * 0.65, 11, 17) }}>
-          {value === null ? "—" : METRIC_INFO[metric].format(value)}
-        </small>}
-      </>
-    );
+  } else {
+    const style = tickerStyle(row.ticker, box);
+    if (style) {
+      const figure = value === null ? "—" : METRIC_INFO[metric].format(value);
+      const figureSize = clamp(style.fontSize * 0.65, 11, 17);
+      const showFigure = w >= Math.max(52, figureSize * figure.length * 0.6 + 8) && h >= Math.max(36, (style.fontSize + figureSize) * 1.2 + 5);
+      content = (
+        <>
+          <b style={style}>{row.ticker}</b>
+          {showFigure && <small style={{ fontSize: figureSize }}>{figure}</small>}
+        </>
+      );
+    }
   }
   const hidden = placed === null;
   return (
@@ -168,6 +172,7 @@ const Tile = memo(function Tile({
       aria-label={`${row.name}, ${row.ticker}: ${COLOUR_INFO[metric].label} ${value === null ? "not available" : METRIC_INFO[metric].format(value)}`}
       className="field-tile"
       data-ticker={row.ticker}
+      data-roomy={w >= 56 && h >= 40 || undefined}
       data-shape={placed?.round ? "round" : "box"}
       data-step={step === null ? "none" : step}
       data-hidden={hidden ? "" : undefined}
@@ -603,7 +608,7 @@ function Controls({
           {metricSelect("Along", query.colour, (colour) => onQuery({ colour: colour as ColourMetric }), COLOUR_METRICS)}
           <Segmented
             label="Size each company by"
-            value={query.size}
+            value={query.size === "fit" ? "cap" : query.size}
             onChange={(size) => onQuery({ size })}
             options={[
               { value: "cap", label: "Market cap" },
@@ -760,6 +765,7 @@ export function ScreenField({
   const frame = useRef<HTMLDivElement>(null);
   const hintId = useId();
   // Unknown until measured: nothing is placed before the field knows its width, so nothing first lands in the wrong place.
+  const [coarsePointer, setCoarsePointer] = useState(false);
   const [width, setWidth] = useState<number | null>(null);
   // Still while measuring, and while the window is resized: tiles jump to their places rather than chase the edge.
   const [still, setStill] = useState(true);
@@ -777,6 +783,10 @@ export function ScreenField({
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
+    const pointer = window.matchMedia("(pointer: coarse)");
+    const updatePointer = () => setCoarsePointer(pointer.matches);
+    updatePointer();
+    pointer.addEventListener("change", updatePointer);
     setWidth(Math.max(280, Math.round(element.clientWidth)));
     let timer = window.setTimeout(() => setStill(false), 60);
     const observer = new ResizeObserver(([entry]) => {
@@ -791,6 +801,7 @@ export function ScreenField({
     });
     observer.observe(element);
     return () => {
+      pointer.removeEventListener("change", updatePointer);
       observer.disconnect();
       window.clearTimeout(timer);
     };
@@ -836,7 +847,7 @@ export function ScreenField({
     }
   }
 
-  const layout = useMemo(() => (width === null ? null : arrange(mode, rows, width, query)), [mode, rows, width, query]);
+  const layout = useMemo(() => (width === null ? null : arrange(mode, rows, width, query, coarsePointer)), [mode, rows, width, query, coarsePointer]);
   const [inspected, setInspected] = useState("AMZN");
   const scale = useMemo(() => query.colour === "gap" && mode === "map" ? gapScale : colourScale(rows.map((row) => row[query.colour])), [rows, query.colour, mode]);
   const shown = useMemo(() => new Set(rows.map((row) => row.ticker)), [rows]);
@@ -955,7 +966,7 @@ export function ScreenField({
 
   const description =
     mode === "map"
-      ? `A map of ${rows.length} companies by ${zoomed ? "sub-industry" : "sector"}, each sized by ${query.size === "equal" ? "nothing: all one size" : "market value"} and coloured by ${inSentence(query.colour)}.`
+      ? `A map of ${rows.length} companies by ${zoomed ? "sub-industry" : "sector"}, ${query.size === "fit" ? "sized to fit ticker labels" : query.size === "equal" ? "all one size" : "sized by market value"} and coloured by ${inSentence(query.colour)}.`
       : mode === "spread"
         ? `${rows.length} companies placed along ${inSentence(query.colour)}.`
         : `${METRIC_INFO[query.y].label} against ${METRIC_INFO[query.x].label}.`;
@@ -1092,10 +1103,10 @@ export function ScreenField({
                   >
                     {step !== null && <span className="field-label-swatch" style={{ background: stepColour(step) }} aria-hidden />}
                     <strong>{label.name}</strong>
-                    {label.box.w >= 120 && (
+                    {label.box.w >= Math.max(120, 40 + label.name.length * 6.2) && (
                       <span className="figures text-ink-3">
                         {label.count}
-                        {label.median !== null && label.box.w >= 200 && ` · median ${METRIC_INFO[query.colour].format(label.median)}`}
+                        {label.median !== null && label.box.w >= Math.max(200, 124 + label.name.length * 6.2) && ` · median ${METRIC_INFO[query.colour].format(label.median)}`}
                       </span>
                     )}
                   </button>
@@ -1144,7 +1155,7 @@ export function ScreenField({
         {mode === "map" && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span className="text-note text-ink-2">
-              {query.size === "cap" ? "Area by market cap" : "Equal area"} · {METRIC_INFO[query.colour].short}
+              {query.size === "fit" ? "Area adjusted to fit tickers" : query.size === "cap" ? "Area by market cap" : "Equal area"} · {METRIC_INFO[query.colour].short}
             </span>
             {legend}
           </div>
