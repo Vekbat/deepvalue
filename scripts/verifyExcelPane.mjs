@@ -31,7 +31,11 @@ try {
   await page.goto(origin + "/excel/pane.html");
   await page.locator("#version").filter({ hasText: "Saved snapshot" }).waitFor({timeout: 60000});
   await page.locator("#lookup").press("Enter");
-  await page.locator("#result").filter({ hasText: "18.4" }).waitFor();
+  // APD at the December 8 close, USD millions and shares in millions.
+  const multiple = (310.55 * 222.693409 + 13841.9) / 4697.1;
+  await page.locator("#result").filter({ hasText: multiple.toFixed(2) }).waitFor();
+  const loaded = await page.evaluate(() => window.GET("APD", "EV_EBITDA", "LTM", "LATEST"));
+  assert.ok(Math.abs(loaded - multiple) < 0.005);
   await page.locator("#insert").click();
   await page.locator("#freeze").click();
   for (const scope of ["selected", "sheet", "book"]) {
