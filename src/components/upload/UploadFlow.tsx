@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type FormEvent } from "react";
 import type { CheckedStatements } from "@/ai/statementExtraction";
-import { modelName } from "@/ai/modelName";
+import { AI_LABEL } from "@/ai/modelName";
 import { useAiStatus } from "@/components/ai/useAiStatus";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
@@ -94,7 +94,7 @@ function Review({
   const about = [
     checked.business || null,
     checked.currency ? `Figures in ${checked.currency}` : "The report's currency was not found",
-    `Claude read ${report.partsRead === report.parts ? `all ${report.parts}` : `${report.partsRead} of the ${report.parts}`} ${unit} of ${report.fileName}`,
+    `AI read ${report.partsRead === report.parts ? `all ${report.parts}` : `${report.partsRead} of the ${report.parts}`} ${unit} of ${report.fileName}`,
   ].filter(Boolean);
 
   return (
@@ -111,7 +111,7 @@ function Review({
       }
       source={
         <>
-          Read by {modelName(report.model)}
+          Read by {AI_LABEL}
           {reading.savedOn ? `, saved ${longDate(reading.savedOn)}` : ""} from {report.fileName}
           {reading.url ? (
             <>
@@ -123,8 +123,7 @@ function Review({
               )
             </>
           ) : null}
-          . Every figure was then checked against the report&rsquo;s text by the app, not by Claude: a figure is kept only if the passage it was read
-          from is in the report and the figure is in the passage. Amounts are shown as printed, before the report&rsquo;s scale is applied.
+          . The app checks that each passage is in the report and keeps only figures found in that passage. Amounts are shown as printed, before the report&rsquo;s scale is applied.
         </>
       }
     >
@@ -243,9 +242,9 @@ function Recent({ entries }: { entries: UploadEntry[] }) {
 
 const HOW: { claim: string; evidence: string }[] = [
   {
-    claim: "What Claude reads",
+    claim: "What AI reads",
     evidence:
-      "The consolidated income statement, balance sheet and cash flow statement, for every full year the report prints, each figure with the row it was read from. Claude records printed figures only; it computes none.",
+      "The consolidated income statement, balance sheet and cash flow statement, for every full year the report prints, each figure with the row it was read from. AI records only printed figures.",
   },
   {
     claim: "What the app checks",
@@ -289,7 +288,7 @@ type Phase = { kind: "choose" } | { kind: "reading"; file: File; started: number
 
 /**
  * Any public company, from its own annual report: the analyst uploads the
- * report, Claude reads the three statements out of it on the server, the app
+ * report, AI reads the three statements out of it on the server, the app
  * checks every figure against the report's text, and the workspace opens on
  * the figures that were found.
  */
@@ -326,7 +325,7 @@ export function UploadFlow() {
     };
   }, [status.configured]);
 
-  // The clock ticks while Claude reads; the time shown is measured from when the file was sent.
+  // The clock ticks while AI reads; the time shown is measured from when the file was sent.
   const reading = phase.kind === "reading" ? phase : null;
   useEffect(() => {
     if (!reading) return;
@@ -457,7 +456,7 @@ export function UploadFlow() {
       <h1 className="text-title leading-tight font-semibold text-balance max-[47.5rem]:text-head">Value any company from its financial statements</h1>
       <p className="mt-2 text-lead text-ink-2 [text-wrap:pretty]">
         Upload any company&rsquo;s accounts: a listed company&rsquo;s annual report or 10-K from any exchange, or a private company&rsquo;s
-        filed or audited accounts. Claude reads the income statement, balance sheet and cash flow statement out of it; the app then checks every
+        filed or audited accounts. AI reads the income statement, balance sheet and cash flow statement. The app checks each
         figure against the document&rsquo;s own text, and opens the full workspace on the figures it found, each traced to its page and passage.
       </p>
     </header>
@@ -469,11 +468,11 @@ export function UploadFlow() {
         {heading}
         <div className="mb-6 max-w-[78ch]">
           <Notice>
-            Reading a company&rsquo;s accounts uses Claude, and this copy of the app has no Anthropic API key, so it cannot read an upload.{" "}
+            AI report reading is unavailable in this copy of the app.{" "}
             {phase.kind === "review"
               ? "Below is a saved reading of a real annual report, made the same way, and it opens into a workspace like any upload."
               : phase.kind === "example-missing"
-                ? "Run the app with a key to read reports; companies that file with the SEC open from the search without one."
+                ? "You can still open companies that file with the SEC from search."
                 : "Loading the saved example."}
           </Notice>
         </div>
@@ -570,9 +569,10 @@ export function UploadFlow() {
           </div>
         )}
         <p id="upload-help" className="mt-3 text-note text-ink-3">
-          A PDF, a web page (HTML), an Excel workbook or a CSV file, up to 40 MB. Scanned reports without a text layer cannot be read. The file is sent
-          to Claude through this app&rsquo;s server and is not kept there; a file over 4 MB is read in this browser and only its text is sent. The
-          workspace built on it is kept in this browser only.
+          Upload a PDF, HTML page, Excel workbook or CSV file up to 40 MB. Scanned reports need a text layer.
+          DeepValue receives the file for processing. For files over 4 MB, your browser extracts the text first and sends only
+          selected text. The AI provider receives selected text in either case. DeepValue does not save the file.
+          Your workspace stays in this browser.
           {status.reportsPerVisitor !== null && (
             <> This copy of the app reads up to {status.reportsPerVisitor} reports a day for each visitor.</>
           )}
@@ -580,7 +580,7 @@ export function UploadFlow() {
       </div>
       <p role="status" aria-live="polite" className={busy ? "mt-3 max-w-[78ch] text-ink-2" : "sr-only"}>
         {busy
-          ? "Claude is finding the three statements and reading every line of them. A long annual report takes one to three minutes."
+          ? "AI is finding the three statements and reading every line of them. A long annual report takes one to three minutes."
           : ""}
       </p>
       <div className="mt-10">

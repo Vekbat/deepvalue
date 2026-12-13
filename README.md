@@ -146,7 +146,7 @@ The [December snapshot](docs/terminal/VALUATION-REVISION.md) covers **423 operat
 Use `npm run build` for production. The prebuild step generates the versioned Terminal screen from saved data. Run `node --conditions=react-server --import tsx scripts/check/snapshot.ts` after the build to verify the page, data and deployment traces. With the demo server on port 3917, `node scripts/check/audit.cjs` checks browser edits, downloads and phone interactions.
 
 
-DeepValue began as separate DCF and LBO apps. The original build used Claude Code to capture both engines’ outputs as regression fixtures before moving them onto a common statement model. The [original implementation notes](https://github.com/Vekbat/deepvalue/blob/d20085385ea5a53317e0b8e49f1020988fcec681/README.md#what-it-does) preserve the detailed assumptions and design history for that revision.
+DeepValue began as separate DCF and LBO apps. The original build captured both engines’ outputs as regression fixtures before moving them onto a common statement model. The [original implementation notes](https://github.com/Vekbat/deepvalue/blob/d20085385ea5a53317e0b8e49f1020988fcec681/README.md#what-it-does) preserve the detailed assumptions and design history for that revision.
 
 The app uses Next.js, React, TypeScript and Tailwind. The [calculation engines](src/engines/) run independently of React and network access. The [workspace](src/workspace/) manages shared assumptions, overrides and undo history. The [terminal](src/terminal/) builds screening and research views, and the [export layer](src/export/) generates workbook formulas and cached results.
 

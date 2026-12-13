@@ -1,6 +1,6 @@
 # Deal extraction: evaluation results
 
-Run on 2026-12-08 with `claude-sonnet-5-5`. 6 announcements, 58 fields.
+Run on 2026-12-08. 6 announcements, 58 fields.
 
 - **100.0%** of fields correct (58 of 58).
 - **0** figures invented: returned although the text does not state them.

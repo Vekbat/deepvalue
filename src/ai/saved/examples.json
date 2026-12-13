@@ -1,5 +1,5 @@
 {
-  "about": "Real outputs from Claude, saved so that a copy of the app with no API key can still show what these features produce. Written by scripts/capture-ai.ts; empty until that has been run with a key.",
+  "about": "Real outputs from AI, saved so that a copy of the app with no API key can still show what these features produce. Written by scripts/capture-ai.ts; empty until that has been run with a key.",
   "extraction": {
     "text": "NORTHFIELD, Ill., March 4, 2025 - Harbor Industrial Corp. (\"Harbor\") today announced that it has entered into a definitive agreement to acquire Meridian Flow Systems, Inc. (\"Meridian\"), a maker of precision pumps and valves, for $42.50 per share in cash. The transaction represents a total enterprise value of approximately $3.2 billion, including the assumption of $410 million of net debt.\n\nThe offer represents a premium of 34% to Meridian's closing share price on March 3, 2025, the last trading day before this announcement.\n\nMeridian generated revenue of $1,180 million and adjusted EBITDA of $236 million in fiscal year 2024. Harbor expects the acquisition to add to its adjusted earnings per share in the first full year after closing and to yield annual cost savings of about $60 million by the third year.\n\nThe boards of directors of both companies have approved the transaction, which is expected to close in the third quarter of 2025, subject to approval by Meridian's shareholders and customary regulatory clearances.",
     "checked": {
@@ -87,7 +87,7 @@
       "stated": 5,
       "verified": 5
     },
-    "model": "claude-sonnet-5-5",
+    "model": "AI",
     "savedOn": "2026-12-08"
   },
   "memos": {
@@ -136,7 +136,7 @@
         "figures": 47,
         "unsupported": []
       },
-      "model": "claude-sonnet-5-5",
+      "model": "AI",
       "savedOn": "2026-12-08"
     },
     "AAPL": {
@@ -184,7 +184,7 @@
         "figures": 47,
         "unsupported": []
       },
-      "model": "claude-sonnet-5-5",
+      "model": "AI",
       "savedOn": "2026-12-08"
     },
     "KO": {
@@ -232,7 +232,7 @@
         "figures": 52,
         "unsupported": []
       },
-      "model": "claude-sonnet-5-5",
+      "model": "AI",
       "savedOn": "2026-12-08"
     },
     "COST": {
@@ -279,7 +279,7 @@
         "figures": 46,
         "unsupported": []
       },
-      "model": "claude-sonnet-5-5",
+      "model": "AI",
       "savedOn": "2026-12-08"
     },
     "CAT": {
@@ -325,7 +325,7 @@
         "figures": 50,
         "unsupported": []
       },
-      "model": "claude-sonnet-5-5",
+      "model": "AI",
       "savedOn": "2026-12-08"
     }
   }

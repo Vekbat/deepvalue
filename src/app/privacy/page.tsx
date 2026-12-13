@@ -14,7 +14,7 @@ export default function Privacy() {
       <p className="mt-2 max-w-[68ch] text-lead text-ink-2">
         There are no accounts, no cookies, no analytics and no advertising. The terminal stores personal work in this browser.
       </p>
-      <DraftNotice updated="Dec 11, 2026" />
+      <DraftNotice updated="Dec 13, 2026" />
 
       <LegalSection heading="What stays in your browser">
         <p>
@@ -52,14 +52,16 @@ export default function Privacy() {
         </p>
       </LegalSection>
 
-      <LegalSection heading="Claude">
+      <LegalSection heading="AI features">
         <p>
-          If optional research planning is enabled, requesting a Claude proposal sends your question to Anthropic.
-          When the site is run with an Anthropic key, writing a memo sends the model&apos;s figures to Anthropic, reading a deal sends
-          the announcement text you paste, and reading a report you upload sends the parts of its text the app reads. Anthropic returns
-          the text the app shows. The statements read from a report are kept in the server&apos;s memory for a while, so the same file
-          uploaded again soon after is usually not sent again; after a restart, or once enough other reports have been read, it is.
-          The report itself is not saved. Without a key the site shows answers saved in advance and sends nothing.
+          When you request a live AI feature, the server sends the relevant information to an external AI provider.
+          Research planning sends your question. Custom memos send the valuation figures and notes. Deal extraction sends
+          the announcement you paste. Report extraction sends the selected text from your uploaded document.
+        </p>
+        <p>
+          The server keeps recent memos, extracted deal terms and financial statements in memory so it can reuse results.
+          Older entries are removed as the cache fills, and restarting the server clears it. The server does not save the report
+          itself. Viewing saved examples sends nothing to the AI provider.
         </p>
       </LegalSection>
 
@@ -69,7 +71,7 @@ export default function Privacy() {
           <Link href={REPOSITORY_URL} className={link}>
             project&apos;s GitHub repository
           </Link>
-          . The <Link href="/terms" className={link}>terms</Link> cover what the figures are and are not.
+          . The <Link href="/terms" className={link}>terms</Link> describe the data and valuation methods.
         </p>
       </LegalSection>
     </PlainPage>

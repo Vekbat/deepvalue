@@ -1,3 +1,4 @@
+import { AI_LABEL } from "@/ai/modelName";
 import type { Fact, Memo } from "@/ai/memo";
 import type { SectorKind } from "@/data/sector";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
@@ -32,10 +33,21 @@ export async function resolveBrief(ticker: string, entry?: PublishedBrief, draft
   return await digestOf(reviewKey(ticker, draft)) === entry.reviewDigest ? draft : undefined;
 }
 
+/** Project only public fields after checking the original, signed attribution. */
+export function publicBrief(brief?: SavedBrief): SavedBrief | undefined {
+  if (!brief) return undefined;
+  const { digest, savedOn, memo } = brief;
+  return {
+    digest, savedOn, memo,
+    model: brief.model ? AI_LABEL : null,
+    ...(brief.model && brief.reviewedBy ? { reviewedBy: AI_LABEL } : {}),
+  };
+}
+
 export function memoByline(brief?: SavedBrief) {
   if (!brief) return "Model brief";
   if (!brief.model) return "Saved model brief";
-  return "Saved AI memo · " + brief.model + (brief.reviewedBy ? " · Reviewed by " + brief.reviewedBy : "");
+  return brief.reviewedBy ? "Saved AI memo · Reviewed by AI" : "Saved AI memo";
 }
 
 // A snapshot is specific to the issuer and its evidence, including warnings,

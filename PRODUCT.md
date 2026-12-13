@@ -52,8 +52,8 @@ Supporting facts, each true and each secondary to the above:
 - Statements for any US-listed company that files US GAAP data with the SEC: five fiscal years, eight quarters and last twelve months, each number with its source.
 - Demo mode: the members of the S&P 500 index the app covers, with saved data and saved prices, used automatically when nothing is configured. All 500 open; each company's state (covered, covered with a note, on a different lens, or marked for review with the driver named) is in `src/data/universe/companies.json`; the 25 featured companies each have a hand-picked set of five or six peers saved beside them.
 - Data warnings for every line that is missing, estimated, or inconsistent.
-- Trading comparables, precedent transactions (entered by hand, imported from CSV, or read by Claude from pasted announcement text, keeping only figures found in the text), a football field of every method, and one combined Excel export.
-- A valuation memo written by Claude from the model's own results, with every figure in it traced to the result it came from.
+- Trading comparables, precedent transactions (entered by hand, imported from CSV, or read by AI from pasted announcement text, keeping only figures found in the text), a football field of every method, and one combined Excel export.
+- A valuation memo written by AI from the model's own results, with every figure in it traced to the result it came from.
 
 **Constraints**
 

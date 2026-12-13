@@ -5,6 +5,7 @@
 // visit to another company does not lose them. Nothing leaves the browser.
 // =============================================================================
 
+import { announcementSource, reportWarning } from "@/ai/modelName";
 import type { CompanyFinancials } from "@/data/model";
 import type { WorkspaceInputs } from "./model";
 
@@ -60,6 +61,20 @@ export function readSession(ticker: string, dataAsOf: string, defaults: Workspac
     // Every part of today's inputs must be there, so a session from an older shape never half-restores.
     const inputs = saved.inputs as unknown as Record<string, unknown>;
     if (!Object.keys(defaults).every((key) => key in inputs)) return null;
+    // Older sessions carried model IDs in the reader, memo, and extracted deal attribution.
+    for (const key of ["reader/answer", "memo/written"]) {
+      const entry = saved.kept?.[key];
+      if (entry && typeof entry === "object" && "model" in entry) delete entry.model;
+    }
+    const written = saved.kept?.["memo/written"];
+    if (written && typeof written === "object" && "facts" in written && Array.isArray(written.facts)) {
+      for (const fact of written.facts) {
+        if (fact?.label === "Data note" && typeof fact.value === "string") fact.value = reportWarning(fact.value);
+      }
+    }
+    for (const deal of saved.inputs.deals) {
+      if (deal.source) deal.source = announcementSource(deal.source);
+    }
     return { version: VERSION, savedAt: saved.savedAt, dataAsOf, inputs: saved.defaults ? onCurrentDefaults(saved.inputs, saved.defaults, defaults) : saved.inputs, kept: saved.kept ?? {} };
   } catch {
     return null;

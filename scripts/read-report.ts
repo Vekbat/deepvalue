@@ -15,7 +15,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { aiConfigured, modelInUse } from "../src/ai/client";
+import { aiConfigured } from "../src/ai/client";
+import { AI_LABEL } from "../src/ai/modelName";
 import { readReportStatements } from "../src/ai/extractStatements";
 import { Spend } from "../src/ai/spend";
 import { companyFromReport, tickerFor } from "../src/data/documents/build";
@@ -43,7 +44,7 @@ async function main(): Promise<void> {
 
   const bytes = new Uint8Array(await readFile(file));
   const fileName = basename(file);
-  console.log(`Reading ${fileName} (${(bytes.length / 1024 / 1024).toFixed(1)} MB) with ${modelInUse()}.`);
+  console.log(`Reading ${fileName} (${(bytes.length / 1024 / 1024).toFixed(1)} MB) with AI.`);
   const started = Date.now();
   const result = await readReportStatements(bytes, fileName);
   if (!result.ok) {
@@ -53,7 +54,8 @@ async function main(): Promise<void> {
   }
   const spend = new Spend();
   spend.add(result.model, result.usage);
-  const { checked, report } = result.value;
+  const { checked } = result.value;
+  const report = { ...result.value.report, model: AI_LABEL };
 
   console.log(`\n${checked.companyName ?? "Unnamed company"} (${checked.ticker ?? "no ticker printed"}), ${checked.currency ?? "currency not found"}`);
   console.log(`Fiscal years: ${checked.fiscalYears.map((year) => year.fiscalYear).join(", ")}`);
@@ -68,7 +70,7 @@ async function main(): Promise<void> {
   console.log(`\nWarnings from the statements' own checks:`);
   for (const warning of company.warnings) console.log(`  ${warning.severity}: ${warning.period ? `${warning.period} ` : ""}${warning.message}`);
   if (company.warnings.length === 0) console.log("  none");
-  if (checked.notes) console.log(`\nClaude's note: ${checked.notes}`);
+  if (checked.notes) console.log(`\nAI note: ${checked.notes}`);
   console.log(`\nSpent: ${spend.report()}`);
 
   if (out) {

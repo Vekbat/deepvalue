@@ -35,7 +35,8 @@ for (const [driver, width, height, ticker] of [
     const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     const response = await page.goto(origin + "/company/" + ticker + "?view=memo");
     assert.equal(response.status(), 200);
-    await page.getByText(/Reviewed by GPT-6.3 Astra High/).first().waitFor();
+    await page.getByText(/Saved AI memo · Reviewed by AI/).first().waitFor();
+    assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
     assert.equal(await page.locator("article section").count(), 5);
     assert.equal(await page.locator(".memo-unsupported").count(), 0);
     const panel = page.locator("[data-memo-evidence]");

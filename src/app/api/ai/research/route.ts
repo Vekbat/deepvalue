@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { AI_LABEL } from "@/ai/modelName";
 import { z } from "zod";
-import { aiConfigured, askStructured, modelInUse } from "@/ai/client";
+import { aiConfigured, askStructured } from "@/ai/client";
 import { takeAllowance, visitorOf } from "@/ai/allowance";
 import { baskets, PlanSchema, validatePlan } from "@/ai/researchPlan";
 import { SAVED_TICKERS } from "@/data/universe";
@@ -11,7 +12,7 @@ const universe = new Set(SAVED_TICKERS);
 const requestSchema = z.strictObject({ question: z.string().trim().min(5).max(600), confirmPaid: z.literal(true) });
 
 export function GET() {
-  return Response.json({ enabled: enabled(), model: enabled() ? modelInUse() : null });
+  return Response.json({ enabled: enabled(), model: enabled() ? AI_LABEL : null });
 }
 
 // Only the analyst's explicit question reaches the provider. Generated
@@ -50,5 +51,5 @@ export async function POST(request: Request) {
       { error: "The proposed scope could not be verified against saved coverage. Choose tickers directly." },
       { status: 422 },
     );
-  return Response.json({ plan, model: result.model }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ plan, model: AI_LABEL }, { headers: { "Cache-Control": "no-store" } });
 }

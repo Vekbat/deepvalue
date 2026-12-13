@@ -1,8 +1,7 @@
 // =============================================================================
 // SAVED EXAMPLES
-// What the Claude features produced on an earlier run, for a copy of the app
-// that has no API key. Each is a real output, kept with the date and model that
-// wrote it; none is edited by hand.
+// Real AI outputs from an earlier run, for a copy of the app without a key.
+// These files can ship to browsers. Keep public attribution and the capture date.
 // =============================================================================
 
 import type { CheckedExtraction } from "../dealExtraction";

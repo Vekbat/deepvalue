@@ -1108,7 +1108,7 @@ function buildNotes(input: WorkbookInput): SheetModel {
     [
       "Financial statements",
       company.report
-        ? `Read by Claude (${company.report.model}) from the uploaded report ${company.report.fileName}, ${retrieved}. Each figure was checked against the report's text; the Financials sheet's sources give the page.`
+        ? `Read by AI from the uploaded report ${company.report.fileName}, ${retrieved}. DeepValue checked each figure against the text. See the Financials sheet for page references.`
         : `Company filings on SEC EDGAR, ${input.savedData ? "saved" : "retrieved"} ${retrieved}. CIK ${company.identity.cik}.`,
     ],
     ["Share price", quote ? (quote.manual ? "Entered by hand." : `${quote.source}, ${quote.asOf}.`) : "None available."],

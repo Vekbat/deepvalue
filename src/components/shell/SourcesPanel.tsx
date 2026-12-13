@@ -220,7 +220,7 @@ function SourceDetail({ source, result, label }: { source: FigureSource; result:
           </dl>
           <blockquote className="mt-3 border-l-2 border-rule pl-3 text-ink-2 break-words">{source.quote}</blockquote>
           <p className="mt-2 text-ink-3">
-            Claude read this figure from the report. The passage was then found in the report&rsquo;s text and checked to contain the number.
+            AI read this figure from the report. The passage was then found in the report&rsquo;s text and checked to contain the number.
           </p>
         </>
       );

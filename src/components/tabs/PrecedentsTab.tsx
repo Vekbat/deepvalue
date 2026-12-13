@@ -52,7 +52,7 @@ export function PrecedentsTab() {
   const aiStatus = useAiStatus();
   const reading = useReaderAnswer();
   const example = savedExtraction();
-  const savedReading = example ? { checked: example.checked, model: example.model, savedOn: example.savedOn } : null;
+  const savedReading = example ? { checked: example.checked, savedOn: example.savedOn } : null;
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const edit = store.getState().edit;
   const name = subject.name;
@@ -341,10 +341,10 @@ export function PrecedentsTab() {
           readerTitle(reading, false) ??
           (aiStatus.configured === false
             ? (readerTitle(savedReading, true) ?? "Deals cannot be read from announcements in this copy of the app")
-            : "Claude can read a deal's terms from its announcement; only the figures found in the text are kept")
+            : "Read deal terms from an announcement with AI")
         }
-        description="Paste the press release or the summary of terms. Claude reads out the terms and the passage each figure came from; the app keeps only figures it finds in the text."
-        source="Source: the text you paste, read by Claude through this app's server. Tested on six real acquisition announcements filed with the SEC: 58 of 58 fields read correctly and none invented (Claude Sonnet 5.5, Dec 8, 2026)."
+        description="Paste the press release or the summary of terms. The app checks each extracted figure against the passage it came from."
+        source="The app sends your text to its AI provider through the server. On Dec 8, 2026, a test of six SEC-filed acquisition announcements matched all 58 fields."
       >
         <ExtractDeal
           onAdd={(deal) => {

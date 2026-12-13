@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ScreenRow } from "@/components/landing/screen";
 import { baskets, STEPS, STEP_LABEL, validatePlan, type ResearchPlan } from "@/ai/researchPlan";
-import { modelName } from "@/ai/modelName";
+import { AI_LABEL } from "@/ai/modelName";
 import { savedExtraction } from "@/ai/saved";
 import { FIGURE_LABEL } from "@/ai/dealResult";
 import { comparePassages, PASSAGES } from "./researchData";
@@ -67,9 +67,9 @@ function SavedReading() {
   const saved = savedExtraction();
   return saved ? (
     <details>
-      <summary>Saved Claude extraction · Example announcement</summary>
+      <summary>Saved AI extraction · Example announcement</summary>
       <p>
-        {modelName(saved.model)} · Saved {saved.savedOn} · Fictional training example. Verified fields from this
+        {AI_LABEL} · Saved {saved.savedOn} · Fictional training example. Verified fields from this
         recorded response are shown below. No live request.
       </p>
       <div className="rd-source">
@@ -105,7 +105,7 @@ export function ResearchDesk({ rows, selected, version }: Props) {
   const [error, fail] = useState("");
   const [question, ask] = useState("");
   const [enabled, enable] = useState(false);
-  const [proposal, setProposal] = useState("");
+  const [proposal, setProposal] = useState(false);
   useEffect(() => {
     const abort = new AbortController();
     fetch("/api/ai/research", { signal: abort.signal })
@@ -115,15 +115,15 @@ export function ResearchDesk({ rows, selected, version }: Props) {
     return () => abort.abort();
   }, []);
   const universe = new Set(rows.filter((r) => r.state !== "closed").map((r) => r.ticker));
-  function change(plan: ResearchPlan, model = "") {
+  function change(plan: ResearchPlan, proposed = false) {
     setDraft(plan);
     setScope(plan.symbols.join(" "));
-    setProposal(model);
+    setProposal(proposed);
     publish(null);
     fail("");
   }
   async function propose() {
-    setBusy("Requesting a proposal from Claude…");
+    setBusy("Requesting a research plan…");
     fail("");
     try {
       const response = await fetch("/api/ai/research", {
@@ -134,7 +134,7 @@ export function ResearchDesk({ rows, selected, version }: Props) {
       const data = await response.json();
       const plan = validatePlan(data.plan, universe);
       if (!response.ok || !plan) return fail(data.error ?? "Unsupported proposal. Select tickers and tools below.");
-      change(plan, data.model);
+      change(plan, true);
     } catch {
       fail("No proposal received. Choose tickers and tools below.");
     } finally {
@@ -185,14 +185,14 @@ export function ResearchDesk({ rows, selected, version }: Props) {
       </p>
       {enabled && (
         <details>
-          <summary>Ask Claude to propose a research plan</summary>
+          <summary>Ask AI to propose a research plan</summary>
           <p>
-            Only this question is sent to Anthropic. Keep it free of confidential information. Each request uses paid
+            Only this question is sent to the AI provider. Keep it free of confidential information. Each request uses paid
             API credits.
           </p>
           <div className="dv-tools">
             <input
-              aria-label="Research question for Claude"
+              aria-label="Research question for AI"
               value={question}
               maxLength={600}
               onChange={(e) => ask(e.target.value)}
@@ -216,7 +216,7 @@ export function ResearchDesk({ rows, selected, version }: Props) {
           ))}
         </div>
         {proposal && (
-          <p className="dv-note">Proposed by {modelName(proposal)}. Review and edit the scope before running.</p>
+          <p className="dv-note">Proposed by {AI_LABEL}. Review and edit the scope before running.</p>
         )}
         <form
           onSubmit={(e) => {
@@ -234,7 +234,7 @@ export function ResearchDesk({ rows, selected, version }: Props) {
                   fail("");
                   setScope(e.target.value);
                   publish(null);
-                  setProposal("");
+                  setProposal(false);
                 }}
               />
             </label>

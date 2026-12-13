@@ -20,7 +20,7 @@ const list = (items: string[]): string => (items.length <= 1 ? (items[0] ?? "") 
 export function CompsTab() {
   const { subject, comps, previousComps, peerErrors, retryPeer, quote, hasMarketQuote, store, sources, company } = useWorkspace();
   const filings = company.report
-    ? `${company.identity.name}'s uploaded report, read by Claude; each peer's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}`
+    ? `${company.identity.name}'s uploaded report, read by AI; each peer's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}`
     : `each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}`;
   const inputs = useWorkspaceState((state) => state.inputs);
   const previous = useWorkspaceState((state) => state.previous);

@@ -1,6 +1,6 @@
 {
   "date": "2026-12-08",
-  "model": "claude-sonnet-5-5",
+  "model": "AI",
   "summary": {
     "deals": 6,
     "correct": 58,
@@ -19,7 +19,7 @@
     "pioneer-exxon-2023": 5.258,
     "hess-chevron-2023": 5.125
   },
-  "spend": "claude-sonnet-5-5: 24 input tokens, 2,918 output tokens, 53,066 read from cache; about $0.03 at list prices",
+  "spend": "AI: 24 input tokens, 2,918 output tokens, 53,066 read from cache; about $0.03 at list prices",
   "scores": [
     {
       "id": "activision-microsoft-2022",

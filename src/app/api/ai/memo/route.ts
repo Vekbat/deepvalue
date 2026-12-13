@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AI_LABEL } from "@/ai/modelName";
 import { readJson } from "../../bodyLimit";
 import { takeAllowance, visitorOf } from "@/ai/allowance";
 import { aiConfigured, type AiFailureKind } from "@/ai/client";
@@ -30,5 +31,5 @@ export async function POST(request: Request) {
   // Charged in the writer, after its cache: a memo already written for the same facts costs none of the allowance.
   const result = await writeMemo(parsed.data, () => (aiConfigured() ? takeAllowance("other", visitorOf(request)) : { ok: true as const }));
   if (!result.ok) return NextResponse.json({ error: result.message, kind: result.kind }, { status: STATUS[result.kind] });
-  return NextResponse.json(result.value);
+  return NextResponse.json({ ...result.value, model: AI_LABEL });
 }

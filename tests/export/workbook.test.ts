@@ -210,6 +210,16 @@ describe("the rest of the workbook", () => {
     expect(findSheet(workbook, SHEET.dcf).lists).toEqual([{ address: `C${DCF_ROW.method}`, options: Object.values(METHOD_NAME) }]);
   });
 
+  it("retains the uploaded report source without exporting the extraction model", () => {
+    const input = inputFor("HCA");
+    const report = { fileName: "Accounts.pdf", format: "PDF", parts: 1, partsRead: 1, sha256: "a".repeat(64), model: "private-reader-v3" };
+    const book = buildWorkbook({ ...input, company: { ...input.company, report } });
+    const text = book.sheets.flatMap(sheet => [...sheet.cells.values()].map(cell => cell.value)).join("\n");
+    expect(text).toContain("Read by AI from the uploaded report Accounts.pdf");
+    expect(text).not.toContain(report.model);
+    expect(text).toContain("Not investment advice.");
+  });
+
   it("states the disclaimer and the sources", () => {
     const workbook = buildWorkbook(inputFor("HCA"));
     const all = (name: string): string => [...findSheet(workbook, name).cells.values()].map((cell) => String(cell.value ?? "")).join("\n");

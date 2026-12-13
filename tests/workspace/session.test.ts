@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parseUpload } from "@/components/upload/uploads";
 import { loadSnapshot } from "@/data/providers/demo";
 import { resolveDataSources } from "@/data/sources";
+import { SAMPLE_DEALS } from "@/workspace/deals";
 import { loadCompany } from "@/workspace/load";
 import { attachKindSession } from "@/workspace/kinds/session";
 import { createKindStore } from "@/workspace/kinds/store";
@@ -31,6 +33,40 @@ describe("saved work", () => {
     expect(sessionBasis(c, true)).not.toBe(sessionBasis(next, true));
     const amended = { ...next, filings: [{ ...c.filings[0]!, accession: "amended" }, ...c.filings.slice(1)] };
     expect(sessionBasis(c, false)).not.toBe(sessionBasis(amended, false));
+  });
+
+  it("restores older readings and memos without exposing AI names or rewriting the analyst’s own text", async () => {
+    const result = await loadCompany("AAPL", resolveDataSources({ DATA_MODE: "demo" }));
+    if (!result.ok || result.kind !== "operating") throw Error("Missing AAPL");
+    const defaults = result.data.defaults;
+    const oldWarning = "2 of the 36 figures Claude read could not be confirmed in the report's text and were left out.";
+    const warning = { code: "figures-left-out", message: oldWarning };
+    const upload = parseUpload(JSON.stringify({ workspace: { company: { warnings: [warning] } } }))!;
+    const text = "Company filed a contract for GPT-6 services.";
+    const deals = [
+      { ...SAMPLE_DEALS[0]!, source: "Read by an-unknown-model from pasted announcement text; each figure found in the text" },
+      { ...SAMPLE_DEALS[1]!, source: text },
+    ];
+    expect(writeSession("AAPL", "date", { ...defaults, deals }, defaults, {
+      "reader/text": text,
+      "reader/answer": { checked: { quote: text }, model: "claude-sonnet-5-5" },
+      "memo/written": {
+        memo: { title: text }, model: "GPT-6.3 Astra High",
+        facts: [{ label: "Data note", value: oldWarning }, { label: "Data note", value: text }],
+      },
+    })).toBe(true);
+    const restored = readSession("AAPL", "date", defaults)!;
+    expect(restored.inputs.deals.map(deal => deal.source)).toEqual([
+      "Read by AI from pasted announcement text; each figure found in the text", text,
+    ]);
+    expect(restored.kept).toEqual({
+      "reader/text": text,
+      "reader/answer": { checked: { quote: text } },
+      "memo/written": {
+        memo: { title: text },
+        facts: [{ label: "Data note", value: upload.workspace.company.warnings[0]!.message }, { label: "Data note", value: text }],
+      },
+    });
   });
 
   it("saves a committed edit immediately, scopes it by company, and reports blocked writes", async () => {
