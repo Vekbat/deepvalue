@@ -1,4 +1,5 @@
 import "server-only";
+import { separationFor } from "@/data/mapping/separations";
 import { companyKind } from "@/data/kinds";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import { SAVED_MULTIPLES_PRICE_DATE, savedMultiples } from "@/data/reference/peerMultiples";
@@ -8,10 +9,12 @@ import { displayName, lensNote, shortReason } from "@/data/universe/directory";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { loadCompany } from "@/workspace/load";
 import { kindPeerFigures } from "@/data/reference/kindPeerFigures";
+import { percent } from "@/workspace/format";
+import type { ReitResults } from "@/workspace/kinds/reit";
 import { headlineOn } from "@/workspace/headlineBand";
 import { peerFigures } from "@/workspace/peers";
 import { compsFor } from "@/workspace/relative";
-import { evaluate } from "@/workspace/model";
+import { evaluate, type WorkspaceResults } from "@/workspace/model";
 import type { ScreenRow } from "./screen";
 import { latestSector, type SectorBlock } from "@/data/sector";
 import { specFor } from "@/workspace/kinds";
@@ -118,6 +121,36 @@ function closed(entry: UniverseEntry): ScreenRow {
   };
 }
 
+/** Explain the actual forecast or filing issue without quoting the review queue's diagnostics. */
+function operatingNote(entry: UniverseEntry, company: CompanyFinancials, dcf: WorkspaceResults["dcf"]["base"], withheld?: string): string | null {
+  if (withheld) {
+    const year = company.annual.incomeStatements.at(-1)?.date;
+    const quarter = company.quarterly.incomeStatements.at(-1)?.date;
+    const separation = year && quarter && separationFor(company.identity.ticker, year, quarter);
+    if (separation && company.warnings.some((warning) => warning.code === "ltm-restated-basis")) {
+      return `Valuation withheld. The last annual report includes ${separation.business}, which was ${separation.how}. The latest quarterly report excludes it, so the two periods cannot be combined reliably.`;
+    }
+    return "Valuation withheld. " + withheld;
+  }
+  if (entry.state === "covered-different-lens") return lensNote(entry);
+  // The saved review describes the primary issue. Do not promote secondary checks
+  // on a working-capital release or a price divergence into a new warning.
+  if (!entry.review) return null;
+  const years = dcf.projectedFinancials;
+  if (!years.length) return null;
+  if (years.every((year) => year.ufcf < 0)) {
+    if (years.every((year) => year.ebitda < 0)) return "EBITDA and unlevered free cash flow are negative in every forecast year.";
+    if (years.every((year) => year.capex > year.ebitda)) return "Capital spending exceeds EBITDA in every forecast year, leaving unlevered free cash flow negative throughout.";
+    return "Unlevered free cash flow is negative in every forecast year.";
+  }
+  const share = dcf.terminalValue.tvAsPctOfEV;
+  if (entry.review.startsWith("The terminal value") && finite(share) && (share < 0 || share > 1)) {
+    if (share < 0) return "The DCF gives terminal value and enterprise value opposite signs, so their ratio is difficult to interpret.";
+    return `Terminal value accounts for ${percent(share)} of enterprise value in the DCF. Forecast cash flows have a negative present value.`;
+  }
+  return null;
+}
+
 /**
  * Every company in the index as a row of the first page's table, valued on the saved snapshots alone: the table makes
  * no request to the SEC or a price feed. The value is each company's headline on its starting assumptions: for an
@@ -125,17 +158,23 @@ function closed(entry: UniverseEntry): ScreenRow {
  * kind's headline, with the method named. P/B and the dividend yield of an operating company are the saved ones
  * (peer-multiples.json); a kind's come from its spec's share figures.
  */
-async function build(): Promise<ScreenRow[]> {
+async function build() {
   const saved = resolveDataSources({ DATA_MODE: "demo" });
   const rows: ScreenRow[] = [];
+  const landing: ScreenRow[] = [];
+  // Terminal keeps the full review reasons. Only send public notes to the landing page.
+  function add(row: ScreenRow, note: string | null = null) {
+    rows.push(row);
+    landing.push(row.state === "closed" ? row : { ...row, note, valuation: row.valuation && { ...row.valuation, review: null } });
+  }
   for (const entry of UNIVERSE.entries) {
     if (!hasSnapshot(entry)) {
-      rows.push(closed(entry));
+      add(closed(entry));
       continue;
     }
     const loaded = await loadCompany(entry.ticker, saved);
     if (!loaded.ok) {
-      rows.push(closed(entry));
+      add(closed(entry));
       continue;
     }
     // A bank, insurer, REIT or sum-of-the-parts company: its kind's headline value, by its own method. It has no
@@ -148,12 +187,18 @@ async function build(): Promise<ScreenRow[]> {
       const short = headline.short ?? headline.method;
       const method = methods[short] ?? short;
       const indicative = headline.method.includes("indicative");
+      const merger = loaded.kind === "reit" ? (results as ReitResults).merger : null;
+      const note = short === "Partial sum"
+        ? "The sum of the parts excludes material businesses. The subtotal cannot be compared with the full share price."
+        : merger
+          ? `Trailing results include only ${merger.days} days of the combined company. They do not reflect a full year after the merger.`
+          : indicative ? headline.method : null;
       const value = headline.perShare;
       const price = quote && finite(quote.price) ? quote.price : null;
       const shares = company.sector ? latestSharesOf(company.sector) : null;
       const share = spec.shareFigures(company, results, quote);
       const pe = share.priceEarnings ?? kindPeerFigures([entry.ticker])[entry.ticker]?.figures.priceEarnings;
-      rows.push({
+      add({
         ticker: entry.ticker,
         name: displayName(entry.name),
         sector: entry.gicsSector?.trim() || "Sector not stated",
@@ -177,7 +222,7 @@ async function build(): Promise<ScreenRow[]> {
         priceToBook: finite(share.priceToBook) ? round(share.priceToBook, 2) : null,
         dividendYield: finite(share.dividendYield) ? round(share.dividendYield, 4) : null,
         returnOnEquity: finite(share.returnOnEquity) ? round(share.returnOnEquity, 4) : null,
-      });
+      }, note);
       continue;
     }
     const { company, quote, defaults } = loaded.data;
@@ -194,7 +239,7 @@ async function build(): Promise<ScreenRow[]> {
     const years = company.annual.incomeStatements;
     const latest = years.at(-1)?.revenue?.value;
     const prior = years.at(-2)?.revenue?.value;
-    rows.push({
+    add({
       ticker: entry.ticker,
       name: displayName(entry.name),
       sector: entry.gicsSector?.trim() || "Sector not stated",
@@ -224,9 +269,9 @@ async function build(): Promise<ScreenRow[]> {
       priceToBook: multiples?.multiples.priceToBook ?? null,
       dividendYield: multiples?.multiples.dividendYield ?? null,
       returnOnEquity: round(returnOnEquity(company), 4),
-    });
+    }, operatingNote(entry, company, results.dcf.base, withheld));
   }
-  return rows;
+  return { rows, landing };
 }
 
 /** The day the saved prices are from, where every company shares one; null where they differ. */
@@ -234,13 +279,21 @@ export async function screenPriceDate(): Promise<string | null> {
   return SAVED_MULTIPLES_PRICE_DATE;
 }
 
-let screen: Promise<ScreenRow[]> | null = null;
+let screen: ReturnType<typeof build> | null = null;
 
 /** Every company's row, valued once per server process (once per build where the page is static). */
-export function screenRows(): Promise<ScreenRow[]> {
+function savedScreen() {
   screen ??= build().catch((error: unknown) => {
     screen = null;
     throw error;
   });
   return screen;
+}
+
+export async function screenRows(): Promise<ScreenRow[]> {
+  return (await savedScreen()).rows;
+}
+
+export async function landingRows(): Promise<ScreenRow[]> {
+  return (await savedScreen()).landing;
 }

@@ -54,6 +54,19 @@ describe("the first page's table of companies", () => {
     expect(bands.every((band) => band.length > 0 && band.length < rows.length / 2)).toBe(true);
   }, ALL_COMPANIES);
 
+  it("removes diagnostics only from landing rows and keeps missing values and review eligibility intact", async () => {
+    const { landingRows, screenRows } = await import("@/components/landing/screenData");
+    const rows = await landingRows();
+    const terminal = await screenRows();
+    expect(terminal.find((r) => r.ticker === "AAPL")?.valuation?.review).toContain("the share price");
+    expect(terminal.find((r) => r.ticker === "KKR")?.note).toContain("Material segments");
+    expect(rows).toEqual(terminal.map((r, i) => ({
+      ...r, note: rows[i].note, valuation: r.valuation && { ...r.valuation, review: null },
+    })));
+    expect(rows.filter((r) => r.gap === null).map((r) => r.ticker)).toEqual(["APTV", "FDX", "HON", "IFF", "KKR", "MRNA", "SPGI", "TSLA"]);
+    expect(JSON.stringify(rows)).not.toMatch(/under review|knife-edge|checks? failed|ONE_OFF_MARGIN_GAP|CYCLE_FALL_SHARE|COMMODITY_SPIKE|outside 0.5x|default DCF is|working capital releases/i);
+  }, ALL_COMPANIES);
+
   it("applies each strategy after a URL round trip to a meaningful group of saved companies", async () => {
     const { screenRows } = await import("@/components/landing/screenData");
     const rows = await screenRows();
@@ -61,14 +74,15 @@ describe("the first page's table of companies", () => {
       const query = parseQuery(writeQuery(applyScreen(DEFAULT_QUERY, id)));
       const cohort = filterRows(rows, query);
       if (id === "deep-value") {
-        expect(cohort.every((r) => r.state !== "review" && r.gap! >= 0.2 && r.priceEarnings !== null && r.priceEarnings <= 18)).toBe(true);
+        expect(cohort).toEqual(rows.filter((r) => r.gap !== null && r.gap >= 0.2 && r.gap <= 1 && r.priceEarnings !== null && r.priceEarnings <= 18));
+        expect(cohort.filter((r) => r.state === "review").map((r) => r.ticker)).toEqual(["LEN", "ORCL"]);
       }
       if (id === "lbo") {
         expect(cohort.every((r) => r.kind === "operating" && r.netDebtToEbitda !== null && r.netDebtToEbitda <= 3 && r.margin! >= 0.2 && r.evEbitda !== null && r.evEbitda <= 12)).toBe(true);
       }
       return [id, cohort.length];
     }));
-    expect(counts).toEqual({ "deep-value": 47, quality: 58, garp: 45, income: 52, specialist: 77, lbo: 42, featured: 25 });
+    expect(counts).toEqual({ "deep-value": 49, quality: 58, garp: 45, income: 52, specialist: 77, lbo: 42, featured: 25 });
   }, ALL_COMPANIES);
 
   it("rebuilds net debt plus other claims over EBITDA and distance from the high from saved USD inputs", async () => {

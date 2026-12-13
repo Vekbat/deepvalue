@@ -88,7 +88,7 @@
   height: var(--market-control);
 }
 .market-tools summary { justify-content: space-between; }
-.market-filter-toggle, .market-review, .market-size, .map-settings, .map-settings label,
+.market-filter-toggle, .market-size, .map-settings, .map-settings label,
 .market-selection, .market-selection > span, .market-identity, .market-table-search {
   display: flex;
   align-items: center;
@@ -97,8 +97,6 @@
 .market-filter-toggle[aria-expanded="true"], .market-filter-toggle:hover, .market-tools summary:hover {
   background: var(--panel-strong);
 }
-.market-review { cursor: pointer; white-space: nowrap; min-height: var(--market-control); }
-.market-review input { accent-color: var(--claret); width: .95rem; height: .95rem; }
 .map-settings { gap: 1.1rem; border-left: 1px solid var(--rule); padding-left: 1.1rem; color: var(--ink-2); }
 .map-settings select, .market-plot-controls select { min-width: 0; max-width: 13rem; }
 .screen-pop-panel { max-height: min(29rem, 72dvh); overflow-y: auto; }
@@ -191,14 +189,12 @@
 
 /* The same ramp is used by the tiles, plot markers and legend in every view. */
 .landing {
-  --review-marker: #f4b347;
   --map-hi-1: #c0dfd5;
   --map-hi-2: #87bfb3;
   --map-hi-3: #206e62;
   --map-hi-4: #0b5349;
 }
 [data-theme="dark"] .landing {
-  --review-marker: var(--warning);
   --map-mid: #303235;
   --map-lo-1: #48332f;
   --map-lo-2: #613a34;
@@ -227,17 +223,6 @@
 .market-grid .field-tile small { white-space: nowrap; }
 .market-grid .field-label { align-items: center; font-size: .75rem; }
 .market-grid .field-tile[data-active] { outline: 2px solid var(--ink); outline-offset: -2px; box-shadow: 0 0 0 1px var(--paper); }
-.review-key, .field-tile[data-review][data-shape="box"]::after {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 9px;
-  height: 9px;
-  background: linear-gradient(45deg, transparent 40%, #392716 41% 53%, var(--review-marker) 54%);
-}
-.field-tile[data-review]::after { content: ""; position: absolute; pointer-events: none; top: 0; right: 0; }
-.field-tile[data-review][data-shape="box"]:not([data-roomy])::after { width: 6px; height: 6px; }
-.field-tile[data-review][data-shape="round"]::after { inset: 0; border: 1.5px dashed var(--review-marker); border-radius: 50%; }
-.review-key[data-round] { background: none; border: 1.5px dashed var(--warning); border-radius: 50%; }
 
 /* The selected company stays in sight as the map scrolls. */
 .market-detail {
@@ -460,7 +445,7 @@
   .market-title .market-date span { font-size: .7rem; }
   .market-tools {
     display: grid;
-    grid-template-columns: minmax(0,1fr) auto auto;
+    grid-template-columns: minmax(0,1fr) auto;
     font-size: var(--text-table);
     gap: .45rem;
     margin-top: .5rem;
@@ -468,7 +453,7 @@
   .market-tools > [role="radiogroup"], .market-tools .map-settings { grid-column: 1 / -1; margin: 0; }
   .market-tools > [role="radiogroup"] button { flex: 1; }
   .market-tools :is(summary, .market-filter-toggle, select) { padding-inline: .35rem; gap: .25rem; }
-  .market-tools .market-size, .market-tools .map-settings label, .market-review { gap: .32rem; }
+  .market-tools .market-size, .market-tools .map-settings label { gap: .32rem; }
   .map-settings label { flex: 1; min-width: 0; }
   .map-settings select { width: 100%; max-width: none; }
   .market-table-tools { gap: .5rem; }
@@ -499,6 +484,11 @@
   .market-detail .market-actions { gap: .45rem; }
   .market-open { padding-inline: .55rem; }
 }
+@media (max-width: 26rem) {
+  .field-extreme .logo { display: none; }
+  .field-extremes > div > span { min-width: 4.7rem; }
+  .field-extreme { flex: 1 0 auto; justify-content: center; }
+}
 @media (max-width: 24rem) {
   .market-head { gap: .4rem; }
   .market-head > a:first-child span { font-size: .88rem; }
@@ -512,7 +502,6 @@
   .market-head > a:first-child svg { width: 1.5rem; }
   .market-tools summary { gap: 0; }
   .market-tools .map-settings { gap: .3rem; }
-  .market-review .review-key { display: none; }
 }
 @media (max-width: 40rem) and (height < 45rem) {
   .market-detail:not([data-locked], [data-expanded]) { position: static; }

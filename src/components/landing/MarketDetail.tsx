@@ -59,7 +59,7 @@ function MethodBars({ row }: { row: ScreenRow }) {
   const position = (amount: number) => `${amount > max ? 100 : (96 * amount) / max}%`;
   const bar = ({ label, value, basis }: Mark) => {
     const overflow = value !== null && value > max;
-    const missing = value === null ? row.withheld ? row.note : `No ${label} estimate available` : null;
+    const missing = value !== null ? null : row.withheld || label === method ? missingReason(row, "value") : `No ${label} estimate available`;
     return (
       <div key={label} className="method-row" title={missing ?? basis}>
         <div className="flex justify-between gap-2">
@@ -98,11 +98,10 @@ function MethodBars({ row }: { row: ScreenRow }) {
 }
 
 export function MarketDetail({ row, picked, full, pinned, onCompare, onPin, locked, onRelease }: Props) {
-  const { ticker, name, valuation, method, value, price, gap } = row;
+  const { ticker, name, method, value, price, gap } = row;
   const [expanded, setExpanded] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const bodyId = useId();
-  const notice = row.withheld ? row.note : valuation?.review ?? row.note;
   useLayoutEffect(() => {
     // Near the top of a short viewport, a sticky panel cannot move above the start of the map.
     // Reveal the actions after a deliberate tap without moving the page on a desktop hover.
@@ -138,7 +137,7 @@ export function MarketDetail({ row, picked, full, pinned, onCompare, onPin, lock
           <p>{ticker} · {row.group ?? row.sector}</p>
           <p className="market-mobile-method">
             {row.kind !== "operating" && row.kind !== "parts" && `${kinds[row.kind]} · `}
-            {method ?? (row.withheld ? "Withheld" : "No value")}{row.state === "review" && <span className="text-warning"> · Under review</span>}
+            {method ?? (row.withheld ? "Withheld" : "No value")}
           </p>
         </div>
       </div>
@@ -146,7 +145,6 @@ export function MarketDetail({ row, picked, full, pinned, onCompare, onPin, lock
         <p className="market-basis">
           <span>
             {kinds[row.kind]} · {method ? `${method} per share` : row.withheld ? "Withheld" : "No value per share"}
-            {row.state === "review" && <span className="text-warning"> · Under review</span>}
           </span>
           {gap !== null && <span aria-hidden>Model vs. Price</span>}
         </p>
@@ -167,10 +165,10 @@ export function MarketDetail({ row, picked, full, pinned, onCompare, onPin, lock
             <Fundamentals row={row} />
           </>
         )}
-        {notice && (
+        {row.note && (
           <div className="market-notice">
-            <b className="text-warning">{row.state === "review" ? "Under review" : "Model note"}</b>
-            <p className="text-ink-2">{notice}</p>
+            <b>Model note</b>
+            <p className="text-ink-2">{row.note}</p>
           </div>
         )}
       </div>

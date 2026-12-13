@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { bookChange, FilterPanel, filterChips, modelValueChange, rangeChange } from "@/components/landing/ScreenFilters";
+import { Screen } from "@/components/landing/CompanyScreen";
 import { ScreenField } from "@/components/landing/ScreenField";
 import {
   activeScreen,
@@ -150,7 +151,28 @@ describe("filtering", () => {
     const drawer = (rows: ScreenRow[]) => filterChips(all, rows).filter(({ source }) => source === "drawer");
     expect(drawer(ROWS)).toHaveLength(21);
     expect(drawer(ROWS.filter((r) => r.state !== "closed"))).toHaveLength(20);
-    expect(filterChips(applyScreen(DEFAULT_QUERY, "deep-value"), ROWS).filter(({ source }) => source === "drawer")).toHaveLength(2);
+  });
+
+  it("replaces even a legacy review filter with exactly three inclusive Deep Value bounds", () => {
+    const query = applyScreen(parseQuery("review=0"), "deep-value");
+    expect(filterChips(query, ROWS).map(({ label }) => label)).toEqual([
+      "Model vs. Price ≥ +20%", "Model vs. Price ≤ +100%", "P / E ≤ 18x",
+    ]);
+    const candidates = [0.1999, 0.2, 1, 1.0001].map((gap, i) => row(String(i), { gap, priceEarnings: 18, state: "review" }));
+    candidates.push(row("HIGH", { gap: 0.5, priceEarnings: 18.01 }));
+    expect(filterRows(candidates, query)).toEqual(candidates.slice(1, 3));
+  });
+
+  it("omits review controls and ranks only measured, unflagged companies when at least eight qualify", () => {
+    const eligible = Array.from({ length: 8 }, (_, i) => row(`Stock${i}`, { gap: i / 10 }));
+    const extra = [row("High", { state: "review", gap: 4 }), row("Low", { state: "review", gap: -1 }), row("Missing", { gap: null })];
+    const render = (rows: ScreenRow[]) => renderToStaticMarkup(createElement(Screen, { rows: [...rows, ...extra], priceDate: null }));
+    const html = render(eligible);
+    expect(html).not.toMatch(/Include review|Under review|market-review|review-key|data-review|Verified only/i);
+    expect([...html.matchAll(/title="Follow (Stock\d|High|Low)"/g)].map((match) => match[1])).toEqual([
+      "Stock7", "Stock6", "Stock5", "Stock0", "Stock1", "Stock2",
+    ]);
+    expect(render(eligible.slice(1))).not.toContain("field-extremes");
   });
 
   it.each([0, 0.1])("lets the latest model direction or gap limit win at ±%s", (limit) => {

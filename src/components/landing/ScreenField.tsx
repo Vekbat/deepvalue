@@ -183,11 +183,9 @@ const Tile = memo(function Tile({
       prefetch={false}
       tabIndex={focusable && !hidden ? 0 : -1}
       aria-hidden={hidden || undefined}
-      aria-label={`${row.name}, ${row.ticker}: ${metricLabel} ${value === null ? "not available" : METRIC_INFO[metric].format(value)}${row.state === "review" ? ", under review" : ""}`}
+      aria-label={`${row.name}, ${row.ticker}: ${metricLabel} ${value === null ? "not available" : METRIC_INFO[metric].format(value)}`}
       className="field-tile"
       data-ticker={row.ticker}
-      data-roomy={w >= 56 && h >= 40 || undefined}
-      data-review={row.state === "review" || undefined}
       data-shape={placed?.round ? "round" : "box"}
       data-step={step === null ? "none" : step}
       data-hidden={hidden ? "" : undefined}
@@ -307,12 +305,7 @@ function Card({
           </span>
         </span>
       </Link>
-      {(row.note || row.state === "review") && (
-        <p className="mt-2 text-note text-ink-2">
-          {row.state === "review" && <b className="text-warning">Under review </b>}
-          {row.note !== "Default figures under review" && row.note}
-        </p>
-      )}
+      {row.note && <p className="mt-2 text-note text-ink-2">{row.note}</p>}
       <dl className="figures mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5">
         {row.method && (
           <div className="contents">
@@ -718,7 +711,7 @@ function Extremes({
   onLight: (ticker: string | null) => void;
   onFollow: (ticker: string) => void;
 }) {
-  const ranked = rows.filter((row) => row[metric] !== null).sort((a, b) => b[metric]! - a[metric]!);
+  const ranked = rows.filter((row) => row.state !== "review" && row[metric] !== null).sort((a, b) => b[metric]! - a[metric]!);
   if (ranked.length < 8) return null;
   const info = COLOUR_INFO[metric];
   const ends: [string, ScreenRow[]][] = [
@@ -735,16 +728,14 @@ function Extremes({
               key={row.ticker}
               type="button"
               className="field-extreme"
-              data-review={row.state === "review" || undefined}
               onPointerEnter={() => onLight(row.ticker)}
               onPointerLeave={() => onLight(null)}
               onFocus={() => onLight(row.ticker)}
               onBlur={() => onLight(null)}
               onClick={() => onFollow(row.ticker)}
-              title={`Follow ${row.name}${row.state === "review" ? " · Under review" : ""}`}
+              title={`Follow ${row.name}`}
             >
               <CompanyLogo ticker={row.ticker} name={row.name} className="size-4" />
-              {row.state === "review" && <span className="review-key"><span className="sr-only">Under review</span></span>}
               <span className="font-semibold text-ink">{row.ticker}</span>
               <span className="figures">{METRIC_INFO[metric].format(row[metric])}</span>
             </button>

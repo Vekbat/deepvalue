@@ -198,7 +198,7 @@ function Table({ rows, query, onSort, onPick }: { rows: ScreenRow[]; query: Scre
                       <span className="block truncate font-semibold text-ink">{row.name}</span>
                       <span className="block truncate text-note text-ink-3">
                         {row.ticker}
-                        {row.state === "review" ? <span className="text-warning" title={row.valuation?.review ?? row.note ?? undefined}> · Under review</span> : row.note ? ` · ${row.note}` : ""}
+                        {row.note ? ` · ${row.note}` : ""}
                       </span>
                     </span>
                   </Link>
@@ -271,8 +271,7 @@ function Compare({ rows, onRemove, onClear }: { rows: ScreenRow[]; onRemove: (ti
               <th scope="row">Valued by</th>
               {rows.map((row) => (
                 <td key={row.ticker} className="text">
-                  {row.state === "review" && <span className="text-warning">Under review · </span>}
-                  {row.method ?? <span className="text-ink-3">{row.state === "closed" ? (row.note ?? "Does not open") : "—"}</span>}
+                  {row.method ?? <span className="text-ink-3">{row.state === "closed" ? (row.note ?? "Does not open") : row.withheld ? "Withheld" : "—"}</span>}
                 </td>
               ))}
             </tr>
@@ -381,7 +380,6 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
     return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b, "en"));
   }, [rows, query]);
   const sectorName = query.sectors.length === 1 ? sectorCounts.find(([sector]) => slug(sector) === query.sectors[0])?.[0] : null;
-  const reviewCount = filterRows(rows, { ...query, review: true }).filter((row) => row.state === "review").length;
 
   // A preset replaces filters. Show its full count, and spotlight its intersection with the current field.
   const screens = useMemo(() => SCREENS.map((screen) => {
@@ -446,11 +444,6 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
           {drawerCount ? `Filters (${drawerCount})` : "Filters"}
           <ChevronDown aria-hidden size={14} className={filtersOpen ? "rotate-180" : ""} />
         </button>
-        <label className="market-review">
-          <input type="checkbox" checked={query.review} onChange={(event) => set({ review: event.target.checked })} />
-          <span className="review-key" data-round={query.view === "spread" || query.view === "chart" || undefined} aria-hidden />
-          Include review ({reviewCount})
-        </label>
         {query.view === "map" && (
           <div className="map-settings">
             <div className="market-size" title="Fit adjusts area so tickers stay readable. Cap sizes companies by Market Cap.">
@@ -595,8 +588,8 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
           Model vs. Price is the saved base-case value per share divided by the market price, minus one. Positive means implied upside.
           The strongest colors start at ±50%. Other measures use the filtered median. Teal means lower multiples and leverage,
           prices closer to the 52-week high, or higher growth, margin, yield and return on equity.
-          An amber corner or dashed ring marks a company under review. Hatched tiles lack the selected figure.
-          Medians exclude missing figures. Extremes follow the same filters.
+          Hatched tiles lack the selected figure, for example when a valuation is withheld after a spin-off.
+          Medians exclude missing figures. The extremes below the map and spread also exclude flagged default-model outliers.
         </p>
         <p>
           Fit allocates 75% of map area by company count and 25% by Market Cap, or 90% and 10% on a stacked map.

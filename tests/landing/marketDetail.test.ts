@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { screenRows } from "@/components/landing/screenData";
+import { landingRows } from "@/components/landing/screenData";
 import { defaultCompany, missingReason, type ScreenRow } from "@/components/landing/screen";
 import { MarketDetail } from "@/components/landing/MarketDetail";
 import { ValuationHero, ValuationAnalysis } from "@/components/tabs/ValuationAnalysis";
@@ -25,7 +25,7 @@ function renderDetail(row: ScreenRow, locked = false) {
 
 describe("market map to valuation", () => {
   it("opens on a clean featured model with its saved quote, derived metrics and both destinations", async () => {
-    const row = defaultCompany(await screenRows())!;
+    const row = defaultCompany(await landingRows())!;
     const html = renderDetail(row);
     expect(html).toContain("Microsoft");
     expect(html).not.toContain("Under review");
@@ -39,8 +39,27 @@ describe("market map to valuation", () => {
     expect(renderDetail(row, true)).toContain("Resume hover");
   }, 30000);
 
+  it("shows plain model limitations without review badges, QA rules or divergence warnings", async () => {
+    const rows = await landingRows();
+    const detail = (ticker: string) => renderDetail(rows.find((row) => row.ticker === ticker)!);
+    for (const ticker of ["AAPL", "AVGO", "LLY", "WMT", "ABNB", "CRWD", "DDOG", "OKTA", "PANW", "BIIB", "PODD", "VLO"]) {
+      expect(detail(ticker), ticker).not.toMatch(/Under review|Model note|text-warning|Knife-edge/i);
+    }
+    for (const [ticker, reason] of Object.entries({
+      APTV: "Electrical Distribution Systems", FDX: "FedEx Freight", HON: "Aerospace Technologies",
+      IFF: "held for sale", SPGI: "Mobility", TSLA: "105.2% of enterprise value", AMZN: "104.4% of enterprise value",
+      MRNA: "EBITDA and unlevered free cash flow are negative", KKR: "subtotal cannot be compared",
+      VMRK: "45 days", ORCL: "Capital spending exceeds EBITDA", P: "free cash flow is negative", EIX: "regulated utility",
+    })) {
+      const html = detail(ticker);
+      expect(html, ticker).toContain("Model note");
+      expect(html, ticker).toContain(reason);
+      expect(html, ticker).not.toMatch(/Under review|text-warning|checks? failed|The headline/i);
+    }
+  }, 30000);
+
   it("caps an outlier at three times the price only in the drawing", async () => {
-    const row = (await screenRows()).find((r) => r.ticker === "CHTR")!;
+    const row = (await landingRows()).find((r) => r.ticker === "CHTR")!;
     const html = renderDetail(row);
     expect(row.price).toBe(178.39);
     expect(html).toContain("$902.06");
@@ -51,7 +70,7 @@ describe("market map to valuation", () => {
   }, 30000);
 
   it("renders the specialist's own measured methods and names missing inputs", async () => {
-    const rows = await screenRows();
+    const rows = await landingRows();
     const get = (ticker: string) => rows.find((row) => row.ticker === ticker)!;
     const bank = renderDetail(get("JPM"));
     expect(bank).toContain("Bank · Excess return per share");
@@ -64,6 +83,7 @@ describe("market map to valuation", () => {
     expect(renderDetail(get("BRK-B")).match(/class="method-track"/g)).toHaveLength(1);
     const mrna = get("MRNA");
     expect(renderDetail(mrna)).toContain(missingReason(mrna, "netDebtToEbitda"));
+    expect(missingReason(get("KKR"), "gap")).toContain("subtotal cannot be compared");
     const withheld = renderDetail(get("APTV"));
     expect(withheld).toContain("Valuation withheld");
     expect(withheld).not.toContain("$0.00");
@@ -72,7 +92,7 @@ describe("market map to valuation", () => {
   it.each(["AMZN", "AAPL", "AEE", "MRNA"])(
     "keeps the base-case price, method and gap consistent for %s",
     async (ticker) => {
-      const row = (await screenRows()).find((entry) => entry.ticker === ticker)!;
+      const row = (await landingRows()).find((entry) => entry.ticker === ticker)!;
       const loaded = await loadWorkspace(ticker, saved);
       if (!loaded.ok) throw new Error(loaded.failure.message);
       const detail = renderDetail(row);

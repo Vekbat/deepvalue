@@ -26,7 +26,7 @@ interface SearchResult {
 }
 
 /** Company search: type a ticker or a name, pick with the arrow keys, Enter to open. */
-export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFocus?: boolean; variant?: "rail" | "hero" }) {
+export function CompanySearch({ autoFocus = false, variant = "rail", showReview = true }: { autoFocus?: boolean; variant?: "rail" | "hero"; showReview?: boolean }) {
   const hero = variant === "hero";
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -202,7 +202,7 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
                 {/* A company that does not open says why; it still opens a page that explains. */}
                 {result.note && <span className={`block text-note leading-snug ${i === active ? "text-ink-2" : "text-ink-3"}`}>{result.note}</span>}
                 {/* A company that opens with its figures under review says so, and opens like any other. */}
-                {!result.note && result.review && <span className={`block text-note leading-snug ${i === active ? "text-ink-2" : "text-ink-3"}`}>{result.review}</span>}
+                {showReview && !result.note && result.review && <span className={`block text-note leading-snug ${i === active ? "text-ink-2" : "text-ink-3"}`}>{result.review}</span>}
                 {/* A company valued on a different lens says what it is valued on, and opens like any other. */}
                 {!result.note && !result.review && result.lens && <span className={`block text-note leading-snug ${i === active ? "text-ink-2" : "text-ink-3"}`}>{result.lens}</span>}
               </span>
@@ -300,7 +300,7 @@ export function MarketHeader({ valuation = false }: { valuation?: boolean }) {
         {valuation && <span aria-current="page">Valuation</span>}
       </nav>
       <div className="market-search">
-        <CompanySearch />
+        <CompanySearch showReview={valuation} />
       </div>
       <Link href="/upload" className="market-upload">
         Upload report

@@ -317,7 +317,7 @@ export const isFiltered = (query: ScreenQuery) => filterParams({ ...query, close
 export const clearFilters = (query: ScreenQuery): ScreenQuery => ({ ...query, ...DEFAULT_FILTERS });
 
 export const SCREENS: { id: string; label: string; filters: Partial<ScreenFilters> }[] = [
-  { id: "deep-value", label: "Deep Value", filters: { review: false, gap: { min: 0.2, max: null }, priceEarnings: { min: null, max: 18 } } },
+  { id: "deep-value", label: "Deep Value", filters: { gap: { min: 0.2, max: 1.0 }, priceEarnings: { min: null, max: 18 } } },
   { id: "quality", label: "Quality Compounders", filters: { roeMin: 0.2, marginMin: 0.25, growthMin: 0.08 } },
   { id: "garp", label: "GARP", filters: { growthMin: 0.15, evEbitda: { min: null, max: 20 } } },
   { id: "income", label: "Income & Value", filters: { yieldMin: 0.03, value: "above" } },
@@ -437,7 +437,7 @@ export function missingReason(row: ScreenRow, metric: Metric): string {
   if (metric === "netDebtToEbitda") return operating
     ? "Requires saved net debt and other claims and positive LTM EBITDA"
     : "Net Debt / EBITDA is only measured for operating companies";
-  if ((metric === "value" || metric === "gap") && !row.method && row.note) return row.note;
+  if ((metric === "value" || metric === "gap") && (!row.method || row.method === "Partial SOTP") && row.note) return row.note;
   if (metric === "priceEarnings" && row.kind === "reit") return "No positive FFO per share is available for this REIT";
   if ((metric === "value" || metric === "gap") && row.state === "lens") return "Valued on a different lens: its page leads with the comparables";
   if (metric === "value" || metric === "gap")
