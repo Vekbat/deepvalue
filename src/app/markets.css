@@ -110,6 +110,7 @@
   margin-top: .5rem;
   padding-block: 3px;
   overflow-x: auto;
+  scroll-padding-inline: 2.75rem;
   scrollbar-width: thin;
 }
 .screen-screens > span { margin-right: .25rem; font-weight: 550; }
@@ -255,7 +256,7 @@
 .market-release, .market-expand { font-weight: 600; color: var(--claret); }
 .market-release:hover, .market-expand:hover { text-decoration: underline; }
 .market-mobile-method, .market-expand, .touch-copy { display: none; }
-@media (hover: none) {
+@media (hover: none), (width < 40rem) {
   .hover-copy { display: none; }
   .touch-copy { display: inline; }
 }

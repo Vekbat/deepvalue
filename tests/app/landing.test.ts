@@ -75,11 +75,14 @@ describe("the first page's table of companies", () => {
     const { screenRows, offHigh, netDebtToEbitda } = await import("@/components/landing/screenData");
     const rows = await screenRows();
     const saved = (ticker: string) => rows.find((row) => row.ticker === ticker)!;
-    // Dec 8, 2026 quotes and peer-multiples.json, in $m. These are unrounded ratios.
-    expect(saved("MSFT").netDebtToEbitda).toBeCloseTo(-66836 / 205322, 12);
-    expect(saved("MSFT").offHigh).toBeCloseTo(476.88 / 559.15 - 1, 12);
-    expect(saved("APD").netDebtToEbitda).toBeCloseTo(13841.9 / 4697.1, 12);
-    expect(saved("JPM").offHigh).toBeCloseTo(311.53 / 366.5 - 1, 12);
+    // Dec 8, 2026 closes / 52-week highs and net claims / EBITDA in $m from peer-multiples.json.
+    expect(saved("MSFT").netDebtToEbitda).toBe(Math.round((-66836 / 205322) * 100) / 100);
+    expect(saved("MSFT").offHigh).toBe(Math.round((476.88 / 559.15 - 1) * 10000) / 10000);
+    expect(saved("APD").netDebtToEbitda).toBe(Math.round((13841.9 / 4697.1) * 100) / 100);
+    expect(saved("JPM").offHigh).toBe(Math.round((311.53 / 366.5 - 1) * 10000) / 10000);
+    // The unrounded values would put both companies just outside these inclusive cutoffs.
+    expect(filterRows([saved("MSFT")], parseQuery("leverage=-0.33"))).toHaveLength(1);
+    expect(filterRows([saved("JPM")], parseQuery("offHigh=-15"))).toHaveLength(1);
     expect(saved("MRNA").netDebtToEbitda).toBeNull(); // negative EBITDA
     expect(rows.filter((r) => r.kind !== "operating").every((r) => r.netDebtToEbitda === null)).toBe(true);
     expect(netDebtToEbitda(0, 100)).toBe(0);

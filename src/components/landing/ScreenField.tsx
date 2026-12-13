@@ -31,8 +31,8 @@ export const COLOUR_INFO: Record<ColourMetric, { label: string; low: string; hig
     label: "Model vs. Price",
     low: "Downside",
     high: "Upside",
-    top: "Highest Model vs. Price",
-    bottom: "Lowest Model vs. Price",
+    top: "Most upside",
+    bottom: "Most downside",
   },
   growth: {
     label: "Revenue growth",
@@ -50,29 +50,29 @@ export const COLOUR_INFO: Record<ColourMetric, { label: string; low: string; hig
   },
   evEbitda: {
     label: "EV / EBITDA",
-    low: "Higher multiple",
-    high: "Lower multiple",
+    low: "Lower multiple",
+    high: "Higher multiple",
     top: "Highest multiple",
     bottom: "Lowest",
   },
   priceEarnings: {
     label: "P / E",
-    low: "Higher multiple",
-    high: "Lower multiple",
+    low: "Lower multiple",
+    high: "Higher multiple",
     top: "Highest multiple",
     bottom: "Lowest",
   },
   priceToBook: {
     label: "P / B",
-    low: "Higher multiple",
-    high: "Lower multiple",
+    low: "Lower multiple",
+    high: "Higher multiple",
     top: "Highest P / B",
     bottom: "Lowest",
   },
   netDebtToEbitda: {
     label: "Net Debt / EBITDA",
-    low: "Higher leverage",
-    high: "Lower leverage",
+    low: "Lower leverage",
+    high: "Higher leverage",
     top: "Highest leverage",
     bottom: "Lowest leverage",
   },
@@ -94,8 +94,8 @@ export const COLOUR_INFO: Record<ColourMetric, { label: string; low: string; hig
     label: "Return on equity",
     low: "Lower return",
     high: "higher",
-    top: "Highest return on equity",
-    bottom: "Lowest",
+    top: "Highest ROE",
+    bottom: "Lowest ROE",
   },
 };
 
@@ -105,7 +105,6 @@ export const inSentence = (metric: ColourMetric): string => {
   return /^[A-Z][a-z]/.test(label) ? `${label.charAt(0).toLowerCase()}${label.slice(1)}` : label;
 };
 
-const STEPS: Step[] = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
 const stepColour = (step: Step): string => (step === 0 ? "var(--map-mid)" : `var(--map-${step < 0 ? "lo" : "hi"}-${Math.abs(step)})`);
 
 // ── One company's tile ──────────────────────────────────────────────────────
@@ -543,7 +542,7 @@ function Legend({
       <div className="market-scale">
         <span className="pb-px max-[40rem]:text-right">{info.low}</span>
         <span role="group" aria-label={`${info.label}: pick a step to light up its companies`} className="field-legend" onPointerLeave={() => onIsolate(locked)}>
-          {STEPS.map((step) => {
+          {scale.steps.map((step) => {
             const n = counts.get(step) ?? 0;
             const words = `${rangeWords(metric, scale, step)}: ${n} ${n === 1 ? "company" : "companies"}`;
             return (
@@ -729,7 +728,7 @@ function Extremes({
   return (
     <div className="field-extremes">
       {ends.map(([label, list]) => (
-        <div key={label} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+        <div key={label} className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="text-ink-2">{label}</span>
           {list.map((row) => (
             <button
@@ -883,7 +882,7 @@ export function ScreenField({
   const scale = useMemo(() => metricScale(query.colour, rows.map((row) => row[query.colour])), [rows, query.colour]);
   const spreadMedian = useMemo(() => mode === "spread" ? median(rows.map((row) => row[query.colour])) : null, [mode, rows, query.colour]);
   const shown = useMemo(() => new Set(rows.map((row) => row.ticker)), [rows]);
-  const steps = useMemo(() => {
+  const stepCounts = useMemo(() => {
     const counts = new Map<Step, number>();
     if (scale)
       for (const row of rows) {
@@ -1036,7 +1035,7 @@ export function ScreenField({
     <Legend
       metric={query.colour}
       scale={scale}
-      counts={steps}
+      counts={stepCounts}
       count={rows.filter((row) => row[query.colour] !== null).length}
       isolate={isolate}
       locked={locked}

@@ -1,12 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FilterPanel, filterChips } from "@/components/landing/ScreenFilters";
+import { bookChange, FilterPanel, filterChips, modelValueChange, rangeChange } from "@/components/landing/ScreenFilters";
 import { ScreenField } from "@/components/landing/ScreenField";
 import {
   activeScreen,
   applyScreen,
   clearFilters,
+  COLOUR_METRICS,
   DEFAULT_QUERY,
   defaultCompany,
   METRIC_INFO,
@@ -19,6 +20,7 @@ import {
   sortRows,
   summarise,
   writeQuery,
+  type ColourMetric,
   type ScreenRow,
 } from "@/components/landing/screen";
 
@@ -134,6 +136,50 @@ describe("the table's view in the address", () => {
 });
 
 describe("filtering", () => {
+  it("keeps toolbar chips removable without counting them as drawer controls", () => {
+    const toolbar = parseQuery("sector=utilities,health-care&review=0&q=oil");
+    const chips = filterChips(toolbar, ROWS);
+    expect(chips.map(({ label }) => label)).toEqual(["Utilities", "Health Care", "Verified only", "Search “oil”"]);
+    expect(chips.every(({ source }) => source === "toolbar")).toBe(true);
+    const all = parseQuery([
+      "industry=biotechnology&cap=mid&kind=operating&featured=1&all=1",
+      "value=above&book=below&gapMin=0&gapMax=20&ev=5-30&pe=6-12&pb=0.3-1",
+      "growth=0&margin=10&roe=15&yield=0&leverage=0&offHigh=-20",
+      "review=0&q=oil&sector=health-care",
+    ].join("&"));
+    const drawer = (rows: ScreenRow[]) => filterChips(all, rows).filter(({ source }) => source === "drawer");
+    expect(drawer(ROWS)).toHaveLength(21);
+    expect(drawer(ROWS.filter((r) => r.state !== "closed"))).toHaveLength(20);
+    expect(filterChips(applyScreen(DEFAULT_QUERY, "deep-value"), ROWS).filter(({ source }) => source === "drawer")).toHaveLength(2);
+  });
+
+  it.each([0, 0.1])("lets the latest model direction or gap limit win at ±%s", (limit) => {
+    const downside = { ...DEFAULT_QUERY, value: "below" as const, gap: { min: -0.2, max: -limit } };
+    const upside = { ...DEFAULT_QUERY, value: "above" as const, gap: { min: limit, max: 0.2 } };
+    expect(modelValueChange(downside, "above")).toEqual({ value: "above", gap: { min: -0.2, max: null } });
+    expect(modelValueChange(upside, "below")).toEqual({ value: "below", gap: { min: null, max: 0.2 } });
+    expect(rangeChange(downside, "gap", "min", limit)).toEqual({ value: null, gap: { min: limit, max: -limit } });
+    expect(rangeChange(upside, "gap", "max", -limit)).toEqual({ value: null, gap: { min: limit, max: -limit } });
+  });
+
+  it.each([1, 1.1])("lets the latest below-book choice or P / B floor win at %sx", (min) => {
+    const query = { ...DEFAULT_QUERY, priceToBook: { min, max: 2 } };
+    expect(bookChange(query, true)).toEqual({ book: "below", priceToBook: { min: null, max: 2 } });
+    const belowBook = parseQuery("book=below&pb=-2");
+    expect(rangeChange(belowBook, "priceToBook", "min", min)).toEqual({ book: null, priceToBook: { min, max: 2 } });
+  });
+
+  it("keeps compatible and open bounds and leaves unrelated multiples alone", () => {
+    const query = parseQuery("value=above&gapMin=-5&gapMax=5&book=below&pb=0.9-2");
+    for (const value of ["above", "below", null] as const) expect(modelValueChange(query, value)).toEqual({ value });
+    expect(bookChange(query, true)).toEqual({ book: "below" });
+    expect(bookChange(query, false)).toEqual({ book: null });
+    expect(rangeChange(query, "gap", "max", null)).toEqual({ gap: { min: -0.05, max: null } });
+    expect(rangeChange(query, "gap", "min", 0)).toEqual({ gap: { min: 0, max: 0.05 } });
+    expect(rangeChange(query, "priceToBook", "min", 0.99)).toEqual({ priceToBook: { min: 0.99, max: 2 } });
+    expect(rangeChange(query, "priceEarnings", "min", 10)).toEqual({ priceEarnings: { min: 10, max: null } });
+  });
+
   it("leaves out the companies that do not open, unless asked to list them", () => {
     expect(filterRows(ROWS, DEFAULT_QUERY).map((entry) => entry.ticker)).toEqual(["AAA", "BBB", "CCC", "DDD"]);
     expect(filterRows(ROWS, { ...DEFAULT_QUERY, closed: true })).toHaveLength(5);
@@ -174,21 +220,34 @@ describe("rendered screening controls", () => {
     expect(panel(ROWS.filter((r) => r.state !== "closed"))).not.toContain("List the");
   });
 
-  it.each(["map", "spread", "chart"] as const)("uses price parity and inverts multiple legend ranges in %s", (mode) => {
-    const rows = [-0.9, -0.7, -0.2, -0.1, 0.5].map((gap, i) => row(String(i), { gap, priceEarnings: 10 + i * 5 }));
-    const render = (colour: "gap" | "priceEarnings") => renderToStaticMarkup(createElement(ScreenField, {
+  it.each(["map", "spread", "chart"] as const)("orders the legend by increasing value in %s, keeping cheaper multiples and lower leverage teal", (mode) => {
+    const rows = [-0.9, -0.7, -0.2, -0.1, 0.5].map((gap, i) => {
+      const multiple = 10 + i * 5;
+      return row(String(i), { gap, evEbitda: multiple, priceEarnings: multiple, priceToBook: multiple, netDebtToEbitda: multiple });
+    });
+    const render = (colour: ColourMetric) => renderToStaticMarkup(createElement(ScreenField, {
       mode, rows, universe: rows, query: { ...DEFAULT_QUERY, colour, view: mode }, onQuery: () => undefined,
     }));
     const parity = render("gap");
     expect(parity).toContain("0% at market price · outer bands at ±50%");
     expect(parity).toContain('title="≤ −50.0%: 2 companies"');
     expect(parity).toContain('title="≥ +50.0%: 1 company"');
-    const multiples = render("priceEarnings");
-    const high = multiples.indexOf('title="≥ 30.0x: 1 company"');
-    const low = multiples.indexOf('title="≤ 10.0x: 1 company"');
-    expect(high).toBeGreaterThan(multiples.indexOf("Higher multiple"));
-    expect(low).toBeGreaterThan(high);
-    expect(multiples.indexOf("Lower multiple")).toBeGreaterThan(low);
+    for (const metric of COLOUR_METRICS) {
+      const html = render(metric);
+      const inverted = ["evEbitda", "priceEarnings", "priceToBook", "netDebtToEbitda"].includes(metric);
+      const colours = [...html.matchAll(/field-swatch" style="background:var\(--map-([\w-]+)\)/g)].map((match) => match[1]);
+      const ramp = ["lo-4", "lo-3", "lo-2", "lo-1", "mid", "hi-1", "hi-2", "hi-3", "hi-4"];
+      expect(colours, metric).toEqual(inverted ? ramp.reverse() : ramp);
+      if (inverted) {
+        const noun = metric === "netDebtToEbitda" ? "leverage" : "multiple";
+        const low = html.indexOf('title="≤ 10.0x: 1 company"');
+        const high = html.indexOf('title="≥ 30.0x: 1 company"');
+        expect(html.indexOf(`Lower ${noun}`)).toBeGreaterThanOrEqual(0);
+        expect(low).toBeGreaterThan(html.indexOf(`Lower ${noun}`));
+        expect(high).toBeGreaterThan(low);
+        expect(html.indexOf(`Higher ${noun}`)).toBeGreaterThan(high);
+      }
+    }
   });
 });
 

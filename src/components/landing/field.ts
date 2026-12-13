@@ -263,8 +263,12 @@ export function axisFor(values: readonly number[], log: boolean, { trim = 0.02, 
 
 /** Color steps from strong terracotta through neutral to strong teal. */
 export type Step = -4 | -3 | -2 | -1 | 0 | 1 | 2 | 3 | 4;
+const STEPS: readonly Step[] = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+const INVERTED_STEPS = [...STEPS].reverse();
 
 export interface ColourScale {
+  /** Legend order follows increasing numeric values, even when lower values are teal. */
+  steps: readonly Step[];
   /** Neutral centre, either price parity or the sample median. */
   centre: number;
   /** How far below and above the centre the outermost step begins. Each side has its own: figures here have a floor
@@ -307,6 +311,7 @@ export function metricScale(metric: ColourMetric, values: readonly (number | nul
   if (!scale || !["evEbitda", "priceEarnings", "priceToBook", "netDebtToEbitda"].includes(metric)) return scale;
   return {
     ...scale,
+    steps: INVERTED_STEPS,
     step(value) {
       const step = scale.step(value);
       return step === null || step === 0 ? step : (-step as Step);
@@ -330,7 +335,7 @@ function steppedScale(centre: number, below: number, above: number, thresholds: 
     const far = n === 4 ? null : centre + thresholds[n]! * side;
     return s < 0 ? [far, near] : [near, far];
   };
-  return { centre, below, above, step, range };
+  return { steps: STEPS, centre, below, above, step, range };
 }
 
 // ── Moving between tiles with the arrow keys ───────────────────────────────

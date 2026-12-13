@@ -6,7 +6,7 @@ import {
 } from "./screen";
 
 type Change = (change: Partial<ScreenFilters>, typing?: boolean) => void;
-type Chip = { label: string; clear: Partial<ScreenFilters> };
+type Chip = { label: string; clear: Partial<ScreenFilters>; source: "drawer" | "toolbar" };
 const ranges = ["gap", "evEbitda", "priceEarnings", "priceToBook"] as const;
 const thresholds = [
   { key: "growthMin", label: "Revenue growth", unit: "%", minimum: true, signed: true },
@@ -26,14 +26,37 @@ export function sectorChange(query: ScreenFilters, sector: string, rows: readonl
   return { sectors, industry: keep ? query.industry : null };
 }
 
+/** The last edit wins. A strict comparison excludes its boundary, while a typed limit includes it. */
+export function modelValueChange({ gap }: ScreenFilters, value: ScreenFilters["value"]): Partial<ScreenFilters> {
+  if (value === "above" && gap.max !== null && gap.max <= 0) return { value, gap: { ...gap, max: null } };
+  if (value === "below" && gap.min !== null && gap.min >= 0) return { value, gap: { ...gap, min: null } };
+  return { value };
+}
+
+export function bookChange({ priceToBook }: ScreenFilters, below: boolean): Partial<ScreenFilters> {
+  if (below && priceToBook.min !== null && priceToBook.min >= 1) return { book: "below", priceToBook: { ...priceToBook, min: null } };
+  return { book: below ? "below" : null };
+}
+
+export function rangeChange(query: ScreenFilters, key: (typeof ranges)[number], bound: "min" | "max", limit: number | null): Partial<ScreenFilters> {
+  const change: Partial<ScreenFilters> = { [key]: { ...query[key], [bound]: limit } };
+  if (limit === null) return change;
+  if (key === "gap") {
+    if (bound === "min" && limit >= 0 && query.value === "below") change.value = null;
+    if (bound === "max" && limit <= 0 && query.value === "above") change.value = null;
+  }
+  if (key === "priceToBook" && bound === "min" && limit >= 1 && query.book === "below") change.book = null;
+  return change;
+}
+
 /** The toolbar and preset descriptions use the same limits as the drawer. Clearing
  * one bound leaves the other bound in place, including on signed ranges. */
 export function filterChips(query: ScreenFilters, rows: readonly ScreenRow[]): Chip[] {
   const chips: Chip[] = [];
-  const add = (label: string, clear: Partial<ScreenFilters>) => chips.push({ label, clear });
+  const add = (label: string, clear: Partial<ScreenFilters>, source: Chip["source"] = "drawer") => chips.push({ label, clear, source });
   for (const sector of query.sectors) {
     const name = rows.find((row) => slug(row.sector) === sector)?.sector ?? sector;
-    add(name, sectorChange(query, sector, rows));
+    add(name, sectorChange(query, sector, rows), "toolbar");
   }
   if (query.industry) add(rows.find((row) => slug(row.group ?? "") === query.industry)?.group ?? query.industry, { industry: null });
   if (query.kind) add(MODEL_OPTIONS.find(({ id }) => id === query.kind)!.label, { kind: null });
@@ -53,9 +76,9 @@ export function filterChips(query: ScreenFilters, rows: readonly ScreenRow[]): C
     if (value !== null) add(`${label} ${minimum ? "≥" : "≤"} ${unit === "%" ? percentInput(value) : value}${unit}`, { [key]: null });
   }
   if (query.featured) add("Featured", { featured: false });
-  if (!query.review) add("Verified only", { review: true });
+  if (!query.review) add("Verified only", { review: true }, "toolbar");
   if (query.closed && rows.some((row) => row.state === "closed")) add("Include unavailable", { closed: false });
-  if (query.search) add(`Search “${query.search}”`, { search: "" });
+  if (query.search) add(`Search “${query.search}”`, { search: "" }, "toolbar");
   return chips;
 }
 
@@ -163,7 +186,7 @@ export function FilterPanel({ rows, query, set }: { rows: ScreenRow[]; query: Sc
           Model value
           <select
             value={query.value ?? ""}
-            onChange={(event) => set({ value: (event.target.value || null) as ScreenFilters["value"] })}
+            onChange={(event) => set(modelValueChange(query, (event.target.value || null) as ScreenFilters["value"]))}
           >
             <option value="">Any</option>
             <option value="above">Above price (&gt; 0%)</option>
@@ -187,14 +210,14 @@ export function FilterPanel({ rows, query, set }: { rows: ScreenRow[]; query: Sc
                   value={query[key][bound]}
                   signed={key === "gap"}
                   errorId={errorId}
-                  onChange={(value) => set({ [key]: { ...query[key], [bound]: value } }, true)}
+                  onChange={(value) => set(rangeChange(query, key, bound, value), true)}
                 />
               ))}
               {invalid && <small id={errorId} role="alert">From must be at or below To.</small>}
             </div>
           );
         })}
-        <Checkbox checked={query.book === "below"} onChange={(below) => set({ book: below ? "below" : null })}>
+        <Checkbox checked={query.book === "below"} onChange={(below) => set(bookChange(query, below))}>
           Below book value (P / B &lt; 1x)
         </Checkbox>
         <p className="text-note text-ink-3">REITs use P / FFO in place of P / E.</p>

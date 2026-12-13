@@ -316,6 +316,27 @@ function belowBookEmpty(rows: readonly ScreenRow[], query: ScreenQuery): string 
   return `No company in view is priced below its book value per share.${notYet}`;
 }
 
+/** Reuse the view strip's edge fades. The figures can resize after a filter or a view change. */
+function trackScrollEdges(strip: HTMLDivElement | null) {
+  if (!strip) return;
+  const hasButtons = !!strip.querySelector("button");
+  const measure = () => {
+    const overflow = strip.scrollWidth - strip.clientWidth;
+    strip.toggleAttribute("data-more-before", overflow > 1 && strip.scrollLeft > 1);
+    strip.toggleAttribute("data-more-after", overflow > 1 && strip.scrollLeft < overflow - 1);
+    // A strip of figures has no controls to tab to. Let the arrow keys scroll it when needed.
+    if (!hasButtons) strip.tabIndex = overflow > 1 ? 0 : -1;
+  };
+  const observer = new ResizeObserver(measure);
+  observer.observe(strip);
+  for (const child of strip.children) observer.observe(child);
+  strip.addEventListener("scroll", measure, { passive: true });
+  return () => {
+    observer.disconnect();
+    strip.removeEventListener("scroll", measure);
+  };
+}
+
 function Medians({ summary, query }: { summary: ScreenSummary; query: ScreenQuery }) {
   const { medians, count } = summary;
   if (count < 2) return null;
@@ -323,9 +344,9 @@ function Medians({ summary, query }: { summary: ScreenSummary; query: ScreenQuer
   const preferred = query.view === "table" ? TABLE_COLUMNS[query.columns] : [query.colour, ...metrics];
   const shown = [...new Set([...preferred, ...metrics])].filter((key) => medians[key] !== null).slice(0, 7);
   return (
-    <div className="screen-medians">
+    <div ref={trackScrollEdges} className="screen-medians view-strip" role="region" aria-label={`Medians of ${count} companies`}>
       <strong>Medians · {count.toLocaleString("en-US")}</strong>
-      <dl aria-label={`Medians of ${count} companies`}>
+      <dl>
         {shown.map((metric) => (
           <div key={metric} className="flex items-baseline gap-1.5">
             <dt className="text-ink-2">{METRIC_INFO[metric].short}</dt>
@@ -350,6 +371,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
   const filterButton = useRef<HTMLButtonElement>(null);
   const [trying, setTrying] = useState<string | null>(null);
   const chips = filterChips(query, rows);
+  const drawerCount = chips.filter((chip) => chip.source === "drawer").length;
   const onScreen = activeScreen(query);
 
   // Counts are faceted. A filter never hides its own alternative choices.
@@ -421,7 +443,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
           className={`${FIELD} market-filter-toggle`}
         >
           <SlidersHorizontal aria-hidden size={14} />
-          {chips.length ? `Filters (${chips.length})` : "Filters"}
+          {drawerCount ? `Filters (${drawerCount})` : "Filters"}
           <ChevronDown aria-hidden size={14} className={filtersOpen ? "rotate-180" : ""} />
         </button>
         <label className="market-review">
@@ -463,7 +485,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
         />
       </div>
 
-      <div role="group" aria-label="Ready-made screens" className="screen-screens" onPointerLeave={() => setTrying(null)}>
+      <div ref={trackScrollEdges} role="group" aria-label="Ready-made screens" className="screen-screens view-strip" onPointerLeave={() => setTrying(null)}>
         <span className="shrink-0 text-ink-2">Screens</span>
         {screens.map(({ id, label, tickers, description }) => {
           const on = onScreen === id;
@@ -480,7 +502,10 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
               }}
               onPointerEnter={(event) => event.pointerType === "mouse" && setTrying(on ? null : id)}
               onPointerLeave={() => setTrying(null)}
-              onFocus={() => !on && setTrying(id)}
+              onFocus={({ currentTarget }) => {
+                if (currentTarget.matches(":focus-visible")) currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                if (!on) setTrying(id);
+              }}
               onBlur={() => setTrying(null)}
             >
               {label}

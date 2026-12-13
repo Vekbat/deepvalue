@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { axisFor, beeswarm, colourScale, gapScale, metricScale, nearestTowards, nestedTreemap, niceTicks, placeLabels, radii, separate, squarify, stackedTreemap, type Box } from "@/components/landing/field";
+import { COLOUR_METRICS } from "@/components/landing/screen";
 
 const area = (box: Box): number => box.w * box.h;
 const overlaps = (a: Box, b: Box): boolean => a.x + a.w > b.x + 1e-6 && b.x + b.w > a.x + 1e-6 && a.y + a.h > b.y + 1e-6 && b.y + b.h > a.y + 1e-6;
@@ -277,6 +278,21 @@ describe("value relative to market price", () => {
 });
 
 describe("the shared market color scale", () => {
+  it.each(COLOUR_METRICS)("covers %s in ascending order with contiguous legend ranges", (metric) => {
+    const scale = metricScale(metric, [1, 5, 10, 11, 40, null])!;
+    const ranges = scale.steps.map(scale.range);
+    expect(ranges).toHaveLength(9);
+    expect(ranges[0][0]).toBeNull();
+    expect(ranges.at(-1)![1]).toBeNull();
+    for (const [i, [low, high]] of ranges.entries()) {
+      if (i) expect(low).toBe(ranges[i - 1][1]);
+      if (low !== null && high !== null) {
+        expect(low).toBeLessThan(high);
+        expect(scale.step((low + high) / 2)).toBe(scale.steps[i]);
+      }
+    }
+  });
+
   it("locks Map, Spread and Chart to price parity even when their cohort is mostly below it", () => {
     const values = [-0.9, -0.75, -0.4, -0.2, -0.1, 0.15, 0.5];
     expect(colourScale(values)!.step(-0.1)).toBeGreaterThan(0);
