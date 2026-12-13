@@ -166,6 +166,7 @@
 .market-range-head + .market-range { margin-top: .2rem !important; }
 .market-limit { position: relative; }
 .market-limit input { width: 100%; padding-right: 1.35rem; }
+.market-limit[data-unit="$bn"] input { padding-right: 2.35rem; }
 .market-limit input[aria-invalid] { border-color: var(--error); }
 .market-limit span {
   position: absolute;
@@ -389,8 +390,10 @@
   .market-sources::before { content: none; }
   .market-tools .map-settings { order: 1; padding-left: 0; border: none; }
   .market-filters { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .market-filters fieldset:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .5rem; }
+  .market-filters fieldset:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); grid-auto-flow: dense; gap: .5rem; }
+  .market-filters fieldset:first-child legend { grid-column: 1 / -1; }
   .market-filters fieldset:first-child .market-choice { display: grid; grid-template-columns: 1fr; }
+  .market-filters fieldset:first-child .market-threshold { grid-column: 2; }
   .market-filters fieldset:nth-child(2) { padding-left: 0; border: 0; }
   .market-grid { display: block; }
   .market-grid .field-tile { scroll-margin-bottom: 11rem; }

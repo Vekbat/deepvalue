@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
 import { Checkbox } from "@/components/ui/Checkbox";
 import {
-  CAP_BANDS, filterRows, METRIC_INFO, MODEL_OPTIONS, percentFraction, percentInput, slug,
+  CAP_BANDS, filterRows, marketCapChange, marketCapDollars, marketCapInput,
+  METRIC_INFO, MODEL_OPTIONS, percentFraction, percentInput, slug,
   type CapBand, type Model, type ScreenFilters, type ScreenRow,
 } from "./screen";
 
@@ -61,6 +62,7 @@ export function filterChips(query: ScreenFilters, rows: readonly ScreenRow[]): C
   if (query.industry) add(rows.find((row) => slug(row.group ?? "") === query.industry)?.group ?? query.industry, { industry: null });
   if (query.kind) add(MODEL_OPTIONS.find(({ id }) => id === query.kind)!.label, { kind: null });
   if (query.cap) add(`Market Cap ${CAP_BANDS.find(({ id }) => id === query.cap)!.label}`, { cap: null });
+  if (query.marketCapMax !== null) add(`Market Cap ≤ $${marketCapInput(query.marketCapMax)}bn`, { marketCapMax: null });
   if (query.value) add(`Model vs. Price ${query.value === "above" ? ">" : "<"} 0%`, { value: null });
   if (query.book) add("P / B < 1x", { book: null });
   for (const key of ranges) {
@@ -87,21 +89,24 @@ function Limit({
 }: {
   name: string;
   value: number | null;
-  unit: "%" | "x";
+  unit: "%" | "x" | "$bn";
   signed: boolean;
   onChange: (next: number | null) => void;
   errorId?: string;
 }) {
-  const formatted = value === null ? "" : unit === "%" ? percentInput(value) : String(value);
+  const format = unit === "%" ? percentInput : unit === "$bn" ? marketCapInput : String;
+  const formatted = value === null ? "" : format(value);
   const [draft, setDraft] = useState<string | null>(null);
   const [seen, setSeen] = useState(value);
   const id = useId();
   const read = (text: string) => {
-    const raw = text.trim().replace(/^−/, "-").replace(unit === "%" ? /%$/ : /x$/i, "").trim();
     if (!text.trim()) return null;
+    const suffix = unit === "%" ? /%$/ : unit === "$bn" ? /bn$/i : /x$/i;
+    const raw = text.trim().replace(/^−/, "-").replace(suffix, "").trim();
     if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(raw)) return undefined;
     const n = Number(raw);
     if (!Number.isFinite(n) || (!signed && n < 0)) return undefined;
+    if (unit === "$bn") return marketCapDollars(n) ?? undefined;
     return unit === "%" ? percentFraction(n) : n;
   };
   // Let the user finish typing "2." while reflecting history and chip changes immediately.
@@ -111,7 +116,7 @@ function Limit({
   }
   const invalid = draft !== null && read(draft) === undefined;
   return (
-    <div className="market-limit">
+    <div className="market-limit" data-unit={unit}>
       <input
         type="text"
         aria-label={`${name} ${unit}`}
@@ -130,7 +135,7 @@ function Limit({
         onBlur={() => setDraft(null)}
       />
       <span aria-hidden>{unit}</span>
-      {invalid && <small id={id} role="alert">{signed ? "Enter a number" : "Use 0 or more"}</small>}
+      {invalid && <small id={id} role="alert">{unit === "$bn" ? "Use more than 0" : signed ? "Enter a number" : "Use 0 or more"}</small>}
     </div>
   );
 }
@@ -161,11 +166,21 @@ export function FilterPanel({ rows, query, set }: { rows: ScreenRow[]; query: Sc
         </label>
         <label className="market-choice">
           Market Cap
-          <select value={query.cap ?? ""} onChange={(event) => set({ cap: (event.target.value || null) as CapBand | null })}>
-            <option value="">Any Market Cap ({count({ cap: null })})</option>
-            {CAP_BANDS.map(({ id, label }) => <option key={id} value={id}>{label} ({count({ cap: id })})</option>)}
+          <select
+            value={query.marketCapMax !== null ? "custom" : query.cap ?? ""}
+            onChange={(event) => set(marketCapChange((event.target.value || null) as CapBand | null))}
+          >
+            {query.marketCapMax !== null && <option disabled value="custom">Custom maximum</option>}
+            <option value="">Any Market Cap ({count(marketCapChange(null))})</option>
+            {CAP_BANDS.map(({ id, label }) => <option key={id} value={id}>{label} ({count(marketCapChange(id))})</option>)}
           </select>
         </label>
+        <div className="market-threshold">
+          <span>Market Cap</span>
+          <span className="text-note text-ink-3">At most</span>
+          <Limit name="Market Cap at most" unit="$bn" signed={false}
+            value={query.marketCapMax} onChange={(value) => set(marketCapChange(value), true)} />
+        </div>
         <label className="market-choice">
           Company type
           <select value={query.kind ?? ""} onChange={(event) => set({ kind: (event.target.value || null) as Model | null })}>

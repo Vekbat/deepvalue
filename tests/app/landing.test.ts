@@ -70,19 +70,31 @@ describe("the first page's table of companies", () => {
   it("applies each strategy after a URL round trip to a meaningful group of saved companies", async () => {
     const { screenRows } = await import("@/components/landing/screenData");
     const rows = await screenRows();
+    const excluded: Record<string, string[]> = {
+      lbo: ["XOM", "MU", "CVX", "ORCL", "IVZ"],
+      garp: ["IP", "SW", "J", "PEG", "AEE", "DTE", "NI", "CNC", "BG"],
+      income: ["F", "KHC", "GIS", "SJM", "IRM", "OMC", "PM"],
+      quality: ["EIX", "RCL", "CPAY", "GEN"],
+    };
     const counts = Object.fromEntries(SCREENS.map(({ id }) => {
       const query = parseQuery(writeQuery(applyScreen(DEFAULT_QUERY, id)));
       const cohort = filterRows(rows, query);
+      const tickers = cohort.map((r) => r.ticker);
+      for (const ticker of excluded[id] ?? []) expect(tickers, id).not.toContain(ticker);
       if (id === "deep-value") {
         expect(cohort).toEqual(rows.filter((r) => r.gap !== null && r.gap >= 0.2 && r.gap <= 1 && r.priceEarnings !== null && r.priceEarnings <= 18));
         expect(cohort.filter((r) => r.state === "review").map((r) => r.ticker)).toEqual(["LEN", "ORCL"]);
       }
       if (id === "lbo") {
-        expect(cohort.every((r) => r.kind === "operating" && r.netDebtToEbitda !== null && r.netDebtToEbitda <= 3 && r.margin! >= 0.2 && r.evEbitda !== null && r.evEbitda <= 12)).toBe(true);
+        expect(cohort).toEqual(rows.filter((r) =>
+          r.kind === "operating" && r.marketCap !== null && r.marketCap <= 35e9 &&
+          r.netDebtToEbitda !== null && r.netDebtToEbitda <= 3 && r.margin !== null && r.margin >= 0.2 &&
+          r.evEbitda !== null && r.evEbitda <= 12 && r.priceEarnings !== null && r.priceEarnings > 0 && r.priceEarnings <= 25,
+        ));
       }
       return [id, cohort.length];
     }));
-    expect(counts).toEqual({ "deep-value": 49, quality: 58, garp: 45, income: 52, specialist: 77, lbo: 42, featured: 25 });
+    expect(counts).toEqual({ "deep-value": 49, quality: 50, garp: 19, income: 33, specialist: 77, lbo: 18, featured: 25 });
   }, ALL_COMPANIES);
 
   it("rebuilds net debt plus other claims over EBITDA and distance from the high from saved USD inputs", async () => {

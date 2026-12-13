@@ -93,6 +93,8 @@ export interface ScreenFilters {
   sectors: string[];
   industry: string | null;
   cap: CapBand | null;
+  /** Inclusive ceiling in USD. The drawer and URL use billions. */
+  marketCapMax: number | null;
   kind: Model | null;
   value: "above" | "below" | null;
   book: "below" | null;
@@ -116,6 +118,7 @@ const DEFAULT_FILTERS: ScreenFilters = {
   sectors: [],
   industry: null,
   cap: null,
+  marketCapMax: null,
   kind: null,
   value: null,
   book: null,
@@ -205,7 +208,8 @@ export function parseQuery(search: string): ScreenQuery {
   const params = new URLSearchParams(search);
   const list = (key: string): string[] => (params.get(key) ?? "").split(",").map((item) => item.trim()).filter(Boolean);
   const sort = renamed(params.get("sort")) as SortKey | null;
-  const cap = params.get("cap") as CapBand | null;
+  const cap = CAP_BANDS.find((band) => band.id === params.get("cap"))?.id ?? null;
+  const capMax = marketCapDollars(number(params.get("capMax")));
   const against = params.get("value") ?? params.get("dcf");
   const metric = (key: string, fallback: Metric): Metric => {
     const value = renamed(params.get(key)) as Metric | null;
@@ -222,7 +226,7 @@ export function parseQuery(search: string): ScreenQuery {
   return {
     sectors: [...new Set(list("sector").map(slug).filter(Boolean))],
     industry: params.get("industry") ? slug(params.get("industry")!) : null,
-    cap: cap && CAP_BANDS.some((band) => band.id === cap) ? cap : null,
+    ...marketCapChange(capMax ?? cap),
     kind: MODEL_OPTIONS.find((model) => model.id === params.get("kind"))?.id ?? null,
     value: against === "above" || against === "below" ? against : null,
     book: params.get("book") === "below" ? "below" : null,
@@ -263,6 +267,17 @@ const shiftDecimal = (value: number, places: number): number => {
 };
 export const percentFraction = (percent: number) => shiftDecimal(percent, -2);
 export const percentInput = (fraction: number) => String(shiftDecimal(fraction, 2));
+export const marketCapInput = (dollars: number) => String(shiftDecimal(dollars, -9));
+export function marketCapDollars(billions: number | null): number | null {
+  if (billions === null) return null;
+  const dollars = shiftDecimal(billions, 9);
+  return Number.isFinite(dollars) && dollars > 0 ? dollars : null;
+}
+
+/** A band and a custom ceiling replace each other. A valid ceiling wins in a shared URL. */
+export function marketCapChange(choice: CapBand | number | null) {
+  return typeof choice === "number" ? { cap: null, marketCapMax: choice } : { cap: choice, marketCapMax: null };
+}
 
 function filterParams(query: ScreenFilters): URLSearchParams {
   const params = new URLSearchParams();
@@ -271,7 +286,8 @@ function filterParams(query: ScreenFilters): URLSearchParams {
   };
   set("sector", query.sectors.join(","));
   set("industry", query.industry);
-  set("cap", query.cap);
+  if (query.marketCapMax !== null) set("capMax", marketCapInput(query.marketCapMax));
+  else set("cap", query.cap);
   set("kind", query.kind);
   set("value", query.value);
   set("book", query.book);
@@ -318,11 +334,20 @@ export const clearFilters = (query: ScreenQuery): ScreenQuery => ({ ...query, ..
 
 export const SCREENS: { id: string; label: string; filters: Partial<ScreenFilters> }[] = [
   { id: "deep-value", label: "Deep Value", filters: { gap: { min: 0.2, max: 1.0 }, priceEarnings: { min: null, max: 18 } } },
-  { id: "quality", label: "Quality Compounders", filters: { roeMin: 0.2, marginMin: 0.25, growthMin: 0.08 } },
-  { id: "garp", label: "GARP", filters: { growthMin: 0.15, evEbitda: { min: null, max: 20 } } },
-  { id: "income", label: "Income & Value", filters: { yieldMin: 0.03, value: "above" } },
+  { id: "quality", label: "Quality Compounders", filters: { roeMin: 0.2, marginMin: 0.25, growthMin: 0.08, netDebtToEbitdaMax: 2.5 } },
+  {
+    id: "garp", label: "GARP",
+    filters: { growthMin: 0.15, evEbitda: { min: null, max: 20 }, priceEarnings: { min: null, max: 25 }, roeMin: 0.15, netDebtToEbitdaMax: 3 },
+  },
+  { id: "income", label: "Income & Value", filters: { yieldMin: 0.03, gap: { min: 0.1, max: null }, priceEarnings: { min: null, max: 20 } } },
   { id: "specialist", label: "Specialist Models", filters: { kind: "specialist" } },
-  { id: "lbo", label: "LBO Candidates", filters: { kind: "operating", evEbitda: { min: null, max: 12 }, marginMin: 0.2, netDebtToEbitdaMax: 3 } },
+  {
+    id: "lbo", label: "LBO Candidates",
+    filters: {
+      kind: "operating", marketCapMax: 35e9, evEbitda: { min: null, max: 12 },
+      marginMin: 0.2, netDebtToEbitdaMax: 3, priceEarnings: { min: null, max: 25 },
+    },
+  },
   { id: "featured", label: "Featured", filters: { featured: true } },
 ];
 
@@ -364,6 +389,7 @@ export function filterRows(rows: readonly ScreenRow[], query: ScreenFilters): Sc
     if (query.sectors.length > 0 && !query.sectors.includes(slug(row.sector))) return false;
     if (query.industry && slug(row.group ?? "") !== query.industry) return false;
     if (band && !(row.marketCap !== null && row.marketCap >= band.min && row.marketCap < band.max)) return false;
+    if (query.marketCapMax !== null && !(row.marketCap !== null && row.marketCap <= query.marketCapMax)) return false;
     if (query.value && !(row.gap !== null && (query.value === "above" ? row.gap > 0 : row.gap < 0))) return false;
     if (query.book && !(row.priceToBook !== null && row.priceToBook > 0 && row.priceToBook < 1)) return false;
     if (!within(row.gap, query.gap) || !within(row.priceToBook, query.priceToBook)) return false;

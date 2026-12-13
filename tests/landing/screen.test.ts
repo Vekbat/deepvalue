@@ -14,6 +14,7 @@ import {
   METRIC_INFO,
   filterRows,
   isFiltered,
+  marketCapChange,
   median,
   missingReason,
   parseQuery,
@@ -122,6 +123,26 @@ describe("the table's view in the address", () => {
     expect(view).toEqual({ ...DEFAULT_QUERY, compare: ["A", "B", "C", "D"] });
   });
 
+  it.each([[35, 35e9], [12.5, 12.5e9], [8.2, 8.2e9]])("round trips a $%sbn ceiling in dollars and exposes one removable chip", (billions, dollars) => {
+    const query = parseQuery(`?capMax=${billions}`);
+    expect(query).toEqual({ ...DEFAULT_QUERY, marketCapMax: dollars });
+    expect(writeQuery(query)).toBe(`capMax=${billions}`);
+    const chips = filterChips(query, ROWS);
+    expect(chips).toEqual([{ label: `Market Cap ≤ $${billions}bn`, clear: { marketCapMax: null }, source: "drawer" }]);
+    expect(writeQuery({ ...query, ...chips[0].clear })).toBe("");
+  });
+
+  it("replaces the previous Market Cap choice and ignores invalid ceilings", () => {
+    const band = parseQuery("cap=mega");
+    const ceiling = parseQuery("capMax=35");
+    expect({ ...band, ...marketCapChange(35e9) }).toEqual(ceiling);
+    expect({ ...ceiling, ...marketCapChange("mega") }).toEqual(band);
+    expect(parseQuery("cap=mega&capMax=35")).toEqual(ceiling);
+    for (const invalid of ["", "0", "-1", "NaN", "Infinity", "35bn", "1e305"]) {
+      expect(parseQuery(`cap=mega&capMax=${invalid}`), invalid).toEqual(band);
+    }
+  });
+
   it("reads an address written when the value was the DCF, and writes the value's own", () => {
     const old = parseQuery("?dcf=above&sort=dcf&x=dcf&y=gap");
     expect(old).toMatchObject({ value: "above", sort: "value", x: "value", y: "gap" });
@@ -137,6 +158,11 @@ describe("the table's view in the address", () => {
 });
 
 describe("filtering", () => {
+  it("includes the exact Market Cap ceiling and excludes missing and larger caps", () => {
+    const rows = [35e9 - 1, 35e9, 35e9 + 1, null].map((marketCap, i) => row(String(i), { marketCap }));
+    expect(filterRows(rows, parseQuery("capMax=35"))).toEqual(rows.slice(0, 2));
+  });
+
   it("keeps toolbar chips removable without counting them as drawer controls", () => {
     const toolbar = parseQuery("sector=utilities,health-care&review=0&q=oil");
     const chips = filterChips(toolbar, ROWS);
@@ -234,6 +260,13 @@ describe("filtering", () => {
 });
 
 describe("rendered screening controls", () => {
+  it("shows the ceiling in billions and counts alternative bands without it", () => {
+    const panel = renderToStaticMarkup(createElement(FilterPanel, { rows: ROWS, query: parseQuery("capMax=35"), set: () => undefined }));
+    expect(panel).toMatch(/aria-label="Market Cap at most \$bn"[^>]*value="35"/);
+    expect(panel).toContain("Any Market Cap (4)");
+    expect(panel).toContain("$500bn and above (1)");
+  });
+
   it("only offers to list unavailable companies when there are any", () => {
     const panel = (rows: ScreenRow[]) => renderToStaticMarkup(
       createElement(FilterPanel, { rows, query: DEFAULT_QUERY, set: () => undefined }),
@@ -376,6 +409,19 @@ describe("sorting and the medians", () => {
 });
 
 describe("ready-made screens", () => {
+  it.each([
+    ["lbo", ["Operating (DCF / Comps)", "Market Cap ≤ $35bn", "EV / EBITDA ≤ 12x", "P / E ≤ 25x", "EBITDA margin ≥ 20%", "Net Debt / EBITDA ≤ 3x"]],
+    ["garp", ["EV / EBITDA ≤ 20x", "P / E ≤ 25x", "Revenue growth ≥ 15%", "ROE ≥ 15%", "Net Debt / EBITDA ≤ 3x"]],
+    ["income", ["Model vs. Price ≥ +10%", "P / E ≤ 20x", "Dividend yield ≥ 3%"]],
+    ["quality", ["Revenue growth ≥ 8%", "EBITDA margin ≥ 25%", "ROE ≥ 20%", "Net Debt / EBITDA ≤ 2.5x"]],
+  ] as const)("exposes every %s rule as a removable drawer chip", (id, labels) => {
+    const query = applyScreen(DEFAULT_QUERY, id);
+    const chips = filterChips(query, ROWS);
+    expect(chips.map(({ label }) => label)).toEqual(labels);
+    expect(chips.every(({ source }) => source === "drawer")).toBe(true);
+    expect(chips.reduce((view, chip) => ({ ...view, ...chip.clear }), query)).toEqual(DEFAULT_QUERY);
+  });
+
   it("clear the other filters, set their own, and show as on until a filter changes", () => {
     const start = { ...DEFAULT_QUERY, sectors: ["energy"], sort: "gap" as const, view: "spread" as const };
     const screened = applyScreen(start, "garp");
