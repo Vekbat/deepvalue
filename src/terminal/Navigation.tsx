@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -266,6 +267,7 @@ export function Header(props: Navigation & SearchProps & { closeDate?: string | 
             <span>Sources</span>
           </button>
         </nav>
+        <ThemeToggle />
       </header>
       <nav className="dv-mobile-nav" aria-label="Terminal">
         <DeskButton name="Monitor" desk={desk} count={count} go={go} />

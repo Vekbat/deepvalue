@@ -48,7 +48,7 @@
 }
 .dv-terminal .dv-comparison-grid {
   max-height: max(55dvh, calc(100dvh - 305px));
-  border-block: 1px solid #454f52;
+  border-block: 1px solid var(--dv-rule);
   scroll-padding-block-start: 82px;
 }
 .dv-terminal .dv-comparison-grid tr > :is(td, th) {
@@ -65,13 +65,13 @@
   width: 190px;
 }
 .dv-terminal .dv-comparison-grid tbody th {
-  background: #151a1c;
+  background: var(--dv-ground);
   top: auto;
   font-size: 12px;
-  color: #c6cfd1;
+  color: var(--dim);
 }
 .dv-terminal .dv-comparison-grid tr.dv-compare-band th {
-  background: #1d2326;
+  background: var(--dv-head);
   font-weight: 630;
   color: var(--salmon);
   position: static;
@@ -79,7 +79,7 @@
 .dv-terminal .dv-comparison-grid thead button {
   font-weight: 650;
   font-size: 16px;
-  color: #f4f1eb;
+  color: var(--dv-ink);
 }
 .dv-terminal .dv-comparison-grid thead th > span {
   font-size: 12px;
@@ -91,7 +91,7 @@
 }
 .dv-terminal .dv-comparison-grid td.dv-compare-warning {
   font-size: 12px;
-  color: #c5cdd1;
+  color: var(--dim);
   vertical-align: top;
 }
 .dv-terminal .dv-comparison-grid td:has(.dv-cell) {

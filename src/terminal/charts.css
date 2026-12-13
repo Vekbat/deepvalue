@@ -81,7 +81,7 @@
 .dv-charts .dv-chart-evidence b {
   min-width: 9.5rem;
   font-weight: 580;
-  color: #f4f1eb;
+  color: var(--dv-ink);
 }
 .dv-charts .dv-chart-evidence span {
   flex: 1 1 16rem;

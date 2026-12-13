@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
@@ -547,6 +548,7 @@ export function Terminal({ data }: { data: Snapshot }) {
                 >
                   {checked.includes(active.ticker) ? "Checked" : "Compare"} {active.ticker}
                 </button>
+                <ThemeToggle />
               </div>
               <Inspector
                 row={active}

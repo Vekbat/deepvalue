@@ -1,4 +1,4 @@
-/* Warm paper for the model, charcoal for the market. Both support a saved theme. */
+/* Warm paper and charcoal are shared across Markets, Terminal and the company workspace. */
 :root {
   --paper: #fff8ef;
   --shell: #f9efe1;
@@ -53,9 +53,7 @@
 }
 .market-search { width: min(34vw, 25rem); margin: auto; min-width: 0; }
 .market-upload { border-right: 1px solid var(--shell-rule); padding-right: 1.5rem; }
-.market-theme button { font-size: 0; padding: 0; min-width: 2rem; justify-content: center; }
-.market-theme svg { width: 1.25rem; height: 1.25rem; }
-.market-theme span { gap: 0; }
+.market-theme { display: flex; flex: none; }
 .landing { --landing-gutter: var(--gutter); }
 .landing-inner { max-width: var(--measure); }
 .market-title {
@@ -96,6 +94,10 @@
   display: grid;
   grid-template-columns: minmax(0,1fr) clamp(19rem,23vw,25rem);
   gap: calc(.6 * var(--gutter));
+}
+/* The light map uses the shared stepped scale. On charcoal each band
+   stays dark enough for the same ink, including the legend swatches. */
+[data-theme="dark"] .market-grid {
   --map-mid: #303235;
   --map-lo-1: #48332f;
   --map-lo-2: #613a34;
@@ -104,15 +106,15 @@
   --map-hi-1: #25443f;
   --map-hi-2: #225c52;
   --map-hi-3: #1c6e61;
-  --map-hi-4: #147d70;
-  --map-on-strong: white;
+  --map-hi-4: #147a6d;
+  --map-on-strong: var(--ink);
 }
-.market-grid .field-tile:not([data-step="none"]) { color: white; }
 .market-grid .field-tile { border-radius: 1px; gap: .06rem; }
 .market-grid .field-tile b { letter-spacing: -.02em; }
 .market-grid .field-tile small { white-space: nowrap; }
 .market-grid .field-label { align-items: center; font-size: .75rem; }
-.market-grid .field-tile[data-active] { outline: 2px solid white; outline-offset: -2px; box-shadow: 0 0 0 1px #232323; }
+/* Don't repeat a visible ticker over the sector heading or a neighbouring tile. */
+.market-grid .field-tile[data-pinned]:has(b) ~ .field-pin { display: none; }
 .market-grid .field-tile[data-active][data-roomy]::after {
   content: "";
   position: absolute;
@@ -121,7 +123,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: white;
+  background: currentColor;
 }
 .market-detail {
   position: sticky;
@@ -319,6 +321,14 @@
   .valuation-head > header > div > div[role="group"],
   .valuation-head > header > div > div[role="radiogroup"] { grid-row: 3; grid-column: 1/-1; justify-self: start; }
   .valuation-head > header > div > div:first-child { grid-column: 1/-1; }
+}
+@media (width < 25rem) {
+  .market-head { gap: .5rem; padding-right: .5rem; }
+  .market-head > a:first-child span { font-size: .95rem; gap: .25rem; }
+  .market-search input { text-overflow: ellipsis; }
+}
+@media (width < 23rem) {
+  .market-head > a:first-child svg { display: none; }
 }
 
 .market-head .terminal-link { color: var(--claret); font-weight: 650; }

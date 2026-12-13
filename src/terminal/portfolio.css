@@ -12,14 +12,14 @@
   top: 0;
   z-index: 5;
   padding-block: 20px 15px;
-  background: #111416;
-  border-bottom: 1px solid #535d61;
+  background: var(--dv-ground);
+  border-bottom: 1px solid var(--dv-rule);
 }
 .dv-portfolio .pf-title > span { color: var(--dim); gap: 6px }
 .dv-portfolio .pf-title svg { color: var(--salmon) }
 .dv-portfolio .pf-caution, .dv-portfolio .pf-positions summary { color: var(--amber) }
 .dv-portfolio :is(button, input, summary, select) { scroll-margin-block: 86px }
-.dv-portfolio .pf-track { background: #30383c; display: block; height: 5px }
+.dv-portfolio .pf-track { background: var(--dv-track); display: block; height: 5px }
 .dv-portfolio .pf-track i { display: block; background: var(--salmon); height: 100%; max-width: 100% }
 .dv-portfolio .pf-weight { justify-content: end }
 .dv-portfolio .pf-weight .pf-track { flex: 1 }
@@ -40,7 +40,7 @@
   font-weight: 500;
   font-size: 12px;
   color: var(--dim);
-  background: #1c2326;
+  background: var(--dv-head);
   padding-block: 8px;
 }
 .dv-portfolio .pf-identity .logo { flex: none }
@@ -50,14 +50,14 @@
 .dv-portfolio .pf-storage { border-top: 1px solid var(--line); margin-top: 20px }
 .dv-portfolio .pf-example-total { display: flex; flex-wrap: wrap; gap: 10px 9%; margin: 18px 0 22px }
 .dv-portfolio .pf-example-total > span { color: var(--dim); font-size: 12px }
-.dv-portfolio .pf-example-total strong { display: block; font-size: 19px; font-weight: 630; color: #f4f1eb }
+.dv-portfolio .pf-example-total strong { display: block; font-size: 19px; font-weight: 630; color: var(--dv-ink) }
 .dv-portfolio .pf-example-total .pf-caution { color: var(--amber) }
 .dv-portfolio .pf-entry { flex-wrap: wrap; align-items: end }
 .dv-portfolio .pf-start .pf-entry { display: grid; grid-template-columns: 1fr 1fr; margin-block: 18px }
 .dv-portfolio .pf-entry label { display: grid; gap: 4px }
 .dv-portfolio .pf-entry button { justify-content: center }
-.dv-portfolio .pf-entry input, .dv-portfolio .pf-sim input { width: 8rem; color: #f4f1eb }
-.dv-portfolio .pf-start .pf-entry input { width: 100%; background-color: #111416 }
+.dv-portfolio .pf-entry input, .dv-portfolio .pf-sim input { width: 8rem; color: var(--dv-ink) }
+.dv-portfolio .pf-start .pf-entry input { width: 100%; background-color: var(--dv-ground) }
 .dv-portfolio .pf-entry input[hidden] { display: none }
 .dv-portfolio .pf-active { margin: 15px 0 22px }
 .dv-portfolio .pf-manage .pf-toggle { display: none }
@@ -74,7 +74,7 @@
 .dv-portfolio .pf-market { display: block; font-size: clamp(25px, 3vw, 36px); letter-spacing: -0.04em; margin-block: 5px }
 .dv-portfolio .pf-exposure h2 { font-size: 17px; margin-bottom: 10px }
 .dv-portfolio .pf-exposure .pf-track { margin: 5px 0 11px }
-.dv-portfolio .pf-exposure .pf-track:last-child i { background: #c0cbd1 }
+.dv-portfolio .pf-exposure .pf-track:last-child i { background: var(--dim) }
 .dv-portfolio .pf-risk { display: grid; grid-template-columns: auto 1fr auto; gap: 5px 12px; margin-bottom: 6px }
 .dv-portfolio .pf-risk :is(b, span:nth-child(3n+2)) { text-align: right }
 .dv-portfolio .pf-positions .pf-line { margin-bottom: 10px }
@@ -101,7 +101,7 @@
 .dv-portfolio :is(.pf-tests, .pf-performance) { padding-block: 20px }
 .dv-portfolio .pf-sim { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 24px; margin-bottom: 5px }
 .dv-portfolio .pf-sim h3 { margin-top: 12px }
-.dv-portfolio .pf-sim b, .dv-portfolio .pf-bar b { font-weight: 600; color: #f4f1eb }
+.dv-portfolio .pf-sim b, .dv-portfolio .pf-bar b { font-weight: 600; color: var(--dv-ink) }
 .dv-portfolio .pf-breakdown { border-top: 1px solid var(--line); padding-top: 0 }
 .dv-portfolio .pf-bar { display: grid; align-items: center; grid-template-columns: 1.65fr 1fr 4.25rem; gap: 10px; padding: 5px 0 }
 .dv-portfolio .pf-bar b { text-align: right }
@@ -132,7 +132,7 @@
   .dv-portfolio .pf-positions summary { padding-block: 6px }
 }
 @media (max-width: 48rem), (max-height: 30rem) {
-  .dv-portfolio .pf-manage .pf-toggle { display: flex; border-color: #6d5144; color: var(--salmon) }
+  .dv-portfolio .pf-manage .pf-toggle { display: flex; border-color: var(--dv-selected-edge); color: var(--salmon) }
   .dv-portfolio .pf-manage :is(.pf-toggle, .pf-download) { justify-content: center; flex: 1 }
   .dv-portfolio .pf-manage .pf-download { order: -1 }
   .dv-portfolio .pf-manage .pf-toggle { order: -2 }
@@ -165,7 +165,7 @@
   .dv-portfolio .pf-market { font-size: 24px; margin: 0 }
   .dv-portfolio .pf-positions h2 { font-size: 17px }
   .dv-portfolio .pf-positions .pf-line { font-size: 12px; margin-bottom: 0 }
-  .dv-portfolio .pf-list { border-top: 1px solid #535d61; scroll-padding-top: 0 }
+  .dv-portfolio .pf-list { border-top: 1px solid var(--dv-rule); scroll-padding-top: 0 }
   .dv-portfolio .pf-row { grid-template-columns: repeat(3, 1fr); padding: 0 0 6px; gap: 7px }
   .dv-portfolio .pf-labels { display: none }
   .dv-portfolio .pf-positions .pf-edit { grid-column: 1 / 3 }

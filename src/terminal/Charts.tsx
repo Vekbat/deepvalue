@@ -12,7 +12,7 @@ import { aggregate, multipleBands, parsePrices, type Bar, type Interval } from "
 import type { Research } from "./data";
 import { download } from "./download";
 import "./charts.css";
-const colors = ["#ffbe99", "#8ddac1", "#a1bfff", "#e3ce80"];
+const colors = ["var(--salmon)", "var(--mint)", "var(--dv-blue)", "var(--dv-gold)"];
 type Point = { label: string; date: string; value: number | null; source: string; event?: string; urls?: string[] };
 type Line = { ticker: string; points: Point[] };
 const fmt = (n: number | null) => {
@@ -124,6 +124,20 @@ function tickLabel(n: number) {
   return n < 0 ? "(" + label + ")" : label;
 }
 
+// Freeze just the paints. The standalone chart keeps its full-size axes,
+// title and legend even when the screen layout hides them on a phone.
+function standaloneChart(plot: SVGSVGElement) {
+  const copy = plot.cloneNode(true) as SVGSVGElement;
+  const painted = "[fill], [stroke]";
+  const targets = [copy, ...copy.querySelectorAll(painted)];
+  [plot, ...plot.querySelectorAll(painted)].forEach((element, i) => {
+    const style = getComputedStyle(element);
+    if (element.hasAttribute("fill")) targets[i].setAttribute("fill", style.fill);
+    if (element.hasAttribute("stroke")) targets[i].setAttribute("stroke", style.stroke);
+  });
+  return new XMLSerializer().serializeToString(copy);
+}
+
 function Plot({ lines, unit, title, source }: { lines: Line[]; unit: string; title: string; source: string }) {
   const ref = useRef<SVGSVGElement>(null);
   const [selected, pick] = useState<number | null>(null),
@@ -158,9 +172,7 @@ function Plot({ lines, unit, title, source }: { lines: Line[]; unit: string; tit
   function save() {
     if (!ref.current) return;
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([new XMLSerializer().serializeToString(ref.current)], { type: "image/svg+xml" }),
-    );
+    a.href = URL.createObjectURL(new Blob([standaloneChart(ref.current)], { type: "image/svg+xml" }));
     a.download = "DeepValue-chart.svg";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -210,15 +222,15 @@ function Plot({ lines, unit, title, source }: { lines: Line[]; unit: string; tit
         onPointerDown={(e) => inspect(e.clientX)}
         fontFamily="Archivo,system-ui,sans-serif"
         fontSize="13"
-        fill="#c6cecf"
+        fill="var(--dim)"
       >
-        <rect width="1000" height="385" fill="#171c1e" />
+        <rect width="1000" height="385" fill="var(--panel)" />
         <text className="dv-svg-label" x="20" y="26" fontSize="16">
           {title} · {unit} · {lines.map((l) => l.ticker).join(" / ")}
         </text>
         {ticks.map((n, i) => (
           <g key={i}>
-            <path stroke="#374043" d={"M" + left + " " + y(n) + "h" + plotWidth} />
+            <path stroke="var(--line)" d={"M" + left + " " + y(n) + "h" + plotWidth} />
             <text x={left - 14} y={y(n) + 4} textAnchor="end">
               {tickLabel(n)}
             </text>
@@ -283,11 +295,16 @@ function Plot({ lines, unit, title, source }: { lines: Line[]; unit: string; tit
           return events.length ? (
             <g key={label}>
               <title>{events.join(" / ")}</title>
-              <path fill="#e3ce80" d={"M" + x(j) + " 46l-5 -8h10z"} />
+              <path fill="var(--dv-gold)" d={"M" + x(j) + " 46l-5 -8h10z"} />
             </g>
           ) : null;
         })}
-        <path d={"M" + x(cursor) + " 46v258"} stroke="#c9c9c9" strokeDasharray="4 5" />
+        <path
+          d={"M" + x(cursor) + " 46v258"}
+          stroke="var(--dv-axis)"
+          strokeDasharray="4 5"
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
       <input
         className="dv-cursor"

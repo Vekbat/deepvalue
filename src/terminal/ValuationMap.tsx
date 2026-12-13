@@ -37,8 +37,13 @@ const Distribution = memo(function Distribution({ rows }: { rows: ScreenRow[] })
       viewBox={"0 0 " + width + " 80"}
       preserveAspectRatio="none"
     >
-      <path d={"M0 40H" + width} stroke="#aebcc0" strokeWidth=".85" vectorEffect="non-scaling-stroke" />
-      <path d={stems} stroke="#6e7c80" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      <path
+        d={"M0 40H" + width}
+        stroke="var(--dv-axis)"
+        strokeWidth=".85"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path d={stems} stroke="var(--dv-stem)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
       <path
         d={cash}
         stroke="var(--salmon)"
@@ -91,8 +96,8 @@ export function Range({ row }: { row: ScreenRow }) {
     usd(close);
   return (
     <svg role="img" viewBox="0 0 120 22" aria-label={label} className="dv-range">
-      <path d="M60 0V22" stroke="#7c8c91" strokeWidth="1" />
-      <line x1={x(a)} y1="11" x2={x(b)} y2="11" stroke="#a4b0b3" strokeWidth="1.8" />
+      <path d="M60 0V22" stroke="var(--dv-axis)" strokeWidth="1" />
+      <line x1={x(a)} y1="11" x2={x(b)} y2="11" stroke="var(--dv-stem)" strokeWidth="1.8" />
       <circle cx={x(a)} cy={Math.abs(x(a) - x(b)) < 7 ? 7 : 11} r="4" fill="var(--salmon)" />
       <rect
         x={x(b) - 3.6}

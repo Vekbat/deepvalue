@@ -1,6 +1,6 @@
 .dv-terminal .deal-book {
-  --deal-amber: #f4c66f;
-  --deal-rule: #536063;
+  --deal-amber: var(--amber);
+  --deal-rule: var(--dv-rule);
   padding-block: 20px 32px;
 }
 .deal-book .deal-heading {
@@ -61,14 +61,14 @@
   margin: 8px 0;
 }
 .deal-book .deal-thesis p {
-  color: #c8d2d6;
+  color: var(--dim);
   font-size: 14px;
   line-height: 1.55;
   max-width: 48ch;
 }
 .deal-book .deal-thesis strong,
 .deal-book .deal-caption strong {
-  color: #faf7f3;
+  color: var(--dv-ink);
 }
 .deal-book .deal-choices {
   display: grid;
@@ -98,7 +98,7 @@
   border-top-color: var(--mark);
 }
 .dv-terminal .deal-book button.deal-choice:hover {
-  background: #20272b;
+  background: var(--dv-hover);
 }
 .deal-book .deal-choice-name,
 .deal-book .deal-ratio {
@@ -109,7 +109,7 @@
   gap: 4px;
 }
 .deal-book .deal-choice-name {
-  color: #f7f5ee;
+  color: var(--dv-ink);
   font-size: 14px;
   font-weight: 600;
 }
@@ -139,7 +139,7 @@
   position: absolute;
   inset: 50% 0 auto;
   height: 1px;
-  background: #68777c;
+  background: var(--dv-axis);
 }
 .deal-book .deal-plot span {
   position: absolute;
@@ -155,8 +155,8 @@
 .deal-book .deal-median {
   width: 2px;
   height: 19px;
-  background: #fff;
-  box-shadow: 0 0 0 1px #131719;
+  background: var(--dv-ink);
+  box-shadow: 0 0 0 1px var(--panel);
 }
 .deal-book .deal-picks {
   margin-bottom: 8px;

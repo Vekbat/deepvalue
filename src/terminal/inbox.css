@@ -11,7 +11,7 @@
   gap: 6px 12px;
 }
 .dv-inbox .ib-title, .dv-inbox .ib-row, .dv-inbox section h2 { justify-content: space-between }
-.dv-inbox .ib-title { padding-block: 20px 15px; border-bottom: 1px solid #535d61 }
+.dv-inbox .ib-title { padding-block: 20px 15px; border-bottom: 1px solid var(--dv-rule) }
 .dv-inbox .ib-title > span { color: var(--dim); gap: 6px }
 .dv-inbox .ib-title svg { color: var(--salmon) }
 .dv-inbox .ib-columns { display: grid; grid-template-columns: 1fr 1.1fr }
@@ -22,7 +22,7 @@
 .dv-inbox section h2 { font-size: 19px; border: 0; margin: 0 0 10px; padding: 0 }
 .dv-inbox section h2 small { font-weight: 500; letter-spacing: 0 }
 .dv-terminal .dv-inbox section p { font-size: 13px; margin-block: 7px 10px }
-.dv-inbox section p b { color: #f4f1eb; font-weight: 580 }
+.dv-inbox section p b { color: var(--dv-ink); font-weight: 580 }
 .dv-inbox section article { padding-block: 12px 4px; border-top: 1px solid var(--line) }
 .dv-inbox :is(input, button, summary, select, a) { scroll-margin-block: 82px }
 .dv-inbox button { justify-content: center }
@@ -41,7 +41,7 @@
 .dv-inbox .ib-hit .ib-actions button:nth-last-child(2) { margin-left: auto }
 .dv-inbox .ib-hit .ib-actions button:last-child { margin-left: 0 }
 .dv-inbox .ib-attention { color: var(--amber) }
-.dv-inbox .ib-questions .ib-body { color: #f4f1eb; font-size: 15px; white-space: pre-wrap }
+.dv-inbox .ib-questions .ib-body { color: var(--dv-ink); font-size: 15px; white-space: pre-wrap }
 .dv-inbox .ib-compose { display: grid; grid-template-columns: 6.5rem 1fr auto; gap: 6px }
 .dv-inbox .ib-compose:has(+ article) { margin-bottom: 16px }
 .dv-inbox .ib-rule {
@@ -53,12 +53,12 @@
 }
 .dv-inbox .ib-rule label { display: grid; gap: 4px }
 .dv-inbox .ib-rule :is(input, select), .dv-inbox .ib-compose :is(input, select) {
-  color: #f4f1eb;
+  color: var(--dv-ink);
   width: 100%;
   padding-inline: 7px;
-  border-color: #495258;
+  border-color: var(--dv-rule);
 }
-.dv-inbox .ib-rule input, .dv-inbox .ib-compose input { background: #101416 }
+.dv-inbox .ib-rule input, .dv-inbox .ib-compose input { background: var(--dv-ground) }
 .dv-inbox .ib-baseline, .dv-inbox .ib-values {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -69,7 +69,7 @@
   color: var(--dim);
 }
 .dv-inbox .ib-values { grid-template-columns: repeat(3, 1fr); border: none; padding: 0; margin-bottom: 4px }
-.dv-inbox .ib-values b, .dv-inbox .ib-baseline b { display: block; color: #f4f1eb; font-size: 16px; font-weight: 590 }
+.dv-inbox .ib-values b, .dv-inbox .ib-baseline b { display: block; color: var(--dv-ink); font-size: 16px; font-weight: 590 }
 .dv-inbox .ib-deltas { max-height: max(165px, 50dvh); overflow: auto; scrollbar-width: thin; margin: 12px 0; scroll-padding-top: 38px }
 .dv-inbox .ib-delta {
   display: grid;
@@ -82,7 +82,7 @@
 }
 .dv-inbox .ib-delta > :first-child { text-align: left }
 .dv-inbox .ib-delta small { display: block }
-.dv-inbox .ib-head { position: sticky; top: 0; background: #1c2326; font-size: 12px; color: var(--dim) }
+.dv-inbox .ib-head { position: sticky; top: 0; background: var(--dv-head); font-size: 12px; color: var(--dim) }
 .dv-terminal .dv-inbox .ib-privacy { border-top: 1px solid var(--line); padding-block: 14px; max-width: none; margin: 0 }
 @media (max-width: 76rem) {
   .dv-inbox .ib-rule { grid-template-columns: 1fr 1.6fr 1fr }

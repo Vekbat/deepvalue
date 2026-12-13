@@ -1,7 +1,8 @@
 "use client";
 
-import { FileUp, Moon, Search, Sun } from "lucide-react";
+import { FileUp, Search } from "lucide-react";
 import Link from "next/link";
+import { ThemeToggle } from "./ThemeToggle";
 import { ExportButton } from "./ExportButton";
 import { useShell } from "./ShellContext";
 import { Wordmark } from "@/components/shell/Wordmark";
@@ -236,11 +237,6 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
   );
 }
 
-/**
- * The theme is an attribute on the document, set before the page paints. Which
- * label the control shows is decided in CSS from that attribute, so it is right
- * from the first frame and never waits for the page to become interactive.
- */
 /** The way in for a company that is not on the SEC: its own annual report, read by Claude. */
 export function UploadLink({ current = false }: { current?: boolean }) {
   return (
@@ -257,36 +253,6 @@ export function UploadLink({ current = false }: { current?: boolean }) {
   );
 }
 
-export function ThemeToggle() {
-  const toggle = (): void => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    delete document.documentElement.dataset.autoTheme;
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem("theme", next);
-    } catch {
-      // Private browsing: the choice lasts for this page only.
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      className="flex h-8 w-full items-center gap-2 rounded-control px-2 text-shell-ink-2 hover:bg-shell-raised hover:text-shell-ink"
-    >
-      <span className="when-light">
-        <Moon aria-hidden size={15} strokeWidth={1.75} />
-        Dark theme
-      </span>
-      <span className="when-dark">
-        <Sun aria-hidden size={15} strokeWidth={1.75} />
-        Light theme
-      </span>
-    </button>
-  );
-}
-
 interface RailProps {
   views: ViewLink[];
   current: string;
@@ -294,10 +260,6 @@ interface RailProps {
 }
 
 export function MarketHeader({ valuation = false }: { valuation?: boolean }) {
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    if (root.dataset.autoTheme !== undefined) root.dataset.theme = valuation ? "light" : "dark";
-  }, [valuation]);
   return (
     <header className="market-head on-shell">
       <Link href="/" aria-label="DeepValue home">

@@ -1,6 +1,6 @@
 .dv-terminal .dv-side {
   container: issuer / inline-size;
-  --issuer-rule: #404b50;
+  --issuer-rule: var(--dv-rule);
   --issuer-control: 35px;
   --issuer-offset: 78px;
   overflow-wrap: anywhere;
@@ -110,7 +110,7 @@
   color: var(--dim);
 }
 .dv-side .dv-case-line b {
-  color: #f4f1eb;
+  color: var(--dv-ink);
 }
 .dv-side .dv-case-line span {
   white-space: nowrap;
@@ -120,7 +120,7 @@
   font-size: 14px;
   line-height: 1.5;
   font-weight: 500;
-  color: #e6eaea;
+  color: var(--dv-ink);
   text-wrap: pretty;
 }
 .dv-side .dv-base-chart {
@@ -137,7 +137,7 @@
   justify-content: space-between;
 }
 .dv-terminal .dv-side :is(.dv-method, .dv-saved-close, .dv-single-value, .dv-peer-total):hover:not(:disabled) {
-  background: #ffffff06;
+  background: var(--dv-hover);
   color: inherit;
 }
 .dv-terminal .dv-side .dv-saved-close {
@@ -157,7 +157,7 @@
   text-align: right;
 }
 .dv-side .dv-saved-close b {
-  color: #faf8f4;
+  color: var(--dv-ink);
   font-size: 15px;
   display: block;
   margin-top: 6px;
@@ -176,7 +176,7 @@
   bottom: -10px;
   left: 50%;
   width: 1px;
-  background: #b5c0c0;
+  background: var(--dv-axis);
 }
 .dv-side .dv-method-dcf {
   --method-ink: var(--salmon);
@@ -245,13 +245,13 @@
 .dv-terminal .dv-side .dv-issuer-warning {
   margin: 0 0 10px;
   border: none;
-  border-left: 2px solid #f4c87b;
+  border-left: 2px solid var(--amber);
   padding-inline: 10px;
-  background: #322a20;
+  background: var(--dv-warning);
 }
 .dv-terminal .dv-side .dv-issuer-warning > summary,
 .dv-terminal .dv-side .dv-issuer-warning p {
-  color: #f8d79d;
+  color: var(--amber);
   line-height: 1.45;
 }
 .dv-terminal .dv-side .dv-issuer-warning > summary {
@@ -285,11 +285,11 @@
   appearance: none;
   -webkit-appearance: none;
   width: 100%;
-  background: #20282b;
-  border: 1px solid #5f6d73;
+  background: var(--dv-hover);
+  border: 1px solid var(--field-border);
   padding: 8px 30px 8px 10px;
   font-weight: 510;
-  color: #f8f7f4;
+  color: var(--dv-ink);
   text-overflow: ellipsis;
 }
 .dv-side .dv-peer-control svg {
@@ -298,7 +298,7 @@
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
-  color: #cad2d6;
+  color: var(--dim);
 }
 .dv-terminal .dv-side .dv-peer-total {
   margin: 6px 0 0;
@@ -330,7 +330,7 @@
 .dv-terminal .dv-side .dv-evidence-focus {
   border-left: 2px solid var(--salmon);
   padding-inline-start: 8px;
-  color: #ecefec;
+  color: var(--dv-ink);
 }
 .dv-terminal .dv-side .dv-issuer-sources {
   margin: 5px 0;
@@ -362,7 +362,7 @@
 }
 .dv-side .dv-peer-table tr[aria-current="true"] {
   color: var(--mint);
-  background: #1b2927;
+  background: var(--dv-info);
 }
 .dv-terminal .dv-side .dv-bar {
   grid-template-columns: 34px 1fr max-content;

@@ -4,9 +4,21 @@
   flex: none;
   height: 60px;
   padding-inline: var(--gutter);
-  background: #101315;
+  background: var(--shell);
   border-bottom: 1px solid var(--line);
-  gap: clamp(16px, 2.2vw, 52px);
+  gap: clamp(10px, 1.35vw, 24px);
+}
+.dv-terminal .theme-toggle {
+  padding: 0;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  color: var(--dim);
+  gap: 0;
+}
+.dv-terminal .theme-toggle:is(:hover, :focus-visible) {
+  color: var(--salmon);
+  background: var(--dv-hover);
 }
 .dv-brand {
   flex: none;
@@ -14,12 +26,12 @@
 .dv-brand > span {
   font-size: 17px;
   gap: 6px;
-  color: #f6f3ed;
+  color: var(--dv-ink);
   font-weight: 675;
   letter-spacing: -0.045em;
 }
 .dv-brand rect {
-  fill: #f6f3ed;
+  fill: var(--dv-ink);
 }
 .dv-brand path {
   fill: var(--salmon);
@@ -30,9 +42,9 @@
   max-width: 600px;
   padding-left: 12px;
   color: var(--dim);
-  border: 1px solid #414b50;
+  border: 1px solid var(--field-border);
   border-radius: 2px;
-  background: #1b2023;
+  background: var(--dv-head);
 }
 .dv-command:focus-within {
   border-color: var(--salmon);
@@ -50,7 +62,7 @@
 .dv-terminal .dv-command input {
   font-size: 13px;
   flex: 1;
-  color: #f6f3ed;
+  color: var(--dv-ink);
   outline: none;
 }
 .dv-terminal .dv-command > button {
@@ -59,9 +71,9 @@
   flex: none;
 }
 .dv-command kbd {
-  color: #c1cbd0;
+  color: var(--dim);
   line-height: 1.25;
-  border-color: #424a4e;
+  border-color: var(--dv-rule);
 }
 .dv-palette {
   position: absolute;
@@ -69,9 +81,9 @@
   inset: calc(100% + 5px) 0 auto;
   min-width: min(390px, 60vw);
   max-height: 65dvh;
-  background: #191f22;
-  border: 1px solid #535f65;
-  box-shadow: 0 15px 36px #0007;
+  background: var(--surface);
+  border: 1px solid var(--dv-rule);
+  box-shadow: 0 15px 36px var(--float-shadow);
   overflow: auto;
   padding: 5px;
 }
@@ -82,10 +94,10 @@
   min-height: 40px;
   border-radius: 0;
   text-align: left;
-  color: #f6f3ed;
+  color: var(--dv-ink);
 }
 .dv-terminal .dv-palette button[aria-selected="true"] {
-  background: #372d28;
+  background: var(--dv-selected);
   color: var(--salmon);
 }
 .dv-palette small {
@@ -116,7 +128,7 @@
 }
 .dv-terminal :is(.dv-desktop-nav, .dv-mobile-nav) button:hover:not(:disabled) {
   background: none;
-  color: #f5f2eb;
+  color: var(--dv-ink);
 }
 .dv-terminal :is(.dv-desktop-nav, .dv-mobile-nav) button[aria-pressed="true"] {
   color: var(--salmon);
@@ -138,15 +150,15 @@
   max-height: calc(100dvh - 2 * var(--edge));
   padding: 0;
   margin: auto;
-  background: #181d20;
+  background: var(--surface);
   color: inherit;
-  border: 1px solid #485358;
-  box-shadow: 0 16px 52px #0005;
+  border: 1px solid var(--dv-rule);
+  box-shadow: 0 16px 52px var(--float-shadow);
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 .dv-sheet::backdrop {
-  background: #05080ab3;
+  background: var(--dv-scrim);
 }
 .dv-sheet-title,
 .dv-sheet-end {
@@ -154,14 +166,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: #181d20;
+  background: var(--surface);
   position: sticky;
   z-index: 2;
 }
 .dv-sheet-title {
   padding: 7px 12px 7px 18px;
   top: 0;
-  border-bottom: 1px solid #414b50;
+  border-bottom: 1px solid var(--dv-rule);
 }
 .dv-sheet-title h2 {
   font-size: 19px;
@@ -178,7 +190,7 @@
 }
 .dv-sheet-content p {
   font-size: 13px;
-  color: #c7d1d6;
+  color: var(--dim);
 }
 .dv-sheet-content p:last-child {
   margin-bottom: 0;
@@ -236,7 +248,7 @@
   color: var(--salmon);
 }
 .dv-terminal :is(.dv-lists, .dv-extra) button[aria-pressed="true"] {
-  background: #382d27;
+  background: var(--dv-selected);
   color: var(--salmon);
 }
 .dv-lists small {
@@ -325,7 +337,7 @@
 .dv-terminal .dv-sheet :is(input, select, button) {
   scroll-margin-block: 64px;
 }
-@media (max-width: 76rem) {
+@media (max-width: 82rem) {
   .dv-desktop-nav button > svg,
   .dv-command kbd {
     display: none;
@@ -334,7 +346,12 @@
     gap: clamp(9px, 1.3vw, 17px);
   }
   .dv-header {
-    gap: 16px;
+    gap: 10px;
+  }
+}
+@media (max-width: 64rem) {
+  .dv-desktop-nav {
+    gap: 9px;
   }
 }
 @media (max-width: 58rem), (max-height: 31rem) and (pointer: coarse) {
@@ -348,7 +365,7 @@
   }
   .dv-header {
     height: 57px;
-    gap: 14px;
+    gap: 7px;
   }
   .dv-command {
     max-width: none;
@@ -385,8 +402,8 @@
     height: var(--nav-height);
     padding: 0 max(var(--gutter), env(safe-area-inset-right)) env(safe-area-inset-bottom)
       max(var(--gutter), env(safe-area-inset-left));
-    background: #111517;
-    border-top: 1px solid #414b50;
+    background: var(--shell);
+    border-top: 1px solid var(--dv-rule);
   }
   .dv-terminal .dv-mobile-nav button {
     flex: 1;
@@ -438,15 +455,18 @@
     flex: 1;
   }
 }
-@media (max-width: 375px) {
+@media (max-width: 420px) {
   .dv-terminal .dv-command input::placeholder {
     font-size: 12px;
   }
   .dv-command > svg {
     display: none;
   }
-  .dv-header {
-    gap: 10px;
+}
+@media (max-width: 23rem) {
+  .dv-brand > span {
+    font-size: 0;
+    gap: 0;
   }
 }
 @media (max-height: 31rem) and (orientation: landscape) {
