@@ -65,7 +65,10 @@ describe("the first page's table of companies", () => {
     const { returnOnEquity } = await import("@/components/landing/screenData");
     for (const row of rows.filter((entry) => entry.kind === "operating" && entry.state !== "closed")) {
       const saved = savedMultiples(row.ticker)!.multiples;
-      expect([row.priceToBook, row.dividendYield], row.ticker).toEqual([saved.priceToBook ?? null, saved.dividendYield ?? null]);
+      // The generator rounds its companion figures for the saved file. Screens retain raw values.
+      const book = row.priceToBook === null ? null : Math.round(row.priceToBook * 100) / 100;
+      const yieldRate = row.dividendYield === null ? null : Math.round(row.dividendYield * 10000) / 10000;
+      expect([book, yieldRate], row.ticker).toEqual([saved.priceToBook ?? null, saved.dividendYield ?? null]);
     }
     // Return on equity: the last twelve months' net income over common equity at the latest balance sheet.
     const loaded = await loadWorkspace("KO");

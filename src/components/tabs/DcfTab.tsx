@@ -105,7 +105,7 @@ export function DcfTab() {
     );
   }
 
-  const base = results.dcf.base.impliedSharePrice;
+  const selectedValue = output.impliedSharePrice;
   const low = results.dcf.downside.impliedSharePrice;
   const high = results.dcf.upside.impliedSharePrice;
   // When terminal growth reaches WACC the perpetuity method has no value, and a blend falls back to the exit multiple alone.
@@ -114,8 +114,8 @@ export function DcfTab() {
   const opening = fellBack ? `On the exit multiple alone, the discounted cash flow (DCF) values` : `A discounted cash flow (DCF) values`;
   const summaryTitle = lens?.withheld ? "Valuation withheld · diagnostic cash flows only" :
     marketPrice !== null && marketPrice > 0
-      ? `${opening} ${name} at ${perShare(base)} a share in the base case, ${signedPercent(base / marketPrice - 1, 0).replace("+", "").replace("−", "")} ${base >= marketPrice ? "above" : "below"} the ${perShare(marketPrice)} ${priceName(quote!)}`
-      : `${opening} ${name} at ${perShare(base)} a share in the base case, in a range of ${perShare(low)} to ${perShare(high)}`;
+      ? `${opening} ${name} at ${perShare(selectedValue)} a share in the ${CASE_LABEL[activeCase].toLowerCase()} case, ${signedPercent(selectedValue / marketPrice - 1, 0).replace("+", "").replace("−", "")} ${selectedValue >= marketPrice ? "above" : "below"} the ${perShare(marketPrice)} ${priceName(quote!)}`
+      : `${opening} ${name} at ${perShare(selectedValue)} a share in the ${CASE_LABEL[activeCase].toLowerCase()} case, in a range of ${perShare(low)} to ${perShare(high)}`;
   const plainError = (message: string): string =>
     /^WACC \(.*must exceed terminal growth/.test(message)
       ? `Terminal growth (${percent(inputs.dcf.terminalGrowthRate, 2)}) is at or above WACC (${percent(output.wacc.wacc, 2)}), so the perpetuity method has no finite value${

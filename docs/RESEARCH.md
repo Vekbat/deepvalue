@@ -1,6 +1,8 @@
 # Research desk
 
-Choose **Electronic materials**, review the candidate list and desk tasks, then run the comparison. Select a fiscal period for individual sources and expand the history before interpreting changes. Check each company's fiscal calendar. A cross-sector basket is a research hypothesis, and filings must support any claim about the share of sales attributable to a theme.
+Check up to four companies in Monitor or enter `Compare APD LIN`. Open Research to see the latest fiscal results for those companies in the same order. With no companies checked, Research starts from the highlighted issuer. Select a period to inspect its inputs. Changing the ticker field updates the shared comparison only when the review succeeds.
+
+For a theme, open the group options, choose **Electronic materials**, review the candidate list and desk tasks, then run the comparison. Select a fiscal period for individual sources and expand the history before interpreting changes. Check each company's fiscal calendar. A cross-sector basket is a research hypothesis, and filings must support any claim about the share of sales attributable to a theme.
 
 The desk reads up to four issuers per request from the same saved snapshot as the monitor. An unknown, repeated or missing symbol, mismatched snapshot, unsupported tool or extra numerical field blocks the proposed scope. The saved data have multiple source dates. They do not support a point-in-time backtest.
 
@@ -8,11 +10,11 @@ The comparison uses unadjusted statement amounts with XBRL tags and links or dis
 
 The filing index searches issuer, form, filing date and accession. The text comparison searches pasted excerpts locally and shows matching lines or sentences, distinguishing new and missing language after case and whitespace normalization. Pasted passages stay in component memory and are excluded from provider requests, local storage and exports. Keyword matches can include historical language, risk boilerplate or edited copies. Confirm the speaker, scope, period and economic significance in the source. There is no automatic full-text EDGAR ingestion.
 
-## Optional planning with Claude
+## Optional planning with AI
 
-The keyless workflow is deterministic. The saved Claude demonstration uses the project's recorded response to a fictional deal. No paid requests run in the evaluation below. The additional planning route needs both an existing Anthropic configuration and explicit server opt-in via `DEEPVALUE_RESEARCH_AI=on`. Keep it disabled on public demos. Its same-origin check and existing allowance are safeguards, not account authentication. Enforce private access and provider spending limits before enabling on a host.
+The keyless workflow is deterministic. The saved AI demonstration uses the project's recorded response to a fictional deal. No paid requests run in the evaluation below. The additional planning route needs both an existing AI provider configuration and explicit server opt-in via `DEEPVALUE_RESEARCH_AI=on`. Keep it disabled on public demos. Its same-origin check and existing allowance are safeguards, not account authentication. Enforce private access and provider spending limits before enabling on a host.
 
-The paid request sends the typed question plus a fixed tool description and example baskets. It never sends pasted filing excerpts or personal notes automatically. Claude may propose only tickers, annual or quarterly frequency, supported tasks and a deal industry. The client and server validate the proposal, and the analyst must run it separately. This path produces no free-form numerical claims. The existing company workspace handles Claude memos and the existing deal reader handles transaction extraction. No credentials, paid API request or hosted deployment are required for the desk.
+The paid request sends the typed question plus a fixed tool description and example baskets. It never sends pasted filing excerpts or personal notes automatically. AI may propose only tickers, annual or quarterly frequency, supported tasks and a deal industry. The client and server validate the proposal, and the analyst must run it separately. This path produces no free-form numerical claims. The existing company workspace handles AI memos and the existing deal reader handles transaction extraction. No credentials, paid API request or hosted deployment are required for the desk.
 
 ## Evidence evaluation
 
@@ -23,7 +25,7 @@ npm test -- tests/ai tests/workspace/memoFacts.test.ts tests/terminal.test.ts
 node --import tsx -e 'console.log(require("./evals/evidence.ts").evaluateEvidence())'
 ```
 
-The deterministic evidence gate scored 48 synthetic decisions. It accepted 14 supported and zero unsupported claims and correctly withheld all 34 unsupported claims. Precision, recall and accuracy on these authored regression cases were 100%. Five of five stated citations on the previously captured Claude demonstration matched its source. No new provider charges occurred. The APD fixture independently checks FY2026 margin and free cash flow at full precision against the saved figures and checks missing, stale and non-comparable evidence. The planner tests use mocked provider responses.
+The deterministic evidence gate scored 48 synthetic decisions. It accepted 14 supported and zero unsupported claims and correctly withheld all 34 unsupported claims. Precision, recall and accuracy on these authored regression cases were 100%. Five of five stated citations on the previously captured AI demonstration matched its source. No new provider charges occurred. The APD fixture independently checks FY2026 margin and free cash flow at full precision against the saved figures and checks missing, stale and non-comparable evidence. The planner tests use mocked provider responses.
 
 These results measure regression behavior only. They do not estimate accuracy on unseen documents. The archived six-deal run in `evals/results/latest.json` records 58/58 fields, 17/17 quoted figures and estimated spend of about $0.03 in aggregate, or about $0.005 per historical success. The archived scores predate these validators and contain no full passage replay. Live performance and future unit cost remain unmeasured.
 

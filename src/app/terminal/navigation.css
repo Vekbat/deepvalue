@@ -1,0 +1,490 @@
+.dv-header {
+  position: relative;
+  z-index: 14;
+  flex: none;
+  height: 60px;
+  padding-inline: var(--gutter);
+  background: var(--shell);
+  border-bottom: 1px solid var(--line);
+  gap: clamp(10px, 1.35vw, 24px);
+}
+.dv-terminal .theme-toggle {
+  padding: 0;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  color: var(--dim);
+  gap: 0;
+}
+.dv-terminal .theme-toggle:is(:hover, :focus-visible) {
+  color: var(--salmon);
+  background: var(--dv-hover);
+}
+.dv-brand {
+  flex: none;
+}
+.dv-brand > span {
+  font-size: 17px;
+  gap: 6px;
+  color: var(--dv-ink);
+  font-weight: 675;
+  letter-spacing: -0.045em;
+}
+.dv-brand rect {
+  fill: var(--dv-ink);
+}
+.dv-brand path {
+  fill: var(--salmon);
+}
+.dv-command {
+  position: relative;
+  flex: 1;
+  max-width: 600px;
+  padding-left: 12px;
+  color: var(--dim);
+  border: 1px solid var(--field-border);
+  border-radius: 2px;
+  background: var(--dv-head);
+}
+.dv-command:focus-within {
+  border-color: var(--salmon);
+}
+.dv-command > svg {
+  flex: none;
+}
+.dv-terminal .dv-command > :is(button, input) {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  min-height: 35px;
+}
+.dv-terminal .dv-command input {
+  font-size: 13px;
+  flex: 1;
+  color: var(--dv-ink);
+  outline: none;
+}
+.dv-terminal .dv-command > button {
+  width: 35px;
+  justify-content: center;
+  flex: none;
+}
+.dv-command kbd {
+  color: var(--dim);
+  line-height: 1.25;
+  border-color: var(--dv-rule);
+}
+.dv-palette {
+  position: absolute;
+  z-index: 30;
+  inset: calc(100% + 5px) 0 auto;
+  min-width: min(390px, 60vw);
+  max-height: 65dvh;
+  background: var(--surface);
+  border: 1px solid var(--dv-rule);
+  box-shadow: 0 15px 36px var(--float-shadow);
+  overflow: auto;
+  padding: 5px;
+}
+.dv-terminal .dv-palette button {
+  width: 100%;
+  background: none;
+  border: 0;
+  min-height: 40px;
+  border-radius: 0;
+  text-align: left;
+  color: var(--dv-ink);
+}
+.dv-terminal .dv-palette button[aria-selected="true"] {
+  background: var(--dv-selected);
+  color: var(--salmon);
+}
+.dv-palette small {
+  margin-left: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dv-palette .logo {
+  flex: none;
+}
+.dv-desktop-nav {
+  height: 100%;
+  margin-left: auto;
+  gap: clamp(10px, 1.35vw, 32px);
+}
+.dv-terminal :is(.dv-desktop-nav, .dv-mobile-nav) button {
+  color: var(--dim);
+  height: 100%;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-weight: 550;
+  gap: 6px;
+  justify-content: center;
+  flex: none;
+}
+.dv-terminal :is(.dv-desktop-nav, .dv-mobile-nav) button:hover:not(:disabled) {
+  background: none;
+  color: var(--dv-ink);
+}
+.dv-terminal :is(.dv-desktop-nav, .dv-mobile-nav) button[aria-pressed="true"] {
+  color: var(--salmon);
+  background: none;
+  box-shadow: inset 0 -2px var(--salmon);
+}
+.dv-terminal :is(nav, .dv-extra) button b {
+  margin-left: 2px;
+  color: var(--salmon);
+  font-weight: 675;
+}
+.dv-mobile-nav {
+  display: none;
+}
+.dv-sheet {
+  --edge: max(10px, env(safe-area-inset-bottom));
+  width: min(520px, calc(100vw - 24px));
+  height: fit-content;
+  max-height: calc(100dvh - 2 * var(--edge));
+  padding: 0;
+  margin: auto;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--dv-rule);
+  box-shadow: 0 16px 52px var(--float-shadow);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.dv-sheet::backdrop {
+  background: var(--dv-scrim);
+}
+.dv-sheet-title,
+.dv-sheet-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface);
+  position: sticky;
+  z-index: 2;
+}
+.dv-sheet-title {
+  padding: 7px 12px 7px 18px;
+  top: 0;
+  border-bottom: 1px solid var(--dv-rule);
+}
+.dv-sheet-title h2 {
+  font-size: 19px;
+}
+.dv-terminal .dv-sheet-title button {
+  width: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  justify-content: center;
+}
+.dv-sheet-content {
+  padding: 14px 18px 20px;
+}
+.dv-sheet-content p {
+  font-size: 13px;
+  color: var(--dim);
+}
+.dv-sheet-content p:last-child {
+  margin-bottom: 0;
+}
+.dv-sheet-content > input {
+  width: 100%;
+}
+.dv-sheet-content h3 {
+  font-size: 16px;
+}
+.dv-sheet-end {
+  bottom: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+.dv-rail {
+  margin: 0 auto 0 0;
+  max-height: 100dvh;
+  height: 100dvh;
+  width: min(320px, 100%);
+}
+.dv-rail .dv-sheet-content {
+  padding: 0 9px max(30px, env(safe-area-inset-bottom));
+}
+.dv-lists .dv-eyebrow {
+  margin: 12px 0 4px;
+  padding: 14px 9px 3px;
+  border-top: 1px solid var(--line);
+}
+.dv-terminal :is(.dv-lists, .dv-extra) :is(button, a) {
+  color: inherit;
+  justify-content: flex-start;
+  background: none;
+  border: none;
+  width: 100%;
+  min-height: 40px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dv-terminal .dv-extra :is(button, a) {
+  border-bottom: 1px solid var(--line);
+  padding-inline: 4px;
+}
+.dv-terminal .dv-extra {
+  margin-bottom: 12px;
+}
+.dv-terminal .dv-extra a {
+  color: var(--salmon);
+}
+.dv-terminal .dv-lists button {
+  justify-content: space-between;
+  padding: 6px 9px;
+}
+.dv-terminal .dv-lists .dv-feature {
+  color: var(--salmon);
+}
+.dv-terminal :is(.dv-lists, .dv-extra) button[aria-pressed="true"] {
+  background: var(--dv-selected);
+  color: var(--salmon);
+}
+.dv-lists small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dv-column-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 12px 0;
+}
+.dv-column-grid button {
+  justify-content: space-between;
+  text-align: left;
+}
+.dv-terminal .dv-column-order {
+  color: var(--mint);
+  font-size: 12px;
+}
+.dv-resize input {
+  flex: 1;
+  background: none;
+  padding: 0;
+}
+.dv-saved {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  padding-block: 4px;
+}
+.dv-saved button:first-child {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dv-saved + details {
+  margin-top: 18px;
+}
+.dv-dates {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.dv-dates dd {
+  text-align: right;
+}
+.dv-dates dt {
+  color: var(--dim);
+}
+.dv-filter-fields label {
+  flex: 1 0 46%;
+  flex-wrap: wrap;
+}
+.dv-filter-fields label > select {
+  width: 100%;
+}
+.dv-terminal .dv-rule {
+  width: 100%;
+  flex-wrap: nowrap;
+}
+.dv-filter-fields .dv-rule select:first-child {
+  flex: 1;
+}
+.dv-filter-fields .dv-rule label {
+  flex: none;
+  gap: 3px;
+}
+.dv-terminal .dv-rule button {
+  flex: none;
+}
+.dv-sheet-content .dv-sheet-end {
+  margin-bottom: -18px;
+  padding-bottom: 12px;
+}
+.dv-filter-panel .dv-tools {
+  align-items: flex-end;
+  gap: 14px;
+}
+.dv-sheet :is(.dv-filter-panel > details, .dv-saved) {
+  overflow-wrap: anywhere;
+}
+.dv-terminal .dv-sheet :is(input, select, button) {
+  scroll-margin-block: 64px;
+}
+@media (max-width: 82rem) {
+  .dv-desktop-nav button > svg,
+  .dv-command kbd {
+    display: none;
+  }
+  .dv-desktop-nav {
+    gap: clamp(9px, 1.3vw, 17px);
+  }
+  .dv-header {
+    gap: 10px;
+  }
+}
+@media (max-width: 64rem) {
+  .dv-desktop-nav {
+    gap: 9px;
+  }
+}
+@media (max-width: 58rem), (max-height: 31rem) and (pointer: coarse) {
+  .dv-terminal {
+    --nav-height: calc(54px + env(safe-area-inset-bottom));
+    padding-bottom: var(--nav-height);
+  }
+  .dv-terminal .dv-desktop-nav,
+  .dv-terminal .dv-resize {
+    display: none;
+  }
+  .dv-header {
+    height: 57px;
+    gap: 7px;
+  }
+  .dv-command {
+    max-width: none;
+    margin-left: auto;
+    padding-left: 8px;
+    gap: 6px;
+  }
+  .dv-terminal .dv-command input {
+    font-size: 16px;
+  }
+  .dv-terminal .dv-command input::placeholder {
+    font-size: 13px;
+  }
+  .dv-terminal .dv-command > :is(button, input) {
+    min-height: 44px;
+  }
+  .dv-terminal .dv-command > button,
+  .dv-terminal .dv-sheet-title button {
+    width: 44px;
+  }
+  .dv-brand > span {
+    font-size: 15px;
+    gap: 4px;
+  }
+  .dv-brand svg {
+    width: 21px;
+  }
+  .dv-mobile-nav {
+    display: flex;
+    align-items: stretch;
+    position: fixed;
+    z-index: 13;
+    inset: auto 0 0;
+    height: var(--nav-height);
+    padding: 0 max(var(--gutter), env(safe-area-inset-right)) env(safe-area-inset-bottom)
+      max(var(--gutter), env(safe-area-inset-left));
+    background: var(--shell);
+    border-top: 1px solid var(--dv-rule);
+  }
+  .dv-terminal .dv-mobile-nav button {
+    flex: 1;
+    flex-direction: column;
+    padding: 0;
+    gap: 2px;
+    font-size: 11.5px;
+  }
+  .dv-terminal .dv-mobile-nav button[aria-pressed="true"] {
+    box-shadow: inset 0 2px var(--salmon);
+  }
+  .dv-palette {
+    position: fixed;
+    inset: 53px 8px auto;
+    max-height: min(45dvh, 350px);
+  }
+  .dv-terminal :is(.dv-palette, .dv-extra, .dv-lists, .dv-saved, .dv-rule) :is(button, a) {
+    min-height: 44px;
+  }
+  .dv-terminal .dv-sheet :is(input:not([type="checkbox"]), select) {
+    font-size: 16px;
+  }
+  .dv-terminal .dv-sheet :is(button, a:not(p a)) {
+    min-width: 44px;
+  }
+  .dv-sheet-content {
+    padding: 12px 14px 20px;
+  }
+  .dv-terminal .dv-rule {
+    flex-wrap: wrap;
+  }
+  .dv-terminal .dv-rule :is(input, select) {
+    padding-inline: 4px;
+  }
+  .dv-terminal .dv-rule select:first-child {
+    flex-basis: 100%;
+  }
+  .dv-filter-fields label {
+    flex-basis: 100%;
+  }
+  .dv-filter-fields > label {
+    justify-content: space-between;
+  }
+  .dv-filter-fields > label:has(input[type="checkbox"]) {
+    justify-content: flex-start;
+    min-height: 44px;
+  }
+  .dv-filter-fields .dv-rule label {
+    flex: 1;
+  }
+}
+@media (max-width: 420px) {
+  .dv-terminal .dv-command input::placeholder {
+    font-size: 12px;
+  }
+  .dv-command > svg {
+    display: none;
+  }
+}
+@media (max-width: 23rem) {
+  .dv-brand > span {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-height: 31rem) and (orientation: landscape) {
+  .dv-terminal {
+    --nav-height: calc(45px + env(safe-area-inset-bottom));
+  }
+  .dv-header {
+    height: 48px;
+  }
+  .dv-terminal .dv-mobile-nav button {
+    flex-direction: row;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .dv-command {
+    max-width: 520px;
+  }
+  .dv-palette {
+    top: 47px;
+  }
+}

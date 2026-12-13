@@ -67,9 +67,10 @@ describe("reviewable research", () => {
       });
     try {
       vi.stubEnv("DEEPVALUE_RESEARCH_AI", "off");
-      expect((await GET().json()).enabled).toBe(false);
+      expect(await GET().json()).toEqual({ enabled: false, model: null });
       expect((await POST(make(true))).status).toBe(503);
       vi.stubEnv("DEEPVALUE_RESEARCH_AI", "on");
+      expect(await GET().json()).toEqual({ enabled: true, model: "AI" });
       expect((await POST(make(false))).status).toBe(400);
       expect(askStructured).not.toHaveBeenCalled();
       const stub = {
@@ -80,7 +81,7 @@ describe("reviewable research", () => {
       vi.mocked(askStructured).mockResolvedValueOnce({ ...stub, value: { ...plan, symbols: ["MISSING"] } });
       expect((await POST(make(true))).status).toBe(422);
       vi.mocked(askStructured).mockResolvedValueOnce({ ...stub, value: plan });
-      expect(await (await POST(make(true))).json()).toEqual({ plan, model: "fixture" });
+      expect(await (await POST(make(true))).json()).toEqual({ plan, model: "AI" });
     } finally {
       vi.unstubAllEnvs();
     }

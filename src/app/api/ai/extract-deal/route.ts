@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AI_LABEL } from "@/ai/modelName";
 import { readJson } from "../../bodyLimit";
 import { takeAllowance, visitorOf } from "@/ai/allowance";
 import { aiConfigured, type AiFailureKind } from "@/ai/client";
@@ -24,8 +25,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Send the text as JSON: { \"text\": \"…\" }." }, { status: 400 });
   }
 
-  // Charged only when Claude is about to be asked: not for a text refused by its checks or answered from memory.
+  // Only charge for a live request after validation and cache lookup.
   const result = await extractDeal(text, () => (aiConfigured() ? takeAllowance("other", visitorOf(request)) : { ok: true as const }));
   if (!result.ok) return NextResponse.json({ error: result.message, kind: result.kind }, { status: STATUS[result.kind] });
-  return NextResponse.json(result.value);
+  return NextResponse.json({ ...result.value, model: AI_LABEL });
 }

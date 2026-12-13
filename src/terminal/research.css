@@ -1,17 +1,28 @@
 .rd-desk {
-  max-width: 76rem;
+  max-width: 78rem;
   margin: auto;
-  padding: 28px 24px 72px;
+  padding: 20px var(--gutter) 32px;
 }
-.rd-desk h1 {
+.rd-desk .rd-heading,
+.rd-desk .rd-controls,
+.rd-desk .rd-pending {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.rd-desk .rd-controls,
+.rd-desk .rd-pending {
+  align-items: center;
+  gap: 8px;
+}
+.rd-desk .rd-pending {
   margin-top: 8px;
-}
-.rd-desk > p {
-  max-width: 78ch;
 }
 .rd-desk fieldset {
   border: 0;
-  padding: 6px 0;
+  padding: 12px 0;
+  min-inline-size: 0;
 }
 .rd-desk form {
   display: block;
@@ -19,12 +30,18 @@
 .rd-desk .dv-row {
   flex-wrap: wrap;
 }
-.rd-desk .dv-tools label {
+.rd-desk .rd-hint {
+  display: none;
+}
+.rd-desk .rd-controls label {
   flex: 1 1 18rem;
   max-width: 26rem;
+  font-size: 13px;
 }
-.rd-desk .dv-tools label input {
+.rd-desk .rd-controls input {
   flex: 1;
+  font-weight: 600;
+  color: var(--dv-ink);
 }
 .rd-desk .rd-steps {
   display: flex;
@@ -36,25 +53,46 @@
   min-height: 32px;
 }
 .rd-desk .rd-results {
-  padding-block: 20px;
+  padding-block: 12px;
   border-top: 1px solid var(--line);
+}
+.rd-desk .rd-results h2 {
+  font-size: 18px;
+}
+.dv-terminal .rd-desk .dv-scroll {
+  max-height: max(14rem, 45dvh);
+  scroll-padding-top: 40px;
+}
+.rd-desk .dv-scroll tr {
+  cursor: pointer;
 }
 .rd-desk .dv-scroll td button {
   background: none;
   border: 0;
-  padding: 0;
+  padding: 5px 0;
+  text-align: left;
+  line-height: 1.3;
+}
+.rd-desk .dv-scroll td button b {
   color: var(--salmon);
+}
+.rd-desk .dv-scroll td button small {
+  display: block;
 }
 .rd-desk .rd-source {
   border-left: 2px solid var(--salmon);
   background: var(--panel);
-  padding: 14px;
+  padding: 12px 14px;
   margin: 12px 0;
+  scroll-margin-block: 14px 72px;
+}
+.rd-desk .rd-source button {
+  margin-top: 8px;
 }
 .rd-source > div:not(.dv-eyebrow),
 .rd-peer {
   display: grid;
-  grid-template-columns: minmax(13rem, 29%) 1fr;
+  grid-template-columns: minmax(13rem, 29%) minmax(0, 1fr);
   align-items: baseline;
   gap: 12px;
   padding: 8px 0;
@@ -65,6 +103,8 @@
 .rd-desk .rd-peer a {
   display: inline;
   color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .rd-source svg {
   display: inline;
@@ -108,29 +148,155 @@
   border: 1px solid var(--line);
   resize: vertical;
 }
-@media (max-width: 48rem) {
-  .rd-desk {
-    padding: 20px 12px 90px;
+@media (max-width: 58rem), (pointer: coarse) {
+  .dv-terminal .rd-desk {
+    padding-block: 12px max(20px, env(safe-area-inset-bottom));
   }
-  .rd-desk .rd-steps label,
-  .rd-desk summary {
+  .dv-terminal .rd-desk :is(button, select, label, summary, a) {
     min-height: 44px;
+    min-width: 44px;
+  }
+  .dv-terminal .rd-desk :is(.rd-source, .rd-peer, p) a {
+    display: inline-block;
+    align-content: center;
+  }
+  .dv-terminal .rd-desk details {
+    padding-block: 2px;
   }
   .rd-desk .rd-steps {
     gap: 0 12px;
+  }
+  .rd-desk fieldset {
+    padding-block: 8px;
+  }
+  .rd-desk .rd-source {
+    margin-block: 8px;
+  }
+  .rd-desk .rd-paste textarea {
+    font-size: 16px;
+  }
+}
+@media (max-width: 45rem) {
+  .dv-terminal .rd-heading h1 {
+    font-size: 21px;
+  }
+  .rd-desk .rd-controls label {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .rd-desk .rd-controls :is(select, button) {
+    flex: 1 1 auto;
+  }
+  .rd-desk .rd-results {
+    padding-block: 7px;
+  }
+  .rd-desk .rd-results h2 {
+    font-size: 15px;
+    flex: 1;
+  }
+  .rd-desk .rd-results .dv-buttons button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .rd-desk .rd-source {
+    padding: 10px;
   }
   .rd-desk .rd-source > div:not(.dv-eyebrow),
   .rd-desk .rd-peer,
   .rd-paste {
     grid-template-columns: 1fr;
-    gap: 5px;
+    gap: 4px;
+  }
+  .rd-desk .dv-scroll td button .logo {
+    display: none;
+  }
+  .rd-desk .dv-scroll td button small {
+    font-size: 11px;
+  }
+  .dv-terminal .rd-desk .dv-scroll :is(td, th) {
+    padding-inline: 6px;
   }
   .rd-desk .dv-tools label,
   .rd-desk .dv-tools select {
     width: 100%;
     max-width: none;
   }
-  .rd-paste textarea {
+}
+.rd-desk .rd-paired {
+  display: none;
+}
+@media (max-width: 33rem) {
+  .rd-desk .rd-standalone {
+    display: none;
+  }
+  .rd-desk .rd-paired {
+    display: inline;
+  }
+  .dv-terminal .rd-desk .rd-fiscal small.rd-paired {
+    display: block;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .dv-terminal .rd-desk .dv-scroll .rd-fiscal :is(th, td) {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  .rd-desk .rd-fiscal button {
+    white-space: normal;
+  }
+}
+@media (min-width: 45.0625rem) and (max-height: 31rem) {
+  .dv-terminal .rd-desk {
+    padding-block-start: 2px;
+  }
+  .rd-desk .rd-heading {
+    float: left;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    padding-right: 10px;
+    min-height: 44px;
+  }
+  .rd-desk .rd-heading h1 {
     font-size: 16px;
+  }
+  .rd-desk .rd-heading small {
+    font-size: 11px;
+  }
+  .rd-desk .rd-controls {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .rd-desk .rd-controls label {
+    flex-basis: 13rem;
+  }
+  .rd-desk .rd-controls :is(button, select) {
+    flex-shrink: 0;
+    padding-inline: 6px;
+  }
+  .rd-desk form fieldset {
+    padding: 0;
+  }
+  .rd-desk .rd-results {
+    padding-block: 0;
+    margin-top: 2px;
+    clear: both;
+  }
+  .rd-desk .rd-subtitle {
+    display: none;
+  }
+  .rd-desk .rd-hint {
+    display: inline;
+    font-size: 11px;
+    color: var(--dim);
+  }
+  .rd-desk .dv-row h2 {
+    font-size: 15px;
+  }
+  .rd-desk .dv-scroll th {
+    height: 24px;
+  }
+  .rd-desk .dv-scroll td button {
+    padding-block: 1px;
   }
 }

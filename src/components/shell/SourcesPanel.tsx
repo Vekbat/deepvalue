@@ -193,7 +193,7 @@ function SourceDetail({ source, result, label }: { source: FigureSource; result:
               href={source.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-claret underline hover:no-underline"
+              className="inline-flex items-center gap-1.5 text-claret underline hover:no-underline max-[73.75rem]:min-h-11"
             >
               Open the filing on sec.gov
               <ExternalLink aria-hidden size={13} strokeWidth={1.75} />
@@ -220,7 +220,7 @@ function SourceDetail({ source, result, label }: { source: FigureSource; result:
           </dl>
           <blockquote className="mt-3 border-l-2 border-rule pl-3 text-ink-2 break-words">{source.quote}</blockquote>
           <p className="mt-2 text-ink-3">
-            Claude read this figure from the report. The passage was then found in the report&rsquo;s text and checked to contain the number.
+            AI read this figure from the report. The passage was then found in the report&rsquo;s text and checked to contain the number.
           </p>
         </>
       );
@@ -252,7 +252,7 @@ function SourceDetail({ source, result, label }: { source: FigureSource; result:
           <p>{source.basis}</p>
           {source.overrides && (
             <p className="mt-2 text-ink-2">
-              This value applies to the {source.overrides === "dcf" ? "DCF" : "LBO"} only. The shared value is unchanged.
+              This entire row is separate from Financials for every forecast year in the {source.overrides === "dcf" ? "DCF" : "LBO"}. Choose “Use the shared values” to reconnect all overridden rows.
             </p>
           )}
         </>
@@ -297,14 +297,26 @@ export function SourcesPanel({ readOnly = false }: { readOnly?: boolean }) {
   }, [store]);
 
   return (
-    <aside aria-label="Sources" className="flex h-full flex-col border-l border-rule bg-panel">
+    <aside aria-label="Sources" className="flex h-full flex-col border-l border-rule bg-panel max-[73.75rem]:h-auto max-[73.75rem]:max-h-[calc(46dvh-1px)]">
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-rule px-4">
-        <h2 className="text-ui font-semibold">Sources</h2>
+        <h2 className="mr-auto text-ui font-semibold">Sources</h2>
+        {!readOnly && selected?.editable && (
+          <button
+            type="button"
+            className="mr-2 min-h-11 px-3 font-semibold text-input hover:underline"
+            onClick={() => {
+              const button = document.querySelector<HTMLButtonElement>(`button.cell[data-cell-id="${CSS.escape(selected.id)}"][aria-pressed="true"]`);
+              button?.dispatchEvent(new Event("edit-figure"));
+            }}
+          >
+            Edit
+          </button>
+        )}
         {selected && (
           <button
             type="button"
             onClick={() => store.getState().select(null)}
-            className="-mr-1.5 grid size-7 place-items-center rounded-control text-ink-2 hover:bg-panel-strong hover:text-ink"
+            className="-mr-1.5 grid size-7 place-items-center rounded-control text-ink-2 hover:bg-panel-strong hover:text-ink max-[73.75rem]:size-11"
             aria-label="Clear the selected figure"
           >
             <X aria-hidden size={15} strokeWidth={1.75} />
@@ -316,68 +328,71 @@ export function SourcesPanel({ readOnly = false }: { readOnly?: boolean }) {
       <p aria-live="polite" className="sr-only">
         {selected ? `${selected.label}${selected.period ? `, ${selected.period}` : ""}: ${selected.display}. ${KIND_LABEL[selected.source.kind]}.` : ""}
       </p>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        {selected ? (
-          // Filing tags and formulas can be one long unbroken word; they wrap wherever they must to stay in the panel.
-          <div key={selected.id} className="source-settle [overflow-wrap:anywhere]">
-            <p className="text-ink-2">
-              {selected.label}
-              {selected.period ? `, ${selected.period}` : ""}
+      {/* In the bottom sheet, details and the expandable legend share one scroll region under the fixed header. */}
+      <div key={selected?.id} className="contents max-[73.75rem]:block max-[73.75rem]:min-h-0 max-[73.75rem]:overflow-y-auto max-[73.75rem]:overscroll-contain max-[73.75rem]:pb-[env(safe-area-inset-bottom)]">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          {selected ? (
+            // Filing tags and formulas can be one long unbroken word; they wrap wherever they must to stay in the panel.
+            <div className="source-settle [overflow-wrap:anywhere]">
+              <p className="text-ink-2">
+                {selected.label}
+                {selected.period ? `, ${selected.period}` : ""}
+              </p>
+              {/* The figure keeps the form it has in its table, so the panel never loses what the table said. */}
+              <p id="source-anchor" className="figures mt-0.5 text-title leading-tight font-semibold">
+                <span className={PANEL_FORM[selected.source.kind]}>{selected.display}</span>
+                {selected.source.kind === "estimated" && <span aria-hidden className="ml-1 inline-block size-2 rounded-full border border-current align-middle" />}
+              </p>
+              <p className="mt-4 mb-2 border-t border-rule-strong pt-2 font-semibold">{KIND_LABEL[selected.source.kind]}</p>
+              <SourceDetail source={selected.source} result={selected.display} label={selected.label} />
+            </div>
+          ) : (
+            <p className="max-w-[32ch] text-ink-2">
+              Select any figure to see where it comes from: the filing and tag it was reported under, or the formula
+              that produced it.
             </p>
-            {/* The figure keeps the form it has in its table, so the panel never loses what the table said. */}
-            <p id="source-anchor" className="figures mt-0.5 text-title leading-tight font-semibold">
-              <span className={PANEL_FORM[selected.source.kind]}>{selected.display}</span>
-              {selected.source.kind === "estimated" && <span aria-hidden className="ml-1 inline-block size-2 rounded-full border border-current align-middle" />}
-            </p>
-            <p className="mt-4 mb-2 border-t border-rule-strong pt-2 font-semibold">{KIND_LABEL[selected.source.kind]}</p>
-            <SourceDetail source={selected.source} result={selected.display} label={selected.label} />
-          </div>
-        ) : (
-          <p className="max-w-[32ch] text-ink-2">
-            Select any figure to see where it comes from: the filing and tag it was reported under, or the formula
-            that produced it.
-          </p>
-        )}
-      </div>
-
-      {/* Beside the page the legend is always open; as a sheet over the page it folds away behind its heading. */}
-      <details open={wide} className="group shrink-0 border-t border-rule px-4 py-3">
-        {/* Beside the page the heading cannot fold the legend away: not by a key either, as nothing would reopen it. */}
-        <summary
-          tabIndex={wide ? -1 : undefined}
-          onClick={(event) => {
-            if (wide) event.preventDefault();
-          }}
-          className="mb-1.5 cursor-pointer list-none text-note font-semibold text-ink-2 min-[73.8125rem]:pointer-events-none min-[73.8125rem]:cursor-default">
-          How figures are marked
-          <ChevronRight aria-hidden size={13} strokeWidth={1.75} className="ml-0.5 inline-block align-[-2px] transition-transform group-open:rotate-90 min-[73.8125rem]:hidden" />
-        </summary>
-        <ul className="space-y-1 text-note">
-          {LEGEND.filter((entry) => !readOnly || entry.meaning !== "Changed for one model only").map((entry) => (
-            <li key={entry.meaning} className="grid grid-cols-[3.25rem_1fr] items-baseline gap-2">
-              <span className="figures relative pr-2 text-right text-table">
-                <span className={entry.className}>{entry.sample}</span>
-                {entry.ring && <span aria-hidden className="absolute top-1/2 right-0 -mt-[0.15625rem] size-[0.3125rem] rounded-full border border-ink" />}
-              </span>
-              <span className="text-ink-2">{entry.meaning}</span>
-            </li>
-          ))}
-          {!readOnly && (
-            <li className="grid grid-cols-[3.25rem_1fr] items-baseline gap-2">
-              <span className="figures relative pr-2 text-right text-table">
-                <span aria-hidden className="mr-1 inline-block size-1 bg-moved align-middle" />
-                <span className="text-ink">1,234</span>
-              </span>
-              <span className="text-ink-2">Moved by your last edit</span>
-            </li>
           )}
-        </ul>
-        <p className="mt-2 text-note text-ink-3">
-          {readOnly
-            ? "Keys: arrows move between figures, Esc clears, ⌘K searches."
-            : "Keys: arrows move between figures, Enter edits, Esc cancels or clears, ⌘Z undoes, ⌘K searches."}
-        </p>
-      </details>
+        </div>
+
+        {/* Beside the page the legend is always open; as a sheet over the page it folds away behind its heading. */}
+        <details open={wide} className="group shrink-0 border-t border-rule px-4 py-3">
+          {/* Beside the page the heading cannot fold the legend away: not by a key either, as nothing would reopen it. */}
+          <summary
+            tabIndex={wide ? -1 : undefined}
+            onClick={(event) => {
+              if (wide) event.preventDefault();
+            }}
+            className="mb-1.5 cursor-pointer list-none text-note font-semibold text-ink-2 min-[73.8125rem]:pointer-events-none min-[73.8125rem]:cursor-default">
+            How figures are marked
+            <ChevronRight aria-hidden size={13} strokeWidth={1.75} className="ml-0.5 inline-block align-[-2px] transition-transform group-open:rotate-90 min-[73.8125rem]:hidden" />
+          </summary>
+          <ul className="space-y-1 text-note">
+            {LEGEND.filter((entry) => !readOnly || entry.meaning !== "Changed for one model only").map((entry) => (
+              <li key={entry.meaning} className="grid grid-cols-[3.25rem_1fr] items-baseline gap-2">
+                <span className="figures relative pr-2 text-right text-table">
+                  <span className={entry.className}>{entry.sample}</span>
+                  {entry.ring && <span aria-hidden className="absolute top-1/2 right-0 -mt-[0.15625rem] size-[0.3125rem] rounded-full border border-ink" />}
+                </span>
+                <span className="text-ink-2">{entry.meaning}</span>
+              </li>
+            ))}
+            {!readOnly && (
+              <li className="grid grid-cols-[3.25rem_1fr] items-baseline gap-2">
+                <span className="figures relative pr-2 text-right text-table">
+                  <span aria-hidden className="mr-1 inline-block size-1 bg-moved align-middle" />
+                  <span className="text-ink">1,234</span>
+                </span>
+                <span className="text-ink-2">Moved by your last edit</span>
+              </li>
+            )}
+          </ul>
+          <p className="mt-2 text-note text-ink-3">
+            {readOnly
+              ? "Keys: arrows move between figures, Esc clears, ⌘K searches."
+              : "Keys: arrows move between figures, Enter edits, Esc cancels or clears, ⌘Z undoes, ⌘K searches."}
+          </p>
+        </details>
+      </div>
     </aside>
   );
 }

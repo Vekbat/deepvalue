@@ -16,6 +16,14 @@ describe("POST /api/report/open", () => {
     expect(response.status).toBe(200);
   });
 
+  it("does not echo a private model ID from an older reading into either copy", async () => {
+    const response = await post({ ...valid, report: { ...reading.report, model: "private-model" } });
+    const body = await response.json();
+    expect(body.report.model).toBe("AI");
+    expect(body.workspace.company.report.model).toBe("AI");
+    expect(JSON.stringify(body)).not.toContain("private-model");
+  });
+
   it("refuses a statement or line name that is not the app's own, and leaves every object untouched", async () => {
     const row = { ...reading.checked.rows[0]!, location: "page 1", values: [{ fiscalYear: 2025, value: 1, status: "verified" }] };
     for (const bad of [

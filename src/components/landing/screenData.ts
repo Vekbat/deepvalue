@@ -9,7 +9,9 @@ import { adjustedFinancials } from "@/workspace/adjustments";
 import { loadCompany } from "@/workspace/load";
 import { kindPeerFigures } from "@/data/reference/kindPeerFigures";
 import { headlineOn } from "@/workspace/headlineBand";
-import { peerFigures } from "@/workspace/peers";
+import { operatingBookAndYield, peerFigures, tradingMetrics } from "@/workspace/peers";
+import { tradingMultiples } from "@/engines/comps/engine";
+import { reitScreenFigures } from "@/workspace/kinds/reit";
 import { compsFor } from "@/workspace/relative";
 import { evaluate } from "@/workspace/model";
 import type { ScreenRow } from "./screen";
@@ -26,8 +28,6 @@ function latestSharesOf(block: SectorBlock): number | null {
 }
 
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
-/** Rounded for the page: the rows are sent to the browser, and a figure is never shown to more places than these. */
-const round = (value: number | null, places: number): number | null => (value === null ? null : Number(value.toFixed(places)));
 const ratio = (top: number | null | undefined, bottom: number | null | undefined): number | null =>
   finite(top) && finite(bottom) && bottom > 0 ? top / bottom : null;
 
@@ -74,8 +74,8 @@ function closed(entry: UniverseEntry): ScreenRow {
  * Every company in the index as a row of the first page's table, valued on the saved snapshots alone: the table makes
  * no request to the SEC or a price feed. The value is each company's headline on its starting assumptions: for an
  * operating company the same DCF or comparable multiple its own page opens on; for a bank, insurer, REIT or sum-of-the-parts company its
- * kind's headline, with the method named. P/B and the dividend yield of an operating company are the saved ones
- * (peer-multiples.json); a kind's come from its spec's share figures.
+ * kind's headline, with the method named. Preserve precision for filtering, sorting, API requests and exports.
+ * Only the presentation layer rounds. Operating P/B and dividend yield follow the saved peer generator's basis.
  */
 async function build(): Promise<ScreenRow[]> {
   const saved = resolveDataSources({ DATA_MODE: "demo" });
@@ -101,7 +101,9 @@ async function build(): Promise<ScreenRow[]> {
       const price = quote && finite(quote.price) ? quote.price : null;
       const shares = company.sector ? latestSharesOf(company.sector) : null;
       const share = spec.shareFigures(company, results, quote);
-      const pe = share.priceEarnings ?? kindPeerFigures([entry.ticker])[entry.ticker]?.figures.priceEarnings;
+      // A missing REIT P/E cannot fall back to the REIT model's P/FFO or to peer data.
+      const reit = loaded.kind === "reit" ? reitScreenFigures(company, results) : null;
+      const pe = reit ? reit.priceEarnings : share.priceEarnings ?? kindPeerFigures([entry.ticker])[entry.ticker]?.figures.priceEarnings;
       rows.push({
         ticker: entry.ticker,
         name: displayName(entry.name),
@@ -111,18 +113,19 @@ async function build(): Promise<ScreenRow[]> {
         state: entry.state === "covered-with-review" ? "review" : "open",
         note: entry.state === "covered-with-review" ? "Default figures under review" : null,
         price,
-        marketCap: price !== null && finite(shares) ? Math.round((price * shares) / 1e6) * 1e6 : null,
-        value: round(finite(value) && value > 0 ? value : null, 2),
+        marketCap: price !== null && finite(shares) ? price * shares : null,
+        value: finite(value) && value > 0 ? value : null,
         // A spec's method may be written to run on in a sentence ("excess return on tangible book"); here it stands alone.
         method: capitalised(headline.short ?? headline.method),
-        gap: round(finite(value) && value > 0 && price !== null && price > 0 ? value / price - 1 : null, 8),
+        gap: finite(value) && value > 0 && price !== null && price > 0 ? value / price - 1 : null,
         evEbitda: null,
         priceEarnings: finite(pe) ? pe : null,
+        ...(reit && { priceToFfo: reit.priceToFfo, ffoPeriodEnd: reit.ffoPeriodEnd }),
         growth: null,
         margin: null,
-        priceToBook: finite(share.priceToBook) ? round(share.priceToBook, 2) : null,
-        dividendYield: finite(share.dividendYield) ? round(share.dividendYield, 4) : null,
-        returnOnEquity: finite(share.returnOnEquity) ? round(share.returnOnEquity, 4) : null,
+        priceToBook: finite(share.priceToBook) ? share.priceToBook : null,
+        dividendYield: finite(share.dividendYield) ? share.dividendYield : null,
+        returnOnEquity: finite(share.returnOnEquity) ? share.returnOnEquity : null,
       });
       continue;
     }
@@ -137,6 +140,8 @@ async function build(): Promise<ScreenRow[]> {
     const { headline } = headlineOn(loaded.data.lens, { financials, results, comps, subject, price, investmentsAsCash: defaults.investmentsAsCash });
     const value = finite(headline.value) && headline.value > 0 ? headline.value : null;
     const multiples = savedMultiples(entry.ticker);
+    const metrics = multiples ? tradingMetrics(multiples, price) : null;
+    const trading = metrics && !withheld && !multiples?.exclusion ? tradingMultiples(metrics) : null;
     const years = company.annual.incomeStatements;
     const latest = years.at(-1)?.revenue?.value;
     const prior = years.at(-2)?.revenue?.value;
@@ -149,23 +154,22 @@ async function build(): Promise<ScreenRow[]> {
       state: withheld || entry.review || entry.state === "covered-with-review" ? "review" : lens ? "lens" : "open",
       note: withheld ? "Valuation withheld. " + withheld : lens ? [lensNote(entry), entry.review].filter(Boolean).join(" ") : entry.state === "covered-with-review" ? "Default figures under review" : null,
       price,
-      marketCap: price !== null && multiples && finite(multiples.dilutedShares) ? Math.round((price * multiples.dilutedShares) / 1e6) * 1e6 : null,
-      value: round(value, 2),
+      marketCap: metrics?.marketValue ?? null,
+      value,
       valuation: {
-        dcf: !withheld && results.dcf.base.projectedFinancials.length ? round(headline.dcf, 2) : null,
-        evEbitda: withheld ? null : round(comps.result.implied.find((r) => r.kind === "evEbitda")?.mid.perShare ?? null, 2),
-        priceEarnings: withheld ? null : round(comps.result.implied.find((r) => r.kind === "priceEarnings")?.mid.perShare ?? null, 2),
+        dcf: !withheld && results.dcf.base.projectedFinancials.length ? headline.dcf : null,
+        evEbitda: withheld ? null : comps.result.implied.find((r) => r.kind === "evEbitda")?.mid.perShare ?? null,
+        priceEarnings: withheld ? null : comps.result.implied.find((r) => r.kind === "priceEarnings")?.mid.perShare ?? null,
         review: withheld ?? entry.review ?? null,
       },
       method: headline.lead === "comps" ? (headline.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA") : headline.lead === "dcf" ? "DCF" : null,
-      gap: round(value !== null && price !== null && price > 0 ? value / price - 1 : null, 8),
-      evEbitda: withheld ? null : multiples?.multiples.evEbitda ?? null,
-      priceEarnings: withheld ? null : multiples?.multiples.priceEarnings ?? null,
-      growth: round(finite(latest) && finite(prior) && prior > 0 ? latest / prior - 1 : null, 4),
-      margin: withheld ? null : round(ratio(multiples?.ebitda, multiples?.revenue), 4),
-      priceToBook: multiples?.multiples.priceToBook ?? null,
-      dividendYield: multiples?.multiples.dividendYield ?? null,
-      returnOnEquity: round(returnOnEquity(company), 4),
+      gap: value !== null && price !== null && price > 0 ? value / price - 1 : null,
+      evEbitda: trading?.evEbitda ?? null,
+      priceEarnings: trading?.priceEarnings ?? null,
+      growth: finite(latest) && finite(prior) && prior > 0 ? (latest - prior) / prior : null,
+      margin: trading ? ratio(multiples?.ebitda, multiples?.revenue) : null,
+      ...operatingBookAndYield(company, price),
+      returnOnEquity: returnOnEquity(company),
     });
   }
   return rows;

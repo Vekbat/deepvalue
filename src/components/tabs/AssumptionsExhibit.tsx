@@ -68,8 +68,8 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
 
   const description =
     scope === "shared"
-      ? "These assumptions drive every model. Figures in blue can be edited; press Enter on one, or type over it."
-      : `The ${MODEL_NAME[scope]} runs on the shared assumptions from the Financials tab. Editing a figure here changes it for the ${MODEL_NAME[scope]} only.`;
+      ? "These assumptions drive every model. Select a blue figure and choose Edit in Sources, press Enter or type over it."
+      : `The ${MODEL_NAME[scope]} runs on the shared assumptions from the Financials tab. Editing one year gives the ${MODEL_NAME[scope]} its own copy of the entire row for all forecast years.`;
 
   return (
     <Exhibit

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
-import { editableText, formatFigure, parseFigure, type FigureKind } from "@/workspace/format";
+import { editableText, formatFigure, parseFigureEdit, type FigureKind } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { PHONE } from "@/components/hooks/usePhone";
 import { CompanyLogo } from "./CompanyLogo";
@@ -286,13 +286,14 @@ const ARROWS: Record<string, [number, number]> = {
 function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, tabbable, moved: hasMoved }: FigureCellProps) {
   const { store } = useShell();
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
+  const [draft, setDraft] = useState<{ text: string; original: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const refocus = useRef(false);
 
   const display = cell.text ?? cell.display ?? formatFigure(cell.value, cell.kind, cell.decimals);
   const editable = cell.onEdit !== undefined;
   const editing = draft !== null;
+  const canOpen = editable && !editing;
 
   // After an edit closes, the cell takes focus back so the keyboard stays in the grid.
   useEffect(() => {
@@ -303,7 +304,7 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
   }, [editing]);
 
   const select = (): void => {
-    store.getState().select({ id, label: rowLabel, period: columnLabel, display, source: cell.source });
+    store.getState().select({ id, label: rowLabel, period: columnLabel, display, editable: canOpen, source: cell.source });
     // A sheet may rise over the foot of the screen as the figure is chosen; once it has, keep the figure above it.
     // Beside a standing panel nothing rises, so the page is left where it is.
     window.setTimeout(() => {
@@ -318,35 +319,61 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
   useEffect(() => {
     if (!selected) return;
     const current = store.getState().selected;
-    if (current?.id === id && (current.display !== display || JSON.stringify(current.source) !== sourceKey)) {
-      store.getState().select({ id, label: rowLabel, period: columnLabel, display, source: JSON.parse(sourceKey) as FigureSource });
+    if (current?.id === id && (current.display !== display || current.editable !== canOpen || JSON.stringify(current.source) !== sourceKey)) {
+      store.getState().select({ id, label: rowLabel, period: columnLabel, display, editable: canOpen, source: JSON.parse(sourceKey) as FigureSource });
     }
-  }, [selected, store, id, rowLabel, columnLabel, display, sourceKey]);
+  }, [selected, store, id, rowLabel, columnLabel, display, canOpen, sourceKey]);
 
   const startEditing = (initial?: string): void => {
     if (!editable) return;
     select();
-    setInvalid(false);
-    setDraft(initial ?? (cell.value === null ? "" : editableText(cell.value, cell.kind, cell.decimals)));
+    setError(null);
+    const original = cell.value === null ? "" : editableText(cell.value, cell.kind, cell.decimals);
+    setDraft({ text: initial ?? original, original });
   };
 
-  const stopEditing = (): void => {
-    refocus.current = true;
+  // Only the selected cell listens for the Sources action. Keep the handler
+  // and the latest model values here, outside the workspace selection.
+  const editFromSources = useEffectEvent(() => {
+    buttonRef.current?.scrollIntoView({ block: "center", inline: "nearest" });
+    startEditing();
+  });
+  useEffect(() => {
+    if (!selected || !canOpen) return;
+    const button = buttonRef.current;
+    const edit = () => editFromSources();
+    button?.addEventListener("edit-figure", edit);
+    return () => button?.removeEventListener("edit-figure", edit);
+  }, [selected, canOpen]);
+
+  const stopEditing = (returnFocus: boolean, message: string | null = null): void => {
+    refocus.current = returnFocus;
     setDraft(null);
-    setInvalid(false);
+    setError(message);
   };
 
-  const commit = (): void => {
+  const commit = (returnFocus: boolean): void => {
     if (draft === null) return;
-    const parsed = parseFigure(draft, cell.kind);
-    const outOfRange =
-      parsed !== null && ((cell.min !== undefined && parsed < cell.min) || (cell.max !== undefined && parsed > cell.max));
-    if (parsed === null || outOfRange) {
-      setInvalid(true);
+    const parsed = parseFigureEdit(draft.text, draft.original, cell.kind, cell.value);
+    if (parsed === "unchanged") {
+      stopEditing(returnFocus);
+      return;
+    }
+    // A calculated lower bound (e.g. 2.5% + 0.5%) can exceed its exact
+    // decimal by a few ulps. Match the exported rate guard's tolerance.
+    const tolerance = cell.kind === "percent" ? 1e-12 : 0;
+    if (parsed === "invalid" || (cell.min !== undefined && parsed < cell.min - tolerance) || (cell.max !== undefined && parsed > cell.max + tolerance)) {
+      const message = parsed === "invalid"
+        ? "Use a decimal point, e.g. 5.5."
+        : cell.min !== undefined && cell.max !== undefined
+          ? `Enter a number from ${inProse(formatFigure(cell.min, cell.kind, cell.decimals))} to ${inProse(formatFigure(cell.max, cell.kind, cell.decimals))}${cell.rangeNote ? `; ${cell.rangeNote}` : ""}.`
+          : "Outside the allowed range.";
+      if (returnFocus) setError(message);
+      else stopEditing(false, message);
       return;
     }
     cell.onEdit?.(parsed);
-    stopEditing();
+    stopEditing(returnFocus);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
@@ -383,53 +410,49 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
     }
   };
 
+  const errorId = `${id}/error`;
+  // A tap on the next cell commits on blur. Leave feedback long enough
+  // to read even when the selected cell has moved.
+  useEffect(() => {
+    if (!error || editing || selected) return;
+    const timer = setTimeout(() => setError(null), 6000);
+    return () => clearTimeout(timer);
+  }, [editing, error, selected]);
+  const alert = error && (
+    <span id={errorId} role="alert" className="cell-error">
+      {error} {editing ? "Esc cancels." : "Value unchanged."}
+    </span>
+  );
+
   if (editing) {
-    const range =
-      cell.min !== undefined && cell.max !== undefined
-        ? `Enter a number from ${inProse(formatFigure(cell.min, cell.kind, cell.decimals))} to ${inProse(formatFigure(cell.max, cell.kind, cell.decimals))}${cell.rangeNote ? `; ${cell.rangeNote}` : ""}`
-        : "Enter a number";
-    const errorId = `${id}/error`;
     return (
       <>
-        {invalid && (
-          <span id={errorId} role="alert" className="cell-error">
-            {range}. Esc keeps the old value.
-          </span>
-        )}
+        {alert}
         <input
-          aria-describedby={invalid ? errorId : undefined}
-        className="cell-input figures"
-        autoFocus
-        inputMode="decimal"
-        aria-label={`${rowLabel}, ${columnLabel}`}
-        aria-invalid={invalid}
-        value={draft}
-        onFocus={(event) => {
-          if (draft.length > 1) event.currentTarget.select();
-        }}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setInvalid(false);
-        }}
-        onBlur={() => {
-          // Leaving the cell keeps a valid entry and drops an invalid one.
-          const parsed = parseFigure(draft, cell.kind);
-          const inRange =
-            parsed !== null && (cell.min === undefined || parsed >= cell.min) && (cell.max === undefined || parsed <= cell.max);
-          if (inRange) cell.onEdit?.(parsed);
-          refocus.current = false;
-          setDraft(null);
-          setInvalid(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            stopEditing();
-          }
-        }}
+          aria-describedby={error ? errorId : undefined}
+          className="cell-input figures"
+          autoFocus
+          inputMode="decimal"
+          aria-label={`${rowLabel}, ${columnLabel}`}
+          aria-invalid={!!error}
+          value={draft.text}
+          onFocus={(event) => {
+            if (draft.text.length > 1) event.currentTarget.select();
+          }}
+          onChange={(event) => {
+            setDraft({ ...draft, text: event.target.value });
+            setError(null);
+          }}
+          onBlur={() => commit(false)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commit(true);
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              stopEditing(true);
+            }
+          }}
         />
       </>
     );
@@ -453,10 +476,14 @@ function FigureCell({ id, rowLabel, columnLabel, cell, row, column, selected, ta
       title={cell.text !== undefined && cell.text.length > 0 ? cell.text : undefined}
       aria-pressed={selected}
       aria-label={`${rowLabel}, ${columnLabel}: ${display}${SPOKEN_FORM[cell.source.kind]}${cell.source.kind === "input" && cell.source.overrides ? ", changed for one model only" : ""}${hasMoved ? ", moved by your last edit" : ""}${cell.base ? ", the assumptions in use" : ""}${editable ? ", editable" : ""}`}
-      onClick={select}
+      onClick={() => {
+        setError(null);
+        select();
+      }}
       onDoubleClick={() => startEditing()}
       onKeyDown={onKeyDown}
     >
+      {alert}
       <span className="cell-text">{display}</span>
     </button>
   );

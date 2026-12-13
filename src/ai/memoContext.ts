@@ -2,7 +2,10 @@
 // Read the nearest financial phrase, preserving compounds such as "EV /
 // EBITDA" which are different measures from EBITDA or enterprise value.
 const metrics = [
-  /wacc|weighted[- ]average cost of capital|discount rate/,
+  /wacc|(?:weighted[- ]average[- ])?cost[- ]of[- ]capital|discount rate/,
+  /cost[- ]of[- ]equity/,
+  /cost[- ]of[- ]debt/,
+  /p\s*\/\s*ffo|price[- ]to[- ](?:ffo|funds from operations)/,
   /gross (?:profit )?margin/,
   /ebitda margins?/,
   /(?:ebit|operating(?: income)?) margin/,
@@ -47,13 +50,25 @@ const periods = (text: string) =>
 const boundary = /[,;!?\n]|\.(?!\d)|\b(?:and|while|versus|but)\b|[$€£¥₹₩]|\d+(?:\.\d+)?(?:%|x\b)/i;
 
 export function claimMatches(text: string, start: number, end: number) {
-  const before = text
+  const clause = text
     .slice(Math.max(0, start - 110), start)
     .split(boundary)
     .at(-1)!;
+  // Keep a metric set off by a comma ("Cost of capital, at 10%")
+  // without borrowing a previous amount or an unrelated clause.
+  const prefix = text.slice(Math.max(0, start - clause.length - 80), start - clause.length);
+  const adjacentPhrase = /,\s*$/.test(prefix) && /^\s*(?:at|of|is|was|now|currently)?\s*$/i.test(clause)
+    ? prefix.replace(/,\s*$/, "").split(boundary).at(-1) ?? ""
+    : "";
+  const commaMetric = adjacentPhrase.match(phrases)?.at(-1);
+  const before = (commaMetric && adjacentPhrase.trimEnd().endsWith(commaMetric) && clause.trim() ? adjacentPhrase : "") + " " + clause;
   const after = text.slice(end, end + 110).split(boundary)[0]!;
   const preceding = before.match(phrases)?.at(-1);
-  const following = after.match(phrases)?.[0];
+  const candidate = after.match(phrases)?.[0];
+  // A comparison ("below the cost of equity") or a later reference to
+  // the multiple computed from an amount does not name that amount.
+  const following = candidate && /cost[- ]of[- ](?:equity|debt|capital)|price[- ]to[- ]ffo/i.test(candidate)
+    && /\b(?:above|below|greater than|less than|basis for)\b/i.test(after.slice(0, after.indexOf(candidate))) ? undefined : candidate;
   // "The $A P/E estimate exceeds the $B EV/EBITDA estimate" gives each
   // figure its own adjacent metric. Do not inherit P/E from the other price.
   const postModifier = /^\s*(?:(?:base|upside|downside|median|peer|forecast|projected|annual|price-implied|implied|case|(?:first|opening|final)[ -]year)\s+)*/i.exec(after)![0];
@@ -63,7 +78,6 @@ export function claimMatches(text: string, start: number, end: number) {
   const local = before + " " + after;
   // In "In FY2024, WACC was ..." the leading period is set off by a
   // comma. Retain that one qualifier without importing an adjacent amount.
-  const prefix = text.slice(Math.max(0, start - before.length - 40), start - before.length);
   const qualifier = /\b(?:fy\s*|fiscal (?:year )?|q[1-4]\s*)(?:19|20)\d\d,\s*$/i.exec(prefix)?.[0] ?? "";
   // In "from X in the opening year to Y in the final year" the qualifier
   // after each amount belongs to that amount, even across a range.
@@ -78,7 +92,8 @@ export function claimMatches(text: string, start: number, end: number) {
   const close = /^\s+(?:closing price|share price|quote|close|market price)\b/i.test(after);
   const specialistValue = /^\s+model value\b/i.test(after);
   const namedPeriods = periods(qualifier + " " + local);
-  const namedCase = scenario.exec(local)?.[0]?.toLowerCase();
+  const casePrefix = /\b(?:base|upside|downside|bull|bear) case,\s*$/i.exec(prefix)?.[0] ?? "";
+  const namedCase = scenario.exec(local + " " + casePrefix)?.[0]?.toLowerCase();
 
   return (label: string) => {
     if (namedPeriods.length && !namedPeriods.every((p) => periods(label).includes(p))) return false;

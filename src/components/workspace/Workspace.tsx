@@ -1,5 +1,6 @@
 "use client";
 
+import { useStore } from "zustand";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CompanyBar } from "@/components/shell/CompanyBar";
 import { MarketHeader, Rail, ShellFoot, type ViewLink } from "@/components/shell/Rail";
@@ -8,13 +9,16 @@ import { CompsTab } from "@/components/tabs/CompsTab";
 import { DcfTab } from "@/components/tabs/DcfTab";
 import { FinancialsTab } from "@/components/tabs/FinancialsTab";
 import { LboTab } from "@/components/tabs/LboTab";
-import { MemoTab } from "@/components/tabs/MemoTab";
+import dynamic from "next/dynamic";
 import { OverviewTab } from "@/components/tabs/OverviewTab";
-import { PrecedentsTab } from "@/components/tabs/PrecedentsTab";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { useValuationLead, valuationCell } from "@/components/tabs/useFootballField";
 import { ValuationAnalysis } from "@/components/tabs/ValuationAnalysis";
 import { WorkspaceProvider, useWorkspace, useWorkspaceState, type WorkspaceData } from "./WorkspaceProvider";
+
+const loading = () => <p role="status">Loading view…</p>;
+const MemoTab = dynamic(() => import("@/components/tabs/MemoTab").then((module) => module.MemoTab), { loading });
+const PrecedentsTab = dynamic(() => import("@/components/tabs/PrecedentsTab").then((module) => module.PrecedentsTab), { loading });
 
 const VIEWS: ViewLink[] = [
   { id: "overview", label: "Overview" },
@@ -103,13 +107,23 @@ function Frame({ initialView }: { initialView: string }) {
   useEffect(() => {
     if (!moveFocus.current) return;
     moveFocus.current = false;
-    const frame = requestAnimationFrame(() => {
-      const heading = scrollRef.current?.querySelector<HTMLElement>("h2");
-      if (!heading) return;
+    const main = scrollRef.current;
+    if (!main) return;
+    const origin = document.activeElement;
+    // A lazy tab may still be loading on the first frame. Stop waiting
+    // on navigation or when the reader has already moved focus.
+    const observer = new MutationObserver(focusHeading);
+    function focusHeading() {
+      const heading = main?.querySelector<HTMLElement>("h2");
+      if (!heading && document.activeElement === origin) return;
+      observer.disconnect();
+      if (!heading || document.activeElement !== origin) return;
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
+    }
+    observer.observe(main, { childList: true, subtree: true });
+    focusHeading();
+    return () => observer.disconnect();
   }, [view, viewLabel, company.identity.ticker]);
 
   useEffect(() => {
@@ -135,7 +149,7 @@ function Frame({ initialView }: { initialView: string }) {
         headline.click();
         return;
       }
-      if (HEADLINE_FIGURE[view] && view !== "memo" && tries < 20) {
+      if (HEADLINE_FIGURE[view] && tries < 20) {
         tries += 1;
         frame = window.setTimeout(attempt, 150);
         return;
@@ -206,7 +220,9 @@ const restoredFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month:
 
 /** Says that work from an earlier visit is back, and offers to start again. Gone once the analyst carries on. */
 function RestoredNote() {
-  const { restoredAt, startAgain, company } = useWorkspace();
+  const { restoredAt, startAgain, company, kept } = useWorkspace();
+  const failed = useStore(kept, (state) => Boolean(state["session/failed"]));
+  if (failed) return <Notice tone="error">This browser could not save your latest changes. They may be lost on reload.</Notice>;
   if (!restoredAt) return null;
   return (
     <div className="mb-4 max-w-[68ch]">

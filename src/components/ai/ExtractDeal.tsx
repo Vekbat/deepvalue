@@ -9,7 +9,7 @@ import {
   type CheckedFigure,
 } from "@/ai/dealResult";
 import { savedExtraction } from "@/ai/saved";
-import { modelName } from "@/ai/modelName";
+import { AI_LABEL, ANNOUNCEMENT_SOURCE } from "@/ai/modelName";
 import { longDate } from "@/workspace/format";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { useKept } from "@/components/workspace/WorkspaceProvider";
@@ -19,7 +19,6 @@ import { useAiStatus } from "./useAiStatus";
 
 interface Answer {
   checked: CheckedExtraction;
-  model: string;
   /** Set for a saved example: when it was produced. */
   savedOn?: string;
 }
@@ -31,7 +30,7 @@ const figureText = (figure: CheckedFigure): string => {
   return figure.value.toLocaleString("en-US", { maximumFractionDigits: 1 });
 };
 
-/** One figure Claude read: the value, whether the app found it in the text, and the passage it came from. */
+/** One figure AI read: the value, whether the app found it in the text, and the passage it came from. */
 function FigureRow({ figure }: { figure: CheckedFigure }) {
   const found = figure.status === "verified";
   const absent = figure.status === "not-stated";
@@ -93,8 +92,7 @@ function Reading({ answer, onAdd }: { answer: Answer; onAdd?: () => void }) {
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {onAdd && <TextButton onClick={onAdd}>Add this deal to the table</TextButton>}
         <p className="text-note text-ink-3">
-          Read by {modelName(answer.model)}{answer.savedOn ? `, saved ${longDate(answer.savedOn)}` : ""}. Every figure was then checked against the text by
-          the app, not by the model.
+          Read by {AI_LABEL}{answer.savedOn ? `, saved ${longDate(answer.savedOn)}` : ""}. The app checked each figure against the announcement.
         </p>
       </div>
     </div>
@@ -104,7 +102,7 @@ function Reading({ answer, onAdd }: { answer: Answer; onAdd?: () => void }) {
 let extractedCounter = 0;
 
 /**
- * Reads the terms of a deal out of pasted announcement text. Claude returns
+ * Reads the terms of a deal out of pasted announcement text. AI returns
  * each figure with the passage it read it from; the app checks the passage is
  * in the text and holds the number, and only then lets the figure into the
  * table.
@@ -134,8 +132,8 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
     setAdded(false);
     try {
       const response = await fetch("/api/ai/extract-deal", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
-      const body = (await response.json()) as { checked?: CheckedExtraction; model?: string; error?: string };
-      if (response.ok && body.checked && body.model) setAnswer({ checked: body.checked, model: body.model });
+      const body = (await response.json()) as { checked?: CheckedExtraction; error?: string };
+      if (response.ok && body.checked) setAnswer({ checked: body.checked });
       else setProblem(body.error ?? "The text could not be read. Try again.");
     } catch {
       setProblem("The server could not be reached. Check the connection and try again.");
@@ -147,7 +145,7 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
   const add = (): void => {
     if (!answer) return;
     extractedCounter += 1;
-    onAdd(dealFromExtraction(answer.checked, `read-${Date.now().toString(36)}-${extractedCounter}`, `Read by ${modelName(answer.model)} from pasted announcement text; each figure found in the text`));
+    onAdd(dealFromExtraction(answer.checked, `read-${Date.now().toString(36)}-${extractedCounter}`, ANNOUNCEMENT_SOURCE));
     setAdded(true);
   };
 
@@ -155,14 +153,13 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
     return (
       <div>
         <Notice>
-          Reading a deal from an announcement uses Claude, and this copy of the app has no Anthropic API key, so it cannot
-          read new text. {example ? "Below is a saved example of what it returns." : "Enter deals in the form above, or import a CSV file."}
+          AI extraction is unavailable in this copy of the app. {example ? "Below is a saved example of what it returns." : "Enter deals in the form above, or import a CSV file."}
         </Notice>
         {example && (
           <>
             <p className="mt-4 mb-1 font-semibold">The text that was read (an announcement invented for this example)</p>
             <p className="max-h-40 max-w-[78ch] overflow-y-auto border border-rule bg-panel px-3 py-2 whitespace-pre-wrap text-ink-2">{example.text}</p>
-            <Reading answer={{ checked: example.checked, model: example.model, savedOn: example.savedOn }} />
+            <Reading answer={{ checked: example.checked, savedOn: example.savedOn }} />
           </>
         )}
       </div>
@@ -207,14 +204,14 @@ export function ExtractDeal({ onAdd }: { onAdd: (deal: Deal) => void }) {
           {working ? "Reading the text" : "Read the terms"}
         </TextButton>
         <p id="announcement-help" className="text-note text-ink-3">
-          The text is sent to Claude through this app&apos;s server. A figure is kept only if the passage it was read from is found in the text.
+          The app sends your text to its AI provider through the server. A figure is kept only if the passage it was read from is found in the text.
         </p>
       </div>
       <div aria-busy={working}>
         {/* Read out when the state changes: reading started, the result arrived. */}
         <p role="status" aria-live="polite" className={working ? "mt-4 text-ink-2" : "sr-only"}>
           {working
-            ? "Claude is reading the text. This usually takes a few seconds."
+            ? "AI is reading the text. This usually takes a few seconds."
             : result
               ? `The reading is back: ${result.verified} of ${result.stated} figures found in the text.`
               : ""}

@@ -1,7 +1,41 @@
+.dv-terminal .dv-charts {
+  max-width: 78rem;
+  padding: 20px var(--gutter) 32px;
+}
+.dv-charts .dv-chart-heading,
+.dv-charts .dv-overlays {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+}
+.dv-charts .dv-overlays {
+  gap: 4px;
+  align-items: center;
+}
+.dv-charts .dv-overlays button {
+  padding-inline: 9px;
+  gap: 4px;
+  font-weight: 610;
+}
+.dv-terminal .dv-charts .dv-overlays button:disabled {
+  opacity: 1;
+}
+.dv-charts .dv-tools {
+  margin-block: 10px;
+}
+.dv-charts .dv-series {
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+}
+.dv-charts .dv-periods button:nth-child(3) {
+  margin-left: 12px;
+}
 .dv-charts .dv-plot {
   width: 100%;
   display: block;
   cursor: crosshair;
+  touch-action: pan-y;
 }
 .dv-charts .dv-cursor {
   width: 100%;
@@ -9,15 +43,61 @@
   background: transparent;
   border: 0;
 }
-.dv-charts .dv-row {
+.dv-charts .dv-chart-top {
+  display: flex;
+  align-items: center;
+  gap: 6px 24px;
   flex-wrap: wrap;
+  margin-bottom: 8px;
 }
-.dv-charts .dv-scroll {
-  max-height: 35dvh;
+.dv-charts .dv-svg-label {
+  display: none;
+}
+.dv-charts .dv-chart-top .dv-buttons {
+  margin: 0 0 0 auto;
+  order: 1;
+}
+.dv-charts .dv-values {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-weight: 550;
+}
+.dv-charts .dv-values span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dv-charts .dv-chart-evidence p {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.dv-charts .dv-chart-evidence b {
+  min-width: 9.5rem;
+  font-weight: 580;
+  color: var(--dv-ink);
+}
+.dv-charts .dv-chart-evidence span {
+  flex: 1 1 16rem;
+}
+.dv-charts .dv-chart-evidence a {
+  color: var(--mint);
+  text-underline-offset: 3px;
+}
+.dv-terminal .dv-charts .dv-scroll {
+  max-height: max(13rem, 35dvh);
+  scroll-padding-top: 40px;
 }
 .dv-charts .dv-scroll td button {
   border: none;
   background: none;
+  color: var(--salmon);
   padding: 0;
 }
 .dv-charts .dv-scroll tr {
@@ -29,11 +109,161 @@
 .dv-charts h2 {
   font-size: 17px;
 }
-@media (max-width: 40rem) {
-  .dv-charts .dv-plot {
-    font-size: 22px;
+@media (max-width: 58rem), (pointer: coarse) {
+  .dv-terminal .dv-charts {
+    padding-block: 12px max(20px, env(safe-area-inset-bottom));
   }
-  .dv-charts .dv-row {
+  .dv-terminal .dv-charts :is(button, select, label, .dv-chart-evidence a, summary) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .dv-charts .dv-chart-evidence a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .dv-charts .dv-chart-evidence p {
+    align-items: center;
+    padding: 0;
+  }
+  .dv-charts input[type="file"] {
+    width: 100%;
+  }
+  .dv-charts .dv-tools {
+    margin-block: 6px;
+  }
+  .dv-charts .dv-series {
+    padding-block: 6px;
+    gap: 4px;
+  }
+  .dv-charts .dv-series label {
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 58rem), (max-height: 31rem) {
+  .dv-charts .dv-series-trace {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.75px;
+  }
+  .dv-charts .dv-plot circle[r="3"] {
+    r: 4.5px;
+  }
+  .dv-charts .dv-plot circle[r="6"] {
+    r: 8px;
+  }
+}
+@media (max-width: 40rem), (max-height: 31rem) {
+  .dv-charts .dv-axis-detail {
+    display: none;
+  }
+  .dv-charts .dv-axis-last {
+    text-anchor: end;
+  }
+}
+@media (max-width: 40rem) {
+  .dv-terminal .dv-charts h1 {
+    font-size: 21px;
+  }
+  .dv-charts .dv-periods {
     gap: 3px;
+  }
+  .dv-charts .dv-periods button {
+    flex: 1 1 auto;
+    padding: 6px 4px;
+    font-size: 12px;
+    justify-content: center;
+  }
+  .dv-charts .dv-periods button:nth-child(3) {
+    margin-left: 3px;
+  }
+  .dv-charts .dv-overlays button {
+    padding-inline: 5px;
+    font-size: 12px;
+    justify-content: center;
+    gap: 2px;
+  }
+  .dv-charts .dv-overlays select {
+    max-width: 7rem;
+    padding-inline: 5px;
+  }
+  .dv-charts .dv-values {
+    order: 2;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 8px;
+    font-size: 12px;
+  }
+  .dv-charts .dv-values b {
+    grid-column: 1 / -1;
+  }
+  /* The 1000-unit viewBox scales with the available width. Keep text around
+     11 CSS px across portrait sizes and strokes independent of the viewBox. */
+  .dv-charts .dv-plot {
+    font-size: clamp(18px, calc(50px - 4.9vw), 34px);
+    font-variation-settings: "wdth" 86;
+  }
+  .dv-charts .dv-chart-top {
+    gap: 6px;
+  }
+  .dv-charts .dv-chart-top h2 {
+    font-size: 15px;
+    flex: 1;
+  }
+  .dv-charts .dv-chart-evidence b {
+    flex: 1 1 10rem;
+  }
+  .dv-charts .dv-chart-evidence span {
+    order: 1;
+    flex-basis: 100%;
+    margin-bottom: 6px;
+  }
+  .dv-charts .dv-chart-evidence p {
+    padding-top: 4px;
+  }
+}
+@media (min-width: 40.0625rem) and (max-height: 31rem) {
+  .dv-terminal .dv-charts {
+    padding-block-start: 4px;
+  }
+  .dv-charts .dv-chart-heading {
+    float: left;
+    padding: 9px 12px 0 0;
+  }
+  .dv-charts .dv-chart-heading small {
+    display: none;
+  }
+  .dv-charts .dv-chart-heading h1 {
+    font-size: 18px;
+  }
+  .dv-charts .dv-series {
+    clear: both;
+    column-gap: 10px;
+    padding: 2px 0;
+  }
+  .dv-charts .dv-tools {
+    margin-block: 0;
+  }
+  .dv-charts .dv-index-note {
+    display: none;
+  }
+  .dv-charts .dv-chart-top {
+    gap: 4px 12px;
+    margin-block: 2px;
+  }
+  .dv-charts .dv-chart-top h2 {
+    font-size: 15px;
+  }
+  .dv-charts .dv-values {
+    gap: 3px 9px;
+    font-size: 12px;
+  }
+  .dv-charts .dv-values span {
+    gap: 3px;
+  }
+  .dv-charts .dv-plot {
+    /* Leave room for the header, controls and bottom navigation above the fold. */
+    width: min(100%, max(365px, calc((100dvh - var(--nav-height, 45px) - 194px) * 1000 / 385)));
+    margin-inline: auto;
+    font-size: clamp(20px, calc(56px - 7.5dvh), 28px);
   }
 }

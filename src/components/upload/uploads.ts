@@ -7,6 +7,7 @@
 // id of its own, so it never takes the place of a listed company's session.
 // =============================================================================
 
+import { AI_LABEL, reportWarning } from "@/ai/modelName";
 import type { CheckedStatements } from "@/ai/statementExtraction";
 import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 
@@ -72,7 +73,16 @@ export function parseUpload(raw: string): StoredUpload | null {
   if (!raw) return null;
   try {
     const stored = JSON.parse(raw) as StoredUpload;
-    return stored?.workspace?.company ? stored : null;
+    const company = stored?.workspace?.company;
+    if (!company) return null;
+    // Migrate only app-generated metadata, preserving file names and the report's own words.
+    if (company.report) company.report.model = AI_LABEL;
+    for (const warning of company.warnings ?? []) {
+      if (warning.code === "figures-left-out") {
+        warning.message = reportWarning(warning.message);
+      }
+    }
+    return stored;
   } catch {
     return null;
   }

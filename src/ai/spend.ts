@@ -5,6 +5,8 @@
 // list prices per million tokens; a model not listed is reported in tokens only.
 // =============================================================================
 
+import { AI_LABEL } from "./modelName";
+
 /** Cache writes (five-minute) are billed at 1.25 times the input price. */
 const PRICE_PER_MILLION: Record<string, { input: number; output: number; cachedInput: number; cacheWrite: number }> = {
   "claude-sonnet-5-5": { input: 2, output: 10, cachedInput: 0.1, cacheWrite: 2.5 },
@@ -44,9 +46,9 @@ export class Spend {
   /** One line per model: tokens in and out, then the cost at list prices when every model's price is known. */
   report(): string {
     if (this.totals.size === 0) return "no calls were made.";
-    const lines = [...this.totals.entries()].map(
-      ([model, total]) =>
-        `${model}: ${total.inputTokens.toLocaleString("en-US")} input tokens, ${total.outputTokens.toLocaleString("en-US")} output tokens` +
+    const lines = [...this.totals.values()].map(
+      (total, index) =>
+        `${AI_LABEL}${this.totals.size > 1 ? " " + (index + 1) : ""}: ${total.inputTokens.toLocaleString("en-US")} input tokens, ${total.outputTokens.toLocaleString("en-US")} output tokens` +
         (total.cacheWriteTokens ? `, ${total.cacheWriteTokens.toLocaleString("en-US")} written to the cache` : "") +
         (total.cachedInputTokens ? `, ${total.cachedInputTokens.toLocaleString("en-US")} read from cache` : ""),
     );

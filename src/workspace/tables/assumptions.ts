@@ -140,6 +140,9 @@ export function assumptionTable({ inputs, defaults, scope, baseRevenue, lastFisc
     const isOverride = scope !== "shared" && overridden.includes(field);
     const start = field === "taxRate" ? startingPoint.taxRate : valueForYear(startingPoint[field as DriverSpec["field"]], yearIndex);
     const changed = Math.abs(value - start) > 1e-12;
+    const scopeNote = scope !== "shared" && !isOverride
+      ? ` Editing here separates this entire row from Financials for all forecast years in the ${scope.toUpperCase()}.`
+      : "";
     return {
       value,
       kind: "percent",
@@ -148,7 +151,7 @@ export function assumptionTable({ inputs, defaults, scope, baseRevenue, lastFisc
       onEdit: (next) => write(field, yearIndex, next),
       source: {
         kind: "input",
-        basis: changed ? `Your assumption. The starting value was ${percent(start)}.` : basis,
+        basis: (changed ? `Your assumption. The starting value was ${percent(start)}.` : basis) + scopeNote,
         ...(isOverride ? { overrides: scope as "dcf" | "lbo" } : {}),
       },
     };

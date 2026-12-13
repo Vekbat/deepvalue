@@ -55,7 +55,7 @@ export default async function Image() {
           <div style={{ display: "flex", flexDirection: "column", fontSize: 19, color: SHELL_INK_2, lineHeight: 1.4 }}>
             <div style={{ display: "flex" }}>Statements · Comps</div>
             <div style={{ display: "flex" }}>Precedents · DCF · LBO</div>
-            <div style={{ display: "flex" }}>A memo by Claude</div>
+            <div style={{ display: "flex" }}>AI valuation memo</div>
             <div style={{ display: "flex", marginTop: 24, fontSize: 16 }}>Educational tool. Not investment advice.</div>
           </div>
         </div>

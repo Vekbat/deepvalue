@@ -1,0 +1,207 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { snapshot, type Snapshot } from "@/terminal/data";
+import { analyze, examplePositions, importHoldings, parseHolding, shareText } from "@/terminal/holdings";
+import { ExampleBasket } from "@/terminal/Portfolio";
+import { crossings } from "@/terminal/Controls";
+import Inbox from "@/terminal/Inbox";
+import { initial } from "@/terminal/filters";
+import { fresh, prefs, type Prefs } from "@/terminal/preferences";
+
+vi.mock("server-only", () => ({}));
+let data: Snapshot;
+beforeAll(async () => {
+  const saved = await snapshot();
+  data = { ...saved, rows: saved.rows.filter((r) => ["APD", "DIS", "IFF", "LIN", "PPG"].includes(r.ticker)) };
+}, 30_000);
+const shock = { shockTicker: "LIN", shock: -0.1, targetTicker: "", target: 0 };
+const quiet = { ...shock, shockTicker: "", shock: 0 };
+const row = (ticker: string) => data.rows.find((r) => r.ticker === ticker)!;
+function inbox(overrides: Partial<Prefs>, rows = data.rows) {
+  const p = prefs.parse({ ...fresh, ...overrides });
+  return renderToStaticMarkup(
+    createElement(Inbox, {
+      p,
+      patch: vi.fn(),
+      data: { ...data, rows },
+      run: vi.fn(),
+      groups: {},
+      restoreScreen: vi.fn(),
+    }),
+  );
+}
+
+describe("Portfolio preview and model exposure", () => {
+  it("previews the actual saved example before adding anything and keeps shocks independent", () => {
+    const add = vi.fn();
+    const html = renderToStaticMarkup(createElement(ExampleBasket, { rows: data.rows, add }));
+    expect(add).not.toHaveBeenCalled();
+    expect(html).toContain("Illustrative basket");
+    expect(html).toContain("$950.74");
+    expect(html).toContain("54.42%");
+    expect(html).toContain("87.08%");
+    const sample = examplePositions(data.rows);
+    expect(sample).toEqual(["APD", "LIN", "PPG"].map((ticker) => ({ ticker, shares: 1 })));
+    const report = analyze(sample, data.rows, shock)!;
+    const total = 310.55 + 517.4 + 122.79;
+    expect(report.total).toBeCloseTo(total, 10);
+    expect(report.impact).toBeCloseTo(-51.74, 10);
+    expect(report.reviewAmount).toBeCloseTo(310.55 + 517.4, 10);
+    expect(report.sectors[0][0]).toBe("Materials");
+    expect(report.sectors[0][1]).toBeCloseTo(1, 10);
+    expect(report.concentration).toBeCloseTo((310.55 ** 2 + 517.4 ** 2 + 122.79 ** 2) / total ** 2, 10);
+    expect(report.positions.reduce((sum, p) => sum + p.trade, 0)).toBeCloseTo(0, 10);
+    expect(report.uncoveredAmount).toBe(0);
+    expect(analyze(sample, data.rows, quiet)?.gap).toBe(report.gap);
+  });
+
+  it("keeps a withheld issuer in market and review weights but excludes it from the gap", () => {
+    const held = importHoldings("ticker,shares\nDIS,1\nIFF,2", data.rows, []);
+    const report = analyze(held, data.rows, quiet)!;
+    const total = 133.07 + 2 * 82.44;
+    expect(report.total).toBeCloseTo(total, 10);
+    expect(report.coveredAmount).toBe(133.07);
+    expect(report.uncoveredAmount).toBe(164.88);
+    expect(report.uncovered).toBeCloseTo(164.88 / total, 10);
+    expect(report.review).toBeCloseTo(report.uncovered, 10);
+    expect(report.gap).toBeCloseTo(107.70067698796822 / 133.07 - 1, 10);
+    expect(report.positions[1].modelGap).toBeNull();
+    expect(analyze([held[1]], data.rows, quiet)).toMatchObject({ covered: 0, uncovered: 1, gap: null });
+    expect(analyze([held[0]], [{ ...row("DIS"), value: NaN }], quiet)).toMatchObject({ covered: 0, gap: null });
+    expect(() => analyze(held, [row("DIS")], quiet)).toThrow("cannot be marked");
+  });
+
+  it("blocks an incomplete sample and keeps tiny fractional shares editable and re-importable", () => {
+    const partial = data.rows.filter((r) => r.ticker !== "LIN");
+    expect(() => examplePositions(partial)).toThrow("saved universe");
+    const html = renderToStaticMarkup(createElement(ExampleBasket, { rows: partial, add: vi.fn() }));
+    expect(html).toContain("Example unavailable");
+    expect(html).not.toContain("Try one share");
+    expect(() => parseHolding("LIN", "1", [{ ...row("LIN"), price: Infinity }])).toThrow("quote");
+    const position = parseHolding("PPG", ".000000125", data.rows);
+    expect(importHoldings("ticker,shares\nPPG," + shareText(position.shares), data.rows, [])).toEqual([position]);
+  });
+});
+
+describe("Research inbox", () => {
+  it("distinguishes an absent checkpoint, an unchanged checkpoint and expired screen membership", () => {
+    const start = inbox({});
+    expect(start).toContain("No baseline yet");
+    expect(start).toContain("Freeze current results");
+    expect(start).not.toContain("0 changes");
+    const resumed = inbox({
+      checkpoint: data,
+      screens: [{ name: "Debt screen", filter: initial, columns: ["leverage"] }],
+    });
+    expect(resumed).toContain("0 changes");
+    expect(resumed).toContain("No saved membership");
+    expect(resumed).not.toContain("No baseline yet");
+  });
+
+  it("shows dated, actionable deltas without hiding missing or sub-cent values", () => {
+    const html = inbox({
+      checkpoint: {
+        date: "2026-12-01",
+        key: "earlier",
+        rows: [
+          { ...row("APD"), price: 291.02, value: 86.33 },
+          { ...row("IFF"), value: 81.92, method: "DCF" },
+          { ...row("PPG"), ticker: "OLD" },
+        ],
+      },
+      notes: [{ ticker: "APD", version: "earlier", body: "Review spending targets" }],
+      cases: [
+        {
+          ticker: "APD",
+          snapshot: "earlier",
+          date: "2026-12-01",
+          bear: null,
+          base: 87,
+          bull: 94,
+          stress: null,
+          name: "Base study",
+        },
+      ],
+    });
+    for (const text of [
+      "Dec 1, 2026",
+      "Dec 8, 2026",
+      "$291.02",
+      "$310.55",
+      "$86.326714",
+      "$81.92",
+      "—",
+      "New coverage",
+      "Left coverage",
+      "Open APD",
+      "Review spending targets",
+      "Resolve",
+      "Base study",
+      "$87.00",
+    ])
+      expect(html).toContain(text);
+    expect(html).not.toContain("Open OLD");
+  });
+
+  it("shows precise negative changes, handles bad dates and blocks missing watchlists", () => {
+    const dis = row("DIS");
+    const html = inbox(
+      {
+        checkpoint: { key: "earlier", date: "2026-99-99", rows: [{ ...dis, value: -1.002 }] },
+        screens: [{ name: "Missing", filter: { ...initial, scope: "List · Energy" }, columns: ["price"] }],
+      },
+      [{ ...dis, value: -1.003 }],
+    );
+    expect(html).toContain("−$1.002000");
+    expect(html).toContain("−$1.003000");
+    expect(html).not.toContain("$-");
+    expect(html).toContain("Date unavailable");
+    expect(html).toContain('disabled="">Missing');
+    expect(html).toContain("original watchlist is unavailable");
+  });
+
+  it("uses the same split test for legacy and current screens, even with review filters", () => {
+    for (const filter of [
+      { ...initial, scope: "Method gaps" },
+      { ...initial, position: "split" as const },
+    ]) {
+      const html = inbox({
+        screens: [
+          { name: "Disagreements", filter: { ...filter, hideReview: true }, columns: ["price"], members: ["LIN"] },
+        ],
+      });
+      expect(html).toContain("Entered · 1");
+      expect(html).toContain("DIS →");
+      expect(html).toContain("Left · 1");
+      expect(html).toContain("LIN →");
+      expect(html).not.toContain("APD →");
+    }
+  });
+
+  it("checks scaled thresholds on load and excludes equality, missing values and invalid data", () => {
+    const alert = { ticker: "DIS", field: "growth" as const, anchor: 6, limit: 5.9, direction: "below" as const };
+    for (const growth of [0.059, 0.06, null, NaN, Infinity])
+      expect(crossings([alert], [{ ...row("DIS"), growth }])[0].crossed).toBe(false);
+    expect(crossings([alert], [{ ...row("DIS"), growth: 0.05899999 }])[0].crossed).toBe(true);
+    const html = inbox({
+      alerts: [
+        { ticker: "PPG", field: "marketCap", anchor: 26000, limit: 27000, direction: "above", date: "2026-12-01" },
+        { ticker: "IFF", field: "value", anchor: 84, limit: 80, direction: "below" },
+      ],
+    });
+    for (const text of [
+      "checked on load",
+      "Crossed · PPG",
+      "$27,000.00m",
+      "$27,124.31m",
+      "Dec 1, 2026",
+      "Dec 8, 2026",
+      "Acknowledge",
+      "Open PPG",
+      "Unavailable · IFF",
+      "Date unavailable",
+    ])
+      expect(html).toContain(text);
+  });
+});

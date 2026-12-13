@@ -46,7 +46,7 @@ async function pdfPages(bytes: Uint8Array, signal?: AbortSignal): Promise<Positi
   }
 }
 
-/** Reads a file into the parts the app would send to Claude, or throws UnreadableReportError. */
+/** Reads a file into the parts the app would send to AI, or throws UnreadableReportError. */
 export async function readInBrowser(file: File, signal?: AbortSignal): Promise<BrowserReading> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (signal?.aborted) throw new DOMException("Stopped", "AbortError");

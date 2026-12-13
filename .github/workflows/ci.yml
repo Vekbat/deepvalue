@@ -45,6 +45,8 @@ jobs:
           trap 'kill "$server" || true' EXIT
           curl --retry 20 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:3917/ -o /dev/null
           node scripts/check/parity.cjs
+          node scripts/check/audit.cjs
+          node --conditions=react-server --import tsx scripts/check/snapshot.ts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

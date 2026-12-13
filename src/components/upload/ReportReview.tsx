@@ -49,7 +49,7 @@ function printed(value: number, places = decimals(value)): string {
 
 function Row({ row, years }: { row: CheckedRow; years: number[] }) {
   const byYear = new Map(row.values.map((entry) => [entry.fiscalYear, entry]));
-  // Values for a year that is not in the report's list are shown too, so nothing Claude returned is hidden.
+  // Values for a year that is not in the report's list are shown too, so nothing AI returned is hidden.
   const extra = row.values.filter((entry) => !years.includes(entry.fiscalYear));
   const failures = row.values.filter((entry) => entry.status !== "verified");
   // Every figure in a row is set to the same decimal places, so the column lines up as the report's does.
@@ -100,7 +100,7 @@ function Row({ row, years }: { row: CheckedRow; years: number[] }) {
 }
 
 /**
- * Every figure Claude read from the report, beside the passage it was read
+ * Every figure AI read from the report, beside the passage it was read
  * from and the app's verdict. A figure the app could not find in its passage is
  * struck through and its reason given in words: none is hidden.
  */

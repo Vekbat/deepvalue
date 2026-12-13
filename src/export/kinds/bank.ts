@@ -37,7 +37,7 @@ import { MINIMUM_PEERS } from "@/engines/equity/relative";
 import { money, moneyMillions, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { buildStatementsSheet, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
-import { buildKindCover, HEADLINE_CHECK_OFFSET, savedPriceWords, writeBases, writeHeadlineCheck, writeRateRisk, writeLiveMultiples, writeSources, type KindExportSources, type LiveMultipleCells } from "./common";
+import { buildKindCover, HEADLINE_CHECK_OFFSET, savedPriceWords, writeBases, writeHeadlineCheck, writeRateGuard, writeRateRisk, writeLiveMultiples, writeSources, type KindExportSources, type LiveMultipleCells } from "./common";
 import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
 export interface BankWorkbookInput extends KindExportSources {
@@ -172,7 +172,7 @@ function buildExcessReturn(input: BankWorkbookInput, comps: Record<string, LiveM
     [ER_ROW.terminalReturn, "terminalReturn", "The return the bank settles at."],
     [ER_ROW.holdYears, "fadeEndYear", "Years 1 to 5 at the starting return."],
     [ER_ROW.growth, "growth", "Tangible book grows with risk-weighted assets."],
-    [ER_ROW.terminalGrowth, "fadeEndYear", "The app's terminal growth."],
+    [ER_ROW.terminalGrowth, "terminalGrowth", "The app's terminal growth."],
   ]);
   value(ER_ROW.tce, "Tangible common equity", m(f?.tangibleCommonEquity), { role: "derived", numFmt: FORMAT.millions });
   value(ER_ROW.cet1Capital, "CET1 capital", m(pos?.held ?? null), { role: "reported", numFmt: FORMAT.millions });
@@ -194,6 +194,7 @@ function buildExcessReturn(input: BankWorkbookInput, comps: Record<string, LiveM
   value(ER_ROW.growth, "Tangible book growth", s.growth, { role: "input", numFmt: FORMAT.percent(1) });
   value(ER_ROW.terminalGrowth, "Terminal growth", s.terminalGrowth, { role: "input", numFmt: FORMAT.percent(1) });
 
+  const setValuation = writeRateGuard(sheet, ER_ROW);
   const money0 = { role: "model" as const, numFmt: FORMAT.millions };
   section(sheet, ER_ROW.derivedSection, "Capital held at the target", 2 + years);
   label(sheet, ER_ROW.excessOverTarget, "CET1 above the target (below it, negative): CET1 − target × risk-weighted assets");
@@ -244,10 +245,10 @@ function buildExcessReturn(input: BankWorkbookInput, comps: Record<string, LiveM
     setFormula(sheet, at(ER_ROW.retained), `${B(ER_ROW.growth)}*${at(ER_ROW.openingBook)}`, money0);
     setFormula(sheet, at(ER_ROW.distributions), `${at(ER_ROW.earnings)}-${at(ER_ROW.retained)}`, money0);
     setFormula(sheet, at(ER_ROW.closingBook), `${at(ER_ROW.openingBook)}+${at(ER_ROW.retained)}`, money0);
-    setFormula(sheet, at(ER_ROW.excessReturn), `(${at(ER_ROW.rotce)}-${B(ER_ROW.costOfEquity)})*${at(ER_ROW.openingBook)}`, { ...money0, bold: true });
-    setFormula(sheet, at(ER_ROW.discount), `1/(1+${B(ER_ROW.costOfEquity)})^${at(ER_ROW.year)}`, { role: "model", numFmt: FORMAT.number(4) });
-    setFormula(sheet, at(ER_ROW.pvExcess), `${at(ER_ROW.excessReturn)}*${at(ER_ROW.discount)}`, { ...money0, bold: true });
-    setFormula(sheet, at(ER_ROW.pvDistributions), `${at(ER_ROW.distributions)}*${at(ER_ROW.discount)}`, money0);
+    setValuation(at(ER_ROW.excessReturn), `(${at(ER_ROW.rotce)}-${B(ER_ROW.costOfEquity)})*${at(ER_ROW.openingBook)}`, { ...money0, bold: true });
+    setValuation(at(ER_ROW.discount), `1/(1+${B(ER_ROW.costOfEquity)})^${at(ER_ROW.year)}`, { role: "model", numFmt: FORMAT.number(4) });
+    setValuation(at(ER_ROW.pvExcess), `${at(ER_ROW.excessReturn)}*${at(ER_ROW.discount)}`, { ...money0, bold: true });
+    setValuation(at(ER_ROW.pvDistributions), `${at(ER_ROW.distributions)}*${at(ER_ROW.discount)}`, money0);
   }
   const first = columnLetter(FIRST_YEAR_COLUMN);
   const last = columnLetter(FIRST_YEAR_COLUMN + years - 1);
@@ -255,13 +256,13 @@ function buildExcessReturn(input: BankWorkbookInput, comps: Record<string, LiveM
 
   section(sheet, ER_ROW.terminalSection, "Terminal value at the end of the last year", 2 + years);
   label(sheet, ER_ROW.multipleOfBook, "Justified multiple of book: (terminal ROTCE − growth) ÷ (cost of equity − growth)");
-  setFormula(sheet, `B${ER_ROW.multipleOfBook}`, `(${B(ER_ROW.terminalReturn)}-${B(ER_ROW.terminalGrowth)})/(${B(ER_ROW.costOfEquity)}-${B(ER_ROW.terminalGrowth)})`, { role: "model", numFmt: FORMAT.multiple });
+  setValuation(`B${ER_ROW.multipleOfBook}`, `(${B(ER_ROW.terminalReturn)}-${B(ER_ROW.terminalGrowth)})/(${B(ER_ROW.costOfEquity)}-${B(ER_ROW.terminalGrowth)})`, { role: "model", numFmt: FORMAT.multiple });
   label(sheet, ER_ROW.bookAtEnd, "Tangible book at the end of the last year");
   setFormula(sheet, `B${ER_ROW.bookAtEnd}`, `${last}${ER_ROW.closingBook}`, money0);
   label(sheet, ER_ROW.terminalExcess, "Terminal excess: (multiple − 1) × book");
-  setFormula(sheet, `B${ER_ROW.terminalExcess}`, `(B${ER_ROW.multipleOfBook}-1)*B${ER_ROW.bookAtEnd}`, money0);
+  setValuation(`B${ER_ROW.terminalExcess}`, `(B${ER_ROW.multipleOfBook}-1)*B${ER_ROW.bookAtEnd}`, money0);
   label(sheet, ER_ROW.pvTerminal, "Present value of the terminal excess");
-  setFormula(sheet, `B${ER_ROW.pvTerminal}`, `B${ER_ROW.terminalExcess}*${last}${ER_ROW.discount}`, money0);
+  setValuation(`B${ER_ROW.pvTerminal}`, `B${ER_ROW.terminalExcess}*${last}${ER_ROW.discount}`, money0);
 
   section(sheet, ER_ROW.valueSection, "Value", 2 + years);
   label(sheet, ER_ROW.valueBook, "Tangible book held at the target");
@@ -269,30 +270,30 @@ function buildExcessReturn(input: BankWorkbookInput, comps: Record<string, LiveM
   label(sheet, ER_ROW.valueExcessCapital, "Plus CET1 above the target", { indent: 1 });
   setFormula(sheet, `B${ER_ROW.valueExcessCapital}`, `B${ER_ROW.excessCapital}`, money0);
   label(sheet, ER_ROW.valueExplicit, "Plus present value of the excess returns", { indent: 1 });
-  setFormula(sheet, `B${ER_ROW.valueExplicit}`, `SUM(${range(ER_ROW.pvExcess)})`, money0);
+  setValuation(`B${ER_ROW.valueExplicit}`, `SUM(${range(ER_ROW.pvExcess)})`, money0);
   label(sheet, ER_ROW.valueTerminal, "Plus present value of the terminal excess", { indent: 1 });
-  setFormula(sheet, `B${ER_ROW.valueTerminal}`, `B${ER_ROW.pvTerminal}`, money0);
+  setValuation(`B${ER_ROW.valueTerminal}`, `B${ER_ROW.pvTerminal}`, money0);
   label(sheet, ER_ROW.equityValue, "Equity value", { bold: true, ruleAbove: true });
-  setFormula(sheet, `B${ER_ROW.equityValue}`, `SUM(B${ER_ROW.valueBook}:B${ER_ROW.valueTerminal})`, { ...money0, bold: true, ruleAbove: true });
+  setValuation(`B${ER_ROW.equityValue}`, `SUM(B${ER_ROW.valueBook}:B${ER_ROW.valueTerminal})`, { ...money0, bold: true, ruleAbove: true });
   label(sheet, ER_ROW.valueShares, "Shares outstanding");
   setFormula(sheet, `B${ER_ROW.valueShares}`, B(ER_ROW.shares), { role: "model", numFmt: FORMAT.shares });
   label(sheet, ER_ROW.perShare, "Value per share", { bold: true, ruleAbove: true });
-  setFormula(sheet, `B${ER_ROW.perShare}`, `IF(B${ER_ROW.valueShares}>0,B${ER_ROW.equityValue}/B${ER_ROW.valueShares},0)`, { role: "model", numFmt: FORMAT.perShare(), bold: true, ruleAbove: true });
+  setValuation(`B${ER_ROW.perShare}`, `IF(B${ER_ROW.valueShares}>0,B${ER_ROW.equityValue}/B${ER_ROW.valueShares},0)`, { role: "model", numFmt: FORMAT.perShare(), bold: true, ruleAbove: true });
   label(sheet, ER_ROW.ddmEquity, "Cross-check: dividend discount on the same forecast (equity value)");
-  setFormula(sheet, `B${ER_ROW.ddmEquity}`, `B${ER_ROW.excessCapital}+SUM(${range(ER_ROW.pvDistributions)})+B${ER_ROW.multipleOfBook}*B${ER_ROW.bookAtEnd}*${last}${ER_ROW.discount}`, money0);
+  setValuation(`B${ER_ROW.ddmEquity}`, `B${ER_ROW.excessCapital}+SUM(${range(ER_ROW.pvDistributions)})+B${ER_ROW.multipleOfBook}*B${ER_ROW.bookAtEnd}*${last}${ER_ROW.discount}`, money0);
   label(sheet, ER_ROW.ddmPerShare, "Cross-check: dividend discount per share");
-  setFormula(sheet, `B${ER_ROW.ddmPerShare}`, `IF(B${ER_ROW.valueShares}>0,B${ER_ROW.ddmEquity}/B${ER_ROW.valueShares},0)`, { role: "model", numFmt: FORMAT.perShare() });
+  setValuation(`B${ER_ROW.ddmPerShare}`, `IF(B${ER_ROW.valueShares}>0,B${ER_ROW.ddmEquity}/B${ER_ROW.valueShares},0)`, { role: "model", numFmt: FORMAT.perShare() });
   label(sheet, ER_ROW.sharePrice, "Share price");
   setValue(sheet, `B${ER_ROW.sharePrice}`, results.price, results.price === null ? { role: "missing" } : { role: quote?.manual ? "input" : "reported", numFmt: FORMAT.perShare() });
   label(sheet, ER_ROW.againstPrice, "Value against the price");
-  if (results.price !== null) setFormula(sheet, `B${ER_ROW.againstPrice}`, `B${ER_ROW.perShare}/B${ER_ROW.sharePrice}-1`, { role: "model", numFmt: FORMAT.percent(1) });
+  if (results.price !== null) setValuation(`B${ER_ROW.againstPrice}`, `B${ER_ROW.perShare}/B${ER_ROW.sharePrice}-1`, { role: "model", numFmt: FORMAT.percent(1) });
   else setValue(sheet, `B${ER_ROW.againstPrice}`, null, { role: "missing" });
 
   section(sheet, ER_ROW.checkSection, "Check against the app", 2 + years);
   label(sheet, ER_ROW.appValue, "Value per share in the app when exported");
   setValue(sheet, `B${ER_ROW.appValue}`, er.ok ? er.perShare : null, er.ok && er.perShare !== null ? { role: "model", numFmt: FORMAT.perShare() } : { role: "missing" });
   label(sheet, ER_ROW.difference, "Difference (zero until an input is changed)");
-  setFormula(sheet, `B${ER_ROW.difference}`, `B${ER_ROW.perShare}-B${ER_ROW.appValue}`, { role: "model", numFmt: FORMAT.perShare() });
+  setValuation(`B${ER_ROW.difference}`, `B${ER_ROW.perShare}-B${ER_ROW.appValue}`, { role: "model", numFmt: FORMAT.perShare() });
 
   // The headline: the excess return, or the peers' median multiple on the bank's own figure where the bank leads with
   // it, falling back to the excess return where too few peers have the multiple, as the app does (headlineOf).

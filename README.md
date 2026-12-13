@@ -6,14 +6,14 @@
 
 **[Open the terminal](https://deepvalue-app.vercel.app/terminal)** · [Browse companies](https://deepvalue-app.vercel.app) · [90-second walkthrough](docs/terminal/DEMO.md) · [Run locally](#run-locally)
 
-[![DeepValue’s Chemicals monitor with Air Products selected and its valuation assumptions open alongside the company list](docs/terminal/screens/monitor-1440.png)](https://deepvalue-app.vercel.app/terminal)
+[![DeepValue Monitor comparing discounted cash flow and peer estimates against each company’s saved close](docs/terminal/screens/monitor-1440.png)](https://deepvalue-app.vercel.app/terminal)
 
 ## Try it with Air Products
 
 On December 8, 2026, Air Products closed at **$310.55**. The saved discounted cash flow model valued a share at **$86.33**. Four peers implied **$352.34**. Start with the gap between those estimates.
 
-1. **Find the disagreement.** In the terminal, press <kbd>⌘</kbd> + <kbd>K</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd> and enter `Show valuation disagreements`. In the December review, 131 of 386 eligible companies had estimates on opposite sides of the closing price.
-2. **Test the peer group.** Search for `APD` and open **Peers**. Remove Linde, the closest industrial gas comparison. The peer estimate rises to **$361.46**. One company changes the answer by $9.12 per share, leaving most of the disagreement unexplained.
+1. **Find the disagreement.** A new Terminal opens with 131 of 386 eligible companies on opposite sides of the saved close. Each circle shows a discounted cash flow estimate and each square shows a peer estimate. To return to this view, press <kbd>⌘</kbd> + <kbd>K</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd> and enter `Show valuation disagreements`.
+2. **Test the peer group.** Search for `APD` and select **Without Linde** in the peer test. Open **Peers** to compare every omission. The peer estimate rises to **$361.46**. One company changes the answer by $9.12 per share, leaving most of the disagreement unexplained.
 3. **Investigate spending.** Return to **Overview** and expand **DCF scenario attribution**. Compare the spending path with the [capital budget reconciliation](docs/terminal/VALUATION-REVISION.md). Then read the [Air Products memo](https://deepvalue-app.vercel.app/company/APD?view=memo) and select a figure to see its evidence.
 
 [Review all 500 companies](public/valuation-changes-2026-12-12.csv) · [Phone layout](docs/terminal/screens/monitor-390.png) · [Peer sensitivity on mobile](docs/terminal/screens/peers-390.png)
@@ -21,6 +21,12 @@ On December 8, 2026, Air Products closed at **$310.55**. The saved discounted ca
 > **Reading the results**
 >
 > These are educational model estimates. The December 12 review holds December 8 prices fixed while comparing two model versions. Filings, index membership and market inputs have different observation dates. Changes in model value do not measure investment returns, and the snapshot cannot support a point-in-time backtest.
+
+## Follow a comparison
+
+Enter `Compare ALB CF DD DOW`. Select a dollar amount in [Compare](docs/terminal/screens/compare-390.png) to see the period and calculation. Open Charts or Research to keep the same companies in order. Research shows the latest fiscal results and filing links before you run any optional steps.
+
+In Monitor, choose **Columns** to switch between valuation, growth and margins, debt and coverage, or income and returns. **Excel** freezes the screen with its review notes, sources and dates. Open an individual company to download an editable model. On a phone, use **Screen tools** for columns and exports, and **More** for the other desks.
 
 ## What you can investigate
 
@@ -52,6 +58,14 @@ On December 8, 2026, Air Products closed at **$310.55**. The saved discounted ca
 </table>
 
 </details>
+
+## Saved coverage
+
+In the current snapshot, all 500 of the index's members open from saved data. Coverage describes which checks passed at capture time.
+
+- Of the 423 operating companies, 243 pass every check, 5 carry a note the app shows, 36 open on a different lens and 139 are marked for review with the driver named (a data check or a model assumption). This group includes 15 fee businesses among the financials.
+- The specialist models cover the 26 banks, lenders and brokers and use net asset value for 27 of the 28 REITs. Of these 53, 48 pass every check and 5 are marked for review with the driver named (American Express, Robinhood, Interactive Brokers, Rocket and Welltower). Vivmark Residential (VMRK) is reviewed separately.
+- The 18 insurers open with an insurance model. Allstate and Progressive are under review. The five sum-of-the-parts companies are Apollo, Ares, Berkshire Hathaway, Blackstone and KKR. KKR is under review.
 
 ## Run locally
 
@@ -135,7 +149,10 @@ The [December snapshot](docs/terminal/VALUATION-REVISION.md) covers **423 operat
 
 ## Development
 
-DeepValue began as separate DCF and LBO apps. The original build used Claude Code to capture both engines’ outputs as regression fixtures before moving them onto a common statement model. The [original implementation notes](https://github.com/Vekbat/deepvalue/blob/d20085385ea5a53317e0b8e49f1020988fcec681/README.md#what-it-does) preserve the detailed assumptions and design history for that revision.
+Use `npm run build` for production. The prebuild step generates the versioned Terminal screen from saved data. Run `node --conditions=react-server --import tsx scripts/check/snapshot.ts` after the build to verify the page, data and deployment traces. With the demo server on port 3917, `node scripts/check/audit.cjs` checks browser edits, downloads and phone interactions. Run `PORT=3917 node scripts/check/terminal.mjs` and `PORT=3917 node scripts/check/terminalFlows.mjs` for [Terminal checks](docs/terminal/ARCHITECTURE.md#checking-the-terminal).
+
+
+DeepValue began as separate DCF and LBO apps. The original build captured both engines’ outputs as regression fixtures before moving them onto a common statement model. The [original implementation notes](https://github.com/Vekbat/deepvalue/blob/d20085385ea5a53317e0b8e49f1020988fcec681/README.md#what-it-does) preserve the detailed assumptions and design history for that revision.
 
 The app uses Next.js, React, TypeScript and Tailwind. The [calculation engines](src/engines/) run independently of React and network access. The [workspace](src/workspace/) manages shared assumptions, overrides and undo history. The [terminal](src/terminal/) builds screening and research views, and the [export layer](src/export/) generates workbook formulas and cached results.
 

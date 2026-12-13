@@ -24,21 +24,20 @@ function Colophon() {
             </p>
           </div>
           <div>
-            <h2 className="font-semibold">Claude</h2>
+            <h2 className="font-semibold">AI research</h2>
             <p className="mt-1 leading-relaxed text-ink-2 [text-wrap:pretty]">
-              Claude reads a company&apos;s statements from its uploaded annual report, reads deal terms from announcements and writes a memo from
-              the model&apos;s results, on the server. None is trusted as given: code checks every figure against its source before it is used.
+              AI extracts financial statements from uploaded reports, reads deal terms from announcements and drafts memos from valuation
+              results. DeepValue checks the figures against the submitted text or the model inputs.
             </p>
           </div>
         </div>
         <div className="mt-10 border-t border-rule pt-4 text-note text-ink-3">
           <p className="[text-wrap:pretty]">
-            An educational tool, not investment advice. Figures are from public filings and may contain errors; check them against the filings
-            before relying on them.{" "}
+            An educational tool, not investment advice.{" "}
             <a href="https://logo.dev" className="underline underline-offset-2 hover:text-ink-2">
               Logos provided by Logo.dev
             </a>
-            ; they identify the companies whose filings are read and imply no affiliation or endorsement.
+            . Logos identify the companies and imply no affiliation or endorsement.
           </p>
           <LegalLinks className="mt-2 text-ink-3" />
           <div className="mt-3 min-[40rem]:hidden">

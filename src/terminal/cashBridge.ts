@@ -1,14 +1,64 @@
 import type { CompanyFinancials } from "@/data/model";
 // Consolidated statements of cash flows, USD millions. PLD reports USD thousands.
-// Only continuing-operations rows need the three discontinued cash flows.
+// Include only lines separately disclosed and excluded from the saved activities.
 export const reconciliations: {
   ticker: string;
   date: string;
   accession: string;
   url: string;
-  exchange: number;
+  exchange?: number;
   discontinued?: number[];
 }[] = [
+  {
+    ticker: "HCA",
+    date: "2025-12-31",
+    accession: "0001193125-26-044769",
+    url: "https://www.sec.gov/Archives/edgar/data/860730/000119312526044769/hca-20251231.htm",
+    exchange: 9,
+  },
+  {
+    ticker: "C",
+    date: "2025-12-31",
+    accession: "0000831001-26-000011",
+    url: "https://www.sec.gov/Archives/edgar/data/831001/000083100126000011/c-20251231.htm",
+    exchange: 10930,
+  },
+  {
+    ticker: "GS",
+    date: "2025-12-31",
+    accession: "0000886982-26-000091",
+    url: "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm",
+    exchange: 5448,
+  },
+  {
+    ticker: "BAC",
+    date: "2025-12-31",
+    accession: "0000070858-26-000157",
+    url: "https://www.sec.gov/Archives/edgar/data/70858/000007085826000157/bac-20251231.htm",
+    exchange: 4327,
+  },
+  {
+    ticker: "BAX",
+    date: "2025-12-31",
+    accession: "0001628280-26-007733",
+    url: "https://www.sec.gov/Archives/edgar/data/10456/000162828026007733/bax-20251231.htm",
+    exchange: 84,
+    discontinued: [-106, 3305],
+  },
+  {
+    ticker: "MS",
+    date: "2025-12-31",
+    accession: "0000895421-26-000086",
+    url: "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm",
+    exchange: 3219,
+  },
+  {
+    ticker: "AMD",
+    date: "2025-12-27",
+    accession: "0000002488-26-000018",
+    url: "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+    discontinued: [1216, 1318],
+  },
   {
     ticker: "MSFT",
     date: "2026-06-30",
@@ -121,7 +171,7 @@ export function cashBridge(c: CompanyFinancials) {
   const activities = [cf.operatingCashFlow, cf.investingCashFlow, cf.financingCashFlow];
   const total = activities.reduce((s, v) => s + v.value, 0) / 1e6;
   const net = cf.netChangeInCash.value / 1e6;
-  const components = [...(ref ? [ref.exchange] : []), ...(ref?.discontinued ?? [])];
+  const components = [...(ref?.exchange !== undefined ? [ref.exchange] : []), ...(ref?.discontinued ?? [])];
   const residual = net - total - components.reduce((a, b) => a + b, 0);
   return {
     date: cf.date,
@@ -131,4 +181,31 @@ export function cashBridge(c: CompanyFinancials) {
     residual,
     continuing: activities.some((v) => v.source.kind === "reported" && v.source.tag.endsWith("ContinuingOperations")),
   };
+}
+
+// These are explanations of reported balance-sheet components, not
+// valuation adjustments. Never carry a note into a different filing.
+export const balanceNotes = [
+  {
+    ticker: "AEP", accession: "0000004904-26-000072",
+    url: "https://www.sec.gov/Archives/edgar/data/4904/000000490426000072/aep-20260930.htm",
+    note: "The filing shows $76m of contingently redeemable performance share awards between liabilities and equity. This explains the $76m gap in the saved components. Review potential overlap with dilution before adjusting value.",
+  },
+  {
+    ticker: "LH", accession: "0000920148-26-000222",
+    url: "https://www.sec.gov/Archives/edgar/data/920148/000092014826000222/lh-20260930.htm",
+    note: "The filing presents $16.1m of noncontrolling interest outside shareholders’ equity. The saved balance sheet omits this separate claim. Review it before relying on the equity bridge.",
+  },
+  {
+    ticker: "GEHC", accession: "0001932393-26-000059",
+    url: "https://www.sec.gov/Archives/edgar/data/1932393/000193239326000059/gehc-20260930.htm",
+    note: "The filed components exceed assets by $2m at displayed precision. They include $234m of redeemable and $17m of other noncontrolling interests. Both are already included in the saved $251m claim.",
+  },
+];
+
+export function balanceNote(c: CompanyFinancials) {
+  const sheet = c.ltm.balanceSheet;
+  const source = sheet?.totalAssets?.source;
+  if (sheet?.date !== "2026-09-30" || source?.kind !== "reported" || c.currency !== "USD") return null;
+  return balanceNotes.find((n) => n.ticker === c.identity.ticker && n.accession === c.filings[source.filing]?.accession) ?? null;
 }

@@ -53,3 +53,25 @@
   text-align: right;
   padding: 4px;
 }
+
+.dv-terminal .dv-side .dv-attribution > summary {
+  color: var(--salmon);
+}
+
+.dv-terminal .dv-side .dv-stress input {
+  width: 6.5rem;
+  flex: none;
+}
+.dv-terminal .dv-side .dv-stress button {
+  justify-content: center;
+}
+.dv-terminal .dv-side .dv-attribution .dv-review {
+  padding: 10px;
+  margin: 6px 0;
+}
+
+@container (max-width: 20rem) {
+  .dv-terminal .dv-side .dv-waterfall {
+    grid-template-columns: 5rem minmax(1rem, 1fr) minmax(4rem, max-content);
+  }
+}

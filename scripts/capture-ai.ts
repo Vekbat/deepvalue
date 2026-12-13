@@ -13,6 +13,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { aiConfigured } from "../src/ai/client";
+import { AI_LABEL } from "../src/ai/modelName";
 import { extractDeal } from "../src/ai/extractDeal";
 import { writeMemo } from "../src/ai/writeMemo";
 import { toHistoricalFinancials } from "../src/data/model";
@@ -55,7 +56,7 @@ async function main(): Promise<void> {
     const extraction = await extractDeal(EXAMPLE_ANNOUNCEMENT);
     if (extraction.ok) {
       spend.add(extraction.model, extraction.usage);
-      saved.extraction = { text: EXAMPLE_ANNOUNCEMENT, checked: extraction.value.checked, model: extraction.value.model, savedOn: today };
+      saved.extraction = { text: EXAMPLE_ANNOUNCEMENT, checked: extraction.value.checked, model: AI_LABEL, savedOn: today };
       console.log(`extraction example: ${extraction.value.checked.verified} of ${extraction.value.checked.stated} figures found in the text`);
     } else {
       console.log(`extraction example: no answer (${extraction.kind}): ${extraction.message}`);
@@ -113,7 +114,7 @@ async function main(): Promise<void> {
     const memo = await writeMemo({ company: company.identity.name, ticker, asOf: today, facts: asSent(facts) });
     if (memo.ok) {
       spend.add(memo.model, memo.usage);
-      saved.memos[ticker] = { memo: memo.value.memo, check: memo.value.check, model: memo.value.model, savedOn: today };
+      saved.memos[ticker] = { memo: memo.value.memo, check: memo.value.check, model: AI_LABEL, savedOn: today };
       const { figures, unsupported } = memo.value.check;
       console.log(`${ticker}: memo saved; ${figures} figures, ${unsupported.length} not in the facts${unsupported.length > 0 ? ` (${unsupported.join(", ")})` : ""}`);
     } else {

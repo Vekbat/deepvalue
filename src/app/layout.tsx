@@ -12,15 +12,42 @@ export const metadata: Metadata = {
     "DCF, trading comparables, precedent transactions and LBO on one set of financials, with every number traced to its source. Educational tool, not investment advice.",
 };
 
-// The shell colour of each theme as hex (globals.css `--shell`), for the browser's own bar on a phone.
-const SHELL_HEX = { light: "#f9efe1", dark: "#101315" };
+// Resolve the same preference on every route before first paint. A theme URL previews
+// a palette without writing it to the browser. Otherwise follow the OS until a choice is made.
+const themeScript = `(() => {
+  const root = document.documentElement;
+  const media = matchMedia("(prefers-color-scheme: dark)");
+  const valid = value => value === "light" || value === "dark";
+  function apply(value) {
+    if (valid(value)) delete root.dataset.autoTheme;
+    else root.dataset.autoTheme = "";
+    root.dataset.theme = valid(value) ? value : media.matches ? "dark" : "light";
+  }
+  function restore() {
+    const preview = new URLSearchParams(location.search).get("theme");
+    if (valid(preview)) return apply(preview);
+    try { apply(localStorage.getItem("theme")); }
+    catch { if (!root.dataset.theme) apply(null); }
+  }
+  restore();
+  media.addEventListener("change", () => {
+    if (root.hasAttribute("data-auto-theme")) apply(null);
+  });
+  window.addEventListener("storage", event => {
+    if (event.key === "theme" || event.key === null) restore();
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) restore();
+  });
 
-/**
- * Sets the theme before the first paint, so the page never flashes the wrong
- * one. A saved choice wins; otherwise the map opens dark and the model opens light. It also
- * keeps the browser's bar (theme-color) in the shell's colour as the theme changes.
- */
-const themeScript = `(function(){try{var q=new URLSearchParams(location.search).get("theme"),t=q==="light"||q==="dark"?q:localStorage.getItem("theme");if(t!=="light"&&t!=="dark"){document.documentElement.dataset.autoTheme="";t=location.pathname==="/"?"dark":"light"}document.documentElement.dataset.theme=t;var m=document.createElement("meta");m.name="theme-color";document.head.appendChild(m);var s=function(){m.content=document.documentElement.dataset.theme==="dark"?"${SHELL_HEX.dark}":"${SHELL_HEX.light}"};s();new MutationObserver(s).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]})}catch(e){document.documentElement.dataset.theme="light"}})()`;
+  // Match the phone browser bar to the shell even when a toggle changes the page in place.
+  const bar = document.createElement("meta");
+  bar.name = "theme-color";
+  const sync = () => { bar.content = root.dataset.theme === "dark" ? "#101315" : "#f9efe1"; };
+  sync();
+  document.head.appendChild(bar);
+  new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+})();`;
 
 export default function RootLayout({
   children,

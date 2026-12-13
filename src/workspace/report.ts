@@ -6,6 +6,7 @@
 // =============================================================================
 
 import "server-only";
+import { AI_LABEL } from "@/ai/modelName";
 import type { CheckedStatements } from "@/ai/statementExtraction";
 import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { companyFromReport, tickerFor } from "@/data/documents/build";
@@ -22,11 +23,13 @@ export interface OpenedReport {
 
 export async function openReport(
   checked: CheckedStatements,
-  report: UploadedReport,
+  sourceReport: UploadedReport,
   readAt: string,
   /** A diluted share count the analyst entered, in whole shares, in place of the report's. */
   shares: number | null = null,
 ): Promise<OpenedReport> {
+  // Older readings can contain a private model ID. Sanitize both copies returned to the browser.
+  const report = { ...sourceReport, model: AI_LABEL };
   const company = companyFromReport({ checked, report, ticker: tickerFor(checked), readAt, shares });
   // There is no market price for a company read from a report: the analyst types one in.
   const sources = resolveDataSources();

@@ -1,13 +1,12 @@
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { displayCurrency, percent, perShare, plain, signedPercent } from "@/workspace/format";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
-import { claimsAhead } from "@/workspace/peers";
 import { useValuationLead, valuationCell } from "./useFootballField";
 
 function useAnalysis() {
-  const { results, comps, quote, subject, lens } = useWorkspace();
+  const { results, comps, quote, lens } = useWorkspace();
   const active = useWorkspaceState((state) => state.inputs.activeCase);
-  const cash = useWorkspaceState((state) => state.inputs.investmentsAsCash);
+  const subject = comps.subject;
   const lead = useValuationLead(active);
   const dcf = results.dcf[active];
   const years = dcf.projectedFinancials;
@@ -31,7 +30,6 @@ function useAnalysis() {
     reinvestment,
     quote,
     subject,
-    cash,
     review: lens?.review,
     reviewEdited: lens?.reviewEdited,
     shares: peer ? subject.dilutedShares : results.dcfAssumptions[active].dilutedShares,
@@ -119,7 +117,7 @@ function Trend({ label, values, start, end }: { label: string; values: number[];
 }
 
 export function ValuationAnalysis({ onOpen, compact = false }: { onOpen: (id: string) => void; compact?: boolean }) {
-  const { active, peer, value, lead, subject, dcf, shares, cash, years } = useAnalysis();
+  const { active, peer, value, lead, subject, dcf, shares, years } = useAnalysis();
   const earnings = lead.multiple === "priceEarnings";
   const first = years[0];
   const last = years.at(-1);
@@ -141,12 +139,18 @@ export function ValuationAnalysis({ onOpen, compact = false }: { onOpen: (id: st
       <dl>
         {peer ? (
           <>
+            {!earnings && subject.ebitdaAfterStockComp != null && (
+              <>
+                {line("LTM EBITDA after stock compensation", mm(subject.ebitdaAfterStockComp))}
+                {line("+ Stock-based compensation", subject.stockCompensation == null ? "Unavailable" : mm(Math.max(subject.stockCompensation, 0)))}
+              </>
+            )}
             {line(earnings ? "LTM net income" : "LTM adjusted EBITDA", mm(earnings ? subject.netIncome : subject.ebitda))}
             {line(earnings ? "× Peer median P/E" : "× Peer median EV / EBITDA", plain(peer.multiple, 3) + "×")}
             {!earnings && (
               <>
                 {line("Enterprise value", mm(peer.enterpriseValue), true)}
-                {line("− Net debt and other claims", mm(claimsAhead(subject, cash)))}
+                {line("− Net debt and other claims", mm(subject.netDebtAndOtherClaims))}
               </>
             )}
             {line("Equity value", mm(peer.equityValue), true)}

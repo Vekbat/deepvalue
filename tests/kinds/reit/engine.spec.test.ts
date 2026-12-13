@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { MarketQuote } from "@/data/providers/types";
 import { sectorOf } from "@/data/sector";
 import { KindDeal } from "@/data/precedents/kinds/types";
-import { isNavMethod, readReit, REIT_FILING_FIGURES, reitPeerFigures, reitSpec, reitSubtype, CAP_RATE_CAP, CAP_RATE_FLOOR, SUBTYPES } from "@/workspace/kinds/reit";
+import { isNavMethod, readReit, REIT_FILING_FIGURES, reitPeerFigures, reitScreenFigures, reitSpec, reitSubtype, CAP_RATE_CAP, CAP_RATE_FLOOR, SUBTYPES } from "@/workspace/kinds/reit";
 import type { KindContext, KindPeerFigures } from "@/workspace/kinds/types";
 import { baseOnlyCompany, pldCompany, spgCompany } from "./engineFixture";
 
@@ -304,7 +304,7 @@ describe("checks and the pages' figures", () => {
     expect(SUBTYPES[reitSubtype("WY", "Timber REITs")].lead).toBe("evToEbitda");
   });
 
-  it("gives memo facts in groups, and the first page P/FFO in the P/E column", () => {
+  it("keeps the legacy REIT adapter separate from screens when trailing earnings are absent", () => {
     const company = spgCompany();
     const { results } = run(company, quote(180), bare("SPG", "Retail REITs"));
     const facts = reitSpec.memoFacts(results, company, quote(180));
@@ -314,6 +314,7 @@ describe("checks and the pages' figures", () => {
     expect(reported?.source).toBeDefined();
     const share = reitSpec.shareFigures(company, results, quote(180));
     expect(share.priceEarnings).toBe(results.valuation.multiples.priceToFfo);
+    expect(reitScreenFigures(company, results)).toMatchObject({ priceEarnings: null, priceToFfo: 180 / 12.34 });
     expect(share.returnOnEquity).toEqual(expect.any(Number));
   });
 });

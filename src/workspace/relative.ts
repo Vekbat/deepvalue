@@ -10,7 +10,7 @@ import type { MissingRange, ValuationRange } from "@/engines/football/engine";
 import { calculatePrecedents, chartedPrecedentRanges, includedInPrecedents, MINIMUM_DEALS, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
 import { withLibraryOutcome } from "@/data/precedents/library";
 import type { WorkspaceInputs } from "./model";
-import { asPeer, asSubject, claimsAhead, subjectFigures, type PeerFigures } from "./peers";
+import { asPeer, claimsAhead, subjectFigures, type PeerFigures } from "./peers";
 
 const MILLION = 1_000_000;
 
@@ -31,10 +31,18 @@ export function peerPrice(peer: PeerData, inputs: Pick<WorkspaceInputs, "peerPri
   return typeof typed === "number" && typed > 0 ? { price: typed, typed: true } : { price: null, typed: false };
 }
 
+/** Keep the basis of a before-SBC multiple available for the calculation trace. */
+export interface CompsFigures extends PeerFigures {
+  ebitdaAfterStockComp?: number | null;
+  claimsAdjustment?: number;
+}
+
 export interface CompsView {
+  /** Exactly the figures used in the valuation, including the selected investment treatment. */
+  subject: CompsFigures;
   result: CompsResult;
   /** The chosen peers whose figures have arrived, in the order chosen. */
-  peers: PeerData[];
+  peers: (PeerData & CompsFigures)[];
   /** Chosen peers whose figures have not arrived (still loading, or failed). */
   waiting: string[];
   /** How many loaded peers have a share price to compute multiples from. */
@@ -54,15 +62,23 @@ export function compsFor(
 ): CompsView {
   const asCash = inputs.investmentsAsCash ?? true;
   const beforeSbc = inputs.ebitdaBeforeStockComp ?? false;
-  const subject = subjectFigures(beforeStockComp(rawSubject, beforeSbc), asCash);
+  const adjusted = subjectFigures(beforeStockComp(rawSubject, beforeSbc), asCash);
+  const claims = claimsAhead(adjusted, asCash);
+  const subject: CompsFigures = {
+    ...adjusted,
+    netDebtAndOtherClaims: claims,
+    ...(claims !== null && rawSubject.netDebtAndOtherClaims !== null && claims !== rawSubject.netDebtAndOtherClaims
+      ? { claimsAdjustment: claims - rawSubject.netDebtAndOtherClaims } : {}),
+    ...(beforeSbc ? { ebitdaAfterStockComp: rawSubject.ebitda } : {}),
+  };
   const peers = inputs.peers
     .map((ticker) => peerData[ticker])
     .filter((peer): peer is PeerData => peer !== undefined && !peer.exclusion)
-    .map((peer) => beforeStockComp(peer, beforeSbc));
+    .map((peer) => beforeSbc ? { ...beforeStockComp(peer, true), ebitdaAfterStockComp: peer.ebitda } : peer);
   const waiting = inputs.peers.filter((ticker) => peerData[ticker] === undefined);
   const priced = peers.filter((peer) => peerPrice(peer, inputs).price !== null).length;
   const result = calculateComps(
-    asSubject(subject, asCash),
+    subject,
     // The DCF's choice on long-term investments is the subject's own bridge. Each peer counts its own as cash, unless
     // they back its insurance reserves, which its figures already leave out.
     peers.map((peer) => asPeer(peer, peerPrice(peer, inputs).price, true)),
@@ -71,7 +87,7 @@ export function compsFor(
     const reason = peerData[ticker]?.exclusion;
     if (reason) result.notes.push(ticker + " excluded. " + reason);
   }
-  return { result, peers, waiting, priced };
+  return { result, subject, peers, waiting, priced };
 }
 
 /**

@@ -11,7 +11,8 @@
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { aiConfigured, modelInUse } from "../src/ai/client";
+import { AI_LABEL } from "../src/ai/modelName";
+import { aiConfigured } from "../src/ai/client";
 import { extractDeal } from "../src/ai/extractDeal";
 import { Spend } from "../src/ai/spend";
 import { scoreDeal, summarise, type DealScore, type EvalDeal } from "./score";
@@ -34,7 +35,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  console.log(`Model: ${modelInUse()}. ${chosen.length} deals.\n`);
+  console.log(`Evaluating ${chosen.length} deals.\n`);
   const scores: DealScore[] = [];
   const failures: string[] = [];
   const spend = new Spend();
@@ -65,7 +66,7 @@ async function main(): Promise<void> {
   if (failures.length > 0) console.log(`${failures.length} deals had no answer:\n  ${failures.join("\n  ")}`);
 
   await mkdir(`${HERE}results`, { recursive: true });
-  await writeFile(`${HERE}results/latest.json`, `${JSON.stringify({ date: today, model: modelInUse(), summary, failures, seconds, spend: spend.report(), scores }, null, 2)}\n`);
+  await writeFile(`${HERE}results/latest.json`, `${JSON.stringify({ date: today, model: AI_LABEL, summary, failures, seconds, spend: spend.report(), scores }, null, 2)}\n`);
 
   console.log(`\nSpent: ${spend.report()}`);
   const rows = scores.map((score) => `| ${score.id} | ${score.correct} of ${score.total} | ${score.invented} | ${score.verified} of ${score.stated} | ${(seconds[score.id] ?? 0).toFixed(0)} s |`);
@@ -77,7 +78,7 @@ async function main(): Promise<void> {
     [
       "# Deal extraction: evaluation results",
       "",
-      `Run on ${today} with \`${modelInUse()}\`. ${summary.deals} announcements, ${summary.total} fields.`,
+      `Run on ${today}. ${summary.deals} announcements, ${summary.total} fields.`,
       "",
       `- **${(summary.accuracy * 100).toFixed(1)}%** of fields correct (${summary.correct} of ${summary.total}).`,
       `- **${summary.invented}** figures invented: returned although the text does not state them.`,

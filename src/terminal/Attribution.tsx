@@ -1,10 +1,17 @@
-"use client";
-
 import { useEffect, useState } from "react";
-import type { SavedCase } from "./preferences";
-type CaseProps = { ticker: string; version: string; cases: SavedCase[]; saveCase: (c: SavedCase) => void };
+import { SavedDate } from "./Controls";
 import type { AttributionData, Stress } from "./attributionEngine";
 import "./attribution.css";
+import type { SavedCase } from "./preferences";
+import { staleSnapshot } from "./inspectorView";
+
+type CaseProps = {
+  ticker: string;
+  version: string;
+  cases: SavedCase[];
+  saveCase: (c: SavedCase) => void;
+  onCase: (label: string) => void;
+};
 
 const number = (n: number, digits = 2) =>
   Math.abs(n).toLocaleString("en-US", {
@@ -94,19 +101,21 @@ function Scenario({ data, side, choose }: { data: AttributionData; side: Side; c
           )}
           {(bridge.start < 0 || bridge.end < 0) && (
             <p className="dv-warn">
-              Negative model equity indicates a shortfall. Scenario names describe the assumptions, and higher growth
-              can compound losses.
+              Negative model equity indicates a shortfall. Scenario names describe the assumptions, and higher
+              growth can compound losses.
             </p>
           )}
           <p>
-            Each driver changes alone from base. Interaction captures the additional movement when all changes apply
-            together. Figures rounded independently.
+            Each driver changes alone from base. Interaction captures the additional movement when all changes
+            apply together. Figures rounded independently.
           </p>
           {peer && peer.mid.perShare !== null && value?.perShare != null && (
             <p className="dv-note">
-              Separate peer test · {peer.count} peers. Moving from median to {side === "upside" ? "upper" : "lower"}{" "}
-              quartile EV / EBITDA ({number(peer.mid.multiple)}x → {number(value.multiple)}x) moves saved value from{" "}
-              {money(peer.mid.perShare)} to {money(value.perShare)}. DCF and stress inputs are excluded.
+              Separate peer test · {peer.count} peers. Moving from median to{" "}
+              {side === "upside" ? "upper" : "lower"} quartile EV / EBITDA ({number(peer.mid.multiple)}x →{" "}
+              {number(value.multiple)}x) moves saved value from {money(peer.mid.perShare)} to{" "}
+              {money(value.perShare)}. This uses the full saved peer group and excludes peer omissions and DCF
+              stress inputs.
             </p>
           )}
           <details>
@@ -114,12 +123,13 @@ function Scenario({ data, side, choose }: { data: AttributionData; side: Side; c
             <p>
               Saved DCF · WACC {percent(inputs.wacc)}.{" "}
               {inputs.method !== "exitMultiple" && "Terminal growth " + percent(inputs.terminalGrowth) + ". "}
-              {inputs.method !== "perpetuity" && "Exit " + number(inputs.exit) + "x. "}Net debt {money(inputs.debt)}m.
-              Diluted shares {number(inputs.shares, 4)}m.
+              {inputs.method !== "perpetuity" && "Exit " + number(inputs.exit) + "x. "}Net debt{" "}
+              {money(inputs.debt)}m. Diluted shares {number(inputs.shares, 4)}m.
             </p>
             <p>
-              Growth shifts two percentage points each year. The largest cost line changes by up to two points, capped
-              at 15% of initial margin magnitude and floored at zero. Other inputs stay fixed unless stressed below.
+              Growth shifts two percentage points each year. The largest cost line changes by up to two points,
+              capped at 15% of initial margin magnitude and floored at zero. Other inputs stay fixed unless
+              stressed below.
             </p>
             {[...new Set([...data.warnings, ...bridge.warnings])].map((w) => (
               <p key={w}>{w}</p>
@@ -133,13 +143,26 @@ function Scenario({ data, side, choose }: { data: AttributionData; side: Side; c
   );
 }
 
-function Analysis({ ticker, version, cases, saveCase }: CaseProps) {
+function Analysis({ ticker, version, cases, saveCase, onCase }: CaseProps) {
   const [name, rename] = useState("");
   const [side, choose] = useState<Side>("upside");
   const [data, setData] = useState<AttributionData | null>(null);
   const [error, fail] = useState("");
   const [request, apply] = useState<{ stress?: Stress }>({});
   const [busy, setBusy] = useState(true);
+  const [reset, resetForm] = useState(0);
+  const title = side === "upside" ? "Bull" : "Bear";
+  const estimate = data?.[side]?.end;
+  const label = busy
+    ? "DCF · Calculating…"
+    : error || estimate == null
+      ? title + " DCF · Unavailable"
+      : title + (data?.stress ? " DCF stress · " : " DCF · ") + money(estimate);
+  useEffect(() => {
+    onCase(label);
+    return () => onCase("");
+  }, [label, onCase]);
+
   function refresh(stress?: Stress) {
     setBusy(true);
     fail("");
@@ -159,8 +182,10 @@ function Analysis({ ticker, version, cases, saveCase }: CaseProps) {
       .then(async (r) => {
         const result = await r.json();
         if (abort.signal.aborted) return;
-        if (!r.ok || result.key !== version || result.ticker !== ticker)
-          return fail(result.error ?? "Could not verify the requested scenario.");
+        if (r.status === 409 || (r.ok && result.key !== version)) return fail(staleSnapshot);
+        if (!r.ok) return fail(result.error ?? "Could not load the requested scenario.");
+        if (result.ticker !== ticker || !result.inputs || (!result.upside && !result.downside))
+          return fail("Could not verify the requested scenario.");
         setData(result);
       })
       .catch(() => {
@@ -216,7 +241,7 @@ function Analysis({ ticker, version, cases, saveCase }: CaseProps) {
           {cases.map((c) => (
             <div className="dv-review" key={c.name}>
               <b>
-                {c.name} · {c.date.slice(0, 10)}
+                {c.name} · <SavedDate date={c.date} />
               </b>
               <p>
                 Bear {c.bear == null ? "—" : money(c.bear)} · Base {money(c.base)} · Bull{" "}
@@ -236,15 +261,15 @@ function Analysis({ ticker, version, cases, saveCase }: CaseProps) {
           ))}
         </details>
       )}
-      {data && (
+      {data && error !== staleSnapshot && (
         <details>
           <summary>Stress both operating cases</summary>
           <p>
-            Changes to saved inputs. Use basis points for rates. Shocks apply across projection years. Other claims stay
-            fixed. Changes go to the DCF calculator on this server. Your company model is unchanged.
+            Changes to saved inputs. Use basis points for rates. Shocks apply across projection years. Other claims
+            stay fixed. Changes go to the DCF calculator on this server. Your company model is unchanged.
           </p>
           <form
-            key={JSON.stringify(data.stress)}
+            key={reset + ":" + JSON.stringify(data.stress)}
             className="dv-stress"
             onSubmit={(e) => {
               e.preventDefault();
@@ -270,10 +295,20 @@ function Analysis({ ticker, version, cases, saveCase }: CaseProps) {
           </form>
         </details>
       )}
-      {(error || data?.stress) && (
-        <button disabled={busy} onClick={() => refresh()}>
-          Restore saved cases
-        </button>
+      {error === staleSnapshot ? (
+        <button onClick={() => window.location.reload()}>Reload Terminal</button>
+      ) : (
+        (error || data?.stress) && (
+          <button
+            disabled={busy}
+            onClick={() => {
+              resetForm((i) => i + 1);
+              refresh();
+            }}
+          >
+            Restore saved cases
+          </button>
+        )
       )}
     </>
   );
@@ -283,8 +318,11 @@ export function Attribution(props: CaseProps) {
   const { ticker, version } = props;
   const [open, setOpen] = useState(false);
   return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>DCF scenario attribution</summary>
+    <details className="dv-attribution" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        <span>Test assumptions</span>
+        <small>DCF scenario attribution</small>
+      </summary>
       {open && <Analysis key={ticker + version} {...props} />}
     </details>
   );

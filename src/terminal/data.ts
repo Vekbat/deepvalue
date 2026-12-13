@@ -1,4 +1,6 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { screenRows, screenPriceDate } from "@/components/landing/screenData";
 import { loadCompany } from "@/workspace/load";
@@ -15,18 +17,28 @@ import { savedMultiples } from "@/data/reference/peerMultiples";
 
 import { isSavedTicker, universeEntry } from "@/data/universe";
 import { loadSnapshot } from "@/data/providers/demo";
+import { reportedFfoOf } from "@/data/sector/text/reitFfo";
 import { enrich, series } from "./facts";
-import { reconciliations, cashBridge } from "./cashBridge";
+import { balanceNote, balanceNotes, reconciliations, cashBridge } from "./cashBridge";
 import { catalog } from "./catalog";
 import { addReferenceInputs } from "./version";
-let cached: ReturnType<typeof build> | undefined;
+
+let cached: Promise<Snapshot> | undefined;
+
+// Production serves the exact screen packaged with this build. Development
+// and offline audits work from source, even if a previous build is present.
+async function loadScreen(): Promise<Snapshot> {
+  if (process.env.NODE_ENV !== "production") return buildSnapshot();
+  return JSON.parse(await readFile(join(process.cwd(), ".generated", "terminal.json"), "utf8"));
+}
+
 export function snapshot() {
-  return (cached ??= build().catch((error) => {
+  return (cached ??= loadScreen().catch((error) => {
     cached = undefined;
     throw error;
   }));
 }
-async function build() {
+export async function buildSnapshot() {
   const core = await screenRows(),
     date = await screenPriceDate();
   const hash = createHash("sha256");
@@ -49,10 +61,26 @@ async function build() {
   };
   await addReferenceInputs(hash);
   const key = hash
-    .update(JSON.stringify(["terminal-v3", dates, catalog, reconciliations]))
+    .update(JSON.stringify(["terminal-v4", rows, dates, catalog, reconciliations, balanceNotes]))
     .digest("hex")
     .slice(0, 16);
   return { rows, ...dates, key };
+}
+
+// Enrich presentation only. The saved snapshot and external data contract stay unchanged.
+export function terminalRows(rows: Snapshot["rows"]): Snapshot["rows"] {
+  // Specialist models do not have an operating valuation object holding their review note.
+  return rows.map((row) => {
+    const note = row.state === "review" && !row.valuation && row.note === "Default figures under review"
+      ? universeEntry(row.ticker)?.review ?? row.note : row.note;
+    const report = row.kind === "reit" && row.priceToFfo != null ? reportedFfoOf(row.ticker) : undefined;
+    // The latest 10-Q is often later than the FFO denominator. Retain the annual filing only on a period match.
+    if (report && report.periodEnd === row.ffoPeriodEnd && report.basis !== "none" && report.perShare != null) {
+      const {url, form, accession, perShare, basis} = report;
+      return {...row,note,ffoFiling:{url, form, accession, perShare, basis}};
+    }
+    return note===row.note ? row : {...row,note};
+  });
 }
 
 export async function research(ticker: string) {
@@ -74,6 +102,7 @@ export async function research(ticker: string) {
     currency,
     docs,
     cash: cashBridge(company),
+    balanceNote: balanceNote(company),
     history,
     quarters,
     retrievedAt: company.source.retrievedAt,
@@ -118,4 +147,4 @@ export async function research(ticker: string) {
   return { ...base, peers: { note, sets, bridge } };
 }
 export type Research = NonNullable<Awaited<ReturnType<typeof research>>>;
-export type Snapshot = Awaited<ReturnType<typeof snapshot>>;
+export type Snapshot = Awaited<ReturnType<typeof buildSnapshot>>;

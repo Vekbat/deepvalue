@@ -5,6 +5,7 @@
 // passed in rather than made here.
 // =============================================================================
 
+import { announcementSource } from "@/ai/modelName";
 import { dealStatus, includedInPrecedents, type ConsiderationType, type Deal } from "@/engines/precedents/engine";
 import { libraryIdFor, withLibraryOutcome } from "@/data/precedents/library";
 
@@ -218,7 +219,7 @@ export function dealsFromCsv(text: string, makeId: (index: number) => string): I
         ebitda: read("ebitda_musd"),
         premium: read("premium_pct"),
         consideration: read("consideration"),
-        source: read("source"),
+        source: announcementSource(read("source")),
       },
       makeId(i),
     );

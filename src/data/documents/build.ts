@@ -1,7 +1,7 @@
 // =============================================================================
 // CHECKED STATEMENTS → CANONICAL COMPANY FINANCIALS
-// Builds the same model the SEC path builds, from the figures Claude read out
-// of an uploaded report and code confirmed. Only confirmed figures are used.
+// Builds the same model as the SEC path using only figures extracted by AI
+// and confirmed against the uploaded report.
 // The lines a report does not print are derived by the same rules as for an
 // SEC filer, and the same checks are run: the balance sheet balances, the cash
 // flow adds up, nothing a valuation needs is missing.
@@ -227,7 +227,7 @@ export function companyFromReport(options: ReportCompanyOptions): CompanyFinanci
     warnings.push({
       code: "figures-left-out",
       severity: "info",
-      message: `${leftOut} of the ${checked.figures} figures Claude read could not be confirmed in the report's text and were left out. The lines they would have filled are derived where they can be, or shown as missing.`,
+      message: `${leftOut} of the ${checked.figures} figures read by AI could not be confirmed in the report's text and were left out. The lines they would have filled are derived where they can be, or shown as missing.`,
     });
   }
 

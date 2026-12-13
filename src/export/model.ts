@@ -60,6 +60,8 @@ export interface SheetModel {
   frozen?: { rows: number; columns: number };
   /** Cells that offer a list to pick from. */
   lists?: { address: string; options: string[] }[];
+  /** Custom input constraints. Pasted edits also need corresponding formula guards. */
+  validations?: { address: string; formula: string; error: string }[];
 }
 
 export interface WorkbookModel {

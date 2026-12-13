@@ -93,7 +93,7 @@ async function readStatements(text: ReportText, fileName: string, sha256: string
     };
   }
   // A visitor who stopped waiting starts no paid call, and is not charged for one.
-  if (signal?.aborted) return { ok: false, kind: "error", message: "The request was stopped before Claude was asked." };
+  if (signal?.aborted) return { ok: false, kind: "error", message: "The request was stopped before it reached the AI service." };
   const allowed = beforeAsking();
   if (!allowed.ok) return { ok: false, kind: "rate-limited", message: allowed.message };
   const answer = await askStructured({
@@ -112,7 +112,7 @@ async function readStatements(text: ReportText, fileName: string, sha256: string
       ok: false,
       kind: "invalid",
       message: checked.notes.trim()
-        ? `No financial statements were read from this file. Claude's note: ${checked.notes.trim()}`
+        ? `No financial statements were read from this file. AI note: ${checked.notes.trim()}`
         : "No financial statements were read from this file. Upload the company's annual report or its annual financial statements.",
     };
   }

@@ -10,7 +10,7 @@
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 import { headlineWithComps, type CompanyLens, type HeadlineLens } from "./lens";
 import { ratioText } from "./kinds/shared";
-import { claimsAhead, type PeerFigures } from "./peers";
+import type { PeerFigures } from "./peers";
 import type { CompsView } from "./relative";
 import type { WorkspaceResults } from "./model";
 
@@ -102,12 +102,13 @@ export function headlineOn(
   lens: CompanyLens | undefined,
   figures: { financials: HistoricalFinancials; results: Pick<WorkspaceResults, "dcf">; comps: CompsView; subject: PeerFigures; price: number | null; investmentsAsCash: boolean },
 ): { headline: Headline; evToEbitda: number | null } {
-  const { financials, results, comps, subject, price, investmentsAsCash } = figures;
+  const { financials, results, comps, price } = figures;
+  const subject = comps.subject;
   const ltmEbitda = (financials.ltm.incomeStatement ?? latest(financials.annual.incomeStatements))?.ebitda ?? null;
   const terminalShare = results.dcf.base.terminalValue.tvAsPctOfEV;
   const dcfValue = Number.isFinite(results.dcf.base.impliedSharePrice) ? results.dcf.base.impliedSharePrice : null;
   const chosen = headlineWithComps(lens, { ltmEbitda, terminalShare: Number.isFinite(terminalShare) ? terminalShare : null, dcfValue }, comps.result.implied);
-  const claims = claimsAhead(subject, investmentsAsCash);
+  const claims = subject.netDebtAndOtherClaims;
   const evToEbitda = price && subject.dilutedShares && claims !== null && subject.ebitda !== null && subject.ebitda > 0 ? (price * subject.dilutedShares + claims) / subject.ebitda : null;
   if (chosen.lead === "dcf") return { headline: { lead: "dcf", multiple: chosen.multiple, value: dcfValue, dcf: dcfValue, comps: null }, evToEbitda };
   if (chosen.lead === "none") return { headline: { lead: "none", multiple: chosen.multiple, value: null, dcf: dcfValue, comps: null }, evToEbitda };

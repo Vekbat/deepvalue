@@ -47,7 +47,7 @@ export function FinancialsTab() {
   const retrieved = dateFormat.format(new Date(company.source.retrievedAt));
   const sourceLine = company.report ? (
     <>
-      Source: {company.report.fileName}, read by Claude on {retrieved} and checked against the report&rsquo;s text. Figures in green
+      Source: {company.report.fileName}, read by AI on {retrieved} and checked against the report&rsquo;s text. Figures in green
       are read from the report; figures in italic are derived from them. Select a figure to see the page and passage it came from.
     </>
   ) : (

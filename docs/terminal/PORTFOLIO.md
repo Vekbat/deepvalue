@@ -1,6 +1,6 @@
 # Local portfolio studies
 
-Open **Portfolio** in the terminal. The sample button uses an explicit one-share assumption for Air Products, Linde and PPG. Remove the sample positions before loading overlapping tickers. No brokerage connection or trade submission exists.
+Open **Portfolio** in the terminal. An empty tab previews one share each of Air Products, Linde and PPG. At the December 8, 2026 saved closes, the example totals $950.74. Select **Try one share** to add the positions. The first summary reports concentration and the share of value flagged for review or lacking an estimate. Remove the sample positions before loading overlapping tickers. No brokerage connection or trade submission exists.
 
 ## Position file
 

@@ -106,6 +106,17 @@ export async function writeWorkbook(model: WorkbookModel, appName = "DeepValue")
       target.value = cellValue(cell);
       applyStyle(target, cell.style);
     }
+    for (const rule of sheet.validations ?? []) {
+      worksheet.getCell(rule.address).dataValidation = {
+        type: "custom",
+        allowBlank: false,
+        formulae: [rule.formula],
+        showErrorMessage: true,
+        errorStyle: "stop",
+        errorTitle: "Invalid assumption",
+        error: rule.error,
+      };
+    }
     for (const list of sheet.lists ?? []) {
       worksheet.getCell(list.address).dataValidation = {
         type: "list",

@@ -10,12 +10,18 @@ From the isolated checkout on Node 24, run the following keyless checks.
 DATA_MODE=demo node --import tsx scripts/check/deals.ts
 DATA_MODE=demo node --import tsx scripts/check/deals.ts --rows
 DATA_MODE=demo node --import tsx scripts/check/deals.ts --id=lib-0000084748-2021-11-02
-DATA_MODE=demo npm test -- tests/terminalDeals.test.ts tests/terminalFinancialAudit.test.ts tests/terminal.test.ts
+DATA_MODE=demo npm test -- tests/terminalDeals.test.ts tests/terminalDealEvidence.test.ts tests/terminalFinancialAudit.test.ts tests/terminal.test.ts
 ```
 
 The first command counts joins, validates source hosts and event chronology, independently reconciles every equity and enterprise value, and computes the two Chemicals medians without calling the production statistics code. The second emits a JSON line per record including both URLs before the summary. The third selects one record for review. Offline checks validate the saved data and arithmetic. They do not re-read the webpages.
 
 For a separate source recheck, set an authorized SEC contact in the process environment and add `--edgar` to a command above. This optional path uses the project's rate-limited EDGAR client to look for the target, buyer and a date near event language in both original and outcome records. It sends no requests to release hosts, never saves changes to the register and never certifies a deal from a text match. It may use a one-day cache. Date offsets refer to normalized text with punctuation, markup and spaces removed. Review any misses, including aliases or split dates, in the linked document. The full live EDGAR script was not run. Source review used public web retrieval without credentials.
+
+## Reading the sample
+
+The two sample buttons compare all announcements with the subset that has verified completions. Each shows its own usable observations and exclusions. Select a deal for the original terms, subsequent outcome and links. The enterprise value bridge adds positive net debt and other claims or deducts net cash. Negative EBITDA retains its sign and the multiple is excluded.
+
+Use **Select results** to add the visible deals to a group. Check the count of picks outside the filters before saving. **Remove group** asks for confirmation and removes only that browser’s named set. Excel freezes the selected cohort, with separate sheets for the two samples, exclusions and source information.
 
 ## How outcomes were determined
 

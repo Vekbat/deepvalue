@@ -15,7 +15,7 @@ export default function Terms() {
         An educational tool for learning how companies are valued. Use it to learn and to check your own work, not to make investment
         decisions.
       </p>
-      <DraftNotice updated="Dec 8, 2026" />
+      <DraftNotice updated="Dec 13, 2026" />
 
       <LegalSection heading="Not advice">
         <p>
@@ -24,15 +24,10 @@ export default function Terms() {
         </p>
       </LegalSection>
 
-      <LegalSection heading="The figures can be wrong">
+      <LegalSection heading="Data and valuation methods">
         <p>
-          Statements are read from companies&apos; filings with the SEC and mapped to one layout by rules that will sometimes pick the
-          wrong line or miss one. Share prices may be saved copies from a past date, each labelled with its source and date. Check any
-          figure against the filing it names before you rely on it.
-        </p>
-        <p>
-          Memos and deal terms written by Claude can be wrong even when each figure in them is traced. Read them as a draft from a
-          colleague, not as a finding.
+          DeepValue maps financial statements from SEC filings to a common format. Each saved share price has a source and a date.
+          Select a figure in the workspace to see its source, assumptions or calculation.
         </p>
       </LegalSection>
 

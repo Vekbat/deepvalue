@@ -56,7 +56,7 @@ interface StructuredRequest<T> {
  */
 export async function askStructured<T>(request: StructuredRequest<T>): Promise<AiResult<T>> {
   if (!aiConfigured()) {
-    return failure("not-configured", "No Anthropic API key is set on the server, so this feature is showing saved examples only.");
+    return failure("not-configured", "Live AI is unavailable. You can still view saved examples.");
   }
 
   const model = modelInUse();
@@ -77,7 +77,7 @@ export async function askStructured<T>(request: StructuredRequest<T>): Promise<A
       .finalMessage();
 
     if (message.stop_reason === "refusal") {
-      return failure("refused", "Claude declined this request. Nothing was produced.");
+      return failure("refused", "The AI service declined this request.");
     }
     if (message.stop_reason === "max_tokens") {
       return failure("truncated", "The answer was cut off before it was complete. Try again with a shorter text.");
@@ -110,22 +110,22 @@ export async function askStructured<T>(request: StructuredRequest<T>): Promise<A
   } catch (error) {
     // Most specific first. The SDK has already retried what retrying can fix.
     if (error instanceof Anthropic.APIUserAbortError || request.signal?.aborted) {
-      return failure("error", "The request was stopped before Claude answered.");
+      return failure("error", "The request was stopped before the AI service answered.");
     }
     if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
-      return failure("auth", "The Anthropic API key on the server was not accepted. Check ANTHROPIC_API_KEY.");
+      return failure("auth", "The AI service rejected the server credentials.");
     }
     if (error instanceof Anthropic.RateLimitError) {
-      return failure("rate-limited", "Claude is receiving too many requests right now. Wait a minute and try again.");
+      return failure("rate-limited", "The AI service is busy. Wait a minute and try again.");
     }
     if (error instanceof Anthropic.APIConnectionError) {
-      return failure("unreachable", "The Claude API could not be reached. Check the server's connection and try again.");
+      return failure("unreachable", "The AI service could not be reached. Check the server's connection and try again.");
     }
     if (error instanceof Anthropic.APIError) {
       console.error("[ai]", error.status, error.message);
-      return failure("error", "The Claude API returned an error. Try again; if it repeats, the server log has the detail.");
+      return failure("error", "The AI service returned an error. Try again.");
     }
     console.error("[ai]", error instanceof Error ? error.message : error);
-    return failure("error", "Something went wrong asking Claude. Try again.");
+    return failure("error", "The AI request failed. Try again.");
   }
 }

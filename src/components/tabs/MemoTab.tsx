@@ -6,7 +6,6 @@ import { memoSegments, memoText, type MemoCheck } from "@/ai/memoText";
 import { memoByline, modelBrief } from "@/workspace/brief";
 import { MemoEvidence } from "./MemoEvidence";
 import { MemoArticle, renderMemoProse, useSavedBrief } from "./SavedBrief";
-import { modelName } from "@/ai/modelName";
 import { longDate } from "@/workspace/format";
 import { useAiStatus } from "@/components/ai/useAiStatus";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -19,7 +18,6 @@ import type { FigureSource } from "@/workspace/store";
 interface Written {
   memo: Memo;
   check: MemoCheck;
-  model: string;
   /** The date the memo was written for. */
   asOf: string;
   /** The facts it was written from; null for a saved example, which was written on the starting assumptions. */
@@ -53,9 +51,9 @@ function nowValue(text: string, reading: Reading): string | null {
 }
 
 const FIGURES_COLUMN: SheetColumn[] = [{ key: "value", label: "Current model" }];
-/** Once the model has changed, what Claude was given and what the model says now stand side by side. */
+/** Once the model has changed, what AI was given and what the model says now stand side by side. */
 const STALE_COLUMNS: SheetColumn[] = [
-  { key: "given", label: "As given to Claude" },
+  { key: "given", label: "As given to AI" },
   { key: "now", label: "In the model now" },
 ];
 const GROUPS: FactGroup[] = ["company", "dcf", "lbo", "comps", "precedents", "notes"];
@@ -134,7 +132,7 @@ function Prose({ id, text, reading }: { id: string; text: string; reading: Readi
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
-/** A saved analysis on matching evidence, local interpretation after edits and optional custom Claude prose. */
+/** A saved analysis on matching evidence, local interpretation after edits and optional custom AI prose. */
 export function MemoTab() {
   const { company, subject, quote, results, comps, precedents, notes, store, lens, edited, brief } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
@@ -165,8 +163,8 @@ export function MemoTab() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ company: name, ticker, asOf, facts: asSent(facts) }),
       });
-      const body = (await response.json()) as { memo?: Memo; check?: MemoCheck; model?: string; error?: string };
-      if (response.ok && body.memo && body.check && body.model) setWritten({ memo: body.memo, check: body.check, model: body.model, asOf, facts });
+      const body = (await response.json()) as { memo?: Memo; check?: MemoCheck; error?: string };
+      if (response.ok && body.memo && body.check) setWritten({ memo: body.memo, check: body.check, asOf, facts });
       else setProblem(body.error ?? "The memo could not be written. Try again.");
     } catch {
       setProblem("The server could not be reached. Check the connection and try again.");
@@ -179,7 +177,6 @@ export function MemoTab() {
   const shown: Written = custom ?? {
     memo: snapshot?.memo ?? local,
     asOf: snapshot?.savedOn ?? quote?.asOf ?? "",
-    model: snapshot?.model ?? "",
     savedOn: snapshot?.savedOn,
     facts: null,
     check: { figures: 0, unsupported: [] },
@@ -244,13 +241,13 @@ export function MemoTab() {
     );
   };
 
-  const byline = custom ? "Custom memo · " + modelName(custom.model) : memoByline(snapshot);
+  const byline = custom ? "Custom AI memo" : memoByline(snapshot);
   const sourceLine = edited
-    ? "The model brief follows your edits. Requesting a custom memo sends the full model evidence to Claude."
+    ? "The model brief follows your edits. Requesting a custom memo sends the full model evidence to the AI provider."
     : "Saved assumptions and filings. Edit the model to test a different case. For educational use only.";
 
   const words = facts.filter((fact) => !fact.source);
-  // Stale: two columns, what Claude was given and what the model says now. The Moved mark keeps its one meaning
+  // Stale: two columns, what AI was given and what the model says now. The Moved mark keeps its one meaning
   // (moved by the last edit); a figure that differs between the columns is visible as two different figures.
   const given = stale && written?.facts ? written.facts : null;
   const rows = factRows(facts, given);
@@ -261,7 +258,7 @@ export function MemoTab() {
       title={title}
       actions={edited && status.configured ? (
         <TextButton onClick={write} disabled={working}>
-          {working ? "Writing the memo" : custom ? "Rewrite with Claude" : "Write with Claude"}
+          {working ? "Writing the memo" : custom ? "Rewrite with AI" : "Write with AI"}
         </TextButton>
       ) : undefined}
       source={sourceLine}
@@ -271,7 +268,7 @@ export function MemoTab() {
         {/* Read out when the state changes: writing started, the memo arrived, or it failed. */}
         <p role="status" aria-live="polite" className={working ? "mb-4 text-ink-2" : "sr-only"}>
           {working
-            ? `Claude is writing the memo from the ${facts.length} figures and notes in the model.`
+            ? `AI is writing the memo from the ${facts.length} figures and notes in the model.`
             : custom
               ? `The memo is written: ${figures.length} figures, ${struck.length === 0 ? "all found in the model's results" : `${struck.length} not found`}.`
               : ""}
@@ -287,7 +284,7 @@ export function MemoTab() {
       </div>
       <MemoEvidence segments={segments} facts={facts} comparison={stale}>
         <p className="mb-2 text-ink-2">
-          {given ? "Compare the inputs supplied to Claude with the current model." : "All model inputs and notes, including those outside the memo."}
+          {given ? "Compare the inputs supplied to AI with the current model." : "All model inputs and notes, including those outside the memo."}
         </p>
         <div className="max-w-[60rem]">
           <Sheet id="memo-facts" caption="Model evidence" unit="Figure" columns={given ? STALE_COLUMNS : FIGURES_COLUMN} rows={rows} />

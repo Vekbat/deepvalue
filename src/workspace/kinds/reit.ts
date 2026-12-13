@@ -2092,7 +2092,7 @@ export const reitSpec: KindSpec<ReitSettings, ReitResults> = {
     const book = results.figures.commonEquity;
     const shares = results.figures.shares;
     return {
-      // The first page's P/E column carries P/FFO for a REIT: FFO, not net income, is the earnings figure REITs are priced on.
+      // Legacy REIT model payload: this slot carries P/FFO. Cross-company screens must use reitScreenFigures.
       priceEarnings: own.priceToFfo,
       priceToBook: finite(price) && finite(book) && finite(shares) && book > 0 && shares > 0 ? price / (book / shares) : null,
       dividendYield: own.dividendYield,
@@ -2100,3 +2100,23 @@ export const reitSpec: KindSpec<ReitSettings, ReitResults> = {
     };
   },
 };
+
+
+/** Keep the REIT model's own FFO basis separate from common P/E in cross-company screens. */
+export function reitScreenFigures(company: CompanyFinancials, results: ReitResults) {
+  const sector = sectorOf(company.sector, "reit");
+  const ltm = sector?.ltm;
+  const shares = ltm?.sharesOutstanding?.value;
+  const earnings = ltm?.netIncomeToCommon?.value;
+  const { price, valuation } = results;
+  const matched = ltm && ltm.date === company.ltm.incomeStatement?.date;
+  const priceEarnings = matched && finite(price) && price > 0 && finite(shares) && shares > 0 && finite(earnings) && earnings > 0
+    ? (price * shares) / earnings
+    : null;
+  const reported = valuation.perShare.ffoBasis === "reported";
+  return {
+    priceEarnings,
+    priceToFfo: valuation.multiples.priceToFfo,
+    ffoPeriodEnd: (reported ? sector?.annual.at(-1)?.date : results.period?.date) ?? null,
+  };
+}

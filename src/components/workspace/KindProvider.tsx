@@ -8,10 +8,12 @@
 // Each kind's views read it with useKindWorkspace.
 // =============================================================================
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { ShellProvider, type SelectionSlice } from "@/components/shell/ShellContext";
+import { sessionBasis } from "@/workspace/session";
+import { attachKindSession } from "@/workspace/kinds/session";
 import { setDisplayCurrency } from "@/workspace/format";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
 import { kindWarnings, specFor } from "@/workspace/kinds";
@@ -38,6 +40,10 @@ export function KindProvider({ data, exportButton, children }: { data: KindWorks
   setDisplayCurrency(data.company.currency);
   const spec = specFor(data.kind);
   const [store] = useState(() => createKindStore<unknown>(data.defaults.settings));
+  const ticker = data.company.identity.ticker;
+  const basis = useMemo(() => sessionBasis(data.company, data.sources.demoFinancials), [data.company, data.sources.demoFinancials]);
+  useEffect(() => attachKindSession(store, data.kind, ticker, basis, data.peerCandidates, data.context.reference.peerFigures),
+    [store, data.kind, ticker, basis, data.peerCandidates, data.context.reference.peerFigures]);
   const settings = useStore(store, (state) => state.settings);
   const previous = useStore(store, (state) => state.previous);
   // The company is valued on the peer set in use: the starting peers, less any taken out, plus any added.

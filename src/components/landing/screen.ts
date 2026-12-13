@@ -39,6 +39,9 @@ export interface ScreenRow {
   gap: number | null;
   evEbitda: number | null;
   priceEarnings: number | null;
+  /** REIT model multiple and the fiscal or trailing period underlying its FFO. */
+  priceToFfo?: number | null;
+  ffoPeriodEnd?: string | null;
   /** Revenue growth, latest fiscal year on the one before. */
   growth: number | null;
   /** EBITDA over revenue, last twelve months. */
@@ -210,7 +213,7 @@ export function writeQuery(query: ScreenQuery): string {
   set("book", query.book);
   set("ev", writeRange(query.evEbitda));
   set("pe", writeRange(query.priceEarnings));
-  set("growth", query.growthMin === null ? null : `${Math.round(query.growthMin * 1000) / 10}`);
+  set("growth", query.growthMin === null ? null : `${Number((query.growthMin * 100).toPrecision(15))}`);
   if (!query.review) params.set("review", "0");
   if (query.closed) params.set("all", "1");
   const natural = query.sort !== "name" && query.sort !== "sector";
@@ -275,8 +278,14 @@ export function activeScreen(query: ScreenQuery): string | null {
   return SCREENS.find((screen) => filters(applyScreen(query, screen.id)) === mine)?.id ?? null;
 }
 
+/** Compare in stored units. Absorb only floating-point roundoff from scaling decimal thresholds. */
+export function compareThreshold(value: number, limit: number): number {
+  const tolerance = 4 * Number.EPSILON * Math.max(Math.abs(value), Math.abs(limit));
+  return Math.abs(value - limit) <= tolerance ? 0 : value - limit;
+}
+
 const within = (value: number | null, range: Range): boolean =>
-  (range.min === null && range.max === null) || (value !== null && (range.min === null || value >= range.min) && (range.max === null || value <= range.max));
+  (range.min === null && range.max === null) || (value !== null && (range.min === null || compareThreshold(value, range.min) >= 0) && (range.max === null || compareThreshold(value, range.max) <= 0));
 
 /** The rows a view shows, unsorted. A filter on a figure leaves out a company that has no such figure. */
 export function filterRows(rows: readonly ScreenRow[], query: ScreenQuery): ScreenRow[] {
@@ -291,7 +300,7 @@ export function filterRows(rows: readonly ScreenRow[], query: ScreenQuery): Scre
     if (query.book && !(row.priceToBook !== null && row.priceToBook > 0 && row.priceToBook < 1)) return false;
     if (!within(row.evEbitda, query.evEbitda)) return false;
     if (!within(row.priceEarnings, query.priceEarnings)) return false;
-    if (query.growthMin !== null && !(row.growth !== null && row.growth >= query.growthMin)) return false;
+    if (query.growthMin !== null && !(row.growth !== null && compareThreshold(row.growth, query.growthMin) >= 0)) return false;
     return true;
   });
 }
@@ -344,7 +353,7 @@ export function missingReason(row: ScreenRow, metric: Metric): string {
   if (!operating && metric === "evEbitda") return `No EV / EBITDA: ${KIND_LABEL[row.kind]} is not valued on its EBITDA`;
   if (!operating && (metric === "growth" || metric === "margin")) return `Not measured for ${KIND_LABEL[row.kind]}: its revenue and EBITDA are not how it is valued`;
   if (metric === "evEbitda") return "No EV / EBITDA: EBITDA is not positive";
-  if (metric === "priceEarnings") return "No P / E: earnings are not positive";
+  if (metric === "priceEarnings") return "No P / E: matching price, shares or positive earnings unavailable";
   if (metric === "priceToBook") return "No P / B: common book value is not positive, or the filings give no count of shares outstanding";
   if (metric === "dividendYield") return "No dividend yield: the filings state no dividends paid, or no count of shares outstanding";
   if (metric === "returnOnEquity") return "No return on equity: common equity is not positive, or not in the filings";

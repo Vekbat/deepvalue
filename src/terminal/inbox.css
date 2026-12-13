@@ -1,0 +1,121 @@
+.dv-terminal main.dv-inbox {
+  max-width: 85rem;
+  margin: auto;
+  padding: 0 var(--gutter) 64px;
+  overflow-wrap: anywhere;
+}
+.dv-inbox .ib-title, .dv-inbox .ib-title > span, .dv-inbox .ib-row, .dv-inbox .ib-actions, .dv-inbox section h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.dv-inbox .ib-title, .dv-inbox .ib-row, .dv-inbox section h2 { justify-content: space-between }
+.dv-inbox .ib-title { padding-block: 20px 15px; border-bottom: 1px solid var(--dv-rule) }
+.dv-inbox .ib-title > span { color: var(--dim); gap: 6px }
+.dv-inbox .ib-title svg { color: var(--salmon) }
+.dv-inbox .ib-columns { display: grid; grid-template-columns: 1fr 1.1fr }
+.dv-inbox .ib-columns > div:first-child { padding-right: 6% }
+.dv-inbox .ib-columns > div:last-child { border-left: 1px solid var(--line); background: var(--panel); padding-inline: 5% }
+.dv-inbox .ib-columns section { padding: 22px 0; border-bottom: 1px solid var(--line) }
+.dv-inbox .ib-columns section:last-child { border-bottom: 0 }
+.dv-inbox section h2 { font-size: 19px; border: 0; margin: 0 0 10px; padding: 0 }
+.dv-inbox section h2 small { font-weight: 500; letter-spacing: 0 }
+.dv-terminal .dv-inbox section p { font-size: 13px; margin-block: 7px 10px }
+.dv-inbox section p b { color: var(--dv-ink); font-weight: 580 }
+.dv-inbox section article { padding-block: 12px 4px; border-top: 1px solid var(--line) }
+.dv-inbox :is(input, button, summary, select, a) { scroll-margin-block: 82px }
+.dv-inbox button { justify-content: center }
+.dv-inbox .ib-link, .dv-inbox .ib-actions a {
+  border: 0;
+  background: transparent;
+  color: var(--salmon);
+  padding-inline: 0;
+  text-align: left;
+  font-weight: 600;
+  justify-content: start;
+}
+.dv-inbox .ib-actions a { font-weight: 470; color: var(--dim) }
+.dv-inbox .ib-actions a:hover { text-decoration: underline }
+.dv-inbox :is(.ib-versions, .ib-questions, .ib-hit) .ib-actions button:last-child { margin-left: auto }
+.dv-inbox .ib-hit .ib-actions button:nth-last-child(2) { margin-left: auto }
+.dv-inbox .ib-hit .ib-actions button:last-child { margin-left: 0 }
+.dv-inbox .ib-attention { color: var(--amber) }
+.dv-inbox .ib-questions .ib-body { color: var(--dv-ink); font-size: 15px; white-space: pre-wrap }
+.dv-inbox .ib-compose { display: grid; grid-template-columns: 6.5rem 1fr auto; gap: 6px }
+.dv-inbox .ib-compose:has(+ article) { margin-bottom: 16px }
+.dv-inbox .ib-rule {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr 1.4fr auto;
+  gap: 8px;
+  align-items: end;
+  margin: 14px 0 10px;
+}
+.dv-inbox .ib-rule label { display: grid; gap: 4px }
+.dv-inbox .ib-rule :is(input, select), .dv-inbox .ib-compose :is(input, select) {
+  color: var(--dv-ink);
+  width: 100%;
+  padding-inline: 7px;
+  border-color: var(--dv-rule);
+}
+.dv-inbox .ib-rule input, .dv-inbox .ib-compose input { background: var(--dv-ground) }
+.dv-inbox .ib-baseline, .dv-inbox .ib-values {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding-block: 10px;
+  margin-bottom: 12px;
+  gap: 10px;
+  border-block: 1px solid var(--line);
+  color: var(--dim);
+}
+.dv-inbox .ib-values { grid-template-columns: repeat(3, 1fr); border: none; padding: 0; margin-bottom: 4px }
+.dv-inbox .ib-values b, .dv-inbox .ib-baseline b { display: block; color: var(--dv-ink); font-size: 16px; font-weight: 590 }
+.dv-inbox .ib-deltas { max-height: max(165px, 50dvh); overflow: auto; scrollbar-width: thin; margin: 12px 0; scroll-padding-top: 38px }
+.dv-inbox .ib-delta {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.dv-inbox .ib-delta > :first-child { text-align: left }
+.dv-inbox .ib-delta small { display: block }
+.dv-inbox .ib-head { position: sticky; top: 0; background: var(--dv-head); font-size: 12px; color: var(--dim) }
+.dv-terminal .dv-inbox .ib-privacy { border-top: 1px solid var(--line); padding-block: 14px; max-width: none; margin: 0 }
+@media (max-width: 76rem) {
+  .dv-inbox .ib-rule { grid-template-columns: 1fr 1.6fr 1fr }
+  .dv-inbox .ib-rule :nth-child(2) { grid-column: span 2 }
+  .dv-inbox .ib-compose { grid-template-columns: 6rem 1fr }
+  .dv-inbox .ib-compose button { grid-column: span 2 }
+}
+@media (pointer: coarse), (max-width: 48rem), (max-height: 30rem) {
+  .dv-terminal .dv-inbox :is(button, input, select, a) { min-width: 44px; min-height: 44px }
+  .dv-terminal .dv-inbox :is(input, select) { font-size: 16px }
+  .dv-terminal .dv-inbox select { height: 44px }
+}
+@media (max-width: 48rem) {
+  .dv-terminal main.dv-inbox { padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right)) }
+  .dv-inbox .ib-title { padding: 12px 0; gap: 5px }
+  .dv-inbox .ib-title h1 { font-size: 20px }
+  .dv-inbox .ib-title > span { font-size: 12px }
+  .dv-inbox .ib-columns { display: flex; flex-direction: column }
+  .dv-inbox .ib-columns > div { display: contents }
+  .dv-inbox .ib-columns section { padding: 16px 0 }
+  .dv-inbox .ib-columns section:last-child { border-bottom: 1px solid var(--line) }
+  .dv-inbox .ib-screens { order: 1 }
+  .dv-inbox .ib-versions { order: 2 }
+  .dv-inbox .ib-actions { gap: 5px 10px }
+  .dv-inbox .ib-rule { grid-template-columns: 1.1fr 1.55fr 1fr; gap: 8px 6px }
+  .dv-inbox .ib-rule label { font-size: 11.5px }
+  .dv-inbox .ib-thresholds .ib-actions button { padding-inline: 6px }
+  .dv-inbox .ib-thresholds .ib-actions .ib-link { padding-inline: 0 }
+  .dv-inbox .ib-compose { grid-template-columns: 5.5rem 1fr }
+  .dv-inbox .ib-delta { padding-inline: 0; gap: 6px }
+}
+@media (max-height: 30rem) {
+  .dv-inbox .ib-title { padding-block: 6px }
+  .dv-inbox .ib-title h1 { font-size: 18px }
+  .dv-inbox .ib-columns section { padding-block: 12px }
+}

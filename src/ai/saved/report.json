@@ -1,5 +1,5 @@
 {
-  "about": "A real reading of a public annual report by Claude, with the app's check of each figure, saved so that a copy of the app with no API key can show what the report reader produces. Written by scripts/read-report.ts (npm run report:read -- <file> --save <url>); null until that has been run with a key.",
+  "about": "A real reading of a public annual report by AI, with the app's check of each figure, saved so that a copy of the app with no API key can show what the report reader produces. Written by scripts/read-report.ts (npm run report:read -- <file> --save <url>); null until that has been run with a key.",
   "reading": {
     "checked": {
       "companyName": "John Lewis plc",
@@ -934,7 +934,7 @@
       "parts": 119,
       "partsRead": 119,
       "sha256": "79b830887336d027a21cd2539f0a6a0f339cd6ac84106296ff98b85c4153b183",
-      "model": "claude-sonnet-5-5"
+      "model": "AI"
     },
     "url": "https://reports.ticker.app/213800JSUFNZLZLCVJ25/2025-04-25/NI-000118775.pdf",
     "savedOn": "2026-12-08"

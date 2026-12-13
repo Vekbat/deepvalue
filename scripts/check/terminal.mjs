@@ -1,7 +1,8 @@
 // Local-only checks. This browser profile is temporary and starts without personal data.
 import { chromium } from "playwright-core";
-import { existsSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { strict as assert } from "node:assert";
 const root = join(process.env.HOME, "Library/Caches/ms-playwright");
 const install =
@@ -12,7 +13,8 @@ const install =
       join(root, d, "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"),
     )
     .find((p) => existsSync(p));
-const out = "docs/terminal/screens";
+const out = process.env.TERMINAL_CHECK_DIR || mkdtempSync(join(tmpdir(), "deepvalue-terminal-"));
+console.log("Terminal checks", out);
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || install || undefined });
 const origin = "http://127.0.0.1:" + (process.env.PORT || 3147);
@@ -31,10 +33,24 @@ page.on("requestfailed", (r) => {
   if (!r.failure()?.errorText?.includes("ABORTED"))
     errors.push(r.failure()?.errorText + " " + new URL(r.url()).pathname);
 });
-const nav = async (name) => page.locator(".dv-terminal > nav").getByRole("button", { name, exact: true }).click();
+const button = (name, parent = page) => parent.getByRole("button", { name, exact: true });
+const nav = async (name) => {
+  const mobile = page.viewportSize().width <= 928;
+  const menu = page.locator(mobile ? ".dv-mobile-nav" : ".dv-desktop-nav");
+  if (mobile && !["Monitor", "Compare"].includes(name)) {
+    await button("More", menu).click();
+    await button(name, page.getByRole("dialog")).click();
+  } else if (name === "Compare") await menu.getByRole("button", { name: /^Compare\b/ }).click();
+  else await button(name, menu).click();
+};
+const list = async (name) => {
+  await page.getByRole("button", { name: /^Coverage list/ }).click();
+  await page.locator(".dv-lists button").filter({ hasText: name }).first().click();
+};
 const command = async (q) => {
   await page.keyboard.press("Control+k");
   const input = page.getByLabel("Command or company");
+  await page.waitForFunction(() => document.activeElement?.ariaLabel === "Command or company");
   assert(await input.evaluate((el) => el === document.activeElement));
   await input.fill(q);
   await input.press("Enter");
@@ -60,6 +76,17 @@ try {
   await page.goto(origin + "/terminal", { waitUntil: "domcontentloaded", timeout: 100000 });
   await page.locator(".dv-chart").first().waitFor({ timeout: 90000 });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  await page.locator(".dv-peer-test").first().waitFor();
+  assert.equal(await page.locator(".dv-ticker").count(), 131);
+  await page.getByText("131 of 386 eligible companies").waitFor();
+  assert.equal(await page.locator("tr[aria-selected=true]").getAttribute("data-ticker"), "NVDA");
+  await page.evaluate(() => document.fonts.ready);
+  await shot("monitor-1440");
+  await list(/^Chemicals/);
+  await page.getByLabel("Sort companies").selectOption("ticker");
+  assert.equal(await page.locator(".dv-ticker").count(), 12);
+  await command("APD");
+  await page.locator('tr[aria-selected=true][data-ticker="APD"]').waitFor();
   await page.locator("tr[aria-selected=true]").first().focus();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Space");
@@ -67,35 +94,49 @@ try {
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowUp");
   await command("Show valuation disagreements");
-  await page.getByText(/131 securities/).waitFor();
+  await page.getByText("131 of 386 eligible companies").waitFor();
+  assert.equal(await page.locator(".dv-ticker").count(), 131);
   await command(
     "Find US specialty chemicals companies trading below 15x EV/EBITDA with positive revenue growth, EBITDA margins above 15% and net leverage below 3x.",
   );
+  assert.deepEqual(
+    await page.locator(".dv-coverage tbody tr").evaluateAll((a) => a.map((r) => r.dataset.ticker)),
+    ["PPG"],
+  );
+  await button("Filters").click();
   assert.equal(await page.getByLabel("Screen field").count(), 4);
-  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await button("Clear filters").click();
+  await button("Show 500 results").click();
   await page.getByLabel("Filter list").fill("zzzzzz");
-  await page.getByText(/No matching companies/).waitFor();
-  await page.getByLabel("Filter list").fill("");
-  await page.locator(".dv-lists button").first().click();
+  await page
+    .locator(".dv-empty")
+    .getByText(/No matching companies/)
+    .waitFor();
+  await button("Clear search", page.locator(".dv-empty")).click();
+  assert.equal(await page.locator(".dv-ticker").count(), 500);
+  await list(/^Chemicals/);
   await command("APD");
-  await page.locator(".dv-influence").waitFor();
+  await page.getByLabel("Omit one peer").locator('option[value="LIN"]').waitFor({ state: "attached" });
   for (const width of [1440, 1280, 1920, 768, 430, 390, 360]) {
     await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
     await nav("Monitor");
     await page.locator(".dv-ticker").first().waitFor();
     await page.evaluate(() => scrollTo(0, 0));
     await check(width, "Monitor");
-    if (width === 1440 || width === 390) await shot("monitor-" + width);
+    if (width === 390) await shot("monitor-" + width);
     await page
-      .getByLabel(/Inspect Air Products/)
+      .getByRole("button", { name: /^Inspect APD .*Air Products/ })
       .first()
       .click();
+    await page.getByLabel("Omit one peer").selectOption("LIN");
+    await page.locator(".dv-peer-result").getByText("$361.46", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Peers", exact: true }).click();
+    await page.getByRole("heading", { name: "Peer sensitivity" }).waitFor();
     await page.getByText("$361.46", { exact: true }).first().waitFor();
     await check(width, "Peers");
     if (width === 390 || width === 1440) await shot("peers-" + width);
     await page.getByRole("button", { name: "Overview", exact: true }).click();
-    if (width === 390 || width === 1440) {
+    if (width === 360 || width === 390 || width === 1440) {
       await page.getByText("DCF scenario attribution").click();
       await page.getByRole("button", { name: "Bull", exact: true }).click();
       await page.getByText("Stress both operating cases").click();
@@ -109,9 +150,12 @@ try {
         await page.getByText("Reapply to current data").waitFor();
       }
       await check(width, "Valuation attribution");
+      await page.locator(".dv-attribution > summary").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await shot("stress-" + width);
       await page.getByText("DCF scenario attribution").click();
     }
-    if (width <= 760) await page.getByText("← Back to list").click();
+    if (width <= 928) await button("Back to list").click();
+    else await page.keyboard.press("Escape");
     for (const [desk, title] of [
       ["Charts", "Historical series"],
       ["Deals", "Deal book"],
@@ -123,7 +167,11 @@ try {
       await page.getByRole("heading", { name: title, exact: true }).first().waitFor();
       if (desk === "Deals" && width === 1440) {
         await page.getByText("Use verified completions").click();
-        await page.getByText("14.99x (5)", { exact: true }).first().waitFor();
+        await page
+          .locator(".deal-caption")
+          .getByText(/25.10%/)
+          .waitFor();
+        await page.locator(".deal-book").getByText(/14.99/).first().waitFor();
         await page.getByText("Select results").click();
         await page.getByLabel("New group name").fill("Closed chemicals");
         await page.getByText("Save group", { exact: true }).click();
@@ -188,10 +236,10 @@ try {
   }
   await nav("Monitor");
   await command("APD");
-  await page.locator(".dv-influence").waitFor();
+  await page.getByLabel("Omit one peer").locator('option[value="LIN"]').waitFor({ state: "attached" });
   await page.getByLabel("Question", { exact: true }).fill("Review close assumptions");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByText("← Back to list").click();
+  await button("Save to Inbox").click();
+  await button("Back to list").click();
   await nav("Inbox");
   await page.getByText("Review close assumptions").waitFor();
   await page.getByText("Freeze current results").click();
@@ -206,7 +254,7 @@ try {
   await check(360, "Financials");
   assert.deepEqual(errors, []);
 } catch (e) {
-  await page.screenshot({ path: "/tmp/dv-terminal-failure.png" });
+  await page.screenshot({ path: join(out, "failure.png") });
   console.error(errors.slice(0, 6));
   throw e;
 } finally {

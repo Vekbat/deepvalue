@@ -23,7 +23,7 @@ These commands test [the validation code](../tests/ai/) and verify the saved mem
 
 ## Deal extraction
 
-The [December 8, 2026 run](RESULTS.md) with `claude-sonnet-5-5` scored **58 of 58 fields correct** and **zero invented figures**. The app independently located all 17 returned numbers in their quoted passages. The field count includes names, dates, payment types and correctly omitted values.
+The [December 8, 2026 run](RESULTS.md) scored **58 of 58 fields correct** and **zero invented figures**. The app independently located all 17 returned numbers in their quoted passages. The field count includes names, dates, payment types and correctly omitted values.
 
 ### What counts as a correct answer?
 
@@ -47,7 +47,7 @@ The [runner](run.ts) downloads releases from SEC EDGAR into the ignored `evals/.
 
 The [statement reader](../src/ai/statementExtraction.ts) checks quoted rows and amounts against the source. It then tests accounting identities, including whether the balance sheet balances and the cash flow sections explain the movement in cash. A supported figure can still refer to a different category, and a missing line can escape a numeric check.
 
-The following are recorded readings from December 8, 2026 using `claude-sonnet-5-5`. The counts measure how many returned figures appeared in the reports. They do not measure completeness.
+The following are recorded readings from December 8, 2026. The counts measure how many returned figures appeared in the reports. They do not measure completeness.
 
 | Report | Years | Figures located | Time and approximate cost per read |
 | --- | --- | --- | --- |

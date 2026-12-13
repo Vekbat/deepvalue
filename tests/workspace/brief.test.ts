@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { digestOf, evidenceKey, memoByline, resolveBrief, specialistBrief, type SavedBrief } from "@/workspace/brief";
+import { digestOf, evidenceKey, memoByline, publicBrief, resolveBrief, specialistBrief, type SavedBrief } from "@/workspace/brief";
 import { checkMemo, MemoRequestSchema, memoSegments, type Memo } from "@/ai/memo";
 import archive from "@/data/briefs.json";
 import analyst from "@/ai/saved/analyst.json";
@@ -22,7 +22,10 @@ describe("default memo publication", () => {
       if (note?.model) {
         expect(note.model).toBe("GPT-6.2 Sol High");
         expect(note.reviewedBy).toBe("GPT-6.3 Astra High");
-        expect(memoByline(note)).toContain("Reviewed by");
+        expect(memoByline(note)).toBe("Saved AI memo · Reviewed by AI");
+        expect(publicBrief(note)).toEqual({
+          digest: note.digest, savedOn: note.savedOn, memo: note.memo, model: "AI", reviewedBy: "AI",
+        });
         expect(note.memo.sections, ticker).toHaveLength(4);
         for (const section of note.memo.sections) {
           expect(section.paragraphs, ticker).toHaveLength(2);
@@ -40,6 +43,7 @@ describe("default memo publication", () => {
     expect(await resolveBrief("APD", record, draft)).toEqual(draft);
     expect(await resolveBrief("LIN", record, draft)).toBeUndefined();
     expect(await resolveBrief("APD", record, {...draft, model:"other"})).toBeUndefined();
+    expect(await resolveBrief("APD", record, {...draft, reviewedBy:"other"})).toBeUndefined();
     expect(await resolveBrief("APD", record, {...draft, memo:{...draft.memo,summary:"Revised"}})).toBeUndefined();
     expect(await resolveBrief("APD", {...record,digest:"stale"}, draft)).toBeUndefined();
     expect(await resolveBrief("APD", record, undefined)).toBeUndefined();
