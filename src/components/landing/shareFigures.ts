@@ -1,16 +1,20 @@
-/**
- * The figures the share image draws: HCA Healthcare on the saved data (prices of Dec 8, 2026).
- * The image renderer does not run the models, so they are written here, by
- * scripts/universe/share-figures.ts, and tests/landing/shareFigures.test.ts fails when the models no longer give them.
- */
+import { z } from "zod";
+import generated from "@/data/share-figures.json";
 
-/** Rounded to the dollar: the same bars the app draws. */
-export const SHARE_BARS: { label: string; low: number; high: number; context?: boolean }[] = [
-  { label: "52-week range", low: 354, high: 557, context: true },
-  { label: "Comparables, EV / EBITDA", low: 177, high: 1102 },
-  { label: "Discounted cash flow", low: 574, high: 956 },
-  { label: "Leveraged buyout", low: 281, high: 314 },
+const figures = z.strictObject({
+  asOf: z.iso.date(),
+  bars: z.array(z.strictObject({
+    label: z.string().min(1).max(40), low: z.number(), high: z.number(), context: z.boolean().optional(),
+  }).refine(bar => bar.low <= bar.high)).length(4),
+  computed: z.number(),
+  revenueMillions: z.number(),
+  margin: z.number(),
+  growth: z.number(),
+}).parse(generated);
+
+export const { asOf: SHARE_DATE, bars: SHARE_BARS, computed: SHARE_COMPUTED } = figures;
+export const SHARE_EXAMPLES = [
+  figures.revenueMillions.toLocaleString("en-US"),
+  (100 * figures.margin).toFixed(1) + "%",
+  (100 * figures.growth).toFixed(2) + "%",
 ];
-
-/** The base-case DCF value per share, shown as the sample of a computed figure. */
-export const SHARE_COMPUTED = 725.13;

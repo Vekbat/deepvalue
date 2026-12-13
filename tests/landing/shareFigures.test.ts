@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { SHARE_BARS, SHARE_COMPUTED } from "@/components/landing/shareFigures";
+import { SHARE_DATE, SHARE_BARS, SHARE_COMPUTED } from "@/components/landing/shareFigures";
 import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { toHistoricalFinancials } from "@/data/model";
 import { loadSavedPeers, loadSnapshot } from "@/data/providers/demo";
@@ -26,6 +26,7 @@ describe("the share image's figures", () => {
 
   it("match the DCF and the LBO on HCA's saved data", () => {
     const results = evaluate(adjustedFinancials(toHistoricalFinancials(data.company), data.defaults.ebitdaAdjustments), data.quote, data.defaults);
+    expect(SHARE_DATE).toBe(data.quote?.asOf);
     expect(SHARE_COMPUTED).toBe(Math.round(results.dcf.base.impliedSharePrice * 100) / 100);
     // The bar is the base case at WACC and terminal growth half a point either side, as the app draws it.
     const range = dcfRange(results.dcf.base)!;

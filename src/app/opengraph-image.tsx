@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { SHARE_BARS as BARS, SHARE_COMPUTED } from "@/components/landing/shareFigures";
+import { SHARE_BARS as BARS, SHARE_DATE, SHARE_EXAMPLES, SHARE_COMPUTED } from "@/components/landing/shareFigures";
 
 // The image a link to the app shows when shared: the app's own page, in its own colours and type, drawn at build time.
 export const alt = "DeepValue: a US-listed company valued by every core method, with every number traced to its source";
@@ -22,13 +22,14 @@ const RANGE = "#a6344f";
 const CONTEXT = "#938a84";
 
 const FORMS: { sample: string; meaning: string; color: string; italic?: boolean; dotted?: boolean }[] = [
-  { sample: "78,701", meaning: "Read from an SEC filing", color: SOURCED },
-  { sample: "20.2%", meaning: "Derived from filed figures", color: INK, italic: true },
-  { sample: "2.50%", meaning: "An assumption you can change", color: INPUT, dotted: true },
+  { sample: SHARE_EXAMPLES[0], meaning: "Read from an SEC filing", color: SOURCED },
+  { sample: SHARE_EXAMPLES[1], meaning: "Derived from filed figures", color: INK, italic: true },
+  { sample: SHARE_EXAMPLES[2], meaning: "An assumption you can change", color: INPUT, dotted: true },
   { sample: "$" + SHARE_COMPUTED.toFixed(2), meaning: "Computed by a model", color: INK },
 ];
 
-const AXIS = { min: 100, max: 1200 };
+const AXIS = { min: Math.min(100, ...BARS.map(b => b.low)), max: Math.max(1200, ...BARS.map(b => b.high)) };
+const captionDate = new Date(SHARE_DATE).toLocaleDateString("en-US", {month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
 const at = (value: number): string => `${((value - AXIS.min) / (AXIS.max - AXIS.min)) * 100}%`;
 
 export default async function Image() {
@@ -72,7 +73,7 @@ export default async function Image() {
                 </div>
               </div>
             ))}
-            <div style={{ display: "flex", marginLeft: 260, fontSize: 15, color: INK_2 }}>HCA Healthcare on its saved filings, prices of Dec 8, 2026</div>
+            <div style={{ display: "flex", marginLeft: 260, fontSize: 15, color: INK_2 }}>HCA Healthcare on its saved filings, prices of {captionDate}</div>
           </div>
           <div style={{ display: "flex", marginTop: "auto", gap: 30, borderTop: `1px solid ${RULE}`, paddingTop: 18 }}>
             {FORMS.map((form) => (
