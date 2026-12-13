@@ -45,13 +45,8 @@ export interface IndustryBeta {
 const TREASURY_URL =
   "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv";
 
-/** Ten-year Treasury yield at the time this snapshot was taken. Used when a live value cannot be fetched. */
-export const RISK_FREE_RATE_SNAPSHOT: ReferenceValue = {
-  value: 0.0501,
-  asOf: "2026-12-07",
-  source: "US Department of the Treasury, daily par yield curve, 10-year",
-  url: "https://home.treasury.gov/resource-center/data-chart-center/interest-rates",
-};
+import { yields } from "./yields";
+export const RISK_FREE_RATE_SNAPSHOT: ReferenceValue = yields.USD;
 
 /** Implied equity risk premium for the US at the start of 2026. */
 export const EQUITY_RISK_PREMIUM: ReferenceValue = {
