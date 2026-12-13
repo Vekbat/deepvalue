@@ -4,6 +4,7 @@
 // names the saved companies that sit beside each other. Pure.
 // =============================================================================
 
+import type { CompanyFinancials } from "@/data/model";
 import type { Peer, Subject, TradingMetrics } from "@/engines/comps/engine";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 import { adjustedFinancials, defaultEbitdaAdjustments } from "./adjustments";
@@ -129,6 +130,26 @@ export function subjectFigures(figures: PeerFigures, investmentsAsCash: boolean)
 export function claimsAhead(figures: PeerFigures, investmentsAsCash = true): number | null {
   if (figures.netDebtAndOtherClaims === null) return null;
   return figures.netDebtAndOtherClaims + (investmentsAsCash ? 0 : (figures.longTermInvestments ?? 0));
+}
+
+/**
+ * A saved operating company's price to book and dividend yield at a price, for a bank's, insurer's or other kind's
+ * comparables that list it as a peer (an asset manager among an insurer's peers): book is the latest balance sheet's
+ * shareholders' equity less preferred stock, per share outstanding; the yield is the last twelve months' dividends paid
+ * over the market value of the shares outstanding. Null where a figure is missing or book is not positive.
+ */
+export function operatingBookAndYield(company: CompanyFinancials, price: number | null): { priceToBook: number | null; dividendYield: number | null } {
+  const sheet = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1) ?? null;
+  const cash = company.ltm.cashFlowStatement ?? company.annual.cashFlowStatements.at(-1) ?? null;
+  const shares = sheet?.sharesOutstanding?.value ?? null;
+  const equity = sheet?.totalStockholdersEquity?.value ?? null;
+  const common = equity !== null ? equity - (sheet?.preferredStock?.value ?? 0) : null;
+  const value = price !== null && price > 0 && shares !== null && shares > 0 ? price * shares : null;
+  const dividends = cash?.dividendsPaid?.value ?? null;
+  return {
+    priceToBook: value !== null && common !== null && common > 0 ? value / common : null,
+    dividendYield: value !== null && dividends !== null ? Math.abs(dividends) / value : null,
+  };
 }
 
 /** Equity market value at a share price. Null without a price or a share count. */

@@ -34,11 +34,10 @@ import { adjustedFinancials } from "@/workspace/adjustments";
 import { ebitdaAdjustmentRows } from "@/workspace/tables/adjustments";
 import { COST_OF_EQUITY_FLOOR_SPREAD, entryFigures, entryOptions, offerPrice, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
 import type { PrecedentsResult } from "@/engines/precedents/engine";
-import { asSubject, subjectFigures, type PeerFigures } from "@/workspace/peers";
-import { beforeStockComp } from "@/workspace/relative";
+import type { PeerFigures } from "@/workspace/peers";
 import { headlineOn, type Headline } from "@/workspace/headlineBand";
 import type { CompanyLens } from "@/workspace/lens";
-import type { CompsView } from "@/workspace/relative";
+import type { CompsFigures, CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
 import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
 import { statementTables, type StatementLines } from "@/workspace/tables/statements";
@@ -760,7 +759,7 @@ function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
     : `${dollarsBeside(subject.name)}. Values as the app computed them; blue share prices were entered by hand.`);
 
   let row = 4;
-  const implied = compsImpliedTable(comps.result);
+  const implied = compsImpliedTable(comps.result, comps.subject);
   if (implied.rows.length > 0) {
     row = writeTable(sheet, row, "Value implied by the peers' multiples", "Valuation bridge", implied);
   } else {
@@ -772,15 +771,12 @@ function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
     row += 1;
   }
   row += 1;
-  const peers = peerTable(comps, inputs, subject, quote?.price ?? null, noEdit);
+  const peers = peerTable(comps, inputs, comps.subject, quote?.price ?? null, noEdit);
   const firstPeer = row + 2;
   row = writeTable(sheet, row, "Peers, their value and their multiples", dollarsBeside(subject.name), peers);
   if (!linked) return sheet;
 
-  // compsFor already adjusted the peers for stock compensation. Use the identical
-  // scope and investment treatment for the subject, including reserve investments.
-  const adjusted = subjectFigures(beforeStockComp(subject, !!inputs.ebitdaBeforeStockComp), inputs.investmentsAsCash);
-  const figures = peerFiguresTable(comps, { ...adjusted, ...asSubject(adjusted, inputs.investmentsAsCash) });
+  const figures = peerFiguresTable(comps, comps.subject);
   const firstFigure = row + 2;
   const basis = inputs.ebitdaBeforeStockComp ? "before stock compensation where available" : "after stock compensation";
   row = writeTable(sheet, row, `Financial inputs by reporting period. Adjusted EBITDA ${basis}.`, dollarsBeside(subject.name), figures);
@@ -801,7 +797,23 @@ function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
   const formula = (ref: string, expression: string, numFmt: string) =>
     setFormula(sheet, ref, expression, { ...sheet.cells.get(ref)?.style, role: "model", numFmt, align: "right" });
 
-  const linkIssuer = (at: number, source: number) => {
+  if (inputs.ebitdaBeforeStockComp) {
+    sheet.widths[7] = 25;
+    sheet.widths[8] = 25;
+    setValue(sheet, `H${firstFigure - 1}`, "EBITDA after stock comp", { role: "header", align: "right" });
+    setValue(sheet, `I${firstFigure - 1}`, "Stock comp add-back", { role: "header", align: "right" });
+  }
+
+  const linkIssuer = (at: number, source: number, issuer: CompsFigures) => {
+    if (inputs.ebitdaBeforeStockComp) {
+      const base = issuer.ebitdaAfterStockComp;
+      const addBack = issuer.stockCompensation;
+      const style = { numFmt: FORMAT.millions, align: "right" as const };
+      setValue(sheet, `H${source}`, base == null ? "—" : base / 1e6, { ...style, role: base == null ? "missing" : issuer.sources?.ebitda.kind === "estimated" ? "estimated" : "derived" });
+      setValue(sheet, `I${source}`, addBack == null ? "Unavailable" : Math.max(0, addBack) / 1e6, { ...style, role: addBack == null ? "missing" : "reported" });
+      // With no disclosed add-back the app keeps EBITDA after stock compensation.
+      formula(`C${source}`, `IF(COUNT(H${source})=1,IF(COUNT(I${source})=1,H${source}+I${source},H${source}),"N/M")`, FORMAT.millions);
+    }
     const shares = `G${source}`, claims = `F${source}`;
     formula(`C${at}`, `IF(AND(COUNT(B${at},${shares})=2,B${at}>0,${shares}>0),B${at}*${shares},"N/M")`, FORMAT.millions);
     formula(`D${at}`, `IF(COUNT(C${at},${claims})=2,C${at}+${claims},"N/M")`, FORMAT.millions);
@@ -811,14 +823,14 @@ function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
       formula(column(kind) + at, `IF(AND(COUNT(${top},${base})=2,${top}>0,${base}>0),${top}/${base},"N/M")`, multiple);
     }
   };
-  for (const [i] of comps.peers.entries()) {
+  for (const [i, peer] of comps.peers.entries()) {
     const ref = `B${firstPeer + i}`;
     setValue(sheet, ref, sheet.cells.get(ref)?.value ?? "—", { role: "input", numFmt: '"$"#,##0.0000', align: "right" });
-    linkIssuer(firstPeer + i, firstFigure + i);
+    linkIssuer(firstPeer + i, firstFigure + i, peer);
   }
   const priceRef = onSheet(SHEET.cover, headline.lead === "dcf" ? "B13" : "B14");
   formula(`B${peerRow("subject")}`, `IF(COUNT(${priceRef})=1,${priceRef},"N/M")`, FORMAT.perShare());
-  linkIssuer(peerRow("subject"), own);
+  linkIssuer(peerRow("subject"), own, comps.subject);
 
   const countRow = row++;
   label(sheet, countRow, "Eligible peers by multiple", { bold: true });

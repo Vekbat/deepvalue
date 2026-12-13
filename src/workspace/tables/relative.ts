@@ -17,11 +17,11 @@ import {
 } from "@/engines/comps/engine";
 import { chartedPrecedentRanges, DEAL_MULTIPLE_KINDS, DEAL_MULTIPLE_LABEL, dealStatus, includedInPrecedents, NM_EBITDA_MULTIPLE, type Deal, type PrecedentsResult } from "@/engines/precedents/engine";
 import type { Statistics } from "@/engines/shared/statistics";
-import { longDate, type FigureKind, moneyMillions } from "@/workspace/format";
+import { longDate, millions, type FigureKind, moneyMillions } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
 import { marketValue, tradingMetrics, type PeerFigures } from "@/workspace/peers";
 import type { PeerSourceField } from "@/workspace/peerSources";
-import { CHART_MULTIPLES, peerPrice, type CompsView, type PeerData } from "@/workspace/relative";
+import { CHART_MULTIPLES, peerPrice, type CompsFigures, type CompsView, type PeerData } from "@/workspace/relative";
 import { setPeerPrice, updateDeal } from "@/workspace/store";
 
 type Edit = (change: (inputs: WorkspaceInputs) => WorkspaceInputs) => void;
@@ -147,8 +147,21 @@ export function peerTable(
   };
 }
 
+function ebitdaTerms(figures: CompsFigures) {
+  if (figures.ebitdaAfterStockComp === undefined) return undefined;
+  const base = term("EBITDA after stock-based compensation", inMillions(figures.ebitdaAfterStockComp), "millions",
+    figures.sources?.ebitda.kind === "estimated" ? "estimated" : "derived");
+  const addBack = figures.stockCompensation;
+  if (addBack == null || addBack < 0) return tape(base);
+  return tape(base, term("Stock-based compensation", inMillions(addBack), "millions", "reported", "+"));
+}
+
+const ebitdaBasis = (figures: CompsFigures) => figures.stockCompensation == null
+  ? "Stock-based compensation is unavailable. EBITDA is unchanged."
+  : figures.stockCompensation < 0 ? "No positive stock-based compensation to add back." : "EBITDA after stock-based compensation + stock-based compensation.";
+
 /** What each peer's multiples are built from, with the company's own figures beside them. */
-export function peerFiguresTable(view: CompsView, subject: PeerFigures): Table {
+export function peerFiguresTable(view: CompsView, subject: CompsFigures): Table {
   const columns: SheetColumn[] = [
     { key: "revenue", label: "Revenue" },
     { key: "ebitda", label: "EBITDA" },
@@ -158,12 +171,31 @@ export function peerFiguresTable(view: CompsView, subject: PeerFigures): Table {
     { key: "shares", label: "Diluted shares (m)" },
   ];
   // Each figure carries the filing it was read from, or how it was derived, exactly as on the company's own pages.
-  const row = (figures: PeerFigures): SheetRow => {
+  const row = (figures: CompsFigures): SheetRow => {
     const from = `From ${figures.ticker}'s SEC filings, ${figures.period}.`;
     const missing = `Not available from ${figures.ticker}'s filings.`;
     const cell = (field: PeerSourceField, value: number | null, kind: FigureKind): SheetCell => {
       const known = figures.sources?.[field];
       if (value === null) return { value: null, kind, source: known?.kind === "missing" ? known : { kind: "missing", reason: missing } };
+      if (field === "ebitda" && figures.ebitdaAfterStockComp !== undefined) {
+        const basis = known && "formula" in known ? known.formula
+          : known?.kind === "reported" ? `${known.tag}, ${known.form} filed ${known.filed}.`
+          : known?.kind === "document" ? `${known.fileName}, ${known.location}.` : from;
+        const formula = ebitdaBasis(figures) + " " + basis;
+        return { value: value / MILLION, kind, source: known?.kind === "estimated"
+          ? { ...known, formula }
+          : { kind: "derived", formula, terms: ebitdaTerms(figures) } };
+      }
+      if (field === "netDebtAndOtherClaims" && figures.claimsAdjustment !== undefined) {
+        const delta = figures.claimsAdjustment;
+        const basis = delta > 0 ? "Long-term investments excluded from cash" : "Reserve investments counted as cash";
+        const formula = (known && "formula" in known ? known.formula : from) + " " + basis + ".";
+        return { value: value / MILLION, kind, source: known?.kind === "estimated" ? { ...known, formula }
+          : { kind: "derived", formula, terms: tape(
+              term("Claims before the investment adjustment", inMillions(value - delta), "millions", "derived"),
+              term(basis, inMillions(Math.abs(delta)), "millions", "derived", delta > 0 ? "+" : "−"),
+            ) } };
+      }
       return { value: value / MILLION, kind, source: known && known.kind !== "missing" ? known : { kind: "derived", formula: from } };
     };
     return {
@@ -194,7 +226,7 @@ const QUARTILE_COLUMNS: SheetColumn[] = [
 ];
 
 /** The value per share each multiple implies, at the peers' lower quartile, median and upper quartile. */
-export function compsImpliedTable(result: CompsResult, subject?: PeerFigures): Table {
+export function compsImpliedTable(result: CompsResult, subject?: CompsFigures): Table {
   const rows: SheetRow[] = [];
   for (const range of result.implied) {
     const label = MULTIPLE_LABEL[range.kind];
@@ -202,7 +234,9 @@ export function compsImpliedTable(result: CompsResult, subject?: PeerFigures): T
     const onEquity = range.kind === "priceEarnings";
     // With the company's figures at hand each result carries its sum: the company's figure × the multiple, less the claims, ÷ the shares.
     const metric = subject ? term(METRIC[range.kind].label, inMillions(METRIC[range.kind].pick(subject)), "millions", "reported") : null;
-    const applied = (multipleValue: number | null) => term("Peer multiple", multipleValue, "multiple", "model", "×");
+    const addBack = range.kind === "evEbitda" && subject ? ebitdaTerms(subject) : undefined;
+    const formula = addBack && subject ? ebitdaBasis(subject) + ` Multiply the resulting EBITDA of ${millions(inMillions(subject.ebitda))} million by the peer multiple.` : "The company's own figure × the peer multiple.";
+    const applied = (multipleValue: number | null) => term("Peer multiple", multipleValue, "multiple", "model", "×", 7);
     rows.push(
       { key: `section-${range.kind}`, label },
       { key: `${range.kind}-multiple`, label: "Peer multiple applied", style: "ratio", cells: ends.map((end) => figure(end.multiple, "multiple", `The peers' ${label}, at this point in their range.`, "")) },
@@ -213,7 +247,7 @@ export function compsImpliedTable(result: CompsResult, subject?: PeerFigures): T
               key: `${range.kind}-ev`,
               label: `Enterprise value (${moneyMillions()})`,
               cells: ends.map((end) =>
-                figure(end.enterpriseValue === null ? null : end.enterpriseValue / MILLION, "millions", "The company's own figure × the peer multiple.", "", undefined, subject ? tape(metric, applied(end.multiple)) : undefined),
+                figure(end.enterpriseValue === null ? null : end.enterpriseValue / MILLION, "millions", formula, "", undefined, subject ? tape(...(addBack ?? [metric]), applied(end.multiple)) : undefined),
               ),
             },
           ]),

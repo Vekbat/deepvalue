@@ -30,6 +30,7 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
   const hero = variant === "hero";
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
+  const moved = useRef(false);
   const listId = useId();
   const [query, setQuery] = useState("");
   // Results are kept with the query they answer, so a stale answer is never shown for a newer query.
@@ -90,7 +91,7 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setOpen(true);
-      setActive((i) => Math.min(i + 1, results.length - 1));
+      setActive((i) => (results.length ? Math.min(i + 1, results.length - 1) : 0));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActive((i) => Math.max(i - 1, 0));
@@ -111,7 +112,17 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
   // The company the list is on, announced for a page that can show it before it is opened (the first page's map). The
   // page scrolls to it only when the reader moved to it with the arrow keys, not while the list follows their typing.
   const previewing = showList ? (results[active]?.ticker ?? null) : null;
-  const moved = useRef(false);
+  // The input keeps focus. Scroll only the list, never the underlying page.
+  useLayoutEffect(() => {
+    if (!moved.current || !previewing) return;
+    const option = document.getElementById(`${listId}-${active}`);
+    const list = option?.parentElement;
+    if (!option || !list) return;
+    const top = option.offsetTop;
+    const bottom = top + option.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+  }, [active, listId, previewing]);
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("company-preview", { detail: { ticker: previewing, reveal: moved.current } }));
     moved.current = false;
@@ -174,7 +185,7 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
           // The list is reached with the arrow keys from the field, never by Tab, so Tab moves on to the next control.
           // It may reach past the rail, so a company's name and why it does not open are read whole.
           tabIndex={-1}
-          className="absolute top-full left-0 z-40 mt-1 w-[max(100%,21rem)] max-h-80 overflow-y-auto rounded-control border border-rule-strong bg-paper py-1 text-ink shadow-[0_8px_24px_-8px_var(--float-shadow)]"
+          className="absolute top-full left-0 z-40 mt-1 w-[max(100%,21rem)] max-h-[min(20rem,calc(100dvh-5rem))] overflow-y-auto rounded-control border border-rule-strong bg-paper py-1 text-ink shadow-[0_8px_24px_-8px_var(--float-shadow)]"
         >
           {suggesting && results.length > 0 && (
             <li role="presentation" className="px-3 pt-1 pb-1.5 text-note text-ink-3">
@@ -192,7 +203,7 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
                 event.preventDefault();
                 go(result.ticker);
               }}
-              onMouseEnter={() => setActive(i)}
+              onMouseMove={() => setActive(i)}
               className={`grid cursor-pointer grid-cols-[1rem_3.25rem_minmax(0,1fr)] items-baseline gap-2 px-3 py-1.5 ${i === active ? "bg-claret-tint" : ""}`}
             >
               <CompanyLogo ticker={result.ticker} name={result.name} className="size-4 self-start mt-0.5" />

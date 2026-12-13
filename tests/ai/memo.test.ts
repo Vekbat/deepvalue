@@ -47,6 +47,23 @@ describe("the memo's instructions", () => {
 });
 
 describe("checking a memo against its facts", () => {
+  it("keeps cost of capital distinct from a margin, even for equal amounts", () => {
+    const margin = { label: "EBITDA margin, LTM", value: "35.8%" };
+    const rate = { label: "DCF discount rate (WACC), FY2026 base case", value: "10.10%" };
+    const link = (text: string, facts = [margin, rate]) =>
+      memoSegments(text, { ...request, facts }).filter(p => p.kind === "figure").at(-1)?.fact;
+    for (const text of ["Cost of capital is 35.8%.", "Cost of capital, at 35.8%, exceeds growth.", "The cost-of-capital is 35.8%.",
+      "Cost of equity is 10.10%.", "Cost of debt is 10.10%.", "In the downside case, cost of capital is 10.10%."]) {
+      expect(link(text), text).toBeNull();
+    }
+    expect(link("P/FFO is 13.9x.", [{ label: "P/E", value: "13.9x" }])).toBeNull();
+    expect(link("Cost of capital is 35.8%.", [margin])).toBeNull();
+    expect(link("Cost of capital is 10.10%.")).toBe(1);
+    expect(link("Cost of capital is 35.8%.", [margin, { ...rate, value: margin.value }])).toBe(1);
+    expect(link("FY2025 cost of capital is 10.10%.")).toBeNull();
+    expect(link("Downside case cost of capital is 10.10%.")).toBeNull();
+  });
+
   it("keeps digits in issuer names and CET1 out of the figure links", () => {
     const facts = [{ label: "Count", value: "1 3 5 66" }, { label: "Capital", value: "12.0%" }];
     for (const company of ["L3Harris", "F5", "Phillips 66"]) {

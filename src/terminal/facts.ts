@@ -25,6 +25,7 @@ export function enrich(row: Base, company: CompanyFinancials | null, cik: string
   const spread = diff(row.valuation?.dcf, row.valuation?.evEbitda);
   return {
     ...row,
+    priceToFfo: row.priceToFfo ?? null,
     cik,
     fiscalEnd: company?.annual.incomeStatements.at(-1)?.date ?? null,
     country: (countries.companies as Record<string, { countryCode: string }>)[row.ticker]?.countryCode ?? null,
@@ -35,7 +36,7 @@ export function enrich(row: Base, company: CompanyFinancials | null, cik: string
     revenue: m?.revenue ?? null,
     ebitda: m?.ebitda ?? null,
     enterprise: sum(market, m?.netDebtAndOtherClaims),
-    evSales: m?.multiples.evRevenue ?? null,
+    evSales: ratio(sum(market, m?.netDebtAndOtherClaims), m?.revenue),
     leverage: ratio(bs?.netDebt?.value, m?.ebitda),
     gross: ratio(inc?.grossProfit?.value, inc?.revenue?.value),
     coverage:

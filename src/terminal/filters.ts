@@ -1,3 +1,4 @@
+import { compareThreshold } from "@/components/landing/screen";
 import type { ScreenRow, Metric } from "./catalog";
 import { scale, units, METRIC_INFO } from "./catalog";
 export const lists: Record<string, string[]> = {
@@ -47,7 +48,6 @@ export const specialty: Filter = {
   text: "Specialty Chemicals",
   scope: "All companies",
   maxEV: "15",
-  minGrowth: "0",
 };
 export function screenReason(r: ScreenRow, f: Filter) {
   if (f.country && f.country !== r.country) return "Business address · " + (r.country ?? "unavailable");
@@ -57,14 +57,14 @@ export function screenReason(r: ScreenRow, f: Filter) {
     const v = r[field],
       label = METRIC_INFO[field].short;
     if (v == null) return "Missing " + label;
-    const n = v * scale(field);
-    if (!(op === ">" ? n > limit : op === "<" ? n < limit : op === ">=" ? n >= limit : n <= limit))
+    const n = compareThreshold(v, limit / scale(field));
+    if (!(op === ">" ? n > 0 : op === "<" ? n < 0 : op === ">=" ? n >= 0 : n <= 0))
       return label + " " + METRIC_INFO[field].format(v) + " fails " + op + " " + limit + units(field);
   }
   if (f.hideReview && r.state === "review") return "Under review";
-  if (f.maxEV !== "" && (r.evEbitda === null || r.evEbitda > Number(f.maxEV)))
+  if (f.maxEV !== "" && (r.evEbitda === null || !(compareThreshold(r.evEbitda, Number(f.maxEV)) <= 0)))
     return r.evEbitda === null ? "Missing EV / EBITDA" : "Above maximum multiple";
-  if (f.minGrowth !== "" && (r.growth === null || r.growth * 100 < Number(f.minGrowth) - 1e-9))
+  if (f.minGrowth !== "" && (r.growth === null || !(compareThreshold(r.growth, Number(f.minGrowth) / 100) >= 0)))
     return r.growth === null ? "Missing growth" : "Below minimum growth";
   return null;
 }
@@ -127,6 +127,7 @@ const aliases: Record<string, Metric> = {
   "fcf yield": "fcfYield",
   pe: "priceEarnings",
   "p/e": "priceEarnings",
+  "p/ffo": "priceToFfo",
   "p/b": "priceToBook",
   roe: "returnOnEquity",
   roic: "roic",

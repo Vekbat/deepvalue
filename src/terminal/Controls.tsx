@@ -1,3 +1,4 @@
+import { compareThreshold } from "@/components/landing/screen";
 import { useState } from "react";
 import { METRICS, METRIC_INFO, scale, units, type Metric, type ScreenRow } from "./catalog";
 import type { Filter, Rule } from "./filters";
@@ -154,9 +155,10 @@ export function crossings(alerts: Prefs["alerts"], rows: ScreenRow[]) {
   return alerts.map((a) => {
     const n = rows.find((r) => r.ticker === a.ticker)?.[a.field];
     const now = n == null ? null : n * scale(a.field);
+    const anchor = compareThreshold(a.anchor, a.limit);
+    const current = n == null ? null : compareThreshold(n, a.limit / scale(a.field));
     const crossed =
-      now != null &&
-      (a.direction === "above" ? a.anchor <= a.limit && now > a.limit : a.anchor >= a.limit && now < a.limit);
+      current != null && (a.direction === "above" ? anchor <= 0 && current > 0 : anchor >= 0 && current < 0);
     return { ...a, now, crossed };
   });
 }

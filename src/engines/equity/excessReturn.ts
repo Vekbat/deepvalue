@@ -131,7 +131,9 @@ export function invalidInputs(inputs: ExcessReturnInputs): string | null {
   if (!Number.isInteger(inputs.holdYears) || !Number.isInteger(inputs.fadeEndYear) || inputs.holdYears < 0 || inputs.fadeEndYear < Math.max(inputs.holdYears, 1)) {
     return "The fade must end on or after the last year at the starting return, and in year 1 or later.";
   }
-  if (inputs.costOfEquity <= inputs.terminalGrowth) return "The cost of equity must be above terminal growth for the terminal value to be finite.";
+  // Decimal stresses can turn mathematical equality into a tiny positive
+  // denominator (2.5% less 100 bp versus 1.5%). Match the workbook.
+  if (inputs.costOfEquity - inputs.terminalGrowth <= 1e-12) return "The cost of equity must be above terminal growth for the terminal value to be finite.";
   return null;
 }
 

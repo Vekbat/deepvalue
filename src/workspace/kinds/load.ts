@@ -120,6 +120,6 @@ export async function assembleKindWorkspace(kind: SectorKind, company: CompanyFi
     ],
     sources,
     coverage: entry ? { state: entry.state, note: entry.note ?? null, review: entry.review ?? null } : null,
-    peerCandidates: kindCompanies(kind).filter((peer) => peer.ticker !== ticker).map((peer) => ({ ticker: peer.ticker, name: peer.name, group: UNIVERSE.entries.find((e) => e.ticker === peer.ticker)?.group ?? null })),
+    peerCandidates: kindCompanies(kind).filter((peer) => peer.ticker !== ticker).map((peer) => ({ ...peer, group: UNIVERSE.entries.find((e) => e.ticker === peer.ticker)?.group ?? null })),
   };
 }

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { CoverageProvider, type CompanyCoverage } from "@/components/shell/Coverage";
 import { FeaturedCompanies } from "@/components/shell/FeaturedCompanies";
 import { PlainPage } from "@/components/shell/PlainPage";
-import { Workspace } from "@/components/workspace/Workspace";
+import { CompanyWorkspace } from "@/components/workspace/CompanyWorkspace";
 import { universeEntry, type UniverseEntry } from "@/data/universe";
 import { displayName, lensNote, UNIVERSE_AS_OF } from "@/data/universe/directory";
 import { lowerFirst } from "@/workspace/lens";
@@ -20,7 +20,6 @@ function decodeTicker(raw: string): string {
   }
 }
 import { loadCompany, type LoadFailure } from "@/workspace/load";
-import { KindWorkspace } from "@/components/workspace/KindWorkspace";
 
 interface PageProps {
   params: Promise<{ ticker: string }>;
@@ -144,7 +143,7 @@ export default async function CompanyPage({ params, searchParams }: PageProps) {
   const coverage: CompanyCoverage | null = entry ? { state: entry.state, lens: note && entry.lens ? { reason: entry.lens, note } : null } : null;
   return (
     <CoverageProvider coverage={coverage}>
-      {result.kind === "operating" ? <Workspace data={result.data} initialView={view ?? ""} /> : <KindWorkspace data={result.data} initialView={view ?? ""} />}
+      <CompanyWorkspace result={result} initialView={view ?? ""} />
     </CoverageProvider>
   );
 }

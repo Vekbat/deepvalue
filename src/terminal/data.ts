@@ -1,4 +1,6 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { screenRows, screenPriceDate } from "@/components/landing/screenData";
 import { loadCompany } from "@/workspace/load";
@@ -16,17 +18,26 @@ import { savedMultiples } from "@/data/reference/peerMultiples";
 import { isSavedTicker, universeEntry } from "@/data/universe";
 import { loadSnapshot } from "@/data/providers/demo";
 import { enrich, series } from "./facts";
-import { reconciliations, cashBridge } from "./cashBridge";
+import { balanceNote, balanceNotes, reconciliations, cashBridge } from "./cashBridge";
 import { catalog } from "./catalog";
 import { addReferenceInputs } from "./version";
-let cached: ReturnType<typeof build> | undefined;
+
+let cached: Promise<Snapshot> | undefined;
+
+// Production serves the exact screen packaged with this build. Development
+// and offline audits work from source, even if a previous build is present.
+async function loadScreen(): Promise<Snapshot> {
+  if (process.env.NODE_ENV !== "production") return buildSnapshot();
+  return JSON.parse(await readFile(join(process.cwd(), ".generated", "terminal.json"), "utf8"));
+}
+
 export function snapshot() {
-  return (cached ??= build().catch((error) => {
+  return (cached ??= loadScreen().catch((error) => {
     cached = undefined;
     throw error;
   }));
 }
-async function build() {
+export async function buildSnapshot() {
   const core = await screenRows(),
     date = await screenPriceDate();
   const hash = createHash("sha256");
@@ -49,7 +60,7 @@ async function build() {
   };
   await addReferenceInputs(hash);
   const key = hash
-    .update(JSON.stringify(["terminal-v3", dates, catalog, reconciliations]))
+    .update(JSON.stringify(["terminal-v4", rows, dates, catalog, reconciliations, balanceNotes]))
     .digest("hex")
     .slice(0, 16);
   return { rows, ...dates, key };
@@ -74,6 +85,7 @@ export async function research(ticker: string) {
     currency,
     docs,
     cash: cashBridge(company),
+    balanceNote: balanceNote(company),
     history,
     quarters,
     retrievedAt: company.source.retrievedAt,
@@ -118,4 +130,4 @@ export async function research(ticker: string) {
   return { ...base, peers: { note, sets, bridge } };
 }
 export type Research = NonNullable<Awaited<ReturnType<typeof research>>>;
-export type Snapshot = Awaited<ReturnType<typeof snapshot>>;
+export type Snapshot = Awaited<ReturnType<typeof buildSnapshot>>;

@@ -84,7 +84,7 @@ export function buildKindCover(input: CoverInput): SheetModel {
   label(sheet, R.price, quote?.manual ? "Share price (entered by hand)" : "Share price");
   setValue(sheet, `B${R.price}`, price ?? "—", { role: price === null ? "missing" : quote?.manual ? "input" : "reported", numFmt: FORMAT.perShare(), align: "right" });
   label(sheet, R.againstPrice, "Value against the price");
-  if (price !== null && input.liveHeadline !== null) setFormula(sheet, `B${R.againstPrice}`, `IF(AND(B${R.price}>0,B${R.live}<>"—"),B${R.live}/B${R.price}-1,"—")`, { role: "model", numFmt: FORMAT.percent(1), align: "right" });
+  if (price !== null && input.liveHeadline !== null) setFormula(sheet, `B${R.againstPrice}`, `IF(B${R.live}="N/M","N/M",IF(AND(B${R.price}>0,B${R.live}<>"—"),B${R.live}/B${R.price}-1,"—"))`, { role: "model", numFmt: FORMAT.percent(1), align: "right" });
   else setValue(sheet, `B${R.againstPrice}`, "—", { role: "missing", align: "right" });
 
   let row = R.notes;
@@ -322,7 +322,7 @@ export function writeHeadlineCheck(sheet: SheetModel, top: number, column: strin
   label(sheet, top + O.app, "Headline value per share in the app when exported");
   setValue(sheet, at(O.app), headline.perShare, headline.perShare === null ? { role: "missing" } : { role: "model", numFmt: FORMAT.perShare() });
   label(sheet, top + O.difference, "Difference (zero until an input is changed)");
-  setFormula(sheet, at(O.difference), `IF(OR(${at(O.live)}="—",${at(O.app)}=""),"—",${at(O.live)}-${at(O.app)})`, { role: "model", numFmt: FORMAT.perShare() });
+  setFormula(sheet, at(O.difference), `IF(${at(O.live)}="N/M","N/M",IF(OR(${at(O.live)}="—",${at(O.app)}=""),"—",${at(O.live)}-${at(O.app)}))`, { role: "model", numFmt: FORMAT.perShare() });
   return at(O.live);
 }
 
@@ -338,6 +338,25 @@ export function savedPriceWords(saved: { price: number | null; priceAsOf: string
  */
 export function writeBases(sheet: SheetModel, column: string, fieldNotes: Record<string, string> | undefined, rows: [row: number, key: string | null, words: string][]): void {
   for (const [row, key, words] of rows) setValue(sheet, `${column}${row}`, (key ? fieldNotes?.[key] : undefined) ?? words, { role: "note" });
+}
+
+/**
+ * Mirror the editor bounds and make each dependent formula safe even when a
+ * paste bypasses Excel validation. The epsilon absorbs decimal representation
+ * error at exactly 50 bp (e.g. 3.00% less 2.50%).
+ */
+export function writeRateGuard(sheet: SheetModel, rows: { costOfEquity: number; terminalGrowth: number }) {
+  const k = `$B$${rows.costOfEquity}`;
+  const g = `$B$${rows.terminalGrowth}`;
+  const checkRow = rows.terminalGrowth + 1;
+  const valid = `IF(COUNT(${k},${g})=2,AND(${k}-${g}>=0.005-0.000000000001,${k}<=0.25,${g}>=-0.02,${g}<=0.06),0)`;
+  const error = "Cost of equity must be at least 0.50 percentage points above terminal growth and at most 25%. Growth must be between −2% and 6%.";
+  sheet.validations = [rows.costOfEquity, rows.terminalGrowth].map((row) => ({ address: `B${row}`, formula: valid, error }));
+  label(sheet, checkRow, "Cost of equity at least 0.50 percentage points above growth");
+  setFormula(sheet, `B${checkRow}`, `IF(${valid},"OK","N/M")`, { role: "model", bold: true });
+  setValue(sheet, `C${checkRow}`, "Maximum cost of equity 25%. Growth range −2% to 6%.", { role: "note" });
+  return (cell: string, formula: string, style?: Parameters<typeof setFormula>[3]) =>
+    setFormula(sheet, cell, `IF($B$${checkRow}="OK",${formula},"N/M")`, style);
 }
 
 /** Independent dividend-discount calculation for a fixed return path. Cells B
@@ -370,9 +389,9 @@ export function writeRateRisk(sheet: SheetModel, rows: {
     const k = `B${row}`;
     const g = `B${rows.terminalGrowth}`;
     label(sheet, row, name);
-    setFormula(sheet, k, formula, rate);
+    setFormula(sheet, k, i === 0 ? formula : `IF(COUNT(B${rows.costOfEquity})=1,${formula},"N/M")`, rate);
     const distributions = Array.from({ length: years }, (_, y) => `${address(firstYear + y, rows.distributions)}/(1+${k})^${y + 1}`).join("+");
     const terminal = `B${rows.bookAtEnd}*(B${rows.terminalReturn}-${g})/(${k}-${g})/(1+${k})^${years}`;
-    setFormula(sheet, `C${row}`, `IF(AND(${k}>${g},B${rows.shares}>0),(B${rows.excessCapital}+${distributions}+${terminal})/B${rows.shares},"—")`, { role: "model", numFmt: FORMAT.perShare() });
+    setFormula(sheet, `C${row}`, `IF(AND($B$${rows.terminalGrowth + 1}="OK",COUNT(${k},${g})=2,B${rows.shares}>0),IF(${k}-${g}>0.000000000001,(B${rows.excessCapital}+${distributions}+${terminal})/B${rows.shares},"N/M"),"N/M")`, { role: "model", numFmt: FORMAT.perShare() });
   });
 }

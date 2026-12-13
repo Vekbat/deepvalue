@@ -17,7 +17,8 @@ import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
 import { KIND_VIEWS, type ViewId } from "@/components/tabs/kinds";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
 import { kindTabs } from "@/workspace/kinds";
-import { KindProvider, useKindWorkspace } from "./KindProvider";
+import { Notice, TextButton } from "@/components/ui/Notice";
+import { KindProvider, useKindState, useKindWorkspace } from "./KindProvider";
 
 const VIEW_IDS: ViewId[] = ["overview", "financials", "comps", "precedents", "dcf", "lbo", "memo"];
 
@@ -40,6 +41,7 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "sh
 
 function Frame({ initialView }: { initialView: ViewId }) {
   const data = useKindWorkspace();
+  const session = useKindState((state) => state.session);
   const { company, quote, sources, kind } = data;
   const { store } = useShell();
   const views = KIND_VIEWS[kind];
@@ -134,6 +136,14 @@ function Frame({ initialView }: { initialView: ViewId }) {
       </div>
       <div className="min-w-0">
         <main id="work" ref={scrollRef} className="px-6 pt-5 pb-10 max-[73.75rem]:pb-[calc(max(var(--sheet-h,0px),2.5rem)+1.5rem)] max-[47.5rem]:px-4 max-[47.5rem]:pt-3">
+          {session === "failed" && <Notice tone="error">This browser could not save your latest changes. They may be lost on reload.</Notice>}
+          {session === "restored" && (
+            <div className="mb-4 max-w-[68ch]">
+              <Notice action={<TextButton onClick={data.store.getState().reset}>Start again</TextButton>}>
+                Your saved assumptions and peers for {company.identity.name} are back. They stay in this browser.
+              </Notice>
+            </div>
+          )}
           {view === "overview" && <Overview onOpen={selectView} />}
           {view === "financials" && <Financials />}
           {view === "comps" && <Comps />}

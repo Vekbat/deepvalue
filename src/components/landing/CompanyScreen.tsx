@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { Checkbox } from "@/components/ui/Checkbox";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { Segmented } from "@/components/ui/Segmented";
-import { longDate } from "@/workspace/format";
+import { longDate, parseFigure } from "@/workspace/format";
 import {
   activeScreen,
   applyScreen,
@@ -105,13 +105,13 @@ function Popover({ label, active, children }: { label: ReactNode; active: boolea
 
 /** A number typed in, committed as it is typed; what cannot be read as one is marked and left out. */
 function NumberField({ label, unit, value, onChange, scale = 1, signed = false }: { label: string; unit: string; value: number | null; onChange: (value: number | null) => void; scale?: number; signed?: boolean }) {
-  const written = value === null ? "" : `${Math.round(value * scale * 100) / 100}`;
+  const written = value === null ? "" : `${Number((value * scale).toPrecision(15))}`;
   const [text, setText] = useState(written);
   const [seen, setSeen] = useState(value);
   const read = (entry: string): number | null | undefined => {
     if (entry.trim() === "") return null;
-    const number = Number(entry.replace(/[%x,\s]/gi, ""));
-    return Number.isFinite(number) && (signed || number >= 0) ? number / scale : undefined;
+    const number = parseFigure(entry, unit === "%" ? "percent" : "multiple");
+    return number !== null && (signed || number >= 0) ? number : undefined;
   };
   // Cleared or changed from outside the field (Clear the filters, Back): the field shows the new value.
   if (value !== seen) {
@@ -203,64 +203,87 @@ function SortHeader({ column, label, title, query, onSort, className }: { column
   );
 }
 
+const PAGE_SIZE = 50;
+
 function Table({ rows, query, onSort, onPick }: { rows: ScreenRow[]; query: ScreenQuery; onSort: (key: SortKey) => void; onPick: (ticker: string) => void }) {
   const full = query.compare.length >= COMPARE_LIMIT;
+  // Keep comparison selections across pages. Sort and filter the whole
+  // universe first, then mount only the visible slice of this result set.
+  const key = writeQuery({ ...query, compare: [] });
+  const [position, setPosition] = useState({ key, start: 0 });
+  if (position.key !== key) setPosition({ key, start: 0 });
+  const start = position.start;
+  const end = Math.min(rows.length, start + PAGE_SIZE);
+  const pager = rows.length > PAGE_SIZE && (
+    <div className="flex flex-wrap items-center justify-end gap-2 py-2 text-note">
+      <span className="mr-auto tabular-nums" aria-live="polite">{start + 1}–{end} of {rows.length}</span>
+      <button type="button" className={`${TEXT_BUTTON} min-h-11 disabled:opacity-50`} disabled={!start}
+        onClick={() => setPosition({ key, start: start - PAGE_SIZE })}>Previous</button>
+      <button type="button" className={`${TEXT_BUTTON} min-h-11 disabled:opacity-50`} disabled={end === rows.length}
+        onClick={() => setPosition({ key, start: end })}>Next</button>
+    </div>
+  );
   return (
-    <table className="screen figures" data-sort={query.sort}>
-      <caption className="sr-only">The companies, one a row: select a name to open its valuation, or tick it to set it beside others.</caption>
-      <thead>
-        <tr>
-          <th scope="col" className="screen-pick">
-            <span className="sr-only">Compare</span>
-          </th>
-          <SortHeader column="name" label="Company" query={query} onSort={onSort} className="screen-company" />
-          <SortHeader column="sector" label="Sector" query={query} onSort={onSort} className="text-column" />
-          {NUMERIC.map(({ key }) => (
-            <SortHeader key={key} column={key} label={METRIC_INFO[key].short} title={METRIC_INFO[key].label} query={query} onSort={onSort} />
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => {
-          const picked = query.compare.includes(row.ticker);
-          return (
-            <tr key={row.ticker} data-state={row.state} aria-selected={picked || undefined}>
-              <td className="screen-pick">
-                {row.state !== "closed" && (
-                  <input
-                    type="checkbox"
-                    checked={picked}
-                    disabled={!picked && full}
-                    onChange={() => onPick(row.ticker)}
-                    aria-label={`Compare ${row.name}`}
-                    title={!picked && full ? `Up to ${COMPARE_LIMIT} side by side` : `Set ${row.name} beside others`}
-                    className="size-3.5 accent-(--claret)"
-                  />
-                )}
-              </td>
-              <th scope="row" className="screen-company">
-                <Link href={`/company/${row.ticker}`} className="screen-name">
-                  <CompanyLogo ticker={row.ticker} name={row.name} className="size-6" />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold text-ink">{row.name}</span>
-                    <span className="block truncate text-note text-ink-3">
-                      {row.ticker}
-                      {row.note ? ` · ${row.note}` : ""}
+    <>
+      {pager}
+      <table className="screen figures" data-sort={query.sort}>
+        <caption className="sr-only">The companies, one a row: select a name to open its valuation, or tick it to set it beside others.</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="screen-pick">
+              <span className="sr-only">Compare</span>
+            </th>
+            <SortHeader column="name" label="Company" query={query} onSort={onSort} className="screen-company" />
+            <SortHeader column="sector" label="Sector" query={query} onSort={onSort} className="text-column" />
+            {NUMERIC.map(({ key }) => (
+              <SortHeader key={key} column={key} label={METRIC_INFO[key].short} title={METRIC_INFO[key].label} query={query} onSort={onSort} />
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(start, end).map((row) => {
+            const picked = query.compare.includes(row.ticker);
+            return (
+              <tr key={row.ticker} data-state={row.state} aria-selected={picked || undefined}>
+                <td className="screen-pick">
+                  {row.state !== "closed" && (
+                    <label className="grid cursor-pointer place-items-center max-[56rem]:size-11">
+                      <input
+                        type="checkbox"
+                        checked={picked}
+                        disabled={!picked && full}
+                        onChange={() => onPick(row.ticker)}
+                        aria-label={`Compare ${row.name}`}
+                        title={!picked && full ? `Up to ${COMPARE_LIMIT} side by side` : `Set ${row.name} beside others`}
+                        className="size-3.5 accent-(--claret)"
+                      />
+                    </label>
+                  )}
+                </td>
+                <th scope="row" className="screen-company">
+                  <Link href={`/company/${row.ticker}`} className="screen-name">
+                    <CompanyLogo ticker={row.ticker} name={row.name} className="size-6" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-ink">{row.name}</span>
+                      <span className="block truncate text-note text-ink-3">
+                        {row.ticker}
+                        {row.note ? ` · ${row.note}` : ""}
+                      </span>
                     </span>
-                  </span>
-                </Link>
-              </th>
-              <td data-col="sector" className="text-column text-ink-2">
-                {row.sector}
-              </td>
-              {NUMERIC.map(({ key, form }) => (
-                <Figure key={key} row={row} metric={key} form={form} />
-              ))}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+                  </Link>
+                </th>
+                <td data-col="sector" className="text-column text-ink-2">
+                  {row.sector}
+                </td>
+                {NUMERIC.map(({ key, form }) => (
+                  <Figure key={key} row={row} metric={key} form={form} />
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
   );
 }
 

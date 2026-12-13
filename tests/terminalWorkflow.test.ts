@@ -2,8 +2,11 @@ import { it, expect, vi } from "vitest";
 import { closedBars } from "../scripts/universe/betas";
 import { GET, POST } from "@/app/api/terminal/route";
 import { research, snapshot } from "@/terminal/data";
-import { requestFilter, findRows, screenReason } from "@/terminal/filters";
+import { loadSnapshot } from "@/data/providers/demo";
+import { filterRows, DEFAULT_QUERY, parseQuery, writeQuery } from "@/components/landing/screen";
+import { initial, requestFilter, findRows, screenReason } from "@/terminal/filters";
 import { changes, restore, fresh } from "@/terminal/preferences";
+import { coverageRows, metricPeriodEnd } from "@/terminal/catalog";
 import { crossings } from "@/terminal/Controls";
 import { aggregate, parsePrices, multipleBands } from "@/terminal/prices";
 vi.mock("server-only", () => ({}));
@@ -132,3 +135,71 @@ it("uses only trailing observations for EV bands, preserves event dates and reje
   expect(() => parsePrices(csv.replace("2024-12-31", "2025-01-01"))).toThrow("publication");
   expect(() => parsePrices(csv.replace("fixture", ""))).toThrow("source");
 });
+
+it("separates REIT common P/E from P/FFO in Markets, Terminal and metric requests", async () => {
+  const reits = (await snapshot()).rows.filter((r) => r.kind === "reit" && r.state !== "closed");
+  expect(reits).toHaveLength(28);
+  const { results } = await (await query(reits.flatMap(({ ticker }) => [
+    { ticker, metric: "PE", period: "LTM" },
+    { ticker, metric: "P_FFO", period: "BASE" },
+  ]))).json();
+  const [header, ...exported] = coverageRows(reits, ["priceEarnings", "priceToFfo"], "https://example.test");
+  expect(header.slice(4, 7)).toEqual(["P / E (x)", "P / FFO (x)", "FFO period end"]);
+  const markets = filterRows(reits, { ...DEFAULT_QUERY, priceEarnings: { min: null, max: 15 } });
+  const pe = requestFilter("Show companies with P/E at most 15x")!;
+  const pffo = requestFilter("Show companies with P/FFO at most 15x")!;
+  for (const [i, row] of reits.entries()) {
+    const { financials, quote } = await loadSnapshot(row.ticker);
+    const sector = financials.sector;
+    if (sector?.kind !== "reit" || !sector.ltm || !quote) throw new Error(row.ticker);
+    const common = sector.ltm.netIncomeToCommon!.value;
+    const equity = quote.price * sector.ltm.sharesOutstanding!.value;
+    const expected = common > 0 ? equity / common : null;
+    expect(row.priceEarnings, row.ticker).toEqual(expected);
+    expect(exported[i].slice(4, 7)).toEqual([expected, row.priceToFfo, row.ffoPeriodEnd]);
+    expect(results[2 * i], row.ticker).toMatchObject(expected == null ? { error: expect.any(String) } : { value: expected, periodEnd: sector.ltm.date });
+    expect(markets.includes(row), row.ticker).toBe(expected != null && expected <= 15);
+    expect(!screenReason(row, pe), row.ticker).toBe(markets.includes(row));
+    expect(!screenReason(row, pffo), row.ticker).toBe(row.priceToFfo != null && row.priceToFfo <= 15);
+    expect(results[2 * i + 1], row.ticker).toMatchObject(row.priceToFfo == null ? { error: expect.any(String) } : { value: row.priceToFfo });
+    if (row.ticker === "O") {
+      expect(row.priceEarnings).toBeCloseTo(59.26 * 950997048 / 1355748000, 10);
+      expect(metricPeriodEnd(row, "priceToFfo", null)).toBe("2025-12-31");
+      expect(metricPeriodEnd(row, "priceEarnings", null)).toBe("2026-09-30");
+      expect(results[2 * i + 1]).toMatchObject({ periodEnd: "2025-12-31" });
+      expect(row.priceToFfo).toBeCloseTo(59.26 / 4.25, 10);
+      expect(results[2 * i + 1].periodEnd).toBe("2025-12-31");
+    }
+  }
+  expect(reits.filter(r => !markets.includes(r) && !screenReason(r, pffo)).map(r => r.ticker).sort())
+    .toEqual(["ARE", "BXP", "DOC", "HST", "KIM", "MAA", "O"]);
+}, 30000);
+
+it("screens raw figures at the same threshold through commands, forms and saved links", async () => {
+  const { rows } = await snapshot();
+  const ato = rows.find(r => r.ticker === "ATO")!;
+  const expectedGrowth = 4980252000 / 4702755000 - 1;
+  expect(ato.growth).toBeCloseTo(expectedGrowth, 12);
+  const growth = requestFilter("show companies with revenue growth at least 5.9%")!;
+  expect(screenReason(ato, growth)).toBeNull();
+  for (const value of [0.05899999, 0.059, 0.05900001]) {
+    const row = { ...ato, growth: value };
+    const pass = value >= 0.059;
+    const alert = { ticker: "ATO", field: "growth" as const, direction: "below" as const, limit: 5.9, anchor: 6 };
+    expect(crossings([alert], [row])[0].crossed).toBe(!pass);
+    expect(!screenReason(row, growth)).toBe(pass);
+    expect(!screenReason(row, { ...initial, minGrowth: "5.9" })).toBe(pass);
+    expect(filterRows([row], parseQuery("growth=5.9"))).toHaveLength(Number(pass));
+    expect(!screenReason(row, requestFilter("Show companies with revenue growth above 5.9%")!)).toBe(value > 0.059);
+    expect(!screenReason(row, requestFilter("Show companies with revenue growth below 5.9%")!)).toBe(value < 0.059);
+  }
+  const link = writeQuery(parseQuery("growth=5.9008"));
+  expect(filterRows([ato], parseQuery(link))).toEqual([]);
+  const ppg = rows.find(r => r.ticker === "PPG")!;
+  const market = 122.79 * 220900000;
+  expect(ppg.marketCap).toBe(market);
+  expect(ppg.evEbitda).toBeCloseTo((market + 5771000000) / 2796000000, 12);
+  expect(ppg.priceEarnings).toBeCloseTo(market / 1570000000, 12);
+  expect(ppg.priceToBook).toBeCloseTo(market / 8486000000, 12);
+  expect(ppg.margin).toBeCloseTo(2796 / 16692, 12);
+}, 30000);

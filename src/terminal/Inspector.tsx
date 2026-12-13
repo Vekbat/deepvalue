@@ -6,7 +6,7 @@ import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { METRIC_INFO, type ScreenRow, type Metric } from "./catalog";
 import type { SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
-import { metrics } from "./catalog";
+import { metricPeriodEnd, metrics } from "./catalog";
 import { split } from "./filters";
 import type { SourcedValue } from "@/data/model";
 const usd = (n: number | null) => (n === null ? "—" : "$" + n.toFixed(2));
@@ -76,6 +76,12 @@ function History({ d }: { d: Research }) {
             Operating cash flow tag changed from {prior.ocf.source.tag} to {last.ocf.source.tag}. Check comparability.
           </p>
         )}
+      {d.balanceNote && (
+        <p className="dv-warn">
+          {d.balanceNote.note}{" "}
+          <a href={d.balanceNote.url} target="_blank" rel="noreferrer">10-Q · Balance sheet ↗</a>
+        </p>
+      )}
       {d.cash && (
         <details>
           <summary>Reconcile cash · {d.cash.date}</summary>
@@ -86,10 +92,12 @@ function History({ d }: { d: Research }) {
           </div>
           {d.cash.ref && (
             <>
-              <div className="dv-row">
-                <span>Exchange effects</span>
-                <b>{d.cash.ref.exchange.toFixed(3)}</b>
-              </div>
+              {d.cash.ref.exchange !== undefined && (
+                <div className="dv-row">
+                  <span>Exchange effects</span>
+                  <b>{d.cash.ref.exchange.toFixed(3)}</b>
+                </div>
+              )}
               {d.cash.ref.discontinued && (
                 <div className="dv-row">
                   <span>Discontinued operations</span>
@@ -214,6 +222,8 @@ export function Inspector({
   const [attempt, retry] = useState(0);
   const [panel, show] = useState(initialPanel);
   const ticker = row.ticker;
+  const metric = metrics.find((m) => m.field === field);
+  const period = metric?.periods[0];
   useEffect(() => {
     if (trace > 0) queueMicrotask(() => show("Overview"));
   }, [trace]);
@@ -272,11 +282,13 @@ export function Inspector({
           <details key={trace} open={trace > 0}>
             <summary>Trace {METRIC_INFO[field].short}</summary>
             <p>
-              {metrics.find((m) => m.field === field)?.formula} · {metrics.find((m) => m.field === field)?.unit} ·{" "}
-              {metrics.find((m) => m.field === field)?.periods[0]} · {row.ticker} · {version}
+              {metric?.formula} · {metric?.unit} ·{" "}
+              {period} · {row.ticker} · {version}
             </p>
             <p>
-              {detail?.priceSource} {detail?.priceDate} · {detail?.period} · SEC EDGAR · {row.periodEnd}
+              {detail?.priceSource} {detail?.priceDate}
+              {period === "LTM" && detail?.period && ` · ${detail.period}`}
+              {period !== "CLOSE" && ` · SEC EDGAR · ${metricPeriodEnd(row, field, detail?.priceDate ?? null) ?? "Period unavailable"}`}
             </p>
             <Link href={"/company/" + ticker + "?view=financials"}>Trace statement lines ↗</Link>
           </details>

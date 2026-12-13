@@ -19,6 +19,7 @@ export interface KindState<Settings> {
   past: Settings[];
   future: Settings[];
   selected: SelectedFigure | null;
+  session: "restored" | "failed" | null;
 
   edit: (change: (settings: Settings) => Settings) => void;
   undo: () => void;
@@ -40,6 +41,7 @@ export function createKindStore<Settings>(defaults: Settings): KindStore<Setting
     past: [],
     future: [],
     selected: null,
+    session: null,
 
     edit: (change) => {
       const { settings, past } = get();

@@ -199,32 +199,55 @@ export function formatFigure(value: number | null | undefined, kind: FigureKind,
   }
 }
 
+const currencyCodes = new Set(Intl.supportedValuesOf("currency"));
+const currencySigns = Object.values(SIGNS);
+
 /**
- * Reads what a person typed into a cell back into a number of the cell's kind.
- * "12.5", "12.5%" and "12.5 %" are all 0.125 in a percentage cell. Parentheses
- * and a leading minus both mean negative. Returns null when it is not a number.
+ * Read the entire entry in the same notation as the tables. A comma is only a
+ * thousands separator, never a decimal key. Rates and multiples take no grouping.
  */
 export function parseFigure(text: string, kind: FigureKind): number | null {
-  const trimmed = text.trim();
-  if (trimmed === "") return null;
-  const isNegative = /^\(.*\)$/.test(trimmed) || /^[-−]/.test(trimmed);
-  const digits = trimmed
-    .replace(/^[-−(]/, "")
-    .replace(/\)$/, "")
-    .replace(/^[A-Z]{1,3}(?=[$\s\d.])/i, "")
-    .replace(/[$£€¥₹₩,%x\s]/gi, "");
+  let digits = text.trim();
+  const accounting = digits.startsWith("(") && digits.endsWith(")");
+  const negative = accounting || /^[-−]/.test(digits);
+  digits = accounting ? digits.slice(1, -1).trim() : digits.replace(/^[+−-]/, "").trimStart();
+
+  if (kind === "percent") digits = digits.replace(/%$/, "").trimEnd();
+  if (kind === "multiple") digits = digits.replace(/[xX×]$/, "").trimEnd();
+  if (kind === "millions" || kind === "perShare" || kind === "usdPerShare") {
+    const sign = currencySigns.find((prefix) => digits.startsWith(prefix));
+    const code = digits.match(/^([A-Z]{3})(?=\s)/)?.[1];
+    const prefix = sign ?? (code && currencyCodes.has(code) ? code : undefined);
+    if (prefix) {
+      if (kind === "usdPerShare" && prefix !== "$" && prefix !== "USD") return null;
+      digits = digits.slice(prefix.length).trimStart();
+    }
+  }
+
+  if (digits.includes(",")) {
+    if (kind === "percent" || kind === "multiple" || !/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(digits)) return null;
+    digits = digits.replaceAll(",", "");
+  }
   if (!/^(\d+\.?\d*|\.\d+)$/.test(digits)) return null;
   const magnitude = Number(digits);
   if (!Number.isFinite(magnitude)) return null;
-  const value = isNegative ? -magnitude : magnitude;
+  const value = negative ? -magnitude : magnitude;
   return kind === "percent" ? value / 100 : value;
+}
+
+/** An untouched rounded display must never replace the underlying value or detach it from shared inputs. */
+export function parseFigureEdit(text: string, original: string, kind: FigureKind, value: number | null): number | "unchanged" | "invalid" {
+  if (text.trim() === original) return "unchanged";
+  const parsed = parseFigure(text, kind);
+  if (parsed === null) return "invalid";
+  return parsed === value ? "unchanged" : parsed;
 }
 
 /** The value as a person would type it into a cell of this kind. */
 export function editableText(value: number, kind: FigureKind, decimals?: number): string {
   if (kind === "percent") return (value * 100).toFixed(decimals ?? 1);
   if (kind === "millions" || kind === "number") return value.toFixed(decimals ?? 0);
-  if (kind === "perShare") return value.toFixed(2);
+  if (kind === "perShare" || kind === "usdPerShare") return value.toFixed(2);
   return value.toFixed(decimals ?? 1);
 }
 

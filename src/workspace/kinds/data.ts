@@ -5,7 +5,7 @@ import type { DataSourceInfo, ReferenceNote } from "@/components/workspace/Works
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SectorKind } from "@/data/sector";
-import type { KindContext, KindDefaults } from "./types";
+import type { KindContext, KindDefaults, KindPeerFigures } from "./types";
 
 export interface KindWorkspaceData {
   brief?: import("@/workspace/brief").SavedBrief;
@@ -19,5 +19,5 @@ export interface KindWorkspaceData {
   /** The index's verdict on the company: covered, with notes, or under review, and why. Null outside the index. */
   coverage: { state: string; note: string | null; review: string | null } | null;
   /** Companies of the same kind with saved figures, to offer as peers in the comparables tab (fetch /api/kind-peer/T?kind=K). */
-  peerCandidates: { ticker: string; name: string; group: string | null }[];
+  peerCandidates: (KindPeerFigures & { group: string | null })[];
 }

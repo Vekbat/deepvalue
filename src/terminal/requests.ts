@@ -2,7 +2,7 @@ import { z } from "zod";
 import { loadSnapshot } from "@/data/providers/demo";
 import { filingUrl, type SourcedValue } from "@/data/model";
 import type { Snapshot } from "./data";
-import { metrics } from "./catalog";
+import { metricPeriodEnd, metrics } from "./catalog";
 import { lists } from "./filters";
 const snapshot = z.string().max(50).default("LATEST");
 const ticker = z
@@ -68,17 +68,18 @@ export async function resolveRequests(data: Snapshot, requests: unknown[]) {
       if (def && q.period === def.periods[0]) {
         const value = row[def.field];
         if (value == null) return { error: "Field unavailable for this issuer" };
+        const periodEnd = metricPeriodEnd(row, def.field, data.date);
         return {
           ...base,
           value,
           unit: def.unit,
-          periodEnd: q.period === "CLOSE" ? data.date : q.period === "FY" ? row.fiscalEnd : row.periodEnd,
+          periodEnd,
           basis: "Saved screen · " + row.kind,
           source: [
             q.ticker,
             def.formula,
             "SEC EDGAR and saved quotes",
-            q.period === "FY" ? row.fiscalEnd : row.periodEnd,
+            periodEnd,
             data.date,
             "mixed dates",
             data.key,

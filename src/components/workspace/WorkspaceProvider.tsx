@@ -25,7 +25,7 @@ import type { CompanyLens } from "@/workspace/lens";
 import { headlineOn } from "@/workspace/headlineBand";
 import { liveReview } from "@/workspace/review";
 import { createWorkspaceStore, type WorkspaceState, type WorkspaceStore } from "@/workspace/store";
-import { clearSession, KEPT_KEYS, readSession, writeSession } from "@/workspace/session";
+import { sessionBasis, KEPT_KEYS, readSession, writeSession } from "@/workspace/session";
 import { periodLabel } from "@/workspace/tables/statements";
 
 /** A reference figure with the date and source it carries, for display. */
@@ -150,7 +150,7 @@ export function WorkspaceProvider({
   // Restored after the first paint (the server cannot see the browser's storage), then saved as it changes.
   const ticker = data.company.identity.ticker;
   const sessionId = sessionKey ?? ticker;
-  const dataAsOf = data.company.source.retrievedAt;
+  const dataAsOf = useMemo(() => sessionBasis(data.company, data.sources.demoFinancials), [data.company, data.sources.demoFinancials]);
   const restoredAt = useStore(kept, (state) => (state["session/restoredAt"] as string | undefined) ?? null);
   useEffect(() => {
     if (!persist) return;
@@ -159,15 +159,15 @@ export function WorkspaceProvider({
       store.getState().restore(saved.inputs);
       kept.setState({ ...saved.kept, "session/restoredAt": saved.savedAt });
     }
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    // An edit can be followed immediately by a reload. Save at commit,
+    // ignoring transient selections and status updates.
     const save = (): void => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => writeSession(sessionId, dataAsOf, store.getState().inputs, data.defaults, kept.getState()), 300);
+      const ok = writeSession(sessionId, dataAsOf, store.getState().inputs, data.defaults, kept.getState());
+      if (Boolean(kept.getState()["session/failed"]) !== !ok) kept.setState({ "session/failed": !ok });
     };
-    const restoredInputs = store.getState().inputs;
-    const offInputs = store.subscribe((state) => {
-      // The note about restored work goes once the analyst carries on.
-      if (state.inputs !== restoredInputs && kept.getState()["session/restoredAt"]) kept.setState({ "session/restoredAt": null });
+    const offInputs = store.subscribe((state, before) => {
+      if (state.inputs === before.inputs) return;
+      if (kept.getState()["session/restoredAt"]) kept.setState({ "session/restoredAt": null });
       save();
     });
     const offKept = kept.subscribe((state, before) => {
@@ -176,18 +176,17 @@ export function WorkspaceProvider({
     return () => {
       offInputs();
       offKept();
-      if (timer) {
-        clearTimeout(timer);
-        writeSession(sessionId, dataAsOf, store.getState().inputs, data.defaults, kept.getState());
-      }
     };
   }, [persist, sessionId, dataAsOf, data.defaults, store, kept]);
 
   const startAgain = useCallback((): void => {
-    clearSession(sessionId);
-    kept.setState({ ...Object.fromEntries(KEPT_KEYS.map((key) => [key, null])), "session/restoredAt": null });
+    // Remove keys so useKept falls back to the correct initial type
+    // (the reader text is a string, its answer is nullable).
+    const next = { ...kept.getState() };
+    for (const key of KEPT_KEYS) delete next[key];
+    kept.setState({ ...next, "session/restoredAt": null }, true);
     store.getState().edit(() => data.defaults);
-  }, [sessionId, kept, store, data.defaults]);
+  }, [kept, store, data.defaults]);
 
   const inputs = useStore(store, (state) => state.inputs);
   const filed = useMemo(() => toHistoricalFinancials(data.company), [data.company]);

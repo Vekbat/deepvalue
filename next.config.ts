@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
     ...Object.fromEntries(READS_SNAPSHOTS.map((route) => [
       route,
       route.startsWith("/api/terminal")
-        ? ["src/data/demo/*.json", "src/data/reference/*.json", "src/data/universe/*.json",
+        ? [".generated/terminal.json", "src/data/demo/*.json", "src/data/reference/*.json", "src/data/universe/*.json",
            "src/data/sector/text/*.json", "src/data/precedents/*.json", "src/data/precedents/kinds/*.json"]
         : ["src/data/demo/*.json"],
     ])),

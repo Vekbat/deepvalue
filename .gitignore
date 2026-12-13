@@ -10,6 +10,7 @@ next-env.d.ts
 
 # build and test output
 /build
+/.generated/
 /coverage
 *.tsbuildinfo
 

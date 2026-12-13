@@ -213,7 +213,7 @@ function settingRow(spec: SettingSpec, inputs: WorkspaceInputs, defaults: Worksp
         max: spec.max,
         rangeNote: spec.rangeNote,
         onEdit: (next) => edit((current) => setDcfSetting(current, spec.field, next as never)),
-        source: { kind: "input", basis: changed ? `Your assumption. The starting value was ${startText}.` : spec.basis },
+        source: { kind: "input", basis: changed && spec.field !== "costOfEquityFloorSpread" ? `Your assumption. The starting value was ${startText}.` : spec.basis },
       },
     ],
   };
@@ -342,7 +342,7 @@ export function waccRows(
         decimals: 2,
         min: 0,
         max: 0.1,
-        basis: `Starting value: ${percent(defaults.dcf.costOfEquityFloorSpread ?? 0.02, 2)}. Equity ranks behind debt, so the cost of equity is held at no less than the pre-tax cost of debt plus this spread: a low measured beta on an indebted company would otherwise price its shares below its own bonds. Set it to zero to leave the build-up alone.`,
+        basis: `Starting value: ${percent(defaults.dcf.costOfEquityFloorSpread ?? 0.02, 2)}. Equity ranks behind debt, so the cost of equity is held at no less than the pre-tax cost of debt plus this spread: a low measured beta on an indebted company would otherwise price its shares below its own bonds. At zero spread, the pre-tax cost of debt still sets the floor.`,
       }),
       {
         key: "costOfEquity",

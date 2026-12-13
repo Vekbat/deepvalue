@@ -48,6 +48,8 @@ export interface SelectedFigure {
   label: string;
   period?: string;
   display: string;
+  /** The selected sheet cell can open an inline editor. */
+  editable?: boolean;
   source: FigureSource;
 }
 

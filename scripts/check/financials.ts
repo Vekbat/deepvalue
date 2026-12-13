@@ -32,7 +32,7 @@ async function audit() {
       c.netChangeInCash.value - c.operatingCashFlow.value - c.investingCashFlow.value - c.financingCashFlow.value;
     const bridge = cashBridge(company);
     assert(bridge);
-    const items = bridge.ref ? [bridge.ref.exchange, ...(bridge.ref.discontinued ?? [])] : [];
+    const items = [...(bridge.ref?.exchange !== undefined ? [bridge.ref.exchange] : []), ...(bridge.ref?.discontinued ?? [])];
     near(
       residual,
       items.reduce((s, x) => s + x * 1e6, 0),

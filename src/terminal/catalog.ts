@@ -3,6 +3,7 @@ import { multiple, percent } from "@/workspace/format";
 const usd = (value: number | null) =>
   value == null ? "—" : (value / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 });
 const other = {
+  priceToFfo: { label: "Price / funds from operations, REIT model", short: "P / FFO", format: multiple },
   revenue: { label: "LTM sales, $m", short: "Sales $m", format: usd },
   enterprise: { label: "Enterprise value, $m", short: "EV $m", format: usd },
   ebitda: { label: "Adjusted LTM EBITDA, $m", short: "EBITDA $m", format: usd },
@@ -31,11 +32,12 @@ export type ScreenRow = Base &
   };
 const definitions: Record<Metric, [string, string, string, string]> = {
   price: ["PRICE", "CLOSE", "USD/share", "Saved closing quote"],
-  marketCap: ["MARKET_CAP", "CLOSE", "USD", "Price × diluted shares (specialists use latest shares), rounded to $1m"],
+  marketCap: ["MARKET_CAP", "CLOSE", "USD", "Price × diluted shares (specialists use latest shares)"],
   value: ["VALUE", "BASE", "USD/share", "Saved headline method, base assumptions"],
   gap: ["VALUE_GAP", "BASE", "fraction", "Headline value ÷ close − 1"],
-  evEbitda: ["EV_EBITDA", "LTM", "x", "Saved EV ÷ positive adjusted EBITDA, rounded to 0.01x"],
-  priceEarnings: ["PE", "LTM", "x", "Equity market value ÷ positive net income"],
+  evEbitda: ["EV_EBITDA", "LTM", "x", "Saved EV ÷ positive adjusted EBITDA"],
+  priceEarnings: ["PE", "LTM", "x", "Operating companies and REITs use equity market value ÷ positive earnings (REITs use LTM income to common). Banks and insurers use price ÷ positive diluted EPS. Parts companies use positive EPS on the model’s share basis."],
+  priceToFfo: ["P_FFO", "BASE", "x", "REIT price ÷ FFO per share and unit, reported fiscal year or derived from latest period"],
   growth: ["REVENUE_GROWTH", "FY", "fraction", "Latest fiscal sales ÷ prior fiscal sales − 1"],
   margin: ["EBITDA_MARGIN", "LTM", "fraction", "Adjusted EBITDA ÷ sales"],
   priceToBook: ["PB", "LTM", "x", "Price ÷ book value per common share"],
@@ -64,6 +66,13 @@ const definitions: Record<Metric, [string, string, string, string]> = {
     "Absolute difference between DCF and peer EV / EBITDA estimates ÷ close",
   ],
 };
+/** The denominator date is independent of the saved quote date. */
+export function metricPeriodEnd(row: ScreenRow, field: Metric, closeDate: string | null) {
+  if (field === "priceToFfo") return row.ffoPeriodEnd ?? null;
+  const period = definitions[field][1];
+  return period === "CLOSE" ? closeDate : period === "FY" ? row.fiscalEnd : row.periodEnd;
+}
+
 export const metrics = METRICS.map((field) => {
   const [id, period, unit, formula] = definitions[field];
   const history = ["revenue", "ebitda", "margin"].includes(field);
@@ -93,4 +102,32 @@ export function scale(field: Metric) {
 export function units(field: Metric) {
   const u = definitions[field][2];
   return u === "fraction" ? "%" : u === "USD" ? "$m" : u;
+}
+
+/** Excel uses the same unrounded screen values as the metric API, scaled only to the column unit. */
+export function coverageRows(rows: ScreenRow[], fields: Metric[], origin: string) {
+  return [
+    [
+      "Ticker",
+      "Company",
+      "Method",
+      "Review",
+      ...fields.map((k) => METRIC_INFO[k].short + " (" + units(k) + ")"),
+      ...(fields.includes("priceToFfo") ? ["FFO period end"] : []),
+      "Base DCF USD",
+      "Peer EV / EBITDA USD",
+      "Valuation link",
+    ],
+    ...rows.map((r) => [
+      r.ticker,
+      r.name,
+      r.value == null ? null : r.method,
+      r.state,
+      ...fields.map((k) => (r[k] == null ? null : r[k]! * scale(k))),
+      ...(fields.includes("priceToFfo") ? [r.ffoPeriodEnd ?? null] : []),
+      r.valuation?.dcf ?? null,
+      r.valuation?.evEbitda ?? null,
+      origin + "/company/" + r.ticker,
+    ]),
+  ];
 }

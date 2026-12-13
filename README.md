@@ -53,6 +53,14 @@ On December 8, 2026, Air Products closed at **$310.55**. The saved discounted ca
 
 </details>
 
+## Saved coverage
+
+In the current snapshot, all 500 of the index's members open from saved data. Coverage describes which checks passed at capture time.
+
+- Of the 423 operating companies, 243 pass every check, 5 carry a note the app shows, 36 open on a different lens and 139 are marked for review with the driver named (a data check or a model assumption). This group includes 15 fee businesses among the financials.
+- The specialist models cover the 26 banks, lenders and brokers and use net asset value for 27 of the 28 REITs. Of these 53, 48 pass every check and 5 are marked for review with the driver named (American Express, Robinhood, Interactive Brokers, Rocket and Welltower). Veris Residential is reviewed separately.
+- The 18 insurers open with an insurance model. Allstate and Progressive are under review. The five sum-of-the-parts companies are Apollo, Ares, Berkshire Hathaway, Blackstone and KKR. KKR is under review.
+
 ## Run locally
 
 From a fresh checkout with **Node.js 24** and npm, start the saved demo. No account, database or API key is required.
@@ -134,6 +142,9 @@ The [December snapshot](docs/terminal/VALUATION-REVISION.md) covers **423 operat
 **Review uploaded accounts.** The reader accepts text-based PDFs, HTML, spreadsheets and CSV files. With live extraction enabled, report content goes to the configured provider. Check year columns, units and currency before using a model. The workspace and export use the report currency, while US peers keep their dollar figures. For an Excel file over 4 MB, save the statement sheets as a smaller workbook or separate CSVs. Scans without text and European number formatting such as `1.234,5` are unsupported. A private company with no share count defaults to one million notional shares. Enter the actual count before interpreting per-share values.
 
 ## Development
+
+Use `npm run build` for production. The prebuild step generates the versioned Terminal screen from saved data. Run `node --conditions=react-server --import tsx scripts/check/snapshot.ts` after the build to verify the page, data and deployment traces. With the demo server on port 3917, `node scripts/check/audit.cjs` checks browser edits, downloads and phone interactions.
+
 
 DeepValue began as separate DCF and LBO apps. The original build used Claude Code to capture both engines’ outputs as regression fixtures before moving them onto a common statement model. The [original implementation notes](https://github.com/Vekbat/deepvalue/blob/d20085385ea5a53317e0b8e49f1020988fcec681/README.md#what-it-does) preserve the detailed assumptions and design history for that revision.
 

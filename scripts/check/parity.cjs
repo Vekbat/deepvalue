@@ -50,6 +50,8 @@ async function run() {
         const text = await page.locator('[data-cell-id="dcf-summary/perShare/' + scenario.toLowerCase() + '"]').innerText();
         const price = text.match(/\$([\d,]+\.\d\d)/);
         assert.ok(price, "Missing DCF price");
+        const headline = await page.locator("#work h2").first().innerText();
+        assert.ok(headline.includes(price[0] + " a share in the " + scenario.toLowerCase() + " case"), headline);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Page overflow");
         if (dir) await page.screenshot({ path: path.join(dir, engine.name() + "-" + width + ".png") });
         const [file] = await Promise.all([page.waitForEvent("download"), button("Export to Excel").tap()]);

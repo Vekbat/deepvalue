@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Wordmark } from "@/components/shell/Wordmark";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
-import { METRICS, METRIC_INFO, type Metric, type ScreenRow } from "./catalog";
+import { coverageRows, METRICS, METRIC_INFO, type Metric, type ScreenRow } from "./catalog";
 import { lists, initial, specialty, findRows, ranked, requestFilter, screenReason, type Filter } from "./filters";
 import type { Snapshot } from "./data";
 import { fresh, changes, restore, type Prefs } from "./preferences";
@@ -27,7 +27,6 @@ import { download } from "./download";
 import { Inspector } from "./Inspector";
 const Deals = dynamic(() => import("./Deals"), { loading: () => <p>Loading announcements…</p> });
 import { Rules, Watchlists, Alerts } from "./Controls";
-import { scale, units } from "./catalog";
 const ResearchDesk = dynamic(() => import("./ResearchDesk").then((x) => x.ResearchDesk));
 const Charts = dynamic(() => import("./Charts"));
 const Portfolio = dynamic(() => import("./Portfolio"));
@@ -41,7 +40,7 @@ function Range({ r }: { r: ScreenRow }) {
   if (a == null || b == null || p == null || p <= 0) return <>—</>;
   const x = (v: number) => Math.min(98, Math.max(2, 50 + 50 * (v / p - 1)));
   return (
-    <svg viewBox="0 0 100 20" width="100" role="img" aria-label={"DCF $" + a + " and peers $" + b + " vs close $" + p}>
+    <svg viewBox="0 0 100 20" width="100" role="img" aria-label={"DCF $" + a.toFixed(2) + " and peers $" + b.toFixed(2) + " vs close $" + p.toFixed(2)}>
       <path d="M50 1 V19" stroke="#718185" />
       <line x1={x(a)} y1="10" x2={x(b)} y2="10" stroke="#899c9e" strokeWidth="1.6" />
       <circle cx={x(a)} cy="10" r="3" fill="var(--salmon)" />
@@ -266,33 +265,13 @@ export function Terminal({ data }: { data: Snapshot }) {
     const fields = Array.from(new Set([...columns, "price", "value"] as Metric[]));
     download(
       "Coverage",
-      [
-        [
-          "Ticker",
-          "Company",
-          "Method",
-          "Review",
-          ...fields.map((k) => METRIC_INFO[k].short + " (" + units(k) + ")"),
-          "Base DCF USD",
-          "Peer EV / EBITDA USD",
-          "Valuation link",
-        ],
-        ...visible.map((r) => [
-          r.ticker,
-          r.name,
-          r.value == null ? null : r.method,
-          r.state,
-          ...fields.map((k) => (r[k] == null ? null : r[k]! * scale(k))),
-          r.valuation?.dcf ?? null,
-          r.valuation?.evEbitda ?? null,
-          location.origin + "/company/" + r.ticker,
-        ]),
-      ],
+      coverageRows(visible, fields, location.origin),
       [
         "Frozen USD results · " + key,
         "Saved close " + date + " · Treasury " + data.treasury + " · Latest beta week starts " + data.beta,
         "Percent columns use percentage points, multiples in turns. Missing fields are blank.",
         "Saved base cases. No personal overrides. SEC EDGAR and saved prices.",
+        ...(fields.includes("priceToFfo") ? ["P / FFO uses reported fiscal-year FFO per share or the REIT model’s derived FFO per share and unit."] : []),
         JSON.stringify(f),
       ],
     ).catch(() => say("Workbook export failed. Please retry."));
@@ -578,11 +557,11 @@ export function Terminal({ data }: { data: Snapshot }) {
               <div className="dv-tools">
                 <label>
                   EV / EBITDA ≤{" "}
-                  <input type="number" value={f.maxEV} onChange={(e) => setFilter({ maxEV: e.target.value })} />
+                  <input type="number" step="any" value={f.maxEV} onChange={(e) => setFilter({ maxEV: e.target.value })} />
                 </label>
                 <label>
                   FY growth ≥{" "}
-                  <input type="number" value={f.minGrowth} onChange={(e) => setFilter({ minGrowth: e.target.value })} />
+                  <input type="number" step="any" value={f.minGrowth} onChange={(e) => setFilter({ minGrowth: e.target.value })} />
                   %
                 </label>
                 <label>

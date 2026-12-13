@@ -33,18 +33,18 @@ export function CompsTab() {
 
   const tables = useMemo(
     () => ({
-      implied: compsImpliedTable(comps.result, subject),
-      peers: peerTable(comps, inputs, subject, price, edit),
-      figures: peerFiguresTable(comps, subject),
+      implied: compsImpliedTable(comps.result, comps.subject),
+      peers: peerTable(comps, inputs, comps.subject, price, edit),
+      figures: peerFiguresTable(comps, comps.subject),
     }),
-    [comps, inputs, subject, price, edit],
+    [comps, inputs, price, edit],
   );
   const before = useMemo(
     () =>
       previousComps && previous
-        ? { implied: compsImpliedTable(previousComps.result, subject), peers: peerTable(previousComps, previous, subject, price, edit) }
+        ? { implied: compsImpliedTable(previousComps.result, previousComps.subject), peers: peerTable(previousComps, previous, previousComps.subject, price, edit) }
         : null,
-    [previousComps, previous, subject, price, edit],
+    [previousComps, previous, price, edit],
   );
 
   // Each peer row can be taken out of the set from its own label.

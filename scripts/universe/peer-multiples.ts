@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials, type CompanyFinancials } from "../../src/data/model";
 import type { CompanySnapshot, SavedPeers } from "../../src/data/providers/demo";
 import type { SeededPeer } from "../../src/data/reference/peerMultiples";
-import { claimsAhead, filedPeerFigures, marketValue } from "../../src/workspace/peers";
+import { claimsAhead, filedPeerFigures, marketValue, operatingBookAndYield } from "../../src/workspace/peers";
 import { basisIssue } from "../../src/data/universe/eligibility";
 import { periodLabel } from "../../src/workspace/tables/statements";
 import { DEMO_DIR } from "./manifest";
@@ -41,24 +41,10 @@ function multiples(peer: Omit<SeededPeer, "multiples">): SeededPeer["multiples"]
   return { evEbitda: ratio(ev, peer.ebitda), evRevenue: ratio(ev, peer.revenue), priceEarnings: ratio(equity, peer.netIncome) };
 }
 
-/**
- * A saved operating company's price to book and dividend yield at a price, for a bank's, insurer's or other kind's
- * comparables that list it as a peer (an asset manager among an insurer's peers): book is the latest balance sheet's
- * shareholders' equity less preferred stock, per share outstanding; the yield is the last twelve months' dividends paid
- * over the market value of the shares outstanding. Null where a figure is missing or book is not positive.
- */
-export function bookAndYield(company: CompanyFinancials, price: number | null): { priceToBook: number | null; dividendYield: number | null } {
-  const sheet = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1) ?? null;
-  const cash = company.ltm.cashFlowStatement ?? company.annual.cashFlowStatements.at(-1) ?? null;
-  const shares = sheet?.sharesOutstanding?.value ?? null;
-  const equity = sheet?.totalStockholdersEquity?.value ?? null;
-  const common = equity !== null ? equity - (sheet?.preferredStock?.value ?? 0) : null;
-  const value = price !== null && price > 0 && shares !== null && shares > 0 ? price * shares : null;
-  const dividends = cash?.dividendsPaid?.value ?? null;
-  return {
-    priceToBook: value !== null && common !== null && common > 0 ? round(value / common, 2) : null,
-    dividendYield: value !== null && dividends !== null ? round(Math.abs(dividends) / value, 4) : null,
-  };
+/** Rounded companion values for the saved peer artifact only. */
+export function bookAndYield(company: CompanyFinancials, price: number | null) {
+  const { priceToBook, dividendYield } = operatingBookAndYield(company, price);
+  return { priceToBook: round(priceToBook, 2), dividendYield: round(dividendYield, 4) };
 }
 
 /** The benchmark companies' kind figures from this run, in the shape the loader hands a spec (kinds/load.ts benchmarkFigures). */

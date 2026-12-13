@@ -41,6 +41,11 @@ const valued = (inputs: ExcessReturnInputs): ExcessReturnValuation => {
 };
 
 describe("excess return: plan section 8 invariants", () => {
+  it("rejects floating-point noise at equal terminal rates while allowing positive stress spreads", () => {
+    expect(valueExcessReturn({ ...BASE, costOfEquity: 0.025 - 0.01, terminalGrowth: 0.015 }).ok).toBe(false);
+    expect(valueExcessReturn({ ...BASE, costOfEquity: 0.0251 - 0.01, terminalGrowth: 0.015 }).ok).toBe(true);
+  });
+
   it("equals book when the return on book equals the cost of equity, excess capital included", () => {
     for (const excessCapital of [0, 7e9, -3e9]) {
       const result = valued({ ...BASE, excessCapital, startingReturn: 0.1, terminalReturn: 0.1 });

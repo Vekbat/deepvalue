@@ -637,6 +637,18 @@ input[list]::-webkit-calendar-picker-indicator {
   background: var(--error);
 }
 
+/* Avoid zooming the sheet on touch focus. Keep validation inside the visible columns. */
+@media (pointer: coarse) {
+  .sheet .cell-input {
+    font-size: max(1rem, 16px);
+  }
+  .sheet .cell-error {
+    width: max-content;
+    max-width: min(45vw, 11rem);
+    white-space: normal;
+  }
+}
+
 /* ── Motion ───────────────────────────────────────────────────────────────── */
 /* State changes only, 150 to 200ms. */
 
@@ -1036,7 +1048,7 @@ input[list]::-webkit-calendar-picker-indicator {
     display: flex;
   }
 }
-/* On a phone the name takes what the figures leave, the tick to compare gives way, and the price stays only where
+/* On a phone the name takes what the figures leave, comparison stays available, and the price stays where
    there is room for it beside the column sorted on. */
 @media (max-width: 47.5rem) {
   .screen [data-col="evEbitda"] {
@@ -1044,14 +1056,16 @@ input[list]::-webkit-calendar-picker-indicator {
   }
 }
 @media (max-width: 40rem) {
-  .screen [data-col="value"],
-  .screen .screen-pick {
+  .screen [data-col="value"] {
     display: none;
   }
   .screen thead th,
   .screen tbody th,
   .screen tbody td {
     padding-inline: 0.375rem;
+  }
+  .screen .screen-pick {
+    padding-inline: 0 !important;
   }
   .screen-company {
     width: 100%;
