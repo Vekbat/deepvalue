@@ -54,7 +54,12 @@ async function run(engine, mobile) {
     const errors = [];
     context.on("weberror", (e) => errors.push(e.error().message));
     const page = await context.newPage();
-    const visit = (path) => page.goto(origin + path, { waitUntil: "domcontentloaded" });
+    // WebKit reports interrupted route prefetches as access errors on document
+    // teardown. Let each route settle before replacing it, including the 404.
+    const visit = async (path) => {
+      await page.waitForLoadState("networkidle");
+      await page.goto(origin + path, { waitUntil: "networkidle" });
+    };
     const act = (locator) => (mobile ? locator.tap() : locator.click());
     const command = async (text) => {
       await page.getByLabel("Command or company").fill(text);
@@ -99,6 +104,7 @@ async function run(engine, mobile) {
     await other.goto(origin + "/");
     await (await check(other, "dark")).click();
     await check(page, "light");
+    await other.waitForLoadState("networkidle");
     await other.close();
     await page.emulateMedia({ colorScheme: "dark" });
     for (const path of ["/", "/company/APD?view=financials", "/upload", "/upload/example", "/upload/missing", "/privacy", "/terms", "/missing"]) {
