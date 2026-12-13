@@ -779,8 +779,7 @@ input[list]::-webkit-calendar-picker-indicator {
 }
 
 /* ── The landing page ─────────────────────────────────────────────────────── */
-/* A front page that is a working table: one display line used here only, the search, then every company the app
-   values, to filter, sort, chart and set side by side. */
+/* The market views share one universe, toolbar and filter state. */
 
 .landing {
   --landing-gutter: clamp(1rem, 4vw, 3.5rem);
@@ -794,7 +793,7 @@ input[list]::-webkit-calendar-picker-indicator {
   padding-block: clamp(2.5rem, 5vw, 4.5rem);
   border-top: 1px solid var(--rule-strong);
 }
-/* The search's companion. */
+
 /* ── Company logos ────────────────────────────────────────────────────────── */
 /* A logo on a small white tile, as logos are drawn for a white ground, in both themes; a hairline holds the tile's
    edge on the paper. Where there is no logo, the company's initial is set on the paper's own panel instead. */
@@ -861,15 +860,33 @@ input[list]::-webkit-calendar-picker-indicator {
   width: 100%;
 }
 
-.screen-medians {
+.screen-medians,
+.screen-medians dl {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.375rem 1.25rem;
-  margin-top: 1rem;
-  padding: 0.5rem 0.75rem;
-  border-top: 1px solid var(--rule-strong);
+  gap: 1.25rem;
+  white-space: nowrap;
+}
+.screen-medians {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  margin-block: 0.625rem 0.25rem;
+  padding: 0.45rem 0.625rem;
+  border-block: 1px solid var(--rule);
   background: var(--panel);
+  font-size: var(--text-table);
+}
+.screen-medians strong {
+  font-weight: 600;
+  padding-right: 1rem;
+  border-right: 1px solid var(--rule-strong);
+}
+.screen-medians dl {
+  flex: 1;
+  justify-content: space-between;
+}
+.screen-medians dd {
+  font-weight: 600;
 }
 
 .screen-compare {
@@ -880,7 +897,8 @@ input[list]::-webkit-calendar-picker-indicator {
 }
 .screen-side {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: var(--text-table);
 }
 .screen-side th,
@@ -897,6 +915,12 @@ input[list]::-webkit-calendar-picker-indicator {
   font-stretch: 100%;
   color: var(--ink-2);
 }
+.screen-side tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--paper);
+}
 .screen-side thead td {
   border-bottom-color: var(--ink);
 }
@@ -912,26 +936,57 @@ input[list]::-webkit-calendar-picker-indicator {
   white-space: normal;
   text-align: right;
 }
-@media (max-width: 40rem) {
+@media (width < 64rem) {
   .screen-side tbody th {
-    min-width: 8.5rem;
+    width: 7rem;
+    min-width: 7rem;
     white-space: normal;
   }
+  .screen-side tr > :first-child { box-shadow: 1px 0 var(--rule); }
+}
+@media (max-width: 40rem) {
+  .screen-compare > div:first-child { justify-content: start; }
+  .screen-compare h3 { width: 100%; }
+  .screen-compare > div:first-child :is(a, button) { min-height: 2.4rem; }
+  .screen-side-wrap {
+    container-type: inline-size;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline-start: 6.5rem;
+  }
+  .screen-side { font-size: .75rem; }
+  .screen-side th, .screen-side td { padding-inline: .3rem; }
+  .screen-side tbody th { width: 6.5rem; min-width: 6.5rem; }
+  .screen-side thead th, .screen-side td.text {
+    min-width: max(6.25rem, 50cqw - 3.25rem);
+    max-width: max(6.25rem, 50cqw - 3.25rem);
+    overflow-wrap: anywhere;
+  }
+  .screen-side thead th { scroll-snap-align: start; }
+  .screen-side thead th > span { gap: .25rem; }
+  .screen-side .logo { display: none; }
 }
 
+.screen-scroll {
+  --pick-width: 2.25rem;
+  /* Keep absolutely positioned screen-reader descriptions inside the scrolling region on Safari. */
+  position: relative;
+  max-height: 82dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin-top: 0.5rem;
+}
 .screen {
   width: 100%;
-  margin-top: 1rem;
   border-collapse: separate;
   border-spacing: 0;
   font-size: var(--text-table);
 }
-/* Held under the page's bar (3.5rem and its rule) as the table scrolls. */
+/* Keep the header and selected companies in view as the table scrolls. */
 .screen thead th {
   position: sticky;
   z-index: 2;
-  top: calc(3.5rem + 1px);
-  height: 2rem;
+  top: 0;
+  height: 2.25rem;
   padding-inline: 0.625rem;
   border-bottom: 1px solid var(--ink);
   background: var(--paper);
@@ -974,13 +1029,26 @@ input[list]::-webkit-calendar-picker-indicator {
   text-align: left;
   font-stretch: 100%;
 }
-.screen-pick {
-  width: 2rem;
-  padding-inline: 0.5rem 0 !important;
-  text-align: center !important;
+.screen :is(.screen-pick, .screen-company) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--paper);
 }
-.screen-company {
-  width: 30%;
+.screen thead :is(.screen-pick, .screen-company) {
+  z-index: 3;
+}
+.screen .screen-pick {
+  width: var(--pick-width);
+  min-width: var(--pick-width);
+  max-width: var(--pick-width);
+  padding-inline: 0;
+  text-align: center;
+}
+.screen .screen-company {
+  left: var(--pick-width);
+  width: 21%;
+  min-width: 11rem;
   max-width: 0;
 }
 .screen-name {
@@ -1007,73 +1075,45 @@ input[list]::-webkit-calendar-picker-indicator {
 .screen-sort-select {
   display: none;
 }
-/* The columns give way as the page narrows, the company and its price last; the column sorted on always stays. Book,
-   yield and return on equity, the measures a bank or an insurer is read on, go first, then the sector. */
-@media (max-width: 90rem) {
-  .screen [data-col="dividendYield"],
-  .screen [data-col="returnOnEquity"] {
-    display: none;
-  }
-}
-@media (max-width: 82.5rem) {
-  .screen [data-col="sector"],
-  .screen [data-col="priceToBook"] {
-    display: none;
-  }
-}
+/* Presets choose which metrics to display. Smaller screens scroll across the same columns. */
 @media (max-width: 68.75rem) {
-  .screen [data-col="priceEarnings"],
-  .screen [data-col="margin"] {
-    display: none;
-  }
-}
-@media (max-width: 56rem) {
-  .screen [data-col="marketCap"],
-  .screen [data-col="growth"] {
-    display: none;
-  }
   .screen-sort-select {
     display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
-}
-/* On a phone the name takes what the figures leave, the tick to compare gives way, and the price stays only where
-   there is room for it beside the column sorted on. */
-@media (max-width: 47.5rem) {
-  .screen [data-col="evEbitda"] {
-    display: none;
+  .screen-sort-select select {
+    margin-left: 0.5rem;
+  }
+  .screen .screen-company {
+    width: 11.5rem;
+    box-shadow: 1px 0 var(--rule);
   }
 }
 @media (max-width: 40rem) {
-  .screen [data-col="value"],
-  .screen .screen-pick {
-    display: none;
-  }
   .screen thead th,
   .screen tbody th,
   .screen tbody td {
-    padding-inline: 0.375rem;
+    padding-inline: 0.4rem;
   }
-  .screen-company {
-    width: 100%;
+  .screen .screen-company {
+    width: 8rem;
+    min-width: 8rem;
   }
-}
-@media (max-width: 30rem) {
-  .screen [data-col="price"] {
+  .screen-company .logo {
     display: none;
   }
 }
-.screen[data-sort="sector"] [data-col="sector"],
-.screen[data-sort="price"] [data-col="price"],
-.screen[data-sort="marketCap"] [data-col="marketCap"],
-.screen[data-sort="value"] [data-col="value"],
-.screen[data-sort="evEbitda"] [data-col="evEbitda"],
-.screen[data-sort="priceEarnings"] [data-col="priceEarnings"],
-.screen[data-sort="growth"] [data-col="growth"],
-.screen[data-sort="margin"] [data-col="margin"],
-.screen[data-sort="priceToBook"] [data-col="priceToBook"],
-.screen[data-sort="dividendYield"] [data-col="dividendYield"],
-.screen[data-sort="returnOnEquity"] [data-col="returnOnEquity"] {
-  display: table-cell;
+@media (pointer: coarse) {
+  .screen-pick input {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .screen-side button,
+  .screen thead th {
+    min-width: 2.25rem;
+    height: 2.5rem;
+  }
 }
 
 /* The chart: one point a company, in the market's taupe; the ticked ones in claret, named. */
@@ -1425,30 +1465,13 @@ input[list]::-webkit-calendar-picker-indicator {
 .field-extreme:focus-visible {
   border-color: var(--ink);
 }
-/* The ready-made screens: one row that scrolls sideways on a phone rather than stacking. */
-.screen-screens {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-@media (max-width: 40rem) {
-  .screen-screens {
-    flex-wrap: nowrap;
-    margin-inline: calc(var(--landing-gutter) * -1);
-    padding: 2px var(--landing-gutter);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .field,
   .field-tile,
   .field-tile[data-entering],
   .field-label,
   .field-pin {
-    transition: opacity 160ms ease-out;
+    transition: none;
   }
   .field-label,
   .field-overlay,

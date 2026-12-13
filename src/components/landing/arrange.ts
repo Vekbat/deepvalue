@@ -18,7 +18,7 @@ export interface Layout {
   tiles: Map<string, Placed>;
   /** The map's group names, each a button: a sector's zooms into it; zoomed in, a sub-industry's narrows to it. */
   labels: { name: string; kind: "sector" | "industry"; box: Box; count: number; median: number | null }[];
-  /** Groups the map draws larger than their market value, so they can be seen. */
+  /** Groups the map draws larger than their Market Cap, so they can be seen. */
   raised: string[];
   spread: { axis: Axis; vertical: boolean; plot: Box; below: number; above: number; missing: number; crowded: number } | null;
   chart: {
@@ -69,7 +69,7 @@ export function mapLayout(rows: readonly ScreenRow[], width: number, query: Scre
   const map = narrow
     ? stackedTreemap(groups, value, width, mapHeight, { label: fit ? 30 : 20, gap: 8, least: 60, cell })
     : {
-        ...nestedTreemap(groups, value, { x: 0, y: 0, w: width, h: mapHeight }, { label: fit ? 24 : 20, gap: fit ? 6 : 4, least: 0.025, cell }),
+        ...nestedTreemap(groups, value, { x: 0, y: 0, w: width, h: mapHeight }, { label: fit ? 24 : 20, gap: 6, least: 0.025, cell }),
         height: mapHeight,
       };
   const height = Math.round(map.height);
@@ -85,7 +85,7 @@ export function mapLayout(rows: readonly ScreenRow[], width: number, query: Scre
  * are drawn smaller until all do, or a few rounds have passed. */
 export const SPREAD = { trim: [0.02, 0.06] as [number, number], share: 0.12, sharePhone: 0.075, shareEqual: 0.2, max: 44, maxPhone: 20, shrink: 0.85, rounds: 4 };
 
-/** Every company along one figure, sized by market value, nudged off the line until none overlaps. Upright on a phone. */
+/** Every company along one figure, sized by Market Cap, nudged off the line until none overlaps. Upright on a phone. */
 export function spreadLayout(rows: readonly ScreenRow[], width: number, query: ScreenQuery): Layout {
   const metric = query.colour;
   const vertical = width < 640;

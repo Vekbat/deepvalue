@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import {
+  CAP_BANDS, DEFAULT_QUERY, SCREENS, applyScreen, defaultCompany, filterRows, parseQuery, summarise, writeQuery,
+} from "@/components/landing/screen";
 
 vi.mock("server-only", () => ({}));
 
@@ -33,6 +36,89 @@ describe("the first page's table of companies", () => {
     }
     // Valued once per process.
     expect(await screenRows()).toBe(rows);
+  }, ALL_COMPANIES);
+
+  it("opens on a clean featured model and counts the saved cohort, including unavailable values", async () => {
+    const { screenRows } = await import("@/components/landing/screenData");
+    const { UNIVERSE } = await import("@/data/universe");
+    const rows = await screenRows();
+    expect(defaultCompany(rows)).toMatchObject({ ticker: "MSFT", featured: true, state: "open", note: null });
+    expect(rows.find((row) => row.ticker === "AMZN")?.state).toBe("review");
+    expect(rows.filter((r) => r.featured).map((r) => r.ticker)).toEqual(UNIVERSE.entries.filter((r) => r.featured).map((r) => r.ticker));
+    expect(summarise(rows)).toMatchObject({ count: 500, withValue: 492, valueAbove: 180, withheld: 5 });
+    const verified = filterRows(rows, parseQuery("?review=0"));
+    expect(summarise(verified)).toMatchObject({ count: 349, withValue: 349, valueAbove: 148, withheld: 0 });
+    expect(verified.every((row) => row.state !== "review")).toBe(true);
+    const bands = CAP_BANDS.map(({ id }) => filterRows(rows, { ...DEFAULT_QUERY, cap: id }));
+    expect(new Set(bands.flat()).size).toBe(rows.length);
+    expect(bands.every((band) => band.length > 0 && band.length < rows.length / 2)).toBe(true);
+  }, ALL_COMPANIES);
+
+  it("applies each strategy after a URL round trip to a meaningful group of saved companies", async () => {
+    const { screenRows } = await import("@/components/landing/screenData");
+    const rows = await screenRows();
+    const counts = Object.fromEntries(SCREENS.map(({ id }) => {
+      const query = parseQuery(writeQuery(applyScreen(DEFAULT_QUERY, id)));
+      const cohort = filterRows(rows, query);
+      if (id === "deep-value") {
+        expect(cohort.every((r) => r.state !== "review" && r.gap! >= 0.2 && r.priceEarnings !== null && r.priceEarnings <= 18)).toBe(true);
+      }
+      if (id === "lbo") {
+        expect(cohort.every((r) => r.kind === "operating" && r.netDebtToEbitda !== null && r.netDebtToEbitda <= 3 && r.margin! >= 0.2 && r.evEbitda !== null && r.evEbitda <= 12)).toBe(true);
+      }
+      return [id, cohort.length];
+    }));
+    expect(counts).toEqual({ "deep-value": 47, quality: 58, garp: 45, income: 52, specialist: 77, lbo: 42, featured: 25 });
+  }, ALL_COMPANIES);
+
+  it("rebuilds net debt plus other claims over EBITDA and distance from the high from saved USD inputs", async () => {
+    const { screenRows, offHigh, netDebtToEbitda } = await import("@/components/landing/screenData");
+    const rows = await screenRows();
+    const saved = (ticker: string) => rows.find((row) => row.ticker === ticker)!;
+    // Dec 8, 2026 quotes and peer-multiples.json, in $m. These are unrounded ratios.
+    expect(saved("MSFT").netDebtToEbitda).toBeCloseTo(-66836 / 205322, 12);
+    expect(saved("MSFT").offHigh).toBeCloseTo(476.88 / 559.15 - 1, 12);
+    expect(saved("APD").netDebtToEbitda).toBeCloseTo(13841.9 / 4697.1, 12);
+    expect(saved("JPM").offHigh).toBeCloseTo(311.53 / 366.5 - 1, 12);
+    expect(saved("MRNA").netDebtToEbitda).toBeNull(); // negative EBITDA
+    expect(rows.filter((r) => r.kind !== "operating").every((r) => r.netDebtToEbitda === null)).toBe(true);
+    expect(netDebtToEbitda(0, 100)).toBe(0);
+    expect(offHigh(100, 100)).toBe(0);
+    for (const invalid of [null, undefined, -10, 0, NaN, Infinity]) {
+      expect(netDebtToEbitda(25, invalid)).toBeNull();
+      expect(offHigh(25, invalid)).toBeNull();
+    }
+    for (const invalid of [null, NaN, Infinity]) {
+      expect(netDebtToEbitda(invalid, 100)).toBeNull();
+      expect(offHigh(invalid, 100)).toBeNull();
+    }
+  }, ALL_COMPANIES);
+
+  it("uses the specialist workspace's per-share marks without market, duplicate or illustrative bars", async () => {
+    const { screenRows } = await import("@/components/landing/screenData");
+    const { loadCompany } = await import("@/workspace/load");
+    const { specFor } = await import("@/workspace/kinds");
+    const { resolveDataSources } = await import("@/data/sources");
+    const rows = await screenRows();
+    for (const [ticker, expected] of Object.entries({
+      JPM: "Excess return", AXP: "Peer P/E", AIZ: "Peer P/E", RKT: "Peer P/TBV", AMT: "Peer EV / EBITDA",
+      ARE: "NAV", WY: "Peer EV / EBITDA", "BRK-B": "SOTP", APO: "SOTP", KKR: "Partial SOTP",
+    })) {
+      const row = rows.find((candidate) => candidate.ticker === ticker)!;
+      const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }));
+      if (!loaded.ok || loaded.kind === "operating") throw new Error(ticker);
+      const spec = specFor(loaded.kind);
+      const { company, quote, context, defaults } = loaded.data;
+      const results = spec.evaluate(company, quote, defaults.settings, context);
+      const marks = spec.footballRows(results, context, quote)
+        .filter((r) => r.method !== "market" && !r.illustrative && r.mid !== null)
+        .map((r) => Number(r.mid!.toFixed(2)))
+        .filter((value) => value !== row.value);
+      expect(row.method, ticker).toBe(expected);
+      expect(row.methods?.map((m) => m.value), ticker).toEqual(marks);
+      expect(row.methods?.some((m) => m.label === row.method), ticker).toBe(false);
+    }
+    expect(rows.find((r) => r.ticker === "KKR")!.value).toBeNull();
   }, ALL_COMPANIES);
 
   it("gives each operating company the valuation its own page opens on, and the saved P/B and yield", async () => {

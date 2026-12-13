@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { screenRows } from "@/components/landing/screenData";
+import { defaultCompany, missingReason, type ScreenRow } from "@/components/landing/screen";
 import { MarketDetail } from "@/components/landing/MarketDetail";
 import { ValuationHero, ValuationAnalysis } from "@/components/tabs/ValuationAnalysis";
 import { WorkspaceProvider } from "@/components/workspace/WorkspaceProvider";
@@ -13,25 +14,68 @@ vi.mock("server-only", () => ({}));
 
 const saved = resolveDataSources({ DATA_MODE: "demo" });
 
+function renderDetail(row: ScreenRow, locked = false) {
+  return renderToStaticMarkup(
+    createElement(MarketDetail, {
+      row, locked, picked: false, full: false, pinned: false,
+      onCompare: vi.fn(), onPin: vi.fn(), onRelease: vi.fn(),
+    }),
+  );
+}
+
 describe("market map to valuation", () => {
+  it("opens on a clean featured model with its saved quote, derived metrics and both destinations", async () => {
+    const row = defaultCompany(await screenRows())!;
+    const html = renderDetail(row);
+    expect(html).toContain("Microsoft");
+    expect(html).not.toContain("Under review");
+    expect(html).toContain("Hovering · Click a tile to lock");
+    expect(html).toContain("/company/MSFT");
+    expect(html).toContain("/terminal?screen=");
+    expect(html).toContain(perShare(row.price));
+    expect(html).toContain("−0.3x");
+    expect(html).toContain("−14.7%");
+    expect(html.match(/<dt>/g)).toHaveLength(7);
+    expect(renderDetail(row, true)).toContain("Resume hover");
+  }, 30000);
+
+  it("caps an outlier at three times the price only in the drawing", async () => {
+    const row = (await screenRows()).find((r) => r.ticker === "CHTR")!;
+    const html = renderDetail(row);
+    expect(row.price).toBe(178.39);
+    expect(html).toContain("$902.06");
+    expect(html).toContain('data-overflow="true" style="width:100%"');
+    const markers = [...html.matchAll(/<i style="left:([\d.]+)%"/g)];
+    expect(markers).toHaveLength(3);
+    for (const marker of markers) expect(Number(marker[1])).toBeCloseTo(96 / 3, 10);
+  }, 30000);
+
+  it("renders the specialist's own measured methods and names missing inputs", async () => {
+    const rows = await screenRows();
+    const get = (ticker: string) => rows.find((row) => row.ticker === ticker)!;
+    const bank = renderDetail(get("JPM"));
+    expect(bank).toContain("Bank · Excess return per share");
+    expect(bank).toContain("Peer P/E");
+    expect(bank).toContain("$263.96");
+    expect(bank).toContain("ROE");
+    expect(bank).not.toContain("Net Debt / EBITDA");
+    expect(bank.match(/<dt>/g)).toHaveLength(6);
+    expect(renderDetail(get("AMT"))).toContain("P / FFO");
+    expect(renderDetail(get("BRK-B")).match(/class="method-track"/g)).toHaveLength(1);
+    const mrna = get("MRNA");
+    expect(renderDetail(mrna)).toContain(missingReason(mrna, "netDebtToEbitda"));
+    const withheld = renderDetail(get("APTV"));
+    expect(withheld).toContain("Valuation withheld");
+    expect(withheld).not.toContain("$0.00");
+  }, 30000);
+
   it.each(["AMZN", "AAPL", "AEE", "MRNA"])(
     "keeps the base-case price, method and gap consistent for %s",
     async (ticker) => {
       const row = (await screenRows()).find((entry) => entry.ticker === ticker)!;
       const loaded = await loadWorkspace(ticker, saved);
       if (!loaded.ok) throw new Error(loaded.failure.message);
-      const detail = renderToStaticMarkup(
-        createElement(MarketDetail, {
-          row,
-          locked: false,
-          picked: false,
-          full: false,
-          pinned: false,
-          onCompare: vi.fn(),
-          onPin: vi.fn(),
-          onRelease: vi.fn(),
-        }),
-      );
+      const detail = renderDetail(row);
       const render = (children: ReactNode) => {
         const props = { data: loaded.data, children };
         return renderToStaticMarkup(createElement(WorkspaceProvider, props));

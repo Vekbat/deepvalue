@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { fitTickers } from "./tickerFit";
+import type { ColourMetric } from "./screen";
 
 /** A box, in pixels from the field's top left corner. */
 export interface Box {
@@ -232,7 +233,7 @@ export function niceTicks(low: number, high: number, count = 5): { domain: [numb
 
 /**
  * An axis over the middle of the values (by default 2% to 98%): the few far beyond would squeeze everyone else into a
- * corner, so they are named rather than drawn, or pinned to the end. The trim can differ at each end, for a long tail. Market value and per-share figures run on a log
+ * corner, so they are named rather than drawn, or pinned to the end. The trim can differ at each end, for a long tail. Market Cap and per-share figures run on a log
  * scale, the rest linear. `include` widens the axis to take in a value, such as zero.
  */
 export function axisFor(values: readonly number[], log: boolean, { trim = 0.02, include }: { trim?: number | [number, number]; include?: number } = {}): Axis {
@@ -260,7 +261,7 @@ export function axisFor(values: readonly number[], log: boolean, { trim = 0.02, 
 
 // ── Colour: a stepped diverging scale around the median ─────────────────────
 
-/** Steps either side of the centre: -4 is far below, 0 is near the centre, 4 is far above. */
+/** Color steps from strong terracotta through neutral to strong teal. */
 export type Step = -4 | -3 | -2 | -1 | 0 | 1 | 2 | 3 | 4;
 
 export interface ColourScale {
@@ -297,6 +298,22 @@ export function colourScale(values: readonly (number | null)[]): ColourScale | n
 
 /** A discount stays a discount when the sector or filter changes. */
 export const gapScale = steppedScale(0, 0.5, 0.5, [0.1, 0.3, 0.6, 1]);
+
+/** One scale for Map, Spread and Chart. Keep the domain and axis in numeric order,
+ * reversing both the color step and its inverse lookup for cheap multiples and low leverage. */
+export function metricScale(metric: ColourMetric, values: readonly (number | null)[]): ColourScale | null {
+  if (metric === "gap") return gapScale;
+  const scale = colourScale(values);
+  if (!scale || !["evEbitda", "priceEarnings", "priceToBook", "netDebtToEbitda"].includes(metric)) return scale;
+  return {
+    ...scale,
+    step(value) {
+      const step = scale.step(value);
+      return step === null || step === 0 ? step : (-step as Step);
+    },
+    range: (step) => scale.range(-step as Step),
+  };
+}
 
 function steppedScale(centre: number, below: number, above: number, thresholds: number[]): ColourScale {
   const step = (value: number | null): Step | null => {

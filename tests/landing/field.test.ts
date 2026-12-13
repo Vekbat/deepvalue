@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisFor, beeswarm, colourScale, gapScale, nearestTowards, nestedTreemap, niceTicks, placeLabels, radii, separate, squarify, stackedTreemap, type Box } from "@/components/landing/field";
+import { axisFor, beeswarm, colourScale, gapScale, metricScale, nearestTowards, nestedTreemap, niceTicks, placeLabels, radii, separate, squarify, stackedTreemap, type Box } from "@/components/landing/field";
 
 const area = (box: Box): number => box.w * box.h;
 const overlaps = (a: Box, b: Box): boolean => a.x + a.w > b.x + 1e-6 && b.x + b.w > a.x + 1e-6 && a.y + a.h > b.y + 1e-6 && b.y + b.h > a.y + 1e-6;
@@ -273,5 +273,36 @@ describe("value relative to market price", () => {
     expect(gapScale.range(-4)).toEqual([null, -0.5]);
     expect(gapScale.range(0)).toEqual([-0.05, 0.05]);
     expect(gapScale.range(4)).toEqual([0.5, null]);
+  });
+});
+
+describe("the shared market color scale", () => {
+  it("locks Map, Spread and Chart to price parity even when their cohort is mostly below it", () => {
+    const values = [-0.9, -0.75, -0.4, -0.2, -0.1, 0.15, 0.5];
+    expect(colourScale(values)!.step(-0.1)).toBeGreaterThan(0);
+    expect(metricScale("gap", values)).toBe(gapScale);
+    expect(metricScale("gap", [-0.1])!.step(-0.1)).toBe(-1);
+  });
+
+  it.each(["evEbitda", "priceEarnings", "priceToBook", "netDebtToEbitda"] as const)(
+    "makes low %s teal, with numeric legend bounds that map back to the same step",
+    (metric) => {
+      const values = Array.from({ length: 41 }, (_, i) => i < 20 ? i : (i - 20) * 10 + 20);
+      const scale = metricScale(metric, values)!;
+      expect([null, 0, 20, 220].map(scale.step)).toEqual([null, 4, 0, -4]);
+      expect(scale.range(4)).toEqual([null, 4]);
+      expect(scale.range(-4)).toEqual([180, null]);
+      for (const value of values) {
+        const [low, high] = scale.range(scale.step(value)!);
+        expect(value).toBeGreaterThanOrEqual(low ?? -Infinity);
+        expect(value).toBeLessThanOrEqual(high ?? Infinity);
+      }
+    },
+  );
+
+  it("colors a stock nearer its high teal, preserving the negative drawdown sign", () => {
+    const scale = metricScale("offHigh", [-0.75, -0.2, 0])!;
+    expect(scale.step(0)).toBe(4);
+    expect(scale.step(-0.75)).toBe(-4);
   });
 });

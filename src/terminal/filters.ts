@@ -32,6 +32,7 @@ export function split(row: ScreenRow) {
 }
 export type Rule = { field: Metric; op: "<" | ">" | "<=" | ">="; limit: number | null };
 export type Filter = {
+  symbols?: string[];
   rules?: Rule[];
   country?: string;
   sector?: string;
@@ -75,15 +76,13 @@ export function findRows(rows: ScreenRow[], f: Filter, custom: Record<string, st
   const eligible = group.length
     ? group
     : rows.filter((r) => [r.ticker, r.name, r.group, r.sector].some((v) => v?.toLowerCase().includes(q)));
-  return eligible.filter((r) =>
-    Array.isArray(ids)
-      ? ids.includes(r.ticker)
-      : f.scope === "Method gaps"
-        ? split(r)
-        : f.scope === "Review queue"
-          ? r.state === "review"
-          : f.scope === "All companies",
-  );
+  return eligible.filter((r) => {
+    if (f.symbols && !f.symbols.includes(r.ticker)) return false;
+    if (Array.isArray(ids)) return ids.includes(r.ticker);
+    if (f.scope === "Method gaps") return split(r);
+    if (f.scope === "Review queue") return r.state === "review";
+    return f.scope === "All companies";
+  });
 }
 export type Sort = Metric | "ticker";
 export function ranked(rows: ScreenRow[], field: Sort, desc: boolean) {

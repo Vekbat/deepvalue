@@ -4,41 +4,40 @@ import { Screen } from "./CompanyScreen";
 import type { ScreenRow } from "./screen";
 
 /** How it is built, in three short columns, then the disclaimer and the credits. */
-function Colophon() {
+function Colophon({ saved }: { saved: number }) {
   return (
     <footer className="landing-band">
       <div className="landing-inner">
         <div className="grid grid-cols-3 gap-8 max-[68.75rem]:grid-cols-1 max-[68.75rem]:gap-5">
           <div>
-            <h2 className="font-semibold">The figures</h2>
+            <h2 className="font-semibold">Traceable SEC EDGAR &amp; reference data</h2>
             <p className="mt-1 leading-relaxed text-ink-2 [text-wrap:pretty]">
-              Statements come from SEC EDGAR&apos;s XBRL data, mapped to one statement model with the filing, tag and period of every line kept.
-              Reference rates come from the US Treasury, central banks and Aswath Damodaran&apos;s published data sets, each with its date.
+              Explore saved financials for {saved} S&amp;P 500 companies. Trace reported figures to the SEC filing, XBRL tag and period.
+              Check the dates on market prices, US Treasury rates and Aswath Damodaran&apos;s risk data.
             </p>
           </div>
           <div>
-            <h2 className="font-semibold">The models</h2>
+            <h2 className="font-semibold">Deterministic models &amp; editable Excel export</h2>
             <p className="mt-1 leading-relaxed text-ink-2 [text-wrap:pretty]">
-              The DCF, buyout, comparables, precedents and football field are pure TypeScript functions with no network and no clock, so every
-              result can be tested and every edit recomputes all of them at once, in all three cases.
+              Run DCF, trading comps, precedent transactions and LBO models, or use dedicated bank, insurer, REIT and sum-of-the-parts
+              (SOTP) models. Export assumptions and results to editable, formula-linked .xlsx workbooks.
             </p>
           </div>
           <div>
-            <h2 className="font-semibold">Claude</h2>
+            <h2 className="font-semibold">Evidence-checked AI</h2>
             <p className="mt-1 leading-relaxed text-ink-2 [text-wrap:pretty]">
-              Claude reads a company&apos;s statements from its uploaded annual report, reads deal terms from announcements and writes a memo from
-              the model&apos;s results, on the server. None is trusted as given: code checks every figure against its source before it is used.
+              Claude extracts financial statements from annual reports and deal terms from announcements. DeepValue checks the figures
+              against the source text and verifies the numbers in Claude&apos;s investment memos against model outputs.
             </p>
           </div>
         </div>
         <div className="mt-10 border-t border-rule pt-4 text-note text-ink-3">
           <p className="[text-wrap:pretty]">
-            An educational tool, not investment advice. Figures are from public filings and may contain errors; check them against the filings
-            before relying on them.{" "}
+            For education only. This is not investment advice. Check figures against the original filings before relying on them.{" "}
             <a href="https://logo.dev" className="underline underline-offset-2 hover:text-ink-2">
               Logos provided by Logo.dev
             </a>
-            ; they identify the companies whose filings are read and imply no affiliation or endorsement.
+            . Company logos imply no affiliation or endorsement.
           </p>
           <LegalLinks className="mt-2 text-ink-3" />
           <div className="mt-3 min-[40rem]:hidden">
@@ -70,12 +69,11 @@ export function Landing({ rows, priceDate, saved }: LandingProps) {
       </a>
       <MarketHeader />
       <main id="main" tabIndex={-1} className="outline-none">
-        <div className="landing-inner pt-6">
+        <div className="landing-inner">
           <Screen rows={rows} priceDate={priceDate} />
-          <p className="mb-6 text-note text-ink-2">{saved} S&amp;P 500 companies · SEC EDGAR · Saved base cases</p>
         </div>
       </main>
-      <Colophon />
+      <Colophon saved={saved} />
     </div>
   );
 }

@@ -1,9 +1,15 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { FilterPanel, filterChips } from "@/components/landing/ScreenFilters";
+import { ScreenField } from "@/components/landing/ScreenField";
 import {
   activeScreen,
   applyScreen,
   clearFilters,
   DEFAULT_QUERY,
+  defaultCompany,
+  METRIC_INFO,
   filterRows,
   isFiltered,
   median,
@@ -23,6 +29,9 @@ const row = (ticker: string, change: Partial<ScreenRow> = {}): ScreenRow => ({
   group: "Semiconductors",
   kind: "operating",
   state: "open",
+  featured: false,
+  netDebtToEbitda: 2.5,
+  offHigh: -0.25,
   note: null,
   price: 100,
   marketCap: 60e9,
@@ -42,11 +51,13 @@ const row = (ticker: string, change: Partial<ScreenRow> = {}): ScreenRow => ({
 const ROWS: ScreenRow[] = [
   row("AAA"),
   row("BBB", { sector: "Health Care", group: "Biotechnology", marketCap: 5e9, value: 80, gap: -0.2, evEbitda: 30, growth: 0.2 }),
-  row("CCC", { state: "lens", note: "A regulated utility", sector: "Utilities", group: "Electric Utilities", value: null, method: "Comparables", gap: null, marketCap: 250e9 }),
+  row("CCC", { state: "lens", note: "A regulated utility", sector: "Utilities", group: "Electric Utilities", value: null, method: "Comparables", gap: null, marketCap: 550e9 }),
   row("DDD", { state: "review", evEbitda: null, priceEarnings: null, priceToBook: 0.8 }),
   row("EEE", {
     kind: "bank",
     state: "closed",
+    netDebtToEbitda: null,
+    offHigh: null,
     note: "Data being prepared",
     sector: "Financials",
     group: "Diversified Banks",
@@ -77,7 +88,18 @@ describe("the table's view in the address", () => {
       book: "below" as const,
       evEbitda: { min: 5, max: 20 },
       priceEarnings: { min: null, max: 30 },
-      growthMin: -0.05,
+      growthMin: -0.0525,
+      kind: "insurer" as const,
+      gap: { min: -0.255, max: 0.1 },
+      priceToBook: { min: 0.5, max: 1.5 },
+      marginMin: -0.073,
+      roeMin: 0.2,
+      yieldMin: 0.03,
+      netDebtToEbitdaMax: -0.8,
+      offHighMax: -0.15,
+      featured: true,
+      columns: "income" as const,
+      search: "Oil & Gas",
       review: false,
       closed: true,
       sort: "evEbitda" as const,
@@ -93,7 +115,7 @@ describe("the table's view in the address", () => {
   });
 
   it("leaves at its default what it cannot read, and keeps at most four to compare", () => {
-    const view = parseQuery("?sort=nonsense&cap=huge&value=sideways&book=above&ev=a-b&x=wrong&compare=a,b,c,d,e,a&view=pie&colour=hue&size=huge");
+    const view = parseQuery("?sort=nonsense&cap=huge&kind=wrong&gapMax=NaN&roe=abc&yield=%25&leverage=Infinity&pb=oops&value=sideways&book=above&ev=a-b&x=wrong&compare=a,b,c,d,e,a&view=pie&colour=hue&size=huge");
     expect(view).toEqual({ ...DEFAULT_QUERY, compare: ["A", "B", "C", "D"] });
   });
 
@@ -118,7 +140,7 @@ describe("filtering", () => {
     expect(filterRows(ROWS, { ...DEFAULT_QUERY, review: false }).map((entry) => entry.ticker)).not.toContain("DDD");
   });
 
-  it("narrows by sector, industry, market value and the DCF against the price", () => {
+  it("narrows by sector, industry, Market Cap and model value against price", () => {
     expect(filterRows(ROWS, { ...DEFAULT_QUERY, sectors: ["health-care", "utilities"] }).map((entry) => entry.ticker)).toEqual(["BBB", "CCC"]);
     expect(filterRows(ROWS, { ...DEFAULT_QUERY, industry: "semiconductors" }).map((entry) => entry.ticker)).toEqual(["AAA", "DDD"]);
     expect(filterRows(ROWS, { ...DEFAULT_QUERY, cap: "mega" }).map((entry) => entry.ticker)).toEqual(["CCC"]);
@@ -143,6 +165,117 @@ describe("filtering", () => {
   });
 });
 
+describe("rendered screening controls", () => {
+  it("only offers to list unavailable companies when there are any", () => {
+    const panel = (rows: ScreenRow[]) => renderToStaticMarkup(
+      createElement(FilterPanel, { rows, query: DEFAULT_QUERY, set: () => undefined }),
+    );
+    expect(panel(ROWS)).toContain("List the 1 company that does not open");
+    expect(panel(ROWS.filter((r) => r.state !== "closed"))).not.toContain("List the");
+  });
+
+  it.each(["map", "spread", "chart"] as const)("uses price parity and inverts multiple legend ranges in %s", (mode) => {
+    const rows = [-0.9, -0.7, -0.2, -0.1, 0.5].map((gap, i) => row(String(i), { gap, priceEarnings: 10 + i * 5 }));
+    const render = (colour: "gap" | "priceEarnings") => renderToStaticMarkup(createElement(ScreenField, {
+      mode, rows, universe: rows, query: { ...DEFAULT_QUERY, colour, view: mode }, onQuery: () => undefined,
+    }));
+    const parity = render("gap");
+    expect(parity).toContain("0% at market price · outer bands at ±50%");
+    expect(parity).toContain('title="≤ −50.0%: 2 companies"');
+    expect(parity).toContain('title="≥ +50.0%: 1 company"');
+    const multiples = render("priceEarnings");
+    const high = multiples.indexOf('title="≥ 30.0x: 1 company"');
+    const low = multiples.indexOf('title="≤ 10.0x: 1 company"');
+    expect(high).toBeGreaterThan(multiples.indexOf("Higher multiple"));
+    expect(low).toBeGreaterThan(high);
+    expect(multiples.indexOf("Lower multiple")).toBeGreaterThan(low);
+  });
+});
+
+describe("analyst screens", () => {
+  const candidate = row("VAL", { name: "Useful Example", featured: true, priceToBook: 0.9, netDebtToEbitda: -0.8 });
+  const missing = row("NA", {
+    gap: null, priceToBook: null, growth: null, margin: null, returnOnEquity: null,
+    dividendYield: null, netDebtToEbitda: null, offHigh: null, evEbitda: null, priceEarnings: null,
+  });
+  const match = (search: string) => filterRows([candidate, missing], parseQuery(search)).map(({ ticker }) => ticker);
+
+  it("includes the boundaries of numeric thresholds and leaves missing values out", () => {
+    for (const search of [
+      "gapMin=10&gapMax=10", "pb=0.9-0.9", "ev=15-15", "pe=20-20", "growth=5", "margin=30", "roe=15",
+      "yield=1", "leverage=-0.8", "offHigh=-25", "featured=1", "value=above", "book=below",
+    ]) expect(match(search), search).toEqual(["VAL"]);
+    for (const search of [
+      "gapMax=-20", "gapMin=11", "pb=1-", "pb=-0.8", "growth=6", "margin=31", "roe=16", "yield=2",
+      "leverage=-1", "offHigh=-26", "value=below", "gapMin=10&gapMax=-10",
+    ]) expect(match(search), search).toEqual([]);
+    expect(filterRows(ROWS, parseQuery("value=below&gapMax=-20")).map((r) => r.ticker)).toEqual(["BBB"]);
+    expect(filterRows([row("AT", { gap: 0 })], parseQuery("value=above"))).toEqual([]);
+    expect(filterRows([row("AT", { gap: 0 })], parseQuery("value=below"))).toEqual([]);
+  });
+
+  it("filters company types and searches ticker, name, sector and sub-industry in place", () => {
+    const rows = [candidate, row("RE", { kind: "reit" }), row("FIN", { kind: "bank", state: "review" })];
+    expect(filterRows(rows, parseQuery("kind=bank"))).toEqual([rows[2]]);
+    expect(filterRows(rows, parseQuery("kind=specialist&review=0"))).toEqual([rows[1]]);
+    expect(filterRows(rows, parseQuery("kind=operating"))).toEqual([candidate]);
+    expect(match("q=vAl")).toEqual(["VAL"]);
+    expect(match("q=EXAMPLE")).toEqual(["VAL"]);
+    expect(match("q=Semicon")).toEqual(["VAL", "NA"]);
+    expect(match("q=technology")).toEqual(["VAL", "NA"]);
+  });
+
+  it("includes exact decimal cutoffs without rounding a close miss into a match", () => {
+    const exact = row("AT", { offHigh: 80 / 100 - 1, growth: 0.099, gap: 0.082 });
+    const miss = { ...exact, ticker: "ABOVE", offHigh: 80.01 / 100 - 1 };
+    const limits = parseQuery("growth=9.9&offHigh=-20&gapMin=8.2&gapMax=8.2");
+    expect(filterRows([exact, miss], limits)).toEqual([exact]);
+    expect(parseQuery(writeQuery(limits))).toEqual(limits);
+    const tiny = { ...DEFAULT_QUERY, priceToBook: { min: 1e-7, max: 1.5 } };
+    expect(parseQuery(writeQuery(tiny))).toEqual(tiny);
+  });
+
+  it("clears one limit per chip and drops an industry that no longer belongs to a selected sector", () => {
+    const query = parseQuery("sector=information-technology,health-care,health-care&industry=semiconductors&gapMin=-20&gapMax=10&review=0");
+    const chips = filterChips(query, ROWS);
+    expect(query.sectors).toEqual(["information-technology", "health-care"]);
+    expect(chips.find((chip) => chip.label === "Information Technology")?.clear).toEqual({ sectors: ["health-care"], industry: null });
+    expect(chips.find((chip) => chip.label === "Health Care")?.clear).toEqual({ sectors: ["information-technology"], industry: "semiconductors" });
+    expect(chips.find((chip) => chip.label.includes("≥"))?.clear).toEqual({ gap: { min: null, max: 0.1 } });
+    expect(chips.find((chip) => chip.label.includes("≤"))?.clear).toEqual({ gap: { min: -0.2, max: null } });
+    expect(chips.find((chip) => chip.label === "Verified only")?.clear).toEqual({ review: true });
+  });
+
+  it("keeps typed cutoffs in a URL and removes every filter without losing columns or compare", () => {
+    const query = parseQuery("view=table&columns=income&compare=AAA&gapMin=-8.25&margin=15.75&pb=0.5-1.1&offHigh=-10&kind=bank&q=a&featured=1");
+    expect(parseQuery(writeQuery(query))).toEqual(query);
+    expect(writeQuery(clearFilters(query))).toBe("columns=income&compare=AAA&view=table");
+    for (const screen of SCREENS) {
+      const applied = parseQuery(writeQuery(applyScreen(query, screen.id)));
+      expect(activeScreen(applied)).toBe(screen.id);
+      expect(isFiltered(applied)).toBe(true);
+      expect(isFiltered(clearFilters(applied))).toBe(false);
+    }
+  });
+
+  it("prefers a clean featured default and handles filtered and empty universes", () => {
+    const microsoft = row("MSFT", { featured: true });
+    const large = row("BIG", { featured: true, marketCap: 800e9 });
+    const review = row("AMZN", { featured: true, state: "review", marketCap: 900e9 });
+    expect(defaultCompany([review, large, microsoft])).toBe(microsoft);
+    expect(defaultCompany([candidate, { ...microsoft, state: "review" }, large])).toBe(large);
+    expect(defaultCompany([missing, review])).toBe(missing);
+    expect(defaultCompany([])).toBeUndefined();
+  });
+
+  it("formats net cash and drawdowns with an explicit sign, preserving zero and missing", () => {
+    expect([2.4, -0.8, null].map(METRIC_INFO.netDebtToEbitda.format)).toEqual(["2.4x", "−0.8x", "—"]);
+    expect([-0.142, 0, null].map(METRIC_INFO.offHigh.format)).toEqual(["−14.2%", "0.0%", "—"]);
+    expect(missingReason(missing, "offHigh")).toMatch(/52-week high/);
+    expect(missingReason(missing, "netDebtToEbitda")).toMatch(/positive LTM EBITDA/);
+  });
+});
+
 describe("sorting and the medians", () => {
   it("puts a company with no figure last whichever way the column runs", () => {
     const open = filterRows(ROWS, DEFAULT_QUERY);
@@ -164,20 +297,19 @@ describe("sorting and the medians", () => {
 describe("ready-made screens", () => {
   it("clear the other filters, set their own, and show as on until a filter changes", () => {
     const start = { ...DEFAULT_QUERY, sectors: ["energy"], sort: "gap" as const, view: "spread" as const };
-    const screened = applyScreen(start, "growth-at-a-price");
-    expect(screened).toMatchObject({ sectors: [], growthMin: 0.2, evEbitda: { min: null, max: 20 }, sort: "gap", view: "spread" });
-    expect(activeScreen(screened)).toBe("growth-at-a-price");
-    expect(activeScreen({ ...screened, colour: "margin", compare: ["AAA"] })).toBe("growth-at-a-price");
+    const screened = applyScreen(start, "garp");
+    expect(screened).toMatchObject({ sectors: [], growthMin: 0.15, evEbitda: { min: null, max: 20 }, sort: "gap", view: "spread" });
+    expect(activeScreen(screened)).toBe("garp");
+    expect(activeScreen({ ...screened, colour: "margin", compare: ["AAA"] })).toBe("garp");
     expect(activeScreen({ ...screened, cap: "mega" })).toBeNull();
     expect(activeScreen(DEFAULT_QUERY)).toBeNull();
-    expect(filterRows(ROWS, applyScreen(DEFAULT_QUERY, "value-above")).map((entry) => entry.ticker)).toEqual(["AAA", "DDD"]);
+    expect(filterRows(ROWS, parseQuery("?value=above")).map((entry) => entry.ticker)).toEqual(["AAA", "DDD"]);
   });
 
   it("keep, below book value, only companies priced under their book value per share", () => {
-    expect(SCREENS.map((screen) => screen.label)).toContain("Below book value");
-    const below = applyScreen({ ...DEFAULT_QUERY, sectors: ["energy"] }, "below-book");
-    expect(below).toMatchObject({ sectors: [], book: "below" });
-    expect(activeScreen(below)).toBe("below-book");
+    const below = parseQuery("?book=below");
+    expect(writeQuery(below)).toBe("book=below");
+    expect(activeScreen(below)).toBeNull();
     expect(filterRows(ROWS, below).map((entry) => entry.ticker)).toEqual(["DDD"]);
     // At book exactly, or with no book to measure against, a company is not below it.
     const edge = [row("ATB", { priceToBook: 1 }), row("NOB", { priceToBook: null }), row("UND", { priceToBook: 0.99 })];
@@ -209,7 +341,7 @@ describe("companies of different kinds", () => {
   it("leave a missing EV / EBITDA out of the screens, the medians and the sort, never as a zero", () => {
     const rows = [...ROWS, BANK];
     // Under 20x EBITDA: a bank has no EBITDA multiple, so it is neither under nor over.
-    expect(filterRows(rows, applyScreen(DEFAULT_QUERY, "growth-at-a-price")).map((entry) => entry.ticker)).not.toContain("BNK");
+    expect(filterRows(rows, applyScreen(DEFAULT_QUERY, "garp")).map((entry) => entry.ticker)).not.toContain("BNK");
     expect(filterRows(rows, { ...DEFAULT_QUERY, evEbitda: { min: null, max: 1000 } }).map((entry) => entry.ticker)).not.toContain("BNK");
     expect(sortRows(filterRows(rows, DEFAULT_QUERY), "evEbitda", false).at(-1)?.evEbitda).toBeNull();
     expect(summarise([row("A", { evEbitda: 10 }), row("B", { evEbitda: 20 }), BANK]).medians.evEbitda).toBe(15);

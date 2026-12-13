@@ -15,8 +15,44 @@ import { evaluate } from "@/workspace/model";
 import type { ScreenRow } from "./screen";
 import { latestSector, type SectorBlock } from "@/data/sector";
 import { specFor } from "@/workspace/kinds";
+import type { ValuationRange } from "@/engines/football/engine";
 
-const capitalised = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+/** Keep the same labels for a peer headline and its matching per-share bar in every model. */
+const methods: Record<string, string> = {
+  "P/E": "Peer P/E",
+  "EV/EBITDA": "Peer EV / EBITDA",
+  "P/TBV": "Peer P/TBV",
+  "P/FFO": "Peer P/FFO",
+  "P/AFFO": "Peer P/AFFO",
+  "Sum of the parts": "SOTP",
+  "Partial sum": "Partial SOTP",
+};
+
+const rangeLabels: Record<string, string> = {
+  priceEarnings: methods["P/E"],
+  evToEbitda: methods["EV/EBITDA"],
+  priceToTangibleBook: methods["P/TBV"],
+  priceToFfo: methods["P/FFO"],
+  priceToAffo: methods["P/AFFO"],
+  sumOfParts: methods["Sum of the parts"],
+  nav: "NAV",
+  excessReturn: "Excess return",
+  dividendDiscount: "Dividend discount",
+  priceToFre: "Peer P/FRE",
+  priceToNav: "Peer P/NAV",
+  priceToBook: "Peer P/B",
+  priceToBookExAoci: "Peer P/B ex-AOCI",
+};
+
+/** Only the workspace's actual central values. Market ranges, sample deals and indicative comparisons
+ * never supply an additional method. The headline itself is carried separately, even if unavailable. */
+function additionalMethods(ranges: ValuationRange[], headline: string): ScreenRow["methods"] {
+  return ranges.flatMap(({ id, method, label, mid, basis, illustrative }) => {
+    const name = rangeLabels[id] ?? label;
+    if (name === headline || method === "market" || illustrative || !finite(mid)) return [];
+    return [{ label: name, value: Number(mid.toFixed(2)), basis: `${label} · ${basis}` }];
+  });
+}
 
 /** Common shares outstanding at the latest period a kind's lines give. */
 function latestSharesOf(block: SectorBlock): number | null {
@@ -30,6 +66,15 @@ const finite = (value: number | null | undefined): value is number => typeof val
 const round = (value: number | null, places: number): number | null => (value === null ? null : Number(value.toFixed(places)));
 const ratio = (top: number | null | undefined, bottom: number | null | undefined): number | null =>
   finite(top) && finite(bottom) && bottom > 0 ? top / bottom : null;
+
+export function offHigh(price: number | null, yearHigh: number | null | undefined): number | null {
+  const relative = ratio(price, yearHigh);
+  return relative === null ? null : relative - 1;
+}
+
+export function netDebtToEbitda(claims: number | null | undefined, ebitda: number | null | undefined): number | null {
+  return ratio(claims, ebitda);
+}
 
 /**
  * An operating company's return on equity: net income over the last twelve months (the fiscal year's where there is no
@@ -53,10 +98,13 @@ function closed(entry: UniverseEntry): ScreenRow {
     sector: entry.gicsSector?.trim() || "Sector not stated",
     group: entry.group,
     kind: companyKind(entry),
+    featured: entry.featured === true,
     state: "closed",
     note: reason,
     price: null,
     marketCap: null,
+    offHigh: null,
+    netDebtToEbitda: null,
     value: null,
     method: null,
     gap: null,
@@ -97,6 +145,9 @@ async function build(): Promise<ScreenRow[]> {
       const spec = specFor(loaded.kind);
       const results = spec.evaluate(company, quote, defaults.settings, context);
       const headline = spec.headline(results);
+      const short = headline.short ?? headline.method;
+      const method = methods[short] ?? short;
+      const indicative = headline.method.includes("indicative");
       const value = headline.perShare;
       const price = quote && finite(quote.price) ? quote.price : null;
       const shares = company.sector ? latestSharesOf(company.sector) : null;
@@ -108,13 +159,16 @@ async function build(): Promise<ScreenRow[]> {
         sector: entry.gicsSector?.trim() || "Sector not stated",
         group: entry.group,
         kind: loaded.kind,
+        featured: entry.featured === true,
         state: entry.state === "covered-with-review" ? "review" : "open",
-        note: entry.state === "covered-with-review" ? "Default figures under review" : null,
+        note: entry.review ?? (indicative ? headline.method : entry.state === "covered-with-review" ? "Default figures under review" : null),
         price,
+        offHigh: offHigh(price, quote?.yearHigh),
+        netDebtToEbitda: null,
         marketCap: price !== null && finite(shares) ? Math.round((price * shares) / 1e6) * 1e6 : null,
         value: round(finite(value) && value > 0 ? value : null, 2),
-        // A spec's method may be written to run on in a sentence ("excess return on tangible book"); here it stands alone.
-        method: capitalised(headline.short ?? headline.method),
+        method,
+        methods: additionalMethods(spec.footballRows(results, context, quote), method),
         gap: round(finite(value) && value > 0 && price !== null && price > 0 ? value / price - 1 : null, 8),
         evEbitda: null,
         priceEarnings: finite(pe) ? pe : null,
@@ -146,9 +200,13 @@ async function build(): Promise<ScreenRow[]> {
       sector: entry.gicsSector?.trim() || "Sector not stated",
       group: entry.group,
       kind: "operating",
+      featured: entry.featured === true,
       state: withheld || entry.review || entry.state === "covered-with-review" ? "review" : lens ? "lens" : "open",
       note: withheld ? "Valuation withheld. " + withheld : lens ? [lensNote(entry), entry.review].filter(Boolean).join(" ") : entry.state === "covered-with-review" ? "Default figures under review" : null,
       price,
+      offHigh: offHigh(price, quote?.yearHigh),
+      netDebtToEbitda: netDebtToEbitda(multiples?.netDebtAndOtherClaims, multiples?.ebitda),
+      withheld: !!withheld,
       marketCap: price !== null && multiples && finite(multiples.dilutedShares) ? Math.round((price * multiples.dilutedShares) / 1e6) * 1e6 : null,
       value: round(value, 2),
       valuation: {
@@ -157,7 +215,7 @@ async function build(): Promise<ScreenRow[]> {
         priceEarnings: withheld ? null : round(comps.result.implied.find((r) => r.kind === "priceEarnings")?.mid.perShare ?? null, 2),
         review: withheld ?? entry.review ?? null,
       },
-      method: headline.lead === "comps" ? (headline.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA") : headline.lead === "dcf" ? "DCF" : null,
+      method: headline.lead === "comps" ? (headline.multiple === "priceEarnings" ? methods["P/E"] : methods["EV/EBITDA"]) : headline.lead === "dcf" ? "DCF" : null,
       gap: round(value !== null && price !== null && price > 0 ? value / price - 1 : null, 8),
       evEbitda: withheld ? null : multiples?.multiples.evEbitda ?? null,
       priceEarnings: withheld ? null : multiples?.multiples.priceEarnings ?? null,

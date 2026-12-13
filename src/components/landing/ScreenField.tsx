@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Pin, PinOff, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, Pin, PinOff, X } from "lucide-react";
 import Link from "next/link";
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
@@ -8,8 +8,8 @@ import { Segmented } from "@/components/ui/Segmented";
 import { arrange, clamp, type Layout, type Mode, type Placed } from "./arrange";
 import { tickerStyle } from "./tickerFit";
 import { MarketDetail } from "./MarketDetail";
-import { gapScale, colourScale, nearestTowards, quantile, type Box, type ColourScale, type Direction, type Step } from "./field";
-import { COLOUR_METRICS, COMPARE_LIMIT, METRIC_INFO, METRICS, missingReason, slug, type ColourMetric, type Metric, type ScreenQuery, type ScreenRow } from "./screen";
+import { gapScale, metricScale, nearestTowards, quantile, type Box, type ColourScale, type Direction, type Step } from "./field";
+import { clearFilters, COLOUR_METRICS, COMPARE_LIMIT, defaultCompany, median, METRIC_INFO, METRICS, missingReason, slug, type ColourMetric, type Metric, type ScreenQuery, type ScreenRow } from "./screen";
 
 const FIELD = "h-7 rounded-control border border-field-border bg-paper px-2 text-ink";
 const TEXT_BUTTON = "inline-flex h-7 items-center gap-1.5 rounded-control border border-field-border bg-paper px-2.5 font-semibold text-ink hover:bg-panel-strong";
@@ -28,11 +28,11 @@ const LINGER_MS = 120;
 
 export const COLOUR_INFO: Record<ColourMetric, { label: string; low: string; high: string; top: string; bottom: string }> = {
   gap: {
-    label: "Value vs price",
-    low: "Value further below the price",
-    high: "further above",
-    top: "Value furthest above the price",
-    bottom: "Furthest below",
+    label: "Model vs. Price",
+    low: "Downside",
+    high: "Upside",
+    top: "Highest Model vs. Price",
+    bottom: "Lowest Model vs. Price",
   },
   growth: {
     label: "Revenue growth",
@@ -50,24 +50,38 @@ export const COLOUR_INFO: Record<ColourMetric, { label: string; low: string; hig
   },
   evEbitda: {
     label: "EV / EBITDA",
-    low: "Lower multiple",
-    high: "higher",
+    low: "Higher multiple",
+    high: "Lower multiple",
     top: "Highest multiple",
     bottom: "Lowest",
   },
   priceEarnings: {
     label: "P / E",
-    low: "Lower multiple",
-    high: "higher",
+    low: "Higher multiple",
+    high: "Lower multiple",
     top: "Highest multiple",
     bottom: "Lowest",
   },
   priceToBook: {
-    label: "Price / book value",
-    low: "Lower to book",
-    high: "higher",
-    top: "Highest to book",
+    label: "P / B",
+    low: "Higher multiple",
+    high: "Lower multiple",
+    top: "Highest P / B",
     bottom: "Lowest",
+  },
+  netDebtToEbitda: {
+    label: "Net Debt / EBITDA",
+    low: "Higher leverage",
+    high: "Lower leverage",
+    top: "Highest leverage",
+    bottom: "Lowest leverage",
+  },
+  offHigh: {
+    label: "From 52W high",
+    low: "Further below",
+    high: "Closer to high",
+    top: "Closest to 52W high",
+    bottom: "Furthest below",
   },
   dividendYield: {
     label: "Dividend yield",
@@ -145,6 +159,7 @@ const Tile = memo(function Tile({
   const { w, h } = box;
   const least = Math.min(w, h);
   const value = row[metric];
+  const metricLabel = metric === "priceEarnings" && row.kind === "reit" ? "P / FFO" : COLOUR_INFO[metric].label;
   let content: ReactNode = null;
   if (placed?.round) {
     if (least >= 18) content = <CompanyLogo ticker={row.ticker} name={row.name} className="" />;
@@ -169,10 +184,11 @@ const Tile = memo(function Tile({
       prefetch={false}
       tabIndex={focusable && !hidden ? 0 : -1}
       aria-hidden={hidden || undefined}
-      aria-label={`${row.name}, ${row.ticker}: ${COLOUR_INFO[metric].label} ${value === null ? "not available" : METRIC_INFO[metric].format(value)}`}
+      aria-label={`${row.name}, ${row.ticker}: ${metricLabel} ${value === null ? "not available" : METRIC_INFO[metric].format(value)}${row.state === "review" ? ", under review" : ""}`}
       className="field-tile"
       data-ticker={row.ticker}
       data-roomy={w >= 56 && h >= 40 || undefined}
+      data-review={row.state === "review" || undefined}
       data-shape={placed?.round ? "round" : "box"}
       data-step={step === null ? "none" : step}
       data-hidden={hidden ? "" : undefined}
@@ -258,8 +274,8 @@ function Card({
   const operating = row.kind === "operating";
   const lines: { label: string; metric: Metric; form: string }[] = [
     { label: "Share price", metric: "price", form: "text-sourced" },
-    { label: "Value, base case", metric: "value", form: "" },
-    { label: "Value vs price", metric: "gap", form: "" },
+    { label: "Model value", metric: "value", form: "" },
+    { label: "Model vs. Price", metric: "gap", form: "" },
     ...(operating
       ? [
           { label: "EV / EBITDA", metric: "evEbitda" as const, form: "italic" },
@@ -268,8 +284,8 @@ function Card({
           { label: "EBITDA margin", metric: "margin" as const, form: "italic" },
         ]
       : [
-          { label: "P / E", metric: "priceEarnings" as const, form: "italic" },
-          { label: "Price / book", metric: "priceToBook" as const, form: "italic" },
+          { label: row.kind === "reit" ? "P / FFO" : "P / E", metric: "priceEarnings" as const, form: "italic" },
+          { label: "P / B", metric: "priceToBook" as const, form: "italic" },
           { label: "Dividend yield", metric: "dividendYield" as const, form: "italic" },
           { label: "Return on equity", metric: "returnOnEquity" as const, form: "italic" },
         ]),
@@ -292,7 +308,12 @@ function Card({
           </span>
         </span>
       </Link>
-      {row.note && <p className="mt-2 text-note text-ink-2">{row.note}</p>}
+      {(row.note || row.state === "review") && (
+        <p className="mt-2 text-note text-ink-2">
+          {row.state === "review" && <b className="text-warning">Under review </b>}
+          {row.note !== "Default figures under review" && row.note}
+        </p>
+      )}
       <dl className="figures mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5">
         {row.method && (
           <div className="contents">
@@ -381,11 +402,11 @@ function SpreadAxis({ spread, metric, centre }: { spread: NonNullable<Layout["sp
           {line(zero, "stroke-ink-2")}
           {vertical ? (
             <text x={plot.x + 4} y={along(zero) - 5} className="field-halo text-note fill-ink-2">
-              Value = price
+              Model = price
             </text>
           ) : (
             <text x={along(zero) + 5} y={plot.y + 4} className="field-halo text-note fill-ink-2">
-              Value equals the price
+              Model = price
             </text>
           )}
         </g>
@@ -413,6 +434,7 @@ function ChartAxes({ chart, x, y, width, height }: { chart: NonNullable<Layout["
   const px = (t: number): number => plot.x + t * plot.w;
   const py = (t: number): number => plot.y + (1 - t) * plot.h;
   const [xs, ys] = [METRIC_INFO[x].short, METRIC_INFO[y].short];
+  const medianOnRight = medians.x !== null && across.at(medians.x) > 0.65;
   return (
     <svg className="field-overlay" width="100%" height="100%" aria-hidden>
       {across.ticks.map((tick) => (
@@ -432,28 +454,32 @@ function ChartAxes({ chart, x, y, width, height }: { chart: NonNullable<Layout["
         </g>
       ))}
       <text x={plot.x + plot.w} y={height - 6} textAnchor="end" className="fill-ink-2 text-note">
-        {METRIC_INFO[x].label} →
+        {width < 640 ? xs : METRIC_INFO[x].label} →
       </text>
       <text x={12} y={plot.y + plot.h / 2} textAnchor="middle" transform={`rotate(-90 12 ${plot.y + plot.h / 2})`} className="fill-ink-2 text-note">
-        {METRIC_INFO[y].label} →
+        {width < 640 ? ys : METRIC_INFO[y].label} →
       </text>
       {medians.x !== null && across.at(medians.x) >= 0 && across.at(medians.x) <= 1 && (
         <g>
           <line x1={px(across.at(medians.x))} x2={px(across.at(medians.x))} y1={plot.y} y2={plot.y + plot.h} strokeDasharray="3 3" className="stroke-ink-3" />
-          <text x={px(across.at(medians.x)) + 4} y={plot.y + plot.h - 6} className="field-halo figures fill-ink-2 text-note">
-            Median {METRIC_INFO[x].format(medians.x)}
-          </text>
+          {width >= 640 && (
+            <text x={px(across.at(medians.x)) + (medianOnRight ? -4 : 4)} textAnchor={medianOnRight ? "end" : "start"} y={plot.y + plot.h - 6} className="field-halo figures fill-ink-2 text-note">
+              Median {METRIC_INFO[x].format(medians.x)}
+            </text>
+          )}
         </g>
       )}
       {medians.y !== null && up.at(medians.y) >= 0 && up.at(medians.y) <= 1 && (
         <g>
           <line x1={plot.x} x2={plot.x + plot.w} y1={py(up.at(medians.y))} y2={py(up.at(medians.y))} strokeDasharray="3 3" className="stroke-ink-3" />
-          <text x={Math.min(width - 4, plot.x + plot.w) - 4} y={py(up.at(medians.y)) - 5} textAnchor="end" className="field-halo figures fill-ink-2 text-note">
-            Median {METRIC_INFO[y].format(medians.y)}
-          </text>
+          {width >= 640 && (
+            <text x={plot.x + plot.w - 4} y={py(up.at(medians.y)) - 5} textAnchor="end" className="field-halo figures fill-ink-2 text-note">
+              Median {METRIC_INFO[y].format(medians.y)}
+            </text>
+          )}
         </g>
       )}
-      {quarters && (
+      {quarters && width >= 640 && (
         <g className="figures text-note fill-ink-3">
           <text x={plot.x + 6} y={plot.y + 13} className="field-halo">
             {quarters.upperLeft} higher {ys} only
@@ -462,7 +488,7 @@ function ChartAxes({ chart, x, y, width, height }: { chart: NonNullable<Layout["
             {quarters.upperRight} above both medians
           </text>
           <text x={plot.x + 6} y={plot.y + plot.h - 22} className="field-halo">
-            {quarters.lowerLeft} below both
+            {quarters.lowerLeft} at or below both
           </text>
           <text x={plot.x + plot.w - 6} y={plot.y + plot.h - 22} textAnchor="end" className="field-halo">
             {quarters.lowerRight} higher {xs} only
@@ -483,9 +509,10 @@ function ChartAxes({ chart, x, y, width, height }: { chart: NonNullable<Layout["
 function rangeWords(metric: ColourMetric, scale: ColourScale, step: Step): string {
   const [low, high] = scale.range(step);
   const format = METRIC_INFO[metric].format;
-  if (low === null) return `${format(high)} or less`;
-  if (high === null) return `${format(low)} or more`;
-  return `${format(low)} to ${format(high)}`;
+  if (low === null) return `≤ ${format(high)}`;
+  if (high === null) return `≥ ${format(low)}`;
+  if (step === 0) return `> ${format(low)} to < ${format(high)}`;
+  return high <= scale.centre ? `> ${format(low)} to ≤ ${format(high)}` : `≥ ${format(low)} to < ${format(high)}`;
 }
 
 function Legend({
@@ -512,8 +539,8 @@ function Legend({
   const most = Math.max(1, ...counts.values());
   return (
     // The line under the scale changes as a step is picked out; it keeps one width, so the steps never move under the pointer.
-    <div className="grid max-w-full min-w-0 grid-cols-[minmax(0,auto)] gap-0.5 text-note text-ink-2 max-[40rem]:w-full max-[40rem]:grid-cols-[minmax(0,1fr)]">
-      <div className="flex flex-wrap items-end gap-x-2 gap-y-1 max-[40rem]:grid max-[40rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+    <div className="market-legend text-note text-ink-2">
+      <div className="market-scale">
         <span className="pb-px max-[40rem]:text-right">{info.low}</span>
         <span role="group" aria-label={`${info.label}: pick a step to light up its companies`} className="field-legend" onPointerLeave={() => onIsolate(locked)}>
           {STEPS.map((step) => {
@@ -546,7 +573,7 @@ function Legend({
         </span>
         <span className="pb-px">{info.high}</span>
       </div>
-      <p className="w-[52ch] max-w-full text-ink-3" aria-live="polite">
+      <p className="text-ink-3" aria-live="polite">
         {isolate !== null ? (
           <>
             <span className="font-semibold text-ink-2">{rangeWords(metric, scale, isolate)}</span>, {counts.get(isolate) ?? 0} of {count}
@@ -557,8 +584,8 @@ function Legend({
             )}
           </>
         ) : (
-          <span className="max-[40rem]:sr-only">
-            {scale === gapScale ? "Centred on market price · outer bands at ±50%" : `Median of ${count.toLocaleString("en-US")} · ${METRIC_INFO[metric].format(scale.centre)}`}
+          <span>
+            {scale === gapScale ? "0% at market price · outer bands at ±50%" : `Median of ${count.toLocaleString("en-US")} · ${METRIC_INFO[metric].format(scale.centre)}`}
           </span>
         )}
       </p>
@@ -588,20 +615,20 @@ function Controls({
       {label}
       <select value={value} onChange={(event) => onChange(event.target.value as Metric)} className={`${FIELD} font-semibold`}>
         {options.map((metric) => (
-          <option key={metric} value={metric}>
-            {COLOUR_METRICS.includes(metric as ColourMetric) && mode !== "chart" ? COLOUR_INFO[metric as ColourMetric].label : METRIC_INFO[metric].label}
+          <option key={metric} value={metric} title={METRIC_INFO[metric].label}>
+            {METRIC_INFO[metric].short}
           </option>
         ))}
       </select>
     </label>
   );
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+    <div className="market-plot-controls">
       {mode === "chart" ? (
         <>
           {metricSelect("Up", query.y, (y) => onQuery({ y }))}
           {metricSelect("Across", query.x, (x) => onQuery({ x }))}
-          {metricSelect("Colour", query.colour, (colour) => onQuery({ colour: colour as ColourMetric }), COLOUR_METRICS)}
+          {metricSelect("Color", query.colour, (colour) => onQuery({ colour: colour as ColourMetric }), COLOUR_METRICS)}
         </>
       ) : mode === "spread" && (
         <>
@@ -611,7 +638,7 @@ function Controls({
             value={query.size === "fit" ? "cap" : query.size}
             onChange={(size) => onQuery({ size })}
             options={[
-              { value: "cap", label: "Market cap" },
+              { value: "cap", label: "Market Cap" },
               { value: "equal", label: "Equal" },
             ]}
           />
@@ -650,7 +677,7 @@ function Breadth({ name, rows, metric, scale }: { name: string; rows: readonly S
     .sort((a, b) => a - b);
   if (values.length < 4 || !scale) return null;
   const format = METRIC_INFO[metric].format;
-  const [q1, mid, q3] = [quantile(values, 0.25), quantile(values, 0.5), quantile(values, 0.75)];
+  const [q1, mid, q3] = [quantile(values, 0.25), median(values)!, quantile(values, 0.75)];
   const [lo, hi] = [values[0]!, values[values.length - 1]!];
   // The bar runs over the scale's own reach either side of the median, so a sector's bar reads against the colours.
   const [from, to] = [scale.centre - scale.below * 1.25, scale.centre + scale.above * 1.25];
@@ -667,11 +694,11 @@ function Breadth({ name, rows, metric, scale }: { name: string; rows: readonly S
         <line x1={at(mid)} x2={at(mid)} y1={0} y2={12} className="stroke-ink" strokeWidth={2} />
       </svg>
       <span className="figures">
-        median {format(mid)}; the middle half {format(q1)} to {format(q3)}
+        Median {format(mid)} · Middle half {format(q1)} to {format(q3)}
       </span>
       {withValue.length > 0 && (
         <span className="figures">
-          · Value above the price for {aboveCount} of {withValue.length}
+          · {aboveCount} of {withValue.length} below model value
           {withValue.length < rows.length ? ` (${rows.length - withValue.length} without one)` : ""}
         </span>
       )}
@@ -692,8 +719,7 @@ function Extremes({
   onLight: (ticker: string | null) => void;
   onFollow: (ticker: string) => void;
 }) {
-  // Figures under review are left out: an extreme there is more likely the reading than the company.
-  const ranked = rows.filter((row) => row[metric] !== null && row.state !== "review").sort((a, b) => b[metric]! - a[metric]!);
+  const ranked = rows.filter((row) => row[metric] !== null).sort((a, b) => b[metric]! - a[metric]!);
   if (ranked.length < 8) return null;
   const info = COLOUR_INFO[metric];
   const ends: [string, ScreenRow[]][] = [
@@ -710,14 +736,16 @@ function Extremes({
               key={row.ticker}
               type="button"
               className="field-extreme"
+              data-review={row.state === "review" || undefined}
               onPointerEnter={() => onLight(row.ticker)}
               onPointerLeave={() => onLight(null)}
               onFocus={() => onLight(row.ticker)}
               onBlur={() => onLight(null)}
               onClick={() => onFollow(row.ticker)}
-              title={`Follow ${row.name} on the map`}
+              title={`Follow ${row.name}${row.state === "review" ? " · Under review" : ""}`}
             >
               <CompanyLogo ticker={row.ticker} name={row.name} className="size-4" />
+              {row.state === "review" && <span className="review-key"><span className="sr-only">Under review</span></span>}
               <span className="font-semibold text-ink">{row.ticker}</span>
               <span className="figures">{METRIC_INFO[metric].format(row[metric])}</span>
             </button>
@@ -840,16 +868,20 @@ export function ScreenField({
   const [tapView, setTapView] = useState({ rows, mode, colour: query.colour });
   if (tapView.rows !== rows || tapView.mode !== mode || tapView.colour !== query.colour) {
     setTapView({ rows, mode, colour: query.colour });
-    setTouched(null);
-    if (tapView.rows !== rows || tapView.colour !== query.colour) {
+    // Toggling Compare also updates the URL. Keep a lock while the actual cohort is unchanged.
+    const changed = rows.length !== tapView.rows.length || rows.some((row, i) => row !== tapView.rows[i]);
+    if (changed || tapView.mode !== mode || tapView.colour !== query.colour) setTouched(null);
+    if (changed || tapView.colour !== query.colour) {
       setLocked(null);
       setIsolate(null);
     }
   }
 
   const layout = useMemo(() => (width === null ? null : arrange(mode, rows, width, query, coarsePointer)), [mode, rows, width, query, coarsePointer]);
-  const [inspected, setInspected] = useState("AMZN");
-  const scale = useMemo(() => query.colour === "gap" && mode === "map" ? gapScale : colourScale(rows.map((row) => row[query.colour])), [rows, query.colour, mode]);
+  const [inspected, setInspected] = useState<string | null>(null);
+  const initial = useMemo(() => defaultCompany(rows), [rows]);
+  const scale = useMemo(() => metricScale(query.colour, rows.map((row) => row[query.colour])), [rows, query.colour]);
+  const spreadMedian = useMemo(() => mode === "spread" ? median(rows.map((row) => row[query.colour])) : null, [mode, rows, query.colour]);
   const shown = useMemo(() => new Set(rows.map((row) => row.ticker)), [rows]);
   const steps = useMemo(() => {
     const counts = new Map<Step, number>();
@@ -869,13 +901,13 @@ export function ScreenField({
 
   // The one tile the Tab key reaches: the last one moved to, or the first company shown.
   const first = rows.find((row) => placedHere(row.ticker))?.ticker ?? null;
-  const roving = placedHere(rover) ? rover : first;
+  const roving = placedHere(rover) ? rover : initial && placedHere(initial.ticker) ? initial.ticker : first;
 
   const touch = placedHere(touched);
   const activeTicker = (touch ? touched : null) ?? (placedHere(hovered) ? hovered : null) ?? (placedHere(focused) ? focused : null) ?? (placedHere(preview) ? preview : null);
   const activeRow = activeTicker ? rows.find((row) => row.ticker === activeTicker) : undefined;
   const detail = mode === "map"
-    ? activeRow ?? rows.find((row) => row.ticker === (pinned ?? inspected)) ?? rows[0]
+    ? activeRow ?? rows.find((row) => row.ticker === (pinned ?? inspected)) ?? initial
     : undefined;
   const activePlace = activeTicker ? layout?.tiles.get(activeTicker) : undefined;
   const zoomed = query.sectors.length === 1 && mode === "map" ? query.sectors[0]! : null;
@@ -926,6 +958,11 @@ export function ScreenField({
     if (!layout || !(event.target instanceof HTMLElement) || !event.target.classList.contains("field-tile")) return;
     const from = event.target.dataset.ticker;
     if (!from) return;
+    if (event.key === " " && mode === "map") {
+      event.preventDefault();
+      setTouched(touched === from ? null : from);
+      return;
+    }
     let next: string | null = null;
     const boxes = [...layout.tiles].filter(([ticker]) => shown.has(ticker) && ticker !== from).map(([ticker, placed]) => [ticker, placed.box] as [string, Box]);
     if (event.key in KEYS) next = nearestTowards(layout.tiles.get(from)!.box, KEYS[event.key]!, boxes);
@@ -943,10 +980,10 @@ export function ScreenField({
   const notes: string[] = [];
   if (layout) {
     const placedCount = [...layout.tiles.keys()].filter((ticker) => shown.has(ticker)).length;
-    if (mode === "map" && placedCount < rows.length) notes.push(`${rows.length - placedCount} without a market value are not on the map; size them all as one to show them`);
+    if (mode === "map" && placedCount < rows.length) notes.push(`${rows.length - placedCount} without Market Cap are off the map. Choose Equal to include them`);
     if (mode === "map" && layout.raised.length > 0)
       notes.push(
-        `${layout.raised.length > 1 ? `${layout.raised.slice(0, -1).join(", ")} and ${layout.raised.at(-1)}` : layout.raised[0]} ${layout.raised.length === 1 ? "is" : "are"} drawn larger than ${layout.raised.length === 1 ? "its" : "their"} market value, to be seen at all`,
+        `${layout.raised.length > 1 ? `${layout.raised.slice(0, -1).join(", ")} and ${layout.raised.at(-1)}` : layout.raised[0]} ${layout.raised.length === 1 ? "is" : "are"} drawn larger than ${layout.raised.length === 1 ? "its" : "their"} share of Market Cap for readability`,
       );
     if (layout.spread) {
       if (layout.spread.missing > 0) notes.push(`${layout.spread.missing} with no figure for ${inSentence(query.colour)}`);
@@ -966,7 +1003,7 @@ export function ScreenField({
 
   const description =
     mode === "map"
-      ? `A map of ${rows.length} companies by ${zoomed ? "sub-industry" : "sector"}, ${query.size === "fit" ? "sized to fit ticker labels" : query.size === "equal" ? "all one size" : "sized by market value"} and coloured by ${inSentence(query.colour)}.`
+      ? `A map of ${rows.length} companies by ${zoomed ? "sub-industry" : "sector"}, ${query.size === "fit" ? "sized to fit ticker labels" : query.size === "equal" ? "all one size" : "sized by Market Cap"} and colored by ${inSentence(query.colour)}.`
       : mode === "spread"
         ? `${rows.length} companies placed along ${inSentence(query.colour)}.`
         : `${METRIC_INFO[query.y].label} against ${METRIC_INFO[query.x].label}.`;
@@ -1011,16 +1048,23 @@ export function ScreenField({
     />
   );
   const zoomName = zoomed ? (rows[0]?.sector ?? null) : null;
+  const smallChart = width !== null && width < 640 ? layout?.chart : null;
+  const quarters = smallChart?.quarters;
 
   return (
     <div className={detail ? "market-grid" : undefined}>
       <div className="min-w-0">
-        {(mode !== "map" || zoomed || following) && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="market-field-head">
+          {(mode !== "map" || zoomed || following) && (
             <Controls mode={mode} query={query} onQuery={onQuery} zoomed={zoomed} pinned={following} onUnpin={() => setPinned(null)} />
-            {mode !== "map" && legend}
-          </div>
-        )}
+          )}
+          {mode === "map" && rows.length > 0 && (
+            <span className="market-size-note">
+              {query.size === "fit" ? "Fit adjusts area for ticker readability" : query.size === "cap" ? "Area by Market Cap" : "Equal area"}
+            </span>
+          )}
+          {rows.length > 0 && legend}
+        </div>
         {zoomName && <Breadth name={zoomName} rows={rows} metric={query.colour} scale={scale} />}
         <div className="relative">
           <div
@@ -1032,7 +1076,7 @@ export function ScreenField({
             data-mode={mode}
             data-still={still || undefined}
             data-unmeasured={layout ? undefined : ""}
-            style={layout ? { height: layout.height, ["--move" as string]: `${MOVE_MS}ms` } : undefined}
+            style={layout ? { height: rows.length ? layout.height : 144, ["--move" as string]: `${MOVE_MS}ms` } : undefined}
             onKeyDown={onKeyDown}
             onClick={(event) => {
               if (event.target === event.currentTarget) setTouched(null);
@@ -1040,10 +1084,10 @@ export function ScreenField({
             onPointerLeave={() => onHover(null)}
           >
             <span id={hintId} className="sr-only">
-              The arrow keys move from company to company; Enter opens one.
+              Arrow keys move between companies. Enter opens a valuation. {mode === "map" && "Space locks a tile. Escape releases it."}
             </span>
             {layout && mode === "spread" && layout.spread && (
-              <SpreadAxis key={`spread-${query.colour}`} spread={layout.spread} metric={query.colour} centre={scale?.centre ?? null} />
+              <SpreadAxis key={`spread-${query.colour}`} spread={layout.spread} metric={query.colour} centre={spreadMedian} />
             )}
             {layout && mode === "chart" && layout.chart && (
               <ChartAxes key={`chart-${query.x}-${query.y}`} chart={layout.chart} x={query.x} y={query.y} width={width!} height={layout.height} />
@@ -1052,7 +1096,7 @@ export function ScreenField({
               universe.map((row) => {
                 if (!seen.has(row.ticker) && !unseen.includes(row.ticker)) return null;
                 const placed = shown.has(row.ticker) ? (layout.tiles.get(row.ticker) ?? null) : null;
-                const step = scale ? scale.step(row[query.colour]) : null;
+                const step = scale ? scale.step(row[query.colour]) : row[query.colour] === null ? null : 0;
                 return (
                   <Tile
                     key={row.ticker}
@@ -1103,10 +1147,11 @@ export function ScreenField({
                   >
                     {step !== null && <span className="field-label-swatch" style={{ background: stepColour(step) }} aria-hidden />}
                     <strong>{label.name}</strong>
-                    {label.box.w >= Math.max(120, 40 + label.name.length * 6.2) && (
+                    <ChevronRight size={13} className="shrink-0 text-ink-3" aria-hidden />
+                    {label.box.w >= Math.max(120, 58 + label.name.length * 6.2) && (
                       <span className="figures text-ink-3">
                         {label.count}
-                        {label.median !== null && label.box.w >= Math.max(200, 124 + label.name.length * 6.2) && ` · median ${METRIC_INFO[query.colour].format(label.median)}`}
+                        {label.median !== null && label.box.w >= Math.max(200, 142 + label.name.length * 6.2) && ` · median ${METRIC_INFO[query.colour].format(label.median)}`}
                       </span>
                     )}
                   </button>
@@ -1123,11 +1168,16 @@ export function ScreenField({
                 {pinnedRow.ticker}
               </span>
             )}
-            {rows.length === 0 && <p className="absolute inset-0 grid place-items-center px-6 text-center text-ink-2 [text-wrap:pretty]">{empty}</p>}
+            {rows.length === 0 && (
+              <p className="absolute inset-0 grid place-content-center gap-2 px-6 text-center text-ink-2 [text-wrap:pretty]">
+                {empty}
+                <button type="button" className="market-clear" onClick={() => onQuery(clearFilters(query))}>Clear filters</button>
+              </p>
+            )}
             {layout && mode !== "map" && rows.length > 0 && layout.tiles.size === 0 && (
               <p className="absolute inset-0 grid place-items-center px-6 text-center text-ink-2">
                 <span>
-                  None of these {rows.length === 1 ? "is" : rows.length} {mode === "chart" ? "has both figures" : `has a figure for ${inSentence(query.colour)}`}.{" "}
+                  {rows.length === 1 ? "This company lacks" : "No matching company has"} {mode === "chart" ? "both figures" : `a figure for ${inSentence(query.colour)}`}.{" "}
                   <button type="button" onClick={() => onQuery({ view: "table" })} className="font-semibold text-claret underline underline-offset-2 hover:no-underline">
                     Show {rows.length === 1 ? "it" : "them"} in the table
                   </button>
@@ -1152,17 +1202,23 @@ export function ScreenField({
             />
           )}
         </div>
-        {mode === "map" && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-note text-ink-2">
-              {query.size === "fit" ? "Area adjusted to fit tickers" : query.size === "cap" ? "Area by market cap" : "Equal area"} · {METRIC_INFO[query.colour].short}
-            </span>
-            {legend}
+        {smallChart && (
+          <p className="mt-2 text-note text-ink-2">
+            Axis medians · {METRIC_INFO[query.x].short} {METRIC_INFO[query.x].format(smallChart.medians.x)} ·{" "}
+            {METRIC_INFO[query.y].short} {METRIC_INFO[query.y].format(smallChart.medians.y)}
+          </p>
+        )}
+        {quarters && (
+          <div className="mt-2 grid grid-cols-2 gap-1 text-note text-ink-2" aria-label="Plotted companies by median" role="group">
+            <span>{quarters.upperLeft} above {METRIC_INFO[query.y].short} only</span>
+            <span>{quarters.upperRight} above both medians</span>
+            <span>{quarters.lowerLeft} at or below both</span>
+            <span>{quarters.lowerRight} above {METRIC_INFO[query.x].short} only</span>
           </div>
         )}
         {notes.length > 0 && (
           <p className="mt-2 max-w-[92ch] text-note text-ink-2 [text-wrap:pretty]">
-            <span className="font-semibold text-ink">About this view:</span> {notes.join("; ")}. The table lists every company.
+            {notes.join(" · ")}. The table lists every matching company.
           </p>
         )}
         {mode !== "chart" && <Extremes rows={rows} metric={query.colour} onLight={(ticker) => setHovered(ticker)} onFollow={follow} />}
@@ -1171,7 +1227,11 @@ export function ScreenField({
         <MarketDetail
           row={detail}
           locked={touch}
-          onRelease={() => setTouched(null)}
+          onRelease={() => {
+            setInspected(detail.ticker);
+            setHovered(null);
+            setTouched(null);
+          }}
           picked={query.compare.includes(detail.ticker)}
           full={full}
           pinned={pinned === detail.ticker}

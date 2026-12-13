@@ -99,7 +99,13 @@ export function Terminal({ data }: { data: Snapshot }) {
     } catch {}
     // Hydrate browser-local work only after the server markup is visible.
     queueMicrotask(() => {
-      update(restore(raw, query));
+      const restored = restore(raw, query);
+      update(restored);
+      if (query.has("screen") && restored.filter.symbols) {
+        const members = restored.filter.symbols.filter((t) => rows.some((r) => r.ticker === t));
+        if (members.length > 1) setCompare(members);
+        else if (members.length === 1) expand(true);
+      }
       setReady(true);
       if (query.get("desk") === "deals") open("Deals");
       if (query.has("screen")) history.replaceState(history.state, "", location.pathname);
@@ -126,7 +132,7 @@ export function Terminal({ data }: { data: Snapshot }) {
     };
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
-  }, []);
+  }, [rows]);
   useEffect(() => {
     if (ready)
       try {
@@ -559,6 +565,11 @@ export function Terminal({ data }: { data: Snapshot }) {
               <button onClick={() => patch({ filter: specialty })}>Specialty ≤ 15x</button>
             </div>
             <div className="dv-tools">
+              {f.symbols && (
+                <button onClick={() => setFilter({ symbols: undefined })} aria-label="Clear ticker filter">
+                  {f.symbols.join(", ")} ×
+                </button>
+              )}
               <input
                 placeholder="Filter list"
                 aria-label="Filter list"

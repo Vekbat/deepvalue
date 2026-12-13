@@ -11,6 +11,7 @@ const threshold = z.object({
   anchor: z.number(),
 });
 const filter = z.object({
+  symbols: z.array(z.string().regex(/^[A-Z][A-Z0-9.-]{0,11}$/)).min(1).max(4).optional(),
   scope: z.string(),
   country: z.string().optional(),
   sector: z.string().optional(),
@@ -128,7 +129,15 @@ export function restore(raw: string | null, params: URLSearchParams) {
   } catch {}
   if (params.has("screen")) {
     try {
-      const { filter, selected, columns, sort, desc } = prefs.parse({ ...fresh, ...JSON.parse(params.get("screen")!) });
+      // A link from Markets only specifies membership and the selected company.
+      // Keep the reader's columns and ordering unless the shared screen supplies its own.
+      const { filter, selected, columns, sort, desc } = prefs.parse({
+        ...fresh,
+        columns: state.columns,
+        sort: state.sort,
+        desc: state.desc,
+        ...JSON.parse(params.get("screen")!),
+      });
       return { ...state, filter, selected, columns, sort, desc };
     } catch {
       return state;
