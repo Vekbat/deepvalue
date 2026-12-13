@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { parsePrices, type Bar } from "./prices";
 import { performance } from "./returns";
 
@@ -24,9 +24,9 @@ function History({ report, benchmark }: { report: Analysis; benchmark: string })
     <figure>
       <figcaption>
         {calendar[cursor]} · index from 100
-        <span className="down"> Portfolio {(portfolio[cursor] * 100).toFixed(2)}</span>
+        <span style={{ color: "var(--salmon)" }}> · Portfolio {(portfolio[cursor] * 100).toFixed(2)}</span>
         {comparison && (
-          <span className="up">
+          <span style={{ color: "var(--mint)" }}>
             {" "}
             · {benchmark} {(comparison[cursor] * 100).toFixed(2)}
           </span>
@@ -59,7 +59,12 @@ function History({ report, benchmark }: { report: Analysis; benchmark: string })
         min={0}
         max={calendar.length - 1}
         value={cursor}
-        aria-valuetext={calendar[cursor] + " · portfolio index " + (100 * portfolio[cursor]).toFixed(2)}
+        aria-valuetext={
+          calendar[cursor] +
+          " · portfolio index " +
+          (100 * portfolio[cursor]).toFixed(2) +
+          (comparison ? " · " + benchmark + " index " + (100 * comparison[cursor]).toFixed(2) : "")
+        }
         onChange={(event) => choose(event.target.valueAsNumber)}
       />
       <div className="dv-row">
@@ -122,6 +127,8 @@ function Matrix({ report }: { report: Analysis }) {
 }
 
 export function Performance({ tickers }: { tickers: string[] }) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [loading, setLoading] = useState(false);
   const [bars, setBars] = useState<Bar[]>([]);
   const [start, setStart] = useState("");
   const [benchmark, setBenchmark] = useState("");
@@ -133,39 +140,74 @@ export function Performance({ tickers }: { tickers: string[] }) {
   const report = run?.members === members ? run.report : null;
   const symbols = [...new Set(bars.map((b) => b.ticker))].sort();
   const dates = [...new Set(bars.map((b) => b.date))].sort();
+  const missing = tickers.filter((ticker) => !symbols.includes(ticker));
+
+  function clearHistory() {
+    setRun(null);
+    setBars([]);
+    setIssue("");
+    setBenchmark("");
+    setStart("");
+    setWeights({});
+    setEqual(true);
+  }
 
   return (
     <section className="pf-performance">
       <h2>Historical performance</h2>
       <p>
-        Supply daily USD prices adjusted for splits and dividends, using a common calendar. Include any benchmark in the
-        same CSV. Files stay in memory until you leave this view.
+        Import daily USD prices adjusted for splits and dividends. Use the same dates for every holding and any
+        benchmark. This hypothetical study uses your tickers and independent starting weights.
       </p>
       <p>
-        Columns <b>date,ticker,close,adjusted,volume</b> · use YYYY-MM-DD. Raw close and volume may be blank.
+        CSV header <b>date,ticker,close,adjusted,volume</b> · Use YYYY-MM-DD. Raw close and volume may be blank. Price
+        history stays in memory until you clear it or leave Portfolio.
       </p>
       <label>
         Price history
         <input
+          ref={fileInput}
           type="file"
+          disabled={loading}
           accept=".csv,text/csv"
           onChange={async (event) => {
             const file = event.target.files?.[0];
             if (!file) return;
-            setRun(null);
-            setBars([]);
-            setIssue("");
-            setBenchmark("");
-            setStart("");
+            clearHistory();
+            setLoading(true);
             try {
               if (file.size > 5000000) throw new Error("Choose a file under 5 MB.");
               setBars(parsePrices(await file.text()));
             } catch (err) {
               setIssue((err as Error).message);
+              if (fileInput.current) fileInput.current.value = "";
+            } finally {
+              setLoading(false);
             }
           }}
         />
       </label>
+      {loading && <p role="status">Reading price history…</p>}
+      {bars.length > 0 && (
+        <div className="dv-tools">
+          <span>
+            {bars.length.toLocaleString("en-US")} observations · {dates[0]} to {dates.at(-1)}
+          </span>
+          <button
+            onClick={() => {
+              clearHistory();
+              if (fileInput.current) fileInput.current.value = "";
+            }}
+          >
+            Clear history
+          </button>
+        </div>
+      )}
+      {bars.length > 0 && missing.length > 0 && (
+        <p role="alert" className="dv-warn">
+          Missing price history for {missing.join(", ")}. Include every holding in the CSV.
+        </p>
+      )}
       {bars.length > 0 && (
         <form
           onChange={() => {
@@ -232,10 +274,12 @@ export function Performance({ tickers }: { tickers: string[] }) {
               ))}
             </div>
           )}
-          <button className="dv-primary">Calculate performance</button>
+          <button className="dv-primary" disabled={missing.length > 0}>
+            Calculate performance
+          </button>
           <p>
-            Hypothetical buy and hold from the selected close. Starting weights are independent of the shares above. No
-            deposits, withdrawals or interim trades.
+            {equal ? "Each ticker starts at equal weight." : "Starting weights must total 100%."} Weights drift from the
+            selected close. No deposits, withdrawals or interim trades. Selecting today’s holdings can bias results.
           </p>
         </form>
       )}

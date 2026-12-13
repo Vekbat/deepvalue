@@ -1,0 +1,246 @@
+.dv-compare {
+  container-type: inline-size;
+  max-width: 1340px;
+  margin: auto;
+  padding: 18px var(--gutter) 28px;
+}
+.dv-compare-title,
+.dv-picks,
+.dv-add-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dv-compare-title {
+  justify-content: space-between;
+}
+.dv-terminal .dv-compare-title > div:first-child > button {
+  padding: 0;
+  color: var(--salmon);
+  border: none;
+  background: transparent;
+}
+.dv-terminal .dv-compare-title h1 {
+  font-size: clamp(25px, 2.8vw, 34px);
+  font-weight: 670;
+}
+.dv-compare-title .dv-buttons {
+  align-self: flex-end;
+  padding-bottom: 12px;
+}
+.dv-picks {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.dv-picks > button:has(.logo) {
+  color: var(--salmon);
+}
+.dv-picks input {
+  width: 220px;
+}
+.dv-add-options {
+  margin-bottom: 12px;
+}
+.dv-compare-start {
+  border-top: 1px solid var(--line);
+  padding: 22px 0;
+}
+.dv-terminal .dv-comparison-grid {
+  max-height: max(55dvh, calc(100dvh - 305px));
+  border-block: 1px solid #454f52;
+  scroll-padding-block-start: 82px;
+}
+.dv-terminal .dv-comparison-grid tr > :is(td, th) {
+  white-space: normal;
+  min-width: 156px;
+  padding: 6px 14px;
+  font-size: 13px;
+  text-align: right;
+  font-weight: 500;
+  width: 19%;
+}
+.dv-terminal .dv-comparison-grid tr > th:first-child {
+  text-align: left;
+  width: 190px;
+}
+.dv-terminal .dv-comparison-grid tbody th {
+  background: #151a1c;
+  top: auto;
+  font-size: 12px;
+  color: #c6cfd1;
+}
+.dv-terminal .dv-comparison-grid tr.dv-compare-band th {
+  background: #1d2326;
+  font-weight: 630;
+  color: var(--salmon);
+  position: static;
+}
+.dv-terminal .dv-comparison-grid thead button {
+  font-weight: 650;
+  font-size: 16px;
+  color: #f4f1eb;
+}
+.dv-terminal .dv-comparison-grid thead th > span {
+  font-size: 12px;
+  display: block;
+}
+.dv-terminal .dv-comparison-grid .dv-range {
+  margin-left: auto;
+  max-width: 155px;
+}
+.dv-terminal .dv-comparison-grid td.dv-compare-warning {
+  font-size: 12px;
+  color: #c5cdd1;
+  vertical-align: top;
+}
+.dv-terminal .dv-comparison-grid td:has(.dv-cell) {
+  padding-block: 0;
+}
+.dv-terminal .dv-figure {
+  font-size: 24px;
+  font-weight: 650;
+  margin: 10px 0 0;
+}
+.dv-terminal .dv-edit-picks,
+.dv-terminal .dv-swipe {
+  display: none;
+}
+.dv-compare-band span {
+  position: sticky;
+  left: 8px;
+}
+@media (max-width: 58rem), (max-height: 31rem) and (pointer: coarse) {
+  .dv-compare {
+    padding-top: 0;
+  }
+  .dv-terminal .dv-edit-picks {
+    display: flex;
+  }
+  .dv-terminal .dv-picks.dv-fold {
+    display: none;
+  }
+  .dv-terminal .dv-compare-title > div:first-child {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 15px;
+  }
+  .dv-terminal .dv-compare-title h1 {
+    font-size: 20px;
+  }
+  .dv-terminal .dv-compare-title p {
+    grid-column: span 2;
+    margin: 0;
+  }
+  .dv-compare-title .dv-buttons {
+    padding-block: 0 8px;
+  }
+  .dv-terminal .dv-comparison-grid button {
+    min-height: 44px;
+  }
+  .dv-terminal .dv-comparison-grid tr > :is(td, th) {
+    min-width: 141px;
+    padding-inline: 8px;
+  }
+  .dv-terminal .dv-comparison-grid tr > th:first-child {
+    min-width: 105px;
+    width: 105px;
+  }
+  .dv-picks {
+    gap: 4px;
+  }
+  .dv-picks input {
+    flex: 1 0 170px;
+  }
+  .dv-picks button {
+    padding-inline: 8px;
+  }
+  .dv-terminal .dv-comparison-grid {
+    max-height: 69dvh;
+  }
+}
+@container (max-width: 43rem) {
+  .dv-terminal .dv-swipe {
+    display: flex;
+    gap: 5px;
+    margin: 0 0 6px;
+    color: var(--mint);
+    align-items: center;
+  }
+  .dv-terminal .dv-comparison-grid {
+    --measure: clamp(88px, 27cqw, 114px);
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline-start: var(--measure);
+  }
+  .dv-terminal .dv-comparison-grid table {
+    table-layout: fixed;
+    width: max(100%, calc(var(--measure) + (100cqw - var(--measure)) * var(--issuers) / 2));
+  }
+  .dv-terminal .dv-comparison-grid tr > :is(td, th) {
+    width: auto;
+    min-width: 0;
+    font-size: 12px;
+    padding-inline: 6px;
+    overflow-wrap: anywhere;
+  }
+  .dv-terminal .dv-comparison-grid tr > th:first-child {
+    width: var(--measure);
+    min-width: 0;
+  }
+  .dv-terminal .dv-comparison-grid thead th:not(:first-child) {
+    scroll-snap-align: none start;
+    vertical-align: top;
+  }
+  .dv-terminal .dv-comparison-grid thead button {
+    font-size: 15px;
+  }
+  .dv-terminal .dv-comparison-grid thead th > span {
+    font-size: 11px;
+  }
+  .dv-terminal .dv-comparison-grid .dv-cell {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 35rem) and (max-height: 31rem) and ((max-width: 58rem) or (pointer: coarse)) {
+  .dv-terminal .dv-compare-title {
+    padding-block: 4px;
+  }
+  .dv-terminal .dv-compare-title h1 {
+    font-size: 17px;
+  }
+  .dv-terminal .dv-compare-title > div:first-child {
+    grid-template-columns: auto auto auto;
+    gap: 12px;
+  }
+  .dv-terminal .dv-compare-title p {
+    grid-column: auto;
+    font-size: 11px;
+  }
+  .dv-terminal .dv-compare-title p span {
+    display: none;
+  }
+  .dv-compare-title .dv-buttons {
+    align-self: center;
+    padding: 0;
+  }
+  .dv-terminal .dv-comparison-grid thead th {
+    padding-block: 0 3px;
+  }
+  .dv-terminal .dv-comparison-grid {
+    max-height: max(8rem, calc(100dvh - var(--nav-height) - 6.75rem));
+  }
+  /* Leave room for the swipe hint and the close row on short, narrow phones. */
+  @container (max-width: 43rem) {
+    .dv-terminal .dv-compare-title > div:first-child {
+      grid-template-columns: auto 1fr;
+      gap: 0 8px;
+    }
+    .dv-terminal .dv-compare-title p {
+      grid-column: span 2;
+    }
+    .dv-terminal .dv-comparison-grid {
+      max-height: max(8rem, calc(100dvh - var(--nav-height) - 9rem));
+    }
+  }
+}

@@ -1,843 +1,693 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import {
-  ChartNoAxesCombined,
-  BriefcaseBusiness,
-  BookOpen,
-  Search,
-  Columns3,
-  Link2,
-  Download,
-  ArrowRight,
-  PanelLeft,
-  FileText,
-  Inbox,
-  ArrowUpRight,
-} from "lucide-react";
-import { Wordmark } from "@/components/shell/Wordmark";
-import { CompanyLogo } from "@/components/ui/CompanyLogo";
-import { coverageRows, METRICS, METRIC_INFO, type Metric, type ScreenRow } from "./catalog";
-import { lists, initial, specialty, findRows, ranked, requestFilter, screenReason, type Filter } from "./filters";
+import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import type { ScreenRow } from "./catalog";
+import type { EvidenceField } from "./inspectorView";
 import type { Snapshot } from "./data";
-import { fresh, changes, restore, type Prefs } from "./preferences";
-import { download } from "./download";
+import { initial, lists, normalizeFilter, requestFilter, type Filter } from "./filters";
+import { availableScope, publicView, screenQuery, type MonitorVisit, type Prefs } from "./preferences";
+import { Header, Sheet, ExtraDesks, desks, type Desk, type Menu } from "./Navigation";
 import { Inspector } from "./Inspector";
+import { CoverageTable, revealRow } from "./CoverageTable";
+import { ValuationMap } from "./ValuationMap";
+import { Toolbar, Filters, ToolMenu, CoverageRail, SaveScreen, Basis, Columns, Sources } from "./MonitorTools";
+import { useTerminalLayout, useWorkspace } from "./useWorkspace";
+import { companyMatches, replaceCompany, selectedSymbols, toggleCompany } from "./selection";
+
+const Comparison = dynamic(() => import("./Comparison"));
 const Deals = dynamic(() => import("./Deals"), { loading: () => <p>Loading announcements…</p> });
-import { Rules, Watchlists, Alerts } from "./Controls";
 const ResearchDesk = dynamic(() => import("./ResearchDesk").then((x) => x.ResearchDesk));
 const Charts = dynamic(() => import("./Charts"));
 const Portfolio = dynamic(() => import("./Portfolio"));
-const storage = "deepvalue:terminal:v1";
-const desks = ["Monitor", "Charts", "Deals", "Research", "Portfolio", "Inbox"] as const;
-type Desk = (typeof desks)[number];
-function Range({ r }: { r: ScreenRow }) {
-  const a = r.valuation?.dcf,
-    b = r.valuation?.evEbitda,
-    p = r.price;
-  if (a == null || b == null || p == null || p <= 0) return <>—</>;
-  const x = (v: number) => Math.min(98, Math.max(2, 50 + 50 * (v / p - 1)));
+const Inbox = dynamic(() => import("./Inbox"));
+
+const titles: Record<Menu, string> = {
+  coverage: "Coverage",
+  filters: "Filter companies",
+  columns: "Table and inspector",
+  save: "Saved work",
+  sources: "Sources and dates",
+  more: "More in Terminal",
+  tools: "Screen tools",
+  replace: "Replace a company",
+  share: "Copy screen link",
+  basis: "How to read the figures",
+};
+
+function PersonalQuestion({
+  ticker,
+  p,
+  patch,
+  version,
+  temporary,
+}: {
+  ticker: string;
+  p: Prefs;
+  patch: (change: Partial<Prefs>) => void;
+  version: string;
+  temporary: boolean;
+}) {
+  const [drafts, write] = useState<Record<string, string>>({});
+  const [saved, mark] = useState("");
+  const note = drafts[ticker] ?? "";
   return (
-    <svg viewBox="0 0 100 20" width="100" role="img" aria-label={"DCF $" + a.toFixed(2) + " and peers $" + b.toFixed(2) + " vs close $" + p.toFixed(2)}>
-      <path d="M50 1 V19" stroke="#718185" />
-      <line x1={x(a)} y1="10" x2={x(b)} y2="10" stroke="#899c9e" strokeWidth="1.6" />
-      <circle cx={x(a)} cy="10" r="3" fill="var(--salmon)" />
-      <rect x={x(b) - 2.6} y="7.4" width="5.2" height="5.2" fill="var(--mint)" />
-    </svg>
+    <form
+      className="dv-tools dv-question"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!note.trim()) return;
+        patch({ notes: [{ ticker, body: note.trim(), version }, ...p.notes] });
+        write({ ...drafts, [ticker]: "" });
+        mark(ticker);
+      }}
+    >
+      <input
+        aria-label="Question"
+        value={note}
+        placeholder="Question for later"
+        onChange={(e) => {
+          write({ ...drafts, [ticker]: e.target.value });
+          mark("");
+        }}
+      />
+      <button disabled={!note.trim()}>Save to Inbox</button>
+      {saved === ticker && (
+        <p role="status">{temporary ? "Added to Inbox for this visit." : "Question saved to Inbox."}</p>
+      )}
+    </form>
   );
 }
+
 export function Terminal({ data }: { data: Snapshot }) {
   const router = useRouter();
-  const [p, update] = useState(fresh),
-    [ready, setReady] = useState(false),
-    [desk, open] = useState<Desk>("Monitor");
-  const [feedback, say] = useState(""),
-    [command, type] = useState(""),
-    [edit, editing] = useState(""),
-    [name, naming] = useState(""),
-    [drawer, expand] = useState(false),
-    [field, show] = useState<Metric>("price"),
-    [drafts, write] = useState<Record<string, string>>({});
-  const [compare, setCompare] = useState<string[]>([]);
-  const [trace, setTrace] = useState(0);
-  const [suggest, setSuggest] = useState(false),
-    [active, setActive] = useState(-1);
-  const input = useRef<HTMLInputElement>(null);
-  const { filter: f, selected, columns, sort, desc, stars, screens } = p;
+  const {
+    p,
+    patch,
+    desk,
+    open,
+    message,
+    say,
+    persistence,
+    temporary,
+    names,
+    groups,
+    screen,
+    current,
+    select,
+    previousView,
+    endPreview,
+    takeArrival,
+    checked,
+    pick,
+    full,
+    setFull,
+    target,
+    setTarget,
+  } = useWorkspace(data);
   const { rows, key, date } = data;
-  const patch = (diff: Partial<Prefs>) => update((s) => ({ ...s, ...diff }));
-  const setFilter = (part: Partial<Filter>) => patch({ filter: { ...f, ...part } });
-  const remember = (t: string) => [t, ...p.recent.filter((v) => v !== t)].slice(0, 6);
-  const select = (t: string) => {
-    patch({ selected: t, recent: remember(t) });
-    expand(true);
-  };
-  const groups = {
-    ...lists,
-    Starred: stars,
-    ...Object.fromEntries(p.lists.map((l) => ["List · " + l.name, l.tickers])),
-  };
-  const scopes = [...Object.keys(groups), "All companies", "Method gaps", "Review queue"];
-  const base = findRows(rows, f, groups),
-    visible = ranked(
-      base.filter((r) => !screenReason(r, f)),
-      sort,
-      desc,
-    );
-  const current = visible.find((r) => r.ticker === selected) ?? visible[0];
-  const note = current ? (drafts[current.ticker] ?? "") : "";
-  const activeRules = !!(f.maxEV || f.minGrowth || f.hideReview || f.rules?.length || f.sector || f.country);
-  const checks = desk === "Inbox" ? changes(rows, p.checkpoint) : [];
-  useEffect(() => {
-    const query = new URLSearchParams(location.search);
-    let raw = null;
-    try {
-      raw = localStorage.getItem(storage);
-    } catch {}
-    // Hydrate browser-local work only after the server markup is visible.
-    queueMicrotask(() => {
-      update(restore(raw, query));
-      setReady(true);
-      if (query.get("desk") === "deals") open("Deals");
-      if (query.has("screen")) history.replaceState(history.state, "", location.pathname);
-    });
-    const keys = (e: KeyboardEvent) => {
-      if (
-        (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) ||
-        ((e.metaKey || e.ctrlKey) && e.key === "k")
-      ) {
-        e.preventDefault();
-        expand(false);
-        input.current?.focus();
-        input.current?.select();
-        setActive(-1);
-        setSuggest(true);
-      }
-      if (e.key === "Escape") {
-        setSuggest(false);
-        setActive(-1);
-        expand(false);
-        editing("");
-        say("");
-      }
+  const layout = useTerminalLayout();
+  const narrow = layout !== "wide";
+  const short = layout === "short";
+  const [replacement, replace] = useState("");
+  const [chartPreview, chart] = useState<string[] | null>(null);
+  const [panel, menu] = useState<Menu | null>(null);
+  const [link, setLink] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [dismissed, dismiss] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const inspector = useRef<HTMLDivElement>(null);
+  const openEvidence = useRef<() => MonitorVisit["evidence"]>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
+  const restoreVisibleRow = useRef(false);
+  const { filter: f, columns, sort, desc, stars } = p;
+  const { visible } = screen;
+  const active = (target && rows.find((r) => r.ticker === target.ticker)) || current;
+  const detached = active !== current;
+  const focused = desk === "Monitor" && narrow && !!target;
+  const symbols = useMemo(() => selectedSymbols(checked, active?.ticker), [checked, active?.ticker]);
+
+  // The browser can remount Terminal on Back. Save only what this history entry needs.
+  const remember = useCallback(() => {
+    const table = grid.current?.querySelector(".dv-coverage");
+    const visit: MonitorVisit = {
+      version: key,
+      ticker: current?.ticker ?? null,
+      checked,
+      full,
+      evidence: desk === "Monitor" ? openEvidence.current?.() : undefined,
+      top: Math.max(0, table?.scrollTop ?? 0),
+      left: Math.max(0, table?.scrollLeft ?? 0),
+      preview: previousView || temporary ? publicView(p, current?.ticker ?? "") : undefined,
     };
-    document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
-  }, []);
-  useEffect(() => {
-    if (ready)
-      try {
-        localStorage.setItem(storage, JSON.stringify(p));
-      } catch {
-        queueMicrotask(() => say("Browser storage unavailable. Changes are temporary."));
-      }
-  }, [ready, p]);
-  function scope(s: string) {
-    patch({ filter: { ...initial, scope: s } });
-    editing("");
-    expand(false);
-    say("");
-    open("Monitor");
+    try {
+      history.replaceState({ ...history.state, dvMonitor: visit }, "");
+    } catch {
+      // If the browser restricts history writes, the company link should still open.
+    }
+  }, [current, key, checked, full, desk, previousView, temporary, p]);
+
+  const openModel = useCallback(
+    (ticker: string) => {
+      remember();
+      router.push("/company/" + ticker);
+    },
+    [remember, router],
+  );
+
+  useLayoutEffect(() => {
+    if (persistence === "loading") return;
+    const visit = takeArrival();
+    if (!visit) return;
+    const table = grid.current?.querySelector(".dv-coverage");
+    const row = table?.querySelector<HTMLElement>("tr[aria-selected=true]");
+    if (!table || !row) {
+      if (!visit.evidence)
+        grid.current?.querySelector<HTMLElement>(".dv-empty button")?.focus({ preventScroll: true });
+      return;
+    }
+    if (row.dataset.ticker !== visit.ticker) return;
+    table.scrollTop = visit.top;
+    table.scrollLeft = visit.left;
+    revealRow(row);
+    if (!visit.evidence) row.focus({ preventScroll: true });
+  }, [takeArrival, persistence]);
+
+  function focusList(reveal = false) {
+    requestAnimationFrame(() => {
+      const row = grid.current?.querySelector<HTMLElement>("tr[aria-selected=true]");
+      const prior = lastFocus.current;
+      const element = prior?.isConnected && row?.contains(prior) ? prior : row;
+      element?.focus({ preventScroll: true });
+      if (reveal) revealRow(row);
+    });
   }
-  const choices = command.trim()
-    ? rows
-        .filter(
-          (r) =>
-            r.ticker.startsWith(command.trim().toUpperCase()) ||
-            r.name.toLowerCase().includes(command.trim().toLowerCase()),
-        )
-        .slice(0, 6)
-        .map((r) => r.ticker)
-    : [
-        ...p.recent.slice(0, 3),
-        "APD financials",
-        "MSFT comps",
-        "NVDA chart",
-        "Chemicals transactions",
-        "Show valuation disagreements",
-        "Compare AMZN MSFT GOOGL",
-      ];
-  function run(raw = command) {
-    const q = raw.trim(),
-      parsed = requestFilter(q),
-      [symbol, action, ...rest] = q.toUpperCase().split(/\s+/),
-      found = rows.find((r) => r.ticker === symbol);
-    const item = desks.find((x) => x.toLowerCase() === q.toLowerCase());
-    setTrace(0);
-    setSuggest(false);
-    setActive(-1);
-    expand(false);
+  function back() {
+    setTarget(null);
+    focusList(!detached);
+  }
+  function go(next: Desk) {
+    if (desk === "Monitor" && next !== "Monitor") {
+      const table = grid.current?.querySelector(".dv-coverage");
+      const activeRow = table?.querySelector("tr[aria-selected=true]")?.getBoundingClientRect();
+      const viewport = table?.getBoundingClientRect();
+      // Keep an intentional scroll away from the highlight. Reveal it on return only if it was on screen.
+      restoreVisibleRow.current = !!(
+        viewport &&
+        activeRow &&
+        activeRow.bottom <= viewport.bottom + 1 &&
+        activeRow.top >= viewport.top + (table?.querySelector("thead")?.getBoundingClientRect().height ?? 0) - 1
+      );
+    }
+    if (next === "Monitor" && desk === "Monitor" && target) back();
+    if (next === "Monitor" && desk !== "Monitor") {
+      if (narrow) setTarget(null);
+      focusList(restoreVisibleRow.current);
+    }
+    menu(null);
+    chart(null);
     say("");
-    editing("");
-    if (item) open(item);
-    else if (/^(chemicals )?transactions$/i.test(q)) open("Deals");
-    else if (parsed) {
-      patch({ filter: parsed });
+    open(next);
+    window.scrollTo(0, 0);
+  }
+  function apply(filter: Filter) {
+    patch({ filter: normalizeFilter(filter), selected: "" });
+    setTarget(null);
+    go("Monitor");
+    if (document.activeElement?.closest(".dv-command")) focusList(true);
+  }
+  function setFilter(change: Partial<Filter>) {
+    setTarget(null);
+    patch({ filter: { ...f, ...change } });
+    say("");
+  }
+  function restoreScreen(saved: Prefs["screens"][number]) {
+    if (!availableScope(p, saved.filter.scope)) return;
+    // Choosing a named local screen ends a link preview. Ordinary edits stay temporary.
+    if (previousView) endPreview(true);
+    patch({
+      filter: normalizeFilter(saved.filter),
+      columns: saved.columns,
+      selected: saved.selected ?? "",
+      sort: saved.sort ?? sort,
+      desc: saved.desc ?? desc,
+      width: saved.width ?? p.width,
+    });
+    setTarget(null);
+    go("Monitor");
+    if (document.activeElement?.closest(".dv-command")) focusList(true);
+  }
+  const highlight = useCallback(
+    (ticker: string) => {
+      patch({ selected: ticker });
+      setTarget(null);
+    },
+    [patch, setTarget],
+  );
+  const inspect = useCallback(
+    (r: ScreenRow, field?: EvidenceField, filings = false) => {
+      const inList = visible.includes(r);
+      const focusedElement = document.activeElement;
+      lastFocus.current = focusedElement instanceof HTMLElement ? focusedElement : null;
+      select(r.ticker, inList);
+      setTarget((prev) => ({
+        ticker: r.ticker,
+        field,
+        filingsTrace: filings ? (prev?.filingsTrace ?? 0) + 1 : 0,
+        trace: field ? (prev?.trace ?? 0) + 1 : 0,
+      }));
+      menu(null);
       open("Monitor");
-      say("Applied saved-data rules. Review each threshold below.");
-    } else if (
-      symbol === "COMPARE" &&
-      action &&
-      rest.length >= 1 &&
-      rest.length <= 3 &&
-      [action, ...rest].every((t) => rows.some((r) => r.ticker === t))
-    ) {
-      const names = [...new Set([action, ...rest])];
-      if (names.length < 2) {
-        say("Select at least two distinct tickers.");
-        return;
+      say("");
+      chart(null);
+      if (inList && !focusedElement?.closest(".dv-coverage"))
+        requestAnimationFrame(() => {
+          const row = grid.current?.querySelector<HTMLElement>("tr[aria-selected=true]");
+          // A keyboard command should hand the arrow keys and Space straight to the result.
+          if (!narrow && !field && !filings) row?.focus({ preventScroll: true });
+          revealRow(row);
+        });
+    },
+    [visible, select, say, open, narrow, setTarget],
+  );
+
+  useLayoutEffect(() => {
+    const box = inspector.current;
+    if (!box) return;
+    if (target?.trace) return;
+    box.scrollTop = 0;
+    if (focused || detached) box.querySelector<HTMLElement>(".dv-back")?.focus({ preventScroll: true });
+  }, [active?.ticker, target, focused, detached]);
+
+  const mark = useCallback(
+    (ticker: string) => {
+      const next = toggleCompany(checked, ticker);
+      if (next) pick(next);
+      else {
+        replace(ticker);
+        menu("replace");
       }
-      setCompare(names);
-      open("Monitor");
-      patch({ filter: { ...initial, scope: "All companies" }, selected: action, recent: remember(action) });
-      router.push("/?compare=" + names.join(",") + "&view=table");
+    },
+    [checked, pick],
+  );
+
+  function run(raw: string) {
+    const q = raw.trim();
+    const parsed = requestFilter(q);
+    const [symbol, action, ...rest] = q.toUpperCase().split(/[\s,]+/);
+    const found = rows.find((r) => r.ticker === symbol);
+    const item = desks.find((d) => d.toLowerCase() === q.toLowerCase());
+    const coverage = [...Object.keys(lists), "All companies", "Sector models", "Review queue", "Starred"].find(
+      (name) => name.toLowerCase() === q.toLowerCase(),
+    );
+    if (item) go(item);
+    else if (/^(chemicals )?transactions$/i.test(q)) go("Deals");
+    else if (parsed) apply(parsed);
+    else if (coverage) apply({ ...initial, scope: coverage });
+    else if (symbol === "COMPARE") {
+      const tickers = [action, ...rest];
+      if (
+        tickers.length < 2 ||
+        tickers.length > 4 ||
+        new Set(tickers).size !== tickers.length ||
+        !tickers.every((t) => Object.hasOwn(names, t))
+      ) {
+        say("Compare two to four different covered tickers. Try Compare AMZN MSFT GOOGL.");
+        return false;
+      }
+      pick(tickers);
+      go("Compare");
     } else if (
       found &&
       !rest.length &&
       (!action || ["FINANCIALS", "COMPS", "DCF", "LBO", "VALUATION", "CHART", "MEMO", "FILINGS"].includes(action))
     ) {
-      patch({
-        selected: symbol,
-        recent: remember(symbol),
-        ...(!visible.includes(found) ? { filter: { ...initial, scope: "All companies", text: symbol } } : {}),
-      });
-      if (action === "CHART") open("Charts");
-      else if (action && action !== "FILINGS")
-        router.push("/company/" + symbol + "?view=" + (action === "VALUATION" ? "overview" : action.toLowerCase()));
-      else {
-        open("Monitor");
-        expand(true);
-        show("price");
-        editing(action === "FILINGS" ? "filings" : "");
-      }
-    } else if (
-      q &&
-      rows.some((r) => [r.name, r.sector, r.group].some((v) => v?.toLowerCase().includes(q.toLowerCase())))
-    ) {
-      patch({ filter: { ...initial, scope: "All companies", text: q } });
-      open("Monitor");
+      if (action === "CHART") {
+        go("Charts");
+        chart([symbol]);
+      } else if (action && action !== "FILINGS") {
+        if (found.state === "closed") {
+          say(found.note ?? "Company model unavailable.");
+          return false;
+        }
+        remember();
+        router.push(
+          "/company/" + symbol + "?view=" + (action === "VALUATION" ? "overview" : action.toLowerCase()),
+        );
+      } else inspect(found, undefined, action === "FILINGS");
     } else {
-      say(
-        "Unrecognized command. Try APD financials, NVDA chart or Specialty chemicals up to 15x with nonnegative sales growth.",
-      );
-      return;
+      const matches = companyMatches(rows, q);
+      const first = matches[0];
+      if (first && (matches.length === 1 || first.name.toLowerCase() === q.toLowerCase())) inspect(first);
+      else if (
+        q &&
+        (matches.length ||
+          rows.some((r) => [r.group, r.sector].some((v) => v?.toLowerCase().includes(q.toLowerCase()))))
+      )
+        apply({ ...initial, text: q });
+      else {
+        say(
+          "Unrecognized command. Try a company name, APD financials, NVDA chart or Specialty chemicals up to 15x.",
+        );
+        return false;
+      }
     }
-    type("");
-    input.current?.blur();
+    return true;
   }
-  function restoreScreen(s: Prefs["screens"][number]) {
-    patch({
-      filter: s.filter,
-      columns: s.columns,
-      selected: s.selected ?? selected,
-      sort: s.sort ?? sort,
-      desc: s.desc ?? desc,
-      width: s.width ?? p.width,
-    });
-    editing("");
-    open("Monitor");
-    expand(false);
-  }
-  const hide = () => {
-    setTrace(0);
-    editing("");
-    say("");
-  };
-  async function share() {
-    const query = new URLSearchParams({
-      screen: JSON.stringify({ filter: f, selected: current?.ticker ?? selected, columns, sort, desc }),
-    });
-    const link = location.origin + location.pathname + "?" + query;
-    try {
-      await navigator.clipboard.writeText(link);
-      say("Screen link copied. Personal notes stay local.");
-    } catch {
-      say(link);
-    }
-  }
-  const star = (t: string) => patch({ stars: stars.includes(t) ? stars.filter((v) => v !== t) : [...stars, t] });
-  function mark(t: string) {
-    setCompare((a) => (a.includes(t) ? a.filter((v) => v !== t) : [...a.slice(-3), t]));
-  }
-  function saveExcel() {
-    const fields = Array.from(new Set([...columns, "price", "value"] as Metric[]));
-    download(
-      "Coverage",
-      coverageRows(visible, fields, location.origin),
-      [
-        "Frozen USD results · " + key,
-        "Saved close " + date + " · Treasury " + data.treasury + " · Latest beta week starts " + data.beta,
-        "Percent columns use percentage points, multiples in turns. Missing fields are blank.",
-        "Saved base cases. No personal overrides. SEC EDGAR and saved prices.",
-        ...(fields.includes("priceToFfo") ? ["P / FFO uses reported fiscal-year FFO per share or the REIT model’s derived FFO per share and unit."] : []),
-        JSON.stringify(f),
-      ],
-    ).catch(() => say("Workbook export failed. Please retry."));
-  }
-  const sizes = (s: string) => findRows(rows, { ...initial, scope: s }, groups).length;
-  return (
-    <div className="dv-terminal" style={{ "--inspector": p.width + "px" } as React.CSSProperties}>
-      <header>
-        <Link href="/">
-          <Wordmark />
-        </Link>
-        <Link className="dv-markets" href="/">
-          Markets
-        </Link>
-        <form
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setSuggest(false);
-          }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(active >= 0 ? choices[active] : command);
-          }}
-        >
-          <Search size={16} />
-          <input
-            ref={input}
-            aria-label="Command or company"
-            value={command}
-            onFocus={() => setSuggest(true)}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                e.preventDefault();
-                setSuggest(true);
-                setActive((i) => Math.max(-1, Math.min(choices.length - 1, i + (e.key === "ArrowDown" ? 1 : -1))));
-              }
-            }}
-            onChange={(e) => {
-              type(e.target.value);
-              setActive(-1);
-              setSuggest(true);
-            }}
-            placeholder="Company or command"
-          />
-          <kbd>⌘ K</kbd>
-          <button aria-label="Run command">
-            <ArrowRight size={16} />
-          </button>
-          {suggest && choices.length > 0 && (
-            <div className="dv-palette">
-              <span className="dv-eyebrow">{command ? "Companies" : "Recent & commands"}</span>
-              {choices.map((q, i) => (
-                <button type="button" key={q} aria-pressed={active === i} onClick={() => run(q)}>
-                  {q}
-                  <small>{rows.find((r) => r.ticker === q)?.name}</small>
-                </button>
-              ))}
-            </div>
-          )}
-        </form>
-        <small className="dv-stamp">Saved close · {date ?? "Mixed dates"}</small>
-      </header>
-      <nav>
-        {desks.map((s, i) => {
-          const Icon = [PanelLeft, ChartNoAxesCombined, FileText, BookOpen, BriefcaseBusiness, Inbox][i];
-          return (
-            <button
-              key={s}
-              aria-pressed={desk === s}
-              onClick={() => {
-                hide();
-                open(s);
-                expand(false);
-              }}
-            >
-              <Icon size={15} />
-              {s}
-            </button>
-          );
-        })}
-        <button className="dv-sources" onClick={() => editing(edit === "about" ? "" : "about")}>
-          <FileText size={15} />
-          Sources
-        </button>
-      </nav>
-      {feedback && (
-        <div className="dv-message" role="status">
-          {feedback}
-          <button onClick={() => say("")}>Dismiss</button>
-        </div>
-      )}
-      {edit === "about" && (
-        <div className="dv-message">
-          Saved market rows {key} · SEC EDGAR · Close {date} · Index {data.membership} · Treasury {data.treasury} ·
-          Latest beta week starts {data.beta}. Only closed weeks and months enter the model. {data.lateBetas} of {data.betaCount} weekly labels fall after the close. Mixed
-          dates. This view cannot be used as a point-in-time backtest. Commands use local rules.{" "}
-          <a href="/valuation-changes-2026-12-12.csv" download>Valuation changes · Dec 12 CSV</a> ·{" "}
-          <a href="/api/terminal?symbols=APD,PPG">Data API ↗</a> ·{" "}
-          <a href="/excel/manifest.xml" download>
-            Excel pilot manifest
-          </a>
-        </div>
-      )}
-      {desk === "Research" ? (
-        <ResearchDesk rows={rows} selected={current?.ticker ?? selected} version={key} />
-      ) : desk === "Charts" ? (
-        <Charts version={key} rows={rows} ticker={current?.ticker ?? selected} compare={compare} />
-      ) : desk === "Portfolio" ? (
-        <Portfolio rows={rows} date={date} />
-      ) : desk === "Deals" ? (
-        <Deals />
-      ) : desk === "Inbox" ? (
-        <div className="dv-deals dv-inbox">
-          <h1>Research inbox</h1>
-          <Alerts p={p} patch={patch} rows={rows} />
-          <h2>Snapshot changes</h2>
-          <p>
-            Stored in this browser. Freeze a copy of all {rows.length} headline results and compare it with a later
-            load.
-          </p>
-          {p.checkpoint && (
-            <p>
-              Frozen {p.checkpoint.key} · close {p.checkpoint.date} · {checks.length} changes
-            </p>
-          )}
-          <button
-            className="dv-primary"
-            onClick={() =>
-              patch({
-                checkpoint: {
-                  key,
-                  date,
-                  rows: rows.map(({ ticker, price, value, method, state, accession, latestFiled }) => ({
-                    ticker,
-                    price,
-                    value,
-                    method,
-                    state,
-                    accession,
-                    latestFiled,
-                  })),
-                },
-              })
-            }
-          >
-            {p.checkpoint ? "Replace frozen comparison" : "Freeze current results"}
-          </button>
-          {checks.map((t) => (
-            <p key={t}>{t}</p>
-          ))}
-          {screens.map((s) => {
-            const now = findRows(rows, s.filter, groups)
-              .filter((r) => !screenReason(r, s.filter))
-              .map((r) => r.ticker);
-            return s.members ? (
-              <p key={s.name}>
-                {s.name} · Entered {now.filter((t) => !s.members!.includes(t)).join(", ") || "—"} · Left{" "}
-                {s.members.filter((t) => !now.includes(t)).join(", ") || "—"}
-              </p>
-            ) : null;
-          })}
-          {p.cases.length > 0 && (
-            <>
-              <h2>Valuation versions</h2>
-              {p.cases.map((c, i) => (
-                <div className="dv-tools" key={c.ticker + c.name}>
-                  <button onClick={() => run(c.ticker)}>
-                    {c.ticker} · {c.name}
-                  </button>
-                  <span>
-                    USD/share · Bear {c.bear?.toFixed(2) ?? "—"} · Base {c.base.toFixed(2)} · Bull{" "}
-                    {c.bull?.toFixed(2) ?? "—"}
-                  </span>
-                  <small>
-                    {c.date.slice(0, 10)} · {c.snapshot}
-                  </small>
-                  <button onClick={() => patch({ cases: p.cases.filter((_, j) => i !== j) })}>Remove version</button>
-                </div>
-              ))}
-            </>
-          )}
-          <h2>Saved questions</h2>
-          {!p.notes.length && <p>Use the company inspector to save a research question.</p>}
-          {p.notes.map((n, i) => (
-            <div className="dv-review" key={i}>
-              <Link href={"/company/" + n.ticker}>{n.ticker} ↗</Link> · {n.version}
-              <p>{n.body}</p>
-              <button onClick={() => patch({ notes: p.notes.filter((_, j) => j !== i) })}>Resolve</button>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="dv-grid">
-          <aside className="dv-lists">
-            <span className="dv-eyebrow">Coverage</span>
-            {scopes.map((s, i) => (
-              <div key={s}>
-                {i === Object.keys(groups).length && <span className="dv-eyebrow">Research</span>}
-                <button aria-pressed={s === f.scope} onClick={() => scope(s)}>
-                  {s}
-                  <small>{sizes(s)}</small>
-                </button>
-              </div>
-            ))}
-            {screens.length > 0 && <span className="dv-eyebrow">Saved screens</span>}
-            {screens.map((s) => (
-              <button key={s.name} onClick={() => restoreScreen(s)}>
-                {s.name}
-              </button>
-            ))}
-            <button className="dv-feature" onClick={() => patch({ filter: specialty })}>
-              Specialty chemicals ≤ 15x <ArrowUpRight size={15} />
-            </button>
-            <span className="dv-eyebrow">Recent</span>
-            {p.recent.map((t) => (
-              <button key={t} onClick={() => run(t)}>
-                {t}
-              </button>
-            ))}
-            <p>Press / to search. Use ↑ ↓ in the grid, Space to compare and Enter to open.</p>
-          </aside>
-          <main>
-            <div className="dv-row">
-              <div>
-                <h1>{f.scope}</h1>
-                <p>
-                  {visible.length} {visible.length === 1 ? "security" : "securities"} ·{" "}
-                  {visible.filter((r) => r.state === "review").length} for review
-                </p>
-              </div>
-              <div className="dv-buttons">
-                <button aria-label="Configure columns" onClick={() => editing(edit === "columns" ? "" : "columns")}>
-                  <Columns3 size={16} />
-                </button>
-                <button
-                  aria-label="Copy screen link"
-                  disabled={f.scope === "Starred" || f.scope.startsWith("List · ")}
-                  onClick={share}
-                >
-                  <Link2 size={16} />
-                </button>
-                <button aria-label="Export Excel" onClick={saveExcel} disabled={!visible.length}>
-                  <Download size={16} />
-                </button>
-              </div>
-            </div>
-            {f.scope === "Method gaps" && (
-              <p className="dv-note">
-                DCF discounts forecast cash flows. Peers apply a median multiple to adjusted EBITDA. These estimates
-                straddle the saved close for {sizes("Method gaps")} of{" "}
-                {
-                  rows.filter(
-                    (r) => r.price && r.price > 0 && (r.valuation?.dcf ?? 0) > 0 && (r.valuation?.evEbitda ?? 0) > 0,
-                  ).length
-                }{" "}
-                positive pairs. Select a name to inspect the assumptions.
-              </p>
-            )}
-            <div className="dv-mobile">
-              <select aria-label="Coverage list" value={f.scope} onChange={(e) => scope(e.target.value)}>
-                {scopes.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-              <button onClick={() => patch({ filter: specialty })}>Specialty ≤ 15x</button>
-            </div>
-            <div className="dv-tools">
-              <input
-                placeholder="Filter list"
-                aria-label="Filter list"
-                value={f.text}
-                onChange={(e) => setFilter({ text: e.target.value })}
-              />
-              <button
-                aria-pressed={edit === "filters" || activeRules}
-                onClick={() => editing(edit === "filters" ? "" : "filters")}
-              >
-                Filters
-              </button>
-              <button onClick={() => editing(edit === "save" ? "" : "save")}>Save screen</button>
-            </div>
-            <Watchlists rows={rows} ticker={current?.ticker} p={p} patch={patch} />
-            {(edit === "filters" || activeRules) && (
-              <div className="dv-tools">
-                <label>
-                  EV / EBITDA ≤{" "}
-                  <input type="number" step="any" value={f.maxEV} onChange={(e) => setFilter({ maxEV: e.target.value })} />
-                </label>
-                <label>
-                  FY growth ≥{" "}
-                  <input type="number" step="any" value={f.minGrowth} onChange={(e) => setFilter({ minGrowth: e.target.value })} />
-                  %
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={f.hideReview}
-                    onChange={() => setFilter({ hideReview: !f.hideReview })}
-                  />{" "}
-                  Hide flags
-                </label>
-                <Rules rows={rows} f={f} change={setFilter} />
-                <button onClick={() => scope(f.scope)}>Reset</button>
-              </div>
-            )}
-            {edit === "columns" && (
-              <div className="dv-tools">
-                <label className="dv-resize">
-                  Inspector{" "}
-                  <input
-                    type="range"
-                    min="300"
-                    max="540"
-                    step="10"
-                    value={p.width}
-                    onChange={(e) => patch({ width: +e.target.value })}
-                  />
-                  {p.width}px
-                </label>
-                {METRICS.map((k) => (
-                  <button
-                    key={k}
-                    aria-pressed={columns.includes(k)}
-                    disabled={columns.includes(k) && columns.length === 1}
-                    onClick={() =>
-                      patch({ columns: columns.includes(k) ? columns.filter((v) => v !== k) : [...columns, k] })
-                    }
-                  >
-                    {METRIC_INFO[k].short}
-                  </button>
-                ))}
-              </div>
-            )}
-            {edit === "save" && (
-              <div className="dv-tools">
-                <input
-                  aria-label="Screen name"
-                  placeholder="Name this screen"
-                  value={name}
-                  maxLength={40}
-                  onChange={(e) => naming(e.target.value)}
-                />
-                <button
-                  disabled={!name.trim()}
-                  onClick={() => {
-                    patch({
-                      screens: [
-                        ...screens.filter((s) => s.name !== name.trim()),
-                        {
-                          name: name.trim(),
-                          filter: f,
-                          columns,
-                          sort,
-                          desc,
-                          width: p.width,
-                          selected: current?.ticker ?? selected,
-                          members: visible.map((r) => r.ticker),
-                        },
-                      ],
-                    });
-                    naming("");
-                    hide();
-                  }}
-                >
-                  Save locally
-                </button>
-                {screens.map((s) => (
-                  <div className="dv-buttons" key={s.name}>
-                    <button onClick={() => restoreScreen(s)}>{s.name}</button>
-                    <button
-                      aria-label={"Remove screen " + s.name}
-                      onClick={() => patch({ screens: screens.filter((x) => x !== s) })}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            {base.length > visible.length && (
-              <details>
-                <summary>{base.length - visible.length} exclusions</summary>
-                {base.map(
-                  (r) =>
-                    screenReason(r, f) && (
-                      <p key={r.ticker}>
-                        {r.ticker} · {screenReason(r, f)}
-                      </p>
-                    ),
-                )}
-              </details>
-            )}
-            {compare.length > 0 && (
-              <div className="dv-tools">
-                {compare.map((t) => (
-                  <button key={t} onClick={() => mark(t)}>
-                    {t} ×
-                  </button>
-                ))}
-                {compare.length > 1 && <Link href={"/?compare=" + compare.join(",") + "&view=table"}>Compare ↗</Link>}
-              </div>
-            )}
 
-            {!visible.length ? (
-              <div className="dv-review">
-                No matching companies. <button onClick={() => scope("All companies")}>Show all companies</button>
+  const shortcut = useEffectEvent((e: KeyboardEvent) => {
+    if (e.defaultPrevented || panel || e.isComposing || document.querySelector("dialog[open]")) return;
+    const editing = (e.target as HTMLElement)?.closest(
+      "input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]",
+    );
+    if ((e.key === "/" && !editing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
+      e.preventDefault();
+      if (focused) setTarget(null);
+      requestAnimationFrame(() => {
+        input.current?.focus();
+        input.current?.select();
+      });
+    } else if (e.key === "Escape" && (!editing || editing.tagName === "SELECT")) {
+      if (message) say("");
+      else if (desk !== "Monitor") go("Monitor");
+      else if (target) back();
+    }
+  });
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => shortcut(e);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  async function share() {
+    const query = screenQuery(p, current?.ticker ?? "");
+    if (!query) return;
+    const url = location.origin + location.pathname + "?" + query;
+    try {
+      await navigator.clipboard.writeText(url);
+      menu(null);
+      say("Screen link copied. Personal notes and lists stay local.");
+    } catch {
+      setLink(url);
+      menu("share");
+    }
+  }
+  async function saveExcel() {
+    if (exporting || !visible.length) return;
+    setExporting(true);
+    menu(null);
+    try {
+      const { exportCoverage } = await import("./coverageExport");
+      await exportCoverage({ data, rows: visible, columns, filter: f, sort, desc, screen });
+    } catch {
+      say("Workbook export failed. Please retry.");
+    } finally {
+      setExporting(false);
+    }
+  }
+  const overview = (
+    <ValuationMap
+      screen={screen}
+      filter={f}
+      date={date}
+      compact={p.compact}
+      toggle={() => patch({ compact: !p.compact })}
+      apply={(position) => setFilter({ position })}
+      explain={() => menu("basis")}
+    />
+  );
+  const controls = { p, patch, setFilter, screen, menu, saveExcel, exporting, share };
+  const nav = { desk, go, count: checked.length, menu };
+  const linked = { rows, date, symbols, version: key, onSymbolsChange: pick };
+  const last = p.screens.findLast((saved) => availableScope(p, saved.filter.scope));
+  const warning =
+    temporary && !dismissed
+      ? persistence === "corrupt"
+        ? "Saved work could not be read. The original data is untouched. Changes are temporary."
+        : "Browser storage is unavailable. Changes are temporary."
+      : "";
+
+  return (
+    <div
+      className={
+        "dv-terminal" + (desk === "Monitor" ? " dv-monitor-active" : "") + (focused ? " dv-in-detail" : "")
+      }
+      onClickCapture={(event) => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (event.target instanceof Element && event.target.closest('a[href^="/company/"]')) remember();
+      }}
+      style={{ "--inspector": p.width + "px" } as React.CSSProperties}
+    >
+      <Header
+        {...nav}
+        input={input}
+        rows={rows}
+        run={run}
+        recent={p.recent}
+        closeDate={short && desk === "Monitor" ? date : undefined}
+        resume={last ? () => restoreScreen(last) : undefined}
+      />
+      {previousView && desk === "Monitor" && !focused && (
+        <div className="dv-message dv-preview-actions" role="region" aria-label="Shared screen preview">
+          <span>Shared screen</span>
+          <button
+            aria-label="Restore previous view"
+            onClick={() => {
+              endPreview(false);
+              setTarget(null);
+              setFull(false);
+              go("Monitor");
+              focusList(true);
+            }}
+          >
+            Restore<span> previous view</span>
+          </button>
+          <button aria-label="Keep this view" onClick={() => endPreview(true)}>
+            Keep<span> this view</span>
+          </button>
+        </div>
+      )}
+      {(message || warning) && (
+        <div className="dv-message" role="status">
+          {message || warning}
+          <button aria-label="Dismiss" onClick={() => (message ? say("") : dismiss(true))}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      <div className="dv-monitor" hidden={desk !== "Monitor"}>
+        {!short && overview}
+        <div className={"dv-grid" + (!active ? " dv-no-detail" : "")} ref={grid}>
+          <main>
+            <Toolbar {...controls} full={full} setFull={setFull} overview={short && overview} />
+            {checked.length > 0 && (
+              <div className="dv-selection">
+                {checked.map((t) => (
+                  <button key={t} aria-label={"Remove " + t} onClick={() => mark(t)}>
+                    {t} <X size={12} />
+                  </button>
+                ))}
+                <button onClick={() => go("Compare")}>
+                  Compare <ArrowRight size={13} />
+                </button>
               </div>
+            )}
+            {visible.length > 0 ? (
+              <CoverageTable
+                rows={visible}
+                selected={current?.ticker}
+                compare={checked}
+                columns={columns}
+                sort={sort}
+                desc={desc}
+                sortBy={(k) => patch({ sort: k, desc: k === sort ? !desc : k !== "ticker" })}
+                full={full}
+                mark={mark}
+                inspect={inspect}
+                highlight={highlight}
+                openModel={openModel}
+                explain={() => menu("basis")}
+              />
             ) : (
-              <>
-                <div className="dv-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        {(["ticker", ...columns] as const).map((k) => (
-                          <th key={k} aria-sort={sort === k ? (desc ? "descending" : "ascending") : "none"}>
-                            <button onClick={() => patch({ sort: k, desc: sort === k ? !desc : k !== "ticker" })}>
-                              {k === "ticker"
-                                ? "Company"
-                                : ((
-                                    {
-                                      evEbitda: "EV / EBITDA",
-                                      growth: "Sales YoY",
-                                      margin: "Margin",
-                                      gap: "Value gap",
-                                    } as Partial<Record<Metric, string>>
-                                  )[k] ?? METRIC_INFO[k].short)}
-                              {sort === k ? (desc ? " ↓" : " ↑") : ""}
-                            </button>
-                          </th>
-                        ))}
-                        <th>DCF vs peers</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visible.map((r, i) => (
-                        <tr
-                          key={r.ticker}
-                          tabIndex={current === r ? 0 : -1}
-                          aria-selected={current === r}
-                          onKeyDown={(e) => {
-                            if (e.target !== e.currentTarget) return;
-                            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                              e.preventDefault();
-                              const next = i + (e.key === "ArrowDown" ? 1 : -1);
-                              if (visible[next]) {
-                                patch({ selected: visible[next].ticker });
-                                setTrace(0);
-                                (e.currentTarget.parentElement?.children[next] as HTMLElement).focus();
-                              }
-                            }
-                            if (e.key === "Enter") router.push("/company/" + r.ticker);
-                            if (e.key === " ") {
-                              e.preventDefault();
-                              mark(r.ticker);
-                            }
-                          }}
-                          onClick={() => select(r.ticker)}
-                        >
-                          <td>
-                            <div className="dv-ticker">
-                              <input
-                                aria-label={"Compare " + r.ticker}
-                                type="checkbox"
-                                checked={compare.includes(r.ticker)}
-                                disabled={compare.length >= 4 && !compare.includes(r.ticker)}
-                                onClick={(e) => e.stopPropagation()}
-                                onChange={() => mark(r.ticker)}
-                              />
-                              <CompanyLogo ticker={r.ticker} name={r.name} />
-                              <button
-                                onClick={() => {
-                                  setTrace(0);
-                                  show("price");
-                                }}
-                                title={r.name}
-                                aria-label={"Inspect " + r.name}
-                              >
-                                {r.ticker}
-                              </button>
-                              {r.state === "review" && (
-                                <span title="Review flag" className="dv-flag">
-                                  !
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          {columns.map((k) => (
-                            <td
-                              key={k}
-                              title={METRIC_INFO[k].label}
-                              onClick={() => {
-                                show(k);
-                                setTrace((v) => v + 1);
-                              }}
-                              className={
-                                ["gap", "growth"].includes(k) && r[k] != null ? (r[k]! < 0 ? "down" : "up") : ""
-                              }
-                            >
-                              <button
-                                className="dv-cell"
-                                aria-label={r.ticker + " " + METRIC_INFO[k].label + " " + METRIC_INFO[k].format(r[k])}
-                                tabIndex={current === r ? 0 : -1}
-                              >
-                                {METRIC_INFO[k].format(r[k])}
-                              </button>
-                            </td>
-                          ))}
-                          <td>
-                            <Range r={r} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              <div className="dv-empty">
+                <h2>
+                  {f.scope === "Starred" && !stars.length
+                    ? "Star a company to start this list"
+                    : "No matching companies"}
+                </h2>
+                <p>Try clearing one condition or browse all saved companies.</p>
+                <div className="dv-buttons">
+                  {f.text && <button onClick={() => setFilter({ text: "" })}>Clear search</button>}
+                  {f.position && (
+                    <button onClick={() => setFilter({ position: undefined })}>Clear comparison</button>
+                  )}
+                  <button onClick={() => menu("filters")}>Edit filters</button>
+                  <button onClick={() => apply(initial)}>Show all companies</button>
                 </div>
-                <div className="dv-legend">
-                  <span className="down">● DCF</span> <span className="up">■ Peer EV / EBITDA</span> · Center = close ·
-                  ±100% scale, clipped · ! Review
-                </div>
-                <p>
-                  USD · LTM multiples and EBITDA margin · Annual sales growth · Value gap compares the headline with the
-                  saved close.
-                </p>
-              </>
+              </div>
             )}
           </main>
-          {current && (
-            <div className={"dv-inspector " + (drawer ? "expanded" : "")}>
-              <button className="dv-back" onClick={() => expand(false)}>
-                ← Back to list
-              </button>
+          {active && (
+            <div
+              ref={inspector}
+              className={"dv-inspector" + (target ? " expanded" : "") + (detached ? " dv-external" : "")}
+            >
+              <div className="dv-return">
+                <button className="dv-back" onClick={back}>
+                  <ArrowLeft size={16} /> Back to list
+                </button>
+                {detached && <span>Outside this screen</span>}
+                <button
+                  className="dv-add-current"
+                  aria-pressed={checked.includes(active.ticker)}
+                  onClick={() => mark(active.ticker)}
+                >
+                  {checked.includes(active.ticker) ? "Checked" : "Compare"} {active.ticker}
+                </button>
+              </div>
               <Inspector
-                key={current.ticker + String(edit === "filings")}
-                trace={trace}
-                initialPanel={edit === "filings" ? "Filings" : "Overview"}
-                cases={p.cases.filter((c) => c.ticker === current.ticker)}
-                saveCase={(c) => patch({ cases: [c, ...p.cases] })}
-                field={field}
-                row={current}
+                row={active}
                 version={key}
-                star={stars.includes(current.ticker)}
-                toggle={() => star(current.ticker)}
+                date={date}
+                names={names}
+                field={target?.field ?? "price"}
+                openEvidence={openEvidence}
+                restoredPeer={target?.omitted}
+                trace={target?.trace ?? 0}
+                filingsTrace={target?.filingsTrace ?? 0}
+                cases={p.cases.filter((c) => c.ticker === active.ticker)}
+                saveCase={(c) => patch({ cases: [c, ...p.cases] })}
+                star={stars.includes(active.ticker)}
+                toggle={() =>
+                  patch({
+                    stars: stars.includes(active.ticker)
+                      ? stars.filter((t) => t !== active.ticker)
+                      : [...stars, active.ticker],
+                  })
+                }
               />
-              <form
-                className="dv-tools"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (note.trim()) {
-                    patch({ notes: [{ ticker: current.ticker, body: note.trim(), version: key }, ...p.notes] });
-                    write({ ...drafts, [current.ticker]: "" });
-                    say("Saved to inbox");
-                  }
-                }}
-              >
-                <input
-                  aria-label="Question"
-                  value={note}
-                  placeholder="Question for later"
-                  onChange={(e) => write({ ...drafts, [current.ticker]: e.target.value })}
-                />
-                <button disabled={!note.trim()}>Save</button>
-              </form>
+              <PersonalQuestion p={p} patch={patch} ticker={active.ticker} version={key} temporary={temporary} />
             </div>
           )}
         </div>
+      </div>
+
+      {desk === "Compare" && (
+        <Comparison
+          data={data}
+          selected={checked}
+          active={active}
+          go={go}
+          pick={pick}
+          mark={mark}
+          inspect={inspect}
+        />
       )}
-      <footer>DeepValue · Saved research for education only. This is not investment advice. · Logos by Logo.dev</footer>
+      {desk === "Charts" && (
+        <Charts {...linked} symbols={chartPreview ?? symbols} onSymbolsChange={chartPreview ? chart : pick}>
+          {chartPreview && (
+            <div className="dv-message dv-preview-actions">
+              <span>
+                {chartPreview.length === 1 ? chartPreview[0] + " · Single-company chart" : "Temporary chart"}
+              </span>
+              {chartPreview.length > 0 && (
+                <button
+                  onClick={() => {
+                    pick(chartPreview);
+                    chart(null);
+                  }}
+                >
+                  Use as comparison
+                </button>
+              )}
+              <button onClick={() => chart(null)}>
+                Return to {checked.length ? "comparison" : "Monitor selection"}
+              </button>
+            </div>
+          )}
+        </Charts>
+      )}
+      {desk === "Research" && <ResearchDesk {...linked} />}
+      {desk === "Portfolio" && <Portfolio rows={rows} date={date} />}
+      {desk === "Deals" && <Deals />}
+      {desk === "Inbox" && (
+        <Inbox p={p} data={data} patch={patch} groups={groups} run={run} restoreScreen={restoreScreen} />
+      )}
+      {panel && (
+        <Sheet title={titles[panel]} key={panel} close={() => menu(null)} side={panel === "coverage"}>
+          {panel === "more" && <ExtraDesks {...nav} />}
+          {panel === "coverage" && (
+            <CoverageRail
+              rows={rows}
+              groups={groups}
+              p={p}
+              restore={restoreScreen}
+              apply={apply}
+              run={run}
+              menu={menu}
+            />
+          )}
+          {panel === "tools" && <ToolMenu {...controls} />}
+          {panel === "filters" && <Filters {...controls} rows={rows} />}
+          {panel === "columns" && (
+            <Columns
+              p={p}
+              patch={patch}
+              show={() => {
+                setFull(true);
+                menu(null);
+              }}
+            />
+          )}
+          {panel === "save" && (
+            <SaveScreen
+              p={p}
+              patch={patch}
+              rows={rows}
+              selected={current?.ticker}
+              screen={screen}
+              temporary={temporary}
+              restore={restoreScreen}
+              finish={() => {
+                menu(null);
+                say(temporary ? "Screen saved for this visit." : "Screen saved in this browser.");
+              }}
+            />
+          )}
+          {panel === "sources" && <Sources data={data} />}
+          {panel === "basis" && <Basis />}
+          {panel === "share" && (
+            <>
+              <p>Copy this public view. Private lists, questions and positions stay in your browser.</p>
+              <input aria-label="Screen link" readOnly value={link} onFocus={(e) => e.target.select()} />
+            </>
+          )}
+          {panel === "replace" && (
+            <>
+              <p>Four companies are checked. Which one should {replacement} replace?</p>
+              <div className="dv-extra">
+                {checked.map((t) => (
+                  <button
+                    key={t}
+                    aria-label={"Replace " + t}
+                    onClick={() => {
+                      pick(replaceCompany(checked, t, replacement));
+                      menu(null);
+                    }}
+                  >
+                    {t} <span>{names[t]}</span>
+                  </button>
+                ))}
+              </div>
+              <button onClick={() => menu(null)}>Cancel</button>
+            </>
+          )}
+        </Sheet>
+      )}
+      <footer>DeepValue · Saved research for education only · Logos by Logo.dev</footer>
     </div>
   );
 }

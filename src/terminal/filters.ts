@@ -25,14 +25,27 @@ export const lists: Record<string, string[]> = {
   "Industrial gases": ["APD", "LIN"],
   "Energy transition": ["FSLR", "NEE", "ETN", "GEV", "PWR", "CEG", "ALB", "FCX"],
 };
-export function split(row: ScreenRow) {
+export const positions = ["below", "split", "above", "equal"] as const;
+export type Position = (typeof positions)[number];
+export const positionNames = { below: "Both below", split: "Disagree", above: "Both above", equal: "At close" };
+
+/** Compare the saved, unrounded per-share figures. A touch is not a crossing. */
+export function position(row: ScreenRow): Position | null {
   const a = row.valuation?.dcf,
     b = row.valuation?.evEbitda,
     p = row.price;
-  return a != null && b != null && p != null && Math.min(a, b, p) > 0 ? (a - p) * (b - p) < 0 : null;
+  if (a == null || b == null || p == null || ![a, b, p].every((v) => Number.isFinite(v) && v > 0)) return null;
+  if (a === p || b === p) return "equal";
+  if (a < p) return b < p ? "below" : "split";
+  return b > p ? "above" : "split";
+}
+export function split(row: ScreenRow) {
+  const status = position(row);
+  return status == null ? null : status === "split";
 }
 export type Rule = { field: Metric; op: "<" | ">" | "<=" | ">="; limit: number | null };
 export type Filter = {
+  position?: Position;
   rules?: Rule[];
   country?: string;
   sector?: string;
@@ -42,7 +55,7 @@ export type Filter = {
   scope: string;
   hideReview: boolean;
 };
-export const initial: Filter = { text: "", maxEV: "", minGrowth: "", scope: "Chemicals", hideReview: false };
+export const initial: Filter = { text: "", maxEV: "", minGrowth: "", scope: "All companies", hideReview: false };
 export const specialty: Filter = {
   ...initial,
   text: "Specialty Chemicals",
@@ -66,6 +79,11 @@ export function screenReason(r: ScreenRow, f: Filter) {
     return r.evEbitda === null ? "Missing EV / EBITDA" : "Above maximum multiple";
   if (f.minGrowth !== "" && (r.growth === null || !(compareThreshold(r.growth, Number(f.minGrowth) / 100) >= 0)))
     return r.growth === null ? "Missing growth" : "Below minimum growth";
+  if (f.position) {
+    const status = position(r);
+    if (!status) return "Requires a positive close and two positive estimates";
+    if (status !== f.position) return positionNames[status];
+  }
   return null;
 }
 export function findRows(rows: ScreenRow[], f: Filter, custom: Record<string, string[]>) {
@@ -82,9 +100,46 @@ export function findRows(rows: ScreenRow[], f: Filter, custom: Record<string, st
         ? split(r)
         : f.scope === "Review queue"
           ? r.state === "review"
-          : f.scope === "All companies",
+          : f.scope === "Sector models"
+            ? r.kind !== "operating"
+            : f.scope === "All companies",
   );
 }
+/** Older local and shared screens encoded the crossing as a coverage list. */
+export function normalizeFilter(f: Filter): Filter {
+  return f.scope === "Method gaps" ? { ...f, scope: "All companies", position: "split" } : f;
+}
+
+export function screenRows(
+  rows: ScreenRow[],
+  raw: Filter,
+  custom: Record<string, string[]>,
+  sort: Sort,
+  desc: boolean,
+) {
+  const f = normalizeFilter(raw);
+  const scope = findRows(rows, f, custom);
+  // The denominator must reflect every other rule before applying the position test.
+  const withoutPosition = { ...f, position: undefined };
+  const excluded: { row: ScreenRow; reason: string }[] = [];
+  const universe: ScreenRow[] = [];
+  const groups: Record<Position, ScreenRow[]> = { below: [], split: [], above: [], equal: [] };
+  for (const row of scope) {
+    const reason = screenReason(row, withoutPosition);
+    if (reason) {
+      excluded.push({ row, reason });
+      continue;
+    }
+    universe.push(row);
+    const status = position(row);
+    if (status) groups[status].push(row);
+  }
+  const eligible = positions.reduce((n, key) => n + groups[key].length, 0);
+  const visible = ranked(f.position ? groups[f.position] : universe, sort, desc);
+  const flagged = visible.filter((row) => row.state === "review").length;
+  return { visible, groups, eligible, excluded, flagged, total: universe.length };
+}
+export type Screen = ReturnType<typeof screenRows>;
 export type Sort = Metric | "ticker";
 export function ranked(rows: ScreenRow[], field: Sort, desc: boolean) {
   return [...rows].sort((a, b) => {
@@ -92,13 +147,14 @@ export function ranked(rows: ScreenRow[], field: Sort, desc: boolean) {
       r = b[field];
     if (l === null || r === null) return Number(l === null) - Number(r === null);
     return (
-      (desc ? -1 : 1) * (typeof l === "number" && typeof r === "number" ? l - r : String(l).localeCompare(String(r)))
+      (desc ? -1 : 1) *
+      (typeof l === "number" && typeof r === "number" ? l - r : String(l).localeCompare(String(r)))
     );
   });
 }
 export function requestFilter(s: string): Filter | null {
   const text = s.trim().toLowerCase().replace(/[.?]$/, "");
-  if (/^(show |find )?(method gaps|valuation disagreements)$/.test(text)) return { ...initial, scope: "Method gaps" };
+  if (/^(show |find )?(method gaps|valuation disagreements)$/.test(text)) return { ...initial, position: "split" };
   // Preserve the legacy shorthand and its inclusive bounds.
   const m = text.match(
     /^(?:(?:show|find) )?specialty chemicals(?: companies)?(?: trading)? (?:at or below|up to|<=) (\d+(?:\.\d+)?)x?(?: (?:ev\s*\/\s*)?(?:ltm )?ebitda)?(?: (?:and|with) (?:nonnegative|non-negative|at least (-?\d+(?:\.\d+)?)%) (?:revenue|sales) growth(?: in the latest fiscal year)?)?$/,

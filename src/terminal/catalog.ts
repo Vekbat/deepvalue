@@ -1,5 +1,5 @@
 import { METRICS as core, METRIC_INFO as labels, type ScreenRow as Base } from "@/components/landing/screen";
-import { multiple, percent } from "@/workspace/format";
+import { formatFigure, multiple, percent } from "@/workspace/format";
 const usd = (value: number | null) =>
   value == null ? "—" : (value / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 });
 const other = {
@@ -19,9 +19,23 @@ const other = {
 };
 export const METRICS = [...core, ...(Object.keys(other) as (keyof typeof other)[])] as const;
 export type Metric = (typeof METRICS)[number];
-export const METRIC_INFO = { ...labels, ...other };
+// The saved Terminal snapshot is in USD, independently of the last open report's currency.
+const usdPerShare = (value: number | null) => formatFigure(value, "usdPerShare");
+export const METRIC_INFO = {
+  ...labels,
+  ...other,
+  price: { ...labels.price, format: usdPerShare },
+  value: { ...labels.value, format: usdPerShare },
+};
 export type ScreenRow = Base &
   Record<keyof typeof other, number | null> & {
+    ffoFiling?: {
+      url: string;
+      form: string;
+      accession: string;
+      perShare: number;
+      basis: "reported" | "computed";
+    };
     country: string | null;
     cik: string;
     fiscalEnd: string | null;
@@ -121,7 +135,7 @@ export function coverageRows(rows: ScreenRow[], fields: Metric[], origin: string
     ...rows.map((r) => [
       r.ticker,
       r.name,
-      r.value == null ? null : r.method,
+      r.method,
       r.state,
       ...fields.map((k) => (r[k] == null ? null : r[k]! * scale(k))),
       ...(fields.includes("priceToFfo") ? [r.ffoPeriodEnd ?? null] : []),

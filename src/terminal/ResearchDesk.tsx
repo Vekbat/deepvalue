@@ -1,7 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { ScreenRow } from "@/components/landing/screen";
+import { useEffect, useRef, useState } from "react";
+import { longDate } from "@/workspace/format";
+import { Sheet } from "./Navigation";
+import { SavedFilings } from "./SavedFilings";
+import { loadCompanies, researchSymbols, reviewReplacement, type LinkedDesk } from "./linkedResearch";
+import { staleSnapshot } from "./inspectorView";
 import { baskets, STEPS, STEP_LABEL, validatePlan, type ResearchPlan } from "@/ai/researchPlan";
 import { AI_LABEL } from "@/ai/modelName";
 import { savedExtraction } from "@/ai/saved";
@@ -20,8 +24,8 @@ function PassageReview() {
     <details>
       <summary>Compare disclosure language · Risks, guidance and demand</summary>
       <p>
-        Paste excerpts from two filings or earnings releases. Text stays in this tab and clears when you leave the desk.
-        Matches are literal excerpts. Changes in wording need analyst review.
+        Paste excerpts from two filings or earnings releases. Text stays in this tab and clears when you leave the
+        desk. Matches are literal excerpts. Changes in wording need analyst review.
       </p>
       <div className="rd-paste">
         <label>
@@ -69,8 +73,8 @@ function SavedReading() {
     <details>
       <summary>Saved AI extraction · Example announcement</summary>
       <p>
-        {AI_LABEL} · Saved {saved.savedOn} · Fictional training example. Verified fields from this
-        recorded response are shown below. No live request.
+        {AI_LABEL} · Saved {longDate(saved.savedOn)} · Fictional training example. Verified fields from this recorded response
+        are shown below. No live request.
       </p>
       <div className="rd-source">
         {saved.checked.figures.map((f) => (
@@ -90,178 +94,238 @@ function SavedReading() {
   ) : null;
 }
 
-type Props = { rows: ScreenRow[]; selected: string; version: string };
+type Completed = { study: Study; proposed: boolean };
 
-export function ResearchDesk({ rows, selected, version }: Props) {
-  const [draft, setDraft] = useState<ResearchPlan>({
-    symbols: selected === "APD" ? ["APD", "LIN"] : [selected],
-    frequency: "annual",
-    industry: null,
-    steps: ["history", "peers", "filings"],
-  });
-  const [scope, setScope] = useState(draft.symbols.join(" "));
-  const [study, publish] = useState<Study | null>(null);
-  const [busy, setBusy] = useState("");
-  const [error, fail] = useState("");
-  const [question, ask] = useState("");
+export function ResearchDesk({ rows, symbols, version, date, onSymbolsChange }: LinkedDesk) {
+  const [completed, setCompleted] = useState<Completed | null>(null);
   const [enabled, enable] = useState(false);
-  const [proposal, setProposal] = useState(false);
   useEffect(() => {
     const abort = new AbortController();
     fetch("/api/ai/research", { signal: abort.signal })
       .then((r) => r.json())
-      .then((response) => enable(response.enabled === true))
+      .then((response) => {
+        if (!abort.signal.aborted) enable(response.enabled === true);
+      })
       .catch(() => {});
     return () => abort.abort();
   }, []);
+
+  const ids = symbols.join(",");
+  const applied =
+    completed &&
+    completed.study.key === version &&
+    completed.study.date === date &&
+    completed.study.plan.symbols.join(",") === ids
+      ? completed
+      : null;
+  return (
+    <main className="rd-desk">
+      <div className="rd-heading">
+        <h1>Compare company disclosures</h1>
+        <small>Saved data only · No API spend{date && " · Close " + longDate(date)}</small>
+      </div>
+      <Review
+        key={[version, date, ids].join("/")}
+        rows={rows}
+        symbols={symbols}
+        version={version}
+        date={date}
+        applied={applied}
+        enabled={enabled}
+        onReviewed={(result) => {
+          setCompleted(result);
+          const next = result.study.plan.symbols;
+          if (next.join(",") !== ids) onSymbolsChange(next);
+        }}
+      />
+      <PassageReview />
+      <SavedReading />
+    </main>
+  );
+}
+
+type ReviewProps = Omit<LinkedDesk, "onSymbolsChange"> & {
+  applied: Completed | null;
+  enabled: boolean;
+  onReviewed: (result: Completed) => void;
+};
+
+function Review({ rows, symbols, version, date, applied, enabled, onReviewed }: ReviewProps) {
+  const original: ResearchPlan = applied?.study.plan ?? {
+    symbols,
+    frequency: "annual",
+    industry: null,
+    steps: ["history", "peers", "filings"],
+  };
+  const [draft, setDraft] = useState(original);
+  const [scope, setScope] = useState(symbols.join(" "));
+  const [edited, setEdited] = useState(false);
+  const [proposal, setProposal] = useState(applied?.proposed ?? false);
+  const [busy, setBusy] = useState("");
+  const [error, fail] = useState("");
+  const [question, ask] = useState("");
+  const [replacement, replace] = useState<ReturnType<typeof reviewReplacement>>(null);
+  const active = useRef<AbortController | null>(null);
+  const options = useRef<HTMLDetailsElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => () => active.current?.abort(), []);
   const universe = new Set(rows.filter((r) => r.state !== "closed").map((r) => r.ticker));
-  function change(plan: ResearchPlan, proposed = false) {
+  const names = researchSymbols(scope);
+  const changesNames = names.join(",") !== symbols.join(",");
+  function change(plan: ResearchPlan, text = scope, proposed = proposal) {
     setDraft(plan);
-    setScope(plan.symbols.join(" "));
+    setScope(text);
     setProposal(proposed);
-    publish(null);
+    setEdited(true);
     fail("");
   }
-  async function propose() {
-    setBusy("Requesting a research plan…");
+  function cancelEdits() {
+    replace(null);
+    setScope(symbols.join(" "));
+    setDraft(original);
+    setProposal(applied?.proposed ?? false);
+    setEdited(false);
     fail("");
+  }
+  function start(message: string) {
+    active.current?.abort();
+    active.current = new AbortController();
+    setBusy(message);
+    fail("");
+    return active.current.signal;
+  }
+  async function propose() {
+    const signal = start("Requesting a research plan…");
     try {
       const response = await fetch("/api/ai/research", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question, confirmPaid: true }),
+        signal,
       });
       const data = await response.json();
+      if (signal.aborted) return;
       const plan = validatePlan(data.plan, universe);
-      if (!response.ok || !plan) return fail(data.error ?? "Unsupported proposal. Select tickers and tools below.");
-      change(plan, true);
+      if (!response.ok || !plan) return fail(data.error ?? "Unsupported proposal. Select tickers and tasks.");
+      change(plan, plan.symbols.join(" "), true);
+      if (options.current) options.current.open = true;
+      field.current?.scrollIntoView({ block: "center" });
     } catch {
-      fail("No proposal received. Choose tickers and tools below.");
+      if (!signal.aborted) fail("No proposal received. Choose tickers and tasks.");
     } finally {
-      setBusy("");
+      if (!signal.aborted) setBusy("");
     }
   }
-  async function run() {
-    publish(null);
-    const plan = validatePlan(
-      {
-        ...draft,
-        symbols: scope
-          .toUpperCase()
-          .trim()
-          .split(/[\s,]+/),
-      },
-      universe,
-    );
+  async function run(requested = names) {
+    if (busy) return;
+    const choice = reviewReplacement(symbols, requested);
+    if (choice && requested.every((t) => universe.has(t))) {
+      replace(choice);
+      return;
+    }
+    const plan = validatePlan({ ...draft, symbols: requested }, universe);
     if (!plan) return fail("Choose one to four distinct covered tickers and at least one task.");
-    fail("");
-    setBusy("Reading saved disclosures…");
+    const signal = start("Reading saved disclosures…");
+    setEdited(true);
     try {
-      const params = new URLSearchParams({ detail: "1", symbols: plan.symbols.join(","), snapshot: version });
-      const response = await fetch("/api/terminal?" + params);
-      if (response.status === 409) return fail("The snapshot changed. Reload before running this review.");
-      if (!response.ok) throw Error();
-      const data = await response.json();
-      if (
-        data.key !== version ||
-        data.results.length !== plan.symbols.length ||
-        !plan.symbols.every((s, i) => data.results[i]?.detail?.ticker === s && data.results[i].ticker === s)
-      )
-        throw Error();
-      publish({ companies: data.results, plan, key: data.key, date: data.date });
-    } catch {
-      fail("Could not verify all requested filings. Check the symbols or retry.");
+      const companies = await loadCompanies({ rows, symbols: plan.symbols, version, date }, signal);
+      if (signal.aborted) return;
+      setEdited(false);
+      setScope(plan.symbols.join(" "));
+      if (options.current) options.current.open = false;
+      onReviewed({ study: { companies, plan, key: version, date }, proposed: proposal });
+    } catch (e) {
+      if (!signal.aborted)
+        fail(e instanceof Error ? e.message : "Could not verify all requested filings. Try again.");
     } finally {
-      setBusy("");
+      if (!signal.aborted) setBusy("");
     }
   }
   return (
-    <main className="rd-desk">
-      <div className="dv-eyebrow">Research / saved coverage</div>
-      <h1>Compare company disclosures</h1>
-      <p>
-        Choose a starting group or enter up to four tickers. Review the scope before running the calculations. Industry
-        baskets suggest candidates for diligence. They do not establish exposure to a theme.
-      </p>
-      {enabled && (
-        <details>
-          <summary>Ask AI to propose a research plan</summary>
-          <p>
-            Only this question is sent to the AI provider. Keep it free of confidential information. Each request uses paid
-            API credits.
-          </p>
-          <div className="dv-tools">
-            <input
-              aria-label="Research question for AI"
-              value={question}
-              maxLength={600}
-              onChange={(e) => ask(e.target.value)}
-              placeholder="Compare electronic materials margins and transactions"
-            />
-            <button onClick={propose} disabled={!!busy || question.trim().length < 5}>
-              Send paid request
-            </button>
-          </div>
-        </details>
-      )}
-      <fieldset disabled={!!busy}>
-        <div className="dv-buttons">
-          {baskets.map((b) => (
-            <button
-              key={b.name}
-              onClick={() => change({ ...draft, symbols: [...b.symbols], industry: b.industry, steps: [...STEPS] })}
-            >
-              {b.name}
-            </button>
-          ))}
-        </div>
-        {proposal && (
-          <p className="dv-note">Proposed by {AI_LABEL}. Review and edit the scope before running.</p>
-        )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            run();
-          }}
-        >
-          <div className="dv-tools">
+    <>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          run();
+        }}
+        aria-label="Review saved companies"
+      >
+        <fieldset disabled={!!busy}>
+          <div className="rd-controls">
             <label>
               Tickers
               <input
+                ref={field}
                 value={scope}
                 maxLength={60}
-                onChange={(e) => {
-                  fail("");
-                  setScope(e.target.value);
-                  publish(null);
-                  setProposal(false);
-                }}
+                placeholder="Up to four tickers"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                autoCapitalize="characters"
+                aria-invalid={!!error && edited}
+                aria-describedby={error ? "rd-error" : undefined}
+                onChange={(e) => change(draft, e.target.value)}
               />
             </label>
             <select
               aria-label="Reporting frequency"
               value={draft.frequency}
-              onChange={(e) =>
-                change({ ...draft, symbols: scope.split(" "), frequency: e.target.value as ResearchPlan["frequency"] })
-              }
+              onChange={(e) => change({ ...draft, frequency: e.target.value as ResearchPlan["frequency"] })}
             >
               <option value="annual">Fiscal years</option>
               <option value="quarterly">Fiscal quarters</option>
             </select>
-            {draft.industry && (
-              <select
-                aria-label="Deal industry"
-                value={draft.industry}
-                onChange={(e) =>
-                  change({ ...draft, symbols: scope.split(" "), industry: e.target.value as ResearchPlan["industry"] })
-                }
-              >
-                {["Chemicals", "Hardware and semiconductors", "Utilities", "Oil and gas"].map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            )}
+            <button type="submit" className="dv-primary">
+              Run review
+            </button>
           </div>
+          {proposal && (
+            <p className="dv-note">
+              Plan proposed by {AI_LABEL}. {edited && "Review the tickers and tasks before running."}
+            </p>
+          )}
+          {edited && !busy && (
+            <div className="rd-pending">
+              <small>
+                {changesNames
+                  ? "Running this review updates the Terminal comparison."
+                  : "Run the review to apply these changes."}
+              </small>
+              <button type="button" onClick={cancelEdits}>
+                Cancel edits
+              </button>
+            </div>
+          )}
+        </fieldset>
+      </form>
+      <div role="status">{busy}</div>
+      {error && (
+        <div className="dv-tools">
+          <p id="rd-error" role="alert" className="dv-warn">
+            {error}
+          </p>
+          {error === staleSnapshot && <button onClick={() => location.reload()}>Reload Terminal</button>}
+        </div>
+      )}
+      <div aria-busy={!!busy}>
+        {!edited &&
+          (applied ? (
+            <ResearchEvidence study={applied.study} />
+          ) : (
+            <SavedFilings rows={rows} symbols={symbols} version={version} date={date}>
+              {(companies) => (
+                <ResearchEvidence
+                  study={{ companies, key: version, date, plan: { ...draft, steps: ["history"] } }}
+                  preview
+                />
+              )}
+            </SavedFilings>
+          ))}
+      </div>
+      <details ref={options} className="rd-options">
+        <summary>Review options · {draft.steps.length} tasks and example groups</summary>
+        <fieldset disabled={!!busy}>
           <div className="rd-steps">
             {STEPS.map((key) => (
               <label key={key}>
@@ -271,7 +335,6 @@ export function ResearchDesk({ rows, selected, version }: Props) {
                   onChange={(e) =>
                     change({
                       ...draft,
-                      symbols: scope.split(" "),
                       industry: key === "transactions" ? (e.target.checked ? "Chemicals" : null) : draft.industry,
                       steps: e.target.checked ? [...draft.steps, key] : draft.steps.filter((s) => s !== key),
                     })
@@ -281,23 +344,89 @@ export function ResearchDesk({ rows, selected, version }: Props) {
               </label>
             ))}
           </div>
-          <div className="dv-tools">
-            <button type="submit" className="dv-primary">
-              Run review
-            </button>
-            <small>Saved data only · No API spend</small>
+          {draft.industry && (
+            <label>
+              Deal industry
+              <select
+                aria-label="Deal industry"
+                value={draft.industry}
+                onChange={(e) => change({ ...draft, industry: e.target.value as ResearchPlan["industry"] })}
+              >
+                {["Chemicals", "Hardware and semiconductors", "Utilities", "Oil and gas"].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p>
+            Load a starting group and review its companies. Industry membership alone does not establish exposure.
+          </p>
+          <div className="dv-buttons">
+            {baskets.map((b) => (
+              <button
+                key={b.name}
+                onClick={() =>
+                  change(
+                    { ...draft, symbols: [...b.symbols], industry: b.industry, steps: [...STEPS] },
+                    b.symbols.join(" "),
+                    false,
+                  )
+                }
+              >
+                {b.name}
+              </button>
+            ))}
           </div>
-        </form>
-      </fieldset>
-      <div role="status">{busy}</div>
-      {error && (
-        <p role="alert" className="dv-warn">
-          {error}
-        </p>
+        </fieldset>
+      </details>
+      {enabled && (
+        <details>
+          <summary>Ask AI to propose a research plan</summary>
+          <p>
+            Only this question is sent to the AI provider. Keep it free of confidential information. Each request uses
+            paid API credits.
+          </p>
+          <div className="dv-tools">
+            <input
+              aria-label="Research question for AI"
+              value={question}
+              maxLength={600}
+              onChange={(e) => ask(e.target.value)}
+              disabled={!!busy}
+              placeholder="Compare electronic materials margins and transactions"
+            />
+            <button onClick={propose} disabled={!!busy || question.trim().length < 5}>
+              Send paid request
+            </button>
+          </div>
+        </details>
       )}
-      {study && <ResearchEvidence study={study} />}
-      <PassageReview />
-      <SavedReading />
-    </main>
+      {replacement && (
+        <Sheet
+          title={
+            replacement.incoming
+              ? "Which company should " + replacement.incoming + " replace?"
+              : "Which company should be left out of this review?"
+          }
+          close={cancelEdits}
+        >
+          <div className="dv-buttons">
+            {replacement.choices.map(({ ticker, symbols: next }) => (
+              <button
+                key={ticker}
+                onClick={() => {
+                  replace(null);
+                  setScope(next.join(" "));
+                  run(next);
+                }}
+              >
+                {(replacement.incoming ? "Replace " : "Leave out ") + ticker}
+              </button>
+            ))}
+            <button onClick={cancelEdits}>Cancel</button>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }

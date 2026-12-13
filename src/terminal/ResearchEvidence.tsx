@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
-import type { ScreenRow } from "@/components/landing/screen";
+import { CompanyLogo } from "@/components/ui/CompanyLogo";
+import { longDate } from "@/workspace/format";
+import type { Company } from "./linkedResearch";
+import { reviewSummary } from "./reviewSummary";
 import { PRECEDENT_LIBRARY } from "@/data/precedents/library";
 import type { ResearchPlan } from "@/ai/researchPlan";
-import type { Research } from "./data";
 import { LINES, observations, yearGrowth } from "./researchData";
 import { outcomes } from "./outcomes";
 import { download } from "./download";
@@ -16,10 +18,11 @@ const show = (n: number | null, digits = 1, suffix = "") => {
   return n < 0 ? "(" + magnitude + ")" : magnitude;
 };
 const pct = (n: number | null) => (n === null ? "—" : show(100 * n, 1, "%"));
-type Company = ScreenRow & { detail: Research };
 export type Study = { companies: Company[]; plan: ResearchPlan; key: string; date: string | null };
 
-function FiscalReview({ study }: { study: Study }) {
+function FiscalReview({ study, preview }: { study: Study; preview: boolean }) {
+  const source = useRef<HTMLDivElement>(null);
+  const [expanded, expand] = useState(!preview);
   const [picked, select] = useState(0);
   const [all, toggle] = useState(false);
   const [failed, fail] = useState(false);
@@ -37,7 +40,16 @@ function FiscalReview({ study }: { study: Study }) {
   });
   const results = observationsByTicker.flatMap((points) => (all ? points : points.slice(0, 1)));
   const point = results[picked] ?? results[0];
+  const missing = study.companies.filter((_, i) => !observationsByTicker[i].length);
   if (!point) return <p>No saved figures for the requested periods.</p>;
+  const company = study.companies.find((c) => c.ticker === point.ticker)!;
+  const fields = [...point.fields.map((field) => ({ ...field, name: LINES[field.key] })), ...point.inputs];
+  const period = "FY" + point.fiscalYear + (point.period === "FY" ? "" : " " + point.period);
+  function inspect(index: number) {
+    select(index);
+    expand(true);
+    source.current?.scrollIntoView({ block: "nearest" });
+  }
 
   async function save() {
     fail(false);
@@ -111,13 +123,21 @@ function FiscalReview({ study }: { study: Study }) {
   return (
     <>
       <div className="dv-row">
-        <h3>Operating comparison</h3>
+        <h2>{preview ? "Latest fiscal results" : "Operating comparison"}</h2>
+        <span className="rd-hint">
+          Before model adjustments · <span id="rd-period-hint">Select a period for sources</span>
+        </span>
         <div className="dv-buttons">
           <button
             aria-pressed={all}
             onClick={() => {
               toggle(!all);
-              select(0);
+              const offset = study.companies.findIndex((c) => c.ticker === point.ticker);
+              select(
+                observationsByTicker
+                  .slice(0, offset)
+                  .reduce((n, points) => n + (all ? Math.min(1, points.length) : points.length), 0),
+              );
             }}
           >
             {all ? "Latest only" : "Full history"}
@@ -126,74 +146,110 @@ function FiscalReview({ study }: { study: Study }) {
         </div>
       </div>
       {failed && <p role="alert">Could not export the research workbook. Try again.</p>}
-      <p>
-        Fiscal {annual ? "years" : "quarters"} · Millions in reporting currency before model adjustments. Select a
-        period to inspect each input.
+      <p className="rd-subtitle">
+        {annual ? "Fiscal years" : "Fiscal quarters"} · Millions before model adjustments. Select a period for its
+        sources.<span className="rd-paired"> FCF means free cash flow.</span>
       </p>
+      {missing.length > 0 && (
+        <p className="dv-warn">No saved periods for {missing.map((c) => c.ticker).join(", ")}.</p>
+      )}
       <div className="dv-scroll">
-        <table aria-label="Fiscal comparison">
+        <table aria-label="Fiscal comparison" className="rd-fiscal">
           <thead>
             <tr>
-              <th>Company · Period end</th>
-              <th>Unit</th>
-              <th>Revenue</th>
-              <th>YoY</th>
-              <th>EBITDA</th>
-              <th>Margin</th>
-              <th>Free cash flow</th>
+              <th>Company · Period</th>
+              <th>
+                Revenue<small className="rd-paired">YoY</small>
+              </th>
+              <th className="rd-standalone">YoY</th>
+              <th>
+                EBITDA<small className="rd-paired">Margin</small>
+              </th>
+              <th className="rd-standalone">Margin</th>
+              <th>
+                <span className="rd-standalone">Free cash flow</span>
+                <span className="rd-paired">FCF</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {results.map((p, i) => (
-              <tr key={p.ticker + p.date} aria-selected={p === point} onClick={() => select(i)}>
+              <tr key={p.ticker + p.date} aria-selected={p === point} onClick={() => inspect(i)}>
                 <td>
-                  <button onClick={() => select(i)}>
-                    {p.ticker} · {p.date}
+                  <button aria-controls="rd-inputs" aria-describedby="rd-period-hint">
+                    <CompanyLogo
+                      ticker={p.ticker}
+                      name={study.companies.find((c) => c.ticker === p.ticker)!.name}
+                    />
+                    <span>
+                      <b>{p.ticker}</b> · FY{p.fiscalYear}
+                      {p.period !== "FY" && " " + p.period}
+                      <small>
+                        {p.date} · {p.currency} m
+                      </small>
+                    </span>
                   </button>
                 </td>
-                <td>{p.currency}</td>
-                <td>{show(p.revenue)}</td>
-                <td>{pct(p.growth)}</td>
-                <td>{show(p.ebitda)}</td>
-                <td>{pct(p.margin)}</td>
+                <td>
+                  {show(p.revenue)}
+                  <small className="rd-paired">{pct(p.growth)}</small>
+                </td>
+                <td className="rd-standalone">{pct(p.growth)}</td>
+                <td>
+                  {show(p.ebitda)}
+                  <small className="rd-paired">{pct(p.margin)}</small>
+                </td>
+                <td className="rd-standalone">{pct(p.margin)}</td>
                 <td>{show(p.cashFlow)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <div className="rd-source">
-        <div className="dv-eyebrow">
-          {point.ticker} / FY{point.fiscalYear} {point.period !== "FY" && point.period} / {point.date} /{" "}
-          {point.currency} m
+      <div id="rd-inputs" ref={source} className="rd-source" role="region" aria-label="Selected period sources">
+        <div className="dv-eyebrow" aria-live="polite">
+          {point.ticker} · {period} · {point.date} · {point.currency} m
         </div>
-        {[...point.fields.map((field) => ({ ...field, name: LINES[field.key] })), ...point.inputs].map((field) => (
+        {fields.slice(0, expanded ? fields.length : 1).map((field) => (
           <div key={field.name}>
             <b>
               {field.name} · {show(field.amount)}
             </b>
             {field.ref?.url ? (
-              <a target="_blank" rel="noreferrer" href={field.ref.url}>
-                {field.ref.text} <ExternalLink size={13} />
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href={field.ref.url}
+                aria-label={[point.ticker, period, field.name, point.currency + " m", "SEC", field.ref.text].join(
+                  " · ",
+                )}
+              >
+                SEC · {field.ref.text} <ExternalLink size={13} />
               </a>
             ) : (
               <span>{field.ref?.text ?? "No supported amount"}</span>
             )}
           </div>
         ))}
-        <p>
-          Margin = EBITDA ÷ revenue. Free cash flow = operating cash flow + signed capex.
-          {point.growth !== null && point.prior
-            ? " Growth = revenue ÷ " + show(point.prior.revenue) + "m at " + point.prior.date + " less one."
-            : " No comparable positive prior-year revenue."}{" "}
-          A dash means missing evidence or an undefined ratio.
-        </p>
-        {point.change && (
-          <p className="dv-warn">
-            The operating cash flow source changed from the prior year. Check the filing tags before interpreting the
-            movement.
+        {expanded && (
+          <p>
+            Margin = EBITDA ÷ revenue. Free cash flow = operating cash flow + signed capex.
+            {point.growth !== null && point.prior
+              ? " Growth = revenue ÷ " + show(point.prior.revenue) + "m at " + longDate(point.prior.date) + " less one."
+              : " No comparable positive prior-year revenue."}{" "}
+            A dash means missing evidence or an undefined ratio.
           </p>
         )}
+        {company.state === "review" && <p className="dv-warn">{reviewSummary(company)}</p>}
+        {point.change && (
+          <p className="dv-warn">
+            The operating cash flow source changed from the prior year. Check the filing tags before interpreting
+            the movement.
+          </p>
+        )}
+        <button aria-expanded={expanded} onClick={() => expand(!expanded)}>
+          {expanded ? "Show revenue only" : "All inputs and calculations"}
+        </button>
       </div>
     </>
   );
@@ -241,12 +297,13 @@ function Filings({ companies }: { companies: Company[] }) {
 function PeerReview({ study }: { study: Study }) {
   return (
     <>
-      <h3>Trading comparables · {study.date ?? "Undated saved prices"}</h3>
+      <h3>Trading comparables · {study.date ? longDate(study.date) : "Undated saved prices"}</h3>
       <p>
-        Current monitor multiples use LTM inputs. Check sector fit and adjustments before applying them. Implied values
-        below are saved scenarios in USD per share.
+        Current monitor multiples use LTM inputs. Check sector fit and adjustments before applying them. Implied
+        values below are saved scenarios in USD per share.
       </p>
-      {study.companies.map(({ ticker, detail, valuation, note, state, group, evEbitda }) => {
+      {study.companies.map((company) => {
+        const { ticker, detail, state, group, evEbitda } = company;
         const peers = detail.peers;
         const base = peers?.sets[0]?.price ?? null;
         const impact =
@@ -265,21 +322,27 @@ function PeerReview({ study }: { study: Study }) {
             {peers ? (
               <div>
                 <b>
-                  EV / EBITDA {show(evEbitda, 2, "x")} · {detail.period ?? "Period unavailable"}
+                  EV / EBITDA {show(evEbitda, 2, "x")} · Adjusted EBITDA{" "}
+                  {show(company.ebitda === null ? null : company.ebitda / 1e6)} USD m ·{" "}
+                  {detail.period ?? "Period unavailable"}
                 </b>
-                <p>{peers.note ?? "Review the selected companies against the target’s business mix."}</p>
+                <p>
+                  {peers.note?.replace(/\b\d{4}-\d{2}-\d{2}\b/g, longDate) ??
+                    "Review the selected companies against the target’s business mix."}
+                </p>
                 {largest && (
                   <p>
-                    Largest omission effect · Without {largest.excluded}, the peer estimate moves from {show(base, 2)}{" "}
-                    to {show(largest.price, 2)}. Test the rationale before changing the set.
+                    {largest.impact === 0
+                      ? `The peer estimate stays at ${show(base, 2)} USD per share for every available omission.`
+                      : show(base, 2) === show(largest.price, 2)
+                        ? "The largest omission effect is less than one cent per share."
+                        : `Largest omission effect · Without ${largest.excluded}, the peer estimate moves from ${show(base, 2)} to ${show(largest.price, 2)} USD per share. Test the rationale before changing the set.`}
                   </p>
                 )}
-                {state === "review" && (
-                  <p className="dv-warn">{valuation?.review ?? note ?? "Review model assumptions."}</p>
-                )}
+                {state === "review" && <p className="dv-warn">{reviewSummary(company)}</p>}
               </div>
             ) : (
-              <p>Open the specialist model for applicable comparisons.</p>
+              <p>{reviewSummary(company) || "Open the specialist model for applicable comparisons."}</p>
             )}
           </div>
         );
@@ -288,15 +351,12 @@ function PeerReview({ study }: { study: Study }) {
   );
 }
 
-export function ResearchEvidence({ study }: { study: Study }) {
+export function ResearchEvidence({ study, preview = false }: { study: Study; preview?: boolean }) {
   const { plan } = study;
   const deals = PRECEDENT_LIBRARY.deals.filter((d) => d.industryGroup === plan.industry);
   return (
     <section className="rd-results">
-      <div className="dv-eyebrow">
-        Snapshot {study.key} / {plan.frequency} / {plan.symbols.join(" · ")}
-      </div>
-      {plan.steps.includes("history") && <FiscalReview study={study} />}
+      {plan.steps.includes("history") && <FiscalReview study={study} preview={preview} />}
       {plan.steps.includes("peers") && <PeerReview study={study} />}
       {plan.steps.includes("filings") && <Filings companies={study.companies} />}
       {plan.steps.includes("transactions") && (
@@ -311,10 +371,10 @@ export function ResearchEvidence({ study }: { study: Study }) {
                 <a href={deal.pressRelease} target="_blank" rel="noreferrer">
                   {deal.target} / {deal.acquirer}
                 </a>{" "}
-                · {deal.announced} ·{" "}
+                · {longDate(deal.announced)} ·{" "}
                 {outcome ? (
                   <a target="_blank" rel="noreferrer" href={outcome.source}>
-                    {outcome.status} {outcome.date}
+                    {outcome.status} {longDate(outcome.date)}
                   </a>
                 ) : (
                   "Outcome unverified"
@@ -324,6 +384,9 @@ export function ResearchEvidence({ study }: { study: Study }) {
           })}
         </details>
       )}
+      <small>
+        Snapshot {study.key} · {plan.frequency} · {plan.symbols.join(" · ")}
+      </small>
     </section>
   );
 }

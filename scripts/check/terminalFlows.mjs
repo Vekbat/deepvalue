@@ -1,0 +1,729 @@
+// Isolated demo profiles only. The WebKit checks simulate touch and rotation, not a physical phone.
+import { chromium, webkit } from "playwright-core";
+import excel from "exceljs";
+import { strict as assert } from "node:assert";
+import { mkdtempSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const url = "http://127.0.0.1:" + (process.env.PORT || 3147) + "/terminal";
+const output = process.env.TERMINAL_CHECK_DIR || mkdtempSync(join(tmpdir(), "deepvalue-flows-"));
+mkdirSync(output, { recursive: true });
+const storage = "deepvalue:terminal:v1";
+const basket = "deepvalue:holdings:tab:v1";
+const ordered = ["ALB", "CF", "DD", "DOW"];
+const button = (root, name) => root.getByRole("button", { name, exact: true });
+const grid = ".dv-coverage";
+
+async function profile(browser, width, height, mobile) {
+  const page = await browser.newPage({
+    viewport: { width, height },
+    hasTouch: mobile,
+    isMobile: mobile,
+    reducedMotion: "reduce",
+    deviceScaleFactor: 1,
+    acceptDownloads: true,
+  });
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/api/ai/**", (route) => {
+    if (route.request().method() !== "GET") {
+      errors.push("Unexpected paid request");
+      return route.abort();
+    }
+    return route.continue();
+  });
+  const act = (locator) => (mobile ? locator.tap() : locator.click());
+  const press = (name, root = page) => act(button(root, name));
+  const workbook = async (name, root = page) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), press(name, root)]);
+    const book = new excel.Workbook();
+    await book.xlsx.readFile(await file.path());
+    return book;
+  };
+  const shot = async (name) => {
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+      name + " page overflow",
+    );
+    await page.screenshot({ path: join(output, width + "-" + name + ".png"), animations: "disabled" });
+  };
+  const nav = async (name) => {
+    const bar = page.locator(mobile ? ".dv-mobile-nav" : ".dv-desktop-nav");
+    if (mobile && !["Monitor", "Compare", "Saved"].includes(name)) {
+      await press("More", bar);
+      await press(name, page.getByRole("dialog"));
+    } else if (name === "Compare") await act(bar.getByRole("button", { name: /^Compare\b/ }));
+    else await press(name, bar);
+  };
+  const dialog = page.getByRole("dialog");
+  const command = async (q, shortcut = "/") => {
+    const field = page.getByLabel("Command or company");
+    if (mobile) await act(field);
+    else {
+      await page.keyboard.press(shortcut);
+      await page.waitForFunction(() => document.activeElement?.ariaLabel === "Command or company");
+    }
+    await field.fill(q);
+    if (mobile) await press("Run command");
+    else await field.press("Enter");
+  };
+  const close = async () => {
+    if (mobile) await press("Back to list");
+    else {
+      await page.keyboard.press("Escape");
+      await page.locator(".dv-coverage :focus").waitFor();
+    }
+  };
+  const scrollTop = () => page.locator(grid).evaluate((el) => el.scrollTop);
+  const visible = () =>
+    page.waitForFunction(() => {
+      const box = document.querySelector(".dv-coverage");
+      const rect = box?.querySelector("tr[aria-selected=true]")?.getBoundingClientRect();
+      if (!rect || rect.height === 0) return false;
+      return (
+        rect.top >= box.getBoundingClientRect().top + box.querySelector("thead").offsetHeight - 1 &&
+        rect.bottom <= box.getBoundingClientRect().bottom + 1
+      );
+    });
+  const read = async () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), storage);
+  const inspect = async (ticker) => {
+    await command(ticker);
+    await page.locator(".dv-inspector-pin .dv-name small").filter({ hasText: ticker }).waitFor();
+  };
+  const returnFromCompany = async (ticker, name) => {
+    await page.waitForURL((location) => location.pathname === "/company/" + ticker);
+    await page.getByText(name, { exact: true }).first().waitFor({ state: "attached" });
+    await page.goBack();
+    await page.waitForURL(url);
+  };
+  const checked = (t) => page.getByLabel("Compare " + t, { exact: true });
+  const omit = page.getByLabel("Omit one peer");
+  const checkNames = async (expected) =>
+    assert.deepEqual(
+      await page
+        .locator(".dv-comparison-grid thead button > span:last-child")
+        .allTextContents()
+        .then((t) => t.map((s) => s.trim())),
+      expected,
+    );
+  async function rowCount() {
+    return page.locator(grid).evaluate((box) => {
+      const y = box.getBoundingClientRect().top + box.querySelector("thead").offsetHeight;
+      return [...box.querySelectorAll("tbody tr")].filter((r) => {
+        const b = r.getBoundingClientRect();
+        return b.height > 0 && b.bottom <= box.getBoundingClientRect().bottom + 0.5 && b.top >= y - 1;
+      }).length;
+    });
+  }
+  const start = async () => {
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
+    await page.waitForFunction((key) => localStorage.getItem(key) !== null, storage);
+    await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    await page.locator(".dv-peer-test").waitFor({ state: "attached" });
+  };
+  try {
+    await start();
+    await shot("overview");
+    assert.equal(await page.locator(grid + " tbody tr").count(), 131);
+    await page.getByText("Saved close Dec 8, 2026", { exact: true }).first().waitFor();
+    const minimumRows = !mobile ? 10 : height <= 320 ? 3 : width > height ? 4 : 6;
+    assert.ok((await rowCount()) >= minimumRows);
+    const dimensions = await page.evaluate(() => {
+      const band = document.querySelector(".dv-bands");
+      const row = document.querySelector("tr[data-ticker=NVDA]");
+      const controls = [
+        ...band.querySelectorAll("button"),
+        row.querySelector(".dv-check"),
+        row.querySelector(".dv-ticker button"),
+      ];
+      return {
+        chart: band.scrollWidth - band.clientWidth,
+        cut:
+          row.querySelector(".dv-visual").getBoundingClientRect().right -
+          document.querySelector(".dv-coverage").getBoundingClientRect().right,
+        minTap: Math.min(
+          ...controls.flatMap((el) => [el.getBoundingClientRect().height, el.getBoundingClientRect().width]),
+        ),
+      };
+    });
+    assert.ok(dimensions.chart < 2 && dimensions.cut < 2, JSON.stringify(dimensions));
+    if (mobile) {
+      assert.ok(dimensions.minTap >= 44);
+      await press("Full columns");
+      assert.ok(
+        await page.locator(".dv-full").evaluate((el) => el.scrollWidth > el.clientWidth || innerWidth >= 700),
+      );
+      await press("Summary");
+    } else {
+      const activeCell = page.locator(".dv-coverage tr[aria-selected=true] td").first();
+      const activeColor = await activeCell.evaluate((el) => getComputedStyle(el).backgroundColor);
+      await activeCell.hover();
+      assert.equal(await activeCell.evaluate((el) => getComputedStyle(el).backgroundColor), activeColor);
+      await press("Collapse valuation overview");
+      assert.ok((await rowCount()) >= 10);
+      await shot("compact");
+      await press("Expand valuation overview");
+      await command("DIS");
+      await page.locator('tr[data-ticker="DIS"]:focus').waitFor();
+      await visible();
+      await page.keyboard.press("Space");
+      assert.ok(await checked("DIS").isChecked());
+      await page.keyboard.press("Space");
+      await page.keyboard.press("ArrowDown");
+      assert.notEqual(await page.locator(".dv-coverage tr:focus").getAttribute("data-ticker"), "DIS");
+      await page.keyboard.press("ArrowUp");
+      await page.locator('tr[data-ticker="DIS"]:focus').waitFor();
+      await close();
+    }
+
+    const field = page.getByLabel("Command or company");
+    await act(field);
+    await field.fill("zzzzzzzzz");
+    assert.equal(await field.getAttribute("aria-controls"), null);
+    await field.fill("Disney");
+    await act(page.getByRole("option", { name: /DIS.*Walt Disney/ }));
+    await page.locator(".dv-side h2").getByText("Walt Disney").waitFor();
+    await omit.selectOption("LYV");
+    const test = page.locator(".dv-peer-result");
+    await test.getByText("$118.05", { exact: true }).waitFor();
+    assert.match(await test.innerText(), /both estimates sit below the close/i);
+    const comparison = page.locator(".dv-saved-comparison");
+    for (const price of ["$133.07", "$107.70", "$172.57"])
+      assert.ok((await comparison.innerText()).includes(price));
+    await shot("disney");
+    await act(page.locator(".dv-method-peers"));
+    const source = page.locator(".dv-issuer-evidence");
+    assert.match(await source.locator(".dv-evidence-focus").innerText(), /\$172\.57 per share/);
+    await act(page.locator(".dv-peer-total"));
+    assert.match(await source.locator(".dv-evidence-focus").innerText(), /Without LYV.*\$118\.05 per share/s);
+    await shot("peer-evidence");
+    await act(source.locator(":scope > summary"));
+    await press("Peers");
+    await page.getByRole("heading", { name: "Peer sensitivity" }).waitFor();
+    if (mobile) {
+      await page.setViewportSize(width > height ? { width: 390, height: 844 } : { width: 844, height: 390 });
+      await page
+        .locator(".dv-case-line")
+        .getByText(/Without LYV.*118.05/)
+        .waitFor();
+      await page.waitForFunction(() => {
+        const heading = document.querySelector(".dv-peer-table thead")?.getBoundingClientRect();
+        const pin = document.querySelector(".dv-inspector-pin")?.getBoundingClientRect();
+        const result = document.querySelector(".dv-peer-table tr[aria-current=true]")?.getBoundingClientRect();
+        const tabs = document.querySelector(".dv-issuer-tabs").getBoundingClientRect();
+        return (
+          heading &&
+          result &&
+          pin &&
+          heading.top >= pin.bottom - 1 &&
+          result.bottom <= innerHeight + 1 &&
+          tabs.top >= pin.bottom - 1 &&
+          tabs.top <= pin.bottom + 3
+        );
+      });
+      await shot("rotation");
+      assert.equal(await omit.inputValue(), "LYV");
+    }
+    await press("Reset peer test");
+    await test.getByText("$172.57", { exact: true }).waitFor();
+    await close();
+    await visible();
+    if (mobile) await page.setViewportSize({ width, height });
+    if (!mobile) {
+      await command("DIS filings");
+      const selectedTab = (name) => page.locator(".dv-issuer-tabs button[aria-pressed=true]").getByText(name);
+      await selectedTab("Filings").waitFor();
+      await press("Overview", page.locator(".dv-issuer-tabs"));
+      await omit.selectOption("LYV");
+      await act(page.getByRole("button", { name: /^DIS Market value,/ }));
+      await page
+        .locator(".dv-issuer-evidence[open] .dv-evidence-focus")
+        .getByText(/Market value/)
+        .waitFor();
+      await test.getByText("$118.05", { exact: true }).waitFor();
+      await command("DIS filings");
+      await selectedTab("Filings").waitFor();
+      await close();
+      assert.equal(await omit.inputValue(), "LYV");
+      await press("Reset peer test");
+      await page.keyboard.press("Escape");
+      await page.locator("tr[data-ticker=DIS]").focus();
+    }
+    for (const [ticker, check] of [
+      ["JPM", "Excess return"],
+      ["PLD", "Net asset value (NAV)"],
+      ["IFF", "Valuation withheld"],
+    ]) {
+      await inspect(ticker);
+      assert.ok((await comparison.innerText()).includes(check), ticker);
+      await close();
+    }
+    // Restoring a valid public screen should reveal its selected issuer even below the fold.
+    await command("Chemicals");
+    await page.getByRole("button", { name: "Coverage list, Chemicals" }).waitFor();
+    const shared = url + "?screen=" + encodeURIComponent(JSON.stringify({ selected: "DIS" }));
+    const openShared = async () => {
+      await page.goto(shared);
+      await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+      await page.locator(".dv-coverage tr[data-ticker=DIS][aria-selected=true]").waitFor();
+      await visible();
+      assert.equal((await read()).filter.scope, "Chemicals");
+    };
+    await openShared();
+    if (width === 1280 || width === 390) {
+      // Changing a figure inside the inspector must supersede the original table cell.
+      await act(page.getByRole("button", { name: /^DIS saved close/ }));
+      await omit.selectOption("LYV");
+      await act(page.locator(".dv-peer-total"));
+      await act(page.getByRole("link", { name: /Trace statement lines/ }));
+      await returnFromCompany("DIS", "Walt Disney");
+      await page.locator(".dv-issuer-evidence[open] summary:focus").waitFor();
+      await page
+        .locator(".dv-evidence-focus")
+        .getByText(/Without LYV.*118.05/)
+        .first()
+        .waitFor();
+      assert.equal(await omit.inputValue(), "LYV");
+      assert.equal((await read()).filter.scope, "Chemicals");
+      await close();
+    }
+    await press("Restore previous view");
+    await page.getByRole("button", { name: "Coverage list, Chemicals" }).waitFor();
+    await openShared();
+    await press("Keep this view");
+    await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key)).selected === "DIS", storage);
+    await act(page.getByRole("button", { name: /^Coverage list/ }));
+    await act(dialog.locator(".dv-lists button").filter({ hasText: /^Chemicals/ }));
+    await inspect("APD");
+    await omit.selectOption("LIN");
+    await test.getByText("$361.46", { exact: true }).waitFor();
+    await shot("apd");
+    await close();
+    assert.equal(await page.locator("tr[aria-selected=true]").getAttribute("data-ticker"), "APD");
+    for (const t of ordered) await act(checked(t));
+    const fifth = page.locator('tr[data-ticker="ECL"]');
+    if (mobile) await act(checked("ECL"));
+    else {
+      await fifth.focus();
+      await page.keyboard.press("Space");
+    }
+    await dialog.getByText(/Four companies are checked/).waitFor();
+    await press("Cancel", dialog);
+    for (const t of ordered) assert(await checked(t).isChecked());
+    assert(!(await checked("ECL").isChecked()));
+    await act(checked("ECL"));
+    await press("Replace CF", dialog);
+    assert(await checked("ECL").isChecked());
+    assert(!(await checked("CF").isChecked()));
+    await act(checked("CF"));
+    await press("Replace ECL", dialog);
+    if (width === 1280 || width === 390) {
+      await inspect("APD");
+      if (mobile) await act(page.getByRole("link", { name: /Open company model/ }));
+      else {
+        await close();
+        await page.keyboard.press("Enter");
+      }
+      await returnFromCompany("APD", "Air Products");
+      await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]:focus").waitFor();
+      await visible();
+      for (const t of ordered) assert(await checked(t).isChecked());
+      assert.equal(await page.evaluate(() => history.state?.dvMonitor), undefined);
+      assert.equal((await read()).checked, undefined);
+    }
+    const offset = await scrollTop();
+    await nav("Compare");
+    await page.locator(".dv-comparison-grid").waitFor();
+    await checkNames(ordered);
+    await shot("compare");
+    const table = page.locator(".dv-comparison-grid");
+    const wholePrices = () =>
+      table.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const nav = document.querySelector(".dv-mobile-nav")?.getBoundingClientRect();
+        const top = el.querySelector("thead").getBoundingClientRect().bottom;
+        const left = el.querySelector("thead th").getBoundingClientRect().right;
+        return [...el.querySelectorAll("tbody:first-of-type tr:first-child td button")]
+          .filter((cell) => {
+            const b = cell.getBoundingClientRect();
+            return (
+              b.left >= left - 1 &&
+              b.right <= rect.right + 1 &&
+              b.top >= top - 1 &&
+              b.bottom <= Math.min(rect.bottom, nav?.height ? nav.top : innerHeight) + 1 &&
+              cell.scrollWidth <= cell.clientWidth + 1
+            );
+          })
+          .map((cell) => cell.innerText.trim());
+      });
+    const prices = ["$79.71", "$116.58", "$155.98", "$28.36"];
+    if (width < 700) {
+      assert.deepEqual(await wholePrices(), prices.slice(0, 2));
+      await table.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+      assert.deepEqual(await wholePrices(), prices.slice(-2));
+      await shot("compare-end");
+      await table.evaluate((el) => (el.scrollLeft = 0));
+    } else assert.deepEqual(await wholePrices(), prices);
+    if (mobile) {
+      await press("Edit 4");
+      await page.getByLabel("Find a comparison company").waitFor();
+      await press("Done");
+    }
+    if (width === 844) {
+      await page.setViewportSize({ width: 932, height: 430 });
+      await button(page, "Edit 4").waitFor();
+      assert.ok((await table.boundingBox()).y < 160);
+      assert.deepEqual(await wholePrices(), prices);
+      await shot("large-landscape-compare");
+      await page.setViewportSize({ width, height });
+    }
+    await press("Charts", page.locator(".dv-compare"));
+    await page.locator(".dv-plot").waitFor();
+    assert.deepEqual(
+      (await page.locator(".dv-overlays button").allTextContents()).map((t) => t.trim()),
+      ordered,
+    );
+    await shot("linked-charts");
+    assert.ok(
+      await page.locator(".dv-plot").evaluate((svg) => {
+        const ticks = [...svg.querySelectorAll("g > text[text-anchor=end]")];
+        const bottom = ticks.map((t) => t.getBoundingClientRect().bottom);
+        const period = svg.querySelector("text[text-anchor=middle]").getBoundingClientRect();
+        return (
+          ticks.length > 0 && !ticks.some((t) => /^[-−]/.test(t.textContent)) && Math.max(...bottom) < period.top
+        );
+      }),
+      "Revenue should have no negative ticks or overlapping dates",
+    );
+    const chart = (await workbook("Excel", page.locator(".dv-chart-top"))).getWorksheet("Chart");
+    const revenue = [5142.733, 7084, 6849, 39968]; // Saved FY2025 filings in USD millions.
+    const latest = chart.lastRow;
+    assert.equal(latest.getCell(1).text, "FY2025");
+    ordered.forEach((t, i) => {
+      const col = 2 + i * 4;
+      assert.equal(chart.getRow(1).getCell(col).text, t + " · USD m");
+      assert.equal(latest.getCell(col).value, revenue[i]);
+      assert.equal(latest.getCell(col + 1).text, "2025-12-31");
+      assert.match(latest.getCell(col + 3).text, /sec\.gov\/Archives\//i);
+    });
+    await command("NVDA chart");
+    await page.getByLabel("Overlay", { exact: true }).selectOption("AMD");
+    const overlay = async () => (await page.locator(".dv-overlays button").allTextContents()).map((t) => t.trim());
+    assert.deepEqual(await overlay(), ["NVDA", "AMD"]);
+    await press("Daily");
+    assert.equal(await button(page, "Use as comparison").count(), 0);
+    await page.locator('.dv-charts input[type="file"]').setInputFiles({
+      name: "private.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("date,ticker,close,adjusted,volume\n2025-01-06,TEST,,100,\n2025-01-07,TEST,,105,"),
+    });
+    await page.locator(".dv-overlays button").getByText("TEST", { exact: true }).waitFor();
+    assert.equal(await button(page, "Use as comparison").count(), 0);
+    await press("Annual");
+    assert.deepEqual(await overlay(), ["NVDA", "AMD"]);
+    await press("Return to comparison");
+    assert.deepEqual(await overlay(), ordered);
+    await nav("Research");
+    await page.locator("#rd-inputs a").first().waitFor();
+    assert.equal(await page.getByLabel("Tickers", { exact: true }).inputValue(), ordered.join(" "));
+    const fiscal = page.getByRole("table", { name: "Fiscal comparison" }).locator("tbody tr");
+    assert.deepEqual(await fiscal.locator("td button b").allTextContents(), ordered);
+    assert.ok(
+      await fiscal
+        .last()
+        .locator("td:last-child")
+        .evaluate((el) => {
+          const box = el.closest(".dv-scroll").getBoundingClientRect();
+          return el.getBoundingClientRect().right <= box.right + 1 && el.scrollWidth <= el.clientWidth + 1;
+        }),
+      "Free cash flow should be fully visible",
+    );
+    assert.equal(await fiscal.last().locator("td:last-child").innerText(), "(1,417.0)");
+    await act(fiscal.nth(2).getByRole("button"));
+    assert.match(await page.locator("#rd-inputs").innerText(), /DD · FY2025/);
+    assert.match(await page.locator("#rd-inputs a").first().getAttribute("href"), /\/1666700\//);
+    await shot("linked-research");
+    const research = await workbook("Export Excel");
+    const annual = research
+      .getWorksheet("Research")
+      .getSheetValues()
+      .filter((row) => row?.[2] === "2025-12-31");
+    assert.deepEqual(
+      annual.map((row) => row[1]),
+      ordered,
+    );
+    assert.deepEqual(
+      annual.map((row) => row[4]),
+      revenue,
+    );
+    // Operating cash flow plus signed capex. DOW's free cash flow stays negative in Excel.
+    assert.deepEqual(
+      annual.map((row) => Number(row[8].toFixed(3))),
+      [692.466, 1802, 227, -1417],
+    );
+    assert.match(research.getWorksheet("Sources").getColumn(1).values.join(" "), /\/1666700\//);
+    await nav("Monitor");
+    assert.equal(await scrollTop(), offset);
+    assert.equal(await page.locator("tr[aria-selected=true]").getAttribute("data-ticker"), "APD");
+    assert.equal(new URL(page.url()).pathname, "/terminal");
+    await nav("Research");
+    const tickers = page.getByLabel("Tickers", { exact: true });
+    const prepend = async () => {
+      await tickers.fill("APD " + ordered.join(" "));
+      await press("Run review");
+      await dialog.getByRole("heading", { name: /should APD replace/ }).waitFor();
+      assert.equal(await button(dialog, "Replace APD").count(), 0);
+    };
+    await prepend();
+    await press("Cancel", dialog);
+    await fiscal.first().waitFor();
+    assert.deepEqual(await fiscal.locator("td button b").allTextContents(), ordered);
+    await prepend();
+    await press("Replace CF", dialog);
+    await fiscal.locator("td button b").getByText("APD").waitFor();
+    assert.deepEqual(await fiscal.locator("td button b").allTextContents(), ["ALB", "APD", "DD", "DOW"]);
+    await nav("Monitor");
+    await command("Compare PLD APD");
+    await page.locator(".dv-comparison-grid").waitFor();
+    for (const [match, unit] of [
+      [/^APD Value gap /, /^[+−(\-]?[\d.,]+%\)?$/],
+      [/^APD EV \/ EBITDA /, /^[\d.]+x$/],
+      [/^APD Market cap /, /^\$[\d.,]+bn$/],
+      [/^APD EBITDA \$m /, /^[\d.,]+\s*USD m$/],
+      [/^APD Cash flows /, /^\$86.33\s*USD\/share$/],
+    ]) {
+      await act(page.getByRole("button", { name: match }));
+      assert.match((await dialog.locator(".dv-figure").innerText()).trim(), unit);
+      await press("Close dialog", dialog);
+    }
+    await act(page.getByRole("button", { name: /^PLD P \/ FFO / }));
+    assert.match(await dialog.innerText(), /2025-12-31/);
+    assert.match(await dialog.getByRole("link").first().getAttribute("href"), /000119312526051453/);
+    await press("Close dialog", dialog);
+    await act(page.getByRole("button", { name: /^APD EBITDA YoY / }));
+    await dialog.locator('a[href*="000000296926000050"]').first().waitFor();
+    assert.match(await dialog.innerText(), /1,545.2m USD/);
+    await shot("year-source");
+    await press("Close dialog", dialog);
+    await press("Back to list", page.locator(".dv-compare"));
+
+    if (mobile) await press("Screen tools");
+    await press("Configure columns", mobile ? dialog : page);
+    await press("Debt & coverage", dialog);
+    await press("Show full table", dialog);
+    const credit = ["price", "leverage", "coverage", "workingCapital", "ebitda", "fcfYield"];
+    assert.deepEqual((await read()).columns, credit);
+    const apdEstimate = page.getByRole("button", { name: "APD DCF estimate $86.33" });
+    // Scroll inside the table explicitly so the frozen ticker stays visible.
+    await apdEstimate.evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "end" }));
+    await act(apdEstimate);
+    await page
+      .locator(".dv-issuer-evidence .dv-evidence-focus")
+      .getByText(/\$86\.33 per share/)
+      .waitFor();
+    await close();
+    if (mobile) await press("Summary");
+    if (mobile) await nav("Saved");
+    else await press("Save screen");
+    await dialog.getByLabel("Screen name").fill("Chemicals review");
+    await press("Save locally", dialog);
+    await press("Dismiss");
+    assert.equal((await read()).screens.at(-1).selected, "APD");
+    if (mobile) await press("Screen tools");
+    const book = await workbook("Export frozen screen to Excel", mobile ? dialog : page);
+    const coverage = book.getWorksheet("Coverage");
+    const headers = coverage.getRow(1).values;
+    assert.deepEqual(headers.slice(5, 11), [
+      "Price (USD/share)",
+      "Net leverage (x)",
+      "Coverage (x)",
+      "WC ($m)",
+      "EBITDA ($m)",
+      "FCF yield (%)",
+    ]);
+    const visibleRows = await page
+      .locator(".dv-coverage tbody tr")
+      .evaluateAll((rows) => rows.map((r) => r.dataset.ticker));
+    assert.deepEqual(coverage.getColumn(1).values.slice(2), visibleRows);
+    const apd = coverage.getRow(2 + visibleRows.indexOf("APD"));
+    assert.equal(apd.getCell(headers.indexOf("Price (USD/share)")).value, 310.55);
+    assert.equal(apd.getCell(headers.indexOf("Peer EV / EBITDA USD/share")).value.toFixed(2), "352.34");
+    assert.equal(apd.getCell(headers.indexOf("Close date")).value, "2026-12-08");
+    assert.match(book.getWorksheet("Sources").getColumn(1).values.join(" "), /2 crossings of 11 eligible/);
+    await nav("Deals");
+    await page
+      .locator(".deal-caption")
+      .getByText(/29.05%/)
+      .waitFor();
+    await act(page.getByText("Use verified completions", { exact: true }));
+    await page
+      .locator(".deal-caption")
+      .getByText(/25.10%/)
+      .waitFor();
+    await shot("completions");
+    const deals = await workbook("Export frozen Excel");
+    assert.equal(deals.getWorksheet("Transactions").rowCount, 7);
+    assert.equal(deals.getWorksheet("Exclusions").rowCount, 6);
+    assert.equal(deals.getWorksheet("Cohorts").getCell("A2").text, "Completed");
+    await press("Select results");
+    await page.getByLabel("New group name").fill("Completed sample");
+    await press("Save group");
+    await press("Remove group");
+    await press("Cancel", dialog);
+    assert.equal(await page.getByLabel("Saved group", { exact: true }).inputValue(), "Completed sample");
+    await press("Remove group");
+    await press("Confirm removal", dialog);
+    assert.equal(await page.getByLabel("Saved group", { exact: true }).inputValue(), "");
+    await nav("Portfolio");
+    await page.locator(".pf-example").waitFor();
+    assert.equal(await page.evaluate((key) => sessionStorage.getItem(key), basket), null);
+    await shot("example");
+    await act(page.getByRole("button", { name: /Try one share/ }));
+    await page.locator(".pf-market").getByText("$950.74").waitFor();
+    assert.match(await page.locator(".pf-exposure").innerText(), /87.08%/);
+    await shot("positions");
+    await nav("Inbox");
+    await page.getByText(/No baseline yet/).waitFor();
+    await page.getByLabel("Question ticker").selectOption("DIS");
+    await page.getByLabel("Inbox question").fill("How sensitive is the peer estimate?");
+    await press("Save question");
+    await page.getByLabel("Alert ticker").selectOption("DIS");
+    await page.getByLabel("Alert threshold").fill("140");
+    await press("Watch");
+    await page.getByText(/0 crossed · 1 saved/).waitFor();
+    await press("Freeze current results");
+    await page.getByText(/0 changes/).waitFor();
+    await shot("inbox");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
+    assert.equal(await page.locator(".dv-ticker").count(), 12);
+    assert.deepEqual((await read()).columns, credit);
+    await page.goto(shared);
+    await button(page, "Restore previous view").waitFor();
+    await act(page.getByRole("button", { name: /^Coverage list/ }));
+    await press("Chemicals review", dialog);
+    await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
+    assert.equal(await button(page, "Restore previous view").count(), 0);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
+    assert.deepEqual((await read()).columns, credit);
+    await nav("Portfolio");
+    await page.locator(".pf-market").getByText("$950.74").waitFor();
+    await nav("Inbox");
+    await page.getByText("How sensitive is the peer estimate?").waitFor();
+    await press("Chemicals review →");
+    await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
+    // Deleting the active list should leave a usable universe. Its saved screens remain recoverable.
+    const manage = async () => {
+      if (mobile) await nav("Saved");
+      else await press("Save screen");
+      await act(dialog.getByText("Manage watchlists", { exact: true }));
+    };
+    await manage();
+    await dialog.getByLabel("Watchlist name").fill("Study");
+    await dialog.getByLabel("Symbols", { exact: true }).fill("DIS APD");
+    await press("Create list", dialog);
+    await press("Close dialog", dialog);
+    await act(page.getByRole("button", { name: /^Coverage list/ }));
+    await act(dialog.locator(".dv-lists button").filter({ hasText: /^List · Study/ }));
+    assert.equal(await page.locator(".dv-ticker").count(), 2);
+    if (mobile) await nav("Saved");
+    else await press("Save screen");
+    await dialog.getByLabel("Screen name").fill("Watchlist study");
+    await press("Save locally", dialog);
+    await press("Dismiss");
+    await manage();
+    await press("Remove list", dialog);
+    assert.ok(await button(dialog, "Watchlist study · Watchlist unavailable").isDisabled());
+    await press("Close dialog", dialog);
+    assert.equal(await page.locator(".dv-ticker").count(), 500);
+    assert.equal((await read()).filter.scope, "All companies");
+    await nav("Inbox");
+    assert.ok(await button(page, "Watchlist study").isDisabled());
+    await press("Chemicals review →");
+    await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
+    if (!mobile) {
+      await act(checked("CF"));
+      await act(checked("ALB"));
+      await page.getByLabel("Filter list").fill("nomatchxyz");
+      await page.locator(".dv-empty").waitFor();
+      await command("DIS financials", "Control+k");
+      await returnFromCompany("DIS", "Walt Disney");
+      await page.locator(".dv-empty button:focus").waitFor();
+      assert.deepEqual(
+        (await page.locator(".dv-selection button[aria-label]").allTextContents()).map((t) => t.trim()),
+        ["CF", "ALB"],
+      );
+      await press("Clear search", page.locator(".dv-empty"));
+      assert.equal(await page.locator(".dv-ticker").count(), 12);
+      await command("unsupported period tomorrow");
+      await page.getByText(/Unrecognized command/).waitFor();
+      await press("Dismiss");
+      await page.route("**/api/terminal?**", async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        if (params.get("symbols") === "DIS") return route.fulfill({ status: 503, json: { error: "unavailable" } });
+        return route.continue();
+      });
+      await inspect("DIS");
+      await page
+        .locator(".dv-inspector")
+        .getByText(/Could not load verified details for DIS/)
+        .waitFor();
+      assert.equal(await page.locator(".dv-peer-result").count(), 0);
+      await page.unroute("**/api/terminal?**");
+      await press("Retry");
+      await omit.selectOption("LYV");
+      await test.getByText("$118.05", { exact: true }).waitFor();
+      await close();
+      // Malformed storage must survive reload unchanged, even after switching a screen.
+      await page.evaluate((key) => localStorage.setItem(key, "{broken"), storage);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.getByText(/Saved work could not be read/).waitFor();
+      await command("Chemicals");
+      await page.getByRole("button", { name: "Coverage list, Chemicals" }).waitFor();
+      await act(checked("ALB"));
+      await inspect("APD");
+      await page.locator("tr[data-ticker=APD]:focus").press("Enter");
+      await returnFromCompany("APD", "Air Products");
+      await page.locator("tr[data-ticker=APD][aria-selected=true]:focus").waitFor();
+      assert(await checked("ALB").isChecked());
+      assert.equal(await page.locator(".dv-ticker").count(), 12);
+      assert.equal(await page.evaluate((key) => localStorage.getItem(key), storage), "{broken");
+    }
+    assert.deepEqual(errors, []);
+    console.log(mobile ? "WebKit touch" : "Chromium", width, height, "passed");
+  } catch (error) {
+    console.error(width, errors);
+    await page.screenshot({ path: join(output, width + "-failure.png") });
+    throw error;
+  } finally {
+    await page.close();
+  }
+}
+console.log("Acceptance captures", output);
+const sizes = [
+  [1280, 800],
+  [360, 760],
+  [390, 844],
+  [568, 320],
+  [844, 390],
+];
+const [desktop, phone] = await Promise.all([chromium.launch(), webkit.launch()]);
+try {
+  const selected = sizes.filter(([w]) => process.argv.length <= 2 || process.argv.slice(2).includes(String(w)));
+  assert.ok(selected.length, "Pass a supported viewport width");
+  const results = await Promise.allSettled(
+    selected.map(([w, h]) => profile(w > 950 ? desktop : phone, w, h, w < 950)),
+  );
+  for (const result of results)
+    if (result.status === "rejected") {
+      console.error(result.reason);
+      process.exitCode = 1;
+    }
+} finally {
+  await Promise.all([desktop.close(), phone.close()]);
+}

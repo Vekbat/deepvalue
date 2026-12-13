@@ -17,6 +17,7 @@ import { savedMultiples } from "@/data/reference/peerMultiples";
 
 import { isSavedTicker, universeEntry } from "@/data/universe";
 import { loadSnapshot } from "@/data/providers/demo";
+import { reportedFfoOf } from "@/data/sector/text/reitFfo";
 import { enrich, series } from "./facts";
 import { balanceNote, balanceNotes, reconciliations, cashBridge } from "./cashBridge";
 import { catalog } from "./catalog";
@@ -64,6 +65,22 @@ export async function buildSnapshot() {
     .digest("hex")
     .slice(0, 16);
   return { rows, ...dates, key };
+}
+
+// Enrich presentation only. The saved snapshot and external data contract stay unchanged.
+export function terminalRows(rows: Snapshot["rows"]): Snapshot["rows"] {
+  // Specialist models do not have an operating valuation object holding their review note.
+  return rows.map((row) => {
+    const note = row.state === "review" && !row.valuation && row.note === "Default figures under review"
+      ? universeEntry(row.ticker)?.review ?? row.note : row.note;
+    const report = row.kind === "reit" && row.priceToFfo != null ? reportedFfoOf(row.ticker) : undefined;
+    // The latest 10-Q is often later than the FFO denominator. Retain the annual filing only on a period match.
+    if (report && report.periodEnd === row.ffoPeriodEnd && report.basis !== "none" && report.perShare != null) {
+      const {url, form, accession, perShare, basis} = report;
+      return {...row,note,ffoFiling:{url, form, accession, perShare, basis}};
+    }
+    return note===row.note ? row : {...row,note};
+  });
 }
 
 export async function research(ticker: string) {

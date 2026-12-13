@@ -1,6 +1,8 @@
 # Research desk
 
-Choose **Electronic materials**, review the candidate list and desk tasks, then run the comparison. Select a fiscal period for individual sources and expand the history before interpreting changes. Check each company's fiscal calendar. A cross-sector basket is a research hypothesis, and filings must support any claim about the share of sales attributable to a theme.
+Check up to four companies in Monitor or enter `Compare APD LIN`. Open Research to see the latest fiscal results for those companies in the same order. With no companies checked, Research starts from the highlighted issuer. Select a period to inspect its inputs. Changing the ticker field updates the shared comparison only when the review succeeds.
+
+For a theme, open the group options, choose **Electronic materials**, review the candidate list and desk tasks, then run the comparison. Select a fiscal period for individual sources and expand the history before interpreting changes. Check each company's fiscal calendar. A cross-sector basket is a research hypothesis, and filings must support any claim about the share of sales attributable to a theme.
 
 The desk reads up to four issuers per request from the same saved snapshot as the monitor. An unknown, repeated or missing symbol, mismatched snapshot, unsupported tool or extra numerical field blocks the proposed scope. The saved data have multiple source dates. They do not support a point-in-time backtest.
 
