@@ -261,7 +261,7 @@ function Table({ rows, query, onSort, onPick }: { rows: ScreenRow[]; query: Scre
                   )}
                 </td>
                 <th scope="row" className="screen-company">
-                  <Link href={`/company/${row.ticker}`} className="screen-name">
+                  <Link href={`/company/${row.ticker}`} prefetch={false} className="screen-name">
                     <CompanyLogo ticker={row.ticker} name={row.name} className="size-6" />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold text-ink">{row.name}</span>

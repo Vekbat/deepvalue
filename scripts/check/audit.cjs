@@ -138,10 +138,23 @@ async function phone(p) {
   await cell(p, "assumptions-dcf/revenueGrowth/y2").tap();
   await p.getByText(/Value unchanged/).waitFor();
   assert.equal(await cell(p, growth).locator(".cell-text").innerText(), "5.0%");
+  const preloads = [];
+  p.on("request", r => {
+    const url = new URL(r.url());
+    if (url.pathname.startsWith("/company/") && url.searchParams.has("_rsc")) preloads.push(url.pathname);
+  });
   await go(p, "/");
   await p.getByText("Table", { exact: true }).first().tap();
   const rows = p.locator("table.screen tbody tr");
   assert.equal(await rows.count(), 50);
+  await button(p, "Next").tap();
+  await p.getByText("51–100 of 500").waitFor();
+  // Allow the browser's idle-time prefetch scheduler to run before navigating away.
+  await p.waitForTimeout(750);
+  await p.waitForLoadState("networkidle");
+  await button(p, "Previous").tap();
+  await p.getByText("1–50 of 500").waitFor();
+  assert.deepEqual(preloads, [], "Paging should not speculatively load every visible company");
   await rows.first().getByRole("checkbox").tap();
   await button(p, "Next").tap();
   await rows.first().getByRole("checkbox").tap();
@@ -149,6 +162,12 @@ async function phone(p) {
   await p.locator("th.screen-company button").tap();
   await p.getByText("1–50 of 500").waitFor();
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  const first = rows.first().locator("a.screen-name");
+  const href = await first.getAttribute("href");
+  assert.match(href, /^\/company\//);
+  await first.tap();
+  await p.waitForURL(new URL(href, base).href);
+  await p.locator("#work h2").first().waitFor();
   console.log("Phone Sources, rotation, touch editing, comparison and full-universe sorting passed");
 }
 
