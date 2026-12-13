@@ -8,7 +8,8 @@ name: Refresh S&P 500 data
 # It opens a pull request with the changes, or says there was none. It never pushes to main: a person reviews it.
 on:
   schedule:
-    - cron: "0 12 * * 1" # Mondays 12:00 UTC
+    - cron: "0 18 * * 5" # Fridays at 6 PM Eastern, including daylight saving time
+      timezone: "America/New_York"
   workflow_dispatch:
 
 permissions:
