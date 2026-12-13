@@ -64,7 +64,7 @@ In Monitor, choose **Columns** to switch between valuation, growth and margins, 
 In the current snapshot, all 500 of the index's members open from saved data. Coverage describes which checks passed at capture time.
 
 - Of the 423 operating companies, 243 pass every check, 5 carry a note the app shows, 36 open on a different lens and 139 are marked for review with the driver named (a data check or a model assumption). This group includes 15 fee businesses among the financials.
-- The specialist models cover the 26 banks, lenders and brokers and use net asset value for 27 of the 28 REITs. Of these 53, 48 pass every check and 5 are marked for review with the driver named (American Express, Robinhood, Interactive Brokers, Rocket and Welltower). Veris Residential is reviewed separately.
+- The specialist models cover the 26 banks, lenders and brokers and use net asset value for 27 of the 28 REITs. Of these 53, 48 pass every check and 5 are marked for review with the driver named (American Express, Robinhood, Interactive Brokers, Rocket and Welltower). Vivmark Residential (VMRK) is reviewed separately.
 - The 18 insurers open with an insurance model. Allstate and Progressive are under review. The five sum-of-the-parts companies are Apollo, Ares, Berkshire Hathaway, Blackstone and KKR. KKR is under review.
 
 ## Run locally

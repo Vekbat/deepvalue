@@ -30,8 +30,8 @@ const banks = ofKind("bank");
 const reits = ofKind("reit");
 const insurers = ofKind("insurer");
 const parts = ofKind("parts");
-// The README's "27 of the 28 REITs ... 47 pass" sentence counts Veris Residential apart (described in its own sentence).
-const VERIS = "VMRK";
+// The README counts the REIT with a separate review outside the combined pool.
+const SEPARATE_REIT = "VMRK";
 
 describe("the manifest's own counts", () => {
   it("total 500, all of them open, and the kinds add up", () => {
@@ -67,8 +67,14 @@ describe("the README's counts", () => {
     expect(stated(/(\d+) fee businesses among the financials/, "the fee businesses")).toBe(feeBusinesses().length);
   });
 
+  it("identifies the separately reviewed REIT by its saved name and ticker", () => {
+    const separate = reits.find(({ ticker }) => ticker === SEPARATE_REIT);
+    expect(separate?.state).toBe("covered-with-review");
+    expect(readme).toContain(`${separate?.name} (${SEPARATE_REIT}) is reviewed separately.`);
+  });
+
   it("counts the banks and REITs that pass every check, and those marked for review", () => {
-    const pool = [...banks, ...reits.filter((entry) => entry.ticker !== VERIS)];
+    const pool = [...banks, ...reits.filter((entry) => entry.ticker !== SEPARATE_REIT)];
     expect(stated(/Of these (\d+),/, "the banks and REITs together")).toBe(pool.length);
     expect(stated(/Of these \d+, (\d+) pass every check/, "the banks and REITs that pass")).toBe(inState(pool, "covered").length);
     expect(stated(/and (\d+) are marked for review with the driver named \(American Express/, "the banks and REITs under review")).toBe(inState(pool, "covered-with-review").length);
