@@ -202,6 +202,8 @@ export interface LtmStatements {
 
 export interface HistoricalFinancials {
   symbol: string;
+  /** Filing supporting the latest non-marketable securities mark, when reported. */
+  nonMarketableSecuritiesAccession?: string;
   /** ISO 4217 code of the reporting currency, e.g. "USD". */
   currency: string;
   annual: StatementSet;

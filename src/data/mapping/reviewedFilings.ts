@@ -99,6 +99,19 @@ function supermicro(company: CompanyFinancials, b: SourcedBalanceSheet) {
   }
 }
 
+function nvidia(company: CompanyFinancials, b: SourcedBalanceSheet) {
+  if (company.identity.ticker !== "NVDA" || b.date !== "2026-10-25" || b.nonMarketableSecurities ||
+      b.longTermInvestments || b.equityMethodInvestments) return;
+  const filing = accessionFor(company, "0001045810-26-000101");
+  const assets = b.totalAssets;
+  if (filing < 0 || company.filings[filing]?.form !== "10-Q" || company.filings[filing]?.filed !== "2026-12-09" ||
+      assets?.value !== 372188 * M || assets.source.kind !== "reported" || assets.source.filing !== filing ||
+      assets.source.end !== b.date || b.otherNonCurrentAssets?.value !== (6383 + 11383 + 65528 + 17166) * M) return;
+  // Consolidated balance sheet, context c-10, fact f-138, USD scale 6.
+  // Memo within noncurrent assets, separate from both current securities lines.
+  b.nonMarketableSecurities = tag(filing, b.date, "NonMarketableSecurities", 65528, "nvda");
+}
+
 function amazon(company: CompanyFinancials, b: SourcedBalanceSheet) {
   const accession = "0001018724-26-000040";
   const filing = accessionFor(company, accession);
@@ -187,7 +200,7 @@ export function reconcileReviewedFilings(company: CompanyFinancials): CompanyFin
   if (company.source.provider !== "sec-edgar" || company.currency !== "USD" || company.report) return company;
   const cik = Number(company.identity.cik);
   if (cik === 1559720) airbnb(company);
-  else if ([1067701, 1326160, 2969, 1375365, 1018724].includes(cik)) {
+  else if ([1067701, 1326160, 2969, 1375365, 1018724, 1045810].includes(cik)) {
     const sheets = [...company.annual.balanceSheets, ...company.quarterly.balanceSheets];
     if (company.ltm.balanceSheet) sheets.push(company.ltm.balanceSheet);
     for (const b of sheets) {
@@ -196,6 +209,7 @@ export function reconcileReviewedFilings(company: CompanyFinancials): CompanyFin
       if (cik === 2969) affiliates(company, b);
       if (cik === 1375365) supermicro(company, b);
       if (cik === 1018724) amazon(company, b);
+      if (cik === 1045810) nvidia(company, b);
     }
   }
   return company;

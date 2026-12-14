@@ -32,10 +32,14 @@ export function industrialDebt(financials: HistoricalFinancials, totalDebt: numb
 export function strategicHoldings(financials: HistoricalFinancials): { value: number; basis: string } | null {
   const b = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
   if (financials.symbol === "NVDA" && financials.currency === "USD" && b?.date === "2026-10-25" &&
-      !b.longTermInvestments && b.nonMarketableSecurities === 65528e6) {
+      !b.longTermInvestments && !b.equityMethodInvestments && b.nonMarketableSecurities === 65528e6) {
+    const accession = financials.nonMarketableSecuritiesAccession;
+    const reference = accession === "0001045810-26-000101" ? "10-Q 0001045810-26-000101, nvda:NonMarketableSecurities"
+      : accession === "0001045810-26-000088" ? "8-K 0001045810-26-000088, Exhibit 99.1" : null;
+    if (!reference) return null;
     return {
       value: b.nonMarketableSecurities,
-      basis: "NVIDIA reported $65,528m of non-marketable securities on October 25 (8-K 0001045810-26-000088, Exhibit 99.1). The bridge uses carrying value, separate from cash. Tax basis and exit proceeds are unavailable. Change the mark to test a sale discount.",
+      basis: `NVIDIA reported $65,528m of non-marketable securities on October 25 (${reference}). The bridge uses carrying value, separate from cash. Tax basis and exit proceeds are unavailable. Change the mark to test a sale discount.`,
     };
   }
   if (financials.symbol !== "AMZN" || financials.currency !== "USD" || b?.date !== "2026-09-30" || b.longTermInvestments) return null;

@@ -226,10 +226,17 @@ describe("figures checked against the filings by hand", () => {
     expect(value(annual("JNJ", 2025).income?.researchAndDevelopmentExpenses)).toBe(14_665_000_000);
   });
 
-  it("NVIDIA's marketable debt securities count as short-term investments, from its July 2026 10-Q", () => {
-    // Tagged only as DebtSecuritiesCurrent: before it was mapped, $34bn was left out of the DCF's net debt.
-    const sheet = snapshots.get("NVDA")!.financials.quarterly.balanceSheets.find(s => s.date === "2026-07-26");
-    expect(sheet?.shortTermInvestments).toMatchObject({ value: 34_143_000_000, source: { kind: "reported", tag: "DebtSecuritiesCurrent", end: "2026-07-26" } });
+  it("includes NVIDIA's July 2026 marketable debt and reconciles the separate equity line on recapture", () => {
+    const saved = snapshots.get("NVDA")!;
+    const sheet = saved.financials.quarterly.balanceSheets.find(s => s.date === "2026-07-26")!;
+    if (!saved.financials.filings.some(ref => ref.accession === "0001045810-26-000101")) {
+      // Original Dec 8 save at 0ae97d32 includes only the debt line for July.
+      expect(sheet.shortTermInvestments).toMatchObject({ value: 34_143_000_000, source: { kind: "reported", tag: "DebtSecuritiesCurrent", end: "2026-07-26" } });
+    } else {
+      expect(sheet.shortTermInvestments).toMatchObject({ value: (34143 + 42783) * 1e6,
+        source: { kind: "derived", formula: expect.stringMatching(/DebtSecuritiesCurrent .*34143.*EquitySecuritiesFvNi .*42783.*2026-07-26.*0001045810-26-000075/) } });
+      expect(sheet.otherCurrentAssets?.value).toBe(3409e6);
+    }
   });
 
   it("Coca-Cola fiscal 2025 debt is commercial paper plus both parts of long-term debt", () => {

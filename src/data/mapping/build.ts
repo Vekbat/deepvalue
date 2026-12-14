@@ -2488,6 +2488,24 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   const balanceAt = (date: string | null): Lines | null => {
     if (!date) return null;
     const lines = read(balanceRules, (rule) => resolver.instant(rule, date));
+    // NVIDIA presents marketable debt and equity separately. Require the
+    // same filing's current-asset subtotal to prove the equity is current.
+    // Combine before deriving residual assets and changes in working capital.
+    const securities = lines.shortTermInvestments;
+    if (identity.cik === "0001045810" && identity.ticker === "NVDA" &&
+        securities?.source.kind === "reported" && securities.source.tag === "DebtSecuritiesCurrent") {
+      const filing = index.filings[securities.source.filing]!;
+      const sameFiling = (fact: RawFact) => fact.accn === filing.accession && fact.filed === filing.filed && fact.filed <= retrievedAt.slice(0, 10);
+      const equity = index.instantWhere("EquitySecuritiesFvNi", "USD", date, sameFiling);
+      const prepaid = index.instantWhere("PrepaidExpenseAndOtherAssetsCurrent", "USD", date, sameFiling);
+      const residual = less(lines, "totalCurrentAssets", "cashAndCashEquivalents", "shortTermInvestments", "accountsReceivable", "inventory");
+      const sameFace = [lines.totalCurrentAssets, lines.cashAndCashEquivalents, lines.accountsReceivable, lines.inventory]
+        .every(line => line?.source.kind === "reported" && index.filings[line.source.filing] === filing);
+      if (sameFace && equity && prepaid && equity.val > 0 && residual === equity.val + prepaid.val) {
+        lines.shortTermInvestments = derived(securities.value + equity.val,
+          `DebtSecuritiesCurrent ($${securities.value / 1e6}m) + EquitySecuritiesFvNi ($${equity.val / 1e6}m) at ${date} (${filing.accession})`);
+      }
+    }
     // A year's debt tag far below the notes or borrowings the same balance sheet tags under the tag the latest balance
     // sheet reads (PulteGroup's 10-Ks tag only their "other debt" caption, 31m to 77m, as LongTermDebt, beside senior
     // notes of 1.6bn as NotesPayable, the 10-Qs' only debt tag): the date is read on the latest balance sheet's

@@ -94,8 +94,19 @@ describe("dated inputs and valuation method independence", () => {
   }, 30000);
 
   it("uses NVIDIA's public release, reconciles its cash, and keeps the strategic mark out of net debt", async () => {
-    const { company, defaults, f } = await model("NVDA");
-    expect(basisIssue(company, "2026-12-08")).toBeUndefined();
+    const { company, defaults, f, quote } = await model("NVDA");
+    expect(basisIssue(company, quote!.asOf)).toBeUndefined();
+    if (!company.filings.some(ref => ref.accession === "0001045810-26-000101")) {
+      expect(f.nonMarketableSecuritiesAccession).toBe("0001045810-26-000088");
+      expect(basisIssue(company, "2026-12-08")).toBeUndefined();
+    } else {
+      expect(f.nonMarketableSecuritiesAccession).toBe("0001045810-26-000101");
+      expect(basisIssue(company, "2026-12-08")).toMatch(/after/);
+      const opening = 116492 - 11486 - 49122 - 26075 + 999;
+      const closing = 221994 - 29089 - 24423 - 44219 - 54361;
+      expect(f.ltm.cashFlowStatement!.changeInWorkingCapital).toBe((opening - closing) * 1e6);
+      expect(f.quarterly.cashFlowStatements.slice(-4).reduce((sum, q) => sum + q.changeInWorkingCapital!, 0)).toBe((opening - closing) * 1e6);
+    }
     expect(basisIssue(company, "2026-11-16")).toMatch(/after/);
     expect(basisIssue(company, "2027-07-01")).toMatch(/two quarters/);
     const s = f.ltm.balanceSheet!, c = f.ltm.cashFlowStatement!;

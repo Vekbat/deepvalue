@@ -1,4 +1,5 @@
 import type { CompanyFinancials } from "@/data/model";
+import { reportedCashReference } from "@/data/mapping/cashEvidence";
 // Consolidated statements of cash flows, USD millions. PLD reports USD thousands.
 // Include only lines separately disclosed and excluded from the saved activities.
 export const reconciliations: {
@@ -153,6 +154,14 @@ export const reconciliations: {
     exchange: 316,
   },
 ];
+export function cashReference(c: CompanyFinancials, cf: CompanyFinancials["annual"]["cashFlowStatements"][number]): typeof reconciliations[number] | undefined {
+  const source = cf.netChangeInCash?.source;
+  if (source?.kind !== "reported") return;
+  return reconciliations.find(
+    (r) => r.ticker === c.identity.ticker && r.date === cf.date && r.accession === c.filings[source.filing]?.accession,
+  ) ?? reportedCashReference(c, cf);
+}
+
 export function cashBridge(c: CompanyFinancials) {
   const cf = c.annual.cashFlowStatements.at(-1);
   if (
@@ -165,9 +174,7 @@ export function cashBridge(c: CompanyFinancials) {
     return null;
   const source = cf.netChangeInCash.source;
   if (source.kind !== "reported") return null;
-  const ref = reconciliations.find(
-    (r) => r.ticker === c.identity.ticker && r.date === cf.date && r.accession === c.filings[source.filing]?.accession,
-  );
+  const ref = cashReference(c,cf);
   const activities = [cf.operatingCashFlow, cf.investingCashFlow, cf.financingCashFlow];
   const total = activities.reduce((s, v) => s + v.value, 0) / 1e6;
   const net = cf.netChangeInCash.value / 1e6;

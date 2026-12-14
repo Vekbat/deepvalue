@@ -196,8 +196,11 @@ function plainSet(set: SourcedStatementSet): StatementSet {
 
 /** The engine-facing view of a company: the same statements without their sources. */
 export function toHistoricalFinancials(company: CompanyFinancials): HistoricalFinancials {
+  const holdings = company.ltm.balanceSheet?.nonMarketableSecurities;
+  const accession = holdings && filingFor(company, holdings)?.accession;
   return {
     symbol: company.identity.ticker,
+    ...(accession && { nonMarketableSecuritiesAccession: accession }),
     currency: company.currency,
     annual: plainSet(company.annual),
     quarterly: plainSet(company.quarterly),
