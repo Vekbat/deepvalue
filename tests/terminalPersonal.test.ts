@@ -1,4 +1,7 @@
 import apd from "@/data/demo/APD.json";
+import lin from "@/data/demo/LIN.json";
+import ppg from "@/data/demo/PPG.json";
+import { universeEntry } from "@/data/universe";
 import disSaved from "@/data/demo/DIS.json";
 import { dec8, historicalDcf, quoteDay, rollingDcf } from "./fixtures/dec2026";
 import { createElement } from "react";
@@ -36,24 +39,49 @@ function inbox(overrides: Partial<Prefs>, rows = data.rows, date = data.date) {
 }
 
 describe("Portfolio preview and model exposure", () => {
+  it("reproduces the December 8 APD and LIN review exposure", () => {
+    // Quotes and coverage from demo and universe/companies.json at 682cdeea3.
+    const rows = [
+      { ...row("APD"), price: 310.55, state: "review" as const },
+      { ...row("LIN"), price: 517.4, state: "review" as const },
+      { ...row("PPG"), price: 122.79, state: "open" as const },
+    ];
+    const html = renderToStaticMarkup(createElement(ExampleBasket, { rows, add: vi.fn() }));
+    expect(html).toContain("$950.74");
+    expect(html).toContain("54.42%");
+    expect(html).toContain("87.08%");
+    const report = analyze(examplePositions(rows), rows, shock)!;
+    expect(report.total).toBeCloseTo(950.74, 10);
+    expect(report.impact).toBeCloseTo(-51.74, 10);
+    expect(report.reviewAmount).toBeCloseTo(310.55 + 517.4, 10);
+  });
+
   it("previews the actual saved example before adding anything and keeps shocks independent", () => {
     const add = vi.fn();
     const html = renderToStaticMarkup(createElement(ExampleBasket, { rows: data.rows, add }));
     expect(add).not.toHaveBeenCalled();
     expect(html).toContain("Illustrative basket");
-    expect(html).toContain("$950.74");
-    expect(html).toContain("54.42%");
-    expect(html).toContain("87.08%");
+    const quotes = [apd.quote, lin.quote, ppg.quote];
+    const total = quotes.reduce((sum, q) => sum + q.price, 0);
+    const pct = (amount: number) => (amount / total).toLocaleString("en-US", { style: "percent", maximumFractionDigits: 2 });
+    const reviewAmount = quotes.filter(q => universeEntry(q.ticker)!.state === "covered-with-review")
+      .reduce((sum, q) => sum + q.price, 0);
+    for (const quote of quotes) {
+      expect(quote.asOf).toBe(data.date);
+      expect(row(quote.ticker).price).toBe(quote.price);
+      expect(html).toContain(pct(quote.price));
+    }
+    expect(html).toContain(total.toLocaleString("en-US", { style: "currency", currency: "USD" }));
+    expect(html).toContain(`Under review <strong class="${reviewAmount ? "pf-caution" : ""}">${pct(reviewAmount)}</strong>`);
     const sample = examplePositions(data.rows);
     expect(sample).toEqual(["APD", "LIN", "PPG"].map((ticker) => ({ ticker, shares: 1 })));
     const report = analyze(sample, data.rows, shock)!;
-    const total = 310.55 + 517.4 + 122.79;
     expect(report.total).toBeCloseTo(total, 10);
-    expect(report.impact).toBeCloseTo(-51.74, 10);
-    expect(report.reviewAmount).toBeCloseTo(310.55 + 517.4, 10);
+    expect(report.impact).toBeCloseTo(-0.1 * lin.quote.price, 10);
+    expect(report.reviewAmount).toBeCloseTo(reviewAmount, 10);
     expect(report.sectors[0][0]).toBe("Materials");
     expect(report.sectors[0][1]).toBeCloseTo(1, 10);
-    expect(report.concentration).toBeCloseTo((310.55 ** 2 + 517.4 ** 2 + 122.79 ** 2) / total ** 2, 10);
+    expect(report.concentration).toBeCloseTo(quotes.reduce((sum, q) => sum + q.price ** 2, 0) / total ** 2, 10);
     expect(report.positions.reduce((sum, p) => sum + p.trade, 0)).toBeCloseTo(0, 10);
     expect(report.uncoveredAmount).toBe(0);
     expect(analyze(sample, data.rows, quiet)?.gap).toBe(report.gap);

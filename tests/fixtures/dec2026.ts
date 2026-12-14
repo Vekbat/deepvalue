@@ -25,6 +25,16 @@ const newmont = {
 };
 
 const assumptions = {
+  // 682cdeea3, TRMB 2026-10-02 statements and Dec 8 starting assumptions.
+  // Margin starts at filed EBITDA + within-operations restructuring, no impairment.
+  TRMB: {
+    period: "2026-10-02", price: 54.76, sales: 3848.5, tax: 0.18189062709995443,
+    growth: path(-0.004942093752328125, 0.03), margin: path((836.5 + 37) / 3848.5, 0.2446411856409658),
+    da: 0.061560431127048655, capex: path(0.009077108841441119),
+    wc: -0.06358380401452846, fixed: 0.047, amortization: 0.86,
+    beta: 1.009074909430609, debtRate: 0.0556, debtWeight: 0.073,
+    claims: 1319 - 336.7, shares: 229.243001,
+  },
   DIS: {
     period: "2026-10-03", price: 133.07, sales: 102344, tax: 0.2440288254150566,
     growth: path(0.05465481614209988, 0.03), margin: path(0.20147469177541966),
@@ -81,6 +91,9 @@ const assumptions = {
 };
 
 const peers = {
+  TRMB: ["PTC", "ADSK", "ROP", "ZBRA", "KEYS"],
+  AWK: ["ATO", "ED", "AEE", "CMS", "WEC"],
+  F: ["GM", "TSLA", "PCAR"],
   Q: ["AMAT", "LRCX", "KLAC", "TER", "GLW"],
   DIS: ["CMCSA", "NFLX", "FOXA", "LYV", "TKO"],
   APD: ["LIN", "ECL", "PPG", "SHW"],

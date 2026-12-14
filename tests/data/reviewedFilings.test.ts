@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { reconcileReviewedFilings } from "@/data/mapping/reviewedFilings";
 import { toHistoricalFinancials } from "@/data/model";
 import { loadSnapshot } from "@/data/providers/demo";
+import { assertFilingBasis } from "@/data/providers/edgar/eligibility";
+import { SAVED_MULTIPLES_PRICE_DATE } from "@/data/reference/peerMultiples";
 import { ltmBasisChecks } from "@/data/universe/checks";
 import { minorityClaim, shareCount, strategicHoldings } from "@/workspace/capital";
 import { peerFigures } from "@/workspace/peers";
@@ -11,13 +13,27 @@ const M = 1e6;
 
 describe("reviewed September 2026 filing corrections", () => {
   it.each(["ABNB", "AMZN", "APD", "DUK", "SMCI", "URI", "CLX", "FERG"])("%s balances, respects the close, and never compounds an adjustment", async ticker => {
-    const { financials: company } = await loadSnapshot(ticker);
+    const { financials: company, quote } = await loadSnapshot(ticker);
     const before = structuredClone(company);
     expect(reconcileReviewedFilings(company)).toEqual(before);
-    expect(company.filings.every(f => f.filed <= "2026-12-08")).toBe(true);
+    const close = quote!.asOf;
+    expect(close).toBe(SAVED_MULTIPLES_PRICE_DATE);
+    expect(company.filings.every(f => f.filed <= close)).toBe(true);
+    expect(() => assertFilingBasis(company, close)).not.toThrow();
     const b = toHistoricalFinancials(company).ltm.balanceSheet!;
     expect(b.date).toBe("2026-09-30");
     expect(b.totalAssets).toBe(b.totalLiabilities! + b.totalStockholdersEquity! + (b.minorityInterest ?? 0));
+  });
+
+  it("protects the original December 8 filing cutoff even when an amendment arrives", async () => {
+    const { financials } = await loadSnapshot("APD");
+    // APD's original September 10-K from the Dec 8 save (682cdeea3).
+    const original = { accession: "0000002969-26-000050", filed: "2026-11-19", form: "10-K" };
+    expect(financials.filings).toContainEqual(expect.objectContaining(original));
+    const later = { accession: "0000002969-26-999998", filed: "2026-12-18", form: "10-K/A", accepted: "2026-12-18T20:59:00Z" };
+    const basis = { identity: financials.identity, filings: [original, later] };
+    expect(() => assertFilingBasis(basis, "2026-12-08")).toThrow(/cutoff/);
+    expect(() => assertFilingBasis(basis, "2026-12-18")).not.toThrow();
   });
 
   it("adds non-overlapping loan tranches and counts the Series A claim once before conversion", async () => {
