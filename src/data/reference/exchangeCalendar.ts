@@ -63,7 +63,7 @@ export function closeInstant(date: string) {
 export function target(friday: string) {
   if (calendar(friday).weekday !== 5) throw Error("Expected a Friday");
   const session = lastSession(friday);
-  return { friday, session, close: closeInstant(session), cutoff: instant(friday, 18), timezone: ZONE, calendar: CALENDAR };
+  return { friday, session, close: closeInstant(session), cutoff: instant(friday, 18), timezone: ZONE, calendar: CALENDAR } as const;
 }
 // Derive from the original GitHub run creation time, never the current attempt.
 export function scheduledTarget(created: Date) {

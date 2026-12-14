@@ -4,35 +4,30 @@ import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { z } from "zod";
-import { digest, sha } from "./manifest";
+import { parseArtifact,symbol } from "./artifacts";
+import { digest, sha } from "../../src/data/contentDigest";
 import { commit } from "./contract";
 
 const generated = [
-  "demo/peers","universe/manifest","universe/companies","universe/peers","reference/yields",
+  "demo/peers","universe/manifest","universe/companies","reference/yields",
   "reference/peer-multiples","reference/kind-peer-figures","reference/listedMinorities","reference/lens-figures",
   "reference/betas","briefs","share-figures",
 ].map(name => "src/data/" + name + ".json");
-const symbol = z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/);
-const membership = z.object({entries:z.array(z.object({ticker:symbol,cik:z.string().regex(/^\d{10}$/)})).min(1).max(700)});
 const forbidden = /(?:^|[^a-z])(?:api[_ -]?key|access[_ -]?token|secret|password|authorization|SEC_CONTACT_EMAIL)\s*["']?\s*[:=]|-----BEGIN |gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}/i;
 export function checkedJson(path:string, buf:Buffer, members:ReadonlySet<string>) {
   const ticker = /^src\/data\/demo\/([A-Z][A-Z0-9-]{0,9})\.json$/.exec(path)?.[1];
   if (!generated.includes(path) && (!ticker || !members.has(ticker))) throw Error("Unexpected candidate path");
   if (buf.length > (ticker ? 2 : 12) * 1024 * 1024) throw Error("Artifact too large");
   const text = new TextDecoder("utf-8",{fatal:true}).decode(buf);
-  if (forbidden.test(text)) throw Error("Sensitive data");
+  if (forbidden.test(text) || /<(?:script|iframe)\b/i.test(text)) throw Error("Sensitive data");
   const data = JSON.parse(text,(key,value) => {
-    if (["__proto__","constructor","prototype"].includes(key) ||
+    if (["__proto__","constructor","prototype"].includes(key) || /^(?:secret|password|token|api[_-]?key|authorization)$/i.test(key) ||
         typeof value === "number" && !Number.isFinite(value) ||
         typeof value === "string" && (forbidden.test(value) || /\u0000/.test(value))) throw Error("Unsafe JSON");
     return value;
   });
   if (!data || typeof data !== "object" || Array.isArray(data) || !Object.keys(data).length) throw Error("Missing data");
-  if (ticker && (data.financials?.identity?.ticker !== ticker || data.quote?.ticker !== ticker || !(data.quote.price > 0) ||
-      data.financials.currency !== "USD" || !z.iso.date().safeParse(data.quote.asOf).success)) throw Error("Invalid company snapshot");
-  if (path.endsWith("/peers.json") && path.includes("/demo/") && !data.peers) throw Error("Invalid outside peers");
-  if (path.endsWith("/manifest.json") || path.endsWith("/companies.json")) membership.parse(data);
+  parseArtifact(path.slice("src/data/".length,-5),data,members,ticker);
   return data;
 }
 
@@ -43,6 +38,8 @@ export function candidateTree(root:string,base:string,approvedMembers:readonly s
     throw Error("Unexpected Git root or base");
   const allowed = new Set(approvedMembers.map(t=>symbol.parse(t)));
   if (allowed.size !== approvedMembers.length || !allowed.size) throw Error("Invalid member list");
+  if (git(["ls-files","--others","--ignored","--exclude-standard","--","src","public","scripts","tests",".github",".env*"]))
+    throw Error("Unexpected ignored input");
   const files = git(["status","--porcelain=v1","-z","--untracked-files=all","--no-renames"]).split("\0").filter(Boolean);
   const changes: {path:string;sha256:string}[] = [];
   for (const line of files) {
@@ -54,6 +51,7 @@ export function candidateTree(root:string,base:string,approvedMembers:readonly s
     checkedJson(path,bytes,allowed);
     changes.push({path,sha256:sha(bytes)});
   }
+  if (changes.length > 800) throw Error("Excess artifact count");
   const index = join(mkdtempSync(join(tmpdir(),"market-index-")),"index");
   git(["read-tree",base],index);
   if (changes.length) git(["add","--",...changes.map(x=>x.path)],index);
