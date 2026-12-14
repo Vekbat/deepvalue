@@ -1,24 +1,38 @@
 import { z } from "zod";
 import { Candidate, commit, verdict } from "./contract";
-import { digest } from "./manifest";
+import { digest } from "../../src/data/contentDigest";
+import { type PublicationPolicy } from "./contract";
 
 const deployment = z.string().regex(/^dpl_[a-zA-Z0-9]{8,80}$/);
 const snapshot = z.string().regex(/^[a-f0-9]{64}$/);
-const phases = ["collected","validated","proposed","merged","staged","promoted","verified","failed","held","no-change","rollback-pending","rolled-back"] as const;
+const phases = ["collected","validated","proposed","merged","staged","promotion-pending","promoted","verified","failed","held","no-change","rollback-pending","rolled-back"] as const;
 export const Release = z.strictObject({
   schema:z.literal(1), id:snapshot, key:z.string().regex(/^[a-f0-9]{16}$/), session:z.iso.date(), prior:snapshot,
   evidence:snapshot, phase:z.enum(phases), at:z.iso.datetime(), previousDeployment:deployment, base:commit,
+  checks:snapshot, publicVerification:snapshot.optional(),
   head:commit.optional(), pr:z.number().int().positive().optional(), merged:commit.optional(), staged:deployment.optional(),
+}).refine(r => {
+  if (["collected","validated"].includes(r.phase)) return !r.head && !r.pr && !r.merged && !r.staged;
+  if (["proposed","merged","staged","promotion-pending","promoted","verified","rollback-pending","rolled-back"].includes(r.phase)) {
+    if (!r.head || !r.pr) return false;
+    if (r.phase === "proposed") return !r.merged && !r.staged;
+    if (!r.merged) return false;
+    if (r.phase === "merged") return !r.staged;
+    if (!r.staged || r.staged === r.previousDeployment) return false;
+    if (["verified","rolled-back"].includes(r.phase)) return !!r.publicVerification;
+  }
+  return true;
 });
 export type Release = z.infer<typeof Release>;
 type Proposal = { pr:number;head:string;base:string;tree:string;pathsHash:string;checks:"passed"|"waiting"|"failed" };
-type Deployment = { id:string;sha:string;tree:string;production:boolean;ready:boolean };
+type Deployment = { id:string;sha:string;tree:string;production:boolean;ready:boolean;ci:"waiting"|"passed"|"failed" };
 type Guard = { lock:boolean; protectedMain:boolean; automaticAlias:boolean; publish:boolean; reportOnly:boolean; trusted:boolean };
 export interface ReleasePort {
   // CAS the latest record, using a durable store shared with ordinary code releases.
   load(id:string):Promise<Release|undefined>;
   append(prior: Release|undefined, next: Release):Promise<void>;
   guard():Promise<Guard>;
+  policy():Promise<PublicationPolicy>;
   alias():Promise<string>;
   main():Promise<string>;
   proposal(id:string):Promise<Proposal|null>;
@@ -46,29 +60,34 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
     prior.key === c.previous.key && prior.session === c.previous.date,"Unverified baseline");
   const good = prior.staged, goodSha = prior.merged;
   const id = c.snapshot.id, base = c.run.base;
-  const evidence = digest({tree:c.tree,paths:c.pathsHash,id,base,prior:prior.id,cutoff:c.run.cutoff});
+  const checks = digest(c.checks.map(({step,evidence,result,snapshot,tree})=>({step,evidence,result,snapshot,tree}))
+    .sort((a,b)=>a.step.localeCompare(b.step)));
+  const evidence = digest({tree:c.tree,paths:c.pathsHash,id,base,prior:prior.id,cutoff:c.run.cutoff,checks,
+    correction:c.run.correction ?? null,review:c.review,findings:c.findings});
+  const verification = (deployment:string,sha:string,key:string,id:string) => digest({deployment,sha,key,id,passed:true});
   const guard = async () => {
     const g = await io.guard();
+    requireMatch(verdict(c,await io.policy()).decision === "ready","Policy changed");
     requireMatch(g.lock && g.trusted && g.protectedMain && !g.automaticAlias && g.publish && !g.reportOnly, "Interlock");
   };
   const baselineSmoke = () => io.smoke(good,goodSha,prior.key,prior.id,true);
-  const decision = verdict(c);
+  const decision = verdict(c,await io.policy());
   if (decision.decision === "retry") throw new Pending("Reconcile before retry");
   requireMatch(decision.decision !== "hold",decision.reasons.join(", "));
   if (decision.decision === "no-change") {
-    requireMatch(await io.alias() === good && await baselineSmoke() && await io.alias() === good, "No-change evidence");
+    requireMatch(await io.main() === base && await io.alias() === good && await baselineSmoke() && await io.alias() === good, "No-change evidence");
     return "no-change";
   }
   let record = await io.load(id);
   if (record) {
     record = Release.parse(record);
-    requireMatch(record.evidence === evidence && record.id === id && record.key === c.snapshot.key &&
+    requireMatch(record.evidence === evidence && record.checks === checks && record.id === id && record.key === c.snapshot.key &&
       record.previousDeployment === good && record.base === base && record.prior === prior.id && record.session === c.snapshot.date,
       "Changed retry inputs");
     requireMatch(!["rolled-back","failed","held","no-change"].includes(record.phase), "Suspended release");
   }
   const save = async (phase:Release["phase"], updates:Partial<Release> = {}) => {
-    const next = Release.parse({schema:1,id,key:c.snapshot.key,session:c.snapshot.date,prior:prior.id,evidence,
+    const next = Release.parse({schema:1,id,key:c.snapshot.key,session:c.snapshot.date,prior:prior.id,evidence,checks,
       previousDeployment:good,base,...record,...updates,phase,at:new Date().toISOString()});
     await io.append(record,next);
     record = next;
@@ -83,12 +102,13 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
       await io.assign(bad,good);
     }
     requireMatch(await io.alias() === good && await baselineSmoke() && await io.alias() === good,"Restore unverified");
-    await save("rolled-back");
+    await save("rolled-back",{publicVerification:verification(good,goodSha,prior.key,prior.id)});
     throw new Conflict("Restored previous deployment. Publication suspended.");
   };
   if (record?.phase === "rollback-pending") return restore(deployment.parse(record.staged));
   if (record?.phase === "verified") {
-    requireMatch(await io.alias() === record.staged && await io.smoke(deployment.parse(record.staged),commit.parse(record.merged),record.key,id,true),
+    requireMatch(await io.alias() === record.staged && await io.smoke(deployment.parse(record.staged),commit.parse(record.merged),record.key,id,true) &&
+      await io.alias() === record.staged,
       "Verified deployment no longer current");
     return "verified";
   }
@@ -98,8 +118,8 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
     if (!record) {
       requireMatch(await io.alias() === good && await io.main() === base && await baselineSmoke(),"Stale release base");
       await save("collected");
-      await save("validated");
     }
+    if (record?.phase === "collected") await save("validated");
     let p = await io.proposal(id);
     if (!p) {
       requireMatch(!record?.head && await io.alias() === good && await io.main() === base,"Lost proposal or changed base");
@@ -129,14 +149,18 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
       await io.stage(m.sha);
       d = await io.deployment(m.sha);
     }
-    if (!d || !d.ready) throw new Pending("Build unresolved");
-    requireMatch(d.sha === m.sha && d.tree === c.tree && d.production && d.id !== good &&
+    requireMatch(!d || d.ci !== "failed", "Main CI or production build failed");
+    if (!d || !d.ready || d.ci === "waiting") throw new Pending("Build unresolved");
+    requireMatch(d.sha === m.sha && d.tree === c.tree && d.production && d.ci === "passed" && d.id !== good &&
       (!record?.staged || record.staged === d.id),"Unverified deployment");
     if (!record?.staged) await save("staged",{staged:d.id});
     const owner = await io.alias();
-    if (owner !== d.id) {
+    if (owner === d.id) {
+      requireMatch(record?.phase === "promotion-pending" || record?.phase === "promoted", "Unexpected automatic promotion");
+    } else {
       requireMatch(owner === good && record?.phase !== "promoted","Alias race");
       requireMatch(await io.smoke(d.id,m.sha,c.snapshot.key,id,false),"Staged smoke failed");
+      if (record?.phase !== "promotion-pending") await save("promotion-pending");
       await guard();
       requireMatch(await io.main() === m.sha && await io.alias() === good,"Release superseded");
       await io.assign(good,d.id);
@@ -149,10 +173,10 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
       return restore(d.id);
     }
     requireMatch(await io.alias() === d.id && await io.main() === m.sha,"Superseded during verification");
-    await save("verified");
+    await save("verified",{publicVerification:verification(d.id,m.sha,c.snapshot.key,id)});
     return "verified";
   } catch (error) {
-    if (error instanceof Conflict && record) await save("held");
+    if (error instanceof Conflict && record && !["rollback-pending","rolled-back","verified"].includes(record.phase)) await save("held");
     throw error;
   }
 }

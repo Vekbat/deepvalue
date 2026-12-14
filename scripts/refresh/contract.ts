@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { target, CALENDAR, ZONE } from "../../src/data/reference/exchangeCalendar";
 import { MarketManifest } from "../../src/data/marketStatus";
-import { digest } from "./manifest";
+import { digest } from "../../src/data/contentDigest";
+import { publicPolicy } from "./policy";
 
 const id = z.string().regex(/^[a-f0-9]{64}$/);
 export const commit = z.string().regex(/^[a-f0-9]{40}$/);
@@ -13,7 +14,8 @@ export const Run = z.strictObject({
   friday:z.iso.date(),session:z.iso.date(),close:time,cutoff:time,timezone:z.literal(ZONE),calendar:z.literal(CALENDAR),
   collected:time,base:commit,prior:id,policy:z.literal("deterministic-v1"),correction:z.string().trim().min(10).max(200).optional(),
 }).refine(r => {
-  const expected = target(r.friday);
+  let expected;
+  try { expected = target(r.friday); } catch { return false; }
   return r.session === expected.session && r.close === expected.close && r.cutoff === expected.cutoff &&
     (r.mode !== "weekly" || Date.parse(r.collected) >= Date.parse(r.cutoff));
 });
@@ -37,6 +39,7 @@ export const checks = ["lineage","rights","calendar","membership","filings","tex
   "minorities","rates","betas","multiples","lens","financials","moves","memos","archive","lint","typecheck",
   "test","build","snapshot","browser","exports","tree"] as const;
 const step = z.enum(checks);
+const provider = z.string().regex(/^[A-Za-z][A-Za-z0-9. -]{0,79}$/);
 export const Finding = z.strictObject({
   step, security: token.nullable(), source: token, reason:z.string().min(1).max(300),
   old:z.union([z.string(),z.number(),z.null()]), next:z.union([z.string(),z.number(),z.null()]),
@@ -50,13 +53,16 @@ export const Check = z.strictObject({
 export const Candidate = z.strictObject({
   run:Run, snapshot:MarketManifest, previous:MarketManifest, tree:commit, pathsHash:id,
   origin:z.enum(["live","fixture","saved"]), partial:z.boolean(), findings:z.array(Finding),
-  checks:z.array(Check), approvedProviders:z.array(token), requiredProviders:z.array(token).min(1),
+  checks:z.array(Check), approvedProviders:z.array(provider), requiredProviders:z.array(provider).min(1),
   review:Reviewer.nullable(), reviewRequired:z.boolean(),
 });
 export type Candidate = z.infer<typeof Candidate>;
 export type Decision = "ready" | "no-change" | "retry" | "hold";
 export type Verdict = {decision:Decision;reasons:string[]};
-export function verdict(raw:unknown):Verdict {
+// The promoter supplies the reviewed policy. A candidate cannot claim that
+// fewer providers are needed, or grant rights to itself in a report.
+export type PublicationPolicy = { required: readonly string[]; approved: ReadonlySet<string> };
+export function verdict(raw:unknown, policy:PublicationPolicy = publicPolicy):Verdict {
   const parsed = Candidate.safeParse(raw);
   if (!parsed.success) return {decision:"hold",reasons:["Invalid or missing release evidence"]};
   const c = parsed.data, {run:r,snapshot:s,previous:p} = c;
@@ -65,7 +71,13 @@ export function verdict(raw:unknown):Verdict {
   if (r.prior !== p.id || s.date !== r.session || s.membership > r.session || s.date < p.date) reasons.push("Snapshot lineage or dates");
   if (s.date === p.date && s.id !== p.id && !r.correction) reasons.push("Correction reason required");
   if (s.id === p.id && (s.key !== p.key || digest(s) !== digest(p))) reasons.push("Conflicting replay");
-  if (c.requiredProviders.some(x => !c.approvedProviders.includes(x))) reasons.push("Public redistribution rights missing");
+  if (!policy.required.length || c.requiredProviders.length !== policy.required.length ||
+    new Set(c.requiredProviders).size !== c.requiredProviders.length || new Set(c.approvedProviders).size !== c.approvedProviders.length ||
+    policy.required.some(x => !c.requiredProviders.includes(x) || !c.approvedProviders.includes(x) || !policy.approved.has(x)) ||
+    c.approvedProviders.some(x => !policy.approved.has(x))) reasons.push("Public redistribution rights missing");
+  if (s.id !== p.id && s.date !== p.date && s.key === p.key) reasons.push("Stale Terminal key");
+  if (s.membership < p.membership || s.treasury < p.treasury || s.betaWeek < p.betaWeek)
+    reasons.push("Source date regression");
   for (const name of checks) {
     const found = c.checks.filter(x => x.step === name);
     if (found.length !== 1 || found[0].result !== "passed" || found[0].tree !== c.tree || found[0].snapshot !== s.id)
