@@ -70,7 +70,7 @@ it("checks publication against the publisher's local release date, not the US ca
   const jpy = (published: string) => rows.map(r => r.currency === "JPY" ? { ...r, published } : r);
   // Both instants are US Thursday. The first is Thursday in Tokyo too.
   expect(() => validate(jpy("2026-12-17T14:00:00Z"))).toThrow(/JPY/);
-  expect(validate(jpy("2026-12-17T19:00:00-05:00")).rates.JPY.asOf).toBe("2026-12-17");
+  expect(validate(jpy("2026-12-17T20:00:00-05:00")).rates.JPY.asOf).toBe("2026-12-17");
 });
 
 it("rejects unknown or incomplete calendar metadata before inspecting values", () => {
@@ -90,16 +90,19 @@ it("rejects unknown or incomplete calendar metadata before inspecting values", (
 // eligible weekdays across the calendar year boundary, independently of NYSE.
 type Schedule = RateCalendar["schedules"]["CAD"];
 const yearEnd = "2027-01-01";
-function rollover(currency: "CAD" | "EUR"): Schedule {
-  const url = currency === "CAD" ?
-    "https://www.bankofcanada.ca/press/upcoming-events/bank-of-canada-holiday-schedule/" :
-    "https://www.ecb.europa.eu/ecb/contacts/working-hours/html/index.en.html";
+function rollover(currency: "CAD" | "EUR" | "AUD"): Schedule {
+  // Boxing Day observations also checked against bank-holidays-2026.html.
+  const url = {
+    CAD: "https://www.bankofcanada.ca/press/upcoming-events/bank-of-canada-holiday-schedule/",
+    EUR: "https://www.ecb.europa.eu/ecb/contacts/working-hours/html/index.en.html",
+    AUD: "https://www.rba.gov.au/schedules-events/bank-holidays-2027.html",
+  }[currency];
   return {
     ...rateCalendarFixture().schedules[currency], url, digest: digest(["holiday schedule test", url]),
     days: [
       { date: "2026-12-24", status: "open" },
       { date: "2026-12-25", status: "closed", reason: "Christmas Day" },
-      currency === "CAD" ? { date: "2026-12-28", status: "closed", reason: "Boxing Day observed" }
+      currency !== "EUR" ? { date: "2026-12-28", status: "closed", reason: "Boxing Day observed" }
         : { date: "2026-12-28", status: "open" },
       { date: "2026-12-29", status: "open" }, { date: "2026-12-30", status: "open" },
       { date: "2026-12-31", status: "open" }, { date: yearEnd, status: "closed", reason: "New Year's Day" },
@@ -121,10 +124,7 @@ it("replays a holiday Friday in the prior year with distinct publisher release l
 });
 
 it("requires explicit Friday batch evidence on an RBA holiday", () => {
-  // https://www.rba.gov.au/schedules-events/bank-holidays-2026.html
-  const aud = { ...rollover("CAD"), ...rateCalendarFixture().schedules.AUD,
-    digest: digest("RBA calendar test"), days: rollover("CAD").days };
-  expect(() => publisherRelease(yearEnd, "AUD", aud)).toThrow(/batch/);
+  expect(() => publisherRelease(yearEnd, "AUD", rollover("AUD"))).toThrow(/batch/);
 });
 
 it("recognizes the historical Treasury methodology break and rejects a mislabeled vintage", () => {
@@ -136,4 +136,26 @@ it("recognizes the historical Treasury methodology break and rejects a mislabele
   expect(() => publisherRelease("2021-12-03", "USD", usd)).toThrow(/methodology/);
   expect(publisherRelease("2021-12-03", "USD", { ...usd, method: "Treasury quasi-cubic Hermite spline" }).due)
     .toBe("2021-12-03");
+});
+
+it("uses the documented TARGET Labour Day closure while US equities trade", () => {
+  const session = "2026-05-01";
+  expect(target(session).session).toBe(session);
+  const eur = {
+    ...rollover("EUR"), retrieved: target(session).cutoff,
+    days: [
+      ...["24", "27", "28", "29", "30"].map(d => ({ date: "2026-04-" + d, status: "open" })),
+      { date: session, status: "closed", reason: "TARGET Labour Day" },
+    ],
+  };
+  expect(publisherRelease(session, "EUR", eur)).toEqual({ due: "2026-04-30", releaseDay: "2026-04-30" });
+});
+
+it("pins schedule evidence but excludes incidental calendar capture times from its fingerprint", () => {
+  const c = rateCalendarFixture();
+  const initial = validate().calendarDigest;
+  c.schedules.GBP.retrieved = target(friday).close;
+  expect(validate(rows, c).calendarDigest).toBe(initial);
+  c.schedules.GBP.digest = digest("revised calendar evidence");
+  expect(validate(rows, c).calendarDigest).not.toBe(initial);
 });

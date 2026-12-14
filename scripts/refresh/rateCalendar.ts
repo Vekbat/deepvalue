@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { digest } from "../../src/data/contentDigest";
+import { digest, economicHash } from "../../src/data/contentDigest";
 import { shift, target } from "../../src/data/reference/exchangeCalendar";
 import { YieldTable, yields } from "../../src/data/reference/yields";
 import { RATE_MAX_AGE, RateObservation, SERIES, selectRate } from "./sources";
@@ -59,8 +59,16 @@ function weekdays(week: Week, currency: Currency) {
 }
 
 function method(currency: Currency, date: string) {
-  if (currency !== "USD") return yields[currency].source;
-  return date < "2021-12-06" ? "Treasury quasi-cubic Hermite spline" : "Treasury monotone convex";
+  // Keep the approved basis independent of labels in generated yields.json.
+  return {
+    USD: date < "2021-12-06" ? "Treasury quasi-cubic Hermite spline" : "Treasury monotone convex",
+    GBP: "10-year gilt nominal par",
+    EUR: "Euro area AAA 10-year spot",
+    JPY: "10-year JGB constant maturity semiannual compound",
+    CAD: "10-year benchmark mid-market closing yield",
+    AUD: "F2 daily 10-year government bond yield",
+    CHF: "Swiss 10-year government bond yield close",
+  }[currency];
 }
 
 function fixtureDigest(currency: Currency) {
@@ -133,7 +141,7 @@ function releases(week: Week, input: unknown, mode: Mode) {
     due[k] = expected.due;
     releaseDay[k] = expected.releaseDay;
   }
-  return { due, releaseDay, calendarDigest: digest(c) };
+  return { due, releaseDay, calendarDigest: economicHash(JSON.stringify(c)) };
 }
 
 export function rateDue(friday: string, input: unknown, mode: Mode = "frozen") {
