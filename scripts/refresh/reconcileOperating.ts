@@ -14,6 +14,7 @@ import { evaluate, type WorkspaceResults } from "@/workspace/model";
 import type { PeerData } from "@/workspace/relative";
 import { Audit, type Row } from "./reconcileStatements";
 import { rebuild } from "./reconcileDcf";
+import { reconcileLbo, type BuyoutInputs } from "./reconcileLbo";
 
 const M = 1e6;
 const thousandth = (n: number) => Math.round(n * 1000) / 1000;
@@ -111,7 +112,7 @@ function comparisons(a: Audit, data: WorkspaceData, row: Row, shares: number, cl
   return { ev, pe };
 }
 
-export function models(a: Audit, results: WorkspaceResults, sales: number, shares: number) {
+export function models(a: Audit, results: WorkspaceResults, sales: number, shares: number, buyout: BuyoutInputs) {
   for (const scenario of VALUATION_CASES) {
     const d = results.dcf[scenario], assumptions = results.dcfAssumptions[scenario];
     const b = rebuild(assumptions,sales / M);
@@ -148,6 +149,7 @@ export function models(a: Audit, results: WorkspaceResults, sales: number, share
       if (i) a.compare(key+"carry",y.beginningBalance,t.years[i-1].endingBalance,1);
       a.compare(key+"roll",y.endingBalance,y.beginningBalance + y.pikInterest + y.revolverDraw - y.mandatoryAmortization - y.cashSweepRepayment,1);
     }
+    reconcileLbo(a,scenario,buyout,sales,uses,results.lboOperating[scenario],lbo.output);
     a.calculations[scenario+"LboUsesUSD"] = uses;
   }
 }
@@ -226,7 +228,7 @@ export function operating(a: Audit, data: WorkspaceData, row: Row) {
   } else if (claims !== null) {
     a.compare("dcf.claims",(d.netDebt+d.preferredEquity+d.minorityInterest-d.otherAdjustments)*M,claims,1);
   }
-  models(a,results,sales,shares);
+  models(a,results,sales,shares,{defaults,ebitda,cash,other});
   Object.assign(a.calculations,{shares,marketCapUSD:cap,adjustedEbitdaUSD:ebitda,claimsUSD:claims});
   const withheld = data.lens?.withheld;
   if (!!p.exclusion !== !!withheld) a.fail("exclusion","Peer and company exclusions differ");

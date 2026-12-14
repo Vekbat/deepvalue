@@ -6,7 +6,7 @@ import { SAVED_TICKERS } from "@/data/universe";
 import { buildSnapshot } from "@/terminal/data";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { loadCompany } from "@/workspace/load";
-import { evaluate } from "@/workspace/model";
+import { entryFigures, entryOptions, evaluate } from "@/workspace/model";
 import { reconcile } from "../../scripts/refresh/reconcile";
 import { dilution, models } from "../../scripts/refresh/reconcileOperating";
 import { Audit, statements } from "../../scripts/refresh/reconcileStatements";
@@ -100,7 +100,8 @@ describe("Refresh financial reconciliation", () => {
     results.dcfAssumptions.upside.dilutedShares *= 1000;
     results.dcf.base.enterpriseValue -= .001;
     const a = new Audit("APD",company.ltm.incomeStatement!.date);
-    models(a,results,f.ltm.incomeStatement!.revenue!,dilution(company,quote!.price).shares);
+    const {ltmEbitda:ebitda,cash,otherClaims:other} = entryFigures(f,entryOptions(defaults,quote!.price));
+    models(a,results,f.ltm.incomeStatement!.revenue!,dilution(company,quote!.price).shares,{defaults,ebitda,cash,other});
     expect(a.issues.map(x => x.gate)).toEqual(expect.arrayContaining(["base.lbo.funding","upside.dcf.shares","base.dcf.evUSD"]));
   });
 });
