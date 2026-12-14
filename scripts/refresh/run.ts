@@ -7,6 +7,7 @@ import { z } from "zod";
 import { buildSnapshot } from "../../src/terminal/data";
 import { marketManifest } from "./manifest";
 import { SecProbeReport } from "./secProbe";
+import { filingInterval, publicComparison, rateSummary } from "./diagnostics";
 import { activityCounts } from "./secActivity";
 import { MarketManifest, MarketStatus } from "../../src/data/marketStatus";
 import { freshness, target } from "../../src/data/reference/exchangeCalendar";
@@ -65,7 +66,10 @@ async function main() {
   const activity=sec?.activity;
   const events=activity && activityCounts(activity);
   let published:z.infer<typeof MarketStatus>|null=null;
-  if (mode==="weekly" || mode==="recovery" || (mode==="dry-run" && live)) {
+  const checkPublic=mode==="weekly" || mode==="recovery" || (mode==="dry-run" && live);
+  const interval=filingInterval(saved.date,week,Date.now());
+  const foreignEnabled=live && process.env.REFRESH_COLLECT_RATES!=="false";
+  if (checkPublic) {
     try {
       const response=await fetch("https://deepvalue-app.vercel.app/api/market-status",{
         signal:AbortSignal.timeout(12000),cache:"no-store",redirect:"error"});
@@ -73,19 +77,17 @@ async function main() {
       const bytes=await response.text();
       if(bytes.length>2048)throw Error();
       published=MarketStatus.parse(JSON.parse(bytes));
-      const {status,expected,revision,...current}=published;
-      if (revision!==base || status==="unknown" || !expected ||
-          Object.keys(saved).some(k=>saved[k as keyof typeof saved]!==current[k as keyof typeof saved]))
-        holds.push("Public revision, freshness or saved snapshot differs from the checked base");
     } catch {
       retry=true;
-      holds.push("Cannot verify the previous public snapshot");
     }
   }
+  const comparison = publicComparison(saved,base,checkPublic,published,new Date());
+  if(comparison.hold) holds.push(comparison.hold);
   if (mode==="weekly" || mode==="dry-run") {
     if (!live) holds.push("Live Treasury collection disabled");
     if (!sec) holds.push("Missing SEC issuer directory check");
     else if (!sec.success) { holds.push(sec.error!); retry ||= sec.retryable; }
+    else if (interval) holds.push(interval);
     else if (!activity || !events) holds.push("Missing SEC submission window");
     else if (activity.previous!==saved.date || activity.session!==week.session ||
       Date.parse(activity.sampled)>Date.now() || Date.parse(activity.sampled)<Date.parse(week.close)) {
@@ -96,7 +98,6 @@ async function main() {
       if(events.periodic) holds.push(events.periodic+" periodic filings require mapping and reconciliation");
       if(events.events) holds.push(events.events+" events require evidence review");
     }
-    if(week.session<saved.date)holds.push("Earlier session is ineligible for publication");
     if (live) {
       try {
         const rows = await fetchTreasury(Number(week.session.slice(0,4)));
@@ -108,7 +109,7 @@ async function main() {
         holds.push(e instanceof Transient?"Treasury temporarily unavailable":"Treasury response invalid");
       }
     }
-    if (live && process.env.REFRESH_COLLECT_RATES !== "false") {
+    if (foreignEnabled) {
       foreign = await probeRates(week);
       for (const item of foreign) {
         retry ||= item.retryable;
@@ -128,13 +129,13 @@ async function main() {
   const coverage={quotes:saved.companies+saved.outsidePeers,weekly:data.betaCount,
     monthly:Object.values(series).filter(s=>s.monthly).length,subsidiaries:Object.keys(claims).length,
     currencies:Object.fromEntries(Object.entries(rates).map(([ticker,row])=>[ticker,row.asOf]))};
-  const report = {run,mode,live,paidAI:false,spend:0,publish:false,disposition,holds,actual:saved,disclosures,
+  const report = {run,mode,live,paidAI:false,spend:0,publish:false,disposition,holds,checkout:saved,disclosures,foreignEnabled,publicVerified:comparison.verified,
     published,coverage,sec,rateDiagnostics:foreign,investigation:investigation && {ticker:investigation.ticker,price:investigation.price,
       period:investigation.periodEnd,method:investigation.method,valuation:investigation.value,state:investigation.state},
     freshness:freshness(saved.date,new Date()), treasuryObserved:treasury, durationMs:Date.now()-start};
   const summary = [
-    "### Friday market check", "", "Mode **"+mode+"** · "+disposition+" · rate diagnostics "+(live?"on":"off")+" · publishing off · paid AI off",
-    "","Target "+week.session+" · published inputs "+saved.date+" · Terminal "+saved.key,
+    "### Friday market check", "", "Mode **"+mode+"** · "+disposition+" · "+rateSummary(live,foreignEnabled)+" · publishing off · paid AI off",
+    "","Target "+week.session+" · "+comparison.checkout,"",comparison.summary,
     "",saved.companies+" companies, "+saved.outsidePeers+" outside peers, Treasury "+saved.treasury+", index "+saved.membership+", beta week "+saved.betaWeek,
     "",coverage.quotes+" closes, "+coverage.subsidiaries+" listed subsidiaries, "+coverage.weekly+" weekly and "+coverage.monthly+" monthly betas",
     "",Object.entries(coverage.currencies).map(([ccy,date])=>ccy+" "+date).join(" · "),
@@ -147,7 +148,6 @@ async function main() {
     ...(treasury?["Latest Treasury observation "+treasury]:[]),
     ...foreign.map(item=>item.currency+" "+(item.observed??"unavailable")+" · "+item.status),
     ...(foreign.length?["CAD and CHF not collected · public reuse unconfirmed. Observation dates only."]:[]),
-    ...(published?["Public close "+published.date+" · "+published.status+" · "+published.key+" · "+(published.revision??"revision unavailable")]:[]),
     ...(investigation?["Saved "+investigation.ticker+" · "+investigation.state+" · "+(investigation.method??"unavailable")]:[]),
     "","Base "+base+" · "+report.durationMs+" ms · paid spend $0",
     "",...holds.map(h=>"- "+h),"", holds.length?"Keep previous release. Resolve holds and revalidate the full candidate.":"Saved-data validation only. No release attempted.","",

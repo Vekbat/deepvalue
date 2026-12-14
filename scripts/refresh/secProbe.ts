@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { checkIdentity } from "./filings";
+import { filingInterval } from "./diagnostics";
 import { Activity, inspectActivity } from "./secActivity";
 import { target } from "../../src/data/reference/exchangeCalendar";
 import { MarketManifest } from "../../src/data/marketStatus";
@@ -176,7 +177,7 @@ async function main() {
   if (report.success && process.env.TARGET_FRIDAY) {
     const window = target(z.iso.date().parse(process.env.TARGET_FRIDAY));
     const saved = MarketManifest.parse(JSON.parse(readFileSync(join(root,".generated/market.json"),"utf8")));
-    if (saved.date < window.session && Date.parse(window.close) <= Date.now())
+    if (!filingInterval(saved.date, window, Date.now()))
       report.activity = await probeActivity(saved.date,window.session);
   }
   writeFileSync(out, JSON.stringify(SecProbeReport.parse(report)) + "\n", { flag: "wx", mode: 0o600 });
