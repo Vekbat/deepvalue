@@ -105,11 +105,11 @@ const peers = {
   AAPL: ["MSFT", "GOOGL", "META", "AMZN", "NVDA"],
   TRMB: ["PTC", "ADSK", "ROP", "ZBRA", "KEYS"],
   AWK: ["ATO", "ED", "AEE", "CMS", "WEC"],
-  // Risk measurements remain eligible even when APTV and IFF lack comparable LTM results.
-  F: ["GM", "TSLA", "APTV", "PCAR"],
+  // Structural separations (APTV, IFF) stay excluded from peer risk pools.
+  F: ["GM", "TSLA", "PCAR"],
   Q: ["AMAT", "LRCX", "KLAC", "TER", "GLW"],
   DIS: ["CMCSA", "NFLX", "FOXA", "LYV", "TKO"],
-  APD: ["LIN", "ECL", "PPG", "IFF", "SHW"],
+  APD: ["LIN", "ECL", "PPG", "SHW"],
   AXON: ["MSI", "TDY", "ZBRA", "TYL", "PLTR"],
   TWLO: ["DDOG", "OKTA", "AKAM", "NOW", "CRM"],
   VZ: ["T", "TMUS", "CMCSA", "CHTR"],

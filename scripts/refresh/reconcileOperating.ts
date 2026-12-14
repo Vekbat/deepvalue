@@ -75,9 +75,10 @@ function minority(c: CompanyFinancials, cap: number, units: number) {
 }
 
 function funding(a: Audit, data: WorkspaceData, debt: number, cap: number) {
-  // Rebuild the risk pool independently of the filtered trading comparables.
+  // Rebuild the risk pool independently of trading-multiple exclusions, keeping out
+  // structural separations whose multi-year returns predate the current balance sheet.
   const { ticker, sic } = data.company.identity;
-  const riskPeers = [...new Set(startingPeers(ticker, sic).tickers)];
+  const riskPeers = [...new Set(startingPeers(ticker, sic).tickers)].filter(t => !savedMultiples(t)?.separatedBasis);
   const weights = riskPeers.flatMap(t => {
     const ratio = regressionBeta(t,data.quote!.asOf)?.debtToEquity;
     return ratio != null && Number.isFinite(ratio) && ratio >= 0 ? [thousandth(ratio / (1+ratio))] : [];

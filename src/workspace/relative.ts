@@ -18,6 +18,8 @@ const MILLION = 1_000_000;
 export interface PeerData extends PeerFigures {
   /** A saved diagnostic row can remain available without entering any peer multiple. */
   exclusion?: string;
+  /** True when multi-year historical returns span a spin-off or held-for-sale separation. */
+  separatedBasis?: true;
   price: number | null;
   /** Where the price came from, for display. Null when there is none. */
   priceSource: string | null;

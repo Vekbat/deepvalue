@@ -978,23 +978,23 @@
     ]
   },
   "APD": {
-    "digest": "5b31fec58f8b2c5fe421140f08a0b744dc84b6f64289ed81d4ea5e039c9022f3",
+    "digest": "a9b8d0844a3eac3b50608715caa9b0443ab6bcd67ff8bce185412fb6529508f0",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "APD looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $294.32. The base case DCF gives $87.78 per share. Applying the peer median EV / EBITDA gives $346.29. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
+      "summary": "The share price is $294.32. The base case DCF gives $87.13 per share. Applying the peer median EV / EBITDA gives $346.29. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 21.5%. Base case compound annual revenue growth is 1.8%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 21.7%. Base case compound annual revenue growth is 1.8%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $123.59. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $122.62. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -2019,12 +2019,12 @@
     ]
   },
   "CAT": {
-    "digest": "8b4b8a2ee989c10d363f265bd655eda9234df3fa02fb24701b8dcd328b43533f",
+    "digest": "04b5665446ef10f67e9791e0d7c0623fe2b903717ef7a1d227a3367518931139",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "Separate CAT’s lending economics from its industrial returns",
-      "summary": "The share price is $530.00. The base case DCF gives $483.27 per share. Applying the peer median P / E gives $575.13. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
+      "summary": "The share price is $530.00. The base case DCF gives $476.74 per share. Applying the peer median P / E gives $575.13. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
       "sections": [
         {
           "heading": "Which earnings deserve a multiple?",
@@ -2035,7 +2035,7 @@
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $584.95. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $575.37. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
           ]
         },
         {
@@ -2356,17 +2356,17 @@
     }
   },
   "CHRW": {
-    "digest": "791a6c6ee4d59142eac3deb4033632d11e0330296811be52dd941debf6c05742",
+    "digest": "a68e66b69b5762821e6898b25a6c6564167c1652c27bb644d1df6ab56e63cd97",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at C.H. Robinson?",
-      "summary": "The share price is $142.94. The base case DCF gives $60.42 per share. Applying the peer median EV / EBITDA gives $114.97.",
+      "summary": "The share price is $142.94. The base case DCF gives $59.65 per share. Applying the peer median EV / EBITDA gives $114.97.",
       "sections": [
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $73.14. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $72.05. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -2585,23 +2585,23 @@
     }
   },
   "CME": {
-    "digest": "579039ec2644452d12e43215323557a5db6bd4917cf99fbd87486b47ecf7a173",
+    "digest": "c885c97ed1317028f1f9512313efed1559ebad369801ceac00fc63f952204f93",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at CME Group?",
-      "summary": "The share price is $314.63. The base case DCF gives $221.83 per share. Applying the peer median EV / EBITDA gives $258.32.",
+      "summary": "The share price is $314.63. The base case DCF gives $233.19 per share. Applying the peer median EV / EBITDA gives $258.32.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 14.1%. Base case compound annual revenue growth is 5.8%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 12.9%. Base case compound annual revenue growth is 5.8%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $268.09. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $284.93. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -3508,23 +3508,23 @@
     }
   },
   "DD": {
-    "digest": "b7fadeb37d7467206f7cb412076015f4af5d46d61d56ee23c5205678bdd6bf99",
+    "digest": "f44bbb1fc66df5669d3193b1d740fbbf9822437d9bd35dd581028b7807133228",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at DuPont?",
-      "summary": "The share price is $154.78. The base case DCF gives $94.80 per share. Applying the peer median EV / EBITDA gives $101.91. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
+      "summary": "The share price is $154.78. The base case DCF gives $96.42 per share. Applying the peer median EV / EBITDA gives $101.91. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 13.7%. Base case compound annual revenue growth is 2.4%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 13.2%. Base case compound annual revenue growth is 2.4%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $116.78. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $119.21. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -4198,23 +4198,23 @@
     }
   },
   "ECL": {
-    "digest": "3714fbc2ecf19dda16141400f08aec5dfff136dd45daea4fe3f4984cbdf5570b",
+    "digest": "33f7599d67b8531c9d2a4616a9c8caae9889f0d8f1fcbf0a98f6717b255596fe",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at Ecolab?",
-      "summary": "The share price is $303.04. The base case DCF gives $134.43 per share. Applying the peer median EV / EBITDA gives $208.72.",
+      "summary": "The share price is $303.04. The base case DCF gives $133.92 per share. Applying the peer median EV / EBITDA gives $208.72.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 20.8%. Base case compound annual revenue growth is 4.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 20.9%. Base case compound annual revenue growth is 4.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $174.43. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $173.66. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -4260,23 +4260,23 @@
     }
   },
   "EFX": {
-    "digest": "a142070883aa972e95d29efca2b1cbddb73a6fdc0e0cfcbdcc13ecc9a8969200",
+    "digest": "17c2a8fa34f613ec43ef2fd62a44b814fc90385b91f66c2e2468b43acb654eb6",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "EFX looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $175.83. The base case DCF gives $146.39 per share. Applying the peer median EV / EBITDA gives $293.66. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
+      "summary": "The share price is $175.83. The base case DCF gives $143.92 per share. Applying the peer median EV / EBITDA gives $293.66. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 7.6%. Base case compound annual revenue growth is 4.2%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 7.9%. Base case compound annual revenue growth is 4.2%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $184.55. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $180.98. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
           ]
         },
         {
@@ -4423,23 +4423,23 @@
     }
   },
   "EMR": {
-    "digest": "f5e8a7cf3ca11ac819f65b0067997ab75c1d4da526787af19bbe8ca4533b0b63",
+    "digest": "f95a284feb1e08e3238cda588a15c7f9a21064debf104641fd38cb7e409c415a",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "EMR looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $154.38. The base case DCF gives $108.76 per share. Applying the peer median EV / EBITDA gives $192.32. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
+      "summary": "The share price is $154.38. The base case DCF gives $106.51 per share. Applying the peer median EV / EBITDA gives $192.32. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 12.0%. Base case compound annual revenue growth is 4.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 12.5%. Base case compound annual revenue growth is 4.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $131.99. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $128.85. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -4768,17 +4768,17 @@
     }
   },
   "EXPD": {
-    "digest": "50ce5fa03ece55da5b3de2de9e5c9fa3e4aca389222d5b71bcde1a7d16a40281",
+    "digest": "b68b85c71ee31b9095fc0471229186f85058d371b7e0f31c37ee3f22b263d94a",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at Expeditors International?",
-      "summary": "The share price is $201.22. The base case DCF gives $117.08 per share. Applying the peer median EV / EBITDA gives $176.38. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
+      "summary": "The share price is $201.22. The base case DCF gives $117.29 per share. Applying the peer median EV / EBITDA gives $176.38. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
       "sections": [
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $137.15. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $137.44. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -4840,23 +4840,23 @@
     }
   },
   "F": {
-    "digest": "9f4483dff36d871cfcb4b986fbeefca43ed4cb0fe57ec4792d035e4af19e937b",
+    "digest": "82ef05e8cbdb7ee4620b348c1e34cf64d53e7df268de76901f21b09f9d4cdaac",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "A shift in the cost of capital changes the case for F",
-      "summary": "The share price is $11.67. The base case DCF gives $13.09 per share. Applying the peer median EV / EBITDA gives $27.41.",
+      "summary": "The share price is $11.67. The base case DCF gives $12.70 per share. Applying the peer median EV / EBITDA gives $27.41.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 3.6%. Base case compound annual revenue growth is 5.6%. Slower growth could still support the quote if margins hold. The harder test is whether lower volume would also leave fixed costs underabsorbed."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 4.2%. Base case compound annual revenue growth is 5.6%. Slower growth could still support the quote if margins hold. The harder test is whether lower volume would also leave fixed costs underabsorbed."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $11.23. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
+            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $10.94. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
           ]
         },
         {
@@ -4969,12 +4969,12 @@
     ]
   },
   "FDS": {
-    "digest": "733d81ea542769e356703b940465548338c3d1969b235609467d5f75f6f1d80c",
+    "digest": "3f7d24aa1f524a1a658879255ecc7d5e6bd044ce9343f3c427e3aef75f6a5c08",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "How durable is the cash flow behind FDS’s valuation?",
-      "summary": "The share price is $308.14. The base case DCF gives $394.86 per share. Applying the peer median EV / EBITDA gives $461.93.",
+      "summary": "The share price is $308.14. The base case DCF gives $394.88 per share. Applying the peer median EV / EBITDA gives $461.93.",
       "sections": [
         {
           "heading": "What the price requires",
@@ -4985,7 +4985,7 @@
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $335.22. The model stays above the price under that stress. The next risk to test is weaker cash generation."
+            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $335.23. The model stays above the price under that stress. The next risk to test is weaker cash generation."
           ]
         },
         {
@@ -5131,12 +5131,12 @@
     ]
   },
   "FICO": {
-    "digest": "8b67a9cc856cd41b1bad431af357a5bde93dca794e885458ada031204bd4e32d",
+    "digest": "7d3c4e6df677877dbd82894d8f0d2b2a797f8c8822d781df27d27b5b6ae18e61",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "How durable is the cash flow behind FICO’s valuation?",
-      "summary": "The share price is $611.59. The base case DCF gives $823.93 per share. Applying the peer median EV / EBITDA gives $976.63.",
+      "summary": "The share price is $611.59. The base case DCF gives $824.21 per share. Applying the peer median EV / EBITDA gives $976.63.",
       "sections": [
         {
           "heading": "What the price requires",
@@ -5147,7 +5147,7 @@
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $677.26. The model stays above the price under that stress. The next risk to test is weaker cash generation."
+            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $677.47. The model stays above the price under that stress. The next risk to test is weaker cash generation."
           ]
         },
         {
@@ -5488,23 +5488,23 @@
     ]
   },
   "GE": {
-    "digest": "eb0bf7403002ebbc99bed8bd195c65f74827820a61e54f2544a0766f7f49d766",
+    "digest": "8bc01c2e5fbaefd315b49ee5e39b15f21a36de474773dffb708b1432922d246b",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at GE Aerospace?",
-      "summary": "The share price is $346.19. The base case DCF gives $206.40 per share. Applying the peer median EV / EBITDA gives $229.25.",
+      "summary": "The share price is $346.19. The base case DCF gives $187.44 per share. Applying the peer median EV / EBITDA gives $229.25.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 16.3%. Base case compound annual revenue growth is 6.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 18.4%. Base case compound annual revenue growth is 6.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $254.24. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $226.30. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -5517,7 +5517,6 @@
       "caveats": []
     },
     "reviewReasons": [
-      "headline move over 10%",
       "thesis"
     ]
   },
@@ -5714,12 +5713,12 @@
     }
   },
   "GM": {
-    "digest": "fda926d2c6e73b4cab1a05a8bc406d86d9cea57a03cd085da19b5341177b09c1",
+    "digest": "9dc4957aeb94553933cbc8acfb4f4f410308e2bf95a98326a1ec1abd9f269466",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "Separate GM’s lending economics from its industrial returns",
-      "summary": "The share price is $84.13. The base case DCF gives $129.30 per share. Applying the peer median P / E gives $96.51.",
+      "summary": "The share price is $84.13. The base case DCF gives $126.74 per share. Applying the peer median P / E gives $96.51.",
       "sections": [
         {
           "heading": "Which earnings deserve a multiple?",
@@ -5730,7 +5729,7 @@
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $116.17. The model stays above the price under that stress. The next risk to test is weaker cash generation."
+            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $114.27. The model stays above the price under that stress. The next risk to test is weaker cash generation."
           ]
         },
         {
@@ -6520,23 +6519,23 @@
     }
   },
   "ICE": {
-    "digest": "b40e084aae96dda93b7ffb624070e96e881a442cf5f5913917cf8434d59a8c55",
+    "digest": "00eb66b5b7033321359946985b15443127774fd598acf102cced50aac0530671",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
-      "headline": "ICE looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $180.04. The base case DCF gives $170.46 per share. Applying the peer median EV / EBITDA gives $242.90. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
+      "headline": "A shift in the cost of capital changes the case for ICE",
+      "summary": "The share price is $180.04. The base case DCF gives $196.80 per share. Applying the peer median EV / EBITDA gives $242.90.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 7.1%. Base case compound annual revenue growth is 5.7%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 4.2%. Base case compound annual revenue growth is 5.7%. Slower growth could still support the quote if margins hold. The harder test is whether lower volume would also leave fixed costs underabsorbed."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $212.91. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
+            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $159.27. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
           ]
         },
         {
@@ -6547,11 +6546,7 @@
         }
       ],
       "caveats": []
-    },
-    "reviewReasons": [
-      "headline move over 10%",
-      "thesis"
-    ]
+    }
   },
   "IDXX": {
     "digest": "1a2c4ccf7747aaa59543382c5358ccdb54e44775465f3d6aaba231b4f94c65b7",
@@ -6935,23 +6930,23 @@
     }
   },
   "ITW": {
-    "digest": "867b0f9297d25fc41573aea6903e1629ea6aa3c1be746cfb65dd9f629a1e8a92",
+    "digest": "ec8fd68302b6086df8f3a7279909530de0811fbfe5d5d42a8180a53c027dd7c8",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at Illinois Tool Works?",
-      "summary": "The share price is $274.45. The base case DCF gives $170.90 per share. Applying the peer median EV / EBITDA gives $250.33.",
+      "summary": "The share price is $274.45. The base case DCF gives $167.50 per share. Applying the peer median EV / EBITDA gives $250.33.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 12.9%. Base case compound annual revenue growth is 2.8%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 13.4%. Base case compound annual revenue growth is 2.8%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $209.02. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $204.18. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -7662,23 +7657,23 @@
     ]
   },
   "LIN": {
-    "digest": "b02dda5e69b15456c34e462ad571974bb194b6230f2e3c8ee344dac6af959878",
+    "digest": "a5ced70b16f1b91454f2bcdbdd4bf1af100cf79a02ac4aca823609346a3ae86e",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at Linde?",
-      "summary": "The share price is $504.56. The base case DCF gives $256.78 per share. Applying the peer median EV / EBITDA gives $493.72. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
+      "summary": "The share price is $504.56. The base case DCF gives $252.76 per share. Applying the peer median EV / EBITDA gives $493.72. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 16.5%. Base case compound annual revenue growth is 2.7%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 16.8%. Base case compound annual revenue growth is 2.7%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $328.06. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $321.97. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -8219,23 +8214,23 @@
     ]
   },
   "MCO": {
-    "digest": "d84a906b42755c754ab63c980fd39d0f27cc5ac845f7a89a4e4bce46be72a1b0",
+    "digest": "dfbec8af27eaac5264eef52ed967e6ddc45f11a90e791cb69f799f5afba0eb8d",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at Moody's?",
-      "summary": "The share price is $474.99. The base case DCF gives $294.76 per share. Applying the peer median EV / EBITDA gives $360.37.",
+      "summary": "The share price is $474.99. The base case DCF gives $310.91 per share. Applying the peer median EV / EBITDA gives $360.37.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 14.8%. Base case compound annual revenue growth is 4.3%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 13.6%. Base case compound annual revenue growth is 4.3%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $358.44. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $382.01. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -8454,23 +8449,23 @@
     ]
   },
   "MMM": {
-    "digest": "246001866ee9145e1269db819f15a8144e415b1e266bab7cb8dba1ffbddc5008",
+    "digest": "1eb8ba45c38222378233f5768eaa0f199cb12db3d440d0c1f2c6724749148066",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "MMM looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $186.55. The base case DCF gives $96.76 per share. Applying the peer median EV / EBITDA gives $203.16. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
+      "summary": "The share price is $186.55. The base case DCF gives $94.75 per share. Applying the peer median EV / EBITDA gives $203.16. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 14.2%. Base case compound annual revenue growth is 0.7%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 14.6%. Base case compound annual revenue growth is 0.7%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $117.92. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $115.07. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -8767,23 +8762,23 @@
     ]
   },
   "MSCI": {
-    "digest": "8e057ea4b53277219e05b52edd60aff9127020df87f5a1e3c8a763088ce77350",
+    "digest": "24ab4768ce0ed1c4cf57ed5b4b4233588fc69757079c8e7f5fc21341e116906a",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at MSCI?",
-      "summary": "The share price is $640.46. The base case DCF gives $442.89 per share. Applying the peer median EV / EBITDA gives $387.73.",
+      "summary": "The share price is $640.46. The base case DCF gives $477.31 per share. Applying the peer median EV / EBITDA gives $387.73.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 14.8%. Base case compound annual revenue growth is 7.1%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 13.2%. Base case compound annual revenue growth is 7.1%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $547.03. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $597.22. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -8827,23 +8822,23 @@
     }
   },
   "MSI": {
-    "digest": "453cf2ce60f8aa48979289f0bc19f920a5a4d1f5541b6c84233820ac9454d62f",
+    "digest": "a52c7e418b7f3bb46f079ed31ba13b762f27e557e847bf48ea9e36c26a6765ae",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at Motorola Solutions?",
-      "summary": "The share price is $549.02. The base case DCF gives $270.30 per share. Applying the peer median EV / EBITDA gives $414.17. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
+      "summary": "The share price is $549.02. The base case DCF gives $237.34 per share. Applying the peer median EV / EBITDA gives $414.17. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 21.4%. Base case compound annual revenue growth is 6.2%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 24.3%. Base case compound annual revenue growth is 6.2%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $332.48. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $286.50. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -8856,10 +8851,7 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    },
-    "reviewReasons": [
-      "headline move over 10%"
-    ]
+    }
   },
   "MTB": {
     "digest": "d53437a1425ab76560a7a404b8b11e44dd9cd20cbab0ed1535896babc6239ebe",
@@ -8986,23 +8978,23 @@
     }
   },
   "NDAQ": {
-    "digest": "bd3fceffcab225b870a157c07b772c5f490f6b7e1945c47cfabed940601b77a7",
+    "digest": "1d6c178754629fa6e3f54c9abc49130d4798215d83a4699cca165f69a84ebe44",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "A shift in the cost of capital changes the case for NDAQ",
-      "summary": "The share price is $111.33. The base case DCF gives $91.44 per share. Applying the peer median EV / EBITDA gives $97.02. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
+      "summary": "The share price is $111.33. The base case DCF gives $91.93 per share. Applying the peer median EV / EBITDA gives $97.02. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 10.1%. Base case compound annual revenue growth is 5.9%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 10.0%. Base case compound annual revenue growth is 5.9%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $115.62. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $116.36. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
           ]
         },
         {
@@ -10394,17 +10386,17 @@
     }
   },
   "PPG": {
-    "digest": "8f9beca554d6f46266c3f4a7994a04a1d7f8a7f2ddf8be371f04f1c7a2a26917",
+    "digest": "c32009bab7112eb17d100a8ee0463d95f4362265c852e2dd515f2a691717d76e",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "A shift in the cost of capital changes the case for PPG",
-      "summary": "The share price is $120.52. The base case DCF gives $141.57 per share. Applying the peer median EV / EBITDA gives $207.05.",
+      "summary": "The share price is $120.52. The base case DCF gives $140.92 per share. Applying the peer median EV / EBITDA gives $207.05.",
       "sections": [
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $114.13. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
+            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $113.68. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
           ]
         },
         {
@@ -10878,23 +10870,23 @@
     ]
   },
   "ROK": {
-    "digest": "51319e6205460b91db928c99b41d5f4d62011481167b27a533ba543f59f689dc",
+    "digest": "2c66f60f2eb5467bed0d600fb938f04c6a59722c8dfb73bcbba440df77e18600",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at Rockwell Automation?",
-      "summary": "The share price is $386.16. The base case DCF gives $242.23 per share. Applying the peer median EV / EBITDA gives $368.29.",
+      "summary": "The share price is $386.16. The base case DCF gives $238.07 per share. Applying the peer median EV / EBITDA gives $368.29.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 13.9%. Base case compound annual revenue growth is 3.4%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 14.3%. Base case compound annual revenue growth is 3.4%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $289.99. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $284.18. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -10938,23 +10930,23 @@
     }
   },
   "ROP": {
-    "digest": "14a27e9b31f7259e6f8bff74e6f5be1a4640561ef02847e16364cf1588e5e7e7",
+    "digest": "cec601fbdf79ca26de89da9eb0a0bf91ffee22bfe4bf54d9f96481ea65aa9c57",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "How durable is the cash flow behind ROP’s valuation?",
-      "summary": "The share price is $467.47. The base case DCF gives $577.13 per share. Applying the peer median EV / EBITDA gives $605.82.",
+      "summary": "The share price is $467.47. The base case DCF gives $569.75 per share. Applying the peer median EV / EBITDA gives $605.82.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 4.1%. Base case compound annual revenue growth is 8.0%. Slower growth could still support the quote if margins hold. The harder test is whether lower volume would also leave fixed costs underabsorbed."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 4.4%. Base case compound annual revenue growth is 8.0%. Slower growth could still support the quote if margins hold. The harder test is whether lower volume would also leave fixed costs underabsorbed."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $482.92. The model stays above the price under that stress. The next risk to test is weaker cash generation."
+            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $477.50. The model stays above the price under that stress. The next risk to test is weaker cash generation."
           ]
         },
         {
@@ -11896,23 +11888,23 @@
     ]
   },
   "TDY": {
-    "digest": "8d7f4bc041ce2636e2f15bc199d3fde8c2b78c9ae2bc83aac0b08fb950f7355f",
+    "digest": "eefb0de55652025b3e5ee65fe4a04dc185340fb0eb52f4bc2e90fa65d30d1cbe",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "TDY looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $656.27. The base case DCF gives $513.29 per share. Applying the peer median EV / EBITDA gives $681.29. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
+      "summary": "The share price is $656.27. The base case DCF gives $504.53 per share. Applying the peer median EV / EBITDA gives $681.29. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 11.0%. Base case compound annual revenue growth is 5.1%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 11.5%. Base case compound annual revenue growth is 5.1%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $622.29. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $609.61. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -12357,12 +12349,12 @@
     }
   },
   "TSLA": {
-    "digest": "17e7c073ac29c303ace40251040669126b5b0e1150620943088bab9ecb75029a",
+    "digest": "b138bb4dc4fae2f969975402ca2d82775aef6fd71f948212b74f0259e181e92b",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "How much of TSLA’s EBITDA survives reinvestment?",
-      "summary": "The share price is $349.17. The base case DCF gives $27.14 per share.",
+      "summary": "The share price is $349.17. The base case DCF gives $26.29 per share.",
       "sections": [
         {
           "heading": "Which earnings deserve a multiple?",
@@ -12373,13 +12365,13 @@
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 87.3%. Base case compound annual revenue growth is 6.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 88.9%. Base case compound annual revenue growth is 6.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $31.89. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $30.66. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -12817,23 +12809,23 @@
     ]
   },
   "UPS": {
-    "digest": "6dd134fc2059bf6cfa7d34cec55fabb0fc4f9cfdf4dd570977cccae7cd9088e7",
+    "digest": "2b17107b11e63d49df9338f7faf8fae9326b85a17c1c52faecba7cdb600932a6",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "UPS looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $109.63. The base case DCF gives $99.15 per share. Applying the peer median EV / EBITDA gives $215.50. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
+      "summary": "The share price is $109.63. The base case DCF gives $97.63 per share. Applying the peer median EV / EBITDA gives $215.50. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 2.0%. Base case compound annual revenue growth is 0.3%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 2.3%. Base case compound annual revenue growth is 0.3%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $122.26. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $120.12. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
           ]
         },
         {
@@ -13085,12 +13077,12 @@
     }
   },
   "VRSK": {
-    "digest": "11b8af6506a813af569bf52656bb6e51f7da4ee415cae6ec7ec2c119bd0dd1fe",
+    "digest": "9da2da71edd2c1f9f7ebef98c23b1f1312b5786fcab67475463a371c4465a335",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "What would justify the premium at Verisk Analytics?",
-      "summary": "The share price is $211.05. The base case DCF gives $133.19 per share. Applying the peer median EV / EBITDA gives $192.64. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
+      "summary": "The share price is $211.05. The base case DCF gives $133.31 per share. Applying the peer median EV / EBITDA gives $192.64. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
       "sections": [
         {
           "heading": "What the price requires",
@@ -13101,7 +13093,7 @@
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $164.69. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $164.87. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -13965,23 +13957,23 @@
     }
   },
   "ZBRA": {
-    "digest": "dc4af151407cd27c55b769fca506fa3cd75d3a31e67fcf9ef50b4e43945b339c",
+    "digest": "e3f1ef37a4c01f3e65f4c3d76b97854d891be89c0bec49370e4e8948126565b1",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
       "headline": "ZBRA looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $307.62. The base case DCF gives $257.85 per share. Applying the peer median EV / EBITDA gives $583.70. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
+      "summary": "The share price is $307.62. The base case DCF gives $236.12 per share. Applying the peer median EV / EBITDA gives $583.70. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
       "sections": [
         {
           "heading": "What the price requires",
           "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 4.3%. Base case compound annual revenue growth is 1.0%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
+            "With the other DCF assumptions fixed, the price implies annual revenue growth of 6.1%. Base case compound annual revenue growth is 1.0%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
           ]
         },
         {
           "heading": "Cost of capital",
           "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $316.27. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
+            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $285.45. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
           ]
         },
         {
@@ -13992,11 +13984,7 @@
         }
       ],
       "caveats": []
-    },
-    "reviewReasons": [
-      "headline move over 10%",
-      "thesis"
-    ]
+    }
   },
   "ZTS": {
     "digest": "fbe5993ce66dbf77cea940b3bf182547dbc12b3dcd9c5ea271e365b3d0ed85e8",

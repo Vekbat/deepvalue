@@ -3,6 +3,12 @@ import affiliates from "../reference/affiliateReview.json";
 import { ltmBasisChecks } from "./checks";
 import { limitations, transactionNote } from "./transactionNotes";
 
+/** True when trailing statements span a structural business separation or held-for-sale divestiture,
+ * so multi-year historical returns and current capital structure belong to different perimeters. */
+export function hasSeparatedPerimeter(company: CompanyFinancials): boolean {
+  return ltmBasisChecks(company).length > 0;
+}
+
 /** A cross-section must use trailing results for the same business and a usable close.
  * Two quarters of age is a stop for the US quarterly reporters in the saved universe.
  * New filings clear the stop automatically once their periods have been reconciled.

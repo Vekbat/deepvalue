@@ -145,17 +145,23 @@ describe("dated inputs and valuation method independence", () => {
 });
 
 describe("December 11 filing and valuation controls", () => {
-  it("keeps valid measured risk and leverage even when trading comparables are withheld", async () => {
-    for (const [ticker, peer] of [["RTX","BA"],["GE","BA"],["GE","HON"],["COO","STE"],["AKAM","GDDY"],["WMT","COST"],["TGT","COST"]]) {
+  it("keeps recent transaction-held peers in measured risk pools while excluding structural separations", async () => {
+    for (const [ticker, peer] of [["RTX","BA"],["GE","BA"],["COO","STE"],["AKAM","GDDY"],["WMT","COST"],["TGT","COST"]]) {
       const {defaults,reference} = await model(ticker);
       expect(reference.peerBeta?.peers.map(p=>p.ticker)).toContain(peer);
       expect(reference.peerDebtWeight?.peers.map(p=>p.ticker)).toContain(peer);
       if (savedMultiples(peer)?.exclusion) expect(defaults.peers).not.toContain(peer);
     }
+    for (const [ticker, peer] of [["GE","HON"],["F","APTV"],["UPS","FDX"],["APD","IFF"],["ICE","SPGI"]]) {
+      const {defaults,reference} = await model(ticker);
+      expect(savedMultiples(peer)?.separatedBasis).toBe(true);
+      expect(reference.peerBeta?.peers.map(p=>p.ticker)).not.toContain(peer);
+      expect(reference.peerDebtWeight?.peers.map(p=>p.ticker)).not.toContain(peer);
+      expect(defaults.peers).not.toContain(peer);
+    }
     if (SAVED_MULTIPLES_PRICE_DATE === "2026-12-11") {
       expect((await model("RTX")).results.dcf.base.impliedSharePrice).toBeCloseTo(114.445584377, 7);
-      // GE retains both Boeing and Honeywell in its risk pool.
-      expect((await model("GE")).reference.peerBeta?.median).toBe(.636);
+      expect((await model("GE")).results.dcf.base.impliedSharePrice).toBeCloseTo(187.436547675, 7);
       expect((await model("WMT")).reference.peerBeta?.median).toBe(.52);
       expect((await model("TGT")).reference.peerBeta?.median).toBe(.448);
     }

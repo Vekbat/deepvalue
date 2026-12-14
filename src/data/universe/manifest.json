@@ -1548,7 +1548,7 @@
    "securityIds": {
     "APD": "sec-0000002969-APD"
    },
-   "review": "The default DCF is 0.30x the share price: unlevered free cash flow is 23% of EBITDA over the forecast, capex taking 65%. Knife-edge: a recurring charge's materiality floor (RECURRING_CHARGE_RULE, workspace/adjustments.ts) at 0.9 times moves the headline from $87.78 to $73.54 a share (-16%), so the classification it rests on is a close call.",
+   "review": "The default DCF is 0.30x the share price: unlevered free cash flow is 23% of EBITDA over the forecast, capex taking 65%. Knife-edge: a recurring charge's materiality floor (RECURRING_CHARGE_RULE, workspace/adjustments.ts) at 0.9 times moves the headline from $87.13 to $72.95 a share (-16%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -3823,7 +3823,7 @@
    "securityIds": {
     "CHRW": "sec-0001043277-CHRW"
    },
-   "review": "The headline ($60.42 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 19x EBITDA against the DCF's 8.9x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "review": "The headline ($59.65 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 19x EBITDA against the DCF's 8.8x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -6482,7 +6482,7 @@
    "securityIds": {
     "ECL": "sec-0000031462-ECL"
    },
-   "review": "The headline ($134.43 a share) is 0.44x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "review": "The headline ($133.92 a share) is 0.44x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -13570,7 +13570,7 @@
    "securityIds": {
     "MSI": "sec-0000068505-MSI"
    },
-   "review": "The headline ($270.30 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 28x EBITDA against the DCF's 15x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "review": "The headline ($237.34 a share) is 0.43x the share price, outside 0.5x to 2x: market value is 28x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -18974,7 +18974,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:12.887Z",
    "flags": [
-    "terminal value 104.8% of EV",
+    "terminal value 105.0% of EV",
     "DCF 0.08x the share price"
    ],
    "gates": {

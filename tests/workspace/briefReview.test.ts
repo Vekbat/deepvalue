@@ -33,7 +33,7 @@ it("checks the full transaction note and never attributes a queued local brief t
   expect(reviewChanges(reviewed,{...current,transaction:transaction + " Revised."})).toEqual(["transaction note"]);
   if (briefs.COST.savedOn === "2026-12-11") {
     expect(briefs.COST).toMatchObject({model:null,reviewReasons:expect.arrayContaining(["transaction note","headline unavailable"])});
-    expect(briefs.GE).toMatchObject({model:null,reviewReasons:expect.arrayContaining(["headline move over 10%"])});
+    expect(briefs.FCX).toMatchObject({model:null,reviewReasons:expect.arrayContaining(["headline move over 10%"])});
     expect(briefs.APA).toMatchObject({model:null,reviewReasons:expect.arrayContaining(["price move over 10%"])});
   }
 });
