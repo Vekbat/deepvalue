@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { ciReceipts,computationReceipts } from "../../scripts/refresh/checkReceipts";
 import { explainChanges,priorClose } from "../../scripts/refresh/liveStage";
 import { observation } from "../../scripts/refresh/liveInputs";
-import { limitations } from "../../src/data/universe/transactionNotes";
+import { citedNote,limitations } from "../../src/data/universe/transactionNotes";
 import type { MarketHistory } from "../../scripts/refresh/marketData";
 
 it("isolates collection, data-only push, exact checks and anonymous receipt",()=>{
@@ -46,7 +46,8 @@ it("only clears the reviewed valuation exclusion, never an unrelated failure",()
   const note=limitations.STE;
   const moves=[{ticker:"STE",before:50,after:null,quote:0.1,change:null,reasons:["availability","method"],contributions:{}}];
   const issue={ticker:"STE",field:"valuation",reason:"availability or reason changed",before:null,blocking:true,
-    after:note.text+" (SEC "+note.accession+")"};
+    after:citedNote(note)};
+  expect(issue.after).toMatch(/\d{6}\)\.$/);
   const run=(field:string)=>explainChanges({moves,coverageChanges:[{...issue,field}]},["STE"]);
   expect(run("valuation")).toEqual([]);
   expect(run("currentShares")).toHaveLength(1);

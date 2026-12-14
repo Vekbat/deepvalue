@@ -38,7 +38,16 @@ async function main() {
   const {friday,session}=run;
   const response=await fetch("https://deepvalue-app.vercel.app/api/market-status",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(30000)});
   assert(response.ok);
-  const comparison=publicComparison(prior,run.base,true,MarketStatus.parse(await response.json()),new Date());
+  const served=MarketStatus.parse(await response.json());
+  const comparison=publicComparison(prior,run.base,true,served,new Date());
+  if(prior.date===session && served.date<session && served.revision) {
+    // Never create another proposal over a merge whose production CI stopped.
+    // The recovery job checks the parents, bot PR, tree and alias before retrying.
+    const tree=execFileSync("git",["rev-parse","HEAD^{tree}"],{encoding:"utf8"}).trim();
+    appendFileSync(process.env.GITHUB_OUTPUT!,["state=resume","snapshot="+prior.id,"session="+session,
+      "prior="+served.id,"key="+prior.key,"tree="+tree,""].join("\n"));
+    return;
+  }
   assert(comparison.verified,comparison.summary);
   assert(prior.date<=session,"Market date would regress");
   if(prior.date===session) {

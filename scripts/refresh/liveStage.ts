@@ -18,7 +18,7 @@ import { stageData } from "./stageData";
 import { candidateTree } from "./tree";
 import { Run } from "./contract";
 import baseline from "./issuer-baseline.json";
-import { limitations } from "../../src/data/universe/transactionNotes";
+import { citedNote,limitations } from "../../src/data/universe/transactionNotes";
 import { weeklyPolicy } from "./policy";
 
 type Staged=ReturnType<typeof stageData>;
@@ -47,7 +47,7 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
       stage.moves.some(m=>m.ticker===c.ticker && m.after!==null && m.before!==null && m.quote!==null)) continue;
     const note=limitations[c.ticker];
     if(withheld.includes(c.ticker) && note?.withhold && c.field==="valuation" && c.before===null &&
-      c.reason==="availability or reason changed" && c.after===note.text+" (SEC "+note.accession+")" &&
+      c.reason==="availability or reason changed" && c.after===citedNote(note) &&
       stage.moves.some(m=>m.ticker===c.ticker && m.after===null))continue;
     holds.push(c.ticker+" "+c.field+" "+c.reason);
   }

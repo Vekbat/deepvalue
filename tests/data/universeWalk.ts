@@ -92,8 +92,9 @@ async function walkMember(entry: UniverseEntry, savedPeerTickers: ReadonlySet<st
       step = "headline";
       const lens = headlineLens(data.lens, { ltmEbitda: adjusted.ltm.incomeStatement?.ebitda ?? adjusted.annual.incomeStatements.at(-1)?.ebitda ?? null, terminalShare: Number.isFinite(dcf.terminalValue.tvAsPctOfEV) ? dcf.terminalValue.tvAsPctOfEV : null });
       if (!finite(base)) walk.badFigures.push(`dcf.impliedSharePrice=${String(base)}`);
-      // A positive DCF is the figure; otherwise the page states why it has none (the comparables lead, with the reason).
-      walk.headline = {
+      // The workspace suppresses the entire headline for a scope or reporting
+      // discrepancy, even if a numerical DCF can still be computed.
+      walk.headline = data.lens?.withheld && lens.lead === "none" ? {method:"Withheld",perShare:null,reason:data.lens.withheld} : {
         perShare: finite(base) && base > 0 ? base : null,
         method: lens.lead === "comps" ? "Comparables" : "DCF",
         reason: finite(base) && base > 0 ? lens.reason : (lens.reason ?? entry.review ?? entry.lens ?? entry.note ?? null),

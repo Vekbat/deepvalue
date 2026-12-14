@@ -120,11 +120,11 @@ jobs:
     timeout-minutes: 75
     outputs:
       state: ${{ steps.market.outputs.state }}
-      tree: ${{ steps.stage.outputs.tree }}
-      session: ${{ steps.stage.outputs.session }}
+      tree: ${{ steps.stage.outputs.tree || steps.market.outputs.tree }}
+      session: ${{ steps.stage.outputs.session || steps.market.outputs.session }}
       snapshot: ${{ steps.stage.outputs.snapshot || steps.market.outputs.snapshot }}
-      key: ${{ steps.stage.outputs.key }}
-      prior: ${{ steps.stage.outputs.prior }}
+      key: ${{ steps.stage.outputs.key || steps.market.outputs.key }}
+      prior: ${{ steps.stage.outputs.prior || steps.market.outputs.prior }}
       patch: ${{ steps.stage.outputs.patch }}
       evidence: ${{ steps.stage.outputs.evidence }}
     env:
@@ -195,14 +195,14 @@ jobs:
         run: |
           if [[ "$REASON" == duplicate || "$REASON" == active || "$STATE" == current ]]; then
             echo "No new session to publish ($REASON $STATE)." >> "$GITHUB_STEP_SUMMARY"
-          elif [[ -z "$TREE" || "$ENABLED" != true ]]; then
+          elif [[ "$ENABLED" != true || ( -z "$TREE" && "$STATE" != resume ) ]]; then
             echo "No release. Check collection, reconciliation and publication controls." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
   publish:
     needs: collect
-    if: needs.collect.result == 'success' && needs.collect.outputs.state == 'collected' && needs.collect.outputs.tree != '' && github.ref == 'refs/heads/main'
+    if: needs.collect.result == 'success' && (needs.collect.outputs.state == 'collected' || needs.collect.outputs.state == 'resume') && needs.collect.outputs.tree != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 115
     permissions:
@@ -212,7 +212,7 @@ jobs:
       checks: read
       statuses: read
     outputs:
-      merged: ${{ steps.merge.outputs.merged }}
+      merged: ${{ steps.merge.outputs.merged || steps.resume.outputs.merged }}
     env:
       DATA_MODE: demo
       TREE: ${{ needs.collect.outputs.tree }}
@@ -231,22 +231,33 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
+      - name: Resume an interrupted bot merge
+        id: resume
+        if: needs.collect.outputs.state == 'resume'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/refresh/publish.mjs resume
       - run: npm ci --ignore-scripts
+        if: needs.collect.outputs.state == 'collected'
       - name: Retrieve only this run's proposal
+        if: needs.collect.outputs.state == 'collected'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$GITHUB_RUN_ID" -n "proposal-$GITHUB_RUN_ATTEMPT" -D "$RUNNER_TEMP/proposal"
       - name: Propose data tree and dispatch required CI
+        if: needs.collect.outputs.state == 'collected'
         id: propose
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/refresh/publish.mjs propose
       - name: Validate the exact tested tree and compute verdict
+        if: needs.collect.outputs.state == 'collected'
         env:
           HEAD_SHA: ${{ steps.propose.outputs.head }}
           BRANCH: ${{ steps.propose.outputs.branch }}
         run: node --conditions=react-server --import tsx scripts/refresh/verifyProposal.ts
       - name: Merge qualifying data only and verify production
+        if: needs.collect.outputs.state == 'collected'
         id: merge
         env:
           HEAD_SHA: ${{ steps.propose.outputs.head }}

@@ -69,9 +69,13 @@ export const limitations: Readonly<Record<string, Limitation>> = {
   },
 };
 
+export function citedNote(entry: Limitation) {
+  return entry.text.replace(/\.$/, "") + " (SEC " + entry.accession + ").";
+}
+
 export function transactionNote(company: CompanyFinancials, asOf?: string | null) {
   const entry = limitations[company.identity.ticker];
   const end = company.ltm.incomeStatement?.date ?? company.annual.incomeStatements.at(-1)?.date;
   if (!entry || !asOf || asOf < reviewClose || !end || end >= entry.through) return;
-  return entry.text + " (SEC " + entry.accession + ")";
+  return citedNote(entry);
 }

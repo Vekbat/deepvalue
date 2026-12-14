@@ -8,12 +8,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 
 const env=process.env;
+const [command]=process.argv.slice(2);
 const repo="Vekbat/deepvalue", origin="https://deepvalue-app.vercel.app";
 const {GITHUB_SHA:base,RUNNER_TEMP:home,SNAPSHOT:id,TREE:tree,PRIOR:prior,SESSION:session}=env;
 assert(env.GITHUB_REPOSITORY===repo && env.GITHUB_REF==="refs/heads/main" &&
   ["schedule","workflow_dispatch"].includes(env.GITHUB_EVENT_NAME) && env.GITHUB_ACTIONS==="true");
 for(const sha of [base,tree])assert.match(sha,/^[a-f0-9]{40}$/);
-for(const hash of [id,prior,env.PATCH,env.EVIDENCE])assert.match(hash,/^[a-f0-9]{64}$/);
+for(const hash of command==="resume"?[id,prior]:[id,prior,env.PATCH,env.EVIDENCE])assert.match(hash,/^[a-f0-9]{64}$/);
 assert.match(session,/^\d{4}-\d\d-\d\d$/);
 const branch="codex/market-"+session+"-"+tree.slice(0,16);
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",timeout:120000}).trim();
@@ -84,7 +85,22 @@ async function test(ref,sha) {
   throw Error("CI deadline exceeded");
 }
 assert.equal(git("rev-parse","HEAD"),base);
-const [command]=process.argv.slice(2);
+async function verifyMain(merged,previous){
+  await test("main",merged.sha);
+  for(let n=0;n<40;n++){
+    const current=await status();
+    if(current.revision===merged.sha){
+      assert(current.date===session && current.id===id && current.key===env.KEY && current.status==="current");
+      assert.equal(main(),merged.sha);
+      assert(checks(merged.sha));
+      note("Production serves "+id+". Anonymous journey checks pending.");
+      process.exit(0);
+    }
+    assert(current.revision===previous && current.id===prior,"Unexpected alias owner");
+    await sleep(15000);
+  }
+  throw Error("Production assignment not verified");
+}
 if(command==="propose") {
   await guard();
   const file=join(home,"proposal","data.patch");
@@ -148,18 +164,21 @@ if(command==="propose") {
   assert.equal(main(),merged.sha);
   note("Merged "+merged.sha+". Waiting for production checks.");
   output("merged",merged.sha);
-  await test("main",merged.sha);
-  for(let n=0;n<40;n++){
-    const current=await status();
-    if(current.revision===merged.sha){
-      assert(current.date===session && current.id===id && current.key===env.KEY && current.status==="current");
-      assert.equal(main(),merged.sha);
-      assert(checks(merged.sha));
-      note("Production serves "+id+". Anonymous journey checks pending.");
-      process.exit(0);
-    }
-    assert(current.revision===base && current.id===prior,"Unexpected alias owner");
-    await sleep(15000);
-  }
-  throw Error("Production assignment not verified");
+  await verifyMain(merged,base);
+} else if(command==="resume"){
+  assert(env.ALLOW==="true" && env.STOP==="false" && main()===base && api("actions/workflows/refresh.yml").state==="active");
+  const merged=api("git/commits/"+base);
+  assert(merged.tree.sha===tree && merged.parents.length===2);
+  const [previous,head]=merged.parents.map(p=>p.sha);
+  const prs=api("commits/"+base+"/pulls").filter(p=>p.merge_commit_sha===base && p.merged_at &&
+    p.base.ref==="main" && p.head.sha===head && p.head.ref===branch && p.head.repo?.full_name===repo &&
+    p.user.login==="github-actions[bot]" && p.body?.includes("Snapshot "+id+"."));
+  assert.equal(prs.length,1,"Not a recoverable weekly release");
+  const proposal=api("git/commits/"+head);
+  assert.deepEqual(proposal.parents.map(p=>p.sha),[previous]);
+  assert(proposal.tree.sha===tree && checks(head));
+  const current=await status();
+  assert(current.revision===previous && current.id===prior && current.date<session);
+  output("merged",base);
+  await verifyMain(merged,previous);
 } else throw Error("Unknown release phase");
