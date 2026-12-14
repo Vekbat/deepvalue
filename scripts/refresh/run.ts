@@ -13,6 +13,7 @@ import { Run, modes } from "./contract";
 import { validateDisclosures } from "./disclosures";
 import { fetchTreasury, Transient } from "./sources";
 import { controls } from "./policy";
+import { probeRates } from "./rateProbe";
 
 async function main() {
   const {values} = parseArgs({strict:true,options:{mode:{type:"string"},friday:{type:"string"},ticker:{type:"string"},out:{type:"string"},sec:{type:"string"}}});
@@ -56,6 +57,7 @@ async function main() {
   const holds:string[] = [];
   let retry = false;
   let treasury:string|null=null;
+  let foreign:Awaited<ReturnType<typeof probeRates>>=[];
   const sec = values.sec ? SecProbeReport.parse(JSON.parse(readFileSync(values.sec,"utf8"))) : null;
   if (sec && (Date.now()-Date.parse(sec.retrieved)>150*60000 || Date.parse(sec.retrieved)>Date.now()))
     throw Error("Outdated SEC preflight");
@@ -82,8 +84,6 @@ async function main() {
     if (!sec) holds.push("Missing SEC issuer directory check");
     else if (!sec.success) { holds.push(sec.error!); retry ||= sec.retryable; }
     if(week.session<saved.date)holds.push("Earlier session is ineligible for publication");
-  }
-  if (mode==="weekly" || mode==="dry-run") {
     if (live) {
       try {
         const rows = await fetchTreasury(Number(week.session.slice(0,4)));
@@ -95,7 +95,14 @@ async function main() {
         holds.push(e instanceof Transient?"Treasury temporarily unavailable":"Treasury response invalid");
       }
     }
-    if (config.missing.length) holds.push("Public collection and redistribution not confirmed for "+config.missing.join(", "));
+    if (live && process.env.REFRESH_COLLECT_RATES !== "false") {
+      foreign = await probeRates(week);
+      for (const item of foreign) {
+        retry ||= item.retryable;
+        holds.push(item.currency+" "+item.status);
+      }
+    }
+    if (config.missing.length) holds.push("Public collection, valuation and redistribution not confirmed for "+config.missing.join(", "));
     if (!config.publish || config.reportOnly) holds.push("Publication interlock active");
   }
   if (mode==="recovery") holds.push("Recovery inspection only. Reconcile verified deployment and alias first");
@@ -109,19 +116,21 @@ async function main() {
     monthly:Object.values(series).filter(s=>s.monthly).length,subsidiaries:Object.keys(claims).length,
     currencies:Object.fromEntries(Object.entries(rates).map(([ticker,row])=>[ticker,row.asOf]))};
   const report = {run,mode,live,paidAI:false,spend:0,publish:false,disposition,holds,actual:saved,disclosures,
-    published,coverage,sec,investigation:investigation && {ticker:investigation.ticker,price:investigation.price,
+    published,coverage,sec,rateDiagnostics:foreign,investigation:investigation && {ticker:investigation.ticker,price:investigation.price,
       period:investigation.periodEnd,method:investigation.method,valuation:investigation.value,state:investigation.state},
     freshness:freshness(saved.date,new Date()), treasuryObserved:treasury, durationMs:Date.now()-start};
   const summary = [
-    "### Friday market check", "", "Mode **"+mode+"** · "+disposition+" · live Treasury "+(live?"on":"off")+" · publishing off · paid AI off",
+    "### Friday market check", "", "Mode **"+mode+"** · "+disposition+" · rate diagnostics "+(live?"on":"off")+" · publishing off · paid AI off",
     "","Target "+week.session+" · published inputs "+saved.date+" · Terminal "+saved.key,
     "",saved.companies+" companies, "+saved.outsidePeers+" outside peers, Treasury "+saved.treasury+", index "+saved.membership+", beta week "+saved.betaWeek,
     "",coverage.quotes+" closes, "+coverage.subsidiaries+" listed subsidiaries, "+coverage.weekly+" weekly and "+coverage.monthly+" monthly betas",
     "",Object.entries(coverage.currencies).map(([ccy,date])=>ccy+" "+date).join(" · "),
-    "",disclosures.checked+" disclosures, "+saved.reviewed+" matching reviews, "+saved.local+" local briefs",
+    "",disclosures.checked+" disclosures, "+saved.reviewed+" matching reviews, "+saved.local+" local brief"+(saved.local===1?"":"s"),
     "",...(sec?["SEC directory "+sec.matched+"/"+sec.expected+" matched"]:[]),
-    ...(treasury?["Latest eligible Treasury date observed "+treasury]:[]),
-    ...(published?["Public close "+published.date+" · "+published.status+" · "+published.key]:[]),
+    ...(treasury?["Latest Treasury observation "+treasury]:[]),
+    ...foreign.map(item=>item.currency+" "+(item.observed??"unavailable")+" · "+item.status),
+    ...(foreign.length?["CAD and CHF not collected · public reuse unconfirmed. Observation dates only."]:[]),
+    ...(published?["Public close "+published.date+" · "+published.status+" · "+published.key+" · "+(published.revision??"revision unavailable")]:[]),
     ...(investigation?["Saved "+investigation.ticker+" · "+investigation.state+" · "+(investigation.method??"unavailable")]:[]),
     "","Base "+base+" · "+report.durationMs+" ms · paid spend $0",
     "",...holds.map(h=>"- "+h),"", holds.length?"Keep previous release. Resolve holds and revalidate the full candidate.":"Saved-data validation only. No release attempted.","",

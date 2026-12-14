@@ -80,6 +80,7 @@ jobs:
           MODE: ${{ inputs.mode || 'weekly' }}
           TICKER: ${{ inputs.ticker }}
           REFRESH_COLLECT: ${{ vars.DEEPVALUE_COLLECT_TREASURY || 'true' }}
+          REFRESH_COLLECT_RATES: ${{ vars.DEEPVALUE_COLLECT_RATES || 'true' }}
         run: |
           args=(--mode "$MODE" --friday "$TARGET_FRIDAY" --out "$RUNNER_TEMP/market-report.json")
           if [[ -s "$RUNNER_TEMP/sec.json" ]]; then args+=(--sec "$RUNNER_TEMP/sec.json"); fi

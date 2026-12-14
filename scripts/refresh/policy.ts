@@ -4,7 +4,12 @@
 export const providers = {
   "Yahoo Finance": ["daily OHLC and splits","adjusted security and index returns","foreign closes, shares and FX"],
   "Index membership": ["effective constituents and share classes"],
-  "Sovereign rates": ["BoE","ECB","MOF","BoC","RBA","Trading Economics"],
+  "Bank of England": ["GBP IUDMNPY attribution and input rights"],
+  "ECB": ["EUR AAA spot 10Y valuation use"],
+  "Japan MOF": ["JPY JGB 10Y attribution and input rights"],
+  "CanDeal": ["CAD benchmark 10Y via Bank of Canada"],
+  "RBA": ["AUD F2 10Y financial data terms"],
+  "Trading Economics": ["CHF Switzerland 10Y"],
   "NYU Stern": ["premium, beta, leverage, multiple and spread vintages"],
 } as const;
 export const approvedPublicFeeds:ReadonlySet<string> = new Set(["SEC EDGAR","US Treasury"]);
