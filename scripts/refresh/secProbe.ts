@@ -143,11 +143,12 @@ export async function probeActivity(previous:string, session:string, get = fetch
   const parsed = z.email().max(254).safeParse(process.env.SEC_CONTACT_EMAIL);
   if (!parsed.success) throw Error(errors.contact);
   const contact = parsed.data;
-  return inspectActivity(previous, session, cik => {
+  const load = (path: "submissions" | "api/xbrl/companyfacts") => (cik: string) => {
     if (!/^\d{10}$/.test(cik)) throw Error("Invalid issuer");
-    const url = "https://data.sec.gov/submissions/CIK" + cik + ".json";
+    const url = "https://data.sec.gov/" + path + "/CIK" + cik + ".json";
     return requestSec(url,32 * 1024 * 1024,contact,get);
-  });
+  };
+  return inspectActivity(previous, session, load("submissions"), load("api/xbrl/companyfacts"));
 }
 
 export async function probeSec(get = fetch, pause?: (ms: number) => Promise<void>): Promise<SecProbeReport> {

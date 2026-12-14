@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { Activity, activityCounts, inspectActivity } from "../../scripts/refresh/secActivity";
+import { Activity, activityCounts, inspectActivity, reviewCounts } from "../../scripts/refresh/secActivity";
 import { probeActivity } from "../../scripts/refresh/secProbe";
 import { Transient } from "../../scripts/refresh/sources";
 import directory from "../../scripts/refresh/issuer-baseline.json";
@@ -39,6 +39,40 @@ it("reports invalid issuers and stops after an exhausted source retry budget",as
   expect(activityCounts(report).events).toBe(1);
   expect(reads).toBe(3);
   expect(JSON.stringify(report)).not.toContain("private response");
+});
+
+it("checks each new accession separately using one issuer response, excluding the later amendment",async()=>{
+  const ids = [1,2,3].map(n=>issuer+"-26-12345"+n);
+  const next = Buffer.from(JSON.stringify({cik:issuer,filings:{files:[],recent:{
+    form:["10-Q","10-Q/A","10-Q/A"], filingDate:ids.map(()=>session), reportDate:ids.map(()=>"2026-09-30"),
+    accessionNumber:ids, acceptanceDateTime:["20:30","21:00","21:01"].map(t=>session+"T"+t+":00Z"),
+  }}}));
+  const rows = (amounts:number[]) => ({units:{USD:amounts.map((val,i)=>({val,accn:ids[i],
+    filed:session,form:i?"10-Q/A":"10-Q",end:"2026-09-30"}))}});
+  const loadFacts=vi.fn(async()=>Buffer.from(JSON.stringify({cik:Number(issuer),facts:{"us-gaap":{
+    Assets:rows([1234567,2234567,3234567]),LiabilitiesAndStockholdersEquity:rows([1234567,1234567,3234567]),
+  }}})));
+  const result=await inspectActivity(previous,session,async cik=>cik===issuer?next:page(cik),loadFacts);
+  expect(loadFacts).toHaveBeenCalledExactlyOnceWith(issuer);
+  expect(activityCounts(result)).toEqual({periodic:2,events:0,deferred:1});
+  expect(reviewCounts(result).counts).toMatchObject({tied:1,failed:1});
+  expect(JSON.stringify(result)).not.toContain('"val"');
+  const swapped=structuredClone(result);
+  swapped.changes[0].reports.reverse();
+  expect(Activity.safeParse(swapped).success).toBe(false);
+  const tampered=structuredClone(result);
+  tampered.changes[0].reports[0].review=result.changes[0].reports[1].review;
+  expect(Activity.safeParse(tampered).success).toBe(false);
+  expect(Activity.safeParse({...result,session:"2032-10-01"}).success).toBe(false);
+});
+
+it("keeps source interruption distinct from a completed balance check and halts further calls",async()=>{
+  const loadFacts=vi.fn(async()=>{throw new Transient("private response");});
+  const result=await inspectActivity(previous,session,async cik=>page(cik,"10-Q"),loadFacts);
+  expect(loadFacts).toHaveBeenCalledTimes(1);
+  expect(result.checked).toEqual(result.expected);
+  expect(reviewCounts(result).counts).toMatchObject({tied:0,interrupted:result.expected});
+  expect(JSON.stringify(result)).not.toContain("private response");
 });
 
 it("uses a fixed SEC host and stops across the source for a long retry request", async()=>{

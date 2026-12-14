@@ -8,7 +8,7 @@ import { buildSnapshot } from "../../src/terminal/data";
 import { marketManifest } from "./manifest";
 import { SecProbeReport } from "./secProbe";
 import { filingInterval, publicComparison, rateSummary } from "./diagnostics";
-import { activityCounts } from "./secActivity";
+import { activityCounts, reviewCounts } from "./secActivity";
 import { MarketManifest, MarketStatus } from "../../src/data/marketStatus";
 import { freshness, target } from "../../src/data/reference/exchangeCalendar";
 import { Run, modes } from "./contract";
@@ -65,6 +65,7 @@ async function main() {
     throw Error("Outdated SEC preflight");
   const activity=sec?.activity;
   const events=activity && activityCounts(activity);
+  const reviews=activity && reviewCounts(activity);
   let published:z.infer<typeof MarketStatus>|null=null;
   const checkPublic=mode==="weekly" || mode==="recovery" || (mode==="dry-run" && live);
   const interval=filingInterval(saved.date,week,Date.now());
@@ -95,6 +96,12 @@ async function main() {
     } else {
       if(activity.interrupted) { retry=true; holds.push("SEC submissions check interrupted"); }
       if(activity.failures.length) holds.push("Invalid or incomplete SEC submissions for "+activity.failures.length+" issuers");
+      if (reviews) {
+        const { counts } = reviews;
+        if (counts.interrupted) { retry=true; holds.push("SEC Company Facts check interrupted"); }
+        if (counts.invalid || counts["not-requested"]) holds.push("Incomplete SEC Company Facts evidence");
+        if (counts.missing || counts.exception || counts.failed) holds.push("Unresolved reported balance sheet totals");
+      }
       if(events.periodic) holds.push(events.periodic+" periodic filings require mapping and reconciliation");
       if(events.events) holds.push(events.events+" events require evidence review");
     }
@@ -130,7 +137,7 @@ async function main() {
     monthly:Object.values(series).filter(s=>s.monthly).length,subsidiaries:Object.keys(claims).length,
     currencies:Object.fromEntries(Object.entries(rates).map(([ticker,row])=>[ticker,row.asOf]))};
   const report = {run,mode,live,paidAI:false,spend:0,publish:false,disposition,holds,checkout:saved,disclosures,foreignEnabled,publicVerified:comparison.verified,
-    published,coverage,sec,rateDiagnostics:foreign,investigation:investigation && {ticker:investigation.ticker,price:investigation.price,
+    published,coverage,sec,reviews,rateDiagnostics:foreign,investigation:investigation && {ticker:investigation.ticker,price:investigation.price,
       period:investigation.periodEnd,method:investigation.method,valuation:investigation.value,state:investigation.state},
     freshness:freshness(saved.date,new Date()), treasuryObserved:treasury, durationMs:Date.now()-start};
   const summary = [
@@ -141,9 +148,15 @@ async function main() {
     "",Object.entries(coverage.currencies).map(([ccy,date])=>ccy+" "+date).join(" · "),
     "",disclosures.checked+" disclosures, "+saved.reviewed+" matching reviews, "+saved.local+" local brief"+(saved.local===1?"":"s"),
     "",...(sec?["SEC directory "+sec.matched+"/"+sec.expected+" matched"]:[]),
-    ...(activity && events?["SEC submissions "+activity.checked+"/"+activity.expected+" · periodic "+events.periodic+
+    ...(activity && events && reviews?["SEC submissions "+activity.checked+"/"+activity.expected+" · periodic "+events.periodic+
       " · events "+events.events+" · deferred "+events.deferred,
-      ...activity.changes.filter(c=>c.periodic.count>0).slice(0,12).map(c=>" - "+c.symbol+" · "+c.periodic.count+" periodic · "+c.periodic.example),
+      "Reported assets and total liabilities plus equity · "+reviews.counts.tied+"/"+events.periodic+" matched by accession",
+      "Event queue · "+Object.entries(reviews.events).map(([k,v])=>k+" "+v).join(" · "),
+      ...activity.changes.flatMap(c=>c.reports.map(({target:t,review})=>
+        " - "+c.symbol+" · "+t.form+" · "+t.period+" · "+t.accession+" · "+
+        (typeof review==="string"?review:review.balance))).slice(0,30),
+      ...activity.changes.flatMap(c=>c.queue.filter(e=>e.classification==="transaction").map(e=>
+        " - "+c.symbol+" · possible transaction · "+e.form+" · "+e.accession)).slice(0,20),
       ...activity.failures.slice(0,12).map(t=>" - "+t+" · filing window unavailable")]:[]),
     ...(treasury?["Latest Treasury observation "+treasury]:[]),
     ...foreign.map(item=>item.currency+" "+(item.observed??"unavailable")+" · "+item.status),

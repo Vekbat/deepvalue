@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inspectSubmissions } from "../../scripts/refresh/submissionWindow";
+import { EventEntry, inspectFilingQueue, inspectSubmissions, PeriodicEntry } from "../../scripts/refresh/submissionWindow";
 
 const cik = "0000123456";
 const id = (n: number) => "0001193125-26-" + String(n).padStart(6, "0");
@@ -25,6 +25,73 @@ function inspect(input: unknown) {
 const empty = { periodic: [], events: [], deferred: [] };
 
 describe("read-only SEC submission window", () => {
+  it("queues validated amendment details, normalizes acceptance to UTC and defers after close", () => {
+    const input = fixture(
+      row(6, "10-KT/A"),
+      { ...row(5, "8-K/A"), items: " 9.01, 2.01;2.01,2.03", primaryDocDescription: "private description" },
+      row(4, "8-K", session, session + "T13:00:00.001-05:00"),
+      { ...row(3, "8-K", session, session + "T13:00:00-05:00"), items: "2.02,9.01" },
+      row(2, "10-Q/A", previous, previous + "T16:00:00.001-05:00"), old);
+    const before = structuredClone(input);
+    const base = { cik, period: "2026-09-30", filed: session, accepted: session + "T16:00:00.000Z" };
+    expect(inspectFilingQueue(input, cik, previous, session)).toEqual({
+      periodic: [
+        { ...base, accession: id(2), form: "10-Q/A", filed: previous, accepted: previous + "T21:00:00.001Z" },
+        { ...base, accession: id(6), form: "10-KT/A" },
+      ],
+      events: [
+        { ...base, accession: id(3), form: "8-K", accepted: session + "T18:00:00.000Z",
+          classification: "results", items: ["2.02", "9.01"] },
+        { ...base, accession: id(5), form: "8-K/A", classification: "transaction", items: ["2.01", "2.03", "9.01"] },
+      ],
+      deferred: [id(4)],
+    });
+    expect(input).toEqual(before);
+    expect(inspect(input)).toEqual({ periodic: [id(2), id(6)], events: [id(3), id(5)], deferred: [id(4)] });
+  });
+
+  it("retains ambiguous filings for review without echoing descriptions, unknown labels or unsafe item text", () => {
+    const input = fixture(
+      { ...row(1, "S-4/A"), reportDate: "" },
+      { ...row(2, "8-K12B"), items: "2.03 9.01" },
+      { ...row(3, "PRIVATE LABEL"), primaryDocDescription: "private text", items: "2.01" },
+      { ...row(4), items: "2.01,private text" }, { ...row(5), items: "9.99" },
+      { ...row(6, "8-K/A"), items: "5" }, { ...row(7, "6-K"), items: "2.02" });
+    const { events } = inspectFilingQueue(input, cik, previous, session);
+    expect(events.map(e => [e.form, e.classification, e.items])).toEqual([
+      ["S-4/A", "transaction", []], ["8-K12B", "financing", ["2.03", "9.01"]],
+      ["OTHER", "other", []], ["8-K", "other", []], ["8-K", "other", []],
+      ["8-K/A", "other", []], ["6-K", "other", []],
+    ]);
+    expect(JSON.stringify(events)).not.toMatch(/private/i);
+    const missing = fixture(row(1, "8-K"));
+    delete missing.filings.recent.items;
+    expect(inspectFilingQueue(missing, cik, previous, session).events).toMatchObject([
+      { form: "8-K", accession: id(1), classification: "other", items: [] },
+    ]);
+    missing.filings.recent.items = [null];
+    expect(() => inspectFilingQueue(missing, cik, previous, session)).toThrow();
+  });
+
+  it("rejects invalid, duplicate or tampered records at the queue and schema boundaries", () => {
+    const input = fixture(row(1, "10-Q"), { ...row(2), items: "2.01" });
+    const { periodic: [report], events: [event] } = inspectFilingQueue(input, cik, previous, session);
+    for (const invalid of [{ cik: "0000000000" }, { accession: "invalid" }, { filed: "2026-02-30" },
+      { accepted: session + "T11:00:00.000-05:00" }, { description: "private" }]) {
+      expect(PeriodicEntry.safeParse({ ...report, ...invalid }).success).toBe(false);
+      expect(EventEntry.safeParse({ ...event, ...invalid }).success).toBe(false);
+    }
+    for (const invalid of [{ period: "" }, { period: "2027-01-01" }, { form: "8-K" }]) {
+      expect(PeriodicEntry.safeParse({ ...report, ...invalid }).success).toBe(false);
+    }
+    for (const invalid of [{ form: "10-Q" }, { form: "PRIVATE" }, { form: "20-F", period: "" },
+      { classification: "approved" }, { classification: "results" }, { items: ["2.01", "2.01"] },
+      { items: ["9.01", "2.01"] }, { items: ["2.01", "unsafe"] }]) {
+      expect(EventEntry.safeParse({ ...event, ...invalid }).success).toBe(false);
+    }
+    expect(() => inspectFilingQueue(fixture(row(1), row(1, "10-K")), cik, previous, session)).toThrow();
+  });
+
   it("uses both the filed date and precise acceptance instant at the previous and scheduled closes", () => {
     const input = fixture(old,
       row(2, "10-Q/A", previous, previous + "T16:00:00.001-05:00"),
