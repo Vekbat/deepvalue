@@ -43,6 +43,7 @@ import { applyStatedWriteDowns, statedWriteDownsFor, type StatedWriteDown } from
 import type { EdgarClient } from "./client";
 import { FilingInstanceReader, type FilingFacts, type FilingToRead } from "./instance";
 import { precisionOf, sameFigure } from "./precision";
+import { factsAtClose, filingsAtClose, periodic, type FilingWindow } from "./eligibility";
 
 const HOUR = 3_600_000;
 /** The ticker list changes rarely; filings arrive through the day. */
@@ -268,6 +269,7 @@ export interface SubmissionsJson {
   filings?: {
     recent?: {
       accessionNumber?: string[];
+      acceptanceDateTime?: string[];
       form?: string[];
       filingDate?: string[];
       reportDate?: string[];
@@ -283,7 +285,7 @@ export interface SubmissionsJson {
 }
 
 /** Annual and quarterly reports, whose facts the statements are built from. */
-const PERIODIC_FORM = /^10-(K|Q|KT)$/;
+const PERIODIC_FORM = periodic;
 /** A filing's header page lists every registrant that filed it. */
 const headerUrl = (cik: string, accession: string): string =>
   `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replace(/-/g, "")}/${accession}-index-headers.html`;
@@ -432,8 +434,8 @@ export function filingsToRead(cik: string, submissions: SubmissionsJson): Filing
   }));
   const newestFirst = rows.filter((row) => PERIODIC_FORM.test(row.form)).sort((a, b) => b.filed.localeCompare(a.filed));
   return [
-    ...newestFirst.filter((row) => row.form !== "10-Q").slice(0, SUPPLEMENT_ANNUAL_FILINGS),
-    ...newestFirst.filter((row) => row.form === "10-Q").slice(0, SUPPLEMENT_QUARTERLY_FILINGS),
+    ...newestFirst.filter((row) => !row.form.startsWith("10-Q")).slice(0, SUPPLEMENT_ANNUAL_FILINGS),
+    ...newestFirst.filter((row) => row.form.startsWith("10-Q")).slice(0, SUPPLEMENT_QUARTERLY_FILINGS),
   ];
 }
 
@@ -544,37 +546,49 @@ export class EdgarProvider implements FinancialsProvider {
     return [...exact, ...tickerPrefix, ...nameMatch].slice(0, limit);
   }
 
-  async getFinancials(ticker: string): Promise<CompanyFinancials> {
+  /** A refresh must select accessions before any merger, instance, sector or supplement mapping. */
+  private async documents(cik: string, window?: FilingWindow, sectorHistory = false) {
+    const [raw, facts] = await Promise.all([
+      this.client.getJson<SubmissionsJson & { cik?: string }>(submissionsUrl(cik), COMPANY_MAX_AGE),
+      this.client.getJson<CompanyFactsJson & { cik?: number }>(companyFactsUrl(cik), COMPANY_MAX_AGE),
+    ]);
+    const submissions = structuredClone(raw);
+    if (window && (String(raw.cik).padStart(10, "0") !== cik || String(facts.cik).padStart(10, "0") !== cik)) {
+      throw Error("SEC submissions and Company Facts issuer mismatch");
+    }
+    if (window || sectorHistory) await this.addOlderFilings(submissions, window);
+    if (!window) return { submissions, facts };
+    const selection = filingsAtClose(submissions, window);
+    return { submissions: selection.submissions, facts: factsAtClose(facts, selection) };
+  }
+
+  async getFinancials(ticker: string, window?: FilingWindow): Promise<CompanyFinancials> {
     const symbol = ticker.trim().toUpperCase();
-    const match = (await this.tickers()).find((entry) => entry.ticker === symbol);
+    const matches = (await this.tickers()).filter((entry) => entry.ticker === symbol);
+    if (matches.length > 1) throw Error("Ambiguous SEC ticker " + symbol);
+    const [match] = matches;
     if (!match) throw new CompanyNotFoundError(symbol);
 
-    const [ownSubmissions, ownFacts] = await Promise.all([
-      this.client.getJson<SubmissionsJson>(submissionsUrl(match.cik), COMPANY_MAX_AGE),
-      this.client.getJson<CompanyFactsJson>(companyFactsUrl(match.cik), COMPANY_MAX_AGE),
-    ]);
+    const { submissions: ownSubmissions, facts: ownFacts } = await this.documents(match.cik, window);
     // A large bank or broker files so much that "recent" can hold a single 10-K; a company of another kind than
     // operating reads the older pages until it has the five annual reports its sector lines need. Operating
     // companies read "recent" only, as they always have.
     const nonOperating = kindOf({ ticker: symbol, cik: match.cik, sic: ownSubmissions.sic ?? null }) !== "operating";
-    if (nonOperating) await this.addOlderFilings(ownSubmissions);
+    if (!window && nonOperating) await this.addOlderFilings(ownSubmissions);
     // A reverse acquisition: the history is the accounting acquirer's, from its own filings, restated at the exchange
     // ratio; the company's own facts and filings count only from the merger on.
     const reverse = REVERSE_ACQUISITIONS[match.cik];
     let submissions = ownSubmissions;
     let history = ownFacts;
     if (reverse) {
-      const [acquirerSubmissions, acquirerFacts] = await Promise.all([
-        this.client.getJson<SubmissionsJson>(submissionsUrl(reverse.cik), COMPANY_MAX_AGE),
-        this.client.getJson<CompanyFactsJson>(companyFactsUrl(reverse.cik), COMPANY_MAX_AGE),
-      ]);
-      if (nonOperating) await this.addOlderFilings(acquirerSubmissions);
+      const { submissions: acquirerSubmissions, facts: acquirerFacts } = await this.documents(reverse.cik, window, nonOperating);
       submissions = joinReverseAcquisitionFilings(ownSubmissions, acquirerSubmissions, reverse, match.cik);
       history = mergeFacts(restateAccountingAcquirer(acquirerFacts, reverse), factsFiledSince(ownFacts, reverse.closed));
     }
     const predecessor = PREDECESSOR_CIK[match.cik];
     const withPredecessor = predecessor
-      ? mergeFacts(await this.client.getJson<CompanyFactsJson>(companyFactsUrl(predecessor.cik), COMPANY_MAX_AGE), history)
+      ? mergeFacts(window ? (await this.documents(predecessor.cik, window)).facts
+        : await this.client.getJson<CompanyFactsJson>(companyFactsUrl(predecessor.cik), COMPANY_MAX_AGE), history)
       : history;
     const stubs = SUCCESSOR_STUBS[match.cik];
     const joined = stubs ? joinStubs(withPredecessor, stubs).facts : withPredecessor;
@@ -582,10 +596,11 @@ export class EdgarProvider implements FinancialsProvider {
     // Check the latest annual filing even when company facts already include a subsequent quarter.
     const unlisted = await this.fillUnlistedFilings(match.cik, submissions, recoveredFacts, reverse);
     const companyFacts = unlisted.facts;
-    const supplemented = await this.supplement(supplementsFor(symbol), match.cik, submissions, companyFacts);
+    const supplemented = await this.supplement(supplementsFor(symbol), match.cik, submissions, companyFacts, window);
     const { applied } = supplemented;
     // Asset write-downs a 10-K splits out of its restructuring charges only in its words (mapping/statedWriteDowns.ts).
-    const stated = applyStatedWriteDowns(supplemented.facts, statedWriteDownsFor(symbol));
+    const stated = applyStatedWriteDowns(supplemented.facts, statedWriteDownsFor(symbol)
+      .filter(entry => !window || submissions.filings?.recent?.accessionNumber?.includes(entry.accession)));
     const facts = stated.facts;
 
     const identity: CompanyIdentity = {
@@ -669,8 +684,8 @@ export class EdgarProvider implements FinancialsProvider {
    */
   private async readMaturityLadder(cik: string, submissions: SubmissionsJson, financials: CompanyFinancials): Promise<MaturityLadder | null> {
     const all = filingsToRead(cik, submissions).sort((a, b) => b.filed.localeCompare(a.filed));
-    const annual = all.find((filing) => filing.form !== "10-Q");
-    const toRead = all.filter((filing) => filing === annual || (filing.form === "10-Q" && (!annual || filing.filed > annual.filed)));
+    const annual = all.find((filing) => !filing.form.startsWith("10-Q"));
+    const toRead = all.filter((filing) => filing === annual || (filing.form.startsWith("10-Q") && (!annual || filing.filed > annual.filed)));
     const reader = new FilingInstanceReader(this.client);
     const filings: LadderFiling[] = [];
     for (const filing of toRead) {
@@ -691,12 +706,14 @@ export class EdgarProvider implements FinancialsProvider {
   }
 
   /** Appends older submission pages to "recent" until it lists SUPPLEMENT_ANNUAL_FILINGS annual reports. */
-  private async addOlderFilings(submissions: SubmissionsJson): Promise<void> {
+  private async addOlderFilings(submissions: SubmissionsJson, window?: FilingWindow): Promise<void> {
     const recent = submissions.filings?.recent;
     if (!recent?.accessionNumber || !recent.form || !recent.filingDate) return;
     const annuals = (): number => recent.form!.filter((form) => form === "10-K" || form === "10-KT").length;
     for (const page of submissions.filings?.files ?? []) {
-      if (annuals() >= SUPPLEMENT_ANNUAL_FILINGS) break;
+      if (window ? recent.form.filter((form, i) => /^10-KT?$/.test(form) && recent.filingDate![i] < window.session).length >= 7
+        : annuals() >= SUPPLEMENT_ANNUAL_FILINGS) break;
+      if (!/^CIK\d{10}-submissions-\d+\.json$/.test(page.name)) throw Error("Invalid SEC history page");
       const older = await this.client.getJson<NonNullable<NonNullable<SubmissionsJson["filings"]>["recent"]>>(
         `https://data.sec.gov/submissions/${page.name}`,
         COMPANY_MAX_AGE,
@@ -707,6 +724,10 @@ export class EdgarProvider implements FinancialsProvider {
         recent.form.push(older.form?.[i] ?? "");
         recent.filingDate.push(older.filingDate?.[i] ?? "");
         recent.reportDate?.push(older.reportDate?.[i] ?? "");
+        recent.acceptanceDateTime?.push(older.acceptanceDateTime?.[i] ?? "");
+        recent.items?.push(older.items?.[i] ?? "");
+        recent.isXBRL?.push(older.isXBRL?.[i] ?? 0);
+        recent.primaryDocDescription?.push(older.primaryDocDescription?.[i] ?? "");
       }
     }
   }
@@ -720,6 +741,7 @@ export class EdgarProvider implements FinancialsProvider {
     cik: string,
     submissions: SubmissionsJson,
     facts: CompanyFactsJson,
+    window?: FilingWindow,
   ): Promise<{ facts: CompanyFactsJson; applied: AppliedSupplement[] }> {
     if (rules.length === 0) return { facts, applied: [] };
     const reader = new FilingInstanceReader(this.client);
@@ -729,10 +751,11 @@ export class EdgarProvider implements FinancialsProvider {
     for (const [sourceCik, parent] of sources) {
       const own = rules.filter((rule) => (rule.from?.cik ?? cik) === sourceCik);
       const concepts = new Set(own.flatMap((rule) => rule.read.flatMap(conceptsOf)));
-      const list = parent ? await this.client.getJson<SubmissionsJson>(submissionsUrl(sourceCik), COMPANY_MAX_AGE) : submissions;
+      const raw = parent ? await this.client.getJson<SubmissionsJson>(submissionsUrl(sourceCik), COMPANY_MAX_AGE) : submissions;
+      const list = parent && window ? filingsAtClose(raw, window).submissions : raw;
       // Rules that read annual reports only need no quarterly report read.
       const annualOnly = own.every((rule) => rule.annualOnly);
-      for (const filing of filingsToRead(sourceCik, list).filter((row) => !annualOnly || row.form !== "10-Q")) {
+      for (const filing of filingsToRead(sourceCik, list).filter((row) => !annualOnly || !row.form.startsWith("10-Q"))) {
         const read = await reader.read(filing, (fact) => concepts.has(fact.concept));
         if (!read) continue;
         // A parent's filings are marked with its CIK, so their figures link to the parent's filing; so are an accounting
@@ -762,9 +785,9 @@ export class EdgarProvider implements FinancialsProvider {
   private async readCashFlowStatements(cik: string, submissions: SubmissionsJson, needs: CashFlowNeeds): Promise<CashFlowFiling[]> {
     const reader = new FilingInstanceReader(this.client);
     const all = filingsToRead(cik, submissions);
-    const annual = all.filter((filing) => filing.form !== "10-Q").slice(0, CASH_FLOW_ANNUAL_FILINGS);
+    const annual = all.filter((filing) => !filing.form.startsWith("10-Q")).slice(0, CASH_FLOW_ANNUAL_FILINGS);
     const latestAnnual = annual[0]?.filed ?? "";
-    const quarterly = all.filter((filing) => filing.form === "10-Q" && filing.filed > latestAnnual).slice(0, 3);
+    const quarterly = all.filter((filing) => filing.form.startsWith("10-Q") && filing.filed > latestAnnual).slice(0, 3);
     const out: CashFlowFiling[] = [];
     // A filing whose MetaLinks carries no calculations (some 2024 renderings) is read with the structure of the
     // nearest later annual report of the same company: the statement's lines rarely change from year to year.
@@ -777,8 +800,8 @@ export class EdgarProvider implements FinancialsProvider {
         meta = null;
       }
       const own = meta && typeof meta === "object" ? cashFlowStructure(meta) : null;
-      if (own && filing.form !== "10-Q") later = own;
-      const structure = own ?? (filing.form !== "10-Q" ? later : null);
+      if (own && !filing.form.startsWith("10-Q")) later = own;
+      const structure = own ?? (!filing.form.startsWith("10-Q") ? later : null);
       if (!structure) continue;
       const lines = [
         ...structure.operatingTotals,

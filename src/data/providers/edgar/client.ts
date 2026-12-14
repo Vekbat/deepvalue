@@ -64,7 +64,7 @@ export class EdgarClient {
     this.userAgent = `deepvalue ${email}`;
     this.cacheDir = options.cacheDir ?? join(tmpdir(), "deepvalue-edgar-cache");
     this.minIntervalMs = options.minIntervalMs ?? 125;
-    this.maxAttempts = options.maxAttempts ?? 4;
+    this.maxAttempts = options.maxAttempts ?? 3;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.sleep = options.sleep ?? defaultSleep;
     this.now = options.now ?? Date.now;
@@ -122,6 +122,7 @@ export class EdgarClient {
           headers: { "User-Agent": this.userAgent, Accept: accept },
           // A request the SEC never answers is given up and retried, not left holding the page.
           signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+          redirect: "error",
         });
       } catch {
         if (attempt === this.maxAttempts) {
@@ -131,7 +132,13 @@ export class EdgarClient {
         continue;
       }
 
-      if (response.ok) return await parse(response);
+      if (response.ok) {
+        if (Number(response.headers.get("content-length")) > 128 * 1024 * 1024) {
+          await response.body?.cancel();
+          throw new ProviderUnavailableError("SEC response exceeds the allowed size.");
+        }
+        return await parse(response);
+      }
       lastStatus = response.status;
 
       if (response.status === 404) {
@@ -142,9 +149,10 @@ export class EdgarClient {
       if (!retryable || attempt === this.maxAttempts) break;
 
       // Honour Retry-After when the SEC sends one; otherwise back off 1s, 2s, 4s.
-      const retryAfter = Number(response.headers.get("retry-after"));
-      const backoff = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1000 * 2 ** (attempt - 1);
-      await this.sleep(Math.min(backoff, 30_000));
+      const retryAfter = response.headers.get("retry-after") ?? "";
+      const waitMs = /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - this.now();
+      if (waitMs > 30_000) throw new ProviderUnavailableError("SEC requested a later retry. Hold this collection.", true);
+      await this.sleep(waitMs > 0 ? waitMs : 1000 * 2 ** (attempt - 1));
     }
 
     const rateLimited = lastStatus === 403 || lastStatus === 429;
@@ -197,5 +205,16 @@ export class EdgarClient {
     } catch {
       // A read-only disk only costs the cache; the request itself succeeded.
     }
+  }
+}
+
+/** Mutable SEC responses must have been retrieved during this collection. The application keeps
+ * its usual TTLs and immutable filing documents may still come from the shared document cache. */
+export class RefreshEdgarClient extends EdgarClient {
+  private readonly started = Date.now();
+
+  override getJson<T>(url: string, maxAgeMs: number): Promise<T> {
+    const age = url.includes("/Archives/") ? maxAgeMs : Math.min(maxAgeMs, Date.now() - this.started);
+    return super.getJson<T>(url, age);
   }
 }

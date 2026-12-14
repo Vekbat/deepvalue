@@ -1,38 +1,28 @@
 /**
- * Saves the figures of every starting peer that is not one of the 25 saved
- * companies into src/data/demo/peers.json, so each saved company opens with a
- * full peer set and no keys. Only what the comparables read is kept: the last
- * twelve months, the latest balance sheet, and the filing behind each figure.
- *
- *   npm run demo:peers            every outside peer
- *   npm run demo:peers -- THC UHS  only these
- *
- * Needs SEC_CONTACT_EMAIL in .env.local.
- *
- * THE PRICE-DEPENDENT FIGURES. Some of a peer's figures depend on its share price: the options' treasury-method
- * dilution (shares) and the noncontrolling interests' value (claims, capitalised at the company's own P/E). They are
- * worked out here, from the peer's saved close, with the same function an in-index peer's figures are
- * (filedPeerFigures), and saved with it. A peer with no saved close is not captured: an unpriced capture saved before
- * its close arrives (the 23 peers captured on Dec 8, 2026) leaves its options out of the share count and its minorities
- * at book for good, as a later close does not re-derive them. Save the close first (`npm run universe:prices`, after
- * adding the ticker to peers.json with a null quote), or `--date YYYY-MM-DD` here, which saves that day's close
- * with the figures; a changed close is applied by capturing again, which re-derives from the cached filings.
- *
- *   npm run demo:peers -- --date 2026-12-08 NXT     a peer not saved before, at that day's close
+ * Rebuild active outside peers from eligible filings and regular closes.
+ * npm run demo:peers -- --date YYYY-MM-DD [TICKERS...]
+ * With no date, verify the saved session. A targeted run is investigative only.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials, type CompanyFinancials } from "../src/data/model";
 import { KIND_LABEL } from "../src/data/kinds";
 import { kindOf, SAVED_TICKERS } from "../src/data/universe";
 import type { SavedPeers } from "../src/data/providers/demo";
-import { EdgarClient } from "../src/data/providers/edgar/client";
+import { RefreshEdgarClient } from "../src/data/providers/edgar/client";
 import { EdgarProvider } from "../src/data/providers/edgar/provider";
 import type { PeerFigures } from "../src/workspace/peers";
-import { filedPeerFigures, outsidePeers } from "../src/workspace/peers";
+import { filedPeerFigures, STARTING_PEERS } from "../src/workspace/peers";
 import { peerSources } from "../src/workspace/peerSources";
 import { periodLabel } from "../src/workspace/tables/statements";
-import { closeOn } from "./universe/prices";
+import { isSession, lastSession, shift } from "../src/data/reference/exchangeCalendar";
+import { basisIssue } from "../src/data/universe/eligibility";
+import generated from "../src/data/universe/peers.json";
+import type { MarketQuote } from "../src/data/providers/types";
+import type { StockSplit } from "../src/data/mapping/splits";
+import { applyMarketSplits } from "./universe/prices";
+import { filedPeriodNotInData } from "./universe/refreshLib";
+import { createYahooMarketProvider, marketPrice, marketQuote, quoteHistoryRequest, usMarketSecurity, type DailyMarketProvider, type StagedMarketQuote } from "./refresh/marketData";
 
 /** A peer's saved entry from its filings at its close: the figures, with the share count and claims that depend on the price. */
 export function peerEntryAt(company: CompanyFinancials, price: number): PeerFigures {
@@ -55,64 +45,108 @@ export function notAPeer(identity: { ticker: string; cik?: string | null; sic?: 
   return kind === "operating" ? null : KIND_LABEL[kind];
 }
 
-const billions = (value: number | null): string => (value === null ? "    n/a" : (value / 1e9).toFixed(1).padStart(7));
+type Sets = Readonly<Record<string, { tickers: readonly string[] }>>;
+const symbol = /^[A-Z][A-Z0-9.-]{0,9}$/;
+
+/** Follow the application's curated-over-generated precedence. Neither departed subjects nor old
+ * peers.json keys determine the next quote universe. */
+export function requiredOutsidePeers(modeled: readonly string[], peerSets: Sets = generated): string[] {
+  const inside = new Set(modeled);
+  const out = new Set<string>();
+  for (const subject of inside) {
+    for (const ticker of (STARTING_PEERS[subject] ?? peerSets[subject])?.tickers ?? []) {
+      if (!symbol.test(ticker)) throw Error("Invalid peer symbol");
+      if (!inside.has(ticker)) out.add(ticker);
+    }
+  }
+  return [...out].sort();
+}
+
+export function repricePeers(
+  snapshots: Readonly<Record<string, CompanyFinancials>>,
+  quotes: Readonly<Record<string, MarketQuote>>,
+  actions: Readonly<Record<string, readonly StockSplit[]>>,
+  session: string,
+  required: readonly string[],
+): SavedPeers {
+  const set = new Set(required);
+  if (!isSession(session) || set.size !== required.length || Object.keys(snapshots).some(t => !set.has(t))) {
+    throw Error("Invalid peer session, duplicate or stale outside peer");
+  }
+  const peers: SavedPeers["peers"] = {};
+  for (const ticker of [...required].sort()) {
+    const company = snapshots[ticker];
+    const quote = quotes[ticker] as Partial<StagedMarketQuote> | undefined;
+    const splits = actions[ticker];
+    if (!symbol.test(ticker) || !company || company.identity.ticker !== ticker || company.currency !== "USD" || notAPeer(company.identity)) {
+      throw Error(ticker + ": missing or incompatible outside peer statements");
+    }
+    const evidence = quote?.marketEvidence;
+    if (!quote || quote.ticker !== ticker || quote.manual || !marketPrice(quote.price) || quote.asOf !== session || !quote.source?.trim()
+      || (evidence && (evidence.currency !== "USD" || evidence.symbol !== usMarketSecurity(ticker).symbol))) {
+      throw Error(ticker + ": invalid outside peer close");
+    }
+    if (!Array.isArray(splits) || new Set(splits.map(s => s.date)).size !== splits.length ||
+        splits.some(s => s.date > session || !isSession(s.date) || !Number.isSafeInteger(s.numerator) || !Number.isSafeInteger(s.denominator)
+          || s.numerator <= 0 || s.denominator <= 0 || s.numerator === s.denominator)) {
+      throw Error(ticker + ": missing or invalid outside peer actions");
+    }
+    const issue = basisIssue(company, session) ?? filedPeriodNotInData(company);
+    if (issue || !company.filings.length) throw Error(ticker + ": " + (issue ?? "missing filing evidence"));
+    const snapshot = { financials: structuredClone(company), quote: quotes[ticker] };
+    applyMarketSplits(snapshot, splits, session);
+    const figures = peerEntryAt(snapshot.financials, quote.price);
+    if (!marketPrice(figures.dilutedShares) || !Number.isFinite(figures.netDebtAndOtherClaims) || !Number.isFinite(figures.revenue)) {
+      throw Error(ticker + ": incomplete peer figures");
+    }
+    peers[ticker] = { figures, quote: snapshot.quote };
+  }
+  return { savedOn: session, peers };
+}
+
+export async function collectPeers(
+  tickers: readonly string[], session: string, previousSession: string,
+  filings: Pick<EdgarProvider, "getFinancials">, market: DailyMarketProvider,
+) {
+  const snapshots: Record<string, CompanyFinancials> = {};
+  const quotes: Record<string, MarketQuote> = {};
+  const actions: Record<string, readonly StockSplit[]> = {};
+  for (const ticker of tickers) {
+    if (!symbol.test(ticker)) throw Error("Invalid outside peer ticker");
+    const request = quoteHistoryRequest(usMarketSecurity(ticker), session);
+    const history = await market.history(request);
+    quotes[ticker] = marketQuote(request, history);
+    actions[ticker] = history.splits;
+    snapshots[ticker] = await filings.getFinancials(ticker, { session, previousSession });
+  }
+  return repricePeers(snapshots, quotes, actions, session, tickers);
+}
 
 async function main(): Promise<void> {
   const contactEmail = process.env.SEC_CONTACT_EMAIL;
-  if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
-
-  let saved: SavedPeers = { savedOn: "", peers: {} };
-  try {
-    saved = JSON.parse(await readFile(PATH, "utf8")) as SavedPeers;
-  } catch {
-    // Nothing saved yet.
-  }
-
+  if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL for SEC collection.");
+  const saved = JSON.parse(await readFile(PATH, "utf8")) as SavedPeers;
   const args = process.argv.slice(2);
   const dateAt = args.indexOf("--date");
-  const closeDate = dateAt >= 0 ? args[dateAt + 1] : undefined;
-  const requested = args.filter((a, i) => !a.startsWith("--") && i !== dateAt + 1).map((arg) => arg.toUpperCase());
-  const tickers = requested.length > 0 ? requested : outsidePeers(SAVED_TICKERS);
-  const provider = new EdgarProvider(new EdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR }));
-  const failed: string[] = [];
-
-  console.log("ticker  period          revenue  EBITDA  net inc  shares(m)  name");
-  for (const ticker of tickers) {
-    try {
-      const company = await provider.getFinancials(ticker);
-      const industry = notAPeer(company.identity);
-      if (industry) throw new Error(`${company.identity.name} is ${industry}. Its multiples are not comparable with an operating company's.`);
-      // The close the figures are valued at is saved with them, atomically: the saved one, or for a peer saved before
-      // it had one, the close of --date.
-      let quote = saved.peers[ticker]?.quote ?? null;
-      if (quote === null) {
-        if (!closeDate) throw new Error("no saved close to value its options and minorities at: give --date YYYY-MM-DD, the close to save with it");
-        quote = await closeOn(ticker, closeDate);
-        if (quote === null) throw new Error(`no close for ${closeDate}`);
-      }
-      const figures = peerEntryAt(company, quote.price);
-      saved.peers[ticker] = { figures, quote };
-      console.log(
-        [
-          ticker.padEnd(6),
-          figures.period.padEnd(14),
-          billions(figures.revenue),
-          billions(figures.ebitda),
-          billions(figures.netIncome),
-          (figures.dilutedShares === null ? "n/a" : (figures.dilutedShares / 1e6).toFixed(0)).padStart(9),
-          ` ${figures.name}`,
-        ].join("  "),
-      );
-    } catch (error) {
-      failed.push(ticker);
-      console.log(`${ticker.padEnd(6)}  FAILED: ${error instanceof Error ? error.message : String(error)}`);
-    }
+  if (args.some(a => a.startsWith("--") && a !== "--date")) throw Error("Unexpected peer capture option");
+  const requested = args.filter((_, i) => dateAt < 0 || (i !== dateAt && i !== dateAt + 1)).map(arg => arg.toUpperCase());
+  const tickers = requested.length ? requested : requiredOutsidePeers(SAVED_TICKERS);
+  if (tickers.some(t => SAVED_TICKERS.includes(t))) throw Error("Outside peer overlaps a modeled company");
+  const prior = [...new Set(Object.values(saved.peers).map(peer => peer.quote?.asOf).filter((d): d is string => !!d))].sort();
+  const session = dateAt >= 0 ? args[dateAt + 1] : prior.length === 1 ? prior[0] : undefined;
+  if (!session || !isSession(session)) throw Error("Supply one regular exchange session with --date");
+  const previousSession = prior[0] ?? lastSession(shift(session, -7));
+  const provider = new EdgarProvider(new RefreshEdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR }));
+  const result = await collectPeers(tickers, session, previousSession, provider, createYahooMarketProvider());
+  if (dateAt < 0 && tickers.some(t => saved.peers[t]?.quote?.price !== result.peers[t].quote?.price)) {
+    throw Error("Saved close changed or missing. Specify the intended session with --date.");
   }
-
-  saved.savedOn = new Date().toISOString().slice(0, 10);
-  const ordered = Object.fromEntries(Object.entries(saved.peers).sort(([a], [b]) => a.localeCompare(b)));
-  await writeFile(PATH, `${JSON.stringify({ savedOn: saved.savedOn, peers: ordered })}\n`);
-  console.log(`\n${Object.keys(ordered).length} peers saved${failed.length ? `; failed: ${failed.join(", ")}` : ""}.`);
+  const peers = requested.length ? { ...saved.peers, ...result.peers } : result.peers;
+  const ordered = Object.fromEntries(Object.entries(peers).sort(([a], [b]) => a.localeCompare(b)));
+  const temporary = PATH + "." + process.pid + ".tmp";
+  await writeFile(temporary, JSON.stringify({ savedOn: session, peers: ordered }) + "\n", { flag: "wx" });
+  await rename(temporary, PATH);
+  console.log(tickers.length + " outside peers captured at the " + session + " close.");
 }
 
 // Run when called as a script; importing it (to test the reader) does nothing.

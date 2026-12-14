@@ -31,14 +31,8 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
     if (sources.demoFinancials && !isDemoTicker(ticker)) {
       const saved = await savedPeer(ticker);
       if (saved) {
-        let quote = saved.quote;
-        if (!sources.demoPrices) {
-          try {
-            quote = (await sources.market.getQuote(ticker)) ?? quote;
-          } catch {
-            // Keep the saved price.
-          }
-        }
+        // Its treasury-method dilution and minority claims were computed at this exact close.
+        const quote = saved.quote;
         const peer: PeerData = { ...saved.figures, price: quote?.price ?? null, priceSource: quote?.source ?? null, priceAsOf: quote?.asOf ?? null };
         return NextResponse.json({ peer });
       }

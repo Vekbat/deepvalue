@@ -1,0 +1,129 @@
+import { z } from "zod";
+import type { CompanyFactsJson, RawFact } from "../../mapping/build";
+import type { FilingRef } from "../../model";
+import { closeInstant } from "../../reference/exchangeCalendar";
+import type { SubmissionsJson } from "./provider";
+
+export const periodic = /^10-(K|Q|KT|QT)(\/A)?$/;
+const currentReport = /^(8-K(?:12B|12G3|15D5)?|6-K)(\/A)?$/;
+const accession = z.string().regex(/^\d{10}-\d{2}-\d{6}$/);
+const date = z.iso.date();
+const instant = z.iso.datetime({ offset: true });
+const columns = z.object({
+  accessionNumber: z.array(accession).min(1).max(100_000),
+  acceptanceDateTime: z.array(instant),
+  filingDate: z.array(date),
+  form: z.array(z.string().trim().min(1).max(64)),
+  reportDate: z.array(z.union([date, z.literal("")])),
+  items: z.array(z.string().max(512)).optional(),
+  isXBRL: z.array(z.union([z.boolean(), z.literal(0), z.literal(1)])).optional(),
+  primaryDocDescription: z.array(z.string().max(1024)).optional(),
+  cik: z.array(z.string().regex(/^\d{10}$/)).optional(),
+}).refine(row => Object.values(row).every(values => values.length === row.form.length));
+
+export interface FilingWindow {
+  session: string;
+  previousSession: string;
+  /** Explicitly reviewed events, tied to the exact accession and items. No blanket ticker exemptions. */
+  reviewedEvents?: readonly { accession: string; items: string; evidence: string; disposition: "no-impact" | "reconciled" }[];
+}
+export interface AcceptedFiling extends FilingRef {
+  accepted: string;
+  period: string;
+  items: string;
+}
+
+export function filingsAtClose(input: SubmissionsJson, window: FilingWindow) {
+  const end = closeInstant(window.session);
+  const start = closeInstant(window.previousSession);
+  if (start > end) throw Error("Reversed filing window");
+  const parsed = columns.safeParse(input.filings?.recent);
+  if (!parsed.success) throw Error("Missing or invalid SEC accessions, acceptance times or parallel filing columns");
+  const recent = parsed.data;
+  const all = recent.accessionNumber.map((accession, index) => ({
+    accession, form: recent.form[index], filed: recent.filingDate[index], period: recent.reportDate[index],
+    accepted: new Date(recent.acceptanceDateTime[index]).toISOString(), items: recent.items?.[index] ?? "", index,
+  })).sort((a, b) => b.accepted.localeCompare(a.accepted) || b.accession.localeCompare(a.accession));
+  if (new Set(all.map(row => row.accession)).size !== all.length) throw Error("Duplicate SEC accession");
+  const accepted = new Map<string, AcceptedFiling>();
+  const deferred: AcceptedFiling[] = [];
+  const changes: AcceptedFiling[] = [];
+  const indices: number[] = [];
+  for (const { index, ...filing } of all) {
+    const { form, accepted: time, filed, period, accession, items } = filing;
+    if (time > end || filed > window.session) {
+      deferred.push(filing);
+      continue;
+    }
+    if (periodic.test(form) && (!period || period > filed)) throw Error("Invalid filing period for " + accession);
+    if (time > start || filed > window.previousSession) {
+      if (periodic.test(form)) changes.push(filing);
+      if (currentReport.test(form) || /^(25|15-|NT 10-)/.test(form)) {
+        const reviews = window.reviewedEvents?.filter(r => r.accession === accession) ?? [];
+        if (reviews.length !== 1 || reviews[0].items !== items || !/^[a-f0-9]{64}$/.test(reviews[0].evidence)
+          || !["no-impact", "reconciled"].includes(reviews[0].disposition)) {
+          throw Error("Unreviewed SEC event " + form + " " + accession);
+        }
+        changes.push(filing);
+      }
+    }
+    accepted.set(accession, filing);
+    indices.push(index);
+  }
+  // Only selected rows may reach instance/supplement readers, including 8-K acquisition checks.
+  const selected = Object.fromEntries(Object.entries(recent).map(([key, values]) => [key, indices.map(i => values[i])]));
+  const submissions: SubmissionsJson = { ...input, filings: { recent: selected } };
+  return { submissions, accepted, deferred, changes };
+}
+
+/** Company Facts includes later restatements of prior fiscal periods. Join by accession before indexing,
+ * keeping the latest eligible amendment for each exact tag, unit and context, plus untouched original lines.
+ */
+export function factsAtClose(input: CompanyFactsJson, selection: ReturnType<typeof filingsAtClose>): CompanyFactsJson {
+  if (!input?.facts || !input.facts["us-gaap"]) throw Error("Missing SEC Company Facts");
+  const facts: CompanyFactsJson["facts"] = {};
+  const { accepted, changes } = selection;
+  const represented = new Set<string>();
+  const oldest = [...accepted.values()].at(-1)?.filed;
+  const excluded = new Set(selection.deferred.map(row => row.accession));
+  for (const [taxonomy, concepts] of Object.entries(input.facts)) {
+    const tags: CompanyFactsJson["facts"][string] = Object.create(null);
+    for (const [tag, entry] of Object.entries(concepts)) {
+      const units: Record<string, RawFact[]> = Object.create(null);
+      for (const [unit, rows] of Object.entries(entry.units ?? {})) {
+        const contexts = new Map<string, RawFact>();
+        for (const row of rows) {
+          const filing = accepted.get(row.accn);
+          if (!filing) {
+            // Historical pages beyond the collected coverage cannot contribute. An unknown recent
+            // periodic accession indicates mismatched collection times and must be reconciled.
+            if (!excluded.has(row.accn) && periodic.test(row.form ?? "") && (!oldest || row.filed >= oldest)) {
+              throw Error("Unmatched periodic SEC accession");
+            }
+            continue;
+          }
+          if (filing.filed !== row.filed || filing.form !== row.form || !Number.isFinite(row.val) ||
+              !date.safeParse(row.end).success || (row.start !== undefined && (!date.safeParse(row.start).success || row.start > row.end))) {
+            throw Error("Invalid SEC fact for " + filing.accession);
+          }
+          if (taxonomy === "us-gaap" && row.end === filing.period) represented.add(row.accn);
+          // Comparative facts from different reports remain available to the existing restatement checks.
+          const context = [filing.form.replace(/\/A$/, ""), filing.period, row.start ?? "", row.end].join("|");
+          const previous = contexts.get(context);
+          const prior = previous && accepted.get(previous.accn);
+          if (prior?.accepted === filing.accepted && previous?.val !== row.val) throw Error("Conflicting simultaneous SEC facts");
+          if (!prior || prior.accepted < filing.accepted) contexts.set(context, row);
+        }
+        if (contexts.size) units[unit] = [...contexts.values()].sort((a, b) =>
+          accepted.get(b.accn)!.accepted.localeCompare(accepted.get(a.accn)!.accepted) ||
+          a.accn.localeCompare(b.accn) || a.end.localeCompare(b.end) || (a.start ?? "").localeCompare(b.start ?? ""));
+      }
+      if (Object.keys(units).length) tags[tag] = { units };
+    }
+    if (Object.keys(tags).length) facts[taxonomy] = tags;
+  }
+  for (const change of changes) {
+    if (periodic.test(change.form) && !represented.has(change.accession)) throw Error("Pending SEC facts for " + change.accession);
+  }
+  return { entityName: input.entityName, facts };
+}

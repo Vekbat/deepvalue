@@ -1,0 +1,251 @@
+{
+ "identity": {
+  "ticker": "UHS",
+  "cik": "0000352915",
+  "name": "Universal Health Services",
+  "sic": "8062",
+  "sicDescription": "Services-General Medical & Surgical Hospitals, NEC",
+  "exchange": "NYSE",
+  "fiscalYearEnd": "1231"
+ },
+ "currency": "USD",
+ "filings": [
+  {
+   "accession": "0001193125-26-071676",
+   "form": "10-K",
+   "filed": "2026-02-25"
+  },
+  {
+   "accession": "0001193125-26-451866",
+   "form": "10-Q",
+   "filed": "2026-11-06"
+  }
+ ],
+ "annual": {
+  "incomeStatements": [
+   {
+    "date": "2023-12-31",
+    "period": "FY",
+    "fiscalYear": 2023,
+    "netIncome": {
+     "value": 717795000,
+     "source": {
+      "kind": "reported",
+      "taxonomy": "us-gaap",
+      "tag": "NetIncomeLoss",
+      "filing": 0,
+      "start": "2023-01-01",
+      "end": "2023-12-31"
+     }
+    },
+    "minorityShareOfProfit": {
+     "value": 1512000,
+     "source": {
+      "kind": "reported",
+      "taxonomy": "us-gaap",
+      "tag": "NetIncomeLossAttributableToNoncontrollingInterest",
+      "filing": 0,
+      "start": "2023-01-01",
+      "end": "2023-12-31"
+     }
+    }
+   },
+   {
+    "date": "2024-12-31",
+    "period": "FY",
+    "fiscalYear": 2024,
+    "netIncome": {
+     "value": 1142097000,
+     "source": {
+      "kind": "reported",
+      "taxonomy": "us-gaap",
+      "tag": "NetIncomeLoss",
+      "filing": 0,
+      "start": "2024-01-01",
+      "end": "2024-12-31"
+     }
+    },
+    "minorityShareOfProfit": {
+     "value": 21012000,
+     "source": {
+      "kind": "reported",
+      "taxonomy": "us-gaap",
+      "tag": "NetIncomeLossAttributableToNoncontrollingInterest",
+      "filing": 0,
+      "start": "2024-01-01",
+      "end": "2024-12-31"
+     }
+    }
+   },
+   {
+    "date": "2025-12-31",
+    "period": "FY",
+    "fiscalYear": 2025,
+    "netIncome": {
+     "value": 1488796000,
+     "source": {
+      "kind": "reported",
+      "taxonomy": "us-gaap",
+      "tag": "NetIncomeLoss",
+      "filing": 0,
+      "start": "2025-01-01",
+      "end": "2025-12-31"
+     }
+    },
+    "minorityShareOfProfit": {
+     "value": 22386000,
+     "source": {
+      "kind": "reported",
+      "taxonomy": "us-gaap",
+      "tag": "NetIncomeLossAttributableToNoncontrollingInterest",
+      "filing": 0,
+      "start": "2025-01-01",
+      "end": "2025-12-31"
+     }
+    }
+   }
+  ],
+  "balanceSheets": [],
+  "cashFlowStatements": []
+ },
+ "quarterly": {
+  "incomeStatements": [
+   {
+    "period": "Q3",
+    "fiscalYear": 2026,
+    "date": "2026-09-30"
+   }
+  ],
+  "balanceSheets": [],
+  "cashFlowStatements": []
+ },
+ "ltm": {
+  "incomeStatement": {
+   "date": "2026-09-30",
+   "period": "LTM",
+   "fiscalYear": 2026,
+   "revenue": {
+    "value": 18352594000,
+    "source": {
+     "kind": "derived",
+     "formula": "Fiscal year to 2025-12-31 plus year-to-date to 2026-09-30 less year-to-date to 2025-09-30 (RevenueFromContractWithCustomerExcludingAssessedTax)"
+    }
+   },
+   "operatingIncome": {
+    "value": 1991216000,
+    "source": {
+     "kind": "derived",
+     "formula": "Fiscal year to 2025-12-31 plus year-to-date to 2026-09-30 less year-to-date to 2025-09-30 (OperatingIncomeLoss)"
+    }
+   },
+   "ebitda": {
+    "value": 2652159000,
+    "source": {
+     "kind": "derived",
+     "formula": "Operating income + depreciation and amortization"
+    }
+   },
+   "netIncome": {
+    "value": 1461754000,
+    "source": {
+     "kind": "derived",
+     "formula": "Fiscal year to 2025-12-31 plus year-to-date to 2026-09-30 less year-to-date to 2025-09-30 (NetIncomeLoss)"
+    }
+   },
+   "minorityShareOfProfit": {
+    "value": 22684000,
+    "source": {
+     "kind": "derived",
+     "formula": "Fiscal year to 2025-12-31 plus year-to-date to 2026-09-30 less year-to-date to 2025-09-30 (NetIncomeLossAttributableToNoncontrollingInterest)"
+    }
+   }
+  },
+  "balanceSheet": {
+   "date": "2026-09-30",
+   "period": "LTM",
+   "fiscalYear": 2026,
+   "cashAndCashEquivalents": {
+    "value": 168749000,
+    "source": {
+     "kind": "reported",
+     "taxonomy": "us-gaap",
+     "tag": "CashAndCashEquivalentsAtCarryingValue",
+     "filing": 1,
+     "end": "2026-09-30"
+    }
+   },
+   "shortTermInvestments": null,
+   "longTermInvestments": null,
+   "equityMethodInvestments": null,
+   "temporaryEquity": {
+    "value": 213000,
+    "source": {
+     "kind": "derived",
+     "formula": "Temporary equity − redeemable noncontrolling interests (redeemable preferred and other temporary equity)"
+    }
+   },
+   "preferredStock": null,
+   "minorityInterest": {
+    "value": 145004000,
+    "source": {
+     "kind": "derived",
+     "formula": "Noncontrolling interests + redeemable noncontrolling interests"
+    }
+   },
+   "totalDebt": {
+    "value": 5707341000,
+    "source": {
+     "kind": "derived",
+     "formula": "Short-term debt + long-term debt"
+    }
+   },
+   "netDebt": {
+    "value": 5538592000,
+    "source": {
+     "kind": "derived",
+     "formula": "Total debt − cash and cash equivalents"
+    }
+   },
+   "pensionDeficit": null,
+   "sharesOutstanding": {
+    "value": 57652117,
+    "source": {
+     "kind": "reported",
+     "taxonomy": "filing",
+     "tag": "dei:EntityCommonStockSharesOutstanding [StatementClassOfStockAxis = CommonClassAMember] + dei:EntityCommonStockSharesOutstanding [StatementClassOfStockAxis = CommonClassBMember] + dei:EntityCommonStockSharesOutstanding [StatementClassOfStockAxis = CommonClassCMember] + dei:EntityCommonStockSharesOutstanding [StatementClassOfStockAxis = CommonClassDMember]",
+     "filing": 1,
+     "end": "2026-10-31",
+     "note": "The cover page of the filing states shares only by class; the classes summed: Common Class A 6,574,600 + Common Class B 50,403,612 + Common Class C 661,688 + Common Class D 12,217, one for one"
+    }
+   },
+   "optionsOutstanding": {
+    "value": 2050594,
+    "source": {
+     "kind": "derived",
+     "formula": "As at 2025-12-31, from the annual report; the latest quarterly filing does not state it"
+    }
+   },
+   "optionsExercisePrice": {
+    "value": 131.53,
+    "source": {
+     "kind": "derived",
+     "formula": "As at 2025-12-31, from the annual report; the latest quarterly filing does not state it"
+    }
+   },
+   "unvestedShareAwards": {
+    "value": 1036843,
+    "source": {
+     "kind": "derived",
+     "formula": "As at 2025-12-31, from the annual report; the latest quarterly filing does not state it"
+    }
+   }
+  },
+  "cashFlowStatement": null
+ },
+ "warnings": [],
+ "source": {
+  "provider": "sec-edgar",
+  "retrievedAt": "2026-12-11T09:17:35.648Z",
+  "latestFiledPeriod": "2026-09-30"
+ }
+}

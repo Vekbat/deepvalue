@@ -17,15 +17,17 @@
  * and each is validated before use.
  */
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { displayName } from "../../src/data/companyName";
 import { DEMO_TICKERS } from "../../src/data/demo/companies";
 import { companyKind, isBuiltKind, KIND_NOT_COVERED_REASON } from "../../src/data/kinds";
-import { EdgarClient } from "../../src/data/providers/edgar/client";
+import { RefreshEdgarClient } from "../../src/data/providers/edgar/client";
 import { STARTING_PEERS } from "../../src/workspace/peers";
+import { latestSettledMarketSession } from "../refresh/marketData";
+import { priorListings, reconcileMembership, type MembershipAction } from "../refresh/filings";
 import { readManifest, writeManifest, countByState, type Manifest, type ManifestEntry } from "./manifest";
 
 const WIKI_URL =
@@ -61,6 +63,7 @@ export function parseConstituents(wikitext: string): Row[] {
   const start = wikitext.indexOf('id="constituents"');
   if (start < 0) throw new Error("The constituents table was not found.");
   const end = wikitext.indexOf("\n|}", start);
+  if (end < 0) throw Error("Incomplete constituents table");
   const table = wikitext.slice(start, end);
   const rows: Row[] = [];
   for (const chunk of table.split("\n|-").slice(1)) {
@@ -111,7 +114,13 @@ function preferredClass(tickers: string[], saved: Set<string>): string {
 async function main(): Promise<void> {
   const contactEmail = process.env.SEC_CONTACT_EMAIL;
   if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
-  const client = new EdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR });
+  const previous = await readManifest();
+  const args = process.argv.slice(2);
+  const session = args.includes("--date") ? args[args.indexOf("--date") + 1] : latestSettledMarketSession(new Date());
+  if (!session || session < previous.asOf) throw Error("Membership date regression");
+  const actions: MembershipAction[] = args.includes("--announcements")
+    ? JSON.parse(await readFile(args[args.indexOf("--announcements") + 1], "utf8")) : [];
+  const client = new RefreshEdgarClient({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR });
 
   // 1. The membership table, kept as downloaded in its own scratch folder.
   const response = await fetch(WIKI_URL, { headers: { "User-Agent": "DeepValue/1.0 (educational valuation app; index refresh)" } });
@@ -126,39 +135,23 @@ async function main(): Promise<void> {
 
   // 2. Every row checked against the SEC's ticker list.
   const secTickers = await client.getJson<Record<string, { cik_str: number; ticker: string; title: string }>>(SEC_TICKERS_URL, 7 * DAY);
-  const secByTicker = new Map(Object.values(secTickers).map((e) => [e.ticker.toUpperCase(), e]));
+  const { active, queued, historical } = reconcileMembership(session, priorListings(previous), rows, Object.values(secTickers), actions);
+  const ids = new Map(active.map(row => [row.ticker, row.security]));
+  console.log(queued.length + " future changes queued, " + historical.length + " historical listings retired");
   const problems: string[] = [];
-  // The SEC is the authority on CIKs: where the table disagrees, the SEC's is used and the row is reported.
-  for (const row of rows) {
-    const sec = secByTicker.get(row.ticker);
-    if (!sec) {
-      problems.push(`${row.ticker}: not in the SEC ticker list; the table's CIK ${row.cik} is used`);
-      continue;
-    }
-    const secCik = String(sec.cik_str).padStart(10, "0");
-    if (secCik !== row.cik) {
-      problems.push(`${row.ticker}: table CIK ${row.cik}, SEC CIK ${secCik}; the SEC's is used`);
-      row.cik = secCik;
-    }
-  }
 
   // 3. One entry per company (CIK), keeping the preferred share class.
   const saved = new Set<string>([...DEMO_TICKERS, ...Object.values(STARTING_PEERS).flatMap((e) => e.tickers)]);
+  const preferred = new Set(previous.entries.map(e => e.ticker));
   const byCik = new Map<string, Row[]>();
   for (const row of rows) byCik.set(row.cik, [...(byCik.get(row.cik) ?? []), row]);
 
-  let previous: Manifest | null = null;
-  try {
-    previous = await readManifest();
-  } catch {
-    previous = null;
-  }
-  const kept = new Map((previous?.entries ?? []).map((e) => [e.ticker, e]));
+  const kept = new Map(previous.entries.map(e => [e.ticker, e]));
 
   const entries: ManifestEntry[] = [];
   let i = 0;
   for (const group of byCik.values()) {
-    const ticker = preferredClass(group.map((r) => r.ticker), saved);
+    const ticker = group.find(r => preferred.has(r.ticker))?.ticker ?? preferredClass(group.map((r) => r.ticker), saved);
     const row = group.find((r) => r.ticker === ticker)!;
     const submissions = await client.getJson<{ name?: string; sic?: string; fiscalYearEnd?: string }>(submissionsUrl(row.cik), 30 * DAY);
     const sic = submissions.sic ?? null;
@@ -167,14 +160,16 @@ async function main(): Promise<void> {
     // with the reason and does not open.
     const kind = companyKind({ ticker, group: row.gicsSubIndustry, sic });
     const unsupported = kind === "operating" || isBuiltKind(kind) ? null : KIND_NOT_COVERED_REASON[kind];
-    const before = kept.get(ticker);
+    const old = kept.get(ticker);
+    const before = old && old.cik === row.cik && !historical.some(item => item.ticker === ticker) ? old : undefined;
     // A company marked not covered for its own reason (too new to have filed an annual report) stays so until captured again.
     const keptReason = before?.state === "not-covered" && (before.manual || before.reason?.startsWith("Too new")) ? before.reason : undefined;
     // The featured 25 keep their names; the rest take the name in common use from the table.
     const featured = (DEMO_TICKERS as readonly string[]).includes(ticker);
     const name = featured ? (before?.name ?? displayName(ticker, submissions.name ?? row.name)) : commonName(row.name) || displayName(ticker, submissions.name ?? row.name);
-    const entry: ManifestEntry = {
+    const entry: ManifestEntry & { securityIds: Record<string, string> } = {
       ...(before ?? {}),
+      securityIds: Object.fromEntries(group.map(r => [r.ticker, ids.get(r.ticker)!])),
       ticker,
       name,
       cik: row.cik,
@@ -188,6 +183,8 @@ async function main(): Promise<void> {
       ...(group.length > 1 ? { otherClasses: group.map((r) => r.ticker).filter((t) => t !== ticker) } : {}),
       ...((DEMO_TICKERS as readonly string[]).includes(ticker) ? { featured: true } : {}),
     };
+    if (group.length < 2) delete entry.otherClasses;
+    delete entry.inIndex;
     if (!unsupported && !keptReason) delete entry.reason;
     entries.push(entry);
     if (++i % 50 === 0) console.log(`  ${i} companies read`);
@@ -202,7 +199,7 @@ async function main(): Promise<void> {
     }
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = session;
   const manifest: Manifest = {
     description: `Members of the S&P 500 index as listed on ${today}`,
     asOf: today,
