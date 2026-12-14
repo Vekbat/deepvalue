@@ -6,15 +6,24 @@
  */
 import { randomUUID } from "node:crypto";
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { buildMinorities, LISTED_SUBSIDIARIES, type Closures } from "../refresh/minorities";
+import { requirePublicMarketFeed } from "../refresh/marketData";
 import { DEMO_DIR } from "./manifest";
 
 export { LISTED_SUBSIDIARIES };
 const OUT = fileURLToPath(new URL("../../src/data/reference/listedMinorities.json", import.meta.url));
 
 export async function writeMinorities(path: string, raw: unknown, session: string, closures: Closures = {}) {
+  // Frozen data needs the same rights as a live feed before it enters the tracked app file.
+  if (resolve(path) === OUT) {
+    if (!raw || typeof raw !== "object" || !("provider" in raw) || raw.provider !== "Yahoo Finance") {
+      throw Error("Expected approved public minority evidence");
+    }
+    requirePublicMarketFeed(raw.provider);
+  }
   const complete = buildMinorities(raw,session,closures);
   const temporary = path + "." + randomUUID() + ".tmp";
   await writeFile(temporary, JSON.stringify(complete,null,1) + "\n", {flag:"wx"});

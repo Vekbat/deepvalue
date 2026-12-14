@@ -2,6 +2,8 @@ import type { StockSplit } from "../../src/data/mapping/splits";
 import type { MarketQuote } from "../../src/data/providers/types";
 import { isIsoDay } from "../../src/data/reference/closedPeriods";
 import { closeInstant, isSession, lastSession, sessions } from "../../src/data/reference/exchangeCalendar";
+import { approvedPublicFeeds } from "./policy";
+import { bounded, Transient } from "./sources";
 
 const DAY = 86_400_000;
 const US_EASTERN = "America/New_York";
@@ -236,13 +238,86 @@ export function decodeYahooHistory(body: unknown, request: MarketHistoryRequest,
   });
 }
 
-const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+export function requirePublicMarketFeed(name: "Yahoo Finance" | "Financial Modeling Prep") {
+  if (!approvedPublicFeeds.has(name)) {
+    throw new Error(`${name} requires reviewed public collection and redistribution rights for Git, the app and exports.`);
+  }
+}
 
-export function createYahooMarketProvider(io: MarketTransport = { fetch: (...args) => fetch(...args), sleep: pause }): DailyMarketProvider {
+const MAX_MARKET_BYTES = 2_000_000;
+const REQUEST_BUDGET = 90_000;
+const transientStatuses = new Set([408, 429, 500, 502, 503, 504]);
+const transientCodes = new Set([
+  "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "UND_ERR_SOCKET",
+]);
+
+function retryDelay(header: string | null): number {
+  if (header === null) return 0;
+  const delay = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+  return Number.isFinite(delay) ? Math.max(0, delay) : REQUEST_BUDGET;
+}
+
+// Count decompressed bytes even if the server omits or understates Content-Length.
+export async function readMarketBody(response: Response, label: string): Promise<string> {
+  if (!response.body) throw new Error(`${label}: missing response body.`);
+  const reader = response.body.getReader();
+  const bytes = Buffer.alloc(MAX_MARKET_BYTES);
+  let size = 0;
+  try {
+    if (Number(response.headers.get("content-length")) > MAX_MARKET_BYTES) throw new Error(`${label}: response exceeds size limit.`);
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return bytes.toString("utf8", 0, size);
+      if (size + value.byteLength > MAX_MARKET_BYTES) throw new Error(`${label}: response exceeds size limit.`);
+      bytes.set(value, size);
+      size += value.byteLength;
+    }
+  } catch (error) {
+    // A cloned stream can leave cancellation pending until its other reader finishes.
+    void reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function yahooChart(url: string, ticker: string, fixture?: MarketTransport) {
+  const label = `Yahoo Finance ${ticker}`;
+  const unavailable = `Yahoo Finance did not answer for ${ticker}.`;
+  const text = await bounded(async (signal) => {
+    try {
+      const response = await (fixture?.fetch ?? fetch)(url, {
+        signal, redirect: "error", headers: { "User-Agent": "DeepValue/1.0 (market snapshot)", Accept: "application/json" },
+      });
+      if (response.ok) return await readMarketBody(response, label);
+      void response.body?.cancel().catch(() => undefined);
+      if (transientStatuses.has(response.status)) {
+        throw new Transient(unavailable, retryDelay(response.headers.get("retry-after")));
+      }
+      if (response.status === 404) throw new Error(`Yahoo Finance returned no history for ${ticker}.`);
+      throw new Error(`${label}: HTTP ${response.status}.`);
+    } catch (error) {
+      const failure = error as { code?: string; cause?: { code?: string } };
+      if (transientCodes.has(failure?.cause?.code ?? failure?.code ?? "")) throw new Transient(unavailable);
+      throw error;
+    }
+  }, REQUEST_BUDGET, fixture?.sleep);
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new Error(`${label}: invalid JSON.`);
+  }
+}
+
+// Injected clients receive a non-network URL so a wrapper forwarding to native
+// fetch cannot accidentally contact a live service during a fixture run.
+export function createYahooMarketProvider(fixture?: MarketTransport): DailyMarketProvider {
   return {
     async history(request) {
       checkRequest(request);
-      const now = io.now?.() ?? new Date();
+      if (!fixture || fixture.fetch === globalThis.fetch) requirePublicMarketFeed("Yahoo Finance");
+      const now = fixture?.now?.() ?? new Date();
       const actionThrough = easternDate(now);
       const { security, through, from } = request;
       if (through > latestSettledMarketSession(now)) throw new Error(`${security.ticker}: ${through} is not a settled session.`);
@@ -253,22 +328,10 @@ export function createYahooMarketProvider(io: MarketTransport = { fetch: (...arg
         events: "split",
         includeAdjustedClose: "true",
       });
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(security.symbol)}?${params}`;
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        let response: Response | undefined;
-        try {
-          response = await io.fetch(url, {
-            signal: AbortSignal.timeout(25_000), redirect: "error",
-            headers: { "User-Agent": "Mozilla/5.0 (DeepValue market snapshot)" },
-          });
-        } catch {
-          // A transport failure is retried without exposing provider response data.
-        }
-        if (response?.ok) return decodeYahooHistory(await response.json(), request, actionThrough);
-        if (response?.status === 404) throw new Error(`Yahoo Finance returned no history for ${security.ticker}.`);
-        if (attempt < 2) await io.sleep(1500 * (attempt + 1));
-      }
-      throw new Error(`Yahoo Finance did not answer for ${security.ticker}.`);
+      const origin = fixture ? "fixture://market" : "https://query1.finance.yahoo.com";
+      const url = `${origin}/v8/finance/chart/${encodeURIComponent(security.symbol)}?${params}`;
+      const chart = await yahooChart(url, security.ticker, fixture);
+      return decodeYahooHistory(chart, request, actionThrough);
     },
   };
 }

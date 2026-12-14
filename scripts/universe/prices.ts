@@ -13,7 +13,8 @@ import type { MarketQuote } from "../../src/data/providers/types";
 import { applySplit, splitsToApply, type StockSplit } from "../../src/data/mapping/splits";
 import { isSession } from "../../src/data/reference/exchangeCalendar";
 import {
-  createYahooMarketProvider, isMarketDate, latestSettledMarketSession, marketQuote, quoteHistoryRequest, usMarketSecurity,
+  createYahooMarketProvider, isMarketDate, latestSettledMarketSession, marketQuote, quoteHistoryRequest,
+  readMarketBody, requirePublicMarketFeed, usMarketSecurity,
   type DailyMarketProvider,
 } from "../refresh/marketData";
 import { DEMO_DIR, readManifest } from "./manifest";
@@ -64,7 +65,24 @@ async function writeAllFiles(files: Map<string, string>): Promise<void> {
   }
 }
 
-const defaultIo: PricesIo = { fetch: (...args) => fetch(...args), sleep, readText: (path) => readFile(path, "utf8"), writeAll: writeAllFiles };
+const defaultIo: Omit<PricesIo, "fetch" | "provider"> = {
+  sleep, readText: (path) => readFile(path, "utf8"), writeAll: writeAllFiles,
+};
+
+// Corroboration only. Never spend credits on automated jobs, injected clients or retries.
+function manualQuoteCheck() {
+  if (process.env.CI || process.env.GITHUB_ACTIONS || process.env.REFRESH_COLLECT === "true") {
+    throw new Error("--fmp is available only for manual validation.");
+  }
+  requirePublicMarketFeed("Financial Modeling Prep");
+  if (!process.env.FMP_API_KEY) throw new Error("--fmp requires an existing FMP_API_KEY.");
+  return new FmpMarketDataProvider(process.env.FMP_API_KEY, async (url, options) => {
+    const response = await fetch(url, { ...options, redirect: "error" });
+    if (response.ok) return new Response(await readMarketBody(response, "Financial Modeling Prep"));
+    void response.body?.cancel().catch(() => undefined);
+    return response;
+  });
+}
 
 /** Latest settled session in a source's response, used by callers probing a historical chart. */
 export function lastClosedSession(days: readonly string[], now: Date = new Date()): string | null {
@@ -88,7 +106,10 @@ export function applyMarketSplits(snapshot: CompanySnapshot, splits: readonly St
   return due;
 }
 
-export async function runPrices(args: string[], io: PricesIo = defaultIo): Promise<void> {
+export async function runPrices(args: string[], fixture?: PricesIo): Promise<void> {
+  const io = fixture ?? defaultIo;
+  if (!fixture) requirePublicMarketFeed("Yahoo Finance");
+  if (fixture && args.includes("--fmp")) throw new Error("--fmp is unavailable in fixture runs.");
   const onlyAt = args.indexOf("--only");
   const only = onlyAt < 0 ? null : new Set(args.slice(onlyAt + 1).filter((arg) => !arg.startsWith("--")).map((arg) => arg.toUpperCase()));
   const manifest = await readManifest();
@@ -105,8 +126,8 @@ export async function runPrices(args: string[], io: PricesIo = defaultIo): Promi
   if (!isMarketDate(date) || date > latest || !isSession(date)) throw new Error(`Expected a settled exchange session, received ${date}.`);
   const keepPrices = args.includes("--keep-prices");
   const dryRun = args.includes("--dry-run");
-  const provider = io.provider ?? createYahooMarketProvider(io);
-  const fmp = args.includes("--fmp") && process.env.FMP_API_KEY ? new FmpMarketDataProvider(process.env.FMP_API_KEY) : null;
+  const provider = fixture?.provider ?? createYahooMarketProvider(fixture);
+  const fmp = args.includes("--fmp") && !keepPrices ? manualQuoteCheck() : null;
   const pending = new Map<string, string>();
   const repriced: string[] = [];
   const changed: string[] = [];

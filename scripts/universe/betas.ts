@@ -18,7 +18,7 @@ import { latest } from "../../src/engines/shared/financials";
 import { industrialDebt, shareCount } from "../../src/workspace/capital";
 import { startingPeers } from "../../src/workspace/peers";
 import {
-  createYahooMarketProvider, isMarketDate, marketPrice, usMarketSecurity, validateMarketHistory,
+  createYahooMarketProvider, isMarketDate, marketPrice, requirePublicMarketFeed, usMarketSecurity, validateMarketHistory,
   type MarketHistory, type MarketHistoryRequest, type MarketSecurity,
 } from "../refresh/marketData";
 import { DEMO_DIR, readManifest } from "./manifest";
@@ -193,8 +193,9 @@ export function onlyTickers(named: ReadonlySet<string>, measurable: readonly str
   return measurable.filter((ticker) => named.has(ticker) || (peers.has(ticker) && (refreshPeers || !hasBeta(ticker))));
 }
 
-async function main(): Promise<void> {
-  const args = process.argv.slice(2);
+export async function runBetas(args: string[]): Promise<void> {
+  // --monthly-only can rewrite the file even when no measured ticker is eligible.
+  requirePublicMarketFeed("Yahoo Finance");
   const onlyAt = args.indexOf("--only");
   const only = onlyAt < 0 ? null : new Set(args.slice(onlyAt + 1).filter((arg) => !arg.startsWith("--")).map((arg) => arg.toUpperCase()));
   const monthlyOnly = args.includes("--monthly-only");
@@ -277,7 +278,7 @@ async function main(): Promise<void> {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main().catch((error) => {
+  runBetas(process.argv.slice(2)).catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   });
