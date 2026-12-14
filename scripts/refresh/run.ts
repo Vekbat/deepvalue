@@ -1,9 +1,13 @@
+import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { MarketManifest } from "../../src/data/marketStatus";
+import { buildSnapshot } from "../../src/terminal/data";
+import { marketManifest } from "./manifest";
+import { SecProbeReport } from "./secProbe";
+import { MarketManifest, MarketStatus } from "../../src/data/marketStatus";
 import { freshness, target } from "../../src/data/reference/exchangeCalendar";
 import { Run, modes } from "./contract";
 import { validateDisclosures } from "./disclosures";
@@ -11,7 +15,7 @@ import { fetchTreasury, Transient } from "./sources";
 import { controls } from "./policy";
 
 async function main() {
-  const {values} = parseArgs({strict:true,options:{mode:{type:"string"},friday:{type:"string"},ticker:{type:"string"},out:{type:"string"}}});
+  const {values} = parseArgs({strict:true,options:{mode:{type:"string"},friday:{type:"string"},ticker:{type:"string"},out:{type:"string"},sec:{type:"string"}}});
   const mode = z.enum(modes).parse(values.mode);
   const config = controls(process.env);
   const week = target(z.iso.date().parse(values.friday));
@@ -23,6 +27,7 @@ async function main() {
     throw Error("Weekly runs require a trusted schedule");
   if (mode==="investigate") z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/).parse(values.ticker);
   else if (values.ticker) throw Error("Partial run");
+  if(values.sec && !["weekly","dry-run"].includes(mode)) throw Error("Unexpected network evidence");
   const start = Date.now();
   if (mode==="rehearsal") {
     if (week.friday!=="2026-12-18") throw Error("The pinned fixture targets December 18");
@@ -35,9 +40,15 @@ async function main() {
   }
   const file = (name:string)=>JSON.parse(readFileSync(".generated/"+name+".json","utf8"));
   const saved = MarketManifest.parse(file("market"));
-  const data = file("terminal");
-  if (saved.key!==data.key || saved.companies!==data.rows.length || saved.date!==data.date) throw Error("Stale build");
-  if (values.ticker && !data.rows.some((r:{ticker:string})=>r.ticker===values.ticker)) throw Error("Unknown company");
+  // Build again from the checked-out sources in a fresh process. Matching
+  // key labels alone cannot detect altered values or stale dependency hashes.
+  const data = await buildSnapshot();
+  const { manifest,dependencies }=marketManifest(data);
+  assert.deepEqual(saved,manifest);
+  assert.deepEqual(file("dependencies"),dependencies);
+  assert.equal(readFileSync(".generated/terminal.json","utf8"),JSON.stringify(data));
+  const investigation=data.rows.find(r=>r.ticker===values.ticker);
+  if(values.ticker && !investigation) throw Error("Unknown company");
   const disclosures = validateDisclosures();
   const run = Run.parse({...week,schema:1,runId:process.env.GITHUB_RUN_ID??"local",attempt:Number(process.env.GITHUB_RUN_ATTEMPT??1),
     mode,collected:new Date().toISOString(),base,prior:saved.id,policy:"deterministic-v1"});
@@ -45,17 +56,43 @@ async function main() {
   const holds:string[] = [];
   let retry = false;
   let treasury:string|null=null;
-  if (mode==="dry-run" && !live) holds.push("Live collection disabled");
+  const sec = values.sec ? SecProbeReport.parse(JSON.parse(readFileSync(values.sec,"utf8"))) : null;
+  if (sec && (Date.now()-Date.parse(sec.retrieved)>150*60000 || Date.parse(sec.retrieved)>Date.now()))
+    throw Error("Outdated SEC preflight");
+  let published:z.infer<typeof MarketStatus>|null=null;
+  if (mode==="weekly" || mode==="recovery" || (mode==="dry-run" && live)) {
+    try {
+      const response=await fetch("https://deepvalue-app.vercel.app/api/market-status",{
+        signal:AbortSignal.timeout(12000),cache:"no-store",redirect:"error"});
+      if(!response.ok || !response.headers.get("cache-control")?.includes("no-store")) throw Error();
+      const bytes=await response.text();
+      if(bytes.length>2048)throw Error();
+      published=MarketStatus.parse(JSON.parse(bytes));
+      const {status,expected,revision,...current}=published;
+      if (revision!==base || status==="unknown" || !expected ||
+          Object.keys(saved).some(k=>saved[k as keyof typeof saved]!==current[k as keyof typeof saved]))
+        holds.push("Public revision, freshness or saved snapshot differs from the checked base");
+    } catch {
+      retry=true;
+      holds.push("Cannot verify the previous public snapshot");
+    }
+  }
+  if (mode==="weekly" || mode==="dry-run") {
+    if (!live) holds.push("Live Treasury collection disabled");
+    if (!sec) holds.push("Missing SEC issuer directory check");
+    else if (!sec.success) { holds.push(sec.error!); retry ||= sec.retryable; }
+    if(week.session<saved.date)holds.push("Earlier session is ineligible for publication");
+  }
   if (mode==="weekly" || mode==="dry-run") {
     if (live) {
       try {
         const rows = await fetchTreasury(Number(week.session.slice(0,4)));
         treasury = rows.map(x=>x.date).filter(x=>x<=week.session).sort().at(-1)??null;
-        if (treasury!==week.session) holds.push("Treasury target unconfirmed");
+        if (treasury!==week.session || rows.filter(x=>x.date===treasury).length!==1) holds.push("Treasury target unconfirmed");
         if (Date.parse(rows[0].retrieved)>Date.parse(week.cutoff)) holds.push("Treasury vintage needs publication evidence");
       } catch (e) {
-        retry = e instanceof Transient;
-        holds.push(retry?"Treasury temporarily unavailable":"Treasury response invalid");
+        retry ||= e instanceof Transient;
+        holds.push(e instanceof Transient?"Treasury temporarily unavailable":"Treasury response invalid");
       }
     }
     if (config.missing.length) holds.push("Public collection and redistribution not confirmed for "+config.missing.join(", "));
@@ -63,13 +100,30 @@ async function main() {
   }
   if (mode==="recovery") holds.push("Recovery inspection only. Reconcile verified deployment and alias first");
   const disposition = !holds.length ? "diagnostic" : retry && holds.length===1 ? "retry" : "hold";
+  const read=(path:string)=>JSON.parse(readFileSync("src/data/reference/"+path+".json","utf8"));
+  const rates=z.record(z.string(),z.object({asOf:z.iso.date()})).parse(read("yields"));
+  const claims=z.record(z.string(),z.object({priceDate:z.iso.date(),currency:z.string(),fxDate:z.iso.date().optional()}))
+    .parse(read("listedMinorities").parents);
+  const series=z.record(z.string(),z.object({monthly:z.object({end:z.string()}).optional()})).parse(read("betas").betas);
+  const coverage={quotes:saved.companies+saved.outsidePeers,weekly:data.betaCount,
+    monthly:Object.values(series).filter(s=>s.monthly).length,subsidiaries:Object.keys(claims).length,
+    currencies:Object.fromEntries(Object.entries(rates).map(([ticker,row])=>[ticker,row.asOf]))};
   const report = {run,mode,live,paidAI:false,spend:0,publish:false,disposition,holds,actual:saved,disclosures,
+    published,coverage,sec,investigation:investigation && {ticker:investigation.ticker,price:investigation.price,
+      period:investigation.periodEnd,method:investigation.method,valuation:investigation.value,state:investigation.state},
     freshness:freshness(saved.date,new Date()), treasuryObserved:treasury, durationMs:Date.now()-start};
   const summary = [
     "### Friday market check", "", "Mode **"+mode+"** · "+disposition+" · live Treasury "+(live?"on":"off")+" · publishing off · paid AI off",
     "","Target "+week.session+" · published inputs "+saved.date+" · Terminal "+saved.key,
     "",saved.companies+" companies, "+saved.outsidePeers+" outside peers, Treasury "+saved.treasury+", index "+saved.membership+", beta week "+saved.betaWeek,
+    "",coverage.quotes+" closes, "+coverage.subsidiaries+" listed subsidiaries, "+coverage.weekly+" weekly and "+coverage.monthly+" monthly betas",
+    "",Object.entries(coverage.currencies).map(([ccy,date])=>ccy+" "+date).join(" · "),
     "",disclosures.checked+" disclosures, "+saved.reviewed+" matching reviews, "+saved.local+" local briefs",
+    "",...(sec?["SEC directory "+sec.matched+"/"+sec.expected+" matched"]:[]),
+    ...(treasury?["Latest eligible Treasury date observed "+treasury]:[]),
+    ...(published?["Public close "+published.date+" · "+published.status+" · "+published.key]:[]),
+    ...(investigation?["Saved "+investigation.ticker+" · "+investigation.state+" · "+(investigation.method??"unavailable")]:[]),
+    "","Base "+base+" · "+report.durationMs+" ms · paid spend $0",
     "",...holds.map(h=>"- "+h),"", holds.length?"Keep previous release. Resolve holds and revalidate the full candidate.":"Saved-data validation only. No release attempted.","",
   ].join("\n");
   if (values.out) writeFileSync(resolve(values.out),JSON.stringify(report,null,2)+"\n",{flag:"wx"});

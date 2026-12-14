@@ -46,7 +46,13 @@ describe("Friday report-only workflow",()=>{
     expect(workflow).toContain("github.ref == 'refs/heads/main'");
     expect(workflow).toContain("cancel-in-progress: false");
     expect(workflow).toContain("if: always()");
-    expect(workflow).not.toMatch(/pull_request_target|permissions: write|secrets\.|git push|gh pr|continue-on-error/);
+    expect(workflow).not.toMatch(/pull_request_target|permissions: write|git push|gh pr|continue-on-error|\.env\.local/);
+    expect(workflow.match(/secrets\.[A-Z_]+/g)).toEqual(["secrets.SEC_CONTACT_EMAIL"]);
+    const probe = workflow.split("- name: Check issuer identities")[1]?.split("- name: Evaluate refresh")[0];
+    expect(probe).toContain("secrets.SEC_CONTACT_EMAIL");
+    expect(probe).toContain("scripts/refresh/secProbe.ts");
+    expect(probe).toContain("DEEPVALUE_COLLECT_SEC");
+    expect(workflow.indexOf("secrets.SEC_CONTACT_EMAIL")).toBeGreaterThan(workflow.indexOf("npm ci"));
     expect(workflow).toContain('REFRESH_KILL: "true"');
     expect(workflow).toContain('REFRESH_PUBLISH: "false"');
     expect(workflow).toContain('REFRESH_AI: "false"');

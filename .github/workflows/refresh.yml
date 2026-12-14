@@ -65,6 +65,12 @@ jobs:
           npm run prebuild
           npm run memos:check
           npm run market:reconcile -- --out "$RUNNER_TEMP/financials.json"
+      - name: Check issuer identities
+        if: steps.plan.outputs.skip == 'false' && (github.event_name == 'schedule' || inputs.mode == 'dry-run') && vars.DEEPVALUE_COLLECT_SEC != 'false'
+        env:
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+          MODE: ${{ inputs.mode || 'weekly' }}
+        run: node --conditions=react-server --import tsx scripts/refresh/secProbe.ts --out "$RUNNER_TEMP/sec.json"
       - name: Evaluate refresh
         id: evaluate
         if: steps.plan.outputs.skip == 'false'
@@ -73,9 +79,10 @@ jobs:
           TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
           MODE: ${{ inputs.mode || 'weekly' }}
           TICKER: ${{ inputs.ticker }}
-          REFRESH_COLLECT: ${{ vars.DEEPVALUE_COLLECT_TREASURY || 'false' }}
+          REFRESH_COLLECT: ${{ vars.DEEPVALUE_COLLECT_TREASURY || 'true' }}
         run: |
           args=(--mode "$MODE" --friday "$TARGET_FRIDAY" --out "$RUNNER_TEMP/market-report.json")
+          if [[ -s "$RUNNER_TEMP/sec.json" ]]; then args+=(--sec "$RUNNER_TEMP/sec.json"); fi
           if [[ -n "$TICKER" ]]; then args+=(--ticker "$TICKER"); fi
           npm run market:check -- "${args[@]}"
           test -s "$RUNNER_TEMP/market-report.json"
