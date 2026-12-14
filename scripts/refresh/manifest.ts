@@ -1,3 +1,5 @@
+import { validateMinorities } from "./minorities";
+import { validateDisclosures } from "./disclosures";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -48,7 +50,7 @@ function inputs() {
 const read = <T>(path: string): T => JSON.parse(readFileSync("src/data/" + path + ".json","utf8"));
 export function checkQuote(q: (MarketQuote & {currency?:string}) | null, ticker: string, date: string) {
   assert(q && !q.manual && q.ticker === ticker && q.source?.trim() && q.asOf === date && isSession(date) &&
-    (q.currency === undefined || q.currency === "USD") && Number.isFinite(q.price) && q.yearLow != null && q.yearHigh != null &&
+    (q.currency === undefined || q.currency === "USD") && (!("marketEvidence" in q) || (q.marketEvidence as {currency:string})?.currency === "USD") && Number.isFinite(q.price) && q.yearLow != null && q.yearHigh != null &&
     Number.isFinite(q.yearLow) && Number.isFinite(q.yearHigh) && q.yearLow > 0 && q.yearLow <= q.price && q.price <= q.yearHigh,
   ticker + " invalid close, date, currency or range");
   return q;
@@ -71,6 +73,8 @@ export function checkMultiples(p: SeededPeer) {
 export function marketManifest(screen: Snapshot) {
   const date = screen.date;
   assert(date && date === SHARE_DATE && screen.pointInTime === false && !screen.lateBetas, "Inconsistent source dates");
+  validateMinorities(read("reference/listedMinorities"),date);
+  validateDisclosures();
   const universe = read<{entries:{ticker:string;cik:string}[]}>("universe/manifest").entries;
   const tickers = universe.map(e => e.ticker).sort();
   const byId = new Map(screen.rows.map(r => [r.ticker,r]));
@@ -95,10 +99,13 @@ export function marketManifest(screen: Snapshot) {
   }
   for (const t of [...tickers,...required]) {
     const p = operating.companies[t] ?? others.companies[t];
-    const q = peers[t] ? checkQuote(peers[t].quote,t,date) : byId.get(t)!;
+    const q: { price: number | null } = peers[t] ? checkQuote(peers[t].quote,t,date) : byId.get(t)!;
     assert(p.ticker === t && p.price === q.price && p.priceAsOf === date,t + " stale peer");
     if (operating.companies[t]) checkMultiples(operating.companies[t]);
     if (peers[t]) {
+      const source = peers[t].figures.sources?.dilutedShares;
+      const basis = source?.kind === "derived" ? /buying shares back at \$([0-9,.]+)/.exec(source.formula) : null;
+      if (basis) assert.equal(Number(basis[1].replaceAll(",","")),q.price,t + " dilution at another close");
       for (const k of ["revenue","ebitda","netIncome","dilutedShares","netDebtAndOtherClaims"] as const)
         assert.equal(operating.companies[t][k],peers[t].figures[k], t + " inconsistent peer " + k);
     }

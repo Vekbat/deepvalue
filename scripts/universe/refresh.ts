@@ -40,6 +40,7 @@
  * members and capture; no other step is given it.
  */
 
+import { unresolvedStale, validateDisclosures } from "../refresh/disclosures";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -48,14 +49,14 @@ import { fileURLToPath } from "node:url";
 import type { CompanyFinancials } from "../../src/data/model";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
 import { DEMO_DIR, readManifest } from "./manifest";
-import { movesBetween, sameButStamps, staleTextFigures, textFiguresIn, type CompanyValue, type Moves, type StaleTextFigure, type TextFigure } from "./refreshLib";
+import { movesBetween, sameButStamps, textFiguresIn, type CompanyValue, type Moves, type StaleTextFigure, type TextFigure } from "./refreshLib";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const TSX = join(ROOT, "node_modules", ".bin", "tsx");
 const TEXT_DIR = join(ROOT, "src", "data", "sector", "text");
 const BETAS = join(ROOT, "src", "data", "reference", "betas.json");
 /** What the refresh may change, for the stamp check and the list of files changed. */
-const DATA_PATHS = ["src/data", "src/components/landing/shareFigures.ts"];
+const DATA_PATHS = ["src/data"];
 
 export const STEPS = ["members", "capture", "text", "gates", "peers", "prices", "betas", "multiples", "lens", "report", "share", "memos"] as const;
 export type StepName = (typeof STEPS)[number];
@@ -130,14 +131,8 @@ export interface RefreshSummary {
   ok: boolean;
 }
 
-/**
- * Steps that leave the data unusable when they fail: the refresh stops there and opens no pull request. The prices
- * are one: every price is at one day's close, so a run that could not price every company (it writes nothing) must
- * not go on to build the betas' peers, multiples and report as if it had a new day.
- */
-export const CRITICAL = new Set<StepName>(["capture", "gates", "prices", "multiples", "report", "share"]);
-/** Newly failing data gates after the capture, beyond which the capture is taken to have broken the mapping. */
-const MAX_NEWLY_FAILING = (companies: number): number => Math.max(5, Math.ceil(companies * 0.05));
+/** This legacy coordinator is diagnostic only. Every requested step must succeed. */
+export const CRITICAL = new Set<StepName>(STEPS);
 
 function edgarCacheDir(): string {
   return process.env.EDGAR_CACHE_DIR ?? join(tmpdir(), "deepvalue-edgar-cache");
@@ -195,10 +190,10 @@ const git = (args: string[]): { ok: boolean; out: string } => {
   return { ok: result.status === 0, out: result.stdout ?? "" };
 };
 
-/** The data files the run changed, as git sees them (new files too). Empty outside a repository. */
+/** The data files the run changed, as git sees them (new files too). An unknown diff cannot prove a no-op. */
 function changedFiles(): string[] {
   const status = git(["status", "--porcelain", "--untracked-files=all", "--", ...DATA_PATHS]);
-  if (!status.ok) return [];
+  if (!status.ok) throw Error("Git status unavailable; cannot verify changes");
   return status.out
     .split("\n")
     .filter(Boolean)
@@ -307,6 +302,7 @@ export function summaryMarkdown(summary: RefreshSummary): string {
 
 async function main(): Promise<void> {
   const options = parseOptions(process.argv.slice(2));
+  if (changedFiles().length) throw Error("Use a clean isolated checkout for refresh");
   const work = await mkdtemp(join(tmpdir(), "deepvalue-refresh-"));
   const summary: RefreshSummary = {
     started: new Date().toISOString(),
@@ -328,9 +324,10 @@ async function main(): Promise<void> {
   // Where the run starts from: each company's saved state and the value its saved data gives, and the stale text figures.
   console.log("\n== baseline: the saved data as it stands");
   if (runScript("report.ts", ["--no-write", "--values", join(work, "before.json")], { reactServer: true }) !== 0) throw new Error("The report could not be run on the saved data; nothing was changed.");
-  const before = (await readJson<Record<string, CompanyValue>>(join(work, "before.json"))) ?? {};
+  const before = await readJson<Record<string, CompanyValue>>(join(work, "before.json"));
+  if (!before || !Object.keys(before).length) throw Error("Missing baseline report");
   const figures = await allTextFigures();
-  const staleBefore = staleTextFigures(figures, await snapshotsOf(figures.map((f) => f.ticker)));
+  const staleBefore = unresolvedStale(figures, await snapshotsOf(figures.map((f) => f.ticker)));
   const betasBefore = await readJson<{ betas: Record<string, { unlevered: number; monthly?: { unlevered: number } }> }>(BETAS);
 
   const step = async (name: StepName, network: Network, body: () => Promise<{ code: number; detail?: string }>, skipBecause?: string): Promise<boolean> => {
@@ -355,20 +352,22 @@ async function main(): Promise<void> {
   };
 
   const steps: (() => Promise<boolean>)[] = [
-    () => step("members", "SEC and Wikipedia", async () => ({ code: runScript("members.ts", [], { sec: true }) }), !options.members ? "not asked for (--members)" : options.only ? "not with --only: it rewrites the whole list" : undefined),
+    () => step("members", "SEC and Wikipedia", async () => ({ code: runScript("members.ts", options.date ? ["--date",options.date] : [], { sec: true }) }), !options.members ? "not asked for (--members)" : options.only ? "not with --only: it rewrites the whole list" : undefined),
     () =>
       step("capture", "SEC", async () => {
         const record = join(work, "capture.json");
-        const code = runScript("capture.ts", ["--new-filings", ...(options.force ? ["--force"] : []), ...(options.fromCache ? ["--from-cache"] : []), "--record", record, ...only], { sec: true });
+        const code = runScript("capture.ts", ["--new-filings", ...(options.date ? ["--date",options.date] : []), ...(options.force ? ["--force"] : []), ...(options.fromCache ? ["--from-cache"] : []), "--record", record, ...only], { sec: true });
         summary.capture = await readJson(record);
+        if (!summary.capture || summary.capture.failed.length || summary.capture.checkFailed.length)
+          return { code: 1, detail: "Incomplete SEC capture" };
         return { code };
       }),
     () =>
       step("text", "none", async () => {
-        const stale = staleTextFigures(figures, await snapshotsOf(figures.map((f) => f.ticker)));
+        const stale = unresolvedStale(figures, await snapshotsOf(figures.map((f) => f.ticker)));
         const was = new Set(staleBefore.map((f) => `${f.file}|${f.ticker}|${f.figure}|${f.period}`));
         summary.textFigures = { checked: figures.length, stale, newlyStale: stale.filter((f) => !was.has(`${f.file}|${f.ticker}|${f.figure}|${f.period}`)) };
-        return { code: 0, detail: `${stale.length} of ${figures.length} stale` };
+        return { code: stale.length || !figures.length ? 1 : 0, detail: `${stale.length} of ${figures.length} stale` };
       }),
     () =>
       step("gates", "none", async () => {
@@ -377,7 +376,8 @@ async function main(): Promise<void> {
         const gates = (await readJson<Record<string, CompanyValue>>(join(work, "gates.json"))) ?? {};
         summary.gatesAfterCapture = movesBetween(before, gates, Infinity).gates;
         const newly = summary.gatesAfterCapture.filter((g) => g.newlyFailing.length).length;
-        const limit = MAX_NEWLY_FAILING(Object.keys(gates).length);
+        if (!Object.keys(gates).length) throw Error("Missing gate report");
+        const limit = 0;
         if (newly > limit) return { code: 1, detail: `${newly} companies newly fail a data gate (more than ${limit}): the capture is taken to have broken the mapping` };
         return { code: 0, detail: `${newly} newly fail a data gate` };
       }),
@@ -386,6 +386,7 @@ async function main(): Promise<void> {
         const record = join(work, "peers.json");
         const code = runScript("peers.ts", ["--propose", "--record", record]);
         summary.peers = await readJson(record);
+        if (!summary.peers || summary.peers.needsReview.length) return {code:1,detail:"Missing peer verification"};
         return { code };
       }),
     () =>
@@ -406,8 +407,13 @@ async function main(): Promise<void> {
       }),
     () =>
       step("report", "none", async () => {
+        validateDisclosures();
         const code = runScript("report.ts", ["--values", join(work, "after.json")], { reactServer: true });
-        if (code === 0) summary.moves = movesBetween(before, (await readJson<Record<string, CompanyValue>>(join(work, "after.json"))) ?? {}, options.threshold);
+        const after = await readJson<Record<string, CompanyValue>>(join(work, "after.json"));
+        if (!after || !Object.keys(after).length) throw Error("Missing final report");
+        summary.moves = movesBetween(before, after, options.threshold);
+        if (summary.moves.gates.some(g => g.newlyFailing.length) || summary.moves.removed.length)
+          return {code:1,detail:"Newly failing gates or lost coverage"};
         return { code };
       }),
     () => step("share", "none", async () => ({ code: runScript("share-figures.ts", [], { reactServer: true }) })),
@@ -422,6 +428,12 @@ async function main(): Promise<void> {
   for (const ticker of open) {
     const snapshot = await readJson<CompanySnapshot>(`${DEMO_DIR}${ticker}.json`);
     dates.set(ticker, snapshot?.quote?.asOf ?? "none");
+  }
+  const outside = await readJson<import("../../src/data/providers/demo").SavedPeers>(join(DEMO_DIR, "peers.json"));
+  if (!outside) throw Error("Missing outside peers");
+  for (const [ticker, peer] of Object.entries(outside.peers)) {
+    if (dates.has(ticker)) throw Error("Overlapping peer " + ticker);
+    dates.set(ticker, peer.quote?.asOf ?? "none");
   }
   const counts = new Map<string, number>();
   for (const date of dates.values()) counts.set(date, (counts.get(date) ?? 0) + 1);
@@ -445,6 +457,8 @@ async function main(): Promise<void> {
     };
   }
 
+  if (!common || common === "none" || counts.size !== 1 || (options.date && options.date !== common) ||
+      !summary.betas || summary.steps.some(s => s.status === "failed")) summary.ok = false;
   summary.restoredStampOnly = await restoreStampOnly();
   summary.filesChanged = changedFiles();
   const markdown = summaryMarkdown(summary);
