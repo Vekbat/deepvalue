@@ -89,21 +89,19 @@ async function main() {
     if (!sec) holds.push("Missing SEC issuer directory check");
     else if (!sec.success) { holds.push(sec.error!); retry ||= sec.retryable; }
     else if (interval) holds.push(interval);
-    else if (!activity || !events) holds.push("Missing SEC submission window");
+    else if (!activity || !events || !reviews) holds.push("Missing SEC submission window");
     else if (activity.previous!==saved.date || activity.session!==week.session ||
       Date.parse(activity.sampled)>Date.now() || Date.parse(activity.sampled)<Date.parse(week.close)) {
       holds.push("SEC filing window does not match the saved and requested sessions");
     } else {
       if(activity.interrupted) { retry=true; holds.push("SEC submissions check interrupted"); }
       if(activity.failures.length) holds.push("Invalid or incomplete SEC submissions for "+activity.failures.length+" issuers");
-      if (reviews) {
-        const { counts } = reviews;
-        if (counts.interrupted) { retry=true; holds.push("SEC Company Facts check interrupted"); }
-        if (counts.invalid || counts["not-requested"]) holds.push("Incomplete SEC Company Facts evidence");
-        if (counts.missing || counts.exception || counts.failed) holds.push("Unresolved reported balance sheet totals");
-      }
+      const { counts } = reviews;
+      if (counts.interrupted) { retry=true; holds.push("SEC Company Facts check interrupted"); }
+      if (counts.invalid || counts["not-requested"]) holds.push("Incomplete SEC Company Facts evidence");
+      if (counts.missing || counts.exception || counts.failed) holds.push("Unresolved reported balance sheet totals");
       if(events.periodic) holds.push(events.periodic+" periodic filings require mapping and reconciliation");
-      if(events.events) holds.push(events.events+" events require evidence review");
+      if(events.events) holds.push(events.events+" issuer reviews are open for "+reviews.distinctFilings+" event filings");
     }
     if (live) {
       try {
@@ -149,9 +147,10 @@ async function main() {
     "",disclosures.checked+" disclosures, "+saved.reviewed+" matching reviews, "+saved.local+" local brief"+(saved.local===1?"":"s"),
     "",...(sec?["SEC directory "+sec.matched+"/"+sec.expected+" matched"]:[]),
     ...(activity && events && reviews?["SEC submissions "+activity.checked+"/"+activity.expected+" · periodic "+events.periodic+
-      " · events "+events.events+" · deferred "+events.deferred,
+      " · event filings "+reviews.distinctFilings+" · issuer reviews "+events.events+" · deferred "+events.deferred,
       "Reported assets and total liabilities plus equity · "+reviews.counts.tied+"/"+events.periodic+" matched by accession",
-      "Event queue · "+Object.entries(reviews.events).map(([k,v])=>k+" "+v).join(" · "),
+      "Issuer reviews · "+Object.entries(reviews.events).map(([k,v])=>k+" "+v).join(" · "),
+      "Distinct filings flagged for possible transactions · "+reviews.transactionFilings,
       ...activity.changes.flatMap(c=>c.reports.map(({target:t,review})=>
         " - "+c.symbol+" · "+t.form+" · "+t.period+" · "+t.accession+" · "+
         (typeof review==="string"?review:review.balance))).slice(0,30),

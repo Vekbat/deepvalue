@@ -1,4 +1,5 @@
 import "server-only";
+import { screenModelPrice } from "@/terminal/modelPrice";
 import { companyKind } from "@/data/kinds";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import { SAVED_MULTIPLES_PRICE_DATE, savedMultiples } from "@/data/reference/peerMultiples";
@@ -30,18 +31,6 @@ function latestSharesOf(block: SectorBlock): number | null {
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
 const ratio = (top: number | null | undefined, bottom: number | null | undefined): number | null =>
   finite(top) && finite(bottom) && bottom > 0 ? top / bottom : null;
-
-// Fractional-year discounting uses the host's pow. Its last bits can differ
-// between macOS and Linux. Serialize only the modeled per-share result at 12 significant
-// digits before computing the visible gap and dispersion. The model, source
-// prices, filings and full-precision workbook calculations are untouched.
-export function screenModelPrice(value: number | null): number | null {
-  if (value === null) return null;
-  if (!Number.isFinite(value)) throw Error("Invalid model price per share");
-  const serialized = Number(value.toPrecision(12));
-  if (Math.abs(value - serialized) >= 1e-7) throw Error("Insufficient precision for model price per share");
-  return serialized;
-}
 
 /**
  * An operating company's return on equity: net income over the last twelve months (the fiscal year's where there is no

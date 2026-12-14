@@ -1,4 +1,5 @@
 import "server-only";
+import { screenModelPrice } from "./modelPrice";
 import { toHistoricalFinancials } from "@/data/model";
 import { resolveDataSources } from "@/data/sources";
 import { calculateDCF, type DCFAssumptions, type DCFOutput } from "@/engines/dcf";
@@ -67,6 +68,7 @@ export function attributionBridge(results: WorkspaceResults, side: "upside" | "d
     if (stress.debt) moves.push(["Net debt", { netDebt: base.netDebt + stress.debt }]);
     if (stress.shares) moves.push(["Shares", { dilutedShares: base.dilutedShares * (1 + stress.shares / 100) }]);
   }
+  const startPrice = screenModelPrice(start.impliedSharePrice);
   const effects = [];
   const full = { ...base };
   for (const [label, patch] of moves) {
@@ -74,19 +76,20 @@ export function attributionBridge(results: WorkspaceResults, side: "upside" | "d
     if (!(isolated.dilutedShares > 0)) return null;
     const alone = calculateDCF(results.dcfHistoricals, isolated);
     if (!usable(alone)) return null;
-    effects.push({ label, delta: alone.impliedSharePrice - start.impliedSharePrice });
+    effects.push({ label, delta: screenModelPrice(alone.impliedSharePrice) - startPrice });
     Object.assign(full, patch);
   }
   const joint = calculateDCF(results.dcfHistoricals, full);
   if (!usable(joint)) return null;
   // Detect any future workspace case driver omitted by the decomposition.
   if (!stress && Math.abs(joint.impliedSharePrice - results.dcf[side].impliedSharePrice) > 1e-7) return null;
-  const delta = joint.impliedSharePrice - start.impliedSharePrice;
+  const endPrice = screenModelPrice(joint.impliedSharePrice);
+  const delta = endPrice - startPrice;
   effects.push({ label: "Interaction", delta: delta - effects.reduce((v, e) => v + e.delta, 0) });
   const first = joint.projectedFinancials[0]!;
   return {
-    start: start.impliedSharePrice,
-    end: joint.impliedSharePrice,
+    start: startPrice,
+    end: endPrice,
     delta,
     effects,
     yearOne: { growth: first.revenueGrowthRate, margin: first.ebitdaMargin },

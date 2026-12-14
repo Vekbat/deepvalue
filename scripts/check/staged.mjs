@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { once } from "node:events";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { execFileSync, spawn } from "node:child_process";
+import { rehearsalChildren } from "./rehearsalChildren.mjs";
 import { setTimeout as wait } from "node:timers/promises";
 
 const home = process.env.DEEP_REHEARSAL;
@@ -21,11 +21,9 @@ const origin = "http://" + host + ":" + port;
 await new Promise(resolve => pending.close(resolve));
 const env = { ...process.env, PORT: port, CI: "true", CHECK_OUT: join(home, "screens"),
   TERMINAL_CHECK_DIR: join(home, "terminal-checks") };
-const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", host, "-p", port],
+const children = rehearsalChildren(44 * 60000);
+const server = children.start(["node_modules/next/dist/bin/next", "start", "-H", host, "-p", port],
   { env, stdio: ["ignore", "inherit", "inherit"] });
-const stop = () => { if (server.exitCode === null && !server.killed) server.kill("SIGTERM"); };
-process.once("exit", stop);
-process.once("SIGTERM", () => { stop(); process.exit(1); });
 const closed = once(server, "close");
 const failures = [];
 try {
@@ -42,16 +40,18 @@ try {
     ["check/terminalFlows.mjs"], ["check/memos.mjs"], ["check/market.mjs"], ["verifyExcelPane.mjs", origin],
     ["check/public.mjs", "--receipt", join(home, "smoke.json")],
   ]) {
-    assert.equal(server.exitCode, null);
+    children.active();
+    assert(children.running(server));
     try {
-      execFileSync(process.execPath, ["scripts/" + file, ...args], { env, timeout: 8 * 60000, stdio: "inherit" });
+      const child = children.start(["scripts/" + file, ...args], { env, timeout: 8 * 60000, stdio: "inherit" });
+      const [code] = await once(child, "close");
+      assert.equal(code, 0);
     } catch { failures.push(file); }
   }
+  children.active();
 } finally {
-  stop();
-  const timeout = setTimeout(() => { if (server.exitCode === null) server.kill("SIGKILL"); }, 10000);
+  children.close();
   await closed;
-  clearTimeout(timeout);
 }
 assert.deepEqual(failures, [], "Staged browser checks failed");
 const verified = JSON.parse(readFileSync(join(home, "smoke.json"), "utf8"));

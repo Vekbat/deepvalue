@@ -1,7 +1,8 @@
 // One local origin, two independently built checkouts. A failed verifier
 // must leave enough evidence to restore the old build without rebuilding it.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { rehearsalChildren } from "./rehearsalChildren.mjs";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
@@ -47,19 +48,10 @@ assert.notEqual(previous.manifest.id, stage.manifest.id);
 assert.notEqual(previous.manifest.key, stage.manifest.key);
 
 const host = "127.0.0.1";
-const children = new Set();
+const children = rehearsalChildren(20 * 60000);
 function run(app, args, port, stdio) {
-  const child = spawn(process.execPath, args, { cwd: app.cwd, env: { ...env, PORT: String(port) }, stdio });
-  children.add(child);
-  child.once("close", () => children.delete(child));
-  return child;
+  return children.start(args, { cwd: app.cwd, env: { ...env, PORT: String(port) }, stdio });
 }
-function stop() {
-  for (const child of children) child.kill("SIGKILL");
-}
-process.once("exit", stop);
-for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(1));
-const deadline = setTimeout(() => { console.error("Recovery timed out"); process.exit(1); }, 20 * 60000);
 async function start(app) {
   // Let the OS bind the port atomically, then read the address Next announces.
   const child = run(app, ["node_modules/next/dist/bin/next", "start", "-H", host, "-p", "0"], 0, ["ignore", "pipe", "inherit"]);
@@ -152,7 +144,8 @@ async function exercise(port) {
   await smoke(previous, "restored-smoke");
   const restored = await verify(previous, stage);
   assert.deepEqual(restored, pending.prior);
-  assert(children.has(previous.server) && children.has(stage.server));
+  children.active();
+  assert(children.running(previous.server) && children.running(stage.server));
   save("recovery.json", { schema: 1, mode: "rehearsal", base, eligible: false,
     prior, candidate, interrupted: true, fault: 503, restored });
   console.log("Loopback recovery passed", prior.key, "->", candidate.key, "->", restored.key);
@@ -166,9 +159,7 @@ try {
   await once(alias, "listening");
   await exercise(alias.address().port);
 } finally {
-  clearTimeout(deadline);
+  children.close();
   alias.close();
   alias.closeAllConnections();
-  for (const child of children) child.kill("SIGTERM");
-  setTimeout(stop, 10000).unref();
 }

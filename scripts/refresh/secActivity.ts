@@ -65,11 +65,17 @@ export function activityCounts(report: Activity) {
 export function reviewCounts(report: Activity) {
   const counts = { tied: 0, missing: 0, failed: 0, exception: 0, invalid: 0, interrupted: 0, "not-requested": 0 };
   const events = { transaction: 0, results: 0, financing: 0, other: 0 };
+  const accessions = new Set<string>();
+  const transactions = new Set<string>();
   for (const change of report.changes) {
-    for (const e of change.queue) events[e.classification]++;
+    for (const e of change.queue) {
+      events[e.classification]++;
+      accessions.add(e.accession);
+      if (e.classification === "transaction") transactions.add(e.accession);
+    }
     for (const {review} of change.reports) counts[typeof review === "string" ? review : review.balance]++;
   }
-  return { counts, events };
+  return { counts, events, distinctFilings: accessions.size, transactionFilings: transactions.size };
 }
 
 type Reader = (cik: string) => Promise<Uint8Array>;

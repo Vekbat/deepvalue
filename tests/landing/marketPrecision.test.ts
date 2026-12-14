@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { screenModelPrice } from "@/components/landing/screenData";
+import { screenModelPrice } from "@/terminal/modelPrice";
+import { screenRows } from "@/components/landing/screenData";
+import { attribution } from "@/terminal/attributionEngine";
 import { digest } from "@/data/contentDigest";
 
 vi.mock("server-only", () => ({}));
@@ -24,11 +26,24 @@ describe("Published model price per share", () => {
   it("also stabilizes the JPM excess return model under alternate power implementations", () => {
     expect(screenModelPrice(241.48639772193476)).toBe(screenModelPrice(241.4863977219347));
   });
+  it("starts each HCA attribution at the actual screen value, including a stressed bridge", async () => {
+    const row = (await screenRows()).find(r => r.ticker === "HCA")!;
+    expect(row.valuation?.dcf).toBeGreaterThan(0);
+    for (const stress of [undefined, { wacc:10, shares:3, capex:0, workingCapital:0, growth:0, exit:0, debt:0 }]) {
+      const bridge = await attribution("HCA",stress);
+      for (const side of [bridge!.downside!, bridge!.upside!]) {
+        expect(side.start).toBe(row.valuation!.dcf);
+        expect(side.delta).toBe(side.end-side.start);
+        expect(side.effects.reduce((n,e) => n+e.delta,0)).toBeCloseTo(side.delta,10);
+      }
+    }
+  }, 45_000);
   it("retains missing, zero, negative and sub-cent results", () => {
     expect(screenModelPrice(null)).toBeNull();
     expect(screenModelPrice(0)).toBe(0);
     expect(screenModelPrice(-.125)).toBe(-.125);
     expect(screenModelPrice(1e-13)).toBe(1e-13);
     expect(() => screenModelPrice(Infinity)).toThrow();
+    expect(screenModelPrice(100000.0000004)).toBe(100000.0000004);
   });
 });

@@ -75,6 +75,19 @@ it("keeps source interruption distinct from a completed balance check and halts 
   expect(JSON.stringify(result)).not.toContain("private response");
 });
 
+it("retains both issuer reviews for a shared transaction filing but counts the accession once", async()=>{
+  const shared = "0001104659-26-135665";
+  let remaining = 2;
+  const report = await inspectActivity(previous,session,async cik => {
+    if (remaining-- <= 0) return page(cik);
+    const data = JSON.parse(page(cik,"425").toString());
+    data.filings.recent.accessionNumber = [shared];
+    return Buffer.from(JSON.stringify(data));
+  });
+  expect(activityCounts(report).events).toBe(2);
+  expect(reviewCounts(report)).toMatchObject({ events: { transaction:2 }, distinctFilings:1, transactionFilings:1 });
+});
+
 it("uses a fixed SEC host and stops across the source for a long retry request", async()=>{
   for(const key of ["CI","GITHUB_ACTIONS","GITHUB_REF","GITHUB_REPOSITORY","GITHUB_EVENT_NAME"]) vi.stubEnv(key,undefined);
   vi.stubEnv("MODE","dry-run");

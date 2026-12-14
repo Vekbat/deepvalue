@@ -62,6 +62,8 @@ Every refreshed value must support automated collection, analysis and distributi
 - The Canadian benchmark is blocked before collection. See the [CanDeal metadata](https://www.bankofcanada.ca/valet/observations/group/bond_yields_benchmark/json) and [Bank of Canada terms](https://www.bankofcanada.ca/terms/). The [Swiss series](https://tradingeconomics.com/terms.aspx) also needs explicit coverage. Do not substitute a different yield basis.
 - Keep new [Yahoo Finance](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html) collection off without express permission. Confirm the license for regular closes, adjustments, splits, index and overseas histories, shares and FX. Check [constituent rights](https://www.spglobal.com/spdji/en/disclaimers/) and [NYU Stern reference data](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacaveat.htm) separately. A display or personal plan is insufficient evidence of redistribution rights.
 
+A shared filing counts once by accession and once for each issuer that needs review. One transaction announcement can affect several companies. The job retains every issuer in the queue.
+
 The source allowlist lives in [policy.ts](../scripts/refresh/policy.ts). A variable alone cannot approve an input. To suspend diagnostics set the repository variable `DEEPVALUE_COLLECT_SEC` or `DEEPVALUE_COLLECT_TREASURY` to `false`. The latter stops all rate probes. `DEEPVALUE_COLLECT_RATES=false` stops only overseas probes.
 
 ## Publication and recovery

@@ -85,7 +85,8 @@ if (full) {
     for (const task of ["check/snapshot", "check/valuation"]) {
       check(task, () => execFileSync(process.execPath, run(task), { ...options, stdio: "inherit" }));
     }
-    const browserEnv = { ...env, PLAYWRIGHT_BROWSERS_PATH: dirname(dirname(webkit.executablePath())), TMPDIR: home };
+    const browserEnv = { ...env, PLAYWRIGHT_BROWSERS_PATH: dirname(dirname(webkit.executablePath())), TMPDIR: home,
+      DEEP_REHEARSAL_PARENT: String(process.pid) };
     check("browser", () => execFileSync(process.execPath, ["scripts/check/staged.mjs"], {
       cwd, env: browserEnv, stdio: "inherit", timeout: 45 * 60000,
     }));
