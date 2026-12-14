@@ -201,7 +201,7 @@ export function ValuationAnalysis({ onOpen, compact = false }: { onOpen: (id: st
           Inspect DCF →
         </button>
         <button type="button" onClick={() => onOpen("memo")}>
-          Open AI memo →
+          Open memo →
         </button>
       </div>
     </aside>

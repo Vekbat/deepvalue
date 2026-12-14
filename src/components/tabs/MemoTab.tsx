@@ -3,9 +3,10 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import type { Memo } from "@/ai/memo";
 import { memoSegments, memoText, type MemoCheck } from "@/ai/memoText";
-import { memoByline, modelBrief } from "@/workspace/brief";
+import { modelBrief, unsupportedDates, validBriefQuote } from "@/workspace/brief";
 import { MemoEvidence } from "./MemoEvidence";
-import { MemoArticle, renderMemoProse, useSavedBrief } from "./SavedBrief";
+import { MemoArticle, renderMemoProse } from "./MemoArticle";
+import { ResearchLink } from "./SavedBrief";
 import { longDate } from "@/workspace/format";
 import { useAiStatus } from "@/components/ai/useAiStatus";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -20,9 +21,8 @@ interface Written {
   check: MemoCheck;
   /** The date the memo was written for. */
   asOf: string;
-  /** The facts it was written from; null for a saved example, which was written on the starting assumptions. */
+  /** The original evidence for custom writing. The current brief tracks the model. */
   facts: ModelFact[] | null;
-  savedOn?: string;
 }
 
 /** How the memo's figures are read against the model as it stands now. */
@@ -132,17 +132,17 @@ function Prose({ id, text, reading }: { id: string; text: string; reading: Readi
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
-/** A saved analysis on matching evidence, local interpretation after edits and optional custom AI prose. */
+/** Current model interpretation and optional custom AI prose. */
 export function MemoTab() {
-  const { company, subject, quote, results, comps, precedents, notes, store, lens, edited, brief } = useWorkspace();
+  const { company, subject, quote, results, comps, precedents, notes, store, lens, edited, reviewedAsOf } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const status = useAiStatus();
   const name = company.identity.name;
   const ticker = company.identity.ticker;
 
   const evidence = useMemo(() => ({ company, subject, quote, inputs, results, comps, precedents, notes, lens }), [company, subject, quote, inputs, results, comps, precedents, notes, lens]);
-  const facts = useMemo(() => memoFacts(evidence), [evidence]);
-  const snapshot = useSavedBrief(edited ? undefined : brief, ticker, facts);
+  const invalidQuote = quote !== null && !validBriefQuote(ticker, quote);
+  const facts = useMemo(() => invalidQuote ? [] : memoFacts(evidence), [evidence, invalidQuote]);
   const local = useMemo(() => modelBrief(evidence), [evidence]);
   const sentKey = useMemo(() => JSON.stringify(asSent(facts)), [facts]);
 
@@ -175,9 +175,8 @@ export function MemoTab() {
 
   const custom = edited ? written : null;
   const shown: Written = custom ?? {
-    memo: snapshot?.memo ?? local,
-    asOf: snapshot?.savedOn ?? quote?.asOf ?? "",
-    savedOn: snapshot?.savedOn,
+    memo: local,
+    asOf: quote?.asOf ?? "",
     facts: null,
     check: { figures: 0, unsupported: [] },
   };
@@ -241,10 +240,18 @@ export function MemoTab() {
     );
   };
 
-  const byline = custom ? "Custom AI memo" : memoByline(snapshot);
+  const byline = custom ? "Custom AI memo" : "Current model brief";
   const sourceLine = edited
     ? "The model brief follows your edits. Requesting a custom memo sends the full model evidence to the AI provider."
     : "Saved assumptions and filings. Edit the model to test a different case. For educational use only.";
+
+  const research = <ResearchLink ticker={ticker} asOf={reviewedAsOf} />;
+  if (invalidQuote || (!custom && struck.length) || unsupportedDates(memoText(shown.memo), reading).length) return (
+    <Exhibit lead title="Current model brief unavailable" actions={research} source={sourceLine}>
+      <p role="alert">A claim could not be verified against the model evidence.</p>
+      {custom && <TextButton onClick={() => setWritten(null)}>Return to model brief</TextButton>}
+    </Exhibit>
+  );
 
   const words = facts.filter((fact) => !fact.source);
   // Stale: two columns, what AI was given and what the model says now. The Moved mark keeps its one meaning
@@ -256,11 +263,11 @@ export function MemoTab() {
     <Exhibit
       lead
       title={title}
-      actions={edited && status.configured ? (
+      actions={<>{research}{edited && status.configured ? (
         <TextButton onClick={write} disabled={working}>
           {working ? "Writing the memo" : custom ? "Rewrite with AI" : "Write with AI"}
         </TextButton>
-      ) : undefined}
+      ) : null}</>}
       source={sourceLine}
     >
       <div aria-busy={working} className="max-w-[60rem]">

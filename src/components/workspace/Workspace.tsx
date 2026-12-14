@@ -27,7 +27,7 @@ const VIEWS: ViewLink[] = [
   { id: "precedents", label: "Precedents" },
   { id: "dcf", label: "DCF" },
   { id: "lbo", label: "LBO" },
-  { id: "memo", label: "AI memo" },
+  { id: "memo", label: "Memo" },
 ];
 
 /** The figure each view opens on: its headline, selected so its source is on screen from the start. */

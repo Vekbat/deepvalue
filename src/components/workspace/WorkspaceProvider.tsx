@@ -45,7 +45,7 @@ export interface DataSourceInfo {
 }
 
 export interface WorkspaceData {
-  brief?: import("@/workspace/brief").SavedBrief;
+  reviewedAsOf?: string;
   company: CompanyFinancials;
   quote: MarketQuote | null;
   reference: CostOfCapitalReference;

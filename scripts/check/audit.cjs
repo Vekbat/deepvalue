@@ -93,7 +93,7 @@ async function desktop(p) {
   });
   await input.press("Escape");
   // First visit to deferred views must transfer focus once the heading exists.
-  for (const label of ["Precedents", "AI memo"]) {
+  for (const label of ["Precedents", "Memo"]) {
     await button(p, label).press("Enter");
     await p.waitForFunction(() => document.activeElement.matches("#work h2"));
   }
