@@ -55,6 +55,34 @@ try {
     await page.locator("#status").filter({ hasText: "Recalculation requested" }).waitFor();
   }
   assert.deepEqual(await page.evaluate(() => window.calls), ["freeze", "calculate", "calculate", "calculate"]);
+  // Simulate a roll between a preview in one tab and a scoped refresh.
+  const earlier = (await page.locator("#version").innerText()).split(" ").at(-1);
+  const newer = (earlier.startsWith("a")?"b":"a").repeat(16);
+  let unavailable = true;
+  await page.route("**/api/terminal*", async route => {
+    if (unavailable && route.request().method()==="POST") return route.fulfill({status:503,json:{error:"fixture"}});
+    const response=await route.fetch();
+    const data=await response.json();
+    data.key=newer;
+    for (const row of data.results??[]) if (row.snapshot) row.snapshot=newer;
+    return route.fulfill({response,json:data});
+  });
+  await page.locator("#inspect").click();
+  await page.locator("#status").filter({hasText:"could not be verified"}).waitFor();
+  assert.equal(await page.locator("#refresh").isDisabled(),true);
+  unavailable=false;
+  await page.locator("#inspect").click();
+  await page.locator("#changes").filter({hasText:newer}).waitFor();
+  await page.locator("#refresh").click();
+  await page.locator("#status").filter({hasText:"Recalculation requested"}).waitFor();
+  assert.equal(await page.locator("#version").innerText(),"Saved snapshot "+newer);
+  assert.equal(await page.locator("#snapshot option").count(),2);
+  assert.equal(await page.locator("#snapshot option").last().getAttribute("value"),newer);
+  assert.equal(await page.locator("#insert").isDisabled(),true);
+  assert.equal(await page.locator("#freeze").isDisabled(),true);
+  await page.locator("#lookup").click();
+  await page.locator("#result").filter({hasText:newer}).waitFor();
+  assert.equal(await page.locator("#insert").isEnabled(),true);
   await page.selectOption("#kind", "TABLE");
   await page.click("#lookup");
   await page.locator("#result").filter({ hasText: "cells" }).waitFor();

@@ -6,6 +6,7 @@
   let preview;
   let excel;
   let reviewed;
+  let generation = 0;
 
   function controls() {
     el("insert").disabled = el("freeze").disabled = !(excel && preview);
@@ -21,6 +22,7 @@
   }
 
   function build() {
+    generation++;
     preview = null;
     controls();
     el("result").textContent = "";
@@ -60,17 +62,22 @@
     return data;
   }
 
+  function applyCatalog(data) {
+    version = data.key;
+    metrics = data.metrics;
+    reviewed = null;
+    el("version").textContent = "Saved snapshot " + version;
+    fields();
+    // build replaces the previous pin and invalidates any in-flight preview.
+    build();
+  }
+
   async function catalog() {
     try {
       const data = await readCatalog();
-      version = data.key;
-      metrics = data.metrics;
-      el("version").textContent = "Saved snapshot " + version;
-      el("snapshot").add(new Option("Pin " + version, version));
-      fields();
-      build();
+      if (!version) applyCatalog(data);
     } catch {
-      el("version").textContent = "Cannot load the local metric catalog. Check the server and reopen this pane.";
+      if (!version) el("version").textContent = "Cannot load the local metric catalog. Check the server and reopen this pane.";
     }
   }
 
@@ -100,8 +107,21 @@
     const { formula, request } = build();
     if (!request) return;
     el("result").textContent = "Checking the saved source…";
+    const epoch = generation;
     const row = await shared.lookup(request);
-    if (el("formula").textContent !== formula) return;
+    if (generation !== epoch || el("formula").textContent !== formula) return;
+    if (row.key && !row.local && row.key !== version) {
+      try {
+        const data = await readCatalog();
+        if (generation !== epoch || row.key !== data.key) throw Error();
+        applyCatalog(data);
+      } catch {
+        el("result").textContent = "Snapshot changed. Check the connection before previewing again.";
+        return;
+      }
+      el("result").textContent = "Snapshot changed. Preview again before inserting.";
+      return;
+    }
     if (!row.error) preview = { row, formula };
     el("result").textContent = row.error || describe(row) + "\n" + source(row);
     controls();
@@ -110,8 +130,13 @@
   // Frozen results go to a separate worksheet. Treat all source strings as
   // literal text, including formula-like strings returned in a spill table.
   const safe = value => typeof value === "string" && /^[\s]*[+@=-]/.test(value) ? "'" + value : value ?? "N/A";
-  function write(freeze) {
-    const { row, formula } = preview;
+  async function write(freeze) {
+    const prepared = preview;
+    const { row, formula } = prepared;
+    if (!freeze && !row.local && (await readCatalog()).key !== row.key) {
+      build();
+      throw new Error("Snapshot changed. Preview and refresh the saved source first.");
+    }
     return excel.run(async ctx => {
       if (freeze) {
         const sheet = ctx.workbook.worksheets.add();
@@ -129,6 +154,8 @@
         target.load("formulas,valueTypes");
         await ctx.sync();
         if (target.formulas[0][0] !== "" || target.valueTypes[0][0] !== "Empty") throw new Error("Select a blank cell. Existing inputs are preserved.");
+        if (prepared !== preview || (row.local ? row.key !== globalThis.DeepValue.historyKey() : row.key !== version))
+          throw new Error("Preview changed. Preview again before inserting.");
         target.formulas = [[formula]];
       }
       await ctx.sync();
@@ -185,6 +212,8 @@
         return request ? lookup.lookup(request) : null;
       }));
       const versions = new Set(rows.filter(row => row?.key && !row.local).map(row => row.key));
+      if (rows.some((row, i) => row && !row.local && !row.key && /\bDV\.(GET|TABLE)\(/i.test(entries[i].formula)))
+        throw new Error("A saved value could not be verified. Preview again before recalculating.");
       // Excel resolves cell references itself. A scope made entirely of these
       // formulas still needs a reviewed saved key before recalculation.
       if (!versions.size && rows.some((row, i) => !row && /\bDV\.(GET|TABLE)\(/i.test(entries[i].formula)))
@@ -210,8 +239,13 @@
       const entries = await scan(ctx, current.scope);
       if (globalThis.DeepValue.historyKey()!==current.tape || current.scope !== el("scope").value || fingerprint(entries) !== current.signature)
         throw new Error("Selection or formulas changed. Preview again.");
-      if (current.key && (await readCatalog()).key !== current.key)
+      const fresh = current.key ? await readCatalog() : null;
+      if (fresh && fresh.key !== current.key)
         throw new Error("Snapshot changed. Preview again.");
+      if (fresh && (fresh.key !== version || (preview && !preview.row.local && preview.row.key !== fresh.key))) {
+        applyCatalog(fresh);
+        el("result").textContent = "Snapshot changed. Preview again before inserting.";
+      }
       shared.clear(current.key);
       entries.forEach(({ cell }) => cell.calculate());
       await ctx.sync();
