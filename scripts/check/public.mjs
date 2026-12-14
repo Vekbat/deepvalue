@@ -110,11 +110,12 @@ for (const [driver, width, height] of sizes) {
   const touch = driver === webkit;
   const browser = await driver.launch();
   try {
-    const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: "reduce" });
-    page.setDefaultTimeout(30000);
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: "reduce" });
+    context.setDefaultTimeout(30000);
+    let page;
     const errors = [];
-    page.on("pageerror", error => errors.push(error.name));
-    await page.route("**/*", route => {
+    context.on("page", tab => tab.on("pageerror", error => errors.push(new URL(tab.url()).pathname + " " + error.name)));
+    await context.route("**/*", route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
       if (url.pathname.startsWith("/api/ai/") && route.request().method() === "POST") {
@@ -126,6 +127,10 @@ for (const [driver, width, height] of sizes) {
     const activate = locator => touch ? locator.tap() : locator.press("Enter");
     const button = name => page.getByRole("button", { name, exact: true });
     async function visit(path) {
+      // These are independent direct visits. Keep earlier pages alive so a
+      // navigation cannot cancel WebKit fetches triggered by a previous tap.
+      // All tabs still share the same session and the same error assertion.
+      page = await context.newPage();
       const response = await page.goto(origin + path, { waitUntil: "networkidle" });
       assert.equal(response.status(), 200);
       assert.equal(new URL(page.url()).pathname, path.split("?")[0]);
@@ -134,11 +139,13 @@ for (const [driver, width, height] of sizes) {
     async function inspect(name) {
       if (out) await page.screenshot({ path: join(out, "release-" + width + "-" + name + ".png"), animations: "disabled" });
     }
-    const stamp = page.getByRole("button", { name: /Market data dates$/ });
+    async function checkDate() {
+      await activate(page.getByRole("button", { name: /Market data dates$/ }));
+      const dialog = page.getByRole("dialog", { name: "Market data dates" });
+      await dialog.getByText(stampDate(expected.date), { exact: true }).first().waitFor();
+    }
     await visit("/");
-    await activate(stamp);
-    const dialog = page.getByRole("dialog", { name: "Market data dates" });
-    await dialog.getByText(stampDate(expected.date), { exact: true }).first().waitFor();
+    await checkDate();
     await inspect("dates");
     await activate(button("Close"));
     await visit("/terminal");
@@ -146,8 +153,7 @@ for (const [driver, width, height] of sizes) {
       await activate(button("More"));
       await activate(button("Sources and dates"));
     } else await activate(button("Sources"));
-    await activate(stamp);
-    await dialog.getByText(stampDate(expected.date), { exact: true }).first().waitFor();
+    await checkDate();
     await inspect("terminal");
     await visit("/company/HCA?view=memo");
     await activate(page.getByRole("link", { name: "Reviewed research · " + stampDate(archive.asOf) }));
