@@ -65,6 +65,9 @@ jobs:
           npm run prebuild
           npm run memos:check
           npm run market:reconcile -- --out "$RUNNER_TEMP/financials.json"
+      - name: Install isolated rehearsal browsers
+        if: steps.plan.outputs.skip == 'false' && github.event_name == 'workflow_dispatch' && inputs.mode == 'rehearsal'
+        run: ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium webkit
       - name: Check issuer identities
         if: steps.plan.outputs.skip == 'false' && (github.event_name == 'schedule' || inputs.mode == 'dry-run') && vars.DEEPVALUE_COLLECT_SEC != 'false'
         env:

@@ -32,7 +32,7 @@ async function main() {
   const start = Date.now();
   if (mode==="rehearsal") {
     if (week.friday!=="2026-12-18") throw Error("The pinned fixture targets December 18");
-    execFileSync(process.execPath,["--conditions=react-server","--import","tsx","scripts/refresh/rehearse.ts"],{stdio:"inherit",timeout:70*60000});
+    execFileSync(process.execPath,["--conditions=react-server","--import","tsx","scripts/refresh/rehearse.ts","--full"],{stdio:"inherit",timeout:120*60000});
     const report={schema:1,mode,week,base,live:false,paidAI:false,publish:false,disposition:"diagnostic",durationMs:Date.now()-start};
     if(values.out)writeFileSync(resolve(values.out),JSON.stringify(report)+"\n",{flag:"wx"});
     if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,"result=diagnostic\n");

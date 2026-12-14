@@ -18,7 +18,7 @@ it("probes only permitted feeds, preserves cutoff uncertainty and returns no raw
   expect(report[0]).toEqual({currency:"GBP", observed:week.session, status:"calendar unverified", retryable:false});
   expect(report.slice(1).every(r => r.status === "vintage unverified")).toBe(true);
   expect(JSON.stringify(report)).not.toMatch(/4\.312345|value|digest|retrieved|published/);
-  const policy = controls({REFRESH_COLLECT:"true",REFRESH_PUBLISH:"true",REFRESH_KILL:"false"});
+  const policy = controls({NODE_ENV:"test",REFRESH_COLLECT:"true",REFRESH_PUBLISH:"true",REFRESH_KILL:"false"});
   expect(policy.publish).toBe(false);
   expect(policy.missing).toContain("CanDeal");
   expect(policy.missing).toContain("Trading Economics");
