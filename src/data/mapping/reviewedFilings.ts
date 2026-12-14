@@ -1,5 +1,5 @@
 // Targeted reconciliations to the face of the filing or its notes. Amounts in the
-// tables are USD millions except AMZN share counts (millions of shares). Require
+// tables are USD millions unless noted, with share counts in millions. Require
 // the exact SEC registrant, accession and period. Never roll a balance forward.
 import type { CompanyFinancials, SourcedBalanceSheet, SourcedValue } from "../model";
 
@@ -112,6 +112,46 @@ function nvidia(company: CompanyFinancials, b: SourcedBalanceSheet) {
   b.nonMarketableSecurities = tag(filing, b.date, "NonMarketableSecurities", 65528, "nvda");
 }
 
+function ciena(company: CompanyFinancials, b: SourcedBalanceSheet) {
+  const filing = accessionFor(company, "0001628280-26-078523");
+  if (filing < 0 || b.date !== "2026-10-31" || company.filings[filing].form !== "10-K" ||
+      b.sharesOutstanding?.source.kind !== "reported" || b.sharesOutstanding.source.filing !== filing ||
+      b.sharesOutstanding.source.tag !== "EntityCommonStockSharesOutstanding" || b.sharesOutstanding.source.end !== "2026-12-04" ||
+      b.sharesOutstanding.value !== 141_751_120 || b.unvestedShareAwards || b.unrecognizedAwardCost) return;
+  // Note 23 includes the 0.2m performance units in the 4.044m RSU balance.
+  // Keep the later cover count, which reflects repurchases through December 4.
+  b.unvestedShareAwards = tag(filing, b.date,
+    "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsNonvestedNumber [AwardTypeAxis = RestrictedStockUnitsRSUMember]",
+    4.044, "filing");
+  b.unrecognizedAwardCost = tag(filing, b.date, "EmployeeServiceShareBasedCompensationNonvestedAwardsTotalCompensationCostNotYetRecognized", 358.9);
+}
+
+function reddit(company: CompanyFinancials, b: SourcedBalanceSheet) {
+  // Revolving Credit Facility note and consolidated liability captions, USD
+  // thousands. Standby letters consume availability but are not funded debt.
+  const annual = b.date === "2025-12-31";
+  if ((!annual && b.date !== "2026-09-30") || b.totalDebt || b.shortTermDebt || b.longTermDebt || b.netDebt) return;
+  const accession = annual ? "0001713445-26-000022" : "0001713445-26-000116";
+  const filing = accessionFor(company, accession);
+  if (filing < 0 || company.filings[filing].form !== (annual ? "10-K" : "10-Q")) return;
+  const [assets, payable, lease, accrued, longLease, other, available, letters] = annual
+    ? [3239173, 62929, 7023, 201331, 16191, 22661, 494700, 5300]
+    : [3962029, 110246, 8364, 238598, 23045, 68, 494300, 5700];
+  const current = payable + lease + accrued;
+  const matches = (line: SourcedValue | null | undefined, name: string, amount: number) =>
+    line?.source.kind === "reported" && line.source.taxonomy === "us-gaap" && line.source.tag === name &&
+    line.source.end === b.date && line.value === amount * 1000 &&
+    (line.source.filing === filing || annual && company.filings[line.source.filing]?.accession === "0001713445-26-000116");
+  if (!matches(b.totalAssets, "Assets", assets) || !matches(b.accountsPayable, "AccountsPayableCurrent", payable) ||
+      !matches(b.totalCurrentLiabilities, "LiabilitiesCurrent", current) ||
+      !matches(b.totalLiabilities, "Liabilities", current + longLease + other) || !b.cashAndCashEquivalents) return;
+  const debt = (500000 - available - letters) * 1000;
+  b.totalDebt = derived(debt, `Revolver commitment $500m − $${available / 1000}m available − $${letters / 1000}m standby letters. No other funded debt on the balance sheet (${accession}).`);
+  b.netDebt = derived(debt - b.cashAndCashEquivalents.value, "Total debt − cash and cash equivalents");
+  if (annual) company.warnings = company.warnings.filter(w =>
+    !(w.code === "line-missing" && w.period === "FY2025" && w.line === "totalDebt"));
+}
+
 function amazon(company: CompanyFinancials, b: SourcedBalanceSheet) {
   const accession = "0001018724-26-000040";
   const filing = accessionFor(company, accession);
@@ -200,10 +240,12 @@ export function reconcileReviewedFilings(company: CompanyFinancials): CompanyFin
   if (company.source.provider !== "sec-edgar" || company.currency !== "USD" || company.report) return company;
   const cik = Number(company.identity.cik);
   if (cik === 1559720) airbnb(company);
-  else if ([1067701, 1326160, 2969, 1375365, 1018724, 1045810].includes(cik)) {
+  else if ([936395, 1713445, 1067701, 1326160, 2969, 1375365, 1018724, 1045810].includes(cik)) {
     const sheets = [...company.annual.balanceSheets, ...company.quarterly.balanceSheets];
     if (company.ltm.balanceSheet) sheets.push(company.ltm.balanceSheet);
     for (const b of sheets) {
+      if (cik === 936395 && company.identity.ticker === "CIEN") ciena(company, b);
+      if (cik === 1713445 && company.identity.ticker === "RDDT") reddit(company, b);
       if (cik === 1067701) equipment(company, b, rentals);
       if (cik === 1326160) equipment(company, b, duke);
       if (cik === 2969) affiliates(company, b);

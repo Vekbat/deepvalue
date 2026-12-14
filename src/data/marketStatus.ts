@@ -41,9 +41,9 @@ export function peerReply(peer: unknown) {
 }
 
 /** Older releases do not know about the query parameter. Check both ends. */
-export async function fetchPeer(path: string, id?: string) {
+export async function fetchPeer(path: string, id?: string, signal?: AbortSignal) {
   const query = id ? (path.includes("?") ? "&" : "?") + "snapshot=" + encodeURIComponent(id) : "";
-  const response = await fetch(path + query);
+  const response = await fetch(path + query, { signal });
   if (id && response.ok && response.headers.get("X-Market-Snapshot") !== id)
     return Response.json({ error: mismatch }, { status: 409 });
   return response;

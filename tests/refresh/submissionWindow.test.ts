@@ -25,6 +25,15 @@ function inspect(input: unknown) {
 const empty = { periodic: [], events: [], deferred: [] };
 
 describe("read-only SEC submission window", () => {
+  it("separates stale originals at the prior close from fresh, amended and deferred reports", () => {
+    const input = fixture(old, row(2, "10-Q/A", previous), row(3, "10-K", session, session + "T18:00:00.001Z"));
+    const result = inspectFilingQueue(input, cik, previous, session, "2026-06-30");
+    expect(result).toEqual({ ...empty, deferred: [id(3)], catchUp: [
+      { cik, accession: id(1), filed: previous, form: "10-Q", period: old.reportDate, accepted: previous + "T21:00:00.000Z" },
+    ] });
+    expect(inspectFilingQueue(input, cik, previous, session, old.reportDate)).toEqual({ ...empty, deferred: [id(3)] });
+  });
+
   it("queues validated amendment details, normalizes acceptance to UTC and defers after close", () => {
     const input = fixture(
       row(6, "10-KT/A"),

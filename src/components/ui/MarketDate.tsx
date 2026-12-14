@@ -19,15 +19,25 @@ export function MarketDate({ date, version, compact = false, unsaved = false }: 
     try {
       const response = await fetch("/api/market-status", {cache:"no-store", signal:controller.signal});
       if (!response.ok) throw Error();
-      setStatus(MarketStatus.parse(await response.json()));
+      const next = MarketStatus.parse(await response.json());
+      if (pending.current === controller) setStatus(next);
     } catch {
-      setStatus(null);
+      if (pending.current === controller) setStatus(null);
     } finally {
       window.clearTimeout(cancel);
-      pending.current = null;
+      if (pending.current === controller) pending.current = null;
     }
   }, []);
   useEffect(() => {
+    // pagehide can precede unmount or suspend the document in WebKit.
+    // Detach first so a navigation never reports a false outage. Timeouts
+    // still surface as unavailable and can be retried from the dialog.
+    const stop = () => {
+      const current = pending.current;
+      pending.current = null;
+      current?.abort();
+    };
+    window.addEventListener("pagehide", stop);
     const initial = window.setTimeout(refresh, 0);
     const timer = window.setInterval(refresh, 15 * 60 * 1000);
     document.addEventListener("visibilitychange",refresh);
@@ -35,7 +45,8 @@ export function MarketDate({ date, version, compact = false, unsaved = false }: 
     return () => {
       window.clearTimeout(initial);
       window.clearInterval(timer);
-      pending.current?.abort();
+      window.removeEventListener("pagehide", stop);
+      stop();
       document.removeEventListener("visibilitychange",refresh);
       window.removeEventListener("pageshow",refresh);
     };

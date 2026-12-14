@@ -17,7 +17,7 @@ import { toHistoricalFinancials, type CompanyFinancials } from "../../src/data/m
 import type { CompanySnapshot, SavedPeers } from "../../src/data/providers/demo";
 import type { SeededPeer } from "../../src/data/reference/peerMultiples";
 import { claimsAhead, filedPeerFigures, marketValue, operatingBookAndYield } from "../../src/workspace/peers";
-import { basisIssue } from "../../src/data/universe/eligibility";
+import { basisIssue, hasSeparatedPerimeter } from "../../src/data/universe/eligibility";
 import { periodLabel } from "../../src/workspace/tables/statements";
 import { DEMO_DIR } from "./manifest";
 import { specFor } from "../../src/workspace/kinds";
@@ -90,7 +90,13 @@ async function main(): Promise<void> {
     const figures = filedPeerFigures(toHistoricalFinancials(company), company.identity.name, income ? periodLabel(income) : "Latest", price);
     const peer = { ...figures, ticker: company.identity.ticker, price, priceSource: snapshot.quote?.source ?? null, priceAsOf: snapshot.quote?.asOf ?? null };
     const exclusion = basisIssue(company, snapshot.quote?.asOf);
-    companies[peer.ticker] = { ...peer, ...(exclusion ? { exclusion } : {}), multiples: { ...multiples(peer), ...bookAndYield(company, price) } };
+    const separatedBasis = hasSeparatedPerimeter(company);
+    companies[peer.ticker] = {
+      ...peer,
+      ...(exclusion ? { exclusion } : {}),
+      ...(separatedBasis ? { separatedBasis: true as const } : {}),
+      multiples: { ...multiples(peer), ...bookAndYield(company, price) },
+    };
   }
   for (const { snapshot, spec } of benchmarked) {
     const company = snapshot.financials;

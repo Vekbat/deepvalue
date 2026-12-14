@@ -32,7 +32,13 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
         Object.keys(m.contributions).length!==5)) holds.push(m.ticker+" incomplete attribution");
     if(withheld.includes(m.ticker) && m.after!==null)holds.push(m.ticker+" unresolved transaction displayed");
     for(const reason of m.reasons) {
-      if(["headline move over 10%","price move over 10%","coverage state"].includes(reason))continue;
+      if(["price move over 10%","coverage state"].includes(reason))continue;
+      // OLS verification proves the slopes, not the composition of the risk pool.
+      // Hold if the beta step accounts for at least half the absolute headline move.
+      if(reason==="headline move over 10%" && m.before!==null && m.after!==null &&
+          Math.abs(m.contributions.betas) < Math.abs(m.after-m.before)/2 &&
+          !stage.coverageChanges.some(c=>c.ticker===m.ticker && c.blocking &&
+            (c.field==="peerBetaMedian" || c.field==="startingBeta")))continue;
       if(withheld.includes(m.ticker) && m.after===null && ["availability","method"].includes(reason))continue;
       holds.push(m.ticker+" "+reason);
     }
@@ -40,7 +46,7 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
   for(const c of stage.coverageChanges) {
     if(!c.blocking)continue;
     if(["beta move over 10%","sign reversal"].includes(c.reason) &&
-        /^(weekly|monthly)\.(raw|unlevered)$|^(peerBetaMedian|startingBeta)$/.test(c.field))continue;
+        /^(weekly|monthly)\.(raw|unlevered)$/.test(c.field))continue;
     if(c.reason==="availability or reason changed" && c.after===null) continue;
     if(c.reason==="coverage changed" && c.before===null && c.after!==null)continue;
     if(c.field==="gate" && c.after==="output:dcfToPrice" &&

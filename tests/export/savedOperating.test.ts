@@ -20,7 +20,7 @@ import { peerFigures } from "@/workspace/peers";
 import { compsFor, precedentsFor } from "@/workspace/relative";
 
 vi.mock("server-only", () => ({}));
-const roundTrip = new Set(["APD", "AAPL", "MSFT", "AMZN", "NVDA", "GOOGL", "LIN", "PPG", "Q", "DD", "IFF", "MRNA"]);
+const roundTrip = new Set(["BA", "GDDY", "STE", "COST", "HCA", "RTX", "APD", "AAPL", "MSFT", "AMZN", "NVDA", "GOOGL", "LIN", "PPG", "Q", "DD", "IFF", "MRNA"]);
 const saved = resolveDataSources({ DATA_MODE: "demo" });
 const operating = UNIVERSE.entries.filter((entry) => hasSnapshot(entry) && companyKind(entry) === "operating");
 
@@ -83,12 +83,35 @@ describe("operating exports with the actual saved company, prices, peer set and 
       expect(shown(dcf.cells.get(`C${DCF_ROW.perShare}`)), activeCase).toBeCloseTo(dcfValue, 5);
       const expected = headline.lead === "dcf" ? dcfValue : headline.value;
       const value = shown(cover.cells.get("B12"));
-      if (expected === null) expect(value).toBe("N/M");
+      const withheld = !!lens?.withheld || (!!lens?.review && headline.lead === "comps" && headline.value === null);
+      if (withheld) {
+        expect(shown(cover.cells.get("A3"))).toContain(lens?.withheld ?? lens?.review);
+        expect(shown(cover.cells.get("A3"))).toMatch(/SEC \d{10}-\d{2}-\d{6}/);
+        expect(shown(dcf.cells.get("A3"))).toBe("Valuation withheld · diagnostic cash flows only");
+        for (const ref of ["B12", ...[5,6,7,8].flatMap(row => ["B","C","D"].map(col => col + row))]) {
+          expect(cover.cells.get(ref), ref).toMatchObject({value:"Withheld"});
+          expect(cover.cells.get(ref)?.formula).toBeUndefined();
+        }
+        expect(cover.cells.get("B13")?.value).toBe(quote?.price);
+      } else if (expected === null) expect(value).toBe("N/M");
       else expect(value, activeCase).toBeCloseTo(expected, 5);
 
       if (activeCase === "base" && roundTrip.has(ticker)) {
         const file = new ExcelJS.Workbook();
         await file.xlsx.load(await writeWorkbook(book));
+        const actualCover = file.getWorksheet("Cover")!;
+        const diagnostic = file.getWorksheet("DCF")!.getCell("C90");
+        expect(diagnostic.formula).toBeTruthy();
+        expect(diagnostic.result).toBeCloseTo(dcfValue, 5);
+        if (withheld) {
+          expect(actualCover.getCell("A3").value).toBe(shown(cover.cells.get("A3")));
+          expect(actualCover.getCell("D3").master.address).toBe("A3");
+          expect(actualCover.getRow(3).height).toBeGreaterThan(24);
+          expect(actualCover.getCell("B12").value).toBe("Withheld");
+        } else if (ticker === "HCA") {
+          expect(actualCover.getCell("B12").result).toBe(diagnostic.result);
+          expect(actualCover.getCell("C5").value).toBe(dcfValue);
+        }
         for (const name of [SHEET.comps, SHEET.cover, SHEET.dcf]) {
           const actual = file.getWorksheet(name)!;
           for (const [ref, cell] of findSheet(book, name).cells) {
@@ -117,7 +140,9 @@ describe("operating exports with the actual saved company, prices, peer set and 
       }
       if (!historical && ticker === "AMZN" && activeCase === "base") {
         const amzn = savedMultiples(ticker)!;
-        const peers = ["MSFT", "GOOGL", "META", "WMT", "COST"];
+        const peers = ["MSFT", "GOOGL", "META", "WMT"];
+        if (!savedMultiples("COST")?.exclusion) peers.push("COST");
+        expect(defaults.peers).toEqual(peers);
         const googl = (await loadSnapshot("GOOGL")).quote!;
         const cells = findSheet(book, SHEET.comps).cells;
         expect(cells.get("B30")!.value).toBe(googl.price);
@@ -125,11 +150,16 @@ describe("operating exports with the actual saved company, prices, peer set and 
         expect(amzn.priceAsOf).toBe(quote!.asOf);
         const implied = (multiple: number) => (multiple * amzn.ebitda! - amzn.netDebtAndOtherClaims!) / amzn.dilutedShares!;
         const original = implied(await peerMedian(peers, quote!.asOf));
-        expect(shown(cells.get("C57"))).toBeCloseTo(original, 6);
+        // Both peer tables shrink when a company is withheld. Locate the
+        // reconciliation after those tables, independent of their lengths.
+        const median = [...cells].find(([,cell]) => cell.value === "Per share at the median")!;
+        const line = Number(median[0].slice(1)) + 2;
+        expect(cells.get("A" + line)!.value).toBe("EV / EBITDA");
+        expect(shown(cells.get("C" + line))).toBeCloseTo(original, 6);
         cells.get("B30")!.value = googl.price * 1.01;
         evaluateWorkbook(book);
         const edited = implied(await peerMedian(peers, quote!.asOf, false, "GOOGL"));
-        expect(shown(cells.get("D57"))).toBeCloseTo(edited - original, 8);
+        expect(shown(cells.get("D" + line))).toBeCloseTo(edited - original, 8);
         expect(shown(cover.cells.get("B12"))).toBeCloseTo(headline.lead === "dcf" ? dcfValue : edited, 5);
       }
       if (historical && activeCase === "base") {

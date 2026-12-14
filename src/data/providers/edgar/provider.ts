@@ -362,6 +362,34 @@ export function instanceAsCompanyFacts(read: FilingFacts, entityName?: string): 
   return out;
 }
 
+// Only consolidated USD facts for this precise filing and period can
+// establish the balance and YTD cash bridge for an unlisted report.
+function validateInstanceStatements(part: CompanyFactsJson, accession: string, period: string) {
+  const rows = (tag: string) => (part.facts["us-gaap"]?.[tag]?.units?.USD ?? [])
+    .filter(r => r.accn === accession && r.end === period);
+  const value = (tag: string, start?: string) => {
+    const matches = rows(tag).filter(r => r.start === start);
+    if (matches.length !== 1 || !Number.isSafeInteger(matches[0].val)) throw Error("Missing or ambiguous instance " + tag);
+    return matches[0].val;
+  };
+  const assets = value("Assets");
+  if (assets <= 0 || assets !== value("LiabilitiesAndStockholdersEquity")) throw Error("Unbalanced instance " + accession);
+  const cash = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
+  const change = cash + "PeriodIncreaseDecreaseIncludingExchangeRateEffect";
+  const start = rows(change).flatMap(r => r.start ? [r.start] : []).sort()[0];
+  if (!start || start >= period) throw Error("Missing instance cash period " + accession);
+  const sum = ["Operating", "Investing", "Financing"]
+    .reduce((n, section) => n + value("NetCashProvidedByUsedIn" + section + "Activities", start), 0);
+  const fx = "EffectOfExchangeRateOn" + cash;
+  const movement = value(change, start);
+  if (rows(fx).some(r => r.start === start) ? sum + value(fx, start) !== movement : sum !== movement)
+    throw Error("Unreconciled instance cash movement " + accession);
+  const opening = new Date(Date.parse(start) - 86400000).toISOString().slice(0, 10);
+  const prior = part.facts["us-gaap"]?.[cash]?.units?.USD?.filter(r => r.accn === accession && !r.start && r.end === opening);
+  if (prior?.length !== 1 || !Number.isSafeInteger(prior[0].val) || value(cash) - prior[0].val !== movement)
+    throw Error("Unreconciled instance cash balances " + accession);
+}
+
 /** How many of a filing's figures the company's own filings also state, and how many agree (for a refusal's note). */
 function factsOfFilingTally(accession: string, part: CompanyFactsJson, own: CompanyFactsJson): { agreed: number; compared: number } {
   let compared = 0;
@@ -561,7 +589,16 @@ export class EdgarProvider implements FinancialsProvider {
     if (window || sectorHistory) await this.addOlderFilings(submissions, window);
     if (!window) return { submissions, facts };
     const selection = filingsAtClose(submissions, window);
-    return { submissions: selection.submissions, facts: factsAtClose(facts, selection) };
+    // Select by acceptance before fetching any instance. A missing original
+    // may be supplied by its own filing, never by an amendment or a later close.
+    const have = accessionsIn(facts);
+    const missing = selection.changes.filter(r => /^(10-K|10-Q)$/.test(r.form) && !have.has(r.accession));
+    if (!missing.length) return { submissions: selection.submissions, facts: factsAtClose(facts, selection) };
+    const eligible = factsAtClose(facts, { ...selection, changes: selection.changes.filter(r => !missing.includes(r)) });
+    const recovered = await this.fillUnlistedFilings(cik, selection.submissions, eligible, undefined,
+      new Set(missing.map(r => r.accession)));
+    // Re-run the complete cutoff and accession checks, including pending reports.
+    return { submissions: selection.submissions, facts: factsAtClose(recovered.facts, selection), filled: recovered.filled };
   }
 
   async getFinancials(ticker: string, window?: FilingWindow): Promise<CompanyFinancials> {
@@ -571,7 +608,7 @@ export class EdgarProvider implements FinancialsProvider {
     const [match] = matches;
     if (!match) throw new CompanyNotFoundError(symbol);
 
-    const { submissions: ownSubmissions, facts: ownFacts } = await this.documents(match.cik, window);
+    const { submissions: ownSubmissions, facts: ownFacts, filled = [] } = await this.documents(match.cik, window);
     // A large bank or broker files so much that "recent" can hold a single 10-K; a company of another kind than
     // operating reads the older pages until it has the five annual reports its sector lines need. Operating
     // companies read "recent" only, as they always have.
@@ -639,7 +676,7 @@ export class EdgarProvider implements FinancialsProvider {
     if (predecessor) financials.warnings.push({ code: "successor-issuer", severity: "info", message: predecessor.note });
     if (reverse) financials.warnings.push({ code: "reverse-acquisition", severity: "info", message: reverse.note });
     if (stubs) financials.warnings.push({ code: "successor-stubs-joined", severity: "info", message: stubs.note });
-    for (const { accession, form, agreed, compared } of unlisted.filled) {
+    for (const { accession, form, agreed, compared } of [...filled, ...unlisted.filled]) {
       financials.warnings.push({
         code: "filing-read-from-instance",
         severity: "info",
@@ -840,6 +877,7 @@ export class EdgarProvider implements FinancialsProvider {
     submissions: SubmissionsJson,
     facts: CompanyFactsJson,
     reverse?: ReverseAcquisition,
+    requested?: Set<string>,
   ): Promise<{
     facts: CompanyFactsJson;
     filled: { accession: string; form: string; agreed: number; compared: number }[];
@@ -862,7 +900,7 @@ export class EdgarProvider implements FinancialsProvider {
     if (!latestIn) return { facts, filled, refused };
     const latestAnnual = rows.filter(row => row.form === "10-K").reduce((end, row) => row.period > end ? row.period : end, "");
     const candidates = rows
-      .filter((row) => PERIODIC_FORM.test(row.form) && row.xbrl && !have.has(row.accession) &&
+      .filter((row) => (!requested || (row.cik === cik && requested.has(row.accession))) && PERIODIC_FORM.test(row.form) && row.xbrl && !have.has(row.accession) &&
         (row.period > latestIn || (row.form === "10-K" && row.period === latestAnnual)))
       .sort((a, b) => a.period.localeCompare(b.period));
     const reader = new FilingInstanceReader(this.client);
@@ -880,6 +918,8 @@ export class EdgarProvider implements FinancialsProvider {
         refused.push({ accession: row.accession, form: row.form, ...tally });
         continue;
       }
+      if (row.cik === cik && /^(10-K|10-Q)$/.test(row.form) && (requested || row.period > latestIn))
+        validateInstanceStatements(part, row.accession, row.period);
       // The whole filing's facts, its cover page (dei) included: it is the company's own filing.
       merged = mergeFacts(part, merged);
       filled.push({ accession: row.accession, form: row.form, agreed: found.agreed, compared: found.compared });

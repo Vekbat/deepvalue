@@ -105,6 +105,7 @@ const peers = {
   AAPL: ["MSFT", "GOOGL", "META", "AMZN", "NVDA"],
   TRMB: ["PTC", "ADSK", "ROP", "ZBRA", "KEYS"],
   AWK: ["ATO", "ED", "AEE", "CMS", "WEC"],
+  // Structural separations (APTV, IFF) stay excluded from peer risk pools.
   F: ["GM", "TSLA", "PCAR"],
   Q: ["AMAT", "LRCX", "KLAC", "TER", "GLW"],
   DIS: ["CMCSA", "NFLX", "FOXA", "LYV", "TKO"],

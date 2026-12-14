@@ -89,3 +89,15 @@ it("rejects FX after the cutoff, a wrong currency and corporate actions",()=>{
   Object.assign(frame,{events:{splits:{s:{date:frame.timestamp[0]}}}});
   expect(inspect).toThrow();
 });
+
+it("holds peer risk jumps and beta-driven headlines even when individual OLS checks pass", () => {
+  const move={ticker:"RTX",before:114.45,after:136.54,change:.193,quote:0,reasons:["headline move over 10%"],
+    contributions:{"quotes, actions and filings":0,rates:0,betas:22.09,"minority claims":0,residual:0}};
+  const issue={ticker:"RTX",field:"peerBetaMedian",before:.7515,after:.4035,reason:"beta move over 10%",blocking:true};
+  const review=(field:string,betas:number)=>explainChanges({moves:[{...move,contributions:{
+    ...move.contributions,betas,"quotes, actions and filings":22.09-betas}}],coverageChanges:[{...issue,field}]},[]);
+  expect(review("peerBetaMedian",0)).toEqual(["RTX headline move over 10%","RTX peerBetaMedian beta move over 10%"]);
+  expect(review("startingBeta",0)).toContain("RTX startingBeta beta move over 10%");
+  expect(review("weekly.raw",22.09)).toEqual(["RTX headline move over 10%"]);
+  expect(review("weekly.raw",0)).toEqual([]);
+});

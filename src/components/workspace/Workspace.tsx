@@ -213,7 +213,7 @@ function Frame({ initialView }: { initialView: string }) {
 
       <SourcesColumn
         headline={view === "overview" ? valuationCell(lead, activeCase) : HEADLINE_FIGURE[view] ?? null}
-        overview={view === "overview" ? <ValuationAnalysis onOpen={selectView} /> : undefined}
+        overview={view === "overview" && !lead.withheld ? <ValuationAnalysis onOpen={selectView} /> : undefined}
       />
       <Leader scrollContainer={scrollRef} view={view} />
     </div>

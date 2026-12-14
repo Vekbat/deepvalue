@@ -217,7 +217,10 @@ describe("parts at the current close", () => {
     const q1 = industrials[1] + (industrials[2] - industrials[1]) / 4;
     const rail = median(enterpriseMultiples("UNP CSX"));
     const utility = median(enterpriseMultiples("AEP DUK EIX ES ETR EVRG EXC FE LNT PEG PPL SO WEC AEE CMS CNP D DTE ED NEE NI PCG PNW SRE XEL"));
-    const retail = "SYY FAST FERG URI HD LOW TSCO ULTA COST DG DLTR TGT WMT";
+    const withheld = "exclusion" in operatingFile.companies.COST;
+    const retail = "SYY FAST FERG URI HD LOW TSCO ULTA DG DLTR TGT WMT" + (withheld ? "" : " COST");
+    const retailReading = readBenchmark("retailDistribution", data.context);
+    expect(retailReading.leftOut.map(x => x.ticker)).toEqual(withheld ? ["COST"] : []);
     const distribution = median(enterpriseMultiples(retail));
     // Sep 30 10-Q 0001193125-26-452412, USD millions. Apply FY25's filed
     // tax on unrealized gains to the Sep 30 gain. Exclude underwriting.

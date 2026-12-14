@@ -105,6 +105,14 @@ export async function writeWorkbook(model: WorkbookModel, appName = "DeepValue")
       const target = worksheet.getCell(address);
       target.value = cellValue(cell);
       applyStyle(target, cell.style);
+      if (cell.style?.span) {
+        const columns = cell.style.span;
+        const row = Number(target.row);
+        worksheet.mergeCells(row, 1, row, columns);
+        // Excel does not auto-fit merged rows. Leave room for word wrapping.
+        const width = sheet.widths.slice(0, columns).reduce((total, w) => total + w, 0);
+        worksheet.getRow(row).height = 8 + 16 * Math.ceil(target.text.length / (width * 0.8));
+      }
     }
     for (const rule of sheet.validations ?? []) {
       worksheet.getCell(rule.address).dataValidation = {

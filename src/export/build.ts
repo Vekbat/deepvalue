@@ -13,6 +13,7 @@
 // calculation switched on.
 // =============================================================================
 
+import { DIAGNOSTIC_DCF, valuationNotice } from "@/workspace/valuationNotice";
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
@@ -344,7 +345,7 @@ function buildAssumptions(input: WorkbookInput, years: number, yearLabels: strin
 
 // ── DCF ─────────────────────────────────────────────────────────────────────
 
-function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): SheetModel {
+function buildDcf(input: WorkbookInput, years: number, yearLabels: string[], withheld?: string): SheetModel {
   const sheet = createSheet(SHEET.dcf, [46, 4, 14, ...new Array<number>(years).fill(12)]);
   sheet.frozen = { rows: DCF_ROW.header, columns: 1 };
   const R = DCF_ROW;
@@ -356,6 +357,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   const percent = FORMAT.percent(1);
 
   title(sheet, `Discounted cash flow: ${input.company.identity.name}`, `${moneyUnit()}. This sheet recalculates: change a blue cell here or on the Assumptions sheet.`);
+  if (withheld) setValue(sheet, "A3", DIAGNOSTIC_DCF, { role: "header", wrap: true, span: columns });
   setValue(sheet, `A${R.header}`, "Case", { role: "header" });
   setFormula(sheet, `${C}${R.header}`, assumptions(`${C}${A.case}`), { role: "header", align: "right" });
   yearLabels.forEach((text, i) => setValue(sheet, `${yearColumn(i)}${R.header}`, text, { role: "header", align: "right" }));
@@ -1097,7 +1099,7 @@ export function buildStatementsSheet(company: WorkbookInput["company"], name: st
 
 // ── Cover and notes ─────────────────────────────────────────────────────────
 
-function buildCover(input: WorkbookInput, headline: Headline): SheetModel {
+function buildCover(input: WorkbookInput, headline: Headline, withheld?: string): SheetModel {
   const { company, inputs, results, quote } = input;
   const sheet = createSheet(SHEET.cover, [52, 16, 16, 16]);
   const { identity } = company;
@@ -1105,29 +1107,33 @@ function buildCover(input: WorkbookInput, headline: Headline): SheetModel {
   title(sheet, `${identity.name} (${identity.ticker})`, `${input.appName} · exported ${input.generatedOn} · ${moneyUnit()} unless stated`);
 
   let row = 4;
+  if (withheld) setValue(sheet, "A3", "Valuation withheld. " + withheld, { role: "header", wrap: true, span: 4 });
   section(sheet, row, "Value per share", 4);
   VALUATION_CASES.forEach((c, i) => setValue(sheet, address(i + 2, row), CASE_NAME[c], { role: "section", align: "right" }));
   row += 1;
   label(sheet, row, "Discounted cash flow, as exported", { bold: true });
-  VALUATION_CASES.forEach((c, i) => setValue(sheet, address(i + 2, row), results.dcf[c].impliedSharePrice, { role: "model", numFmt: FORMAT.perShare(), bold: true }));
+  const summary = (i: number, value: number | string | null, style: CellStyle) =>
+    withheld ? setValue(sheet, address(i + 2, row), "Withheld", { role: "missing", align: "right", bold: true })
+      : setValue(sheet, address(i + 2, row), value, style);
+  VALUATION_CASES.forEach((c, i) => summary(i, results.dcf[c].impliedSharePrice, { role: "model", numFmt: FORMAT.perShare(), bold: true }));
   row += 1;
   label(sheet, row, `What a sponsor could pay for a ${SPONSOR_RETURN_BAND.minimum * 100}% yearly return`);
   VALUATION_CASES.forEach((c, i) => {
     const price = results.sponsorPrice[c];
-    setValue(sheet, address(i + 2, row), price.reason === null ? price.atMinimumReturn : "—", { role: price.reason === null ? "model" : "missing", numFmt: FORMAT.perShare(), align: "right" });
+    summary(i, price.reason === null ? price.atMinimumReturn : "—", { role: price.reason === null ? "model" : "missing", numFmt: FORMAT.perShare(), align: "right" });
   });
   row += 1;
   label(sheet, row, `What a sponsor could pay for a ${SPONSOR_RETURN_BAND.demanding * 100}% yearly return`);
   VALUATION_CASES.forEach((c, i) => {
     const price = results.sponsorPrice[c];
-    setValue(sheet, address(i + 2, row), price.atDemandingReturn ?? "—", { role: price.atDemandingReturn === null ? "missing" : "model", numFmt: FORMAT.perShare(), align: "right" });
+    summary(i, price.atDemandingReturn ?? "—", { role: price.atDemandingReturn === null ? "missing" : "model", numFmt: FORMAT.perShare(), align: "right" });
   });
   row += 1;
   label(sheet, row, "Buyout return to the sponsor, on the deal terms in the LBO sheet");
   VALUATION_CASES.forEach((c, i) => {
     const result = results.lbo[c];
     const irr = result.ok ? result.output.returns.grossIrr : null;
-    setValue(sheet, address(i + 2, row), irr ?? "—", { role: irr === null ? "missing" : "model", numFmt: FORMAT.percent(1), align: "right" });
+    summary(i, irr ?? "—", { role: irr === null ? "missing" : "model", numFmt: FORMAT.percent(1), align: "right" });
   });
   row += 2;
 
@@ -1136,7 +1142,7 @@ function buildCover(input: WorkbookInput, headline: Headline): SheetModel {
   label(sheet, row, "Case selected on the Assumptions sheet");
   setFormula(sheet, `B${row}`, onSheet(SHEET.assumptions, `${C}${ASSUMPTION_ROW.case}`), { role: "model", align: "right" });
   row += 1;
-  if (headline.lead !== "dcf") {
+  if (!withheld && headline.lead !== "dcf") {
     const method = headline.multiple === "priceEarnings" ? "peer P/E" : "peer EV / EBITDA";
     label(sheet, row, headline.lead === "none" ? "Headline unavailable" : `Headline per share from ${method}`, { bold: true });
     if (headline.value === null) setValue(sheet, `B${row}`, "N/M", { role: "missing" });
@@ -1144,7 +1150,8 @@ function buildCover(input: WorkbookInput, headline: Headline): SheetModel {
     row += 1;
   }
   label(sheet, row, "DCF value per share, recalculated", { bold: true });
-  setFormula(sheet, `B${row}`, onSheet(SHEET.dcf, `${C}${DCF_ROW.perShare}`), { role: "model", numFmt: FORMAT.perShare(), bold: true });
+  if (withheld) setValue(sheet, `B${row}`, "Withheld", { role: "missing", bold: true, align: "right" });
+  else setFormula(sheet, `B${row}`, onSheet(SHEET.dcf, `${C}${DCF_ROW.perShare}`), { role: "model", numFmt: FORMAT.perShare(), bold: true });
   row += 1;
   label(sheet, row, quote?.manual ? "Share price (entered by hand)" : "Share price");
   setValue(sheet, `B${row}`, quote?.price ?? "—", { role: quote ? "input" : "missing", numFmt: FORMAT.perShare(), align: "right" });
@@ -1270,12 +1277,13 @@ export function buildWorkbook(input: WorkbookInput): WorkbookModel {
     results: input.results, comps: input.comps, subject: input.subject,
     price: input.quote?.price ?? null, investmentsAsCash: input.inputs.investmentsAsCash,
   });
+  const withheld = valuationNotice(input.company, input.lens, headline.lead, headline.value);
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
     sheets: [
-      buildCover(input, headline),
+      buildCover(input, headline, withheld),
       buildAssumptions(input, years, yearLabels, baseRevenue),
-      buildDcf(input, years, yearLabels),
+      buildDcf(input, years, yearLabels, withheld),
       buildLbo(input),
       buildComps(input, headline),
       buildPrecedents(input),

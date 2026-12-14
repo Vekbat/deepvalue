@@ -1,4 +1,5 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { usePageRequest } from "@/components/ui/usePageRequest";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown, ExternalLink, Star } from "lucide-react";
 import type { Research } from "./data";
@@ -736,21 +737,19 @@ function Issuer({
     return () => observer.disconnect();
   }, [detail, panel]);
 
-  useEffect(() => {
+  usePageRequest(useCallback((signal: AbortSignal) => {
     if (row.state === "closed") return;
-    const abort = new AbortController();
-    loadDetails(ticker, version, abort.signal)
+    loadDetails(ticker, version, signal)
       .then((saved) => {
-        if (!abort.signal.aborted) update(saved);
+        if (!signal.aborted) update(saved);
       })
       .catch((e) => {
-        if (!abort.signal.aborted)
+        if (!signal.aborted)
           setError(
             e.message === staleSnapshot ? staleSnapshot : "Could not load verified details for " + ticker + ".",
           );
       });
-    return () => abort.abort();
-  }, [ticker, version, attempt, row.state]);
+  }, [ticker, version, row.state]), attempt);
 
   return (
     <aside className="dv-side" aria-label={row.name + " company inspector"}>

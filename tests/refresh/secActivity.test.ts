@@ -105,3 +105,17 @@ it("uses a fixed SEC host and stops across the source for a long retry request",
     expect(JSON.stringify(result)).not.toContain("fixture@");
   } finally { vi.unstubAllEnvs(); }
 });
+
+it("holds a lagged original until its mapped period catches up without reopening the old window",async()=>{
+  const cik = "0000745732";
+  const input = JSON.parse(page(cik,"10-Q").toString());
+  Object.assign(input.filings.recent,{ accessionNumber:["0000745732-26-000050"],reportDate:["2026-10-31"],
+    filingDate:["2026-12-07"],acceptanceDateTime:["2026-12-07T21:43:33Z"] });
+  const load=async (id:string)=>id===cik?Buffer.from(JSON.stringify(input)):page(id);
+  const periods=new Map(directory.map(r=>[String(r.cik_str).padStart(10,"0"),"2026-08-01"]));
+  const lagged=await inspectActivity(previous,session,load,undefined,periods);
+  expect(lagged.failures).toEqual(["ROST"]);
+  expect(lagged.changes).toEqual([]);
+  periods.set(cik,"2026-10-31");
+  expect((await inspectActivity(previous,session,load,undefined,periods)).failures).toEqual([]);
+});

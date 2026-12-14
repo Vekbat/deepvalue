@@ -87,11 +87,12 @@ export const EventEntry = z.strictObject({
   (!row.items.length || currentReport.test(row.form)) && row.classification === classify(row.form, row.items));
 export type PeriodicTarget = z.infer<typeof PeriodicEntry>;
 export type EventTarget = z.infer<typeof EventEntry>;
-type FilingQueue = { periodic: PeriodicTarget[]; events: EventTarget[]; deferred: string[] };
+type FilingQueue = { catchUp?: PeriodicTarget[]; periodic: PeriodicTarget[]; events: EventTarget[]; deferred: string[] };
 
 /** Read-only triage of a single SEC submissions page. No disposition, evidence of
  * retrieval time or authority to publish is inferred from an issuer's activity. */
-export function inspectFilingQueue(input: unknown, cik: string, previousSession: string, session: string): FilingQueue {
+export function inspectFilingQueue(input: unknown, cik: string, previousSession: string, session: string, mappedThrough?: string): FilingQueue {
+  if (mappedThrough !== undefined) date.parse(mappedThrough);
   const start = Date.parse(closeInstant(previousSession));
   const end = Date.parse(closeInstant(session));
   if (start >= end) throw Error("Invalid SEC filing window");
@@ -125,6 +126,15 @@ export function inspectFilingQueue(input: unknown, cik: string, previousSession:
     if (!Number.isFinite(accepted)) throw Error("Invalid SEC acceptance time");
     if (accepted <= start && filed <= previousSession) {
       covered = true;
+      // Keep old originals separate. They can require a catch-up even when
+      // the previous close already knew about the filing via Submissions.
+      const form = recent.form[i], period = recent.reportDate[i];
+      if (mappedThrough && (form === "10-Q" || form === "10-K") &&
+          typeof period === "string" && period > mappedThrough) {
+        (changes.catchUp ??= []).push(PeriodicEntry.parse({
+          cik, accession, filed, form, period, accepted: new Date(accepted).toISOString(),
+        }));
+      }
       continue;
     }
 
@@ -169,7 +179,7 @@ export function inspectFilingQueue(input: unknown, cik: string, previousSession:
     earliest = file.filingFrom;
   }
   const byAccession = (a: PeriodicTarget, b: PeriodicTarget) => a.accession.localeCompare(b.accession);
-  return { periodic: changes.periodic.sort(byAccession), events: changes.events.sort(byAccession), deferred: changes.deferred.sort() };
+  return { ...changes, periodic: changes.periodic.sort(byAccession), events: changes.events.sort(byAccession), deferred: changes.deferred.sort() };
 }
 
 export function inspectSubmissions(input: unknown, cik: string, previousSession: string, session: string) {
