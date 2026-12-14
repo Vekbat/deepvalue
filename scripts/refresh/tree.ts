@@ -1,7 +1,7 @@
 // Run from the trusted base. Candidate code is never imported. Only parse blobs
 // and compute the complete candidate tree with a temporary index.
 import { execFileSync } from "node:child_process";
-import { lstatSync, readFileSync, mkdtempSync } from "node:fs";
+import { lstatSync, readFileSync, mkdtempSync, unlinkSync, rmdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { parseArtifact,symbol } from "./artifacts";
@@ -31,9 +31,9 @@ export function checkedJson(path:string, buf:Buffer, members:ReadonlySet<string>
   return data;
 }
 
-export function candidateTree(root:string,base:string,approvedMembers:readonly string[]) {
+export function candidateTree(root:string,base:string,approvedMembers:readonly string[],env:NodeJS.ProcessEnv=process.env) {
   const git = (args:string[],index?:string) => execFileSync("git",args,{cwd:root,encoding:"utf8",maxBuffer:32*1024*1024,
-    env:index ? {...process.env,GIT_INDEX_FILE:index} : process.env}).trimEnd();
+    env:index ? {...env,GIT_INDEX_FILE:index} : env}).trimEnd();
   if (git(["rev-parse","HEAD"]) !== commit.parse(base) || git(["rev-parse","--show-toplevel"]) !== root)
     throw Error("Unexpected Git root or base");
   const allowed = new Set(approvedMembers.map(t=>symbol.parse(t)));
@@ -52,18 +52,24 @@ export function candidateTree(root:string,base:string,approvedMembers:readonly s
     changes.push({path,sha256:sha(bytes)});
   }
   if (changes.length > 800) throw Error("Excess artifact count");
-  const index = join(mkdtempSync(join(tmpdir(),"market-index-")),"index");
-  git(["read-tree",base],index);
-  if (changes.length) git(["add","--",...changes.map(x=>x.path)],index);
-  const tree = commit.parse(git(["write-tree"],index));
-  return {tree,changes,pathsHash:verifyTree(root,base,tree,approvedMembers,changes)};
+  const tmp = mkdtempSync(join(tmpdir(),"market-index-"));
+  const index = join(tmp,"index");
+  try {
+    git(["read-tree",base],index);
+    if (changes.length) git(["add","--",...changes.map(x=>x.path)],index);
+    const tree = commit.parse(git(["write-tree"],index));
+    return {tree,changes,pathsHash:verifyTree(root,base,tree,approvedMembers,changes,env)};
+  } finally {
+    if(existsSync(index)) unlinkSync(index);
+    rmdirSync(tmp);
+  }
 }
 
 // Re-read the content-addressed tree, including mode changes, so even changes
 // between validation and git add cannot enter a proposal.
 export function verifyTree(root:string, base:string, tree:string, approvedMembers:readonly string[],
-  expected:readonly {path:string;sha256:string}[]) {
-  const git = (args:string[]) => execFileSync("git",args,{cwd:root,maxBuffer:16*1024*1024});
+  expected:readonly {path:string;sha256:string}[],env:NodeJS.ProcessEnv=process.env) {
+  const git = (args:string[]) => execFileSync("git",args,{cwd:root,env,maxBuffer:16*1024*1024});
   const fields = git(["diff-tree","--no-commit-id","-r","--no-renames","-z",commit.parse(base),commit.parse(tree)])
     .toString().split("\0");
   if (fields.pop() !== "" || fields.length % 2) throw Error("Invalid tree");

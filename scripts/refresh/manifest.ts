@@ -20,7 +20,7 @@ function inputs() {
     for (const entry of readdirSync(root,{recursive:true,withFileTypes:true})) {
       if (!entry.isFile() || !/\.(?:tsx?|jsonl?)$/.test(entry.name)) continue;
       const path = join(entry.parentPath,entry.name);
-      if (path.endsWith("logos.json") || /^scripts\/refresh\/(?:.*[Ff]ixture|run|rehearse|stage|schedule|release|policy|tree|measure|moves|reconcile\w*)\.ts$/.test(path) || path.includes("/app/") || path.includes("/components/") && !path.includes("/landing/")) continue;
+      if (path.endsWith("logos.json") || /^scripts\/refresh\/(?:.*[Ff]ixture|run|rehearse|stage|schedule|release|policy|tree|localDrill|measure|moves|reconcile\w*)\.ts$/.test(path) || path.includes("/app/") || path.includes("/components/") && !path.includes("/landing/")) continue;
       const data = readFileSync(path);
       hashes[path] = path.endsWith(".json") ? economicHash(data.toString()) : sha(data);
     }

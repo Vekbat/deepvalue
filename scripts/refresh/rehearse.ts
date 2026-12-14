@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync, symlinkSync, realpathSync } f
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
+import { verifyRehearsal } from "./localDrill";
 import { candidateTree } from "./tree";
 import { commit } from "./contract";
 
@@ -38,6 +39,9 @@ assert(validated.changes.length>0);
 console.log("Validated fixture tree",validated.tree,validated.changes.length,"files");
 const summary=JSON.parse(readFileSync(join(home,"rehearsal.json"),"utf8"));
 assert(summary.frozenHash===proof && !summary.eligible && summary.mode==="rehearsal" && summary.beforeManifest.key!==summary.afterManifest.key);
+const proofOfTree=verifyRehearsal(home);
+assert.equal(proofOfTree.localDataTree,validated.tree);
+assert.equal(proofOfTree.files,validated.changes.length);
 if (full) {
   const failures = [];
   for (const task of ["lint","typecheck","test","build"]) {
@@ -50,7 +54,7 @@ if (full) {
   assert.deepEqual(failures,[],"Fixture checks failed");
 }
 const receipt={schema:1,mode:"rehearsal",base,eligible:false,full,tree:validated.tree,pathsHash:validated.pathsHash,
-  frozen:proof,prior:summary.beforeManifest,actual:summary.afterManifest,coverage:summary.coverage,financials:summary.financials,
+  frozen:proof,independentTree:proofOfTree.localDataTree,prior:summary.beforeManifest,actual:summary.afterManifest,coverage:summary.coverage,financials:summary.financials,
   review:summary.findings.length,coverageHolds:summary.holds,elapsedMs:Date.now()-started};
 writeFileSync(join(home,"receipt.json"),JSON.stringify(receipt,null,2),{flag:"wx"});
 console.log("Fixture checks complete. No publication.",receipt.elapsedMs,"ms");
