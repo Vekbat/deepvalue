@@ -87,7 +87,12 @@ it("accepts semiannual June counts on Feb 12 while retaining quarterly and legac
   file.parents.MPC.sharesAsOf="2026-06-30";
   expect(()=>validateMinorities(file,day)).toThrow(/share basis/);
   expect(()=>buildMinorities(minorityFixture("2027-03-19"),"2027-03-19")).toThrow(/share basis/);
-  const saved=structuredClone(validateMinorities(LISTED_MINORITIES,"2026-12-11"));
+  // Current data rolls each week. Exercise the dated migration separately.
+  validateMinorities(LISTED_MINORITIES,LISTED_MINORITIES.parents.MPC.priceDate);
+  const legacy=minorityFixture("2026-12-11");
+  const lvs=legacy.observations.find(row=>row.parent==="LVS")!;
+  lvs.shares=[{asOf:"2026-06-30",count:8093379566,observedBy:"2026-12-09T08:32:45.000Z",observationRun:"legacy-2026-12-11"}];
+  const saved=buildMinorities(legacy,"2026-12-11");
   expect(saved.parents.LVS.sharesPublished).toBeUndefined();
   saved.parents.LVS.sharesObservedBy="2026-12-10T00:00:00Z";
   expect(()=>validateMinorities(saved,"2026-12-11")).toThrow(/legacy/);
