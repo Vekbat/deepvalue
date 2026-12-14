@@ -32,6 +32,8 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
   for(const m of stage.moves) {
     if(Math.abs(m.contributions.residual??0)>1e-6 || (m.before!=null && m.after!=null &&
         Object.keys(m.contributions).length!==5)) holds.push(m.ticker+" incomplete attribution");
+    if(m.before!==null && m.after!==null && Math.abs(m.contributions.betas)>Math.abs(m.before)*0.1)
+      holds.push(m.ticker+" beta contribution over 10%");
     if(withheld.includes(m.ticker) && m.after!==null)holds.push(m.ticker+" unresolved transaction displayed");
     for(const reason of m.reasons) {
       if(["price move over 10%","coverage state"].includes(reason))continue;
@@ -46,9 +48,12 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
     }
   }
   for(const c of stage.coverageChanges) {
+    if(["peerRiskPool","peerBetaMedian","startingBeta"].includes(c.field) ||
+        ["beta move over 10%","sign reversal"].includes(c.reason)) {
+      holds.push(c.ticker+" "+c.field+" "+c.reason);
+      continue;
+    }
     if(!c.blocking)continue;
-    if(["beta move over 10%","sign reversal"].includes(c.reason) &&
-        /^(weekly|monthly)\.(raw|unlevered)$/.test(c.field))continue;
     if(c.reason==="availability or reason changed" && c.after===null) continue;
     if(c.reason==="coverage changed" && c.before===null && c.after!==null)continue;
     if(c.field==="gate" && c.after==="output:dcfToPrice" &&

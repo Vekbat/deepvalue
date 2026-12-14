@@ -96,6 +96,14 @@ it("rejects FX after the cutoff, a wrong currency and corporate actions",()=>{
   expect(inspect).toThrow();
 });
 
+it("marks material beta drift for review even with complete attribution",()=>{
+  const move={ticker:"TEST",before:100,after:112,change:0.12,quote:0,reasons:[],
+    contributions:{"quotes, actions and filings":0,rates:0,betas:12,"minority claims":0,residual:0}};
+  const coverage={ticker:"TEST",field:"weekly.raw",before:1,after:1.25,reason:"beta move over 10%",blocking:true};
+  expect(explainChanges({moves:[move],coverageChanges:[coverage]},[]))
+    .toEqual(["TEST beta contribution over 10%","TEST weekly.raw beta move over 10%"]);
+});
+
 it("holds peer risk jumps and beta-driven headlines even when individual OLS checks pass", () => {
   const move={ticker:"RTX",before:114.45,after:136.54,change:.193,quote:0,reasons:["headline move over 10%"],
     contributions:{"quotes, actions and filings":0,rates:0,betas:22.09,"minority claims":0,residual:0}};
@@ -104,6 +112,12 @@ it("holds peer risk jumps and beta-driven headlines even when individual OLS che
     ...move.contributions,betas,"quotes, actions and filings":22.09-betas}}],coverageChanges:[{...issue,field}]},[]);
   expect(review("peerBetaMedian",0)).toEqual(["RTX headline move over 10%","RTX peerBetaMedian beta move over 10%"]);
   expect(review("startingBeta",0)).toContain("RTX startingBeta beta move over 10%");
-  expect(review("weekly.raw",22.09)).toEqual(["RTX headline move over 10%"]);
-  expect(review("weekly.raw",0)).toEqual([]);
+  // Individual beta jumps now also trigger the independent Release 2 review.
+  expect(review("weekly.raw",22.09)).toEqual(["RTX beta contribution over 10%","RTX headline move over 10%","RTX weekly.raw beta move over 10%"]);
+  expect(review("weekly.raw",0)).toEqual(["RTX weekly.raw beta move over 10%"]);
+  const headline=(betas:number)=>explainChanges({moves:[{...move,contributions:{
+    ...move.contributions,betas,"quotes, actions and filings":22.09-betas}}],coverageChanges:[]},[]);
+  expect(headline(0)).toEqual([]);
+  expect(headline(11.1)).toEqual(["RTX headline move over 10%"]);
+  expect(headline(22.09)).toEqual(["RTX beta contribution over 10%","RTX headline move over 10%"]);
 });

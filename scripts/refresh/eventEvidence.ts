@@ -106,7 +106,7 @@ function paymentDates(t: string) {
 }
 
 function conflict(t:string) {
-  return material(t) || /offering|issuance|issuing|issued (?!a (?:press|news) release)|issue (?:new |additional )?(?:shares|stock|notes|debt)|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement/i.test(t) ||
+  return material(t) || /offering|issuance|issuing|\bissued (?!a (?:press|news) release)|issue (?:new |additional )?(?:shares|stock|notes|debt)|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement|capital raise|borrow(?:ing|ed)|sale of securities|senior notes|debt securities/i.test(t) ||
     /offering|issuance|issuedshares|specialdividend|buyback|capitalupdate|guidance|repurchase|divestiture/i.test(t.replace(/\s/g,""));
 }
 

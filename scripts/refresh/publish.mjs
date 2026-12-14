@@ -45,6 +45,7 @@ async function guard() {
   assert(policy?.strict_required_status_checks_policy);
   for(const [context,integration] of [["check",15368],["Vercel",8329]])
     assert(policy.required_status_checks.some(c=>c.context===context && c.integration_id===integration),"Protection changed");
+  controls(); // The intervening network reads may have outlived an operator stop.
 }
 const refs=()=>api("git/matching-refs/heads/"+branch).find(x=>x.ref==="refs/heads/"+branch)?.object.sha;
 function checkHead(head) {
