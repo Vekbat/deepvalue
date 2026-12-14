@@ -1,5 +1,6 @@
 "use client";
 
+import { MarketDate } from "@/components/ui/MarketDate";
 import { ArrowDown, ArrowUp, ChevronDown, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -453,7 +454,7 @@ export function Screen({ rows, priceDate }: { rows: ScreenRow[]; priceDate: stri
       <div className="market-title">
         <h1>{({map: "Market map", spread: "Market spread", chart: "Market chart", table: "Market table"})[query.view]}</h1>
         <p>{title(filtered, what, query.book !== null)}</p>
-        {priceDate && <p className="market-date">{longDate(priceDate)}<span>Saved prices</span></p>}
+        {priceDate && <div className="market-date"><MarketDate date={priceDate} /></div>}
       </div>
       <div className="market-tools">
         <Popover active={query.sectors.length > 0} label={query.sectors.length === 0 ? "All sectors" : sectorNames.length === 1 ? sectorNames[0] : `${query.sectors.length} sectors`}>

@@ -24,6 +24,8 @@ const nextConfig: NextConfig = {
   // that read them carry the folder; they are not imported, which would compile them into the bundle as well.
   // The AI, upload and text routes do not read them and do not carry its 60 MB.
   outputFileTracingIncludes: {
+    "/research/[ticker]": ["src/ai/saved/research-2026-12-08.jsonl"],
+    "/api/market-status": [".generated/market.json"],
     ...Object.fromEntries(READS_SNAPSHOTS.map((route) => [
       route,
       route.startsWith("/api/terminal")

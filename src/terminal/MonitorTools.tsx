@@ -1,3 +1,4 @@
+import { MarketDate } from "@/components/ui/MarketDate";
 import { useState, type ReactNode } from "react";
 import { longDate } from "@/workspace/format";
 import {
@@ -482,7 +483,7 @@ export function Sources({ data }: { data: Snapshot }) {
       <p>Saved quotes and SEC EDGAR filings · Snapshot {data.key}</p>
       <dl className="dv-dates">
         <dt>Closing prices</dt>
-        <dd>{data.date ? longDate(data.date) : "Mixed dates"}</dd>
+        <dd>{data.date ? <MarketDate date={data.date} version={data.key} /> : "Mixed dates"}</dd>
         <dt>Index membership</dt>
         <dd>{longDate(data.membership)}</dd>
         <dt>Treasury rates</dt>
@@ -503,7 +504,7 @@ export function Sources({ data }: { data: Snapshot }) {
       </p>
       <div className="dv-extra">
         <a href="/valuation-changes-2026-12-12.csv" download>
-          Valuation changes · Dec 12 CSV
+          Historical changes · Dec 12, 2026 CSV
         </a>
         <a href="/api/terminal?symbols=APD,PPG">Data API ↗</a>
         <a href="/excel/manifest.xml" download>
