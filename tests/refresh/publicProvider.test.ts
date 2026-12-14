@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createYahooMarketProvider, requirePublicMarketFeed, usMarketSecurity } from "../../scripts/refresh/marketData";
 import { Transient } from "../../scripts/refresh/sources";
+import { approvedPublicFeeds } from "../../scripts/refresh/policy";
 import { legacyRefresh } from "../../scripts/universe/refresh";
 import { refreshMembers } from "../../scripts/universe/members";
 import { runBetas } from "../../scripts/universe/betas";
@@ -30,7 +31,18 @@ afterEach(() => {
 });
 
 describe("public market feed policy", () => {
-  it("blocks live chart, price, benchmark and paid paths before any request regardless of runtime flags", async () => {
+  it("allows existing public market observations but keeps the paid provider disabled", async () => {
+    const network = vi.fn<typeof fetch>().mockResolvedValueOnce(success());
+    vi.stubGlobal("fetch", network);
+    expect(() => requirePublicMarketFeed("Yahoo Finance")).not.toThrow();
+    expect((await createYahooMarketProvider().history(request)).bars[0].close).toBe(101);
+    expect(String(network.mock.calls[0][0])).toMatch(/^https:\/\/query1\.finance\.yahoo\.com\/v8\/finance\/chart\/AAPL\?/);
+    await expect(runPrices(["--fmp", "--dry-run"])).rejects.toThrow(/Financial Modeling Prep requires reviewed public/);
+    expect(network).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks revoked chart, price, benchmark and paid paths before any request regardless of runtime flags", async () => {
+    vi.spyOn(approvedPublicFeeds, "has").mockReturnValue(false);
     const network = vi.fn<typeof fetch>();
     vi.stubGlobal("fetch", network);
     vi.stubEnv("REFRESH_COLLECT", "true");
@@ -54,6 +66,7 @@ describe("public market feed policy", () => {
     await expect(refreshMembers()).rejects.toThrow(rights);
     await expect(legacyRefresh(["--members","--from-cache"])).rejects.toThrow(rights);
     await expect(legacyRefresh(["--members","--skip","prices,betas"])).rejects.toThrow(rights);
+    vi.spyOn(approvedPublicFeeds, "has").mockReturnValue(false);
     await expect(legacyRefresh(["--from-cache"])).rejects.toThrow(/Yahoo Finance requires reviewed public/);
     expect(request).not.toHaveBeenCalled();
   });
@@ -69,6 +82,7 @@ describe("public market feed policy", () => {
 
   it("blocks unapproved frozen sources and synthetic values before processing the tracked minority file", async () => {
     const tracked = "src/data/reference/listedMinorities.json";
+    vi.spyOn(approvedPublicFeeds, "has").mockReturnValue(false);
     await expect(writeMinorities(tracked, { provider: "Yahoo Finance" }, day)).rejects.toThrow(/reviewed public/);
     await expect(writeMinorities(tracked, { provider: "fixture" }, day)).rejects.toThrow(/approved public/);
   });

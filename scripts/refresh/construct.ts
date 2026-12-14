@@ -31,6 +31,17 @@ export const read = <T>(path:string):T => JSON.parse(readFileSync("src/data/"+pa
 export const write = (path:string,value:unknown,spaces?:number) => writeFileSync("src/data/"+path+".json",JSON.stringify(value,null,spaces)+"\n");
 
 export function construct(f:Frozen) {
+  const mode = f.origin === "fixture" ? "rehearsal" : "frozen";
+  const rateEvidence=validateRates(f.friday,f.collected,f.calendar,f.yields,mode);
+  const vintages=validateVintages(f.friday,f.collected,[...Object.values(f.snapshots),...Object.values(f.outside)],
+    f.vintages,mode,f.previousSession);
+  assert.deepEqual(vintages.holds,[],"Missing economic or transaction evidence");
+  return { ...calculateSecurities(f), rates:rateEvidence.rates, rateEvidence, vintages };
+}
+
+// Reconcile market and filing dependencies independently of publication.
+// This result contains neither rates nor release evidence and cannot be promoted.
+export function calculateSecurities(f:Omit<Frozen,"vintages"|"yields"|"calendar">) {
   const week = target(f.friday);
   const {session} = week;
   const listings = priorListings(f.members);
@@ -42,11 +53,6 @@ export function construct(f:Frozen) {
   const outside = requiredOutsidePeers(tickers);
   assert.deepEqual(Object.keys(f.snapshots).sort(),tickers);
   assert.deepEqual(Object.keys(f.outside).sort(),outside);
-  const mode = f.origin === "fixture" ? "rehearsal" : "frozen";
-  const rateEvidence=validateRates(f.friday,f.collected,f.calendar,f.yields,mode);
-  const vintages=validateVintages(f.friday,f.collected,[...Object.values(f.snapshots),...Object.values(f.outside)],
-    f.vintages,mode,f.previousSession);
-  assert.deepEqual(vintages.holds,[],"Missing economic or transaction evidence");
   assert(f.origin==="fixture"||f.subsidiaries.provider!=="fixture","Invalid subsidiary evidence");
   const minorities = buildMinorities(f.subsidiaries,session);
   const quotes:Record<string,MarketQuote> = {}, actions:Record<string,readonly StockSplit[]> = {};
@@ -87,7 +93,7 @@ export function construct(f:Frozen) {
     if (measured.monthlyFallback) fallback[t] = measured.monthlyFallback;
   }
   assert(Object.values(betas).length && Object.values(betas).every(b=>b.sessionEnd===session),"Incomplete regression week");
-  return { snapshots, peers, rates:rateEvidence.rates, rateEvidence, vintages, minorities, members:f.members, hashes, fallback,
+  return { snapshots, peers, minorities, members:f.members, hashes, fallback,
     betas:{ source:benchmark.provider, url:"https://finance.yahoo.com/quote/%5EGSPC/history/",
       method:"Two years weekly, five years monthly, paired total returns at confirmed session closes. Hamada unlevering, equal weighting of available windows.",
       windowEnd:Object.values(betas)[0].end,windowSessionEnd:session,retrieved:f.collected.slice(0,10),betas },

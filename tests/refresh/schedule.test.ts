@@ -22,5 +22,6 @@ it("pins a late retry to the same event and stops overlapping and concluded work
 it("cannot opt into publication, AI or unlicensed data by toggling a variable",()=>{
   const cfg=controls({...process.env,REFRESH_PUBLISH:"true",REFRESH_KILL:"false",REFRESH_AI:"true",REFRESH_COLLECT:"true"});
   expect(cfg).toMatchObject({live:true,reportOnly:true,paidAI:false,publish:false,externalNotifications:false});
-  expect(cfg.missing).toContain("Yahoo Finance");
+  expect(cfg.missing).not.toContain("Yahoo Finance");
+  expect(cfg.missing).toContain("Index membership");
 });
