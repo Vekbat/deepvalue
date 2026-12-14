@@ -71,10 +71,8 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
     requireMatch(g.lock && g.trusted && g.protectedMain && !g.automaticAlias && g.publish && !g.reportOnly, "Interlock");
   };
   const baselineSmoke = () => io.smoke(good,goodSha,prior.key,prior.id,true);
-  const decision = verdict(c,await io.policy());
-  if (decision.decision === "retry") throw new Pending("Reconcile before retry");
-  requireMatch(decision.decision !== "hold",decision.reasons.join(", "));
-  if (decision.decision === "no-change") {
+  if (id===prior.id) {
+    requireMatch(verdict(c,await io.policy()).decision==="no-change","Invalid replay");
     requireMatch(await io.main() === base && await io.alias() === good && await baselineSmoke() && await io.alias() === good, "No-change evidence");
     return "no-change";
   }
@@ -93,7 +91,15 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
     record = next;
     return next;
   };
+  // Capability to undo our own interrupted promotion is narrower than
+  // capability to publish. A kill switch must never strand a broken release.
+  const recoveryLock = async () => {
+    const g = await io.guard();
+    requireMatch(g.lock && g.trusted && !g.automaticAlias,"Recovery lock unavailable");
+    return g;
+  };
   const restore = async (bad:string) => {
+    await recoveryLock();
     await io.suspend();
     const owner = await io.alias();
     if (owner === bad) {
@@ -106,9 +112,33 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
     throw new Conflict("Restored previous deployment. Publication suspended.");
   };
   if (record?.phase === "rollback-pending") return restore(deployment.parse(record.staged));
+  const finish = async (bad:string,sha:string) => {
+    await recoveryLock();
+    requireMatch(await io.alias()===bad,"Alias changed before public verification");
+    if(record?.phase!=="promoted") await save("promoted");
+    const ok = await io.smoke(bad,sha,c.snapshot.key,id,true).catch(()=>false);
+    const g = await recoveryLock();
+    const allowed=g.publish && !g.reportOnly && g.protectedMain &&
+      await io.policy().then(p=>verdict(c,p).decision==="ready").catch(()=>false);
+    if(!ok || !allowed || await io.main()!==sha) {
+      await save("rollback-pending");
+      return restore(bad);
+    }
+    requireMatch(await io.alias()===bad,"Superseded during verification");
+    await save("verified",{publicVerification:verification(bad,sha,c.snapshot.key,id)});
+    return "verified" as const;
+  };
+  if(record?.phase==="promotion-pending" || record?.phase==="promoted") {
+    const owner=await io.alias();
+    if(owner===record.staged) return finish(deployment.parse(owner),commit.parse(record.merged));
+    requireMatch(owner===good && record.phase==="promotion-pending","Alias changed during interruption");
+  }
+  const decision = verdict(c,await io.policy());
+  if (decision.decision === "retry") throw new Pending("Reconcile before retry");
+  requireMatch(decision.decision !== "hold",decision.reasons.join(", "));
   if (record?.phase === "verified") {
-    requireMatch(await io.alias() === record.staged && await io.smoke(deployment.parse(record.staged),commit.parse(record.merged),record.key,id,true) &&
-      await io.alias() === record.staged,
+    requireMatch(await io.main() === record.merged && await io.alias() === record.staged && await io.smoke(deployment.parse(record.staged),commit.parse(record.merged),record.key,id,true) &&
+      await io.alias() === record.staged && await io.main() === record.merged,
       "Verified deployment no longer current");
     return "verified";
   }
@@ -129,11 +159,11 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
     requireMatch(p.tree === c.tree && p.pathsHash === c.pathsHash && p.base === base &&
       (!record?.head || record.head === p.head && record.pr === p.pr),"Candidate tree, base or head changed");
     if (!record?.head) await save("proposed",{head:p.head,pr:p.pr});
+    if (p.checks === "waiting") throw new Pending("Checks pending");
+    requireMatch(p.checks === "passed","Failed CI or preview");
     let m = await io.merged(p.pr);
     if (!m) {
       requireMatch(!record?.merged && await io.alias() === good && await io.main() === base, "Main advanced");
-      if (p.checks === "waiting") throw new Pending("Checks pending");
-      requireMatch(p.checks === "passed","Failed CI or preview");
       await guard();
       await io.merge(p.pr,base,p.head);
       m = await io.merged(p.pr);
@@ -160,23 +190,22 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
     } else {
       requireMatch(owner === good && record?.phase !== "promoted","Alias race");
       requireMatch(await io.smoke(d.id,m.sha,c.snapshot.key,id,false),"Staged smoke failed");
+      const preview = await io.proposal(id);
+      requireMatch(preview && preview.pr===p.pr && preview.head===p.head && preview.tree===p.tree &&
+        preview.base===base && preview.pathsHash===p.pathsHash,"Superseded preview");
+      if (preview.checks === "waiting") throw new Pending("Checks pending");
+      requireMatch(preview.checks === "passed","Preview failed after staging");
+      const current=await io.deployment(m.sha);
+      requireMatch(current && current.id===d.id && current.production && current.sha===m.sha && current.tree===c.tree &&
+        current.ready && current.ci==="passed","Production checks no longer valid");
       if (record?.phase !== "promotion-pending") await save("promotion-pending");
       await guard();
       requireMatch(await io.main() === m.sha && await io.alias() === good,"Release superseded");
       await io.assign(good,d.id);
     }
-    requireMatch(await io.alias() === d.id, "Promotion uncertain");
-    if (record?.phase !== "promoted") await save("promoted");
-    const ok = await io.smoke(d.id,m.sha,c.snapshot.key,id,true).catch(() => false);
-    if (!ok) {
-      await save("rollback-pending");
-      return restore(d.id);
-    }
-    requireMatch(await io.alias() === d.id && await io.main() === m.sha,"Superseded during verification");
-    await save("verified",{publicVerification:verification(d.id,m.sha,c.snapshot.key,id)});
-    return "verified";
+    return finish(d.id,m.sha);
   } catch (error) {
-    if (error instanceof Conflict && record && !["rollback-pending","rolled-back","verified"].includes(record.phase)) await save("held");
+    if (error instanceof Conflict && record && !["promotion-pending","promoted","rollback-pending","rolled-back","verified"].includes(record.phase)) await save("held");
     throw error;
   }
 }

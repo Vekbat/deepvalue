@@ -170,3 +170,65 @@ describe("interrupted release reconciliation",()=>{
     }
   });
 });
+
+describe("rollback is independent of new publication authority",()=>{
+  it.each([next,"promoted"])("recovers an interrupted assignment at %s after the kill switch is engaged",async point=>{
+    const {state,records,run,writes}=simulation();
+    state.interruption=point;
+    await expect(run()).rejects.toThrow("runner lost");
+    expect(state.owner).toBe(next);
+    state.enabled=false;
+    state.publicOK=false;
+    await expect(run()).rejects.toThrow("Restored");
+    expect(records.at(-1)?.phase).toBe("rolled-back");
+    expect(writes).toEqual(["propose","merge","stage",next,previous]);
+  });
+  it.each([next,"rollback-pending"])("restores a known bad public artifact despite rights revocation at %s",async point=>{
+    const {state,records,io,run}=simulation();
+    state.interruption=point;
+    state.publicOK=false;
+    await expect(run()).rejects.toThrow("runner lost");
+    io.policy=async()=>({required:["Example"],approved:new Set()});
+    await expect(run()).rejects.toThrow("Restored");
+    expect(records.at(-1)?.phase).toBe("rolled-back");
+    expect(state.owner).toBe(previous);
+  });
+  it("leaves pending work resumable if the release lock expires",async()=>{
+    const {state,records,run}=simulation();
+    state.interruption=next;
+    await expect(run()).rejects.toThrow("runner lost");
+    state.locked=false;
+    await expect(run()).rejects.toThrow(Conflict);
+    expect(records.at(-1)?.phase).toBe("promotion-pending");
+    state.locked=true;
+    expect(await run()).toBe("verified");
+  });
+});
+
+it("rechecks the same preview after an interrupted merge and rejects a superseded receipt",async()=>{
+  for(const ci of ["waiting","failed"] as const) {
+    const {state,run,writes}=simulation();
+    state.interruption="merge";
+    await expect(run()).rejects.toThrow("runner lost");
+    state.ci=ci;
+    await expect(run()).rejects.toThrow(ci==="waiting"?Pending:Conflict);
+    expect(writes).toEqual(["propose","merge"]);
+    expect(state.owner).toBe(previous);
+  }
+  const {state,run}=simulation();
+  expect(await run()).toBe("verified");
+  state.branch=head;
+  await expect(run()).rejects.toThrow(Conflict);
+});
+it("does not assign when preview checks change after staging",async()=>{
+  const {io,state,run,writes}=simulation();
+  const original=io.smoke;
+  io.smoke=async(d,sha,key,snap,live)=>{
+    const ok=await original(d,sha,key,snap,live);
+    if(!live)state.ci="failed";
+    return ok;
+  };
+  await expect(run()).rejects.toThrow(Conflict);
+  expect(state.owner).toBe(previous);
+  expect(writes).not.toContain(next);
+});
