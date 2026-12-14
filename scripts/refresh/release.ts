@@ -186,9 +186,10 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
     if (!record?.staged) await save("staged",{staged:d.id});
     const owner = await io.alias();
     if (owner === d.id) {
-      requireMatch(record?.phase === "promotion-pending" || record?.phase === "promoted", "Unexpected automatic promotion");
+      // Already-promoted retries returned through finish() before any forward work.
+      requireMatch(record?.phase === "promotion-pending", "Unexpected automatic promotion");
     } else {
-      requireMatch(owner === good && record?.phase !== "promoted","Alias race");
+      requireMatch(owner === good,"Alias race");
       requireMatch(await io.smoke(d.id,m.sha,c.snapshot.key,id,false),"Staged smoke failed");
       const preview = await io.proposal(id);
       requireMatch(preview && preview.pr===p.pr && preview.head===p.head && preview.tree===p.tree &&
