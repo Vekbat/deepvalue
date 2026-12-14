@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import { isIsoDay } from "../../src/data/reference/closedPeriods";
 import { isSession, shift } from "../../src/data/reference/exchangeCalendar";
-import { bounded, RATE_MAX_AGE, RateObservation, SERIES, Transient } from "./sources";
+import { RATE_MAX_AGE, RateObservation, SERIES } from "./sources";
+import { rateCsv } from "./rateCsv";
 
 type Currency = "CAD" | "JPY" | "AUD";
 type Observation = z.infer<typeof RateObservation>;
@@ -11,44 +12,9 @@ const rba = "https://www.rba.gov.au/statistics/tables/csv/f2-data.csv";
 const months = "January February March April May June July August September October November December".split(" ");
 
 async function download(url: string, limit: number, get: typeof fetch) {
-  const bytes = await bounded(async signal => {
-    const response = await get(url, {
-      signal, redirect: "error", credentials: "omit", cache: "no-store",
-      headers: { "User-Agent": "DeepValue/1.0 (public rate diagnostic)", Accept: "text/csv, application/octet-stream" },
-    }).catch((cause: unknown) => {
-      const error = cause as { code?: string; cause?: { code?: string } };
-      if (["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH",
-        "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "UND_ERR_SOCKET"]
-        .includes(error?.cause?.code ?? error?.code ?? "")) throw new Transient("Rate connection");
-      throw Error("Rate request failed");
-    });
-    const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-    const length = response.headers.get("content-length");
-    if (response.status !== 200 || !response.body || response.redirected || (response.url && response.url !== url) ||
-        (mime !== "text/csv" && !(url === rba && mime === "application/octet-stream")) ||
-        (length !== null && (!/^\d+$/.test(length) || Number(length) > limit))) {
-      await response.body?.cancel().catch(() => {});
-      if ([408, 429, 500, 502, 503, 504].includes(response.status)) {
-        const after = response.headers.get("retry-after") ?? "0";
-        const delay = /^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now();
-        throw new Transient("Rate HTTP " + response.status, Number.isFinite(delay) ? delay : 90_000);
-      }
-      throw Error("Invalid rate response");
-    }
-    const reader = response.body.getReader();
-    const buffer = new Uint8Array(limit);
-    let offset = 0;
-    for (;;) {
-      const { done, value } = await reader.read().catch(() => { throw new Transient("Rate body interrupted"); });
-      if (done) return buffer.subarray(0, offset);
-      if (offset + value.length > limit) {
-        await reader.cancel().catch(() => {});
-        throw Error("Rate CSV size");
-      }
-      buffer.set(value, offset);
-      offset += value.length;
-    }
-  });
+  const bytes = url === rba
+    ? await rateCsv(url, "AUD", limit, ["text/csv", "application/octet-stream"], get)
+    : await rateCsv(url, "JPY", limit, ["text/csv"], get);
   const retrieved = new Date().toISOString();
   const digest = createHash("sha256").update(bytes).digest("hex");
   const lines = new TextDecoder(url === rba ? "utf-8" : "shift_jis", { fatal: true })

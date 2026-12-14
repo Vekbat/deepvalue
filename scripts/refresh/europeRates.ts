@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import { isIsoDay } from "../../src/data/reference/closedPeriods";
 import { isSession, shift } from "../../src/data/reference/exchangeCalendar";
-import { bounded, RATE_MAX_AGE, RateObservation, SERIES, Transient } from "./sources";
+import { RATE_MAX_AGE, RateObservation, SERIES } from "./sources";
+import { rateCsv } from "./rateCsv";
 
 type Currency = "GBP" | "EUR";
-const budget = 90_000;
 const maxBytes = 64 * 1024;
 const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const ecbSeries = "B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y";
@@ -82,35 +82,6 @@ function observations(bytes: Uint8Array, currency: Currency, start: string, sess
   });
 }
 
-async function readCsv(response: Response, url: string, currency: Currency) {
-  const size = response.headers.get("content-length");
-  const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-  if (response.redirected || (response.url && response.url !== url) || response.status !== 200 || !response.body ||
-      (mime !== "text/csv" && mime !== "application/csv") ||
-      (size !== null && (!/^\d+$/.test(size) || Number(size) > maxBytes))) {
-    await response.body?.cancel().catch(() => {});
-    if ([408, 429, 500, 502, 503, 504].includes(response.status)) {
-      const after = response.headers.get("retry-after") ?? "0";
-      const delay = /^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now();
-      throw new Transient(currency + " HTTP " + response.status, Number.isFinite(delay) ? delay : budget);
-    }
-    throw Error(currency + " invalid response");
-  }
-  const reader = response.body.getReader();
-  const bytes = new Uint8Array(maxBytes);
-  let offset = 0;
-  for (;;) {
-    const { done, value } = await reader.read().catch(() => { throw new Transient(currency + " interrupted CSV"); });
-    if (done) return bytes.subarray(0, offset);
-    if (offset + value.length > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw Error(currency + " CSV size");
-    }
-    bytes.set(value, offset);
-    offset += value.length;
-  }
-}
-
 /** Read-only diagnostics. ECB yield curves are for public information only.
  * This reader grants no permission to publish or use observations for valuation. */
 export async function fetchEuropeanRate(currency: Currency, session: string, get: typeof fetch = fetch):
@@ -119,18 +90,6 @@ Promise<z.infer<typeof RateObservation>[]> {
     throw Error("Invalid European rate request");
   const start = shift(session, -RATE_MAX_AGE[currency]);
   const url = endpoint(currency, start, session);
-  const bytes = await bounded(async signal => {
-    const response = await get(url, {
-      signal, redirect: "error", credentials: "omit", cache: "no-store",
-      headers: { "User-Agent": "DeepValue/1.0 (public rate diagnostic)", Accept: "text/csv, application/csv" },
-    }).catch((cause: unknown) => {
-      const error = cause as { code?: string; cause?: { code?: string } };
-      if (["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH",
-        "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "UND_ERR_SOCKET"]
-        .includes(error?.cause?.code ?? error?.code ?? "")) throw new Transient(currency + " connection");
-      throw Error(currency + " request failed");
-    });
-    return readCsv(response, url, currency);
-  }, budget);
+  const bytes = await rateCsv(url, currency, maxBytes, ["text/csv", "application/csv"], get);
   return observations(bytes, currency, start, session);
 }
