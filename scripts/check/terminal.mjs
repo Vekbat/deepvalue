@@ -1,9 +1,12 @@
 // Local-only checks. This browser profile is temporary and starts without personal data.
+import expected from "./terminalExpected.cjs";
 import { chromium } from "playwright-core";
 import { existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { strict as assert } from "node:assert";
+const { universe, chemicalCount, count, apd, specialty } = expected;
+const disagreements = universe.tickers.length + " of " + universe.eligible + " eligible companies";
 const root = join(process.env.HOME, "Library/Caches/ms-playwright");
 const install =
   existsSync(root) &&
@@ -77,14 +80,14 @@ try {
   await page.locator(".dv-chart").first().waitFor({ timeout: 90000 });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
   await page.locator(".dv-peer-test").first().waitFor();
-  assert.equal(await page.locator(".dv-ticker").count(), 131);
-  await page.getByText("131 of 386 eligible companies").waitFor();
-  assert.equal(await page.locator("tr[aria-selected=true]").getAttribute("data-ticker"), "NVDA");
+  assert.equal(await page.locator(".dv-ticker").count(), universe.tickers.length);
+  await page.getByText(disagreements).waitFor();
+  assert.equal(await page.locator("tr[aria-selected=true]").getAttribute("data-ticker"), universe.tickers[0]);
   await page.evaluate(() => document.fonts.ready);
   await shot("monitor-1440");
   await list(/^Chemicals/);
   await page.getByLabel("Sort companies").selectOption("ticker");
-  assert.equal(await page.locator(".dv-ticker").count(), 12);
+  assert.equal(await page.locator(".dv-ticker").count(), chemicalCount);
   await command("APD");
   await page.locator('tr[aria-selected=true][data-ticker="APD"]').waitFor();
   await page.locator("tr[aria-selected=true]").first().focus();
@@ -94,26 +97,26 @@ try {
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowUp");
   await command("Show valuation disagreements");
-  await page.getByText("131 of 386 eligible companies").waitFor();
-  assert.equal(await page.locator(".dv-ticker").count(), 131);
+  await page.getByText(disagreements).waitFor();
+  assert.equal(await page.locator(".dv-ticker").count(), universe.tickers.length);
   await command(
     "Find US specialty chemicals companies trading below 15x EV/EBITDA with positive revenue growth, EBITDA margins above 15% and net leverage below 3x.",
   );
   assert.deepEqual(
-    await page.locator(".dv-coverage tbody tr").evaluateAll((a) => a.map((r) => r.dataset.ticker)),
-    ["PPG"],
+    await page.locator(".dv-coverage tbody tr").evaluateAll((a) => a.map((r) => r.dataset.ticker).sort()),
+    specialty,
   );
   await button("Filters").click();
   assert.equal(await page.getByLabel("Screen field").count(), 4);
   await button("Clear filters").click();
-  await button("Show 500 results").click();
+  await button("Show " + count + " results").click();
   await page.getByLabel("Filter list").fill("zzzzzz");
   await page
     .locator(".dv-empty")
     .getByText(/No matching companies/)
     .waitFor();
   await button("Clear search", page.locator(".dv-empty")).click();
-  assert.equal(await page.locator(".dv-ticker").count(), 500);
+  assert.equal(await page.locator(".dv-ticker").count(), count);
   await list(/^Chemicals/);
   await command("APD");
   await page.getByLabel("Omit one peer").locator('option[value="LIN"]').waitFor({ state: "attached" });
@@ -129,10 +132,10 @@ try {
       .first()
       .click();
     await page.getByLabel("Omit one peer").selectOption("LIN");
-    await page.locator(".dv-peer-result").getByText("$361.46", { exact: true }).waitFor();
+    await page.locator(".dv-peer-result").getByText(apd.without, { exact: true }).waitFor();
     await page.getByRole("button", { name: "Peers", exact: true }).click();
     await page.getByRole("heading", { name: "Peer sensitivity" }).waitFor();
-    await page.getByText("$361.46", { exact: true }).first().waitFor();
+    await page.getByText(apd.without, { exact: true }).first().waitFor();
     await check(width, "Peers");
     if (width === 390 || width === 1440) await shot("peers-" + width);
     await page.getByRole("button", { name: "Overview", exact: true }).click();

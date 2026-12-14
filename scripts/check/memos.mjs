@@ -15,13 +15,15 @@ for (const [driver, width, height, ticker] of [
   [webkit, 360, 760, "JPM"],
   [webkit, 390, 844, "APD"],
   [webkit, 844, 390, "NVDA"],
+  [webkit, 932, 430, "HCA"],
+  [webkit, 568, 320, "HST"],
   [webkit, 430, 932, "Q"],
   [webkit, 768, 1024, "PLD"],
   [chromium, 1280, 820, "AIG"],
   [chromium, 1920, 1080, "BRK-B"],
 ]) {
   const touch = driver === webkit;
-  const browser = await driver.launch(touch ? {} : { channel: "chrome" });
+  const browser = await driver.launch(!touch && !process.env.CI ? { channel: "chrome" } : {});
   try {
     const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
     page.setDefaultTimeout(9000);
@@ -46,7 +48,7 @@ for (const [driver, width, height, ticker] of [
     await page.getByRole("button", { name: "Memo", exact: true }).first().waitFor();
     assert.doesNotMatch(await page.locator("body").innerText(), /Reviewed by AI/);
     assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
-    assert(await page.locator("article section").count() > 0);
+    await page.locator("article section").first().waitFor({state:"visible"});
     assert.equal(await page.locator(".memo-unsupported").count(), 0);
     const panel = page.locator("[data-memo-evidence]");
     const cited = panel.getByRole("button", { name: /Cited figures/ });

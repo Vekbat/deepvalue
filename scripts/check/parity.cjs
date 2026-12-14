@@ -29,7 +29,7 @@ async function run() {
   assert.ok(["localhost", "127.0.0.1"].includes(base.hostname));
   const dir = process.env.CHECK_OUT;
   if (dir) fs.mkdirSync(dir, { recursive: true });
-  for (const [engine, sizes] of [[chromium, [[1366, 900], [390, 844], [844, 390]]], [webkit, [[390, 844], [844, 390]]]]) {
+  for (const [engine, sizes] of [[chromium, [[1366, 900], [390, 844], [844, 390]]], [webkit, [[390, 844], [844, 390], [932, 430]]]]) {
     const browser = await engine.launch();
     try {
       const mobile = engine === webkit;
