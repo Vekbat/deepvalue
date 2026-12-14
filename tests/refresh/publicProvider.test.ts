@@ -34,11 +34,21 @@ describe("public market feed policy", () => {
   it("allows existing public market observations but keeps the paid provider disabled", async () => {
     const network = vi.fn<typeof fetch>().mockResolvedValueOnce(success());
     vi.stubGlobal("fetch", network);
+    // Exercise the manual policy independently of the runner's earlier stop.
+    for (const key of ["CI", "GITHUB_ACTIONS", "REFRESH_COLLECT"]) vi.stubEnv(key, undefined);
     expect(() => requirePublicMarketFeed("Yahoo Finance")).not.toThrow();
     expect((await createYahooMarketProvider().history(request)).bars[0].close).toBe(101);
     expect(String(network.mock.calls[0][0])).toMatch(/^https:\/\/query1\.finance\.yahoo\.com\/v8\/finance\/chart\/AAPL\?/);
     await expect(runPrices(["--fmp", "--dry-run"])).rejects.toThrow(/Financial Modeling Prep requires reviewed public/);
     expect(network).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["CI", "GITHUB_ACTIONS", "REFRESH_COLLECT"])("stops paid validation before provider access under %s", async key => {
+    const network = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", network);
+    for (const flag of ["CI", "GITHUB_ACTIONS", "REFRESH_COLLECT"]) vi.stubEnv(flag, flag === key ? "true" : undefined);
+    await expect(runPrices(["--fmp", "--dry-run"])).rejects.toThrow("--fmp is available only for manual validation.");
+    expect(network).not.toHaveBeenCalled();
   });
 
   it("blocks revoked chart, price, benchmark and paid paths before any request regardless of runtime flags", async () => {
