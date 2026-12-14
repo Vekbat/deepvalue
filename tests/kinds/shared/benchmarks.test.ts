@@ -1,3 +1,5 @@
+import { blackRockClaims, dec8, rowe } from "../../helpers/specialist";
+import trow from "@/data/demo/TROW.json";
 import blackrock from "@/data/demo/BLK.json";
 import * as multiples from "@/data/reference/peerMultiples";
 import { describe, expect, it, vi } from "vitest";
@@ -36,7 +38,9 @@ describe("the benchmark companies' saved figures", () => {
     expect(Object.keys(figures)).toEqual(["BLK", "AFL"]);
     const { price, asOf: priceAsOf } = blackrock.quote;
     const ebitda = blackrock.financials.ltm.incomeStatement.ebitda.value;
-    const multiple = (price * 154606029 + 5746333333.333334) / ebitda;
+    const claims = blackRockClaims(price);
+    expect(multiples.savedMultiples("BLK")!.netDebtAndOtherClaims).toBeCloseTo(claims, 4);
+    const multiple = (price * 154606029 + claims) / ebitda;
     expect(multiples.savedMultiples("BLK")).toMatchObject({ price, priceAsOf, dilutedShares: 154606029, ebitda });
     expect(figures.BLK).toEqual({
       ticker: "BLK", figures: { evEbitda: Number(multiple.toFixed(2)) }, priceAsOf,
@@ -50,6 +54,8 @@ describe("the benchmark companies' saved figures", () => {
   });
 
   it("keeps the December 8 BlackRock multiple's own provenance", () => {
+    expect(blackRockClaims(dec8.prices.BLK)).toBeCloseTo(5746333333.333334, 4);
+    expect(rowe(dec8.prices.TROW).evEbitda).toBe(5.82);
     const saved = multiples.savedMultiples("BLK")!;
     const spy = vi.spyOn(multiples, "savedMultiples").mockReturnValueOnce({
       ...saved, price: 1135.08, priceAsOf: "2026-12-08",
@@ -71,7 +77,7 @@ describe("the benchmark companies' saved figures", () => {
     specs.benchmarkTickers = ["BLK", "TROW", "AFL"];
     const parts = await assembleKindWorkspace("parts", company, null, sources);
     expect(Object.keys(parts.context.reference.benchmarks ?? {})).toEqual(["BLK", "TROW", "AFL"]);
-    expect(parts.context.reference.benchmarks!.TROW!.figures.evEbitda).toBe(5.82);
+    expect(parts.context.reference.benchmarks!.TROW!.figures.evEbitda).toBe(rowe(trow.quote.price).evEbitda);
     specs.benchmarkTickers = undefined;
     const other = await assembleKindWorkspace("bank", company, null, sources);
     expect(other.context.reference).not.toHaveProperty("benchmarks");

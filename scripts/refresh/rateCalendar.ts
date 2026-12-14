@@ -13,8 +13,12 @@ const currencies = Object.keys(SERIES) as Currency[];
 export const RATE_POLICY = {
   USD: { zone: "America/New_York", rule: "daily", lag: 0,
     url: "https://home.treasury.gov/policy-issues/treasury-borrowing/interest-rate-statistics/treasury-yield-curve-methodology" },
-  GBP: { zone: "Europe/London", rule: "daily", lag: 1, url: yields.GBP.url },
-  EUR: { zone: "Europe/Berlin", rule: "daily", lag: 0, url: yields.EUR.url },
+  // IUDMNPY is a database series. Its XML LAST_UPDATED dates for December
+  // 1–9, 2026 show two working days, distinct from the next-day curve files.
+  GBP: { zone: "Europe/London", rule: "daily", lag: 2, url: "https://www.bankofengland.co.uk/boeapps/database/Help.asp" },
+  // ECB YC technical notes use the previous business day's closing prices.
+  // The December 11 noon release of SR_10Y carries a December 10 TIME_PERIOD.
+  EUR: { zone: "Europe/Berlin", rule: "daily", lag: 1, url: yields.EUR.url },
   JPY: { zone: "Asia/Tokyo", rule: "daily", lag: 1,
     url: "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/qa.htm" },
   // The Bank publishes in the morning. Its benchmark is a closing yield,
@@ -75,13 +79,20 @@ function fixtureDigest(currency: Currency) {
   return digest(["rehearsal", "rate calendar", currency, "2026-12-18"]);
 }
 
+// Preserve the fixed synthetic drill's original dates and evidence URLs.
+const fixturePolicy = {
+  ...RATE_POLICY,
+  GBP: { ...RATE_POLICY.GBP, lag: 1, url: yields.GBP.url },
+  EUR: { ...RATE_POLICY.EUR, lag: 0 },
+} as const;
+
 // Only for the offline December drill. This assumes an uninterrupted week
 // and simulated vendor confirmation. No market facts or release times.
 export function rateCalendarFixture(): RateCalendar {
   const week = target("2026-12-18");
   const schedules = {} as RateCalendar["schedules"];
   for (const currency of currencies) {
-    const { rule, lag, url } = RATE_POLICY[currency];
+    const { rule, lag, url } = fixturePolicy[currency];
     schedules[currency] = {
       series: SERIES[currency], method: method(currency, week.session), rule, lag,
       url, retrieved: week.cutoff, digest: fixtureDigest(currency),
@@ -91,8 +102,8 @@ export function rateCalendarFixture(): RateCalendar {
   return { schema: 1, fixture: true, friday: week.friday, schedules };
 }
 
-function release(week: Week, currency: Currency, s: z.infer<typeof schedule>) {
-  const policy = RATE_POLICY[currency];
+function release(week: Week, currency: Currency, s: z.infer<typeof schedule>, fixture = false) {
+  const policy = fixture ? fixturePolicy[currency] : RATE_POLICY[currency];
   const source = new URL(s.url);
   const host = new URL(policy.url).hostname;
   if (source.username || source.password || source.port ||
@@ -137,7 +148,7 @@ function releases(week: Week, input: unknown, mode: Mode) {
   const due = {} as Record<Currency, string>;
   const releaseDay = {} as Record<Currency, string>;
   for (const k of currencies) {
-    const expected = release(week, k, c.schedules[k]);
+    const expected = release(week, k, c.schedules[k], c.fixture);
     due[k] = expected.due;
     releaseDay[k] = expected.releaseDay;
   }

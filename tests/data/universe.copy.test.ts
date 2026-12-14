@@ -1,9 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { historicalRows } from "../helpers/comparisons";
+import { kindModel } from "../../scripts/universe/kindModel";
+import { loadSnapshot } from "@/data/providers/demo";
 import { companyKind, type CompanyKind } from "@/data/kinds";
 import { UNIVERSE, hasSnapshot, type CoverageState, type UniverseEntry } from "@/data/universe";
 import { UNIVERSE_COUNTS } from "@/data/universe/directory";
+
+vi.mock("server-only", () => ({}));
 
 /**
  * The README documents the Dec 8 release. Validate the current directory and landing page
@@ -63,7 +68,30 @@ describe("the manifest's own counts", () => {
   });
 });
 
+describe("the current specialist reviews", () => {
+  it("matches each saved model, including insurers moving across the price band", async () => {
+    for (const entry of [...banks, ...reits, ...parts, ...insurers]) {
+      const kind = companyKind(entry);
+      if (kind === "operating") throw Error(entry.ticker);
+      const snapshot = await loadSnapshot(entry.ticker);
+      const { checks, headline } = await kindModel(kind, snapshot);
+      if (kind === "insurer") {
+        expect(snapshot.quote?.price, entry.ticker).toBeGreaterThan(0);
+        expect(headline.perShare, entry.ticker).toBeTypeOf("number");
+        const ratio = headline.perShare! / snapshot.quote!.price;
+        expect(checks.find(c => c.id === "valueToPrice")?.ok, entry.ticker).toBe(ratio >= 0.5 && ratio <= 2);
+      }
+      const partial = kind === "parts" && headline.short === "Partial sum" && headline.perShare === null;
+      const review = partial || checks.some(c => !c.ok);
+      expect(entry.state === "covered-with-review", entry.ticker).toBe(review);
+      expect(Boolean(entry.review), entry.ticker).toBe(review);
+    }
+  });
+});
+
 describe("the README's counts", () => {
+  const originalReview = (kind: CompanyKind) => historicalRows
+    .filter(row => row.kind === kind && row.state === "review").map(row => row.ticker).sort();
   // Original operating coverage by state from 682cdeea3, universe/manifest.json.
   const original = { passed: 243, notes: 5, lens: 36, review: 139 };
 
@@ -88,15 +116,15 @@ describe("the README's counts", () => {
 
   it("identifies the separately reviewed REIT by its saved name and ticker", () => {
     const separate = reits.find(({ ticker }) => ticker === SEPARATE_REIT);
-    expect(separate?.state).toBe("covered-with-review");
+    expect(originalReview("reit")).toContain(SEPARATE_REIT);
     expect(readme).toContain(`${separate?.name} (${SEPARATE_REIT}) is reviewed separately.`);
   });
 
   it("counts the banks and REITs that pass every check, and those marked for review", () => {
-    const pool = [...banks, ...reits.filter((entry) => entry.ticker !== SEPARATE_REIT)];
+    const pool = historicalRows.filter(row => row.kind === "bank" || (row.kind === "reit" && row.ticker !== SEPARATE_REIT));
     expect(stated(/Of these (\d+),/, "the banks and REITs together")).toBe(pool.length);
-    expect(stated(/Of these \d+, (\d+) pass every check/, "the banks and REITs that pass")).toBe(inState(pool, "covered").length);
-    expect(stated(/and (\d+) are marked for review with the driver named \(American Express/, "the banks and REITs under review")).toBe(inState(pool, "covered-with-review").length);
+    expect(stated(/Of these \d+, (\d+) pass every check/, "the banks and REITs that pass")).toBe(pool.filter(row => row.state === "open").length);
+    expect(stated(/and (\d+) are marked for review with the driver named \(American Express/, "the banks and REITs under review")).toBe(pool.filter(row => row.state === "review").length);
   });
 
   it("counts the operating companies that pass every check", () => {
@@ -117,13 +145,14 @@ describe("the README's counts", () => {
 
   it("names the companies it says are under review among the banks, insurers and parts, and no others", () => {
     const named = (names: Record<string, string>): string[] => Object.keys(names).filter((ticker) => readme.includes(names[ticker]!));
-    const review = (list: readonly UniverseEntry[]) => inState(list, "covered-with-review").map((entry) => entry.ticker).sort();
-    expect(review(banks)).toEqual(["AXP", "HOOD", "IBKR", "RKT"]);
-    expect(named({ AXP: "American Express", BNY: "BNY", HOOD: "Robinhood", IBKR: "Interactive Brokers", RKT: "Rocket" }).sort()).toEqual(review(banks));
-    expect(review(reits)).toEqual(["VMRK", "WELL"]);
-    expect(review(insurers)).toEqual(["ALL", "PGR"]);
-    expect(review(parts)).toEqual(["KKR"]);
-    expect(stated(/(\d+) are marked for review with the driver named \(American Express/, "the banks and REITs under review")).toBe(review(banks).length + 1);
+    expect(originalReview("bank")).toEqual(["AXP", "HOOD", "IBKR", "RKT"]);
+    expect(named({ AXP: "American Express", BNY: "BNY", HOOD: "Robinhood", IBKR: "Interactive Brokers", RKT: "Rocket" }).sort()).toEqual(originalReview("bank"));
+    expect(originalReview("reit")).toEqual(["VMRK", "WELL"]);
+    expect(originalReview("insurer")).toEqual(["ALL", "PGR"]);
+    expect(readme).toContain("Allstate and Progressive are under review.");
+    expect(readme).toContain("KKR is under review.");
+    expect(originalReview("parts")).toEqual(["KKR"]);
+    expect(stated(/(\d+) are marked for review with the driver named \(American Express/, "the banks and REITs under review")).toBe(originalReview("bank").length + 1);
   });
 
   it("counts the sum-of-the-parts companies it names", () => {

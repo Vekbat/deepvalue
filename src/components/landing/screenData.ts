@@ -1,4 +1,5 @@
 import "server-only";
+import { screenModelPrice } from "@/terminal/modelPrice";
 import { companyKind } from "@/data/kinds";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import { SAVED_MULTIPLES_PRICE_DATE, savedMultiples } from "@/data/reference/peerMultiples";
@@ -97,7 +98,7 @@ async function build(): Promise<ScreenRow[]> {
       const spec = specFor(loaded.kind);
       const results = spec.evaluate(company, quote, defaults.settings, context);
       const headline = spec.headline(results);
-      const value = headline.perShare;
+      const value = screenModelPrice(headline.perShare);
       const price = quote && finite(quote.price) ? quote.price : null;
       const shares = company.sector ? latestSharesOf(company.sector) : null;
       const share = spec.shareFigures(company, results, quote);
@@ -138,7 +139,9 @@ async function build(): Promise<ScreenRow[]> {
     const subject = peerFigures(financials, entry.name, "LTM", price);
     const comps = compsFor(subject, defaults, loaded.data.peerSeed ?? {});
     const { headline } = headlineOn(loaded.data.lens, { financials, results, comps, subject, price, investmentsAsCash: defaults.investmentsAsCash });
-    const value = finite(headline.value) && headline.value > 0 ? headline.value : null;
+    const dcf = screenModelPrice(headline.dcf);
+    const selected = headline.lead === "dcf" ? dcf : headline.value;
+    const value = finite(selected) && selected > 0 ? selected : null;
     const multiples = savedMultiples(entry.ticker);
     const metrics = multiples ? tradingMetrics(multiples, price) : null;
     const trading = metrics && !withheld && !multiples?.exclusion ? tradingMultiples(metrics) : null;
@@ -157,7 +160,7 @@ async function build(): Promise<ScreenRow[]> {
       marketCap: metrics?.marketValue ?? null,
       value,
       valuation: {
-        dcf: !withheld && results.dcf.base.projectedFinancials.length ? headline.dcf : null,
+        dcf: !withheld && results.dcf.base.projectedFinancials.length ? dcf : null,
         evEbitda: withheld ? null : comps.result.implied.find((r) => r.kind === "evEbitda")?.mid.perShare ?? null,
         priceEarnings: withheld ? null : comps.result.implied.find((r) => r.kind === "priceEarnings")?.mid.perShare ?? null,
         review: withheld ?? entry.review ?? null,

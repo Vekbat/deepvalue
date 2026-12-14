@@ -1,6 +1,10 @@
 import {comparisonGroups,historicalRows} from "./helpers/comparisons"
 import {describe,it,expect,vi} from 'vitest'
 import {research,snapshot} from '@/terminal/data'
+import * as terminal from '@/terminal/data'
+import apd from '@/data/demo/APD.json'
+import {dec8} from './fixtures/dec2026'
+import {dec8Price,peerEstimate,withDec8Peers} from './helpers/terminalPeers'
 import {GET} from '@/app/api/terminal/route'
 import {specialty,findRows,screenReason,split,requestFilter} from '@/terminal/filters'
 import {PRECEDENT_LIBRARY} from '@/data/precedents/library'
@@ -29,7 +33,9 @@ expect(restore('bad',new URLSearchParams())).toEqual(fresh)
 },30000)
 it('reconciles Air Products with the stored business inputs and filing provenance',async()=>{
 const d=await research('APD')
-const set=d?.peers?.sets
+expect(d?.peers?.sets[0].price).toBeCloseTo(peerEstimate('APD').price,6)
+expect(d?.peers?.sets.find(r=>r.excluded==='LIN')?.price).toBeCloseTo(peerEstimate('APD','LIN').price,2)
+const set=(await withDec8Peers('APD',research))?.peers?.sets
 expect(set?.[0].price).toBeCloseTo(((19.2187003265+20.0840989165)/2*4697.1-13841.9)/222.693409,6)
 expect(set?.find(r=>r.excluded==='LIN')?.price).toBeCloseTo(361.46,2)
 expect(d?.history.at(-1)?.capex?.value).toBe(-4203900000)
@@ -49,8 +55,21 @@ const get=(s:string)=>GET(new Request('https://example.test/api/terminal?symbols
 expect((await get('../test')).status).toBe(400)
 expect((await get('APD&snapshot=stale')).status).toBe(409)
 const data=await(await get('APD,MISSING')).json()
-expect(data.results[0].price).toBe(310.55)
+expect(data.date).toBe(apd.quote.asOf)
+expect(data.results[0].price).toBe(apd.quote.price)
 expect(data.results[1].error).toBeTruthy()
+const saved=await snapshot()
+const row=saved.rows.find(r=>r.ticker==='APD')!
+const loader=vi.spyOn(terminal,'snapshot').mockResolvedValueOnce({
+  ...saved,key:'dec8',date:dec8,rows:[{...row,price:dec8Price('APD')}],
+})
+try {
+  const historical=await(await get('APD,MISSING')).json()
+  expect(historical.results[0].price).toBe(310.55)
+  expect(historical.results[1].error).toBeTruthy()
+} finally {
+  loader.mockRestore()
+}
 },30000)
 it('rejects swapped claim meanings',()=>{
 expect(quoteStates('premiumPercent',25,'A price of $25 per share')).toBe(false)

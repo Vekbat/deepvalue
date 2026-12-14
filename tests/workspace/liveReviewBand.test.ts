@@ -1,3 +1,4 @@
+import verizon from "@/data/demo/VZ.json";
 import { historicalDcf, newmontChange, rollingDcf } from "../fixtures/dec2026";
 import { describe, expect, it, vi } from "vitest";
 import { toHistoricalFinancials } from "@/data/model";
@@ -52,15 +53,17 @@ describe("an edited model's review (finding 2)", () => {
 
   it("keeps Verizon's band review at terminal growth 2.51%, on the edited headline, without moving the lead", async () => {
     const start = await edit("VZ", 0.025);
-    const close = start.data.quote!.asOf;
+    const { asOf: close, price: savedClose } = verizon.quote;
+    expect(start.data.quote).toMatchObject({ asOf: close, price: savedClose });
+    expect(savedClose).toBeGreaterThan(0);
     const base = rollingDcf("VZ", close);
     const edited = rollingDcf("VZ", close, 0.0251);
     const band = (v: number) =>
-      `The headline ($${v.toFixed(2)} a share) is ${(v / base.price).toFixed(2)}x the share price, outside 0.5x to 2x`;
+      `The headline ($${v.toFixed(2)} a share) is ${(v / savedClose).toFixed(2)}x the share price, outside 0.5x to 2x`;
     expect(start.data.lens!.review).toContain(band(base.value));
     const { results, lens, lead, price } = await edit("VZ", 0.0251);
     const value = results.dcf.base.impliedSharePrice;
-    expect(price).toBe(base.price);
+    expect(price).toBe(savedClose);
     expect(value).toBeCloseTo(edited.value, 9);
     expect(value / price!).toBeGreaterThan(2);
     expect(lens.review).toContain(band(edited.value));

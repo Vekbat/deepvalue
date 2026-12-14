@@ -43,6 +43,24 @@ describe("SEC acceptance at the exchange close", () => {
     expect(recent.form).toHaveLength(3);
   });
 
+  it("uses an amendment's exact accession when Company Facts labels it with its base form", () => {
+    // UNFI 0001020859-15-000044 is 10-K/A in Submissions and 10-K in Company Facts.
+    const selected = filingsAtClose(input, window);
+    const raw = facts();
+    const amendment = raw.facts["us-gaap"].Revenues.units!.USD[1];
+    amendment.form = "10-Q";
+    const rows = factsAtClose(raw, selected).facts["us-gaap"].Revenues.units!.USD;
+    expect(rows).toEqual([{ ...amendment, form: "10-Q/A" }]);
+    expect(amendment.form).toBe("10-Q");
+    for (const invalid of ["10-K", "10-K/A", "8-K"]) {
+      amendment.form = invalid;
+      expect(() => factsAtClose(raw, selected)).toThrow(/Invalid SEC fact/);
+    }
+    const original = facts();
+    original.facts["us-gaap"].Revenues.units!.USD[0].form = "10-Q/A";
+    expect(() => factsAtClose(original, selected)).toThrow(/Invalid SEC fact/);
+  });
+
   it("holds missing acceptance times, late facts, missing accession joins and incomplete source records", () => {
     const selected = filingsAtClose(input, window);
     expect(() => filingsAtClose({ filings: { recent: { ...recent, acceptanceDateTime: [] } } }, window)).toThrow(/acceptance/);

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { reconcileReviewedFilings } from "@/data/mapping/reviewedFilings";
+import { buildCompanyFinancials, type CompanyFactsJson } from "@/data/mapping/build";
+import { basisIssue } from "@/data/universe/eligibility";
 import { toHistoricalFinancials } from "@/data/model";
 import { loadSnapshot } from "@/data/providers/demo";
 import { assertFilingBasis } from "@/data/providers/edgar/eligibility";
@@ -10,6 +12,103 @@ import { peerFigures } from "@/workspace/peers";
 
 vi.mock("server-only", () => ({}));
 const M = 1e6;
+
+describe("NVIDIA October 2026 securities", () => {
+  // SEC company facts for Q3 and the prior full year. The issuer-specific
+  // NonMarketableSecurities tag is in the 10-Q instance only.
+  const end = "2026-10-25", accession = "0001045810-26-000101";
+  const q3 = { end, accn: accession, form: "10-Q", filed: "2026-12-09", fy: 2027, fp: "Q3" };
+  const balances = {
+    AssetsCurrent: 221994, CashAndCashEquivalentsAtCarryingValue: 29089, DebtSecuritiesCurrent: 24423,
+    EquitySecuritiesFvNi: 44219, AccountsReceivableNetCurrent: 81033, InventoryNet: 39724,
+    PrepaidExpenseAndOtherAssetsCurrent: 3506, PropertyPlantAndEquipmentNet: 19227,
+    Goodwill: 26451, IntangibleAssetsNetExcludingGoodwill: 4056, Assets: 372188,
+    Liabilities: 105522, LiabilitiesCurrent: 54361, LongTermDebtNoncurrent: 32371, StockholdersEquity: 266666,
+  };
+  const gaap: CompanyFactsJson["facts"][string] = Object.fromEntries(Object.entries(balances).map(([tag, dollars]) =>
+    [tag, { units: { USD: [{ ...q3, val: dollars * M }] } }]));
+  gaap.Revenues = { units: { USD: [
+    { start: "2025-01-27", end: "2026-01-25", val: 215938 * M, accn: "0001045810-26-000021", form: "10-K", filed: "2026-02-25", fy: 2026, fp: "FY" },
+    { ...q3, start: "2025-01-27", end: "2025-10-26", val: 147811 * M },
+    { ...q3, start: "2026-01-26", val: 293681 * M },
+    { ...q3, start: "2026-07-27", val: 115844 * M },
+  ] } };
+  async function build(facts = gaap) {
+    const { financials: { identity } } = await loadSnapshot("NVDA");
+    return buildCompanyFinancials({ identity, facts: { facts: { "us-gaap": structuredClone(facts) } }, retrievedAt: "2026-12-11" });
+  }
+
+  it("counts both marketable lines and the private mark once, with the 10-Q as the source", async () => {
+    const company = reconcileReviewedFilings(await build());
+    const filing = company.filings.findIndex(f => f.accession === accession);
+    for (const b of [company.quarterly.balanceSheets.at(-1)!, company.ltm.balanceSheet!]) {
+      expect(b.nonMarketableSecurities).toEqual({ value: 65528 * M,
+        source: { kind: "reported", taxonomy: "nvda", tag: "NonMarketableSecurities", end, filing } });
+      expect(b.shortTermInvestments?.value).toBe((24423 + 44219) * M);
+      expect(b.otherCurrentAssets?.value).toBe(3506 * M);
+      expect(b.otherNonCurrentAssets?.value).toBe((6383 + 11383 + 65528 + 17166) * M);
+      expect(b.totalAssets?.value).toBe((105522 + 266666) * M);
+    }
+    const plain = toHistoricalFinancials(company);
+    expect(strategicHoldings(plain)?.basis).toContain("10-Q 0001045810-26-000101");
+    expect(peerFigures(plain, "NVDA", "LTM", 129.86).netDebtAndOtherClaims).toBe((32371 - 29089 - 24423 - 44219 - 65528) * M);
+    const before = structuredClone(company);
+    expect(reconcileReviewedFilings(company)).toEqual(before);
+    plain.ltm.balanceSheet!.longTermInvestments = 65528 * M;
+    expect(strategicHoldings(plain)).toBeNull();
+  });
+
+  it("requires a filed marketable equity line and a matching current-assets subtotal", async () => {
+    for (const tag of ["EquitySecuritiesFvNi", "PrepaidExpenseAndOtherAssetsCurrent", "InventoryNet"]) {
+      const facts = structuredClone(gaap);
+      delete facts[tag];
+      expect((await build(facts)).ltm.balanceSheet!.shortTermInvestments?.value).toBe(24423 * M);
+    }
+    const mismatch = structuredClone(gaap);
+    mismatch.EquitySecuritiesFvNi!.units!.USD![0]!.val -= M;
+    expect((await build(mismatch)).ltm.balanceSheet!.shortTermInvestments?.value).toBe(24423 * M);
+  });
+
+  it("rejects another period, unpublished, unrelated, or overlapping holdings", async () => {
+    const company = await build();
+    for (const mutate of [
+      (c: typeof company) => { c.source.retrievedAt = "2026-12-08"; },
+      (c: typeof company) => { c.filings = c.filings.filter(f => f.accession !== accession); },
+      (c: typeof company) => { c.identity.cik = "0000000001"; },
+      (c: typeof company) => { c.ltm.balanceSheet!.date = "2026-07-26"; },
+      (c: typeof company) => { c.ltm.balanceSheet!.longTermInvestments = c.ltm.balanceSheet!.otherNonCurrentAssets; },
+    ]) {
+      const data = structuredClone(company);
+      mutate(data);
+      expect(reconcileReviewedFilings(data).ltm.balanceSheet!.nonMarketableSecurities).toBeUndefined();
+    }
+  });
+
+  it("keeps the December 8 interim release distinct from the later filing", async () => {
+    // Exhibit 99.1 as saved at 0ae97d32. Keep the original disclosure
+    // available after the saved company advances to the December 9 10-Q.
+    const { financials: template } = await loadSnapshot("NVDA");
+    const blank = <T extends object>(statement: T) => ({
+      ...Object.fromEntries(Object.keys(statement).map(k => [k, null])),
+      date: end, fiscalYear: 2027, period: "LTM",
+    } as T);
+    const filing = 0;
+    const company: typeof template = {
+      identity: template.identity, currency: "USD", warnings: [],
+      source: { provider: "sec-edgar", retrievedAt: "2026-12-08" },
+      filings: [{ form: "8-K", accession: "0001045810-26-000088", filed: "2026-11-17" }],
+      annual: { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] },
+      quarterly: { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] },
+      ltm: { balanceSheet: blank(template.ltm.balanceSheet!), incomeStatement: blank(template.ltm.incomeStatement!), cashFlowStatement: null },
+    };
+    company.ltm.balanceSheet!.nonMarketableSecurities = { value: 65528 * M,
+      source: { kind: "reported", taxonomy: "filing", tag: "Non-marketable securities", filing, end } };
+    const before = structuredClone(company);
+    expect(reconcileReviewedFilings(company)).toEqual(before);
+    expect(basisIssue(company, "2026-12-08")).toBeUndefined();
+    expect(strategicHoldings(toHistoricalFinancials(company))?.basis).toContain("8-K 0001045810-26-000088, Exhibit 99.1");
+  });
+});
 
 describe("reviewed September 2026 filing corrections", () => {
   it.each(["ABNB", "AMZN", "APD", "DUK", "SMCI", "URI", "CLX", "FERG"])("%s balances, respects the close, and never compounds an adjustment", async ticker => {

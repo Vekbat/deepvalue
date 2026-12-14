@@ -6,9 +6,11 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { buildSnapshot } from "../../src/terminal/data";
 import { marketManifest } from "./manifest";
+import { outsidePeers } from "../../src/workspace/peers";
+import { captureMarket, marketSummary } from "./marketCapture";
 import { SecProbeReport } from "./secProbe";
 import { filingInterval, publicComparison, rateSummary } from "./diagnostics";
-import { activityCounts } from "./secActivity";
+import { activityCounts, reviewCounts } from "./secActivity";
 import { MarketManifest, MarketStatus } from "../../src/data/marketStatus";
 import { freshness, target } from "../../src/data/reference/exchangeCalendar";
 import { Run, modes } from "./contract";
@@ -65,10 +67,12 @@ async function main() {
     throw Error("Outdated SEC preflight");
   const activity=sec?.activity;
   const events=activity && activityCounts(activity);
+  const reviews=activity && reviewCounts(activity);
   let published:z.infer<typeof MarketStatus>|null=null;
   const checkPublic=mode==="weekly" || mode==="recovery" || (mode==="dry-run" && live);
   const interval=filingInterval(saved.date,week,Date.now());
-  const foreignEnabled=live && process.env.REFRESH_COLLECT_RATES!=="false";
+  const treasuryEnabled=live && (process.env.REFRESH_COLLECT_TREASURY ?? "true")==="true";
+  const foreignEnabled=treasuryEnabled && process.env.REFRESH_COLLECT_RATES!=="false";
   if (checkPublic) {
     try {
       const response=await fetch("https://deepvalue-app.vercel.app/api/market-status",{
@@ -84,21 +88,25 @@ async function main() {
   const comparison = publicComparison(saved,base,checkPublic,published,new Date());
   if(comparison.hold) holds.push(comparison.hold);
   if (mode==="weekly" || mode==="dry-run") {
-    if (!live) holds.push("Live Treasury collection disabled");
+    if (!treasuryEnabled) holds.push("Live Treasury collection disabled");
     if (!sec) holds.push("Missing SEC issuer directory check");
     else if (!sec.success) { holds.push(sec.error!); retry ||= sec.retryable; }
     else if (interval) holds.push(interval);
-    else if (!activity || !events) holds.push("Missing SEC submission window");
+    else if (!activity || !events || !reviews) holds.push("Missing SEC submission window");
     else if (activity.previous!==saved.date || activity.session!==week.session ||
       Date.parse(activity.sampled)>Date.now() || Date.parse(activity.sampled)<Date.parse(week.close)) {
       holds.push("SEC filing window does not match the saved and requested sessions");
     } else {
       if(activity.interrupted) { retry=true; holds.push("SEC submissions check interrupted"); }
       if(activity.failures.length) holds.push("Invalid or incomplete SEC submissions for "+activity.failures.length+" issuers");
+      const { counts } = reviews;
+      if (counts.interrupted) { retry=true; holds.push("SEC Company Facts check interrupted"); }
+      if (counts.invalid || counts["not-requested"]) holds.push("Incomplete SEC Company Facts evidence");
+      if (counts.missing || counts.exception || counts.failed) holds.push("Unresolved reported balance sheet totals");
       if(events.periodic) holds.push(events.periodic+" periodic filings require mapping and reconciliation");
-      if(events.events) holds.push(events.events+" events require evidence review");
+      if(events.events) holds.push(events.events+" issuer reviews are open for "+reviews.distinctFilings+" event filings");
     }
-    if (live) {
+    if (treasuryEnabled) {
       try {
         const rows = await fetchTreasury(Number(week.session.slice(0,4)));
         treasury = rows.map(x=>x.date).filter(x=>x<=week.session).sort().at(-1)??null;
@@ -120,6 +128,12 @@ async function main() {
     if (!config.publish || config.reportOnly) holds.push("Publication interlock active");
   }
   if (mode==="recovery") holds.push("Recovery inspection only. Reconcile verified deployment and alias first");
+  const companies = data.rows.map(row => row.ticker);
+  const market = await captureMarket(run, [...companies, ...outsidePeers(companies)], saved.companies + saved.outsidePeers);
+  if (market && !market.complete) {
+    holds.push("Incomplete market capture for " + market.session);
+    retry ||= market.retryable;
+  }
   const disposition = !holds.length ? "diagnostic" : retry && holds.length===1 ? "retry" : "hold";
   const read=(path:string)=>JSON.parse(readFileSync("src/data/reference/"+path+".json","utf8"));
   const rates=z.record(z.string(),z.object({asOf:z.iso.date()})).parse(read("yields"));
@@ -130,20 +144,28 @@ async function main() {
     monthly:Object.values(series).filter(s=>s.monthly).length,subsidiaries:Object.keys(claims).length,
     currencies:Object.fromEntries(Object.entries(rates).map(([ticker,row])=>[ticker,row.asOf]))};
   const report = {run,mode,live,paidAI:false,spend:0,publish:false,disposition,holds,checkout:saved,disclosures,foreignEnabled,publicVerified:comparison.verified,
-    published,coverage,sec,rateDiagnostics:foreign,investigation:investigation && {ticker:investigation.ticker,price:investigation.price,
+    published,coverage,market,sec,reviews,treasuryEnabled,rateDiagnostics:foreign,investigation:investigation && {ticker:investigation.ticker,price:investigation.price,
       period:investigation.periodEnd,method:investigation.method,valuation:investigation.value,state:investigation.state},
     freshness:freshness(saved.date,new Date()), treasuryObserved:treasury, durationMs:Date.now()-start};
   const summary = [
-    "### Friday market check", "", "Mode **"+mode+"** · "+disposition+" · "+rateSummary(live,foreignEnabled)+" · publishing off · paid AI off",
+    "### Friday market check", "", "Mode **"+mode+"** · "+disposition+" · "+rateSummary(treasuryEnabled,foreignEnabled)+" · publishing off · paid AI off",
     "","Target "+week.session+" · "+comparison.checkout,"",comparison.summary,
     "",saved.companies+" companies, "+saved.outsidePeers+" outside peers, Treasury "+saved.treasury+", index "+saved.membership+", beta week "+saved.betaWeek,
-    "",coverage.quotes+" closes, "+coverage.subsidiaries+" listed subsidiaries, "+coverage.weekly+" weekly and "+coverage.monthly+" monthly betas",
+    "","Saved "+coverage.quotes+" closes, "+coverage.subsidiaries+" listed subsidiaries, "+coverage.weekly+" weekly and "+coverage.monthly+" monthly betas",
+    "",...marketSummary(market),
     "",Object.entries(coverage.currencies).map(([ccy,date])=>ccy+" "+date).join(" · "),
     "",disclosures.checked+" disclosures, "+saved.reviewed+" matching reviews, "+saved.local+" local brief"+(saved.local===1?"":"s"),
     "",...(sec?["SEC directory "+sec.matched+"/"+sec.expected+" matched"]:[]),
-    ...(activity && events?["SEC submissions "+activity.checked+"/"+activity.expected+" · periodic "+events.periodic+
-      " · events "+events.events+" · deferred "+events.deferred,
-      ...activity.changes.filter(c=>c.periodic.count>0).slice(0,12).map(c=>" - "+c.symbol+" · "+c.periodic.count+" periodic · "+c.periodic.example),
+    ...(activity && events && reviews?["SEC submissions "+activity.checked+"/"+activity.expected+" · periodic "+events.periodic+
+      " · event filings "+reviews.distinctFilings+" · issuer reviews "+events.events+" · deferred "+events.deferred,
+      "Reported assets and total liabilities plus equity · "+reviews.counts.tied+"/"+events.periodic+" matched by accession",
+      "Issuer reviews · "+Object.entries(reviews.events).map(([k,v])=>k+" "+v).join(" · "),
+      "Distinct filings flagged for possible transactions · "+reviews.transactionFilings,
+      ...activity.changes.flatMap(c=>c.reports.map(({target:t,review})=>
+        " - "+c.symbol+" · "+t.form+" · "+t.period+" · "+t.accession+" · "+
+        (typeof review==="string"?review:review.balance))).slice(0,30),
+      ...activity.changes.flatMap(c=>c.queue.filter(e=>e.classification==="transaction").map(e=>
+        " - "+c.symbol+" · possible transaction · "+e.form+" · "+e.accession)).slice(0,20),
       ...activity.failures.slice(0,12).map(t=>" - "+t+" · filing window unavailable")]:[]),
     ...(treasury?["Latest Treasury observation "+treasury]:[]),
     ...foreign.map(item=>item.currency+" "+(item.observed??"unavailable")+" · "+item.status),

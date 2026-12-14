@@ -1,6 +1,6 @@
 // Public repository. A display-only entitlement cannot satisfy this policy.
-// Changes require a reviewed source contract. No secret or runtime variable
-// alone can enable redistribution or privileged release actions.
+// Record owner-confirmed scope in code. A runtime flag cannot grant additional
+// feeds, permit a paid call or authorize a privileged release.
 export const providers = {
   "Yahoo Finance": ["daily OHLC and splits","adjusted security and index returns","foreign closes, shares and FX"],
   "Index membership": ["effective constituents and share classes"],
@@ -12,7 +12,8 @@ export const providers = {
   "Trading Economics": ["CHF Switzerland 10Y"],
   "NYU Stern": ["premium, beta, leverage, multiple and spread vintages"],
 } as const;
-export const approvedPublicFeeds:ReadonlySet<string> = new Set(["SEC EDGAR","US Treasury"]);
+// Existing chart, history, share and FX inputs for public Git, app and exports.
+export const approvedPublicFeeds:ReadonlySet<string> = new Set(["SEC EDGAR","US Treasury","Yahoo Finance"]);
 export const requiredPublicFeeds = ["SEC EDGAR","US Treasury",...Object.keys(providers)] as const;
 export const publicPolicy = {required:requiredPublicFeeds, approved:approvedPublicFeeds};
 export function controls(env:NodeJS.ProcessEnv) {

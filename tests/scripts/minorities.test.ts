@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import file from "@/data/reference/listedMinorities.json";
 import { lastSession, shift } from "@/data/reference/exchangeCalendar";
-import { buildMinorities, validateMinorities } from "../../scripts/refresh/minorities";
+import { buildMinorities, REVIEWED_OWNERSHIP, validateMinorities } from "../../scripts/refresh/minorities";
 import { minorityFixture } from "../../scripts/refresh/minoritiesFixture";
 import { writeMinorities } from "../../scripts/universe/listed-minorities";
 
@@ -59,6 +59,45 @@ describe("listed minority claims", () => {
     data.observations.reverse();
     data.fx.reverse();
     expect(JSON.stringify(buildMinorities(data,session))).toBe(JSON.stringify(saved));
+  });
+
+  it("applies the September stakes to Dec 11 and pins each live filing, including the retained Imperial annual basis", () => {
+    const day = "2026-12-11";
+    const data = minorityFixture(day);
+    data.provider = "Yahoo Finance";
+    expect(() => buildMinorities(data,day)).toThrow(/ownership filing needs review/);
+    for (const row of data.observations) {
+      row.ownership = { ...REVIEWED_OWNERSHIP[row.parent as keyof typeof REVIEWED_OWNERSHIP] };
+    }
+    // Captured Dec 11 Hong Kong closes and USD per HKD. The former annual
+    // basis used 25.20% and 28% minorities instead of 24.44% and 29%.
+    data.observations[0].price = 10.130000114440918;
+    data.observations[1].price = 3.8299999237060547;
+    data.fx[0].close = 0.12771391868591309;
+    data.fx[0].published = "2026-12-11T22:30:00.000Z";
+    const saved = buildMinorities(data,day);
+    expect(saved.parents.LVS).toMatchObject({
+      parentShare:0.7556, ownershipFiled:"2026-10-23T20:09:33.000Z", minorityValueUsd:2559050116,
+      ownershipSource:expect.stringContaining("10-Q for 2026-09-30 (0001300514-26-000103)"),
+    });
+    expect(saved.parents.WYNN).toMatchObject({
+      parentShare:0.71, ownershipFiled:"2026-11-05T21:42:09.000Z", minorityValueUsd:743221043,
+      ownershipSource:expect.stringContaining("10-Q for 2026-09-30 (0001174922-26-000079)"),
+    });
+    expect(saved.parents.XOM.ownershipSource).toContain("10-K for 2025-12-31 (0000049938-26-000009)");
+    for (const change of [
+      {form:"10-K"}, {accession:"0001300514-26-000013"}, {filed:"2026-10-23T20:09:34.000Z"},
+      {quote:"74.80% ownership of Sands China Ltd"}, {parentShare:0.748}, {period:"2025-12-31"},
+    ]) {
+      const altered = structuredClone(data);
+      Object.assign(altered.observations[0].ownership, change);
+      expect(() => buildMinorities(altered,day)).toThrow(/ownership filing needs review/);
+    }
+    const stale = structuredClone(saved);
+    stale.parents.WYNN.ownershipFiled = "2026-03-02T21:13:13.000Z";
+    expect(() => validateMinorities(stale,day)).toThrow(/ineligible ownership/);
+    saved.parents.LVS.ownershipSource = saved.parents.LVS.ownershipSource.replace("000103", "000013");
+    expect(() => validateMinorities(saved,day)).toThrow(/ineligible ownership/);
   });
 
   it("uses a local prior close only when supported by independent holiday evidence, keeping US FX and filing dates", () => {

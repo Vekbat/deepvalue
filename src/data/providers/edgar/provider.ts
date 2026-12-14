@@ -22,6 +22,8 @@ import {
   type FinancialsProvider,
 } from "../types";
 import { reconcileReviewedFilings } from "../../mapping/reviewedFilings";
+import { retainCashEvidence } from "../../mapping/cashEvidence";
+import { applyReviewedCover } from "../../mapping/coverShares";
 import { applySupplements, conceptsOf, TARGETS, type AppliedSupplement, type SupplementFiling } from "../../mapping/applySupplements";
 import {
   applyCashFlowStatement,
@@ -681,6 +683,8 @@ export class EdgarProvider implements FinancialsProvider {
       financials.filings = financials.filings.map(ref => accepted.has(ref.accession)
         ? { ...ref, accepted: accepted.get(ref.accession) } : ref);
       assertFilingBasis(financials, window.session);
+      applyReviewedCover(financials, window.session);
+      retainCashEvidence(financials, ownFacts);
     }
     return financials;
   }

@@ -194,6 +194,23 @@ describe("the rest of the workbook", () => {
     }
   });
 
+  it("seeds a deeply negative buyout IRR from editable cash flows without using the cached return", () => {
+    const book = buildWorkbook(inputFor("HCA"));
+    const { cells } = findSheet(book, SHEET.lbo);
+    const row = Number([...cells].find(([, cell]) => cell.value === "Sponsor cash flows")![0].slice(1));
+    const irr = cells.get("B" + (row + 1))!;
+    expect(irr.formula).toContain(`IRR(B${row}:G${row},IF(AND(`);
+    // Five years, no distributions. A 50% annual decline leaves 1/32 of invested equity.
+    for (const [i, amount] of [-320, 0, 0, 0, 0, 10].entries()) cells.get("BCDEFG"[i] + row)!.value = amount;
+    evaluateWorkbook(book);
+    expect(Math.abs((shown(irr) as number) + 0.5)).toBeLessThan(0.00005);
+    // An intermediate distribution must still count. At -50%, 5 / 0.5^4 + 7.5 / 0.5^5 = 320.
+    cells.get("F" + row)!.value = 5;
+    cells.get("G" + row)!.value = 7.5;
+    evaluateWorkbook(book);
+    expect(Math.abs((shown(irr) as number) + 0.5)).toBeLessThan(0.00005);
+  });
+
   it("carries the statements with each figure marked by where it came from", () => {
     const sheet = findSheet(buildWorkbook(inputFor("HCA")), SHEET.financials);
     const roles = new Set([...sheet.cells.values()].map((cell) => cell.style?.role));

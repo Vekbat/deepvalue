@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
 import baseline from "./issuer-baseline.json";
-import { inspectSubmissions } from "./submissionWindow";
+import { EventEntry, inspectFilingQueue, PeriodicEntry } from "./submissionWindow";
+import { FactReview, periodicFacts } from "./periodicFacts";
 import { Transient } from "./sources";
 
 // One submission page per issuer, even for multiple listed share classes.
@@ -16,17 +17,41 @@ const symbol = z.string().refine(t => baseline.some(b => b.ticker === t));
 const identifiers = z.strictObject({
   count: z.int().min(0).max(100_000), example: z.string().regex(/^\d{10}-\d{2}-\d{6}$/).nullable(),
 }).refine(x => (x.count === 0) === (x.example === null));
-const changedIssuer = z.strictObject({ symbol, periodic: identifiers, events: identifiers, deferred: identifiers })
-  .refine(r => r.periodic.count + r.events.count + r.deferred.count > 0);
+const factResult = z.union([FactReview, z.enum(["not-requested","interrupted","invalid"])]);
+const periodicFiling = z.strictObject({ target: PeriodicEntry, review: factResult }).refine(({target, review}) =>
+  typeof review === "string" || Object.entries(target).every(([k,v]) => review[k as keyof typeof target] === v));
+const changedIssuer = z.strictObject({
+  symbol, periodic: identifiers, events: identifiers, deferred: identifiers,
+  reports: z.array(periodicFiling).max(2_000), queue: z.array(EventEntry).max(2_000),
+}).refine(r => {
+  const rows = [...r.reports.map(x => x.target), ...r.queue];
+  const ids = rows.map(x => x.accession);
+  return rows.length + r.deferred.count > 0 && new Set(ids).size === rows.length &&
+    (!r.deferred.example || !ids.includes(r.deferred.example)) &&
+    r.periodic.count === r.reports.length && (r.reports[0]?.target.accession ?? null) === r.periodic.example &&
+    r.events.count === r.queue.length && (r.queue[0]?.accession ?? null) === r.events.example &&
+    rows.every(x => issuers.get(x.cik)?.[0] === r.symbol);
+});
 export const Activity = z.strictObject({
-  schema: z.literal(1), previous: z.iso.date(), session: z.iso.date(), sampled: z.iso.datetime(),
+  schema: z.literal(2), previous: z.iso.date(), session: z.iso.date(), sampled: z.iso.datetime(),
   expected: z.literal(issuers.size), checked: z.int().min(0).max(issuers.size),
   interrupted: z.boolean(), failures: z.array(symbol).max(issuers.size),
   changes: z.array(changedIssuer).max(issuers.size), digest: z.string().regex(/^[0-9a-f]{64}$/),
 }).refine(r => {
   const symbols = [...r.failures, ...r.changes.map(row => row.symbol)];
   const complete = r.checked + r.failures.length;
-  return r.previous <= r.session && r.changes.length <= r.checked && new Set(symbols).size === symbols.length &&
+  if (r.previous >= r.session) return false;
+  let from, to;
+  try { from = closeInstant(r.previous); to = closeInstant(r.session); }
+  catch { return false; }
+  if (Date.parse(r.sampled) < Date.parse(to)) return false;
+  for (const row of r.changes) {
+    for (const filing of [...row.reports.map(x => x.target), ...row.queue]) {
+      if (filing.filed > r.session || filing.accepted > to ||
+          (filing.filed <= r.previous && filing.accepted <= from)) return false;
+    }
+  }
+  return r.changes.length <= r.checked && new Set(symbols).size === symbols.length &&
     (r.interrupted ? complete < r.expected : complete === r.expected);
 });
 export type Activity = z.infer<typeof Activity>;
@@ -37,7 +62,24 @@ export function activityCounts(report: Activity) {
   return { periodic: count("periodic"), events: count("events"), deferred: count("deferred") };
 }
 
-export async function inspectActivity(previous: string, session: string, load: (cik: string) => Promise<Uint8Array>): Promise<Activity> {
+export function reviewCounts(report: Activity) {
+  const counts = { tied: 0, missing: 0, failed: 0, exception: 0, invalid: 0, interrupted: 0, "not-requested": 0 };
+  const events = { transaction: 0, results: 0, financing: 0, other: 0 };
+  const accessions = new Set<string>();
+  const transactions = new Set<string>();
+  for (const change of report.changes) {
+    for (const e of change.queue) {
+      events[e.classification]++;
+      accessions.add(e.accession);
+      if (e.classification === "transaction") transactions.add(e.accession);
+    }
+    for (const {review} of change.reports) counts[typeof review === "string" ? review : review.balance]++;
+  }
+  return { counts, events, distinctFilings: accessions.size, transactionFilings: transactions.size };
+}
+
+type Reader = (cik: string) => Promise<Uint8Array>;
+export async function inspectActivity(previous: string, session: string, load: Reader, loadFacts?: Reader): Promise<Activity> {
   if (closeInstant(previous) >= closeInstant(session) || Date.parse(closeInstant(session)) > Date.now())
     throw Error("SEC observation window has not closed");
   const deadline = Date.now() + 30 * 60_000;
@@ -51,10 +93,12 @@ export async function inspectActivity(previous: string, session: string, load: (
     try {
       const bytes = await load(cik);
       const body = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
-      const window = inspectSubmissions(body,cik,previous,session);
-      const periodic = summarize(window.periodic), events = summarize(window.events), deferred = summarize(window.deferred);
+      const window = inspectFilingQueue(body,cik,previous,session);
+      const periodic = summarize(window.periodic.map(x => x.accession)), events = summarize(window.events.map(x => x.accession));
+      const deferred = summarize(window.deferred);
       if (periodic.count || events.count || deferred.count)
-        changes.push(changedIssuer.parse({symbol:symbols[0],periodic,events,deferred}));
+        changes.push(changedIssuer.parse({symbol:symbols[0], periodic, events, deferred, queue:window.events,
+          reports:window.periodic.map(target => ({target, review:loadFacts ? "interrupted" : "not-requested"}))}));
       results.update(cik).update(createHash("sha256").update(bytes).digest());
       checked++;
     } catch (reason) {
@@ -63,6 +107,22 @@ export async function inspectActivity(previous: string, session: string, load: (
       failures.push(symbols[0]);
     }
   }
-  return Activity.parse({schema:1,previous,session,sampled:new Date().toISOString(),expected:issuers.size,checked,
+  // Finish discovery first. One Company Facts response serves the original
+  // filing and all amendments. Never substitute the latest accession.
+  if (loadFacts && !interrupted) for (const { reports } of changes) {
+    if (!reports.length) continue;
+    if (Date.now() >= deadline) break;
+    try {
+      const bytes = await loadFacts(reports[0].target.cik);
+      for (const item of reports) {
+        try { item.review = periodicFacts(bytes, item.target, session); }
+        catch { item.review = "invalid"; }
+      }
+    } catch (error) {
+      if (error instanceof Transient) break;
+      for (const item of reports) item.review = "invalid";
+    }
+  }
+  return Activity.parse({schema:2,previous,session,sampled:new Date().toISOString(),expected:issuers.size,checked,
     interrupted,failures,changes,digest:results.digest("hex")});
 }

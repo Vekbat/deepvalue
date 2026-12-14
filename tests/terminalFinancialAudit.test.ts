@@ -6,6 +6,8 @@ import { dec8 } from "./fixtures/dec2026";
 import { describe, expect, it, vi } from "vitest";
 import prices from "@/data/reference/peer-multiples.json";
 import savedPeers from "@/data/universe/peers.json";
+import { dec8Inputs, peerEstimate, withDec8Peers } from "./helpers/terminalPeers";
+import apd from "@/data/demo/APD.json";
 import ppg from "@/data/demo/PPG.json";
 import { screenRows } from "@/components/landing/screenData";
 import { research, snapshot } from "@/terminal/data";
@@ -29,11 +31,15 @@ describe("December 2026 saved financial audit", () => {
         multiple: (p.price * p.dilutedShares + p.netDebtAndOtherClaims) / p.ebitda,
       };
     });
-    expect(APD.price).toBe(310.55);
+    expect(APD.price).toBe(apd.quote.price);
+    expect(APD.priceAsOf).toBe(apd.quote.asOf);
+    expect(dec8Inputs.APD.price).toBe(310.55);
     expect(APD.ebitda / 1e6).toBe(4697.1);
     expect(APD.netDebtAndOtherClaims / 1e6).toBeCloseTo(13841.90, 2);
     expect(APD.dilutedShares / 1e6).toBe(222.693409);
     const result = (await research("APD"))?.peers;
+    const historical = (await withDec8Peers("APD", research))?.peers;
+    expect(historical?.sets).toHaveLength(5);
     expect(peers).toHaveLength(4);
     expect(result?.sets).toHaveLength(5);
     for (const omitted of [null, ...eligible]) {
@@ -47,8 +53,13 @@ describe("December 2026 saved financial audit", () => {
       expect(actual?.n).toBe(ordered.length);
       expect(actual?.multiple).toBeCloseTo(median, 8);
       expect(actual?.price).toBeCloseTo(price, 6);
-      if (!omitted) expect([median.toFixed(4), price.toFixed(2)]).toEqual(["19.6514", "352.34"]);
-      if (omitted === "LIN") expect([median.toFixed(4), price.toFixed(2)]).toEqual(["20.0841", "361.46"]);
+      const prior = peerEstimate("APD", omitted, 0.5, dec8Inputs);
+      const saved = historical?.sets.find((s) => s.excluded === omitted);
+      expect(saved?.n).toBe(prior.n);
+      expect(saved?.multiple).toBeCloseTo(prior.multiple, 8);
+      expect(saved?.price).toBeCloseTo(prior.price, 6);
+      if (!omitted) expect([prior.multiple.toFixed(4), prior.price.toFixed(2)]).toEqual(["19.6514", "352.34"]);
+      if (omitted === "LIN") expect([prior.multiple.toFixed(4), prior.price.toFixed(2)]).toEqual(["20.0841", "361.46"]);
     }
   });
 
@@ -60,7 +71,10 @@ describe("December 2026 saved financial audit", () => {
     expect(prior.date).toBe("2024-12-31");
     const growth = current.revenue.value / prior.revenue.value - 1;
     const ev = p.price * p.dilutedShares + p.netDebtAndOtherClaims;
-    expect((ev / p.ebitda).toFixed(2)).toBe("11.77");
+    const frozen = dec8Inputs.PPG;
+    const priorEv = frozen.price * frozen.dilutedShares + frozen.netDebtAndOtherClaims;
+    expect((priorEv / frozen.ebitda).toFixed(2)).toBe("11.77");
+    expect(p.price).toBe(ppg.quote.price);
     expect((100 * growth).toFixed(2)).toBe("0.19");
     const row = rows.find((r) => r.ticker === "PPG");
     expect(row?.evEbitda).toBeCloseTo(ev / p.ebitda, 2);

@@ -3,6 +3,7 @@
 // views' tests (tables, workbook and render), which read real saved data. The loader is server-only: the test file
 // that imports this mocks "server-only".
 
+import { historicalContext, historicalQuote } from "../../helpers/specialist";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { CompanySnapshot } from "@/data/providers/demo";
@@ -34,3 +35,12 @@ export async function partsCase(ticker: string): Promise<PartsCase> {
 
 /** The same company re-valued on changed settings. */
 export const revalue = (c: PartsCase, settings: PartsSettings): PartsResults => partsSpec.evaluate(c.snapshot.financials, c.snapshot.quote, settings, c.data.context);
+
+/** Re-evaluate the Dec 8 peer and price assertions on the inputs they describe. */
+export function decemberCase(c: PartsCase): PartsCase {
+  const snapshot = { ...c.snapshot, quote: historicalQuote(c.snapshot.quote!) };
+  const context = historicalContext(c.data.context);
+  const defaults = partsSpec.defaults(snapshot.financials, snapshot.quote, context);
+  const results = partsSpec.evaluate(snapshot.financials, snapshot.quote, defaults.settings, context);
+  return { ...c, snapshot, data: { ...c.data, context, quote: snapshot.quote, defaults }, defaults, results };
+}

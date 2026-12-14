@@ -3,6 +3,7 @@
 // spec's defaults, with the workbook built from exactly what the page's export button hands its builder (buttonInputs). The loader is
 // server-only: a test file that imports this mocks "server-only" first.
 
+import { historicalContext, historicalQuote } from "../../helpers/specialist";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { CompanySnapshot } from "@/data/providers/demo";
@@ -87,4 +88,15 @@ export function workbookOf(m: Member): WorkbookModel {
     case "parts":
       return buildPartsWorkbook(partsInput(m));
   }
+}
+
+/** Replay dated workbook checks through the same spec and export button as the current data. */
+export function decemberMember(m: Member): Member {
+  const spec = specFor(m.kind);
+  const snapshot = { ...m.snapshot, quote: historicalQuote(m.snapshot.quote!) };
+  const context = historicalContext(m.data.context);
+  const defaults = spec.defaults(snapshot.financials, snapshot.quote, context);
+  const results = spec.evaluate(snapshot.financials, snapshot.quote, defaults.settings, context);
+  const data = { ...m.data, context, defaults, quote: snapshot.quote };
+  return { ...m, snapshot, data, results, headline: spec.headline(results) };
 }

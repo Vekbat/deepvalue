@@ -5,12 +5,14 @@ import { closeInstant, ZONE } from "../../src/data/reference/exchangeCalendar";
 const eastern = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE });
 const date = z.iso.date();
 const timestamp = z.iso.datetime({ offset: true });
+const issuer = z.string().regex(/^\d{10}$/).refine(value => Number(value) > 0);
+const accessionId = z.string().regex(/^\d{10}-\d{2}-\d{6}$/);
 const column = z.array(z.unknown());
 const submissions = z.object({
-  cik: z.string().regex(/^\d{10}$/),
+  cik: issuer,
   filings: z.object({
     recent: z.object({
-      accessionNumber: z.array(z.string().regex(/^\d{10}-\d{2}-\d{6}$/)).min(1).max(100_000),
+      accessionNumber: z.array(accessionId).min(1).max(100_000),
       filingDate: z.array(date),
       acceptanceDateTime: column,
       reportDate: column,
@@ -38,16 +40,63 @@ function routine(form: string, description: string) {
   return prospectus.test(form) || (form === "424B3" && /pricing supplement/i.test(description));
 }
 
-type Changes = { periodic: string[]; events: string[]; deferred: string[] };
+// Only recognized form identifiers may leave the parser. An unfamiliar form
+// still needs a review by accession, even when the label cannot be shown.
+const eventForms = new Set([
+  "8-K", "8-K12B", "8-K12G3", "8-K15D5", "6-K", "20-F", "40-F", "NT 10-K", "NT 10-Q",
+  "25", "25-NSE", "15-12B", "15-12G", "15-15D", "10-12B", "10-12G",
+  "S-1", "S-3", "S-3ASR", "S-4", "S-8", "F-1", "F-3", "F-4", "FWP", "425",
+  "424B1", "424B2", "424B3", "424B4", "424B5", "424B7", "424B8",
+  "SC TO-T", "SC TO-I", "SC TO-C", "SC 14D9", "SCHEDULE 13D", "SCHEDULE 13G",
+  "PREM14A", "DEFM14A", "PRE 14A", "DEF 14A", "DEFA14A",
+]);
+const baseForm = (form: string) => form.replace(/\/A$/, "");
+const currentReport = /^8-K(?:12B|12G3|15D5)?(?:\/A)?$/;
+const dealForms = new Set(["S-4", "F-4", "425", "SC TO-T", "SC TO-I", "SC TO-C", "SC 14D9", "PREM14A", "DEFM14A"]);
+const itemCode = z.string().regex(/^(?:1\.0[1-5]|2\.0[1-6]|3\.0[1-3]|4\.0[12]|5\.0[1-8]|6\.0[1-6]|[789]\.01)$/);
+
+function normalizedItems(form: string, raw: string): string[] {
+  if (!currentReport.test(form) || !raw || raw.length > 512) return [];
+  const codes = raw.trim().split(/\s*[,;]\s*|\s+/);
+  // Never infer a partial classification from an unfamiliar or mixed text field.
+  return codes.every(code => itemCode.safeParse(code).success) ? [...new Set(codes)].sort() : [];
+}
+
+// A routing hint only. Keep all items when several categories apply.
+function classify(form: string, items: string[]) {
+  if (dealForms.has(baseForm(form)) || items.includes("2.01") || items.includes("5.01")) return "transaction";
+  if (items.some(code => ["2.03", "2.04", "3.02", "3.03"].includes(code))) return "financing";
+  if (items.includes("2.02")) return "results";
+  return "other";
+}
+
+const fields = { cik: issuer, accession: accessionId, filed: date, accepted: z.iso.datetime({ precision: 3 }) };
+function ended({ period, filed, accepted }: { period: string; filed: string; accepted: string }) {
+  const time = Date.parse(accepted);
+  return !!period && period <= filed && Number.isFinite(time) && period <= eastern.format(time);
+}
+export const PeriodicEntry = z.strictObject({
+  ...fields, form: z.string().regex(periodic), period: date,
+}).refine(ended);
+export const EventEntry = z.strictObject({
+  ...fields, form: z.string().refine(form => form === "OTHER" || eventForms.has(baseForm(form))),
+  period: z.union([date, z.literal("")]),
+  classification: z.enum(["transaction", "results", "financing", "other"]),
+  items: z.array(itemCode).max(64).refine(items => items.every((code, i) => !i || code > items[i - 1])),
+}).refine(row => (!/^(20|40)-F(\/A)?$/.test(row.form) || ended(row)) &&
+  (!row.items.length || currentReport.test(row.form)) && row.classification === classify(row.form, row.items));
+export type PeriodicTarget = z.infer<typeof PeriodicEntry>;
+export type EventTarget = z.infer<typeof EventEntry>;
+type FilingQueue = { periodic: PeriodicTarget[]; events: EventTarget[]; deferred: string[] };
 
 /** Read-only triage of a single SEC submissions page. No disposition, evidence of
  * retrieval time or authority to publish is inferred from an issuer's activity. */
-export function inspectSubmissions(input: unknown, cik: string, previousSession: string, session: string): Changes {
+export function inspectFilingQueue(input: unknown, cik: string, previousSession: string, session: string): FilingQueue {
   const start = Date.parse(closeInstant(previousSession));
   const end = Date.parse(closeInstant(session));
   if (start >= end) throw Error("Invalid SEC filing window");
   const parsed = submissions.safeParse(input);
-  if (!parsed.success || parsed.data.cik !== cik || !Number(cik)) throw Error("Invalid SEC submissions or issuer");
+  if (!parsed.success || parsed.data.cik !== cik) throw Error("Invalid SEC submissions or issuer");
   const { recent, files } = parsed.data.filings;
   const ids = recent.accessionNumber;
   if (Object.values(recent).some(values => values.length !== ids.length) ||
@@ -55,7 +104,7 @@ export function inspectSubmissions(input: unknown, cik: string, previousSession:
     throw Error("Inconsistent SEC filing columns or duplicate accession");
   }
 
-  const changes: Changes = { periodic: [], events: [], deferred: [] };
+  const changes: FilingQueue = { periodic: [], events: [], deferred: [] };
   let covered = false;
   let earliest = recent.filingDate[0];
   for (const [i, accession] of ids.entries()) {
@@ -82,21 +131,29 @@ export function inspectSubmissions(input: unknown, cik: string, previousSession:
     const form = recent.form[i];
     const period = recent.reportDate[i];
     const description = recent.primaryDocDescription ? recent.primaryDocDescription[i] : "";
+    const rawItems = recent.items ? recent.items[i] : "";
     if (typeof form !== "string" || !/^[A-Z0-9][A-Z0-9 ./()-]{0,63}$/.test(form) || form !== form.trim() ||
-        typeof description !== "string" || (recent.items && typeof recent.items[i] !== "string")) {
+        typeof description !== "string" || typeof rawItems !== "string") {
       throw Error("Invalid SEC filing metadata");
     }
-    const domestic = periodic.test(form);
-    const fiscal = domestic || /^(20|40)-F(\/A)?$/.test(form);
-    // Proxies can report a future meeting date. A fiscal period must have ended.
-    if (typeof period !== "string" || (period && !date.safeParse(period).success) ||
-        (fiscal && (!period || period > filed || period > eastern.format(accepted)))) {
-      throw Error("Invalid SEC report period");
-    }
+    if (typeof period !== "string" || (period && !date.safeParse(period).success)) throw Error("Invalid SEC report period");
     if (routine(form, description)) continue;
-    if (accepted > end || filed > session) changes.deferred.push(accession);
-    else if (domestic) changes.periodic.push(accession);
-    else changes.events.push(accession);
+    const entry = { cik, accession, filed, period, accepted: new Date(accepted).toISOString() };
+    const deferred = accepted > end || filed > session;
+    // Validate deferred records too. Proxies can have future meeting dates,
+    // but fiscal periods must have ended by filing and acceptance.
+    if (periodic.test(form)) {
+      const target = PeriodicEntry.safeParse({ ...entry, form });
+      if (!target.success) throw Error("Invalid SEC report period");
+      if (!deferred) changes.periodic.push(target.data);
+    } else {
+      const label = eventForms.has(baseForm(form)) ? form : "OTHER";
+      const items = normalizedItems(label, rawItems);
+      const target = EventEntry.safeParse({ ...entry, form: label, items, classification: classify(label, items) });
+      if (!target.success) throw Error("Invalid SEC event metadata");
+      if (!deferred) changes.events.push(target.data);
+    }
+    if (deferred) changes.deferred.push(accession);
   }
 
   // No paging here. An omitted page ending even on the prior session could
@@ -111,5 +168,11 @@ export function inspectSubmissions(input: unknown, cik: string, previousSession:
     pages.add(file.name);
     earliest = file.filingFrom;
   }
-  return { periodic: changes.periodic.sort(), events: changes.events.sort(), deferred: changes.deferred.sort() };
+  const byAccession = (a: PeriodicTarget, b: PeriodicTarget) => a.accession.localeCompare(b.accession);
+  return { periodic: changes.periodic.sort(byAccession), events: changes.events.sort(byAccession), deferred: changes.deferred.sort() };
+}
+
+export function inspectSubmissions(input: unknown, cik: string, previousSession: string, session: string) {
+  const { periodic, events, deferred } = inspectFilingQueue(input, cik, previousSession, session);
+  return { periodic: periodic.map(r => r.accession), events: events.map(r => r.accession), deferred };
 }

@@ -20,7 +20,47 @@ const instant = z.iso.datetime();
 const shares = z.strictObject({ asOf: date, published: instant, count: z.int().positive() });
 const ownership = z.strictObject({
   report: z.string().max(100), period: date, filed: instant, quote: z.string().max(300), parentShare: z.number().gt(0).lt(1),
+  form: z.enum(["10-Q", "10-K"]).optional(), accession: z.string().regex(/^\d{10}-\d{2}-\d{6}$/).optional(),
 });
+type Ownership = z.infer<typeof ownership>;
+
+// SEC acceptance times and verbatim passages reviewed for the live feed.
+// The September 10-Qs supersede the original annual basis, including the
+// Sands purchases and Wynn's revised percentage. Imperial's 10-Q describes
+// buyback intentions, so retain its affirmative annual ownership disclosure.
+export const REVIEWED_OWNERSHIP = {
+  LVS: {
+    report: "Las Vegas Sands", form: "10-Q", period: "2026-09-30", parentShare: 0.7556,
+    accession: "0001300514-26-000103", filed: "2026-10-23T20:09:33.000Z",
+    quote: "ownership of SCL to approximately 75.56 % as of September 30, 2026",
+  },
+  WYNN: {
+    report: "Wynn Resorts", form: "10-Q", period: "2026-09-30", parentShare: 0.71,
+    accession: "0001174922-26-000079", filed: "2026-11-05T21:42:09.000Z",
+    quote: "the Company owns approximately 71 % of Wynn Macau, Limited",
+  },
+  MGM: {
+    report: "MGM Resorts", form: "10-Q", period: "2026-09-30", parentShare: 0.56,
+    accession: "0000789570-26-000107", filed: "2026-10-28T20:19:54.000Z",
+    quote: "the Company has an approximate 56 % controlling interest in MGM China Holdings Limited",
+  },
+  MPC: {
+    report: "Marathon Petroleum", form: "10-Q", period: "2026-09-30", parentShare: 0.64,
+    accession: "0001510295-26-000071", filed: "2026-11-03T18:03:45.000Z",
+    quote: "we owned approximately 64 percent of the outstanding MPLX common units",
+  },
+  XOM: {
+    report: "Imperial Oil", form: "10-K", period: "2025-12-31", parentShare: 0.696,
+    accession: "0000049938-26-000009", filed: "2026-02-18T21:10:47.000Z",
+    quote: "Exxon Mobil Corporation (\"ExxonMobil\") owns approximately 69.6 percent of the outstanding shares",
+  },
+  NWSA: {
+    report: "News Corp", form: "10-Q", period: "2026-09-30", parentShare: 0.62,
+    accession: "0001564708-26-000250", filed: "2026-11-05T12:03:43.000Z",
+    quote: "the Company’s 62.0% interest in REA Group",
+  },
+} as const satisfies Record<Stake["parent"], Required<Ownership>>;
+
 const currency = z.enum(["USD", "HKD", "AUD"]);
 const observation = z.strictObject({
   parent: z.string(), symbol: z.string(), currency, priceDate: date, price: z.number().positive(),
@@ -46,10 +86,17 @@ function market(stake: Stake, session: string, closures: Closures) {
     stake.parent + " invalid closure evidence");
   return { priceDate: previous, closure: closed.reference };
 }
-function ownershipSource(s: Stake) {
-  return s.report + " 10-K for " + s.period + ': "' + s.quote + '"';
+function ownershipBasis(stake: Stake, live: boolean, filed: string): Ownership {
+  if (live) return REVIEWED_OWNERSHIP[stake.parent];
+  const { report, period, quote, parentShare } = stake;
+  return { report, period, quote, parentShare, filed };
 }
-const source = (provider: MinorityEvidence["provider"]) => provider + " regular close, USD conversion and ordinary shares. Ownership from quoted annual filings.";
+function ownershipSource(s: Ownership) {
+  const accession = s.accession ? " (" + s.accession + ")" : "";
+  return s.report + " " + (s.form ?? "10-K") + " for " + s.period + accession + ': "' + s.quote + '"';
+}
+const source = (provider: MinorityEvidence["provider"]) => provider + " regular close, USD conversion and ordinary shares. "
+  + (provider === "fixture" ? "Ownership from quoted annual filings." : "Ownership from reviewed SEC filings.");
 function cutoff(session: string) {
   // Same-session FX may be fixed after the equity close, by 18:00 Eastern.
   const close = Date.parse(closeInstant(session));
@@ -64,15 +111,15 @@ export function buildMinorities(raw: unknown, session: string, closures: Closure
   assert(retrieved >= close, "Minority collection precedes equity close");
   const parents: ListedMinorityFile["parents"] = {};
   for (const stake of LISTED_SUBSIDIARIES) {
-    const { parent, symbol, subsidiary, currency, parentShare } = stake;
+    const { parent, symbol, subsidiary, currency } = stake;
     const row = input.observations.find(r => r.parent === parent);
     assert(row && row.symbol === symbol && row.currency === currency && row.actionsReviewedThrough === session,
       parent + " missing or mismatched security, currency or action review");
     const { priceDate, closure } = market(stake,session,closures);
     assert(row.priceDate === priceDate, parent + " stale local price");
-    const own = row.ownership;
-    assert(own.report === stake.report && own.period === stake.period && own.quote === stake.quote && own.parentShare === parentShare,
-      parent + " ownership filing needs review");
+    const own = ownershipBasis(stake, input.provider === "Yahoo Finance", row.ownership.filed);
+    assert.deepEqual(row.ownership, own, parent + " ownership filing needs review");
+    const { parentShare } = own;
     const eligible = row.shares.filter(s => s.asOf <= session && Date.parse(s.published) <= close)
       .sort((a,b) => b.asOf.localeCompare(a.asOf));
     const count = eligible[0];
@@ -84,7 +131,7 @@ export function buildMinorities(raw: unknown, session: string, closures: Closure
     parents[parent] = {
       subsidiary, symbol, currency, price: row.price, priceDate, closure, usdPerUnit, fxDate: conversion?.date ?? null,
       shares: count.count, sharesAsOf: count.asOf, sharesPublished: count.published, parentShare,
-      ownershipSource: ownershipSource(stake), ownershipAsOf: own.period, ownershipFiled: own.filed,
+      ownershipSource: ownershipSource(own), ownershipAsOf: own.period, ownershipFiled: own.filed,
       minorityValueUsd: Math.round((1-parentShare) * count.count * row.price * usdPerUnit),
     };
   }
@@ -128,7 +175,9 @@ export function validateMinorities(raw: unknown, session: string, closures: Clos
       && row.fxDate === (currency === "USD" ? null : session) && (conversions.get(currency) ?? fx) === fx,
       parent + " inconsistent or inverted FX");
     conversions.set(currency,fx);
-    assert(row.ownershipSource === ownershipSource(stake) && row.parentShare === stake.parentShare && row.ownershipAsOf === stake.period
+    const own = ownershipBasis(stake, file.source === source("Yahoo Finance"), row.ownershipFiled);
+    assert(row.ownershipSource === ownershipSource(own) && row.parentShare === own.parentShare
+      && row.ownershipAsOf === own.period && row.ownershipFiled === own.filed
       && row.ownershipAsOf >= shift(session,-460) && row.ownershipAsOf < row.ownershipFiled.slice(0,10)
       && Date.parse(row.ownershipFiled) <= close, parent + " ineligible ownership");
     assert(row.sharesAsOf <= row.priceDate && row.sharesAsOf >= shift(session,-220) && row.sharesAsOf <= row.sharesPublished.slice(0,10)

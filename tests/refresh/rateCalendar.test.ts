@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { target } from "@/data/reference/exchangeCalendar";
 import { digest } from "@/data/contentDigest";
-import { publisherRelease, rateCalendarFixture, rateDue, validateRates, type RateCalendar } from "../../scripts/refresh/rateCalendar";
+import { RATE_POLICY, publisherRelease, rateCalendarFixture, rateDue, validateRates, type RateCalendar } from "../../scripts/refresh/rateCalendar";
 import { SERIES, selectRate, treasury } from "../../scripts/refresh/sources";
 
 const friday = "2026-12-18";
@@ -89,6 +89,26 @@ it("rejects unknown or incomplete calendar metadata before inspecting values", (
 // Schedules below are test inputs, never collected market data. Include all
 // eligible weekdays across the calendar year boundary, independently of NYSE.
 type Schedule = RateCalendar["schedules"]["CAD"];
+
+it.each([
+  ["GBP", 2, "2026-12-09"],
+  ["EUR", 1, "2026-12-10"],
+] as const)("matches the December 11 %s release and still requires an eligible vintage", (currency, lag, due) => {
+  // IUDMNPY XML LAST_UPDATED and the ECB's series-specific last update both
+  // identify Friday releases. These test inputs contain no live yield values.
+  const session = "2026-12-11", week = target(session);
+  const s: Schedule = {
+    ...rateCalendarFixture().schedules[currency], url: RATE_POLICY[currency].url, lag,
+    retrieved: week.cutoff, digest: digest(["release schedule test", currency]),
+    days: ["04", "07", "08", "09", "10", "11"].map(d => ({ date: "2026-12-" + d, status: "open" })),
+  };
+  expect(publisherRelease(session, currency, s)).toEqual({ due, releaseDay: session });
+  expect(() => publisherRelease(session, currency, { ...s, lag: lag - 1 })).toThrow(/release lag/);
+  expect(() => publisherRelease(session, currency, { ...s, retrieved: "2026-12-11T23:00:01Z" })).toThrow(/vintage/);
+  const late = { ...rows.find(r => r.currency === currency), date: due, retrieved: "2026-12-11T23:00:01Z" };
+  expect(() => selectRate([late], currency, week, due)).toThrow(/ineligible/);
+});
+
 const yearEnd = "2027-01-01";
 function rollover(currency: "CAD" | "EUR" | "AUD"): Schedule {
   // Boxing Day observations also checked against bank-holidays-2026.html.
@@ -98,7 +118,7 @@ function rollover(currency: "CAD" | "EUR" | "AUD"): Schedule {
     AUD: "https://www.rba.gov.au/schedules-events/bank-holidays-2027.html",
   }[currency];
   return {
-    ...rateCalendarFixture().schedules[currency], url, digest: digest(["holiday schedule test", url]),
+    ...rateCalendarFixture().schedules[currency], lag: RATE_POLICY[currency].lag, url, digest: digest(["holiday schedule test", url]),
     days: [
       { date: "2026-12-24", status: "open" },
       { date: "2026-12-25", status: "closed", reason: "Christmas Day" },
@@ -115,7 +135,7 @@ it("replays a holiday Friday in the prior year with distinct publisher release l
   expect(week.session).toBe("2026-12-31");
   const cad = publisherRelease(yearEnd, "CAD", rollover("CAD"));
   expect(cad).toEqual({ due: "2026-12-30", releaseDay: "2026-12-31" });
-  expect(publisherRelease(yearEnd, "EUR", rollover("EUR")).due).toBe("2026-12-31");
+  expect(publisherRelease(yearEnd, "EUR", rollover("EUR"))).toEqual({ due: "2026-12-30", releaseDay: "2026-12-31" });
   const data = ["2026-12-29", cad.due, "2027-01-04"].map(date => ({
     ...rows.find(r => r.currency === "CAD"), date,
     retrieved: date > yearEnd ? "2027-01-05T18:00:00Z" : week.cutoff,
@@ -148,7 +168,7 @@ it("uses the documented TARGET Labour Day closure while US equities trade", () =
       { date: session, status: "closed", reason: "TARGET Labour Day" },
     ],
   };
-  expect(publisherRelease(session, "EUR", eur)).toEqual({ due: "2026-04-30", releaseDay: "2026-04-30" });
+  expect(publisherRelease(session, "EUR", eur)).toEqual({ due: "2026-04-29", releaseDay: "2026-04-30" });
 });
 
 it("pins schedule evidence but excludes incidental calendar capture times from its fingerprint", () => {

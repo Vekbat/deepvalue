@@ -119,7 +119,10 @@ export function factsAtClose(input: CompanyFactsJson, selection: ReturnType<type
             }
             continue;
           }
-          if (filing.filed !== row.filed || filing.form !== row.form || !Number.isFinite(row.val) ||
+          // Some Company Facts records omit /A. Only Submissions can establish
+          // the amendment, with the identical accession, base form and filing date.
+          const amended = periodic.test(filing.form) && filing.form === row.form + "/A";
+          if (filing.filed !== row.filed || (filing.form !== row.form && !amended) || !Number.isFinite(row.val) ||
               !date.safeParse(row.end).success || (row.start !== undefined && (!date.safeParse(row.start).success || row.start > row.end))) {
             throw Error("Invalid SEC fact for " + filing.accession);
           }
@@ -129,7 +132,7 @@ export function factsAtClose(input: CompanyFactsJson, selection: ReturnType<type
           const previous = contexts.get(context);
           const prior = previous && accepted.get(previous.accn);
           if (prior?.accepted === filing.accepted && previous?.val !== row.val) throw Error("Conflicting simultaneous SEC facts");
-          if (!prior || prior.accepted < filing.accepted) contexts.set(context, row);
+          if (!prior || prior.accepted < filing.accepted) contexts.set(context, amended ? { ...row, form: filing.form } : row);
         }
         if (contexts.size) units[unit] = [...contexts.values()].sort((a, b) =>
           accepted.get(b.accn)!.accepted.localeCompare(accepted.get(a.accn)!.accepted) ||

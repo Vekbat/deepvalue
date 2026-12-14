@@ -132,7 +132,10 @@ describe("reviewed operating workbook layout, styles, live formulas and cash flo
     }
     const flowsRow = row("Sponsor cash flows");
     expect(formulaRefs(sheet)).toEqual(["B" + (flowsRow + 1), "B" + (flowsRow + 2)].sort());
-    expect(sheet.cells.get("B" + (flowsRow + 1))?.formula).toBe("IRR(B" + flowsRow + ":G" + flowsRow + ")");
+    const f = flowsRow;
+    expect(sheet.cells.get("B" + (f + 1))?.formula).toBe(
+      `IRR(B${f}:G${f},IF(AND(B${f}<0,G${f}>0,C${f}>=0,D${f}>=0,E${f}>=0,F${f}>=0),(G${f}/(-B${f}))^(1/5)-1,0.1))`,
+    );
     const flows = Array.from({ length: 6 }, (_, i) => value("Sponsor cash flows", columnLetter(2 + i)));
     const invested = flows.reduce((s, f) => s + Math.max(-f, 0), 0);
     const moic = flows.reduce((s, f) => s + Math.max(f, 0), 0) / invested;
