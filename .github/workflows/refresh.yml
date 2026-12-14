@@ -1,132 +1,102 @@
 name: Refresh S&P 500 data
 
-# Refreshes every company with no person in the loop (scripts/universe/refresh.ts): the index's membership, a new
-# capture from SEC EDGAR of each company that has filed since its snapshot, the report's gates, peer proposals (a
-# reviewed set is never changed), prices at one day's close, betas, peer multiples, the report's states and the share
-# image's figures. It ends with a summary of what changed: which companies were captured and why, the text figures
-# a newer filing has made stale (they are read by hand), and every company whose state changed or whose value moved.
-# It opens a pull request with the changes, or says there was none. It never pushes to main: a person reviews it.
+# Public-data policy. No write token, persistent Git credential, CI artifact
+# containing provider payloads, API key or PR checkout in this workflow.
 on:
   schedule:
-    - cron: "0 18 * * 5" # Fridays at 6 PM Eastern, including daylight saving time
+    - cron: "0 18 * * 5"
+      timezone: "America/New_York"
+    - cron: "17 20 * * 5"
+      timezone: "America/New_York"
+    - cron: "17 9 * * 6"
       timezone: "America/New_York"
   workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        required: true
+        options: [replay, dry-run, rehearsal, investigate, recovery]
+      friday:
+        type: string
+        description: Original Friday in New York (YYYY-MM-DD)
+        required: true
+      ticker:
+        type: string
+        description: Only for investigate
+        required: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  actions: read
 
 concurrency:
-  group: refresh-data
+  group: deepvalue-market-release
   cancel-in-progress: false
 
 jobs:
   refresh:
+    if: github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    env:
+      DATA_MODE: demo
+      NEXT_TELEMETRY_DISABLED: "1"
+      REFRESH_PUBLISH: "false"
+      REFRESH_KILL: "true"
+      REFRESH_AI: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The SEC asks for a contact address in each request's User-Agent. It is the repository secret SEC_CONTACT_EMAIL,
-      # written to a file the scripts read and never committed (.env* is ignored). Only the steps that reach the SEC
-      # are given it.
-      - name: Contact address for the SEC
+      - name: Resolve intended session before collection
+        id: plan
         env:
-          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_FRIDAY: ${{ inputs.friday }}
+        run: node --conditions=react-server --import tsx scripts/refresh/schedule.ts
+      - name: Reconcile saved data
+        if: steps.plan.outputs.skip == 'false'
         run: |
-          if [ -z "$SEC_CONTACT_EMAIL" ]; then echo "The repository secret SEC_CONTACT_EMAIL is not set."; exit 1; fi
-          printf 'SEC_CONTACT_EMAIL=%s\n' "$SEC_CONTACT_EMAIL" > .env.local
-      - name: Refresh every company
-        run: npx tsx --env-file=.env.local scripts/universe/refresh.ts --members --summary "$RUNNER_TEMP/refresh-summary.json" --markdown "$RUNNER_TEMP/refresh-summary.md"
-      # The contact address is removed whatever happened above, before anything is checked, committed or pushed.
-      - name: Remove the contact address file
-        if: always()
-        run: rm -f .env.local
-      - name: Summary
-        if: always()
-        run: if [ -f "$RUNNER_TEMP/refresh-summary.md" ]; then cat "$RUNNER_TEMP/refresh-summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
-      # The same checks as every push. Many tests pin figures read from the saved data, so new prices or filings can fail
-      # them; the pull request is still opened, as a draft whose description lists what failed, for review. Nothing
-      # reaches main until that pull request is reviewed and merged.
-      - id: lint
-        continue-on-error: true
-        run: npm run lint 2>&1 | tee "$RUNNER_TEMP/lint.txt"; exit "${PIPESTATUS[0]}"
-      - id: typecheck
-        continue-on-error: true
-        run: npm run typecheck 2>&1 | tee "$RUNNER_TEMP/typecheck.txt"; exit "${PIPESTATUS[0]}"
-      - id: test
-        continue-on-error: true
-        run: npm test 2>&1 | tee "$RUNNER_TEMP/test.txt"; exit "${PIPESTATUS[0]}"
-      - id: build
-        continue-on-error: true
-        run: npm run build 2>&1 | tee "$RUNNER_TEMP/build.txt"; exit "${PIPESTATUS[0]}"
-        env:
-          DATA_MODE: demo
-      - name: Open a pull request if the data changed
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LINT: ${{ steps.lint.outcome }}
-          TYPECHECK: ${{ steps.typecheck.outcome }}
-          TEST: ${{ steps.test.outcome }}
-          BUILD: ${{ steps.build.outcome }}
+          npm run prebuild
+          npm run memos:check
+          npm run market:reconcile -- --out "$RUNNER_TEMP/financials.json"
+      - name: Evaluate refresh
+        id: evaluate
+        if: steps.plan.outputs.skip == 'false'
         shell: bash
+        env:
+          TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
+          MODE: ${{ inputs.mode || 'weekly' }}
+          TICKER: ${{ inputs.ticker }}
+          REFRESH_COLLECT: ${{ vars.DEEPVALUE_COLLECT_TREASURY || 'false' }}
         run: |
-          rm -f .env.local
-          # New files count too: a company captured for the first time is a new snapshot.
-          if [ -z "$(git status --porcelain --untracked-files=all -- src/data src/components/landing/shareFigures.ts)" ]; then
-            echo "No change to the saved data: no pull request." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
+          args=(--mode "$MODE" --friday "$TARGET_FRIDAY" --out "$RUNNER_TEMP/market-report.json")
+          if [[ -n "$TICKER" ]]; then args+=(--ticker "$TICKER"); fi
+          npm run market:check -- "${args[@]}"
+          test -s "$RUNNER_TEMP/market-report.json"
+      - name: Record non-retryable hold
+        if: failure() && steps.evaluate.outputs.result == 'hold'
+        run: echo 'Market publication on hold. Previous release retained.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Final status
+        if: always()
+        env:
+          REASON: ${{ steps.plan.outputs.reason }}
+          SKIP: ${{ steps.plan.outputs.skip }}
+          OUTCOME: ${{ steps.evaluate.outcome }}
+          RESULT: ${{ steps.evaluate.outputs.result }}
+          MODE: ${{ inputs.mode || 'weekly' }}
+        run: |
+          if [[ "$SKIP" == true ]]; then
+            echo "Earlier delivery ($REASON). No collection or publication." >> "$GITHUB_STEP_SUMMARY"
+            [[ "$REASON" == duplicate || "$REASON" == active ]] || exit 1
+          elif [[ "$SKIP" != false || "$OUTCOME" != success || "$MODE" == weekly || "$RESULT" != diagnostic ]]; then
+            echo 'Release not verified. Check the failed stage. No public data branch was written.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          else
+            echo 'Diagnostic completed. No publication.' >> "$GITHUB_STEP_SUMMARY"
           fi
-          # The time as well as the day: a second run on one day gets its own branch.
-          branch="data-refresh-$(date -u +%Y-%m-%d-%H%M)"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          git add src/data src/components/landing/shareFigures.ts
-          git commit -m "Data refresh $(date -u +%Y-%m-%d)"
-          git push origin "$branch"
-          body="$RUNNER_TEMP/pr-body.md"
-          draft=""
-          : > "$body"
-          failed=""
-          for check in LINT TYPECHECK TEST BUILD; do
-            if [ "${!check}" != "success" ]; then failed="$failed $(printf '%s' "$check" | tr '[:upper:]' '[:lower:]')"; fi
-          done
-          if [ -n "$failed" ]; then
-            draft="--draft"
-            {
-              echo "**Checks that failed on the refreshed data:**$failed. This pull request is a draft until they are reviewed."
-              echo
-            } >> "$body"
-            # The failing-test excerpt is only for a failed test step, and nothing in it may stop this step: the branch is
-            # already pushed, and the pull request below must open. One process (no pipe, so no SIGPIPE), colour codes
-            # stripped, at most 80 lines of 1000 characters, "</details>" made inert; "|| true" covers the rest. With no
-            # FAIL line in the output (a crash, a timeout) the last 30 lines are shown instead.
-            if [ "$TEST" != "success" ] && [ -f "$RUNNER_TEMP/test.txt" ]; then
-              excerpt="$RUNNER_TEMP/test-excerpt.txt"
-              perl -ne 'BEGIN { $n = 0 } s/\e\[[0-9;]*m//g; next unless /FAIL |AssertionError/; s{</(details)}{<\\/$1}gi; chomp; print substr($_, 0, 1000), "\n"; last if ++$n >= 80' "$RUNNER_TEMP/test.txt" > "$excerpt" 2> /dev/null || true
-              if [ ! -s "$excerpt" ]; then
-                perl -ne 's/\e\[[0-9;]*m//g; s{</(details)}{<\\/$1}gi; chomp; push @l, substr($_, 0, 1000); shift @l if @l > 30; END { print "$_\n" for @l }' "$RUNNER_TEMP/test.txt" > "$excerpt" 2> /dev/null || true
-              fi
-              # A fence longer than any run of backticks in the text cannot be closed by it.
-              longest=$(awk '{ s = $0; while (match(s, /`+/)) { if (RLENGTH > m) m = RLENGTH; s = substr(s, RSTART + RLENGTH) } } END { print m + 0 }' "$excerpt" 2> /dev/null || echo 3)
-              [ "$longest" -ge 3 ] 2> /dev/null || longest=2
-              fence=$(printf '%*s' "$((longest + 1))" '' | tr ' ' '`')
-              {
-                echo '<details><summary>Failing tests</summary>'
-                echo
-                echo "$fence"
-                cat "$excerpt" || true
-                echo "$fence"
-                echo '</details>'
-                echo
-              } >> "$body"
-            fi
-          fi
-          if [ -f "$RUNNER_TEMP/refresh-summary.md" ]; then cat "$RUNNER_TEMP/refresh-summary.md" >> "$body"; else echo "Weekly refresh. Review the workflow log before merging." >> "$body"; fi
-          gh pr create --base main --head "$branch" $draft --title "Data refresh $(date -u +%Y-%m-%d)" --body-file "$body" \
-            || echo "Branch $branch pushed. Open a pull request from it: this repository's settings may not allow Actions to create pull requests."

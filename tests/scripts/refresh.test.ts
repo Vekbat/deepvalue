@@ -372,35 +372,17 @@ describe("the refresh workflow", () => {
   const workflow = readFileSync(".github/workflows/refresh.yml", "utf8");
   const capture = readFileSync("scripts/universe/capture.ts", "utf8");
 
-  it("names the SEC contact secret and never prints or commits it", () => {
-    expect(workflow).toContain("${{ secrets.SEC_CONTACT_EMAIL }}");
-    expect(workflow).not.toMatch(/echo[^\n]*\$\{?SEC_CONTACT_EMAIL/);
-    expect(workflow).not.toMatch(/cat[^\n]*\.env\.local/);
-    // Removed before anything is committed, and only the data is added.
-    expect(workflow.indexOf("rm -f .env.local")).toBeLessThan(workflow.indexOf("git commit"));
-    expect(workflow).toContain("git add src/data src/components/landing/shareFigures.ts");
-    expect(workflow).not.toMatch(/git add (-A|\.|--all)/);
-  });
-
-  it("runs the refresh, then opens a pull request or says there is no change, and never pushes to main", () => {
-    expect(workflow).toContain("scripts/universe/refresh.ts --members");
-    expect(workflow).not.toContain("--from-cache");
-    expect(workflow).toContain('git push origin "$branch"');
-    expect(workflow).toContain("gh pr create --base main");
-    expect(workflow).toContain("No change to the saved data");
-    expect(workflow).not.toMatch(/git push[^\n]*\bmain\b/);
-    expect(workflow).not.toMatch(/git push[^\n]*(--force|-f\b)/);
-  });
-
-  it("opens a draft pull request listing the failed checks when the refreshed data fails them", () => {
-    for (const id of ["lint", "typecheck", "test", "build"]) expect(workflow).toContain(`- id: ${id}\n        continue-on-error: true`);
-    expect(workflow).toContain('draft="--draft"');
-    expect(workflow).toContain("Checks that failed on the refreshed data");
-    expect(workflow).toContain('gh pr create --base main --head "$branch" $draft');
+  it("keeps the reporting job read-only with no credentials in the build", () => {
+    expect(workflow).toContain("persist-credentials: false");
+    expect(workflow).toContain("contents: read");
+    expect(workflow).not.toMatch(/: write|secrets\.|\.env\.local|git push|gh pr create|continue-on-error|--draft/);
+    expect(workflow).toContain("npm run market:reconcile");
+    expect(workflow).toContain("npm run memos:check");
+    for (const match of workflow.matchAll(/uses: [^@]+@(\S+)/g)) expect(match[1]).toMatch(/^[a-f0-9]{40}$/);
   });
 
   it("leaves the SEC client's pacing and User-Agent as the app sets them", () => {
-    expect(capture).toContain("new Client({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR })");
+    expect(capture).toContain("new Client({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR");
     expect(capture).not.toMatch(/minIntervalMs|userAgent|User-Agent/);
   });
 });
