@@ -69,6 +69,7 @@ export function Sheet({
       className={"dv-sheet" + (side ? " dv-rail" : "")}
       aria-labelledby="sheet-title"
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         close();
       }}
