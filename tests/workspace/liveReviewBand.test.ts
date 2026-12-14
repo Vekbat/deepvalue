@@ -1,7 +1,8 @@
+import { historicalDcf, newmontChange, rollingDcf } from "../fixtures/dec2026";
 import { describe, expect, it, vi } from "vitest";
 import { toHistoricalFinancials } from "@/data/model";
 import { adjustedFinancials } from "@/workspace/adjustments";
-import { headlineOn, defaultKnifeEdgeNote, knifeEdgeIn } from "@/workspace/headlineBand";
+import { extremeReason, headlineOn, defaultKnifeEdgeNote, knifeEdgeIn } from "@/workspace/headlineBand";
 import { headlineWithComps } from "@/workspace/lens";
 import { evaluate } from "@/workspace/model";
 import { peerFigures } from "@/workspace/peers";
@@ -37,13 +38,32 @@ async function edit(ticker: string, terminalGrowth: number) {
 }
 
 describe("an edited model's review (finding 2)", () => {
+  it("preserves the original Verizon band crossing before rounding and Newmont's default review", () => {
+    const { value, price } = historicalDcf("VZ");
+    const headline = { lead: "dcf", multiple: "evEbitda", value, dcf: value, comps: null } as const;
+    expect(extremeReason(headline, price, null)).toContain("is 2.02x the share price, outside 0.5x to 2x");
+    const edited = historicalDcf("VZ", 0.0251).value;
+    expect(edited / price).toBeGreaterThan(2.029);
+    expect(extremeReason({ ...headline, value: edited, dcf: edited }, price, null)).toContain("is 2.03x the share price");
+    const review = "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $60.68 to $110.84 a share (+83%), so the classification it rests on is a close call.";
+    expect(knifeEdgeIn(review)).toContain("moves the headline from $60.68 to $110.84 a share (+83%)");
+    expect(defaultKnifeEdgeNote(review)).toBe("At the default assumptions, not rerun on the ones in use: " + review);
+  });
+
   it("keeps Verizon's band review at terminal growth 2.51%, on the edited headline, without moving the lead", async () => {
     const start = await edit("VZ", 0.025);
-    expect(start.data.lens!.review).toContain("is 2.02x the share price, outside 0.5x to 2x");
+    const close = start.data.quote!.asOf;
+    const base = rollingDcf("VZ", close);
+    const edited = rollingDcf("VZ", close, 0.0251);
+    const band = (v: number) =>
+      `The headline ($${v.toFixed(2)} a share) is ${(v / base.price).toFixed(2)}x the share price, outside 0.5x to 2x`;
+    expect(start.data.lens!.review).toContain(band(base.value));
     const { results, lens, lead, price } = await edit("VZ", 0.0251);
     const value = results.dcf.base.impliedSharePrice;
-    expect(value / price!).toBeGreaterThan(2.029);
-    expect(lens.review).toContain(`The headline ($${value.toFixed(2)} a share) is 2.03x the share price, outside 0.5x to 2x`);
+    expect(price).toBe(base.price);
+    expect(value).toBeCloseTo(edited.value, 9);
+    expect(value / price!).toBeGreaterThan(2);
+    expect(lens.review).toContain(band(edited.value));
     expect(lens.reviewEdited).toBe(true);
     // The band alone is a review that leaves the lead where the figures put it.
     expect(lens.reviewKeepsLead).toBe(true);
@@ -60,7 +80,8 @@ describe("an edited model's review (finding 2)", () => {
   it("keeps Newmont's default knife-edge, labelled as the default's, at terminal growth 2.51%", async () => {
     const { data, lens, lead } = await edit("NEM", 0.0251);
     const sentence = knifeEdgeIn(data.lens!.review)!;
-    expect(sentence).toContain("moves the headline from $60.68 to $110.84 a share (+83%)");
+    expect(sentence).toContain(newmontChange(data.quote!.asOf).line);
+    expect(sentence).not.toContain(`from $${rollingDcf("NEM", data.quote!.asOf, 0.0251).value.toFixed(2)} `);
     expect(lens.review).toBe(defaultKnifeEdgeNote(sentence));
     expect(lens.review).toMatch(/^At the default assumptions, not rerun on the ones in use: Knife-edge:/);
     expect(lens.reviewEdited).toBe(true);

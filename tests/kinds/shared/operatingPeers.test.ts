@@ -1,3 +1,5 @@
+import trowSaved from "@/data/demo/TROW.json";
+import * as multiples from "@/data/reference/peerMultiples";
 import { describe, expect, it, vi } from "vitest";
 import type { DataSourceInfo } from "@/components/workspace/WorkspaceProvider";
 import type { CompanyFinancials } from "@/data/model";
@@ -27,9 +29,36 @@ describe("an operating company among a kind company's peers", () => {
   it("brings its P/E, P/B and yield from the saved operating multiples, marked operating; a peer with kind figures keeps them", () => {
     const figures = operatingPeerFigures(["trow", "IVZ", "PRU", "NOT-SAVED"]);
     expect(Object.keys(figures)).toEqual(["TROW", "IVZ"]);
-    expect(figures.TROW).toEqual({ ticker: "TROW", name: "T. Rowe Price", kind: "operating", price: 101.33, priceAsOf: "2026-12-08", figures: { priceEarnings: 9.88, priceToBook: 1.9, dividendYield: 0.0528 } });
+    const { price, asOf: priceAsOf } = trowSaved.quote;
+    const { balanceSheet, cashFlowStatement, incomeStatement } = trowSaved.financials.ltm;
+    const capital = price * 213331655.01519787;
+    expect(multiples.savedMultiples("TROW")).toMatchObject({ price, priceAsOf, dilutedShares: 213331655.01519787 });
+    expect(figures.TROW).toEqual({
+      ticker: "TROW", name: "T. Rowe Price", kind: "operating", price, priceAsOf,
+      figures: {
+        priceEarnings: Number((capital / incomeStatement.netIncome.value).toFixed(2)),
+        priceToBook: Number((capital / balanceSheet.totalStockholdersEquity.value).toFixed(2)),
+        dividendYield: Number((-cashFlowStatement.dividendsPaid.value / capital).toFixed(4)),
+      },
+    });
     // Invesco lost money over the twelve months: no P/E, said as null, not left out.
     expect(figures.IVZ!.figures).toEqual({ priceEarnings: null, priceToBook: 1.25, dividendYield: 0.0304 });
+  });
+
+  it("keeps the December 8 TROW basis and date alongside the insurer", () => {
+    const saved = multiples.savedMultiples("TROW")!;
+    const spy = vi.spyOn(multiples, "savedMultiples").mockReturnValueOnce({
+      ...saved, price: 101.33, priceAsOf: "2026-12-08",
+      multiples: { ...saved.multiples, priceEarnings: 9.88, priceToBook: 1.9, dividendYield: 0.0528 },
+    });
+    try {
+      expect(operatingPeerFigures(["TROW", "PRU"]).TROW).toEqual({
+        ticker: "TROW", name: "T. Rowe Price", kind: "operating", price: 101.33, priceAsOf: "2026-12-08",
+        figures: { priceEarnings: 9.88, priceToBook: 1.9, dividendYield: 0.0528 },
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("reaches the insurer's comparables beside its insurer peers, one source per figure", async () => {

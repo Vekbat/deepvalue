@@ -1,3 +1,5 @@
+import blackrock from "@/data/demo/BLK.json";
+import * as multiples from "@/data/reference/peerMultiples";
 import { describe, expect, it, vi } from "vitest";
 import type { DataSourceInfo } from "@/components/workspace/WorkspaceProvider";
 import type { CompanyFinancials } from "@/data/model";
@@ -32,12 +34,35 @@ describe("the benchmark companies' saved figures", () => {
   it("gives each one's EV/EBITDA from the saved peer multiples and its kind figures from the kind file, with their dates", () => {
     const figures = benchmarkFigures(["BLK", "afl", "NOT-SAVED"]);
     expect(Object.keys(figures)).toEqual(["BLK", "AFL"]);
-    expect(figures.BLK).toEqual({ ticker: "BLK", figures: { evEbitda: 16.81 }, priceAsOf: "2026-12-08", from: { evEbitda: { file: "peer-multiples.json", priceAsOf: "2026-12-08" } } });
+    const { price, asOf: priceAsOf } = blackrock.quote;
+    const ebitda = blackrock.financials.ltm.incomeStatement.ebitda.value;
+    const multiple = (price * 154606029 + 5746333333.333334) / ebitda;
+    expect(multiples.savedMultiples("BLK")).toMatchObject({ price, priceAsOf, dilutedShares: 154606029, ebitda });
+    expect(figures.BLK).toEqual({
+      ticker: "BLK", figures: { evEbitda: Number(multiple.toFixed(2)) }, priceAsOf,
+      from: { evEbitda: { file: "peer-multiples.json", priceAsOf } },
+    });
     // Aflac has no saved operating multiples: its kind figures alone, P/B ex-AOCI among them.
     expect(figures.AFL!.figures.priceToBookExAoci).toBe(2.3);
     expect(figures.AFL!.priceAsOf).toBe("2026-12-08");
     expect(figures.AFL!.from.priceToBookExAoci).toEqual({ file: "kind-peer-figures.json", priceAsOf: "2026-12-08" });
     expect(figures.AFL!.figures.evEbitda).toBeUndefined();
+  });
+
+  it("keeps the December 8 BlackRock multiple's own provenance", () => {
+    const saved = multiples.savedMultiples("BLK")!;
+    const spy = vi.spyOn(multiples, "savedMultiples").mockReturnValueOnce({
+      ...saved, price: 1135.08, priceAsOf: "2026-12-08",
+      multiples: { ...saved.multiples, evEbitda: 16.81 },
+    });
+    try {
+      expect(benchmarkFigures(["BLK"]).BLK).toEqual({
+        ticker: "BLK", figures: { evEbitda: 16.81 }, priceAsOf: "2026-12-08",
+        from: { evEbitda: { file: "peer-multiples.json", priceAsOf: "2026-12-08" } },
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("are handed to a kind whose spec names benchmark companies, and to no other", async () => {

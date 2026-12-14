@@ -1,5 +1,12 @@
+import q from "@/data/demo/Q.json";
+import { dec8, marketFor, stubAt } from "./fixtures/dec2026";
 import { describe, expect, it, vi } from "vitest";
-import { attribution, type Stress } from "@/terminal/attributionEngine";
+import { toHistoricalFinancials } from "@/data/model";
+import { resolveDataSources } from "@/data/sources";
+import { adjustedFinancials } from "@/workspace/adjustments";
+import { loadWorkspace } from "@/workspace/load";
+import { evaluate } from "@/workspace/model";
+import { attribution, attributionBridge, type Stress } from "@/terminal/attributionEngine";
 import { GET, POST } from "@/app/api/terminal/attribution/route";
 
 vi.mock("server-only", () => ({}));
@@ -11,14 +18,16 @@ const stress = { ...flat, capex: 10, workingCapital: 20, wacc: 25, growth: -50, 
 // Independent check in USD millions using Q's saved LTM $5,490m sales,
 // starting assumptions and terminal asset ratios. No DCF engine imports.
 // Straight-line schedules interpolate the first and final year inputs.
-function qValue(growthChange: number, marginChange: number, shock: Stress = flat) {
-  const tax = 0.1984325675003403,
-    da = 0.08995183192017608,
-    stub = 0.189;
-  // Median of completed weekly/monthly blends for GLW, KLAC, AMAT, TER, LRCX.
-  const beta = (Math.round((0.67 * 1.679 + 0.33) * 1000) / 1000) * (1 + (1 - tax) * 0.03 / 0.97);
-  const wacc = 0.97 * (0.0501 + beta * 0.0423) + 0.03 * 0.0541 * (1 - tax) + shock.wacc / 10000;
-  const terminal = 0.025 + shock.growth / 10000;
+const tax = 0.1984325675003403;
+const current = { ...marketFor("Q", tax), stub: stubAt(q.financials.ltm.incomeStatement.date, q.quote.asOf) };
+
+function qValue(growthChange: number, marginChange: number, shock: Stress = flat, basis = current) {
+  const da = 0.08995183192017608;
+  const { beta, debtWeight, riskFree, premium, stub } = basis;
+  const debtRate = riskFree + 0.004;
+  const wacc = (1 - debtWeight) * Math.max(debtRate + 0.02, riskFree + beta * premium)
+    + debtWeight * debtRate * (1 - tax) + shock.wacc / 10000;
+  const terminal = basis.growth + shock.growth / 10000;
   const capex = 0.0544448961094268 + shock.capex / 10000;
   const wc = 0.09625590591107883 + shock.workingCapital / 10000;
   let sales = 5490,
@@ -42,6 +51,32 @@ function qValue(growthChange: number, marginChange: number, shock: Stress = flat
 }
 
 describe("saved DCF attribution", () => {
+  it("retains the December 8 Q attribution inputs and both sides of the stress", async () => {
+    const historical = {
+      stub: stubAt("2026-09-30", dec8), riskFree: 0.0501, premium: 0.0423, growth: 0.025, debtWeight: 0.03,
+      beta: (Math.round((0.67 * 1.679 + 0.33) * 1000) / 1000) * (1 + (1 - tax) * 0.03 / 0.97),
+    };
+    const loaded = await loadWorkspace("Q", resolveDataSources({ DATA_MODE: "demo" }));
+    if (!loaded.ok) throw new Error(loaded.failure.message);
+    const { defaults, company, quote } = loaded.data;
+    const inputs = { ...defaults, dcf: {
+      ...defaults.dcf, riskFreeRate: 0.0501, equityRiskPremium: 0.0423, preTaxCostOfDebt: 0.0541,
+      beta: 1.4910705344624848, debtWeight: 0.03, equityWeight: 0.97, terminalGrowthRate: 0.025,
+      stubFraction: 0.189, valuationDate: dec8,
+    } };
+    const financials = adjustedFinancials(toHistoricalFinancials(company), inputs.ebitdaAdjustments);
+    const result = evaluate(financials, { ...quote!, price: 109.83, asOf: dec8 }, inputs);
+    expect(historical.stub).toBe(0.189);
+    expect(qValue(0, 0, flat, historical)).toBeCloseTo(57.60896229323238, 8);
+    expect(qValue(0.02, 0.02, flat, historical)).toBeCloseTo(70.40372907852895, 8);
+    expect(qValue(-0.02, -0.02, flat, historical)).toBeCloseTo(46.242918687552596, 8);
+    expect(qValue(0.02, 0.02, stress, historical)).toBeCloseTo(58.36870752070089, 8);
+    expect(attributionBridge(result, "upside")!.start).toBeCloseTo(qValue(0, 0, flat, historical), 8);
+    expect(attributionBridge(result, "upside")!.end).toBeCloseTo(qValue(0.02, 0.02, flat, historical), 8);
+    expect(attributionBridge(result, "downside")!.end).toBeCloseTo(qValue(-0.02, -0.02, flat, historical), 8);
+    expect(attributionBridge(result, "upside", stress)!.end).toBeCloseTo(qValue(0.02, 0.02, stress, historical), 8);
+  });
+
   it("ties Q upside, downside and isolated paths to an independent perpetuity model", async () => {
     const result = (await attribution("Q"))!;
     for (const side of ["upside", "downside"] as const) {

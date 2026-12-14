@@ -1,3 +1,4 @@
+import { dec8, historicalDcf, rollingDcf } from "../fixtures/dec2026";
 import { expect, it, vi } from "vitest";
 import { toHistoricalFinancials } from "@/data/model";
 import { resolveDataSources } from "@/data/sources";
@@ -15,14 +16,20 @@ import { compsImpliedTable, peerFiguresTable, peerTable } from "@/workspace/tabl
 vi.mock("server-only", () => ({}));
 const saved = resolveDataSources({ DATA_MODE: "demo" });
 
-async function model(ticker: string, beforeSbc = false, asCash = true) {
+async function model(ticker: string, beforeSbc = false, asCash = true, historicalAxon = false) {
   const loaded = await loadWorkspace(ticker, saved);
   if (!loaded.ok) throw new Error(loaded.failure.message);
   const { data } = loaded;
-  const { company, defaults, quote } = data;
+  const { company, defaults } = data;
+  const quote = historicalAxon ? { ...data.quote!, price: 397.42, asOf: dec8 } : data.quote;
+  const basis = historicalAxon ? {
+    riskFreeRate: 0.0501, equityRiskPremium: 0.0423, preTaxCostOfDebt: 0.101,
+    beta: 0.9445426868905742, debtWeight: 0.077, equityWeight: 0.923, terminalGrowthRate: 0.025,
+    stubFraction: 0.189, valuationDate: dec8,
+  } : {};
   const inputs = {
     ...defaults,
-    ...(ticker === "AXON" ? { dcf: { ...defaults.dcf, costOfEquityFloorSpread: 0 } }
+    ...(ticker === "AXON" ? { dcf: { ...defaults.dcf, ...basis, costOfEquityFloorSpread: 0 } }
       : { ebitdaBeforeStockComp: beforeSbc, investmentsAsCash: asCash }),
   };
   const financials = adjustedFinancials(toHistoricalFinancials(company), inputs.ebitdaAdjustments);
@@ -31,7 +38,7 @@ async function model(ticker: string, beforeSbc = false, asCash = true) {
   const subject = peerFigures(financials, company.identity.name, "LTM", price);
   const comps = compsFor(subject, inputs, data.peerSeed ?? {});
   const precedents = precedentsFor(subject, inputs.deals, price, inputs.investmentsAsCash);
-  const page = { ...data, results, inputs, subject, comps, precedents };
+  const page = { ...data, quote, results, inputs, subject, comps, precedents };
   const book = buildWorkbook({ ...page, appName: "DeepValue", generatedOn: "2026-12-13", savedData: true });
   return { ...page, financials, book, price };
 }
@@ -90,21 +97,37 @@ it("labels an unavailable add-back and nets reserve investments only once", asyn
   }
 });
 
-it("AXON retains the debt floor at zero extra spread in the explanation, operating model and Excel", async () => {
-  const { book, results, inputs, defaults } = await model("AXON");
+it.each(["December 8", "current"])("AXON retains the debt floor at zero extra spread in the explanation, operating model and Excel (%s)", async (session) => {
+  const frozen = session === "December 8";
+  const { book, results, inputs, defaults, quote } = await model("AXON", false, true, frozen);
   const output = results.dcf.base;
   const { rows } = waccRows(inputs, defaults, output, "", () => {});
   const source = rows.find((row) => row.key === "costOfEquityFloorSpread")!.cells![0]!.source;
   expect(source.kind === "input" && source.basis).toContain("At zero spread, the pre-tax cost of debt still sets the floor.");
-  const buildUp = 0.0501 + 0.9445426868905742 * 0.0423;
-  expect(output.wacc.costOfEquityBuildUp).toBeCloseTo(buildUp, 9);
-  expect(output.wacc.costOfEquity).toBeCloseTo(Math.max(0.101, buildUp), 10);
-  expect(output.wacc.wacc).toBeCloseTo(0.09983345, 7);
-  expect(output.impliedSharePrice).toBeCloseTo(4.865618, 5);
+  const historical = historicalDcf("AXON");
+  expect(historical.buildUp).toBeCloseTo(0.0501 + 0.9445426868905742 * 0.0423, 9);
+  expect(historical.equityRate).toBeCloseTo(0.101, 10);
+  expect(historical.wacc).toBeCloseTo(0.09983345, 7);
+  expect(historical.value).toBeCloseTo(4.865618, 5);
+
+  const expected = frozen ? historical : rollingDcf("AXON", quote!.asOf);
+  expect(expected.buildUp).toBeLessThan(expected.equityRate);
+  expect(output.wacc.costOfEquityFloored).toBe(true);
+  expect(output.wacc.costOfEquityBuildUp).toBeCloseTo(expected.buildUp, 9);
+  expect(output.wacc.costOfEquity).toBeCloseTo(expected.equityRate, 10);
+  expect(output.wacc.wacc).toBeCloseTo(expected.wacc, 10);
+  expect(output.impliedSharePrice).toBeCloseTo(expected.value, 9);
   const cells = findSheet(book, SHEET.dcf).cells;
   const at = (row: number) => shown(cells.get("C" + row));
   expect(at(DCF_ROW.floorSpread)).toBe(0);
-  expect(at(DCF_ROW.costOfEquity)).toBeCloseTo(0.101, 10);
+  expect(at(DCF_ROW.stub)).toBe(expected.stub);
+  expect(at(DCF_ROW.costOfEquity)).toBeCloseTo(expected.equityRate, 10);
+  expect(at(DCF_ROW.wacc)).toBeCloseTo(expected.wacc, 10);
+  expect(at(DCF_ROW.equityValue)).toBeCloseTo(expected.equity, 6);
+  expect(at(DCF_ROW.dilutedShares)).toBe(expected.shares);
+  expect(at(DCF_ROW.perShare)).toBeCloseTo(expected.value, 6);
+  expect(cells.get("C" + DCF_ROW.costOfEquity)!.formula).toContain("MAX(");
+  expect(cells.get("C" + DCF_ROW.perShare)!.formula).toContain(`C${DCF_ROW.equityValue}/C${DCF_ROW.dilutedShares}`);
   expect(at(DCF_ROW.wacc)).toBeCloseTo(output.wacc.wacc, 10);
   expect(at(DCF_ROW.perShare)).toBeCloseTo(output.impliedSharePrice, 6);
 });

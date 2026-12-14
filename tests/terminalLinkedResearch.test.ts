@@ -1,3 +1,6 @@
+import apdSaved from "@/data/demo/APD.json";
+import dowSaved from "@/data/demo/DOW.json";
+import { dec8, quoteDay } from "./fixtures/dec2026";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -187,13 +190,21 @@ describe("Linked Charts and Research", () => {
       companies: [apd, dow],
       key: version,
       date,
-      plan: { symbols: ["APD", "DOW"], frequency: "annual", industry: null, steps: ["history", "peers"] },
+      plan: { symbols: ["APD", "DOW"], frequency: "annual", industry: null, steps: ["history", "peers", "filings"] },
     };
     const html = renderToStaticMarkup(createElement(ResearchEvidence, { study }));
-    expect(html).toContain("Trading comparables · Dec 8, 2026");
+    const historical = renderToStaticMarkup(createElement(ResearchEvidence, { study: { ...study, date: dec8 } }));
+    expect(historical).toContain("Trading comparables · Dec 8, 2026");
+    expect(date).toBe(apdSaved.quote.asOf);
+    expect(date).toBe(dowSaved.quote.asOf);
+    expect(apd.detail.priceDate).toBe(date);
+    expect(dow.detail.priceDate).toBe(date);
+    expect(html).toContain("Trading comparables · " + quoteDay(apdSaved.quote.asOf));
     expect(html).toContain("the quarter to Jun 30, 2026");
     expect(html).toContain("2026-09-30 · USD m</small>");
     expect(html).toContain("10-K · 2026-");
+    expect(html).toContain("APD · 10-K</b> 2026-11-19");
+    expect(html).toContain("DOW · 10-Q</b> 2026-10-23");
     expect(html).toContain("(1,417.0)");
     expect(fiscal(dow.detail, "Annual", "Free cash flow").points.at(-1)?.value).toBe(1062 - 2479);
     expect(html).toContain("moves from 352.34 to 361.46");

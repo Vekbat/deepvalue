@@ -1,3 +1,4 @@
+import { comparisonGroups, historicalRows } from "./helpers/comparisons";
 import { describe, expect, it, vi } from "vitest";
 import { snapshot } from "@/terminal/data";
 import { initial, normalizeFilter, position, requestFilter, screenReason, screenRows } from "@/terminal/filters";
@@ -15,8 +16,8 @@ import type { ScreenRow } from "@/terminal/catalog";
 vi.mock("server-only", () => ({}));
 
 describe("Monitor and comparison", () => {
-  it("computes the denominator within the same coverage, text and rules", async () => {
-    const { rows } = await snapshot();
+  it("retains the December 8 denominator, order and review exclusions", () => {
+    const rows = historicalRows;
     const universe = screenRows(rows, fresh.filter, {}, fresh.sort, fresh.desc);
     expect(universe).toMatchObject({ eligible: 386, total: 500, flagged: 31 });
     expect(universe.groups.below).toHaveLength(158);
@@ -28,6 +29,25 @@ describe("Monitor and comparison", () => {
     expect(chemicals.visible).toHaveLength(2);
     const hidden = screenRows(rows, { ...fresh.filter, hideReview: true }, {}, "ticker", false);
     expect(hidden.visible).toHaveLength(100);
+  });
+
+  it("computes the denominator within the same coverage, text and rules", async () => {
+    const { rows } = await snapshot();
+    const expected = comparisonGroups(rows);
+    const universe = screenRows(rows, fresh.filter, {}, fresh.sort, fresh.desc);
+    const symbols = (items: ScreenRow[]) => items.map(r => r.ticker).sort();
+    expect(universe).toMatchObject({ eligible: expected.eligible, total: rows.length, flagged: expected.review });
+    for (const side of ["above", "below", "equal"] as const)
+      expect(symbols(universe.groups[side])).toEqual(symbols(expected[side]));
+    const ordered = expected.opposite.toSorted((a, b) => b.marketCap! - a.marketCap! || a.ticker.localeCompare(b.ticker));
+    expect(universe.visible.map(r => r.ticker)).toEqual(ordered.map(r => r.ticker));
+    const chemicals = screenRows(rows, { ...fresh.filter, scope: "Chemicals" }, {}, "ticker", false);
+    const tickers = ["APD", "DD", "ECL", "IFF", "LIN", "PPG", "SHW", "ALB", "LYB", "DOW", "CTVA", "CF", "MOS"];
+    const set = comparisonGroups(rows.filter(r => tickers.includes(r.ticker)));
+    expect(chemicals.eligible).toBe(set.eligible);
+    expect(symbols(chemicals.visible)).toEqual(symbols(set.opposite));
+    const hidden = screenRows(rows, { ...fresh.filter, hideReview: true }, {}, "ticker", false);
+    expect(symbols(hidden.visible)).toEqual(symbols(expected.opposite.filter(r => r.state !== "review")));
     const subset = rows.filter(
       (r) =>
         r.state !== "review" &&

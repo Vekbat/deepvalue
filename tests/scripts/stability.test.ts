@@ -1,3 +1,4 @@
+import { historicalDcf, newmontChange, rollingDcf } from "../fixtures/dec2026";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { loadSnapshot } from "@/data/providers/demo";
 import { toHistoricalFinancials } from "@/data/model";
@@ -32,7 +33,8 @@ describe("Newmont: a one-off year on the line", () => {
     expect(recurringCharge(toHistoricalFinancials(snapshot.financials), "restructuring")).toBeNull();
     const base = await headlineOf(snapshot, same);
     expect(base.lead).toBe("dcf");
-    expect(base.value!).toBeCloseTo(60.6837, 3);
+    expect(historicalDcf("NEM").value).toBeCloseTo(60.6837, 3);
+    expect(base.value!).toBeCloseTo(rollingDcf("NEM", snapshot.quote!.asOf).value, 9);
   });
 
   it("is a knife-edge: FY2023's margin sits on the one-off line, so a tenth off the gap nearly doubles the value", async () => {
@@ -41,7 +43,15 @@ describe("Newmont: a one-off year on the line", () => {
     const edge = (await knifeEdge(snapshot, base, same))!;
     expect(edge).toMatchObject({ rule: "oneOffMarginGap", scale: 0.9 });
     expect(edge.swing).toBeGreaterThan(STABILITY_SWING);
-    expect(knifeEdgeReason(edge)).toMatch(/^Knife-edge: a one-off year's margin gap .* at 0\.9 times moves the headline from \$60\.68 to \$110\.84 a share \(\+83%\)/);
+    const expected = newmontChange(snapshot.quote!.asOf);
+    expect(edge.from).toBeCloseTo(expected.from, 9);
+    expect(edge.to).toBeCloseTo(expected.to, 9);
+    expect(edge.swing).toBeCloseTo(expected.swing, 9);
+    expect(knifeEdgeReason(edge)).toMatch(/^Knife-edge: a one-off year's margin gap .* at 0\.9 times /);
+    expect(knifeEdgeReason(edge)).toContain(expected.line);
+    const from = historicalDcf("NEM").value;
+    const to = historicalDcf("NEMAlternative").value;
+    expect(knifeEdgeReason({ ...edge, from, to, swing: to / from - 1 })).toMatch(/^Knife-edge: a one-off year's margin gap .* at 0\.9 times moves the headline from \$60\.68 to \$110\.84 a share \(\+83%\)/);
     // The add-backs moved 5% either way cross the same line one way only.
     const lower = await withThresholdScales({ addBacks: 0.95 }, () => headlineOf(snapshot, same, dcfLead));
     const higher = await withThresholdScales({ addBacks: 1.05 }, () => headlineOf(snapshot, same, dcfLead));
@@ -55,7 +65,8 @@ describe("Twilio: the turned-profitable test", () => {
     const snapshot = await loadSnapshot("TWLO");
     expect(recurringCharge(toHistoricalFinancials(snapshot.financials), "restructuring")).toBeNull();
     const dcf = await headlineOf(snapshot, same, dcfLead);
-    expect(dcf.value!).toBeCloseTo(24.70654, 1);
+    expect(historicalDcf("TWLO").value).toBeCloseTo(24.70654, 1);
+    expect(dcf.value!).toBeCloseTo(rollingDcf("TWLO", snapshot.quote!.asOf).value, 9);
   });
 
   it("keeps the DCF lead through a large price gap and reports the margin threshold sensitivity", async () => {
@@ -65,9 +76,10 @@ describe("Twilio: the turned-profitable test", () => {
     expect(await knifeEdge(snapshot, base, same)).toMatchObject({ scale: 1.1 });
     // The DCF alone: a 3-year margin at 0.252 of the latest sits on the 0.25 line.
     const moved = await withThresholdScales({ latestMarginShare: 1.1 }, () => headlineOf(snapshot, same, dcfLead));
-    expect(moved.value! / 24.70654 - 1).toBeGreaterThan(1);
+    const expected = rollingDcf("TWLO", snapshot.quote!.asOf).value;
+    expect(moved.value! / expected - 1).toBeGreaterThan(1);
     const scaledDown = await withThresholdScales({ latestMarginShare: 0.9 }, () => headlineOf(snapshot, same, dcfLead));
-    expect(scaledDown.value!).toBeCloseTo(24.70654, 1);
+    expect(scaledDown.value!).toBeCloseTo(expected, 9);
   });
 });
 
