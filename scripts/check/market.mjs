@@ -205,6 +205,31 @@ async function check(browser, touch, width, height) {
   }
 }
 
+async function largeText(browser) {
+  const page = await browser.newPage({ viewport:{width:320,height:568}, isMobile:true, hasTouch:true, reducedMotion:"reduce" });
+  try {
+    await page.goto(origin, { waitUntil:"networkidle" });
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    for (const [width,height] of [[320,568],[390,844],[568,320]]) {
+      await page.setViewportSize({width,height});
+      const stamp = page.getByRole("button", {name:/Market data dates$/});
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      const read = loc => loc.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1);
+      assert(await read(stamp), "Date or freshness clipped at 200% text");
+      await stamp.tap();
+      const dialog=page.getByRole("dialog",{name:"Market data dates"});
+      await dialog.locator("dd").last().waitFor();
+      assert(await read(dialog), "Date dialog wider than viewport");
+      await dialog.getByText(published.key,{exact:true}).scrollIntoViewIfNeeded();
+      assert(await read(dialog));
+      if (out) await page.screenshot({path:join(out,"large-text-"+width+".png")});
+      await button(dialog,"Close").tap();
+      await dialog.waitFor({state:"hidden"});
+    }
+    console.log("WebKit touch dates at 200% text passed in portrait and landscape");
+  } finally { await page.close(); }
+}
+
 for (const [engine, sizes] of [
   [chromium, [[1440, 900]]],
   [webkit, [[360, 760], [390, 844], [568, 320], [844, 390], [932, 430]]],
@@ -212,6 +237,7 @@ for (const [engine, sizes] of [
   const browser = await engine.launch();
   try {
     for (const [width, height] of sizes) await check(browser, engine === webkit, width, height);
+    if (engine === webkit) await largeText(browser);
   } finally {
     await browser.close();
   }
