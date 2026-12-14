@@ -31,6 +31,18 @@ const finite = (value: number | null | undefined): value is number => typeof val
 const ratio = (top: number | null | undefined, bottom: number | null | undefined): number | null =>
   finite(top) && finite(bottom) && bottom > 0 ? top / bottom : null;
 
+// Fractional-year discounting uses the host's pow. Its last bits can differ
+// between macOS and Linux. Serialize only the modeled per-share result at 12 significant
+// digits before computing the visible gap and dispersion. The model, source
+// prices, filings and full-precision workbook calculations are untouched.
+export function screenModelPrice(value: number | null): number | null {
+  if (value === null) return null;
+  if (!Number.isFinite(value)) throw Error("Invalid model price per share");
+  const serialized = Number(value.toPrecision(12));
+  if (Math.abs(value - serialized) >= 1e-7) throw Error("Insufficient precision for model price per share");
+  return serialized;
+}
+
 /**
  * An operating company's return on equity: net income over the last twelve months (the fiscal year's where there is no
  * twelve months' statement) over its latest common equity, shareholders' equity less preferred stock, the book its P/B
@@ -97,7 +109,7 @@ async function build(): Promise<ScreenRow[]> {
       const spec = specFor(loaded.kind);
       const results = spec.evaluate(company, quote, defaults.settings, context);
       const headline = spec.headline(results);
-      const value = headline.perShare;
+      const value = screenModelPrice(headline.perShare);
       const price = quote && finite(quote.price) ? quote.price : null;
       const shares = company.sector ? latestSharesOf(company.sector) : null;
       const share = spec.shareFigures(company, results, quote);
@@ -138,7 +150,9 @@ async function build(): Promise<ScreenRow[]> {
     const subject = peerFigures(financials, entry.name, "LTM", price);
     const comps = compsFor(subject, defaults, loaded.data.peerSeed ?? {});
     const { headline } = headlineOn(loaded.data.lens, { financials, results, comps, subject, price, investmentsAsCash: defaults.investmentsAsCash });
-    const value = finite(headline.value) && headline.value > 0 ? headline.value : null;
+    const dcf = screenModelPrice(headline.dcf);
+    const selected = headline.lead === "dcf" ? dcf : headline.value;
+    const value = finite(selected) && selected > 0 ? selected : null;
     const multiples = savedMultiples(entry.ticker);
     const metrics = multiples ? tradingMetrics(multiples, price) : null;
     const trading = metrics && !withheld && !multiples?.exclusion ? tradingMultiples(metrics) : null;
@@ -157,7 +171,7 @@ async function build(): Promise<ScreenRow[]> {
       marketCap: metrics?.marketValue ?? null,
       value,
       valuation: {
-        dcf: !withheld && results.dcf.base.projectedFinancials.length ? headline.dcf : null,
+        dcf: !withheld && results.dcf.base.projectedFinancials.length ? dcf : null,
         evEbitda: withheld ? null : comps.result.implied.find((r) => r.kind === "evEbitda")?.mid.perShare ?? null,
         priceEarnings: withheld ? null : comps.result.implied.find((r) => r.kind === "priceEarnings")?.mid.perShare ?? null,
         review: withheld ?? entry.review ?? null,

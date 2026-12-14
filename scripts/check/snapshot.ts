@@ -1,6 +1,7 @@
 import { marketManifest } from "../refresh/manifest";
 /** Run after npm run build. An audit must reference the same inputs as the served terminal. */
 import { strict as assert } from "node:assert";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { buildSnapshot } from "../../src/terminal/data";
 import { versionFolders } from "../../src/terminal/version";
@@ -22,6 +23,8 @@ async function verify() {
   assert.deepEqual(JSON.parse(config.config.env.NEXT_PUBLIC_MARKET_MANIFEST), manifest, "Bundled manifest differs");
   console.log("Verified browser manifest, public status and archive tracing", manifest.id);
   assert.equal(await readFile(".generated/terminal.json", "utf8"), JSON.stringify(screen), "Packaged screen differs from source");
+  execFileSync(process.execPath, ["--no-use-std-math-pow", "--conditions=react-server", "--import", "tsx",
+    "scripts/check/portableTerminal.ts"], { stdio: "inherit", timeout: 180_000 });
   const html = await readFile(".next/server/app/terminal.html", "utf8");
   const rendered = html.replaceAll('\\"', '"').match(/"treasury":".*?","key":"([a-f0-9]{16})"/)?.[1];
   assert.equal(rendered, key, "Built terminal and local audit must have the same snapshot");
