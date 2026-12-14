@@ -2,6 +2,8 @@
 // EV/EBITDA, or a fallback), recalculated to the app's; the sheets named and ordered as the operating workbook's; the
 // inputs sourced; and a peer's multiple typed over moving the value as the engine's quartiles would.
 
+import { median } from "../../helpers/specialist";
+import peers from "@/data/reference/kind-peer-figures.json";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { enterpriseRange } from "@/engines/reit";
 import { evaluateWorkbook } from "@/export/formulas";
@@ -11,7 +13,7 @@ import { findSheet, setValue, shown, type WorkbookModel } from "@/export/model";
 import { reitSpec, peerBasisNav, type ReitResults } from "@/workspace/kinds/reit";
 
 vi.mock("server-only", () => ({}));
-const { loadMember, membersOf, reitInput } = await import("./members");
+const { decemberMember, loadMember, membersOf, reitInput } = await import("./members");
 type Member = Awaited<ReturnType<typeof loadMember>>;
 
 const REITS = membersOf("reit");
@@ -43,15 +45,21 @@ describe("every saved REIT's workbook", () => {
     if (nav !== null) same(navValue(workbook, NAV_ROW.navPerShare) as number, nav);
   });
 
-  it("uses conventional NAV once for ESS even if the selected cap changes", () => {
-    const m = members.get("ESS")!;
+  it.each(["December 8", "current"])("%s: uses conventional NAV once for ESS even if the selected cap changes", (period) => {
+    const saved = members.get("ESS")!;
+    const m = period === "current" ? saved : decemberMember(saved);
     const results = m.results as ReitResults;
     // Dollars in millions. In-place NOI minus G&A, net other assets and the
     // subject's 5% residential convention, before the peers' median P/NAV.
     const netOther = 210.654 + 72.059 + 1173.554 - 6605.814 - 724.917 - 7.13596572174;
     const basis = ((1363.569 - 130.165) / 0.05 + netOther) / 66.521457;
-    const expected = 0.6789589076068296 * basis;
-    expect(expected).toBeCloseTo(191.75, 2);
+    // VMRK's merger makes its period incomparable. Rebuild the four-peer median.
+    const p = peers.companies;
+    const ratio = period === "current" ? median([p.MAA, p.UDR, p.CPT, p.INVH].map(x => x.figures.priceToNav)) : 0.6789589076068296;
+    const expected = ratio * basis;
+    if (period === "December 8") expect(expected).toBeCloseTo(191.75, 2);
+    expect(results.valuation.comps.priceToNav!.statistics.count).toBe(4);
+    same(results.valuation.comps.priceToNav!.statistics.median!, ratio);
     const at = reitSpec.evaluate(m.data.company, m.data.quote, { ...results.settings, capRate: 0.075 }, m.data.context);
     expect(at.valuation.nav.perShare).not.toBeCloseTo(results.valuation.nav.perShare!, 2);
     for (const r of [results, at]) same(r.valuation.comps.priceToNav!.mid, expected);
@@ -63,8 +71,9 @@ describe("every saved REIT's workbook", () => {
     same(navValue(workbook, NAV_ROW.peerValue) as number, expected);
   });
 
-  it("keeps WELL’s healthcare and mixed-type cases as sensitivities only", () => {
-    const m = members.get("WELL")!;
+  it.each(["December 8", "current"])("%s: keeps WELL’s healthcare and mixed-type cases as sensitivities only", (period) => {
+    const saved = members.get("WELL")!;
+    const m = period === "current" ? saved : decemberMember(saved);
     const r = m.results as ReitResults;
     expect(r.capRateStart.basis).toBe("convention");
     expect(r.settings.capRate).toBe(0.0625);
@@ -76,8 +85,20 @@ describe("every saved REIT's workbook", () => {
       expect(s.perShare).toBeCloseTo(expected, 4);
       same(shown(nav.cells.get(`C${NAV_ROW.sensitivityFirst + i}`)) as number, s.perShare!);
     });
-    expect(scenarios[1]!.perShare).toBeCloseTo(113.03, 2);
-    expect(scenarios[2]!.perShare).toBeCloseTo(98.30, 2);
+    if (period === "December 8") {
+      expect(scenarios[1]!.perShare).toBeCloseTo(113.03, 2);
+      expect(scenarios[2]!.perShare).toBeCloseTo(98.30, 2);
+    } else {
+      // Sep 30, 2026 claims (USD millions), including development at cost and
+      // noncontrolling interests excluding the units in the denominator.
+      const net = 1239.412 + 2274.91 + 6807.67 - 18154.098 - 5693.221 - 521.5394700230681;
+      const p = peers.companies;
+      const rates = [p.VTR, p.DOC, p.O, p.VICI].map(x => x.figures.impliedCapRate);
+      [rates[0], median(rates.slice(0, 2)), median(rates)].forEach((rate, i) => {
+        same(scenarios[i]!.capRate, rate);
+        same(scenarios[i]!.perShare!, ((5879.004 - 268.676) / rate + net) / 745.093474860477);
+      });
+    }
   });
 
   it.each(REITS)("%s: names and orders its sheets as the operating workbook does, and sources its inputs", (ticker) => {

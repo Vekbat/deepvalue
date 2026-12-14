@@ -16,7 +16,12 @@ function audit(sheet, displayed) {
   }
   // Independent bridge from projected flows and discounted terminal value, in millions.
   const ev = value(78) + value(79);
-  const equity = ev - value(81) - value(82) - value(83) + value(84) + value(85) - value(86) - value(87);
+  const strategic = sheet.getCell("A99").value === "Plus: strategic investments (estimate)";
+  if (!strategic) assert.equal(sheet.getCell("C99").value, null, "Unlabelled strategic investments");
+  const investments = strategic ? value(99) : 0;
+  assert.equal(sheet.getCell("C88").formula, "C80-C81-C82-C83+C84+C85" + (strategic ? "+C99" : "") + "-C86-C87",
+    "DCF!C88 must include each applicable equity adjustment exactly once");
+  const equity = ev - value(81) - value(82) - value(83) + value(84) + value(85) + investments - value(86) - value(87);
   assert.ok(value(89) > 0, "Invalid diluted share count");
   for (const [row, expected] of [[80, ev], [88, equity], [90, equity / value(89)], [95, value(90)], [96, 0]]) {
     assert.ok(Math.abs(value(row) - expected) < 1e-6, "DCF!C" + row + " does not reconcile");

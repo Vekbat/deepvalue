@@ -44,6 +44,8 @@ import {
   type UtilityFigures,
 } from "@/workspace/kinds/operating";
 import { evaluate } from "@/workspace/model";
+import { dec8, median } from "../../helpers/specialist";
+import peerFile from "@/data/reference/peer-multiples.json";
 import { marketFor } from "../../fixtures/dec2026";
 
 vi.mock("server-only", () => ({}));
@@ -68,6 +70,28 @@ async function workspace(ticker: string) {
     captive: () => captiveContextFrom(snapshot.financials, financials, price, data.defaults.dcf, wacc, data.defaults.ebitdaAdjustments),
     utility: () => utilityContextFrom(snapshot.financials, price, data.defaults.dcf, wacc),
   };
+}
+
+// September 2026 EV bridge in millions. Ford Credit is removed from Ford's
+// equity and earnings. The justified multiple hits the 1.6x ceiling in these cases.
+function autoMultiples(prices: { TSLA: number; APTV: number; BWA: number; F: number }) {
+  const round = (v: number) => Number(v.toFixed(2));
+  return {
+    TSLA: round((prices.TSLA * 3952.757946 - 35346.666666666664) / 9526),
+    APTV: round((prices.APTV * 202.430074 + 3417) / 3067),
+    BWA: round((prices.BWA * 200.81406 + 1839) / 1994),
+    F: round((prices.F * 3993.217466 - 862 - 14538 * 1.6) / 4293),
+  };
+}
+
+function decemberGm() {
+  const gm = structuredClone(captiveFiguresFor("GM")!);
+  const values: Record<string, number> = { ...autoMultiples(dec8.prices), PCAR: dec8.evEbitda.PCAR };
+  gm.multiple.priceDate = dec8.asOf;
+  for (const peer of [...gm.multiple.eligible, ...gm.multiple.excluded, ...gm.multiple.exCaptive]) {
+    peer.evEbitda = values[peer.ticker];
+  }
+  return captiveMultiple(gm);
 }
 
 describe("the captives' sum of the parts", () => {
@@ -138,8 +162,9 @@ describe("the captives' sum of the parts", () => {
     const view = captiveParts(captive(), captiveFiguresFor("GM")!)!;
     expect(view.armBook.justified!).toBeGreaterThan(ARM_BOOK_MAX);
     expect(view.armBook.held).toBe("ceiling");
-    expect(view.multiple.dominant).toEqual([{ ticker: "TSLA", evEbitda: 147.62 }]);
-    expect(view.multiple.basis).toMatch(/so one company dominates it: TSLA, at 147\.62x the only starting peer above 2 times their median, drives the test alone/);
+    const old = decemberGm();
+    expect(old.dominant).toEqual([{ ticker: "TSLA", evEbitda: 147.62 }]);
+    expect(old.basis).toMatch(/so one company dominates it: TSLA, at 147\.62x the only starting peer above 2 times their median, drives the test alone/);
   });
 
   it("reconciles Ford Credit's stated justification and ceiling with Ford's own DCF", async () => {
@@ -179,13 +204,22 @@ describe("the captives' sum of the parts", () => {
     expect(mult.dominated).toBe(true);
     // BorgWarner's claims at the Dec 8 close, its minority interest valued as an in-index peer's is (1,839m, not the 195m of book
     // the unpriced capture kept), put its EV / EBITDA at 5.89x, not 5.69x.
-    expect(mult.exCaptiveMedian).toBe(5.89);
+    const old = decemberGm();
+    expect(old.exCaptiveMedian).toBe(5.89);
+    const { TSLA, APTV, BWA, F } = peerFile.companies;
+    const now = autoMultiples({ TSLA: TSLA.price, APTV: APTV.price, BWA: BWA.price, F: F.price });
+    expect(mult.exCaptiveMedian).toBe(median([now.TSLA, now.APTV, now.BWA]));
+    expect(mult.value).toBe(now.F);
+    expect(mult.dominant).toEqual([{ ticker: "TSLA", evEbitda: now.TSLA }]);
+    expect(mult.basis).toContain(`so one company dominates it: TSLA, at ${now.TSLA.toFixed(2)}x the only starting peer above 2 times their median, drives the test alone`);
+    expect(mult.basis).toContain(`TSLA (${now.TSLA.toFixed(2)}x), which is priced on growth beyond making cars`);
+    expect(mult.basis).toContain(`APTV (${now.APTV.toFixed(2)}x), which is not an automaker`);
     expect(mult.value).toBe(captiveFiguresFor("GM")!.multiple.eligible[0]!.evEbitda);
     expect(mult.basis).toMatch(/one peer, indicative/);
     expect(mult.basis).toMatch(/Auto & Truck figure, 47\.76x .* is not used: it is more than 2 times the median/);
-    expect(mult.basis).toMatch(/TSLA \(147\.62x\), which is priced on growth beyond making cars/);
+    expect(old.basis).toMatch(/TSLA \(147\.62x\), which is priced on growth beyond making cars/);
     // Aptiv's claims no longer capitalise the earlier minority profit of an interest its latest balance sheet no longer carries (3.59x to 3.51x).
-    expect(mult.basis).toMatch(/APTV \(3\.51x\), which is not an automaker/);
+    expect(old.basis).toMatch(/APTV \(3\.51x\), which is not an automaker/);
     expect(mult.range.map((r) => r.label)).toEqual(expect.arrayContaining(["F without its finance arm", "Damodaran Auto Parts", "Starting peers less finance arms, median"]));
     expect(mult.range.map((r) => r.label)).not.toContain("Damodaran Auto & Truck");
     // The 8.1bn of restructuring and impairment the models add back, named, and the view on filed EBITDA as a sensitivity.

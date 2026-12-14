@@ -5,14 +5,20 @@
 import { createElement, type ComponentType, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { benchmarkTables, memoRows } from "@/components/tabs/parts/tables";
+import { partsSpec, readBenchmark } from "@/workspace/kinds/parts";
+import { managerValues, median } from "../../helpers/specialist";
+import kindFile from "@/data/reference/kind-peer-figures.json";
+import operatingFile from "@/data/reference/peer-multiples.json";
 import { partsViews } from "@/components/tabs/parts";
 import { KindProvider } from "@/components/workspace/KindProvider";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
-import { PARTS_TICKERS, partsCase } from "./viewsFixture";
+import { PARTS_TICKERS, decemberCase, partsCase } from "./viewsFixture";
 
 // The kind loader is server-only; the test is the server.
 vi.mock("server-only", () => ({}));
 
+const december = async (ticker: string) => decemberCase(await partsCase(ticker));
 const Provider = KindProvider as ComponentType<{ data: KindWorkspaceData; children?: ReactNode }>;
 const VIEWS = ["overview", "financials", "comps", "precedents", "dcf", "lbo", "memo"] as const;
 
@@ -119,7 +125,7 @@ describe("the parts views render", () => {
   });
 
   it("title Berkshire's grid and cross-check in plain sentences (design fix 13)", async () => {
-    const brk = page((await partsCase("BRK-B")).data, "dcf");
+    const brk = page((await december("BRK-B")).data, "dcf");
     expect(brk).toMatch(/Each 0\.1 step in the scale on the operating multiples moves the value \$\d+\.\d\d a share; each 5-point step in the tax rate on the listed gain, \$\d+\.\d\d/);
     expect(brk).toContain("The headline range is the inner square, scaled 0.9 to 1.1 times.");
     expect(brk).toMatch(/Berkshire Hathaway s price to book is 1\.\d\dx, against \$527\.98 for its parts/);
@@ -144,7 +150,7 @@ describe("the parts views render", () => {
   });
 
   it("value Athene on the life insurers' median and say so on every APO view, with no text left from the fallback (parts round 4)", async () => {
-    const { data } = await partsCase("APO");
+    const { data } = await december("APO");
     const all = VIEWS.map((view) => page(data, view)).join(" ");
     for (const stale of [/no premium/i, /fewer than 3 life insurers/i, /premium over book/i, /premium for Athene over/i, /this branch/i, /fresh review/i, /until they are saved/i]) expect(all).not.toMatch(stale);
     const value = page(data, "dcf");
@@ -166,7 +172,7 @@ describe("the parts views render", () => {
     }
     expect(page(data, "memo")).toMatch(/Retirement Services \(Athene\): earnings view after tax, a cross-check \(not added\) \$31,799 million/);
     // Only Apollo's page carries Apollo's definition of its measure.
-    const kkr = (await partsCase("KKR")).data;
+    const kkr = (await december("KKR")).data;
     expect(page(kkr, "overview")).not.toContain("Spread related earnings");
     // KKR reads APO's implied multiple as re-saved with Athene at 1.40x (round 4b), and says so; nothing says book.
     expect(VIEWS.map((view) => page(kkr, view)).join(" ")).not.toMatch(/premium over book/i);
@@ -189,5 +195,93 @@ describe("the parts views render", () => {
     expect(lbo).toContain("Year 5");
     expect(lbo).toContain("What a fee business LBO is");
     expect(page(bx.data, "overview")).toContain("Open the fee business LBO");
+  });
+});
+
+// Independently reconstruct the moving values behind the dated view tests.
+// Peer sets and filing amounts are explicit so a changed exclusion or scale fails.
+function enterpriseMultiples(tickers: string) {
+  return tickers.split(" ").map(t => {
+    const row = operatingFile.companies[t as keyof typeof operatingFile.companies];
+    expect(row.priceAsOf, t).toBe(operatingFile.priceDate);
+    expect(row.multiples.evEbitda, t).toBeGreaterThan(0);
+    return row.multiples.evEbitda!;
+  });
+}
+
+describe("parts at the current close", () => {
+  it("rebuilds Berkshire's peer medians, lower quartile, memo and value per share", async () => {
+    const { data, results } = await partsCase("BRK-B");
+    const industrials = enterpriseMultiples("MMM DOV ITW IR FTV DD").sort((a, b) => a - b);
+    const manufacturing = median(industrials);
+    const q1 = industrials[1] + (industrials[2] - industrials[1]) / 4;
+    const rail = median(enterpriseMultiples("UNP CSX"));
+    const utility = median(enterpriseMultiples("AEP DUK EIX ES ETR EVRG EXC FE LNT PEG PPL SO WEC AEE CMS CNP D DTE ED NEE NI PCG PNW SRE XEL"));
+    const retail = "SYY FAST FERG URI HD LOW TSCO ULTA COST DG DLTR TGT WMT";
+    const distribution = median(enterpriseMultiples(retail));
+    // Sep 30 10-Q 0001193125-26-452412, USD millions. Apply FY25's filed
+    // tax on unrealized gains to the Sep 30 gain. Exclude underwriting.
+    const listed = 335515 - (335515 - 108462) * 48411 / (297778 - 85389);
+    const value = (turns: number) => (37732 - 178500 + 11880 * rail - 23527 + 9936 * utility - 61489
+      + 18461 * turns + (854 + 1700 + 6275) * distribution + listed + 372769 - 45767 - 2260) / 2128.350025;
+    expect(results.headline.perShare).toBeCloseTo(value(manufacturing), 9);
+    const industrial = results.peerMultiples.find(p => p.reading.group.id === "industrials")!;
+    expect(industrial.reading.withExcluded).toBeNull();
+    expect(industrial.reading.leftOut.map(p => p.ticker)).toEqual(["HON"]);
+    expect(industrial.reading.lowerQuartile).toBeCloseTo(q1, 9);
+    expect(industrial.atLowerQuartile!.perShare).toBeCloseTo(value(q1), 9);
+    expect(results.partNotes.manufacturing).toContain(`median EV/EBITDA of 6 diversified industrials, ${manufacturing.toFixed(2)}x, HON left out`);
+    expect(results.partNotes.manufacturing).toContain(`their lower quartile, ${q1.toFixed(2)}x`);
+    expect(data.defaults.fieldNotes!["part:bhe"]).toContain(`median EV/EBITDA of 25 regulated utilities, ${utility.toFixed(2)}x; see Comps.`);
+    const memo = memoRows(partsSpec.memoFacts(results, data.company, data.quote));
+    expect(memo.find(row => row.label === "McLane")!.cells![0]!.display).toBe(`$${Math.round(854 * distribution).toLocaleString("en-US")} million`);
+    expect(page(data, "dcf")).toContain(`against $${value(manufacturing).toFixed(2)} for its parts`);
+
+    const { reference } = data.context;
+    const benchmarks = { ...reference.benchmarks, FERG: { ...reference.benchmarks!.FERG, exclusion: "Financials stop at 2025-07-31." } };
+    const stale = readBenchmark("retailDistribution", { ...data.context, reference: { ...reference, benchmarks } });
+    expect(stale.leftOut.map(x => x.ticker)).toContain("FERG");
+    expect(stale.median).toBeCloseTo(median(enterpriseMultiples(retail.replace("FERG ", ""))), 10);
+  });
+
+  it("rebuilds the managers' FRE multiples, Athene's book and earnings views, and KKR's partial sum", async () => {
+    const [bx, apo, ares, kkr] = await Promise.all(["BX", "APO", "ARES", "KKR"].map(partsCase));
+    const p = kindFile.companies;
+    const life = [p.PRU, p.PFG, p.MET, p.GL, p.AFL];
+    for (const peer of life) expect(peer.priceAsOf).toBe(apo.snapshot.quote!.asOf);
+    const book = median(life.map(x => x.figures.priceToBookExAoci));
+    const pe = median(life.map(x => x.figures.priceEarnings));
+    const traditional = 1.5 * median(enterpriseMultiples("BLK TROW BEN IVZ"));
+    const prices = { BX: bx.snapshot.quote!.price, APO: apo.snapshot.quote!.price, ARES: ares.snapshot.quote!.price };
+    const expected = managerValues(prices, book);
+    const label = `${book.toFixed(2)}x`;
+    for (const [c, implied, saved] of [[bx, expected.bx, p.BX], [apo, expected.apo, p.APO], [ares, expected.ares, p.ARES]] as const) {
+      expect(c.results.priceImplied!.implied, c.ticker).toBeCloseTo(implied, 9);
+      expect(saved.figures.impliedFeeMultiple, c.ticker).toBeCloseTo(implied, 9);
+      expect(c.results.valuation.parts[0].multiple!.value).toBeCloseTo(traditional, 9);
+      const tables = benchmarkTables(c.results, c.data.context.reference.benchmarks);
+      expect(tables.find(t => t.id === "parts-comps-benchmark-traditionalManagers")!.title).toContain(`on ${traditional.toFixed(2)}x: 1.5 times the median EV/EBITDA of 4 traditional asset managers`);
+      const range = tables.find(t => t.id === "parts-comps-benchmark-altManagers-reference")!;
+      expect(range.rows.find(row => row.key === "KKR")!.cells![0]!.display).toBe("Left out");
+      if (c !== bx) expect(range.title).toContain(`${expected.bx.toFixed(2)}x (BX's includes its recurring carry)`);
+      expect(c.results.crossCheck.insurers).toContain(`life insurers' median P/B ex-AOCI, ${label}`);
+    }
+    expect(kkr.results.valuation.parts[0].multiple!.value).toBeCloseTo(expected.kkrFee, 9);
+    expect(kkr.results.valuation.bridge.perShare).toBeCloseTo(expected.kkrPartial, 9);
+    expect(kkr.results.headline.perShare).toBeNull();
+    expect(partsSpec.outputChecks!(kkr.results, kkr.snapshot.quote).find(c => c.id === "investmentsBridge")!.ok).toBe(false);
+    expect(kkr.defaults.fieldNotes!["part:assetManagementFre"]).toContain(`FRE multiple ${expected.kkrFee.toFixed(2)}x`);
+    expect(page(kkr.data, "comps")).toContain(`APO: includes Athene s premium or discount over ${label}`);
+    expect(p.APO.figures.ownedInsurerMultiple).toBeCloseTo(book, 10);
+    const fallback = partsSpec.peerFigures(apo.snapshot.financials, prices.APO);
+    expect(fallback.impliedFeeMultiple).toBeCloseTo(managerValues(prices, 1).apo, 9);
+    // FY25 tax from APO 10-K 0001858681-26-000013. Only the book enters the bridge.
+    const afterTax = 3305 * (1 - 1276 / 6677) * pe;
+    expect(apo.results.earningsView!.value! / 1e6).toBeCloseTo(afterTax, 8);
+    expect(apo.results.valuation.parts.find(part => part.id === "retirementServices")!.value! / 1e6).toBeCloseTo(18171 * book, 8);
+    const value = page(apo.data, "dcf");
+    expect(value).toContain(`P/B ex-AOCI ${label}: the median of 5 life insurers`);
+    expect(value).toContain(`the median P/E of 5 life insurers, ${pe.toFixed(2)}x`);
+    expect(page(apo.data, "memo")).toContain(`earnings view after tax, a cross-check (not added) $${Math.round(afterTax).toLocaleString("en-US")} million`);
   });
 });

@@ -1,6 +1,7 @@
 // The bank views' pure helpers (components/tabs/bank/tables.ts) on all 26 saved banks, and the bank workbook's live
 // formulas (export/kinds/bank.ts) evaluated against the engine.
 
+import { historicalQuote } from "../../helpers/specialist";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
@@ -175,7 +176,13 @@ describe("the key figures", () => {
   });
 
   it("names the method and the gap to the price in the title", () => {
-    const title = valueTitle(jpm.results, "JPMorgan Chase", jpm.snapshot.quote);
+    const quote = jpm.snapshot.quote!;
+    const value = jpm.results.headline.perShare!;
+    const gap = value / quote.price - 1;
+    expect(valueTitle(jpm.results, "JPMorgan Chase", quote)).toBe(
+      `JPMorgan Chase is valued at $${value.toFixed(2)} a share on excess return on tangible book, ${(100 * Math.abs(gap)).toFixed(0)}% ${gap >= 0 ? "above" : "below"} the $${quote.price.toFixed(2)} market price`,
+    );
+    const title = valueTitle(jpm.results, "JPMorgan Chase", historicalQuote(quote));
     expect(title).toMatch(/^JPMorgan Chase is valued at \$\d+\.\d\d a share on excess return on tangible book, \d+% (above|below) the \$311\.53 market price$/);
   });
 });

@@ -2,6 +2,8 @@
 // app's, the sheets named and ordered as the operating workbook's (the fourth named as the app's fourth tab), and the
 // sources.
 
+import { managerValues, median } from "../../helpers/specialist";
+import insurers from "@/data/reference/kind-peer-figures.json";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { COVER_ROW } from "@/export/kinds/common";
 import { buildPartsWorkbook, PART_COLUMN, partsLayout, PARTS_SHEET } from "@/export/kinds/parts";
@@ -10,7 +12,7 @@ import { kindTabs } from "@/workspace/kinds";
 import type { PartsResults } from "@/workspace/kinds/parts";
 
 vi.mock("server-only", () => ({}));
-const { loadMember, membersOf, partsInput } = await import("./members");
+const { decemberMember, loadMember, membersOf, partsInput } = await import("./members");
 type Member = Awaited<ReturnType<typeof loadMember>>;
 
 const PARTS = membersOf("parts");
@@ -35,7 +37,13 @@ describe("every saved sum-of-the-parts company's workbook", () => {
       expect(shown(cover.cells.get(`B${COVER_ROW.live}`))).toBe("—");
       expect(shown(cover.cells.get(`B${COVER_ROW.againstPrice}`))).toBe("—");
       expect(sheet.cells.get(address(PART_COLUMN.inSum, layout.againstRow))?.formula).toBeUndefined();
-      same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number, 85_636.251 / 917.688263);
+      const prices = { BX: members.get("BX")!.snapshot.quote!.price, APO: members.get("APO")!.snapshot.quote!.price,
+        ARES: members.get("ARES")!.snapshot.quote!.price };
+      const life = insurers.companies;
+      const book = median([life.AFL, life.GL, life.MET, life.PFG, life.PRU].map(p => p.figures.priceToBookExAoci));
+      const expected = managerValues(prices, book).kkrPartial;
+      same((m.results as PartsResults).valuation.bridge.perShare!, expected);
+      same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number, expected);
       same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.differenceRow))) as number, 0);
       return;
     }
@@ -43,6 +51,16 @@ describe("every saved sum-of-the-parts company's workbook", () => {
     same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number, m.headline.perShare!);
     same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.differenceRow))) as number, 0);
     same(shown(findSheet(workbook, PARTS_SHEET.cover).cells.get(`B${COVER_ROW.live}`)) as number, m.headline.perShare!);
+  });
+
+  it("replays the Dec 8 KKR subtotal without publishing a headline", () => {
+    const m = decemberMember(members.get("KKR")!);
+    const workbook = buildPartsWorkbook(partsInput(m));
+    const layout = partsLayout(m.results as PartsResults);
+    const sheet = findSheet(workbook, PARTS_SHEET.value);
+    same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number, 85_636.251 / 917.688263);
+    same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.differenceRow))) as number, 0);
+    expect(shown(findSheet(workbook, PARTS_SHEET.cover).cells.get(`B${COVER_ROW.live}`))).toBe("—");
   });
 
   it.each(PARTS)("%s: names and orders its sheets as the operating workbook does, and names its sources", (ticker) => {

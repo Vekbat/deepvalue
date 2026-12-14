@@ -1,3 +1,5 @@
+import { dec8Price, peerEstimate, withDec8Peers } from "./helpers/terminalPeers";
+import { historicalRows } from "./helpers/comparisons";
 import dis from "@/data/demo/DIS.json";
 import { dec8, historicalDcf, quoteDay, rollingDcf } from "./fixtures/dec2026";
 import { createElement } from "react";
@@ -42,16 +44,19 @@ const render = (row: ScreenRow, field: "marketCap" | "price" = "price", date = p
 
 describe("Terminal company inspector", () => {
   it("keeps saved dollar figures in USD while a separate report uses GBP", async () => {
-    const dis = await issuer("DIS");
+    const row = await issuer("DIS");
     const previous = displayCurrency();
     try {
       setDisplayCurrency("GBP");
-      expect(METRIC_INFO.price.format(dis.price)).toBe("$133.07");
+      const historical = { ...row, price: dec8Price("DIS") };
+      expect(METRIC_INFO.price.format(historical.price)).toBe("$133.07");
+      expect(render(historical, "price", dec8)).toContain("$133.07");
+      expect(METRIC_INFO.price.format(row.price)).toBe(`$${dis.quote.price.toFixed(2)}`);
       expect(METRIC_INFO.value.format(107.7)).toBe("$107.70");
-      const html = render(dis);
+      const html = render(row);
       expect(html).toContain("Loading quote source");
       expect(html).not.toContain("Quote source unavailable");
-      expect(html).toContain("$133.07");
+      expect(html).toContain(`$${dis.quote.price.toFixed(2)}`);
       expect(html).not.toContain("£");
       expect(displayCurrency()).toBe("GBP");
     } finally {
@@ -95,6 +100,28 @@ describe("Terminal company inspector", () => {
     expect(annual).toContain("1,545.2m USD");
   }, 30000);
 
+  it("retains the December 8 Disney and Air Products omission examples", async () => {
+    const saved = (ticker: string) => historicalRows.find(r => r.ticker === ticker)!;
+    const disney = { ...await issuer("DIS"), ...saved("DIS") };
+    const group = (await withDec8Peers("DIS", research))!.peers!;
+    const omitted = group.sets.find(s => s.excluded === "LYV")!;
+    expect(usd(disney.price)).toBe("$133.07");
+    expect(usd(disney.valuation?.evEbitda)).toBe("$172.57");
+    expect(group.sets[0].price).toBeCloseTo(disney.valuation!.evEbitda!, 8);
+    expect(suggestedOmission(disney, group)).toBe("LYV");
+    expect(usd(omitted.price)).toBe("$118.05");
+    expect(comparisonText(disney, omitted.price, "Live Nation")).toBe(
+      "Without Live Nation, both estimates sit below the close.",
+    );
+    expect(render(disney, "price", dec8).match(/\$133\.07/g)).toHaveLength(1);
+    const apd = (await withDec8Peers("APD", research))!.peers!;
+    const linde = apd.sets.find(s => s.excluded === "LIN")!;
+    expect(suggestedOmission(saved("APD"), apd)).toBe("LIN");
+    expect([apd.sets[0].n, usd(apd.sets[0].price), linde.n, usd(linde.price)])
+      .toEqual([4, "$352.34", 3, "$361.46"]);
+    expect(comparisonText(saved("APD"), linde.price, "Linde")).toContain("opposite sides");
+  }, 30000);
+
   it("preserves Disney's base and reconciles every omission to the saved inputs", async () => {
     const row = await issuer("DIS");
     const group = (await research("DIS"))!.peers!;
@@ -106,8 +133,10 @@ describe("Terminal company inspector", () => {
     const expected = rollingDcf("DIS", dis.quote.asOf).value;
     expect(row.valuation?.dcf).toBeCloseTo(expected, 9);
     expect(usd(row.valuation?.dcf)).toBe(`$${expected.toFixed(2)}`);
-    expect(usd(row.price)).toBe("$133.07");
-    expect(usd(row.valuation?.evEbitda)).toBe("$172.57");
+    const close = `$${dis.quote.price.toFixed(2)}`;
+    expect(usd(row.price)).toBe(close);
+    expect(row.valuation?.evEbitda).toBeCloseTo(peerEstimate("DIS").price, 8);
+    expect(usd(row.valuation?.evEbitda)).toBe(`$${peerEstimate("DIS").price.toFixed(2)}`);
     expect(group.sets).toHaveLength(6);
     expect(suggestedOmission(row, group)).toBe("LYV");
     // Rebuild the median from full-precision saved measures independently of the comps engine.
@@ -128,7 +157,7 @@ describe("Terminal company inspector", () => {
       expect(set.price).toBeCloseTo(estimate, 8);
     }
     const test = group.sets.find((s) => s.excluded === "LYV")!;
-    expect(usd(test.price)).toBe("$118.05");
+    expect(usd(test.price)).toBe(`$${peerEstimate("DIS", "LYV").price.toFixed(2)}`);
     expect(comparisonText(row, test.price, "Live Nation")).toBe(
       "Without Live Nation, both estimates sit below the close.",
     );
@@ -137,7 +166,7 @@ describe("Terminal company inspector", () => {
     );
     expect(group).toEqual(original);
     const screen = render(row);
-    expect(screen.match(/\$133\.07/g)).toHaveLength(1);
+    expect(screen.split(close)).toHaveLength(2);
     expect(render(row, "price", dec8)).toContain("Dec 8, 2026");
     expect(screen).toContain(quoteDay(dis.quote.asOf));
     expect(screen).toContain("/company/DIS?view=memo");
@@ -151,9 +180,9 @@ describe("Terminal company inspector", () => {
     expect(suggestedOmission(row, group)).toBe("LIN");
     expect([group.sets[0].n, usd(group.sets[0].price), test.n, usd(test.price)]).toEqual([
       4,
-      "$352.34",
+      `$${peerEstimate("APD").price.toFixed(2)}`,
       3,
-      "$361.46",
+      `$${peerEstimate("APD", "LIN").price.toFixed(2)}`,
     ]);
     expect(comparisonText(row, test.price, "Linde")).toContain("opposite sides");
     expect(reviewSummary(row)).toMatch(/Review spending and recurring costs/);

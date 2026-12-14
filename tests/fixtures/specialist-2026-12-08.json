@@ -1,0 +1,314 @@
+{
+  "source": "e8c52acd62187da6267a9bbcb854535198bbe290 src/data/reference/{peer-multiples,kind-peer-figures}.json companies, USD/share closes and unscaled multiples",
+  "asOf": "2026-12-08",
+  "prices": {
+    "BRK-B": 577.37,
+    "BX": 120.23,
+    "ARES": 133.01,
+    "KKR": 93.14,
+    "APO": 118.29,
+    "ESS": 274.27,
+    "WELL": 254.4,
+    "AMP": 494.81,
+    "JPM": 311.53,
+    "TROW": 101.33,
+    "BLK": 1135.08,
+    "IVZ": 28.81,
+    "BEN": 33.54,
+    "TSLA": 364.7,
+    "BWA": 49.3,
+    "APTV": 36.36,
+    "F": 11.79
+  },
+  "evEbitda": {
+    "BLK": 16.81,
+    "TROW": 5.82,
+    "IVZ": 9.61,
+    "BEN": 13.3,
+    "UNP": 15.49,
+    "CSX": 15.55,
+    "AEP": 13.21,
+    "DUK": 11.4,
+    "EIX": 8.06,
+    "ES": 10.83,
+    "ETR": 12.1,
+    "EVRG": 12.33,
+    "EXC": 10.78,
+    "FE": 13.44,
+    "LNT": 15.86,
+    "PEG": 15.7,
+    "PPL": 12.12,
+    "SO": 12.79,
+    "WEC": 14.52,
+    "AEE": 13.34,
+    "CMS": 13.62,
+    "CNP": 12.26,
+    "D": 14.5,
+    "DTE": 13.08,
+    "ED": 12.33,
+    "NEE": 19.26,
+    "NI": 12.61,
+    "PCG": 9.77,
+    "PNW": 10.93,
+    "SRE": 13.04,
+    "XEL": 14.27,
+    "MMM": 16.82,
+    "DOV": 14.8,
+    "ITW": 18.87,
+    "IR": 18.24,
+    "FTV": 17.55,
+    "DD": 14.67,
+    "SYY": 12.72,
+    "FAST": 29.64,
+    "FERG": 16.49,
+    "URI": 10.8,
+    "HD": 16.05,
+    "LOW": 12.56,
+    "TSCO": 11.29,
+    "ULTA": 14.3,
+    "COST": 32.61,
+    "DG": 9.01,
+    "DLTR": 11.47,
+    "TGT": 8.99,
+    "WMT": 21.69,
+    "PCAR": 11.12
+  },
+  "peers": {
+    "BX": {
+      "price": 120.23,
+      "figures": {
+        "priceToFre": 23.217913452665282,
+        "priceEarnings": 27.043970137540065,
+        "impliedFeeMultiple": 21.95837641744019,
+        "ownedInsurerAtNothing": null,
+        "ownedInsurerMultiple": null
+      }
+    },
+    "ARES": {
+      "price": 133.01,
+      "figures": {
+        "priceToFre": 15.479581830290241,
+        "priceEarnings": 91.30691197000772,
+        "impliedFeeMultiple": 16.17504872838999,
+        "ownedInsurerAtNothing": null,
+        "ownedInsurerMultiple": null
+      }
+    },
+    "KKR": {
+      "price": 93.14,
+      "figures": {
+        "priceToFre": 18.916286135686676,
+        "priceEarnings": 25.555512354051434,
+        "impliedFeeMultiple": 16.13902664788615,
+        "ownedInsurerAtNothing": 1,
+        "ownedInsurerMultiple": null
+      }
+    },
+    "APO": {
+      "price": 118.29,
+      "figures": {
+        "priceToFre": 23.251314020086525,
+        "priceEarnings": null,
+        "impliedFeeMultiple": 14.114626260388906,
+        "ownedInsurerAtNothing": null,
+        "ownedInsurerMultiple": 1.4020773054807842
+      }
+    },
+    "AFL": {
+      "price": 125.01,
+      "figures": {
+        "priceToBookExAoci": 2.3011101068328994,
+        "priceEarnings": 17.680228825865004
+      }
+    },
+    "MET": {
+      "price": 99.56,
+      "figures": {
+        "priceEarnings": 12.808291917973463,
+        "priceToBook": 3.238326161020651,
+        "priceToBookExAoci": 1.4020773054807842,
+        "dividendYield": 0.02257934913619928,
+        "roe": 0.21931216931216932,
+        "roeExAoci": 0.11275076504590276
+      }
+    },
+    "GL": {
+      "price": 154.84,
+      "figures": {
+        "priceToBookExAoci": 1.4536985678844447,
+        "priceEarnings": 10.217360860355829
+      }
+    },
+    "PFG": {
+      "price": 108.41,
+      "figures": {
+        "priceEarnings": 11.894445343719966,
+        "priceToBook": 1.9484722618306916,
+        "priceToBookExAoci": 1.398828187557794,
+        "dividendYield": 0.02997878424499585,
+        "roe": 0.16837721128703934,
+        "roeExAoci": 0.12191271422140272
+      }
+    },
+    "PRU": {
+      "price": 117.51,
+      "figures": {
+        "priceEarnings": 10.636389861510322,
+        "priceToBook": 1.3657471537001897,
+        "priceToBookExAoci": 1.108341032832866,
+        "dividendYield": 0.04723002297676795,
+        "roe": 0.12424114534298607,
+        "roeExAoci": 0.10684721155859565
+      }
+    },
+    "RJF": {
+      "price": 160.03,
+      "figures": {
+        "priceEarnings": 13.41816025369979
+      }
+    },
+    "SCHW": {
+      "price": 94.17,
+      "figures": {
+        "priceEarnings": 15.912305967238689
+      }
+    },
+    "MAA": {
+      "price": 116.88,
+      "figures": {
+        "impliedCapRate": 0.06684448945175706,
+        "priceToNav": 0.6773807111505472,
+        "periodEnd": 20260930
+      }
+    },
+    "UDR": {
+      "price": 36.83,
+      "figures": {
+        "impliedCapRate": 0.05925501731468096,
+        "priceToNav": 0.7884500846515561,
+        "periodEnd": 20260930
+      }
+    },
+    "CPT": {
+      "price": 98.05,
+      "figures": {
+        "impliedCapRate": 0.06722824694489922,
+        "priceToNav": 0.6805371040631121,
+        "periodEnd": 20260930
+      }
+    },
+    "VMRK": {
+      "price": 65.66,
+      "figures": {
+        "impliedCapRate": 0.04707197165840061,
+        "priceToNav": 1.0794265326162458,
+        "periodEnd": 20260930,
+        "acquisitionClosed": 20260817
+      }
+    },
+    "INVH": {
+      "price": 27.53,
+      "figures": {
+        "impliedCapRate": 0.07205385992156363,
+        "priceToNav": 0.636019898175051,
+        "periodEnd": 20260930
+      }
+    },
+    "VTR": {
+      "price": 89.63,
+      "figures": {
+        "impliedCapRate": 0.046340335914511525,
+        "priceToNav": 1.4619564028228105,
+        "periodEnd": 20260930
+      }
+    },
+    "DOC": {
+      "price": 20.13,
+      "figures": {
+        "impliedCapRate": 0.0678444956562411,
+        "priceToNav": 0.875673327991842,
+        "periodEnd": 20260930
+      }
+    },
+    "O": {
+      "price": 59.26,
+      "figures": {
+        "impliedCapRate": 0.06069542958930126,
+        "priceToNav": 1.1749240651610418,
+        "periodEnd": 20260930
+      }
+    },
+    "VICI": {
+      "price": 24.27,
+      "figures": {
+        "impliedCapRate": 0.07775851949393042,
+        "priceToNav": 0.8004601774583553,
+        "periodEnd": 20260930
+      }
+    },
+    "ARE": {
+      "price": 39.17,
+      "figures": {
+        "impliedCapRate": 0.08036564556801247,
+        "priceToNav": 0.823161964506359,
+        "periodEnd": 20260930
+      }
+    },
+    "BLK": {
+      "price": 1135.08,
+      "figures": {
+        "priceEarnings": 25.39,
+        "priceToBook": 3.02,
+        "dividendYield": null
+      }
+    },
+    "TROW": {
+      "price": 101.33,
+      "figures": {
+        "priceEarnings": 9.88,
+        "priceToBook": 1.9,
+        "dividendYield": 0.0528
+      }
+    },
+    "BEN": {
+      "price": 33.54,
+      "figures": {
+        "priceEarnings": 16.42,
+        "priceToBook": 1.44,
+        "dividendYield": 0.0407
+      }
+    },
+    "IVZ": {
+      "price": 28.81,
+      "figures": {
+        "priceEarnings": null,
+        "priceToBook": 1.25,
+        "dividendYield": 0.0304
+      }
+    },
+    "MMM": {
+      "price": 191.49,
+      "figures": {
+        "priceEarnings": 28.21,
+        "priceToBook": 23.98,
+        "dividendYield": 0.0162
+      }
+    },
+    "DD": {
+      "price": 155.98,
+      "figures": {
+        "priceEarnings": 68.68,
+        "priceToBook": 1.52,
+        "dividendYield": 0.0157
+      }
+    },
+    "V": {
+      "price": 437.47,
+      "figures": {
+        "priceEarnings": 35.49,
+        "priceToBook": null,
+        "dividendYield": null
+      }
+    }
+  }
+}

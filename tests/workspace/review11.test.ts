@@ -6,6 +6,7 @@ import { calculateDCF } from "@/engines/dcf/engine";
 import { effectiveTaxRate } from "@/engines/shared/defaults";
 import { dcfRange } from "@/workspace/model";
 import { peerFigures } from "@/workspace/peers";
+import { historicalRows } from "../helpers/comparisons";
 import { dcfCases } from "../fixtures/dcf";
 
 vi.mock("server-only", () => ({}));
@@ -106,7 +107,19 @@ describe("the saved peer multiples the first paint shows", () => {
     const file = JSON.parse(readFileSync("src/data/reference/peer-multiples.json", "utf8")) as { companies: Record<string, { multiples: Record<string, number> }> };
     expect(file.companies.TKO!.multiples.priceEarnings).toBeLessThan(60);
     expect(file.companies.CVNA!.multiples.priceEarnings).toBeLessThan(40);
-    expect(file.companies.UNH!.multiples.evEbitda).toBeGreaterThan(12.5);
+    // UNH 10-Q 0000731766-26-000266, USD millions. Investments covering
+    // reserves stay out of cash. Minority profit is the last three FYs' mean.
+    const unh = (price: number) => {
+      const equity = price * (896.022611 + 18 * Math.max(0, 1 - 391 / price));
+      const minority = Math.min(3 * 7449, (763 + 837 + 751) / 3 * Math.min(25, equity / 15884));
+      const ev = equity + 74331 - 25845 - 2704 + minority;
+      return Number((ev / (28183 + 2500 - 910)).toFixed(2));
+    };
+    expect(unh(historicalRows.find(row => row.ticker === "UNH")!.price!)).toBeGreaterThan(12.5);
+    const quote = snapshot("UNH").quote!;
+    expect(file.companies.UNH).toMatchObject({
+      price: quote.price, priceAsOf: quote.asOf, multiples: { evEbitda: unh(quote.price) },
+    });
     expect(file.companies.LYV!.multiples.evEbitda).toBeLessThan(40);
   });
 });

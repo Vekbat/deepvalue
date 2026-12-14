@@ -1,3 +1,4 @@
+import { currentComps, historicalComps } from "../helpers/refreshPeers";
 import { historicalDcf, newmontChange, rollingDcf } from "../fixtures/dec2026";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { loadSnapshot } from "@/data/providers/demo";
@@ -149,7 +150,15 @@ describe("comparables that give no positive value are not meaningful", () => {
     expect(base.lead).toBe("dcf");
     expect(base.value).toBe(base.dcf);
     expect(base.value!).toBeGreaterThan(0);
-    expect(base.notMeaningful).toMatch(/^The comparables' value is not meaningful \(−\$1\.18 a share on the peers' median EV \/ EBITDA\).*so the DCF leads\.$/);
+    const prior = historicalComps("TTWO");
+    expect(prior.value).toBeCloseTo(-1.18, 2);
+    const current = currentComps("TTWO");
+    expect(current.value).toBeLessThan(0);
+    expect(base.comps?.multiple).toBeCloseTo(current.median, 10);
+    expect(base.notMeaningful).toBe(
+      "The comparables' value is not meaningful (−$" + Math.abs(current.value).toFixed(2) +
+      " a share on the peers' median EV / EBITDA): EBITDA over the last twelve months does not cover the net debt and other claims ahead of the shares, so the DCF leads.",
+    );
   });
 });
 

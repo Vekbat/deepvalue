@@ -34,20 +34,49 @@ describe("a first capture at the close", () => {
 });
 
 describe("the saved outside peers are valued at their saved close", () => {
-  it("holds Nextracker's options at the treasury method: 152.744m shares, 12.87x EV / EBITDA", async () => {
-    const saved = await loadSavedPeers();
-    const nxt = saved.peers.NXT!;
-    // 10-Q 0001852131-26-000058: 150.576m shares. 10-K 0001852131-26-000017: 3.521m options at $27.48; close $71.56.
-    expect(nxt.quote!.price).toBe(71.56);
-    expect(nxt.figures.dilutedShares! / 1e6).toBeCloseTo(150.576 + 3.521 * (1 - 27.48 / 71.56), 2);
-    expect(nxt.figures.dilutedShares! / 1e6).toBeCloseTo(152.744, 3);
-    expect((peerMultiples.companies as unknown as Record<string, { multiples: { evEbitda: number } }>).NXT!.multiples.evEbitda).toBe(12.87);
+  // December 8 closes in src/data/demo/peers.json at e8c52acd. Every
+  // EV multiple uses the unrounded share count and rounds only at display.
+  it("prices Nextracker's treasury-method dilution at both closes", async () => {
+    // 10-Q 0001852131-26-000058 cover shares and 10-K 0001852131-26-000017 options.
+    const atPrice = (price: number) => {
+      const dilutedShares = 150_575_535 + 3_520_850 * Math.max(0, 1 - 27.48 / price);
+      const multiple = (price * dilutedShares - 1_029_886_000) / (728_144_000 + 41_141_000);
+      return { dilutedShares, evEbitda: Number(multiple.toFixed(2)) };
+    };
+    const prior = atPrice(71.56);
+    expect(prior.dilutedShares / 1e6).toBeCloseTo(152.744, 3);
+    expect(prior.evEbitda).toBe(12.87);
+    const { quote, figures } = (await loadSavedPeers()).peers.NXT!;
+    if (quote!.asOf === "2026-12-08") expect(quote!.price).toBe(71.56);
+    const current = atPrice(quote!.price);
+    expect(figures.dilutedShares).toBeCloseTo(current.dilutedShares, 5);
+    expect(peerMultiples.companies.NXT).toMatchObject({
+      price: quote!.price, priceAsOf: quote!.asOf, dilutedShares: figures.dilutedShares,
+      multiples: { evEbitda: current.evEbitda },
+    });
   });
 
-  it("values BorgWarner's minority interest as an in-index peer's: 1,839m of claims, 5.89x, not 195m of book and 5.69x", async () => {
-    const saved = await loadSavedPeers();
-    expect(saved.peers.BWA!.figures.netDebtAndOtherClaims! / 1e6).toBe(1839);
-    expect((peerMultiples.companies as unknown as Record<string, { multiples: { evEbitda: number } }>).BWA!.multiples.evEbitda).toBe(5.89);
+  it("values BorgWarner's minority interest on profit subject to its book cap", async () => {
+    // 10-Q 0000908255-26-000062 and FY23–25 minority earnings, USD millions.
+    const atPrice = (price: number) => {
+      const equity = 200.81406 * price;
+      const minority = Math.min(3 * 195, (70 + 61 + 58) / 3 * Math.min(25, equity / 478));
+      const claims = 3007 - 1583 + 88 - 258 + minority;
+      // Add back impairment and the part of restructuring above its
+      // four material years' median (74, 79, 101 and 108 million).
+      const adjustedEbitda = 1383 + 582 + (119 - (79 + 101) / 2);
+      const multiple = (equity + claims) / adjustedEbitda;
+      return { claims, evEbitda: Number(multiple.toFixed(2)) };
+    };
+    expect(atPrice(49.30)).toEqual({ claims: 1839, evEbitda: 5.89 });
+    const { quote, figures } = (await loadSavedPeers()).peers.BWA!;
+    if (quote!.asOf === "2026-12-08") expect(quote!.price).toBe(49.30);
+    const current = atPrice(quote!.price);
+    expect(figures.netDebtAndOtherClaims! / 1e6).toBeCloseTo(current.claims, 8);
+    expect(peerMultiples.companies.BWA).toMatchObject({
+      price: quote!.price, priceAsOf: quote!.asOf, netDebtAndOtherClaims: figures.netDebtAndOtherClaims,
+      multiples: { evEbitda: current.evEbitda },
+    });
   });
 
   it("adds the options to Lear's, TechnipFMC's, US Foods' and Chefs' Warehouse's share counts", async () => {

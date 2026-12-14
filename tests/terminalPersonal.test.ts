@@ -1,3 +1,4 @@
+import { dec8Inputs } from "./helpers/terminalPeers";
 import apd from "@/data/demo/APD.json";
 import lin from "@/data/demo/LIN.json";
 import ppg from "@/data/demo/PPG.json";
@@ -172,9 +173,11 @@ describe("Research inbox", () => {
       ],
     };
     // Keep a genuine sub-cent movement even when the current headline moves by dollars.
-    const frozen = data.rows.map((r) => r.ticker === "APD" ? { ...r, value: historicalDcf("APD").value } : r);
+    const frozen = data.rows.map((r) => r.ticker === "APD"
+      ? { ...r, price: dec8Inputs.APD.price, value: historicalDcf("APD").value } : r);
     const historical = inbox(changes, frozen, dec8);
     expect(historical).toContain("Dec 8, 2026");
+    expect(historical).toContain("$310.55");
     expect(historical).toContain("$86.326714");
     const html = inbox(changes);
     const now = rollingDcf("APD", apd.quote.asOf).value;
@@ -184,7 +187,7 @@ describe("Research inbox", () => {
       "Dec 1, 2026",
       quoteDay(apd.quote.asOf),
       "$291.02",
-      "$310.55",
+      "$" + apd.quote.price.toFixed(2),
       "$" + now.toFixed(now.toFixed(2) === "86.33" ? 6 : 2),
       "$81.92",
       "—",
@@ -246,13 +249,18 @@ describe("Research inbox", () => {
         { ticker: "IFF", field: "value", anchor: 84, limit: 80, direction: "below" },
       ],
     };
-    expect(inbox(alerts, data.rows, dec8)).toContain("Dec 8, 2026");
+    const marketCap = dec8Inputs.PPG.price * dec8Inputs.PPG.dilutedShares;
+    const historical = inbox(alerts, data.rows.map(r => r.ticker === "PPG" ? { ...r, marketCap } : r), dec8);
+    for (const text of ["Dec 8, 2026", "Crossed · PPG", "$27,000.00m", "$27,124.31m"])
+      expect(historical).toContain(text);
     const html = inbox(alerts);
+    const current = ppg.quote.price * 220900000;
+    expect(row("PPG").marketCap).toBe(current);
     for (const text of [
       "checked on load",
-      "Crossed · PPG",
+      current > 27e9 ? "Crossed · PPG" : "Watching · PPG",
       "$27,000.00m",
-      "$27,124.31m",
+      "$" + (current / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "m",
       "Dec 1, 2026",
       quoteDay(apd.quote.asOf),
       "Acknowledge",

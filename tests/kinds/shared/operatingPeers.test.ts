@@ -1,3 +1,6 @@
+import { dec8, rowe } from "../../helpers/specialist";
+import invesco from "@/data/demo/IVZ.json";
+import franklin from "@/data/demo/BEN.json";
 import trowSaved from "@/data/demo/TROW.json";
 import * as multiples from "@/data/reference/peerMultiples";
 import { describe, expect, it, vi } from "vitest";
@@ -31,8 +34,9 @@ describe("an operating company among a kind company's peers", () => {
     expect(Object.keys(figures)).toEqual(["TROW", "IVZ"]);
     const { price, asOf: priceAsOf } = trowSaved.quote;
     const { balanceSheet, cashFlowStatement, incomeStatement } = trowSaved.financials.ltm;
-    const capital = price * 213331655.01519787;
-    expect(multiples.savedMultiples("TROW")).toMatchObject({ price, priceAsOf, dilutedShares: 213331655.01519787 });
+    const { shares: dilutedShares } = rowe(price);
+    const capital = price * dilutedShares;
+    expect(multiples.savedMultiples("TROW")).toMatchObject({ price, priceAsOf, dilutedShares });
     expect(figures.TROW).toEqual({
       ticker: "TROW", name: "T. Rowe Price", kind: "operating", price, priceAsOf,
       figures: {
@@ -42,10 +46,18 @@ describe("an operating company among a kind company's peers", () => {
       },
     });
     // Invesco lost money over the twelve months: no P/E, said as null, not left out.
-    expect(figures.IVZ!.figures).toEqual({ priceEarnings: null, priceToBook: 1.25, dividendYield: 0.0304 });
+    const ivz = (price: number) => ({
+      priceEarnings: null,
+      priceToBook: Number((price * 439.528938 / (12629.9 - 2510.5)).toFixed(2)),
+      dividendYield: Number((385.1 / (price * 439.528938)).toFixed(4)),
+    });
+    expect(ivz(dec8.prices.IVZ)).toEqual({ priceEarnings: null, priceToBook: 1.25, dividendYield: 0.0304 });
+    expect(invesco.financials.ltm.incomeStatement.netIncome.value).toBeLessThan(0);
+    expect(figures.IVZ!.figures).toEqual(ivz(invesco.quote.price));
   });
 
   it("keeps the December 8 TROW basis and date alongside the insurer", () => {
+    expect(rowe(dec8.prices.TROW).shares).toBe(213331655.01519787);
     const saved = multiples.savedMultiples("TROW")!;
     const spy = vi.spyOn(multiples, "savedMultiples").mockReturnValueOnce({
       ...saved, price: 101.33, priceAsOf: "2026-12-08",
@@ -66,14 +78,18 @@ describe("an operating company among a kind company's peers", () => {
     const data = await assembleKindWorkspace("insurer", company, null, { demoFinancials: true } as unknown as DataSourceInfo);
     const peers = data.context.reference.peerFigures;
     expect(Object.keys(peers).sort()).toEqual(["BEN", "IVZ", "PRU", "TROW"]);
-    expect(peers.BEN).toMatchObject({ kind: "operating", figures: { priceEarnings: 16.42 } });
+    const pe = (price: number) => Number((price * (511.156481 + 15.326) / 1075.3).toFixed(2));
+    expect(pe(dec8.prices.BEN)).toBe(16.42);
+    expect(peers.BEN).toMatchObject({ kind: "operating", figures: { priceEarnings: pe(franklin.quote.price) } });
     expect(peers.PRU).toBe(PRU);
   });
 
   it("carries a price to book and dividend yield once the saved multiples are written with them", async () => {
     const trow = (await loadSnapshot("TROW"))!;
     // 213.3m shares at $101.33 against $11,370.5m of common equity; $1,141.0m of dividends paid over the twelve months.
-    expect(bookAndYield(trow.financials, trow.quote!.price)).toEqual({ priceToBook: 1.9, dividendYield: 0.0528 });
+    expect(bookAndYield(trow.financials, dec8.prices.TROW)).toEqual({ priceToBook: 1.9, dividendYield: 0.0528 });
+    const { priceToBook, dividendYield } = rowe(trow.quote!.price);
+    expect(bookAndYield(trow.financials, trow.quote!.price)).toEqual({ priceToBook, dividendYield });
     expect(bookAndYield(trow.financials, null)).toEqual({ priceToBook: null, dividendYield: null });
   });
 });

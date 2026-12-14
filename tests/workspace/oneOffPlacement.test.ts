@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { currentComps, historicalComps } from "../helpers/refreshPeers";
 import { historicalDcf, rollingDcf } from "../fixtures/dec2026";
 import { toHistoricalFinancials } from "@/data/model";
 import { loadSavedPeers, loadSnapshot } from "@/data/providers/demo";
@@ -79,10 +80,14 @@ describe("Intel: one charge tagged as both restructuring and impairment is added
     expect(adjusted.ltm.incomeStatement!.ebitda! / M).toBeCloseTo(18432, 6);
   });
 
-  it("values the shares at the peers' median EV / EBITDA on that EBITDA: $56.40, above the $55.35 close", async () => {
+  it("applies the median EV / EBITDA to the single add-back at both closes", async () => {
+    const prior = historicalComps("INTC");
+    expect(prior.close).toBe(55.35);
+    expect(prior.value).toBeCloseTo(56.4, 1);
+    expect(prior.value).toBeGreaterThan(prior.close);
     const value = await compsValue("INTC");
-    expect(value).toBeCloseTo(56.4, 1);
-    expect(value).toBeGreaterThan(55.35);
+    expect(value).toBeCloseTo(currentComps("INTC").value, 9);
+    expect(value).toBeGreaterThan((await loadSnapshot("INTC")).quote!.price);
   });
 });
 

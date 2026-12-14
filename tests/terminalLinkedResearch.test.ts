@@ -1,3 +1,4 @@
+import { peerEstimate, withDec8Peers } from "./helpers/terminalPeers";
 import apdSaved from "@/data/demo/APD.json";
 import dowSaved from "@/data/demo/DOW.json";
 import { dec8, quoteDay } from "./fixtures/dec2026";
@@ -193,7 +194,11 @@ describe("Linked Charts and Research", () => {
       plan: { symbols: ["APD", "DOW"], frequency: "annual", industry: null, steps: ["history", "peers", "filings"] },
     };
     const html = renderToStaticMarkup(createElement(ResearchEvidence, { study }));
-    const historical = renderToStaticMarkup(createElement(ResearchEvidence, { study: { ...study, date: dec8 } }));
+    const historical = renderToStaticMarkup(createElement(ResearchEvidence, { study: {
+      ...study, date: dec8,
+      companies: [{ ...apd, detail: (await withDec8Peers("APD", research))! }],
+      plan: { ...study.plan, symbols: ["APD"], steps: ["peers"] },
+    } }));
     expect(historical).toContain("Trading comparables · Dec 8, 2026");
     expect(date).toBe(apdSaved.quote.asOf);
     expect(date).toBe(dowSaved.quote.asOf);
@@ -207,7 +212,11 @@ describe("Linked Charts and Research", () => {
     expect(html).toContain("DOW · 10-Q</b> 2026-10-23");
     expect(html).toContain("(1,417.0)");
     expect(fiscal(dow.detail, "Annual", "Free cash flow").points.at(-1)?.value).toBe(1062 - 2479);
-    expect(html).toContain("moves from 352.34 to 361.46");
+    expect(historical).toContain("moves from 352.34 to 361.46");
+    const base = peerEstimate("APD").price;
+    const alternatives = ["LIN", "ECL", "PPG", "SHW"].map(t => peerEstimate("APD", t).price);
+    const largest = alternatives.sort((a, b) => Math.abs(b - base) - Math.abs(a - base))[0];
+    expect(html).toContain(`moves from ${base.toFixed(2)} to ${largest.toFixed(2)}`);
   }, 30000);
 
   it("distinguishes zero, sub-cent and unavailable peer omission effects", async () => {

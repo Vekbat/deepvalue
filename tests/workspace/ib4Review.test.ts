@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { toHistoricalFinancials } from "@/data/model";
 import { loadSnapshot } from "@/data/providers/demo";
 import { blendedUnlevered, peerBeta, peerDebtWeight, TARGET_DEBT_WEIGHT_CAP, type RegressionBeta } from "@/data/reference/betas";
-import { listedMinority } from "@/data/reference/listedMinorities";
+import { LISTED_MINORITIES, listedMinority } from "@/data/reference/listedMinorities";
 import { pandemicRevenue } from "@/data/reference/pandemic";
 import { calculateDCF } from "@/engines/dcf";
 import { ebitdaMarginForYear } from "@/engines/shared/projections";
@@ -148,8 +148,29 @@ describe("captives (item 6)", () => {
 describe("listed minorities at market (item 7)", () => {
   it("values Sands China's minority at its price, not Las Vegas Sands' P/E on their profit", async () => {
     const listed = listedMinority("LVS")!;
-    expect(listed.parentShare).toBeCloseTo(0.748, 3);
-    const financials = toHistoricalFinancials((await loadSnapshot("LVS")).financials);
+    // src/data/reference/listedMinorities.json at e8c52acd. The 2025 annual
+    // report used in the Dec 8 capture predates the September ownership update.
+    const annual = { parentShare: 0.748, shares: 8_093_379_566, price: 10.16, usdPerUnit: 0.12764 };
+    const snapshot = await loadSnapshot("LVS");
+    if (listed.priceDate === "2026-12-08") {
+      // The legacy file rounded both quote and FX after computing the claim.
+      expect(listed).toMatchObject({ ...annual, minorityValueUsd: 2_644_908_623 });
+    } else {
+      expect(listed.fxDate).toBe(snapshot.quote!.asOf);
+      expect(listed.minorityValueUsd).toBe(Math.round(
+        (1 - listed.parentShare) * listed.shares * listed.price * listed.usdPerUnit,
+      ));
+    }
+    if (LISTED_MINORITIES.source.startsWith("Yahoo Finance regular close")) {
+      expect(listed.ownershipAsOf).toBe("2026-09-30");
+      expect(listed.ownershipSource).toContain("0001300514-26-000103");
+      expect(listed.ownershipSource).toContain("75.56 %");
+      expect(listed.parentShare).toBe(0.7556);
+    } else {
+      expect(listed.ownershipSource).toContain("74.80% ownership");
+      expect(listed.parentShare).toBeCloseTo(annual.parentShare, 3);
+    }
+    const financials = toHistoricalFinancials(snapshot.financials);
     const claim = minorityClaim(financials, 25e9);
     expect(claim.value).toBe(listed.minorityValueUsd);
     expect(claim.basis).toContain("Sands China");

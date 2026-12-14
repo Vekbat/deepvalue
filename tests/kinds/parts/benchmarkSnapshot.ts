@@ -17,7 +17,7 @@ export const SNAPSHOT_EV_EBITDA: Record<string, number> = {
 };
 
 /** A saved figure as the loader hands it over, with its file and price date. */
-export function benchmark(ticker: string, figures: Record<string, number>, priceAsOf = SNAPSHOT_AS_OF): KindBenchmarkFigures {
+export function benchmark(ticker: string, figures: Record<string, number | null>, priceAsOf = SNAPSHOT_AS_OF): KindBenchmarkFigures {
   const file = (id: string) => (id === "evEbitda" ? "peer-multiples.json" : "kind-peer-figures.json") as "peer-multiples.json" | "kind-peer-figures.json";
   return { ticker, figures, priceAsOf, from: Object.fromEntries(Object.keys(figures).map((id) => [id, { file: file(id), priceAsOf }])) };
 }

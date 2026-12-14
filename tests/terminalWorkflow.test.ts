@@ -1,3 +1,11 @@
+import { dec8Price, dec8Inputs } from "./helpers/terminalPeers";
+import { dec8 } from "./fixtures/dec2026";
+import { loadCompany } from "@/workspace/load";
+import { resolveDataSources } from "@/data/sources";
+import { evaluateReit, reitDefaults, reitScreenFigures } from "@/workspace/kinds/reit";
+import { tradingMultiples } from "@/engines/comps/engine";
+import { operatingBookAndYield, tradingMetrics } from "@/workspace/peers";
+import { savedMultiples } from "@/data/reference/peerMultiples";
 import { it, expect, vi } from "vitest";
 import { closedBars } from "../scripts/universe/betas";
 import { GET, POST } from "@/app/api/terminal/route";
@@ -84,7 +92,12 @@ it("preserves personal data through a shared screen and fires only on threshold 
     new URLSearchParams({ screen: JSON.stringify({ selected: "Q", alerts: [] }) }),
   );
   expect(p.selected).toBe("Q");
-  expect(crossings(p.alerts, [r])[0].crossed).toBe(true);
+  const saved = { ...r, price: dec8Price("APD") };
+  expect(crossings(p.alerts, [saved])[0].crossed).toBe(true);
+  expect(crossings([{ ...alerts[0], anchor: 301 }], [saved])[0].crossed).toBe(false);
+  const { quote } = await loadSnapshot("APD");
+  expect(r.price).toBe(quote!.price);
+  expect(crossings(p.alerts, [r])[0].crossed).toBe(quote!.price > 300);
   expect(crossings(alerts, [{ ...r, price: null }])[0].crossed).toBe(false);
   expect(crossings([{ ...alerts[0], anchor: 301 }], [r])[0].crossed).toBe(false);
   expect(changes([r], { date: d.date, key: d.key, rows: [{ ...r, accession: "old" }] }).join()).toContain("old → ");
@@ -153,6 +166,8 @@ it("separates REIT common P/E from P/FFO in Markets, Terminal and metric request
   const markets = filterRows(reits, { ...DEFAULT_QUERY, priceEarnings: { min: null, max: 15 } });
   const pe = requestFilter("Show companies with P/E at most 15x")!;
   const pffo = requestFilter("Show companies with P/FFO at most 15x")!;
+  const historical = [];
+  const ffoOnly: string[] = [];
   for (const [i, row] of reits.entries()) {
     const { financials, quote } = await loadSnapshot(row.ticker);
     const sector = financials.sector;
@@ -160,6 +175,19 @@ it("separates REIT common P/E from P/FFO in Markets, Terminal and metric request
     const common = sector.ltm.netIncomeToCommon!.value;
     const equity = quote.price * sector.ltm.sharesOutstanding!.value;
     const expected = common > 0 ? equity / common : null;
+    // Reprice the same filed denominators at the December 8 close for the original screen.
+    const company = await loadCompany(row.ticker, resolveDataSources({ DATA_MODE: "demo" }));
+    if (!company.ok || company.kind !== "reit") throw new Error(row.ticker);
+    const { context } = company.data;
+    const prior = { ...quote, price: dec8Price(row.ticker), asOf: dec8 };
+    const { settings } = reitDefaults(financials, prior, context);
+    const model = evaluateReit(financials, prior, settings, context);
+    const saved = { ...row, price: prior.price, ...reitScreenFigures(financials, model) };
+    historical.push(saved);
+    const ffo = model.valuation.perShare.ffo;
+    const expectedFfo = ffo != null && ffo > 0 ? quote.price / ffo : null;
+    expect(row.priceToFfo, row.ticker).toEqual(expectedFfo);
+    if ((expected == null || expected > 15) && expectedFfo != null && expectedFfo <= 15) ffoOnly.push(row.ticker);
     expect(row.priceEarnings, row.ticker).toEqual(expected);
     expect(exported[i].slice(4, 7)).toEqual([expected, row.priceToFfo, row.ffoPeriodEnd]);
     expect(results[2 * i], row.ticker).toMatchObject(expected == null ? { error: expect.any(String) } : { value: expected, periodEnd: sector.ltm.date });
@@ -168,15 +196,20 @@ it("separates REIT common P/E from P/FFO in Markets, Terminal and metric request
     expect(!screenReason(row, pffo), row.ticker).toBe(row.priceToFfo != null && row.priceToFfo <= 15);
     expect(results[2 * i + 1], row.ticker).toMatchObject(row.priceToFfo == null ? { error: expect.any(String) } : { value: row.priceToFfo });
     if (row.ticker === "O") {
-      expect(row.priceEarnings).toBeCloseTo(59.26 * 950997048 / 1355748000, 10);
+      expect(saved.priceEarnings).toBeCloseTo(59.26 * 950997048 / 1355748000, 10);
+      expect(saved.priceToFfo).toBeCloseTo(59.26 / 4.25, 10);
+      expect(row.priceEarnings).toBeCloseTo(quote.price * 950997048 / 1355748000, 10);
       expect(metricPeriodEnd(row, "priceToFfo", null)).toBe("2025-12-31");
       expect(metricPeriodEnd(row, "priceEarnings", null)).toBe("2026-09-30");
       expect(results[2 * i + 1]).toMatchObject({ periodEnd: "2025-12-31" });
-      expect(row.priceToFfo).toBeCloseTo(59.26 / 4.25, 10);
+      expect(row.priceToFfo).toBeCloseTo(quote.price / 4.25, 10);
       expect(results[2 * i + 1].periodEnd).toBe("2025-12-31");
     }
   }
   expect(reits.filter(r => !markets.includes(r) && !screenReason(r, pffo)).map(r => r.ticker).sort())
+    .toEqual(ffoOnly.sort());
+  const priorMarkets = filterRows(historical, { ...DEFAULT_QUERY, priceEarnings: { min: null, max: 15 } });
+  expect(historical.filter(r => !priorMarkets.includes(r) && !screenReason(r, pffo)).map(r => r.ticker).sort())
     .toEqual(["ARE", "BXP", "DOC", "HST", "KIM", "MAA", "O"]);
 }, 30000);
 
@@ -201,7 +234,16 @@ it("screens raw figures at the same threshold through commands, forms and saved 
   const link = writeQuery(parseQuery("growth=5.9008"));
   expect(filterRows([ato], parseQuery(link))).toEqual([]);
   const ppg = rows.find(r => r.ticker === "PPG")!;
-  const market = 122.79 * 220900000;
+  const { financials, quote } = await loadSnapshot("PPG");
+  const prior = dec8Inputs.PPG;
+  const metrics = tradingMetrics({ ...savedMultiples("PPG")!, ...prior }, prior.price);
+  const historical = tradingMultiples(metrics);
+  const frozenMarket = 122.79 * 220900000;
+  expect(metrics.marketValue).toBe(frozenMarket);
+  expect(historical.evEbitda).toBeCloseTo((frozenMarket + 5771000000) / 2796000000, 12);
+  expect(historical.priceEarnings).toBeCloseTo(frozenMarket / 1570000000, 12);
+  expect(operatingBookAndYield(financials, prior.price).priceToBook).toBeCloseTo(frozenMarket / 8486000000, 12);
+  const market = quote!.price * 220900000;
   expect(ppg.marketCap).toBe(market);
   expect(ppg.evEbitda).toBeCloseTo((market + 5771000000) / 2796000000, 12);
   expect(ppg.priceEarnings).toBeCloseTo(market / 1570000000, 12);

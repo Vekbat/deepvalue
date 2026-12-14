@@ -7,6 +7,25 @@ const origin = "http://127.0.0.1:" + (process.env.PORT || 3147);
 const errors = [];
 const archive = new Map(readFileSync("src/ai/saved/research-2026-12-08.jsonl", "utf8")
   .trimEnd().split("\n").map(line => { const row = JSON.parse(line); return [row.ticker, row]; }));
+// Apollo's owned-insurer cross-check uses the current life insurers' median
+// and the parent's reported effective tax rate. Keep the archived basis separate.
+function atheneCrossCheck(row, asOf) {
+  const label = "Retirement Services (Athene): earnings view after tax, a cross-check (not added)";
+  assert.equal(row.facts.find(f => f.label === label)?.value, "$31,799 million");
+  const { financials } = JSON.parse(readFileSync("src/data/demo/APO.json", "utf8"));
+  const earnings = financials.sector.ltm.segments.find(s => s.name === "Retirement Services (Athene)").earnings.value;
+  const annual = financials.annual.incomeStatements.at(-1);
+  const rate = annual.incomeTaxExpense.value / annual.incomeBeforeTax.value;
+  const snapshot = JSON.parse(readFileSync(".generated/terminal.json", "utf8"));
+  assert.equal(snapshot.date, asOf);
+  const life = ["AFL", "GL", "MET", "PFG", "PRU"];
+  const ratios = life.map(ticker => snapshot.rows.find(r => r.ticker === ticker).priceEarnings)
+    .sort((a, b) => a - b);
+  assert(ratios.every(v => Number.isFinite(v) && v > 0));
+  assert(Number.isFinite(earnings) && rate >= 0 && rate < 1);
+  const millions = Math.round(earnings * (1 - rate) * ratios[2] / 1e6);
+  return label + " $" + millions.toLocaleString("en-US") + " million";
+}
 const date = iso => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 for (const [driver, width, height, ticker] of [
   [chromium, 1440, 950, "APD"],
@@ -71,7 +90,7 @@ for (const [driver, width, height, ticker] of [
     assert(await cells.count() > count);
     const expanded = (await panel.innerText()).replace(/\s+/g, " ");
     if (ticker === "HIG") assert(expanded.includes("Combined ratio the 10-K states, Personal Insurance"));
-    if (ticker === "APO") assert(expanded.includes("Retirement Services (Athene): earnings view after tax, a cross-check (not added) $31,799 million"));
+    if (ticker === "APO") assert(expanded.includes(atheneCrossCheck(row, current.asOf)));
     await fits();
     await press(all);
     assert.equal(await cells.count(), 0);

@@ -1,3 +1,4 @@
+import { peerEstimate, withDec8Peers } from "./helpers/terminalPeers";
 import q from "@/data/demo/Q.json";
 import { dec8, marketFor, stubAt } from "./fixtures/dec2026";
 import { describe, expect, it, vi } from "vitest";
@@ -112,7 +113,14 @@ describe("saved DCF attribution", () => {
   });
 
   it("keeps peer quartiles independent of DCF adjustments", async () => {
-    const result = (await attribution("APD", stress))!;
+    const current = (await attribution("APD", stress))!;
+    expect(current.peer).toEqual((await attribution("APD"))!.peer);
+    expect(current.peer!.count).toBe(4);
+    for (const [key, q] of [["low", 0.25], ["mid", 0.5], ["high", 0.75]] as const) {
+      expect(current.peer![key].perShare).toBeCloseTo(peerEstimate("APD", null, q).price, 7);
+    }
+    expect(current.upside!.effects.find((e) => e.label === "Net debt")!.delta).toBeCloseTo(-1000 / 222.693409, 8);
+    const result = (await withDec8Peers("APD", (ticker) => attribution(ticker, stress)))!;
     expect(result.peer!.count).toBe(4);
     expect(result.peer!.mid.perShare).toBeCloseTo(((19.21870032648783 + 20.084098916457616) / 2 * 4697.1 - 13841.9) / 222.693409, 7);
     expect(result.peer!.high.perShare).toBeCloseTo(((0.75 * 20.084098916457616 + 0.25 * 24.941880744460057) * 4697.1 - 13841.9) / 222.693409, 7);
