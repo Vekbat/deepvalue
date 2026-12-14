@@ -32,8 +32,24 @@ function assumptions(value: unknown) {
     figure("DCF exit multiple", dcf.exitMultiple, multiple);
   }
   if (isRecord(shared)) {
-    figure("Tax rate", shared.taxRate);
-    if (Array.isArray(shared.revenueGrowth)) shared.revenueGrowth.forEach((rate, i) => figure(`Revenue growth · year ${i + 1}`, rate));
+    figure("Shared · Tax rate", shared.taxRate);
+    if (Array.isArray(shared.revenueGrowth)) shared.revenueGrowth.forEach((rate, i) => figure(`Shared · Revenue growth · year ${i + 1}`, rate));
+  }
+  if (isRecord(value.overrides)) {
+    const fields = { revenueGrowth: "Revenue growth", cogsPercent: "Cost of sales", sgaPercent: "SG&A",
+      rndPercent: "R&D", otherOpexPercent: "Other operating costs", sbcPercent: "Stock compensation",
+      daPercent: "D&A", capexPercent: "Capex", nwcPercent: "Working capital" };
+    for (const model of ["dcf", "lbo"]) {
+      const overrides = value.overrides[model];
+      if (!isRecord(overrides)) continue;
+      const prefix = model.toUpperCase() + " override · ";
+      figure(prefix + "Tax rate", overrides.taxRate);
+      figure(prefix + "Years", overrides.projectionYears, plain);
+      for (const [field, label] of Object.entries(fields)) {
+        const rates = overrides[field];
+        if (Array.isArray(rates)) rates.slice(0, 10).forEach((rate, i) => figure(prefix + label + " · year " + (i + 1), rate));
+      }
+    }
   }
   if (isRecord(deal)) {
     figure("Buyout premium", deal.premiumPct);

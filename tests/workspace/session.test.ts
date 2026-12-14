@@ -101,7 +101,8 @@ describe("saved work", () => {
     const result = await loadCompany("AAPL", resolveDataSources({ DATA_MODE: "demo" }));
     if (!result.ok || result.kind !== "operating") throw Error("Missing AAPL");
     const defaults = result.data.defaults;
-    const old = { ...defaults, dcf: { ...defaults.dcf, waccOverride: 0.123 } };
+    const old = { ...defaults, dcf: { ...defaults.dcf, waccOverride: 0.123 },
+      overrides: { dcf: { revenueGrowth: [.168] }, lbo: { taxRate: .244 } } };
     const kept = { "reader/text": "private announcement", "memo/written": { title: "private memo" } };
     expect(writeSession("AAPL", "old", old, defaults, kept)).toBe(true);
     const fresh = { ...defaults, activeCase: "downside" as const };
@@ -114,6 +115,11 @@ describe("saved work", () => {
     expect(comparison).toContain("Compare saved inputs");
     expect(comparison).toContain("12.3%");
     expect(comparison).toContain("downside");
+    expect(comparison).toContain("Shared · Revenue growth · year 1");
+    expect(comparison).toContain("DCF override · Revenue growth · year 1");
+    expect(comparison).toContain("16.8%");
+    expect(comparison).toContain("LBO override · Tax rate");
+    expect(comparison).toContain("24.4%");
     expect(comparison).not.toMatch(/private|per the announcement/i);
     expect(writeSession("AAPL", "new", defaults, defaults, {})).toBe(true);
     expect(readSession("AAPL", "new", defaults)).toBeNull();
