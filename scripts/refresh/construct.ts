@@ -13,7 +13,7 @@ import { betaHistoryRequest, measureBeta, outsidePeerLeverage, snapshotLeverage 
 import { buildMinorities, type MinorityEvidence } from "./minorities";
 import { marketQuote, usMarketSecurity, type MarketHistory } from "./marketData";
 import { selectRate, SERIES, type RateObservation } from "./sources";
-import { priorListings, reconcileMembership, type MembershipAction } from "./filings";
+import { assertFilingBasis, priorListings, reconcileMembership, type MembershipAction } from "./filings";
 import { type Manifest } from "../universe/manifest";
 import { digest } from "./manifest";
 import type { z } from "zod";
@@ -58,6 +58,7 @@ export function construct(f:Frozen) {
     actions[t] = history.splits;
     const financials = f.snapshots[t];
     if (!financials) continue;
+    assertFilingBasis(financials,session);
     const member = f.members.entries.find(e=>e.ticker===t)!;
     assert(financials.identity.ticker === t && financials.identity.cik === member.cik && financials.currency === "USD" &&
       financials.filings.length && financials.filings.every(x=>x.filed<=session), t+" filing basis");

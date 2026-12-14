@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { CompanyFactsJson, RawFact } from "../../mapping/build";
-import type { FilingRef } from "../../model";
+import type { CompanyFinancials, FilingRef } from "../../model";
 import { closeInstant } from "../../reference/exchangeCalendar";
 import type { SubmissionsJson } from "./provider";
 
@@ -31,6 +31,22 @@ export interface AcceptedFiling extends FilingRef {
   accepted: string;
   period: string;
   items: string;
+}
+
+/** Refresh inputs from earlier sessions may be date-only. A same-day reference needs explicit
+ * proof of acceptance by the scheduled close even when the snapshot was already normalized. */
+type CutoffReference = FilingRef & { accepted?: string };
+export function assertFilingBasis(financials: Pick<CompanyFinancials, "identity"> & { filings: readonly CutoffReference[] }, session: string) {
+  const close = Date.parse(closeInstant(session));
+  const references = financials.filings;
+  if (!references?.length) throw Error("Missing filing evidence");
+  for (const filing of references) {
+    if (!accession.safeParse(filing.accession).success || !date.safeParse(filing.filed).success || filing.filed > session ||
+        (filing.filed === session && !filing.accepted) ||
+        (filing.accepted !== undefined && (!instant.safeParse(filing.accepted).success || Date.parse(filing.accepted) > close))) {
+      throw Error(financials.identity.ticker + ": invalid or unverified filing cutoff");
+    }
+  }
 }
 
 export function filingsAtClose(input: SubmissionsJson, window: FilingWindow) {
@@ -87,6 +103,7 @@ export function factsAtClose(input: CompanyFactsJson, selection: ReturnType<type
   const oldest = [...accepted.values()].at(-1)?.filed;
   const excluded = new Set(selection.deferred.map(row => row.accession));
   for (const [taxonomy, concepts] of Object.entries(input.facts)) {
+    if (!/^[a-zA-Z][a-zA-Z0-9.-]*$/.test(taxonomy)) throw Error("Invalid SEC taxonomy");
     const tags: CompanyFactsJson["facts"][string] = Object.create(null);
     for (const [tag, entry] of Object.entries(concepts)) {
       const units: Record<string, RawFact[]> = Object.create(null);

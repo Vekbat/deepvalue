@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { LensFiguresFile } from "@/workspace/kinds/operating";
-import { unresolvedStale, validateDisclosures, verifyAffiliates, verifyLens, verifyText } from "../../scripts/refresh/disclosures";
+import { unresolvedStale, validateDisclosures, verifyAffiliates, verifyLens, verifyLensMultiples, verifyText } from "../../scripts/refresh/disclosures";
 import { staleTextFigures, textFiguresIn } from "../../scripts/universe/refreshLib";
 
 vi.mock("server-only",()=>({}));
@@ -62,6 +62,18 @@ describe("specialist filing review",()=>{
     expect(()=>verifyLens(lens,lookup)).toThrow(/Captive finance/);
   });
 
+  it("holds changed Ford Credit filing words and stale peer dates or multiples",()=>{
+    const file:LensFiguresFile=read("reference/lens-figures.json");
+    const peers=read("reference/peer-multiples.json");
+    const comparator=file.captives.GM.multiple.eligible.find(r=>r.ticker==="F")!;
+    comparator.exArm=comparator.exArm!.replace("StockholdersEquity","OtherEquity");
+    expect(()=>verifyLensMultiples(file,peers)).toThrow(/Ford Credit/);
+    file.captives.DE.multiple.eligible[0].evEbitda+=0.01;
+    expect(()=>verifyLensMultiples(file,peers)).toThrow(/stale industrial peer/);
+    file.captives.DE.multiple.priceDate=null;
+    expect(()=>verifyLensMultiples(file,peers)).toThrow(/stale lens multiple date/);
+  });
+
   it("rebuilds industrial multiples without network access and preserves the filed disclosures",async()=>{
     const {refreshLensMultiples}=await import("../../scripts/universe/lens-figures");
     const output=join(mkdtempSync(join(tmpdir(),"lens-replay-")),"test.json");
@@ -73,6 +85,7 @@ describe("specialist filing review",()=>{
     const file:LensFiguresFile=JSON.parse(readFileSync(output,"utf8"));
     const peers=read("reference/peer-multiples.json");
     expect(()=>verifyLens(file,lookup)).not.toThrow();
+    expect(()=>verifyLensMultiples(file,peers)).not.toThrow();
     for(const {multiple} of Object.values(file.captives)) {
       expect(multiple.priceDate).toEqual(peers.priceDate);
       for(const row of multiple.eligible) {

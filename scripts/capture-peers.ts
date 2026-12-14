@@ -20,6 +20,7 @@ import { basisIssue } from "../src/data/universe/eligibility";
 import generated from "../src/data/universe/peers.json";
 import type { MarketQuote } from "../src/data/providers/types";
 import type { StockSplit } from "../src/data/mapping/splits";
+import { assertFilingBasis } from "./refresh/filings";
 import { applyMarketSplits } from "./universe/prices";
 import { filedPeriodNotInData } from "./universe/refreshLib";
 import { createYahooMarketProvider, marketPrice, marketQuote, quoteHistoryRequest, usMarketSecurity, type DailyMarketProvider, type StagedMarketQuote } from "./refresh/marketData";
@@ -91,8 +92,9 @@ export function repricePeers(
           || s.numerator <= 0 || s.denominator <= 0 || s.numerator === s.denominator)) {
       throw Error(ticker + ": missing or invalid outside peer actions");
     }
+    assertFilingBasis(company, session);
     const issue = basisIssue(company, session) ?? filedPeriodNotInData(company);
-    if (issue || !company.filings.length) throw Error(ticker + ": " + (issue ?? "missing filing evidence"));
+    if (issue) throw Error(ticker + ": " + issue);
     const snapshot = { financials: structuredClone(company), quote: quotes[ticker] };
     applyMarketSplits(snapshot, splits, session);
     const figures = peerEntryAt(snapshot.financials, quote.price);

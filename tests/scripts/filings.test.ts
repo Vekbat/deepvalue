@@ -1,9 +1,12 @@
+import { mkdtemp, readdir, rm, utimes } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { describe, expect, it, vi } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import type { CompanyFactsJson } from "@/data/mapping/build";
 import { EdgarProvider, filingsToRead } from "@/data/providers/edgar/provider";
-import type { EdgarClient } from "@/data/providers/edgar/client";
-import { factsAtClose, filingsAtClose, priorListings, reconcileMembership, type MembershipAction } from "../../scripts/refresh/filings";
+import { EdgarClient, RefreshEdgarClient } from "@/data/providers/edgar/client";
+import { assertFilingBasis, factsAtClose, filingsAtClose, priorListings, reconcileMembership, type MembershipAction } from "../../scripts/refresh/filings";
 import { readManifest } from "../../scripts/universe/manifest";
 import { collectPeers, repricePeers, requiredOutsidePeers } from "../../scripts/capture-peers";
 import { MARKET_ADJUSTMENT } from "../../scripts/refresh/marketData";
@@ -58,6 +61,35 @@ describe("SEC acceptance at the exchange close", () => {
     const review = { accession: accns[1], items: "2.01,9.01", evidence: "a".repeat(64), disposition: "reconciled" as const };
     expect(() => filingsAtClose(events, { ...window, reviewedEvents: [{ ...review, items: "9.01" }] })).toThrow(/Unreviewed/);
     expect(filingsAtClose(events, { ...window, reviewedEvents: [review] }).deferred[0].accession).toEqual(accns[2]);
+  });
+
+  it("rejects same-day mapped references without proof of timely acceptance", () => {
+    const ref = { accession: accns[1], filed: window.session, form: "10-Q/A" };
+    const check = (accepted?: string) => assertFilingBasis({ identity: uhs.identity, filings: [{ ...ref, accepted }] }, window.session);
+    expect(() => check()).toThrow(/filing cutoff/);
+    expect(() => check(recent.acceptanceDateTime[2])).toThrow(/filing cutoff/);
+    expect(() => check(recent.acceptanceDateTime[1])).not.toThrow();
+  });
+
+  it("refreshes a pre-run SEC cache once, and holds rather than ignoring a long Retry-After", async () => {
+    const cacheDir = await mkdtemp(join(tmpdir(), "edgar-refresh-"));
+    try {
+      const url = "https://data.sec.gov/submissions/CIK0000123456.json";
+      const fetchImpl = vi.fn(async () => Response.json({ value: 1 }));
+      const options = { cacheDir, contactEmail: "sample@example.com", fetchImpl };
+      await new EdgarClient(options).getJson(url, 60_000);
+      for (const name of await readdir(cacheDir)) await utimes(join(cacheDir, name), new Date(0), new Date(Date.now() - 25_000));
+      fetchImpl.mockImplementationOnce(async () => Response.json({ value: 2 }));
+      const fresh = new RefreshEdgarClient(options);
+      expect(await fresh.getJson(url, 60_000)).toEqual({ value: 2 });
+      expect(await fresh.getJson(url, 60_000)).toEqual({ value: 2 });
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      fetchImpl.mockImplementationOnce(async () => Response.json({}, { status: 429, headers: { "retry-after": "60" } }));
+      await expect(fresh.getJson(url + "?test", 0)).rejects.toThrow(/later retry/);
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true });
+    }
   });
 
   it("checks the issuer and acceptance before attempting to build financials", async () => {

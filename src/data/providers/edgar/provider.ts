@@ -43,7 +43,7 @@ import { applyStatedWriteDowns, statedWriteDownsFor, type StatedWriteDown } from
 import type { EdgarClient } from "./client";
 import { FilingInstanceReader, type FilingFacts, type FilingToRead } from "./instance";
 import { precisionOf, sameFigure } from "./precision";
-import { factsAtClose, filingsAtClose, periodic, type FilingWindow } from "./eligibility";
+import { assertFilingBasis, factsAtClose, filingsAtClose, periodic, type FilingWindow } from "./eligibility";
 
 const HOUR = 3_600_000;
 /** The ticker list changes rarely; filings arrive through the day. */
@@ -674,7 +674,15 @@ export class EdgarProvider implements FinancialsProvider {
     if (financials.sector && LADDER_KINDS.includes(financials.sector.kind)) {
       financials.sector.maturityLadder = await this.readMaturityLadder(match.cik, submissions, financials);
     }
-    return reconcileReviewedFilings(financials);
+    financials = reconcileReviewedFilings(financials);
+    if (window) {
+      const recent = ownSubmissions.filings?.recent;
+      const accepted = new Map(recent?.accessionNumber?.map((acc, i) => [acc, recent.acceptanceDateTime?.[i]]));
+      financials.filings = financials.filings.map(ref => accepted.has(ref.accession)
+        ? { ...ref, accepted: accepted.get(ref.accession) } : ref);
+      assertFilingBasis(financials, window.session);
+    }
+    return financials;
   }
 
   /**

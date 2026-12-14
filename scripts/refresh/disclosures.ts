@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { CompanyFinancials } from "../../src/data/model";
+import type { SeededPeer } from "../../src/data/reference/peerMultiples";
 import type { PartsTextFigure } from "../../src/data/sector/text/partsText";
 import type { StatedCombinedRatio } from "../../src/data/sector/text/insurerCombinedRatio";
 import type { FilingQuote, ReportedFfo } from "../../src/data/sector/text/reitFfo";
@@ -131,6 +132,44 @@ export function verifyLens(file: Pick<LensFiguresFile,"captives"|"utilities">, l
   return periods.length;
 }
 
+/** Separate repriced market terms from the filed evidence embedded in Ford's
+ * industrial calculation. Only the market and DCF components may rotate. */
+export function verifyLensMultiples(file: Pick<LensFiguresFile,"captives">,
+  peers: {priceDate:string;companies:Record<string,SeededPeer>}) {
+  for (const [ticker,{multiple}] of Object.entries(file.captives)) {
+    assert(multiple.priceDate === peers.priceDate,ticker + " stale lens multiple date");
+    const all = [...multiple.eligible,...multiple.excluded,...multiple.exCaptive];
+    for (const row of all) {
+      const entry = peers.companies[row.ticker];
+      assert(entry && entry.priceAsOf === peers.priceDate,row.ticker + " industrial peer date");
+      if (row.ticker !== "F") {
+        assert(!("exArm" in row) && row.evEbitda === entry.multiples.evEbitda,row.ticker + " stale industrial peer multiple");
+      }
+    }
+    if (ticker !== "GM") continue;
+    const ford = peers.companies.F;
+    const worked = multiple.eligible.filter(r=>r.ticker === "F");
+    const text = worked[0]?.exArm;
+    assert(ford && worked.length === 1 && text && text.includes("(" + ford.price + " × "), "Missing or stale Ford comparison");
+    checkEvidence([
+      text.slice(text.indexOf("its equity of"),text.indexOf("; justified")),
+      text.slice(text.indexOf("[2021:"),text.indexOf("]; ke")),
+      text.slice(text.indexOf("less Ford Credit's")),
+    ],"05c81fbf357867b1fd11d93ebdaafe5c452ca24ea1f0b68c9132c611f0cf03ad","Ford Credit");
+    const priceToBook = Number(/Ford Credit at ([0-9.]+)x/.exec(text)?.[1]);
+    const industrial = (ford.ebitda ?? NaN) - (3044 + 2811)*1e6;
+    const beforeArm = (ford.price ?? NaN)*(ford.dilutedShares ?? NaN) +
+      (ford.netDebtAndOtherClaims ?? NaN) - (ford.longTermInvestments ?? NaN);
+    const ev = beforeArm - priceToBook*14538e6;
+    // The text prints the book factor and the reported multiple to 2 decimals.
+    // At a stated bound the factor is exact.
+    const capped = text.includes("held at the 1.6x ceiling") || text.includes("held at the 0.8x floor");
+    const tolerance = 0.005 + (capped ? 0 : 0.005*14538e6/industrial);
+    assert(priceToBook >= 0.8 && priceToBook <= 1.6 && industrial > 0 && ev > 0 &&
+      Math.abs(worked[0].evEbitda-ev/industrial) <= tolerance, "Ford industrial EV/EBITDA mismatch");
+  }
+}
+
 export function verifyAffiliates(rows:Record<string,{date:string;accn:string;usd:number}>,lookup:Lookup) {
   checkEvidence(rows,"b8053648c6c40cb3932f2d4dc95a550124891ccd736f53012894470ec3c5b0bd","Affiliate reviews");
   for (const [ticker,row] of Object.entries(rows)) {
@@ -180,7 +219,9 @@ export function validateDisclosures(root = process.cwd()) {
   const stale = unresolvedStale(figures,snapshots);
   assert(!stale.length, "Unreviewed disclosures " + stale.map(f => f.ticker + "/" + f.figure + "/" + f.latest).join(", "));
   const historical = staleTextFigures(figures,snapshots).length;
-  const lens = verifyLens(read("reference/lens-figures.json"),lookup);
+  const lensFile = read("reference/lens-figures.json");
+  const lens = verifyLens(lensFile,lookup);
+  verifyLensMultiples(lensFile,read("reference/peer-multiples.json"));
   const affiliates = verifyAffiliates(read("reference/affiliateReview.json"),lookup);
   return {checked:figures.length,historical,lens,affiliates};
 }

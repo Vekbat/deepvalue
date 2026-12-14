@@ -2,7 +2,7 @@ import { z } from "zod";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
 import type { Manifest } from "../universe/manifest";
 
-export { filingsAtClose, factsAtClose, type FilingWindow } from "../../src/data/providers/edgar/eligibility";
+export { assertFilingBasis, filingsAtClose, factsAtClose, type FilingWindow } from "../../src/data/providers/edgar/eligibility";
 
 const ticker = z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/);
 const cik = z.string().regex(/^\d{10}$/).refine(x => Number(x) > 0);
