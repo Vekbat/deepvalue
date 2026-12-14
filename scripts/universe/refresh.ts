@@ -162,6 +162,16 @@ function runScript(script: string, args: string[], { reactServer = false, sec = 
   return result.status ?? 1;
 }
 
+// Skipping filing capture still requires repricing the industrial comparisons
+// from the staged peers. The offline operation verifies the saved filing
+// basis before writing and never receives SEC credentials.
+export function rebuildMultiples(skipCapture: boolean, run: typeof runScript = runScript) {
+  const code = run("peer-multiples.ts", [], { reactServer: true });
+  if (code !== 0 || !skipCapture) return { code };
+  const derived = run("lens-figures.ts", ["--multiples-only"], { reactServer: true });
+  return { code: derived, detail: derived === 0 ? "Repriced saved lens comparisons" : "Saved lens repricing failed" };
+}
+
 const readJson = async <T>(path: string): Promise<T | null> => {
   try {
     return JSON.parse(await readFile(path, "utf8")) as T;
@@ -404,7 +414,7 @@ export async function legacyRefresh(args:string[]): Promise<void> {
         const code = runScript("betas.ts", only.length ? ["--only", ...only] : []);
         return { code, ...(code ? { detail: "saved betas kept" } : {}) };
       }),
-    () => step("multiples", "none", async () => ({ code: runScript("peer-multiples.ts", [], { reactServer: true }) })),
+    () => step("multiples", "none", async () => rebuildMultiples(options.skip.has("lens"))),
     () =>
       step("lens", "SEC", async () => {
         const code = runScript("lens-figures.ts", [], { sec: true, reactServer: true });

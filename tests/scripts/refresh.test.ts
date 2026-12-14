@@ -14,7 +14,7 @@ import {
   textFiguresIn,
   type CompanyValue,
 } from "../../scripts/universe/refreshLib";
-import { md, parseOptions, STEPS, summaryMarkdown, type RefreshSummary } from "../../scripts/universe/refresh";
+import { md, parseOptions, rebuildMultiples, STEPS, summaryMarkdown, type RefreshSummary } from "../../scripts/universe/refresh";
 import { proposeOnly, type Candidate, type PeerSet } from "../../scripts/universe/peers";
 
 const saved = (ticker: string): CompanySnapshot => JSON.parse(readFileSync(`src/data/demo/${ticker}.json`, "utf8")) as CompanySnapshot;
@@ -272,6 +272,18 @@ describe("peers in the refresh: proposals only", () => {
 describe("the refresh's steps and options", () => {
   it("runs in the runbook's order", () => {
     expect([...STEPS]).toEqual(["members", "capture", "text", "gates", "peers", "prices", "betas", "multiples", "lens", "report", "share", "memos"]);
+  });
+
+  it("reprices the saved lens after a date-only roll without requesting a new filing", () => {
+    const calls: unknown[] = [];
+    expect(rebuildMultiples(true, (...args) => { calls.push(args); return 0; }).code).toBe(0);
+    expect(calls).toEqual([
+      ["peer-multiples.ts", [], { reactServer:true }],
+      ["lens-figures.ts", ["--multiples-only"], { reactServer:true }],
+    ]);
+    expect(rebuildMultiples(true, name => name === "lens-figures.ts" ? 2 : 0).code).toBe(2);
+    expect(rebuildMultiples(true, name => name === "peer-multiples.ts" ? 1 : 0).code).toBe(1);
+    expect(rebuildMultiples(false, name => name === "peer-multiples.ts" ? 0 : 1).code).toBe(0);
   });
 
   it("reads its options", () => {
