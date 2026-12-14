@@ -46,7 +46,10 @@ export interface SavedPeers {
 let savedPeers: Promise<SavedPeers> | null = null;
 
 export function loadSavedPeers(): Promise<SavedPeers> {
-  savedPeers ??= import("../demo/peers.json").then((module) => module.default as unknown as SavedPeers);
+  // Read the original JSON, as for member snapshots. Bundling this file as
+  // JavaScript can change the final bit of decimal source amounts.
+  savedPeers ??= readFile(join(process.cwd(), "src", "data", "demo", "peers.json"), "utf8")
+    .then(text => JSON.parse(text) as SavedPeers);
   return savedPeers;
 }
 

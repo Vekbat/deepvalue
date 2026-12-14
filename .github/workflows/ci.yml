@@ -54,6 +54,7 @@ jobs:
           node scripts/check/terminalFlows.mjs
           node scripts/check/memos.mjs
           node scripts/check/market.mjs
+          node scripts/check/public.mjs
           node scripts/verifyExcelPane.mjs http://127.0.0.1:3917
           node --conditions=react-server --import tsx scripts/check/valuation.ts
           node --conditions=react-server --import tsx scripts/check/snapshot.ts
