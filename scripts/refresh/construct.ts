@@ -14,7 +14,7 @@ import { betaHistoryRequest, measureBeta, outsidePeerLeverage, snapshotLeverage 
 import { buildMinorities, type MinorityEvidence } from "./minorities";
 import { marketQuote, usMarketSecurity, type MarketHistory } from "./marketData";
 import { type RateObservation } from "./sources";
-import { assertFilingBasis, priorListings, reconcileMembership, type MembershipAction } from "./filings";
+import { assertFilingBasis, checkIdentity, priorListings, reconcileMembership, type MembershipAction } from "./filings";
 import { type Manifest } from "../universe/manifest";
 import { digest } from "./manifest";
 import type { z } from "zod";
@@ -64,6 +64,7 @@ export function construct(f:Frozen) {
     actions[t] = history.splits;
     const financials = f.snapshots[t];
     if (!financials) continue;
+    checkIdentity(t,financials.identity.cik,f.sec);
     assertFilingBasis(financials,session);
     const member = f.members.entries.find(e=>e.ticker===t)!;
     assert(financials.identity.ticker === t && financials.identity.cik === member.cik && financials.currency === "USD" &&
@@ -72,7 +73,7 @@ export function construct(f:Frozen) {
     applyMarketSplits(snapshots[t],history.splits,session);
   }
   const peers = repricePeers(f.outside,Object.fromEntries(outside.map(t=>[t,quotes[t]])),
-    Object.fromEntries(outside.map(t=>[t,actions[t]])),session,outside);
+    Object.fromEntries(outside.map(t=>[t,actions[t]])),session,outside,f.sec);
   const betas:Record<string,RegressionBeta> = {};
   const fallback:Record<string,string> = {};
   const benchmark = f.history("^GSPC");

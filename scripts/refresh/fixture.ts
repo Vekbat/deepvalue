@@ -6,7 +6,8 @@ import type { RegressionBeta } from "../../src/data/reference/betas";
 import { sessions, target } from "../../src/data/reference/exchangeCalendar";
 import { betaHistoryRequest } from "../universe/betas";
 import type { Manifest } from "../universe/manifest";
-import { filingsAtClose, priorListings } from "./filings";
+import identities from "./issuer-baseline.json";
+import { factsAtClose, filingsAtClose } from "./filings";
 import { minorityFixture } from "./minoritiesFixture";
 import { MARKET_ADJUSTMENT, usMarketSecurity } from "./marketData";
 import { SERIES } from "./sources";
@@ -26,13 +27,29 @@ export function fixture():Frozen {
   assert.equal(all.APD.quote?.asOf,"2026-12-08","Fixture requires the saved December baseline");
   const snapshots = Object.fromEntries(Object.entries(all).map(([t,x])=>[t,x.financials]));
   const filing = filingsAtClose({filings:{recent:{
-    accessionNumber:["0000002969-26-999998","0000002969-26-999999"],form:["10-K/A","10-K/A"],
+    accessionNumber:["0001524472-26-999998","0001524472-26-999999"],form:["10-Q/A","10-Q/A"],
     filingDate:[friday,friday],reportDate:["2026-09-30","2026-09-30"],
     acceptanceDateTime:[friday+"T20:59:00Z",friday+"T21:01:00Z"],
   }}},{session:friday,previousSession:"2026-12-08"});
   assert.equal(filing.changes.length,1);
   assert.equal(filing.deferred.length,1);
-  snapshots.APD.filings.push(filing.changes[0]);
+  // The test amendment restates only the October 23 cover shares. The later
+  // version has a deliberately different count and must not reach the model.
+  const xyl=snapshots.XYL;
+  const sheet=xyl.ltm.balanceSheet!;
+  const original=sheet.sharesOutstanding;
+  assert(original?.source.kind==="reported"&&original.source.end==="2026-10-23"&&original.value===229334592);
+  const filings=[filing.changes[0],filing.deferred[0]];
+  const facts=(end:string,values:number[])=>filings.map((f,i)=>({end,val:values[i],accn:f.accession,form:f.form,filed:f.filed}));
+  const eligible=factsAtClose({facts:{
+    "us-gaap":{Assets:{units:{USD:facts(sheet.date,[17326000000,17326000000])}}},
+    dei:{EntityCommonStockSharesOutstanding:{units:{shares:facts(original.source.end,[229344592,230344592])}}},
+  }},filing);
+  const [amendment]=eligible.facts.dei.EntityCommonStockSharesOutstanding.units!.shares;
+  assert(amendment.accn===filing.changes[0].accession && amendment.val===229344592);
+  const index=xyl.filings.push(filing.changes[0])-1;
+  sheet.sharesOutstanding={value:amendment.val,source:{...original.source,filing:index}};
+  assert(!xyl.filings.some(f=>f.accession===filing.deferred[0].accession));
   const old = read<{betas:Record<string,RegressionBeta>}>("reference/betas").betas;
   const series = read<Record<string,{value:number}>>("reference/yields");
   const ccy = Object.keys(SERIES) as (keyof typeof SERIES)[];
@@ -58,7 +75,7 @@ export function fixture():Frozen {
   const vintages=vintageFixture(friday,collected,[...Object.values(snapshots),...Object.values(outside)]);
   return {origin:"fixture",previousSession:"2026-12-08",friday,prior,members,history,snapshots,collected,announcements:[],
     outside,calendar,vintages,
-    sec:priorListings(prior).map(r=>({ticker:r.ticker,cik_str:Number(r.cik)})),
+    sec:structuredClone(identities),
     yields:ccy.map(currency=>({currency,date:due[currency],series:SERIES[currency],unit:"decimal",
       value:currency==="USD"?0.0502:series[currency].value, published:null,retrieved:week.cutoff,digest:digest(["fixture",currency,friday])})),
     subsidiaries:minorityFixture(friday)};

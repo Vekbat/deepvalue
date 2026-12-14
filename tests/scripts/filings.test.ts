@@ -166,6 +166,14 @@ describe("outside peers at a staged close", () => {
     }
     expect(JSON.stringify(snapshots)).toBe(frozen);
   });
+  it("holds a ticker with a different company or a conflicting live SEC mapping",()=>{
+    const mismatch={UHS:{...snapshots.UHS,identity:{...snapshots.UHS.identity,cik:"0000320193"}}};
+    expect(()=>repricePeers(mismatch,{UHS:quote},actions,window.session,["UHS"])).toThrow(/SEC identity/);
+    expect(()=>repricePeers(snapshots,{UHS:quote},actions,window.session,["UHS"],[])).toThrow(/SEC identity/);
+    const row={ticker:"UHS",cik_str:Number(snapshots.UHS.identity.cik)};
+    expect(()=>repricePeers(snapshots,{UHS:quote},actions,window.session,["UHS"],[row,row])).toThrow(/SEC identity/);
+    expect(()=>repricePeers(mismatch,{UHS:quote},actions,window.session,["UHS"],[{...row,cik_str:320193}])).toThrow(/SEC identity/);
+  });
   it("includes additions, excludes overlapping members and stale subjects, and preserves curated order", () => {
     const sets = { FIX: { tickers: ["UHS", "NEW", "AB"] }, OLD: { tickers: ["DEAD"] } };
     expect(requiredOutsidePeers(["FIX", "UHS"], sets)).toEqual(["AB", "NEW"]);

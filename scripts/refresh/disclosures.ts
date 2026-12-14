@@ -182,7 +182,8 @@ export function verifyAffiliates(rows:Record<string,{date:string;accn:string;usd
   const b = apd.ltm.balanceSheet;
   const line = b?.equityMethodInvestments;
   const nci = b?.developmentMinorityInterest;
-  assert(b?.date === "2026-09-30" && line?.value === 5714e6 && line.source.kind === "reported" &&
+  assert(latestFiling(apd,"10-")?.accession==="0000002969-26-000050" &&
+    b?.date === "2026-09-30" && line?.value === 5714e6 && line.source.kind === "reported" &&
     line.source.tag === "InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures" && line.source.end === b.date &&
     apd.filings[line.source.filing]?.accession === "0000002969-26-000050" && nci?.value === 2004e6 &&
     nci.source.kind === "derived" && nci.source.formula.includes("0000002969-26-000050"), "APD affiliate or development claim needs review");

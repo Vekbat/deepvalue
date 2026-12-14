@@ -1,3 +1,4 @@
+import { checkIdentity } from "./refresh/filings";
 /**
  * Rebuild active outside peers from eligible filings and regular closes.
  * npm run demo:peers -- --date YYYY-MM-DD [TICKERS...]
@@ -69,6 +70,7 @@ export function repricePeers(
   actions: Readonly<Record<string, readonly StockSplit[]>>,
   session: string,
   required: readonly string[],
+  sec?: readonly { ticker:string; cik_str:number }[],
 ): SavedPeers {
   const set = new Set(required);
   if (!isSession(session) || set.size !== required.length || Object.keys(snapshots).some(t => !set.has(t))) {
@@ -82,6 +84,7 @@ export function repricePeers(
     if (!symbol.test(ticker) || !company || company.identity.ticker !== ticker || company.currency !== "USD" || notAPeer(company.identity)) {
       throw Error(ticker + ": missing or incompatible outside peer statements");
     }
+    checkIdentity(ticker,company.identity.cik,sec);
     const evidence = quote?.marketEvidence;
     if (!quote || quote.ticker !== ticker || quote.manual || !marketPrice(quote.price) || quote.asOf !== session || !quote.source?.trim()
       || (evidence && (evidence.currency !== "USD" || evidence.symbol !== usMarketSecurity(ticker).symbol))) {

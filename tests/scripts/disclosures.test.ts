@@ -19,6 +19,12 @@ describe("specialist filing review",()=>{
     expect(report.affiliates).toBeGreaterThan(0);
   });
 
+  it("holds APD affiliate evidence on an amendment even if previously tagged amounts appear unchanged",()=>{
+    const apd=lookup("APD");
+    apd.filings.push({accession:"0000002969-26-999998",form:"10-K/A",filed:"2026-12-18"});
+    expect(()=>verifyAffiliates(read("reference/affiliateReview.json"),t=>t==="APD"?apd:lookup(t))).toThrow(/APD affiliate/);
+  });
+
   it("retains June's HST event only when September's declared total matches the regular dividend",()=>{
     const rows = read("sector/text/reit-lines.json");
     const figures = textFiguresIn("reit-lines.json",rows).filter(f=>f.ticker==="HST");

@@ -1,3 +1,4 @@
+import identities from "./issuer-baseline.json";
 import { z } from "zod";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
 import type { Manifest } from "../universe/manifest";
@@ -19,6 +20,17 @@ const announcement = z.strictObject({
 export type MembershipAction = z.infer<typeof announcement>;
 type TableRow = { ticker: string; cik: string; addedToIndex: string | null };
 type SecTicker = { ticker: string; cik_str: number };
+// SEC company_tickers.json retrieval on 2026-12-13. The baseline retains only
+// the 537 relevant symbol/CIK pairs, including the three additional classes.
+// A new owner of a reused ticker must be reconciled before using that history.
+export function checkIdentity(symbol: string, issuer:string, sec:readonly SecTicker[]=identities) {
+  ticker.parse(symbol);
+  cik.parse(issuer);
+  const matched=sec.filter(s=>s.ticker.toUpperCase().replaceAll(".","-")===symbol);
+  const previous=identities.find(s=>s.ticker===symbol);
+  if (matched.length!==1 || matched[0].cik_str!==Number(issuer) || previous && previous.cik_str!==Number(issuer))
+    throw Error(symbol+" has missing, changed or ambiguous SEC identity");
+}
 
 /** Initial security IDs are anchored to the first reviewed listing. A symbol event carries the
  * original ID forward. Keeping classes distinct here avoids merging two voting classes by CIK. */
