@@ -724,7 +724,15 @@ function buildLbo(input: WorkbookInput): SheetModel {
     row += 1;
     label(sheet, row, "Internal rate of return, from the cash flows", { bold: true });
     if (active.output.returns.grossIrr === null) setValue(sheet, `B${row}`, "N/M", { role: "missing" });
-    else setFormula(sheet, `B${row}`, `IRR(B${flowsRow}:${last}${flowsRow})`, { role: "model", numFmt: FORMAT.percent(1), bold: true });
+    else {
+      // The default +10% guess can fail for steep losses. With no further investments,
+      // the annualized exit alone is a lower bound. IRR still uses every cash flow.
+      const start = `B${flowsRow}`;
+      const exit = `${last}${flowsRow}`;
+      const conditions = [`${start}<0`, `${exit}>0`, ...flows.slice(1, -1).map((_, i) => `${address(i + 3, flowsRow)}>=0`)];
+      const guess = `IF(AND(${conditions.join(",")}),(${exit}/(-${start}))^(1/${flows.length - 1})-1,0.1)`;
+      setFormula(sheet, `B${row}`, `IRR(${start}:${exit},${guess})`, { role: "model", numFmt: FORMAT.percent(1), bold: true });
+    }
     row += 1;
     label(sheet, row, "Multiple of money, from the cash flows", { bold: true });
     // Later equity cures increase invested capital, even if a dividend offsets one in the same year.
