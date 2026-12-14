@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { RefreshEdgarClient } from "../../src/data/providers/edgar/client";
+import { EdgarProvider } from "../../src/data/providers/edgar/provider";
+import type { CompanyFinancials } from "../../src/data/model";
+import { MarketManifest } from "../../src/data/marketStatus";
+import { target } from "../../src/data/reference/exchangeCalendar";
+import { digest } from "../../src/data/contentDigest";
+import { probeSec, probeActivity, SecProbeReport } from "./secProbe";
+import { activityCounts, reviewCounts } from "./secActivity";
+import { reviewTransactions } from "./transactionReview";
+import { assertFilingBasis } from "./filings";
+import filingBasis from "./filingBasis.json";
+
+export function checkActivity(raw:unknown,previous:string,session:string) {
+  const sec=SecProbeReport.parse(raw);
+  assert(sec.success && sec.activity && sec.matched===sec.expected,"SEC identity verification incomplete");
+  const a=sec.activity;
+  assert(a.previous===previous && a.session===session && !a.interrupted && a.checked===a.expected && !a.failures.length,
+    "Incomplete SEC submissions window");
+  const counts=activityCounts(a);
+  const details=reviewCounts(a);
+  assert.equal(counts.periodic,details.counts.tied,"Unreconciled periodic reports");
+  const events=reviewTransactions(a);
+  if(events.holds.length)throw Error(events.holds.join("\n"));
+  assert.equal(events.reviews.length,counts.events);
+  const reports=a.changes.filter(c=>c.reports.length);
+  for(const {reports:rows,symbol} of reports)
+    assert(rows.length===1 && /^(10-Q|10-K)$/.test(rows[0].target.form),symbol+" amendment or multiple reports require review");
+  return {reports,events,counts,details};
+}
+
+export type Updates = Record<string,CompanyFinancials>;
+export function checkMapped(symbol:string,f:CompanyFinancials,old:CompanyFinancials,
+  report:ReturnType<typeof checkActivity>["reports"][number],session:string) {
+  const row=report.reports[0].target;
+  assertFilingBasis(f,session);
+  assert(f.identity.ticker===symbol && f.identity.cik===old.identity.cik && f.identity.cik===row.cik &&
+    f.currency===old.currency && f.source.latestFiledPeriod===row.period && f.ltm.incomeStatement?.date===row.period &&
+    f.filings.some(x=>x.accession===row.accession && x.form===row.form && "accepted" in x && x.accepted===row.accepted),
+    symbol+" filing source, date, identity or currency mismatch");
+}
+
+// The workflow supplies the SEC contact to this process alone. The live reader
+// restricts its HTTP requests to SEC endpoints. Raw pages stay in runner temp.
+async function main() {
+  const base=MarketManifest.parse(JSON.parse(readFileSync(".generated/market.json","utf8")));
+  const {session,cutoff}=target(z.iso.date().parse(process.env.TARGET_FRIDAY));
+  const home=process.env.RUNNER_TEMP;
+  assert(home && session>base.date && new Date().toISOString()>=cutoff);
+  const sec=await probeSec();
+  if (!sec.success)throw Error(sec.error??"SEC unavailable");
+  sec.activity=await probeActivity(base.date,session);
+  const {reports,events,counts}=checkActivity(sec,base.date,session);
+  console.log("SEC coverage",sec.matched,sec.activity.checked,counts,"Withheld",events.withheld);
+  const provider=new EdgarProvider(new RefreshEdgarClient({contactEmail:z.email().parse(process.env.SEC_CONTACT_EMAIL),
+    cacheDir:join(home,"filings"),minIntervalMs:310,maxAttempts:3}));
+  const updates:Updates={};
+  const reviewed=Object.values(filingBasis).flat();
+  for(const {symbol,queue} of reports) {
+    const reviewedEvents=queue.map(e=>{
+      const result=events.reviews.find(r=>r.symbol===symbol&&r.accession===e.accession);
+      assert(result);
+      const known=reviewed.find(r=>r.accession===e.accession);
+      if(known)return {...known,disposition:z.enum(["no-impact","reconciled"]).parse(known.disposition)};
+      const governance = result.disposition === "governance";
+      assert(governance || result.periodicAccession, symbol+" requires filing reconciliation");
+      return {accession:e.accession,items:e.items.join(","),evidence:digest(result),
+        disposition:result.periodicAccession?"reconciled" as const:"no-impact" as const};
+    });
+    console.log("Mapping periodic report",symbol);
+    updates[symbol]=await provider.getFinancials(symbol,{session,previousSession:base.date,reviewedEvents});
+  }
+  writeFileSync(join(home,"mapped.json"),JSON.stringify({sec,updates}),{mode:0o600,flag:"wx"});
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)) void main().catch(e=>{
+  const message=e instanceof Error?e.message:"SEC request failed";
+  console.error(message.includes("@")||message.includes("://")?"SEC mapping failed":message.slice(0,1600));
+  process.exitCode=1;
+});

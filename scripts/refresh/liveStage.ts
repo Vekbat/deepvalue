@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { type CompanySnapshot, type SavedPeers } from "../../src/data/providers/demo";
+import { digest,sha } from "../../src/data/contentDigest";
+import { YieldTable } from "../../src/data/reference/yields";
+import { readManifest } from "../universe/manifest";
+import { calculateSecurities,read } from "./construct";
+import { type MarketHistory } from "./marketData";
+import { checkActivity,checkMapped,type Updates } from "./liveFilings";
+import { liveRun,readJson } from "./liveMarket";
+import { savedVintages } from "./vintages";
+import { verifyRegressions } from "./verifyRegressions";
+import { stageData } from "./stageData";
+import { candidateTree } from "./tree";
+import { Run } from "./contract";
+import baseline from "./issuer-baseline.json";
+import { citedNote,limitations } from "../../src/data/universe/transactionNotes";
+import { weeklyPolicy } from "./policy";
+
+type Staged=ReturnType<typeof stageData>;
+export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,withheld:string[]) {
+  const holds:string[]=[];
+  // These transitions have independent statement, OLS and prior-close checks.
+  // Changes to method, unsupported coverage losses and unexplained residuals
+  // are never auto-cleared by a large-move threshold.
+  for(const m of stage.moves) {
+    if(Math.abs(m.contributions.residual??0)>1e-6 || (m.before!=null && m.after!=null &&
+        Object.keys(m.contributions).length!==5)) holds.push(m.ticker+" incomplete attribution");
+    if(withheld.includes(m.ticker) && m.after!==null)holds.push(m.ticker+" unresolved transaction displayed");
+    for(const reason of m.reasons) {
+      if(["headline move over 10%","price move over 10%","coverage state"].includes(reason))continue;
+      if(withheld.includes(m.ticker) && m.after===null && ["availability","method"].includes(reason))continue;
+      holds.push(m.ticker+" "+reason);
+    }
+  }
+  for(const c of stage.coverageChanges) {
+    if(!c.blocking)continue;
+    if(["beta move over 10%","sign reversal"].includes(c.reason) &&
+        /^(weekly|monthly)\.(raw|unlevered)$|^(peerBetaMedian|startingBeta)$/.test(c.field))continue;
+    if(c.reason==="availability or reason changed" && c.after===null) continue;
+    if(c.reason==="coverage changed" && c.before===null && c.after!==null)continue;
+    if(c.field==="gate" && c.after==="output:dcfToPrice" &&
+      stage.moves.some(m=>m.ticker===c.ticker && m.after!==null && m.before!==null && m.quote!==null)) continue;
+    const note=limitations[c.ticker];
+    if(withheld.includes(c.ticker) && note?.withhold && c.field==="valuation" && c.before===null &&
+      c.reason==="availability or reason changed" && c.after===citedNote(note) &&
+      stage.moves.some(m=>m.ticker===c.ticker && m.after===null))continue;
+    holds.push(c.ticker+" "+c.field+" "+c.reason);
+  }
+  return holds;
+}
+
+export function priorClose(history:MarketHistory,prior:string,oldPrice:number) {
+  const from=history.bars.find(b=>b.date===prior);
+  const ratio=history.splits.filter(s=>s.date>prior).reduce((a,s)=>a*s.numerator/s.denominator,1);
+  // Daily closes are stored to cents. Reconstruct the original basis on a split.
+  assert(from && Math.abs(from.close*ratio-oldPrice)<=0.0051,history.symbol+" prior close mismatch");
+}
+
+async function main() {
+  const {home,prior,run}=liveRun(),{session,friday,base}=run;
+  assert(process.env.NODE_OPTIONS?.includes("offline.cjs")&&process.env.DEEP_LIVE_STAGE===process.cwd());
+  const inputs=readJson(join(home,"live-inputs.json"));
+  assert.equal(process.env.INPUT_HASH,digest(inputs));
+  const collected=Run.parse(inputs.run);
+  assert.deepEqual({...collected,collected:run.collected},run);
+  assert.deepEqual(inputs.vintages,savedVintages());
+  const {sec,updates}:{sec:unknown;updates:Updates}=readJson(join(home,"mapped.json"));
+  const {reports,events,counts,details}=checkActivity(sec,prior.date,session);
+  const previous=await readManifest();
+  const members:typeof previous=inputs.members;
+  const tickers=previous.entries.map(e=>e.ticker);
+  const filingData=read<Updates>("reference/outside-filings");
+  const peers=read<SavedPeers>("demo/peers").peers;
+  const before=Object.fromEntries(tickers.map(t=>[t,read<CompanySnapshot>("demo/"+t)]));
+  const snapshots=Object.fromEntries(tickers.map(t=>[t,before[t].financials]));
+  assert.deepEqual(Object.keys(updates).sort(),reports.map(r=>r.symbol).sort());
+  for(const report of reports) {
+    const t=report.symbol, f=updates[t], rows=snapshots[t]?snapshots:filingData;
+    checkMapped(t,f,rows[t],report,session);
+    rows[t]=f;
+    const member=members.entries.find(e=>e.ticker===t);
+    if(member) member.capturedAt=f.source.retrievedAt;
+  }
+  const directory=join(home,"market-capture");
+  const load=(name:string,hash:string)=>{
+    const bytes=readFileSync(join(directory,name));
+    assert.equal(sha(bytes),hash,name+" digest mismatch");
+    return JSON.parse(bytes.toString());
+  };
+  const index=load("index.json",inputs.index);
+  assert(index.complete && digest(index.run)===digest(collected));
+  const market=new Map<string,MarketHistory>();
+  for(const t of [...tickers,...Object.keys(peers),"^GSPC"]) {
+    const name="market-"+(t==="^GSPC"?"_GSPC":t)+".json";
+    const history:MarketHistory=load(name,index.files[name]);
+    if(t!=="^GSPC")priorClose(history,prior.date,(before[t]??peers[t]).quote!.price);
+    market.set(t,history);
+  }
+  const history=(t:string)=>market.get(t)!;
+  const rates=YieldTable.parse(inputs.rates.rates);
+  assert(inputs.rates.evidence.session===session && inputs.rates.evidence.observations.length===Object.keys(rates).length);
+  const result=calculateSecurities({origin:"live",friday,previousSession:prior.date,prior:previous,members,
+    sec:baseline,announcements:[],snapshots,outside:filingData,history,subsidiaries:inputs.subsidiaries,collected:run.collected});
+  const regression=verifyRegressions(result,history,session);
+  const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>r.symbol in filingData)?filingData:undefined);
+  const {afterManifest:snapshot,financials,findings,coverageChanges,steps}=staged;
+  const holds=explainChanges(staged,events.withheld);
+  assert.deepEqual(holds,[],"Unresolved moves: "+holds.join(", "));
+  const tree=candidateTree(process.cwd(),base,tickers);
+  assert(tree.changes.length>0 && snapshot.date===session && snapshot.key!==prior.key);
+  const evidence={durationMs:Date.now()-Date.parse(collected.collected),run:collected,snapshot,prior,...tree,counts,details,regression,withheld:events.withheld,events:events.digest,
+    inputs:digest(inputs),market:digest(result.hashes),sec:digest(sec),rates:inputs.rates.evidence,fx:inputs.subsidiaries.fx,
+    references:inputs.vintages.referencePin,filings:reports.map(r=>r.reports[0].target),fallback:result.fallback,
+    membership:members.source, issuers:baseline.length,quotes:market.size-1, minorityClaims:Object.keys(result.minorities.parents),
+    splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),
+    providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
+    financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds};
+  writeFileSync(join(home,"evidence.json"),JSON.stringify(evidence,null,2));
+  const patch=execFileSync("git",["diff","--binary","--full-index","--no-ext-diff",base,tree.tree],{maxBuffer:350*1024*1024});
+  writeFileSync(join(home,"data.patch"),patch,{flag:"wx"});
+  const outputs={tree:tree.tree,snapshot:snapshot.id,key:snapshot.key,session,patch:sha(patch),prior:prior.id,
+    evidence:sha(readFileSync(join(home,"evidence.json")))};
+  for(const [key,value] of Object.entries(outputs))
+    appendFileSync(process.env.GITHUB_OUTPUT!,key+"="+z.string().regex(/^[0-9a-f-]+$/).parse(value)+"\n");
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY!,[
+    "### Friday "+session,"",market.size-1+" closes plus the index, "+regression.weekly+" weekly and "+regression.monthly+" monthly regressions.",
+    counts.periodic+" periodic reports, "+details.distinctFilings+" event filings, "+counts.deferred+" deferred. Withheld for transactions "+(events.withheld.join(", ")||"none")+".",
+    Object.entries(rates).map(([k,v])=>k+" "+v.asOf).join(", ")+".",
+    financials.counts.companies+" reconciled companies, "+financials.limitations.length+" known limitations.",
+    snapshot.reviewed+" reviewed briefs, "+snapshot.local+" rule-based updates. "+findings.length+" explained moves.",
+    "Prepared "+snapshot.id+" for CI. Publication still pending.",""
+  ].join("\n"));
+}
+if(process.argv[1]===fileURLToPath(import.meta.url))void main();

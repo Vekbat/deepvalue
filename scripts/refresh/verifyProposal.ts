@@ -1,0 +1,82 @@
+import { strict as assert } from "node:assert";
+import { readFileSync,writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { sha,digest } from "../../src/data/contentDigest";
+import { MarketManifest } from "../../src/data/marketStatus";
+import { checks,commit,Run,verdict } from "./contract";
+import { verifyTree } from "./tree";
+import { weeklyPolicy } from "./policy";
+import { ciReceipts,computationReceipts } from "./checkReceipts";
+import { explainChanges } from "./liveStage";
+import { readManifest } from "../universe/manifest";
+
+// Runs on the unmodified trusted main checkout, without a write token.
+// The upstream job binds the evidence and the complete patch independently.
+async function main() {
+  const env=process.env;
+  const home=env.RUNNER_TEMP;
+  assert(home && !env.GH_TOKEN && !env.GITHUB_TOKEN && !env.SEC_CONTACT_EMAIL && env.GITHUB_REF==="refs/heads/main");
+  const bytes=readFileSync(join(home,"proposal","evidence.json"));
+  assert.equal(sha(bytes),env.EVIDENCE);
+  const report=JSON.parse(bytes.toString());
+  const run=Run.parse(report.run), snapshot=MarketManifest.parse(report.snapshot), previous=MarketManifest.parse(report.prior);
+  assert.equal(snapshot.id,env.SNAPSHOT);
+  assert.equal(run.base,env.GITHUB_SHA);
+  assert.equal(run.runId,env.GITHUB_RUN_ID);
+  const tree=commit.parse(env.TREE);
+  assert.equal(report.tree,tree);
+  const members=(await readManifest()).entries.map(e=>e.ticker);
+  const pathsHash=verifyTree(process.cwd(),run.base,tree,members,report.changes);
+  assert.equal(pathsHash,report.pathsHash);
+  const files=report.changes as {path:string}[];
+  assert(files.length>=members.length && members.every(t=>files.some(f=>f.path==="src/data/demo/"+t+".json")));
+  const git=(...args:string[])=>execFileSync("git",args,{encoding:"utf8"}).trim();
+  assert.equal(git("rev-parse","HEAD"),run.base);
+  assert.equal(git("write-tree"),tree);
+  assert.deepEqual(report.holds,[]);
+  assert.equal(report.financials.companies,members.length);
+  assert.equal(report.regression.weekly+report.regression.shortWeekly,snapshot.companies+snapshot.outsidePeers);
+  assert.equal(report.regression.monthly+report.regression.shortMonthly,report.regression.weekly);
+  assert.equal(report.rates.observations.length,7);
+  assert.equal(report.fx.length,2);
+  const ci=JSON.parse(readFileSync(join(home,"checked.json"),"utf8"));
+  assert(ci.head_sha===commit.parse(env.HEAD_SHA) && ci.conclusion==="success" && ci.event==="workflow_dispatch" &&
+    ci.path===".github/workflows/ci.yml" && ci.repository.full_name==="Vekbat/deepvalue" && ci.head_branch===env.BRANCH);
+  const checked=ciReceipts(ci.jobs,ci.head_sha);
+  const processes=computationReceipts(report.completed);
+  assert.equal(report.quotes,snapshot.companies+snapshot.outsidePeers);
+  assert.equal(report.issuers,report.quotes+3);
+  assert.equal(report.minorityClaims.length,6);
+  assert.equal(report.details.counts.tied,report.counts.periodic);
+  assert.equal(report.rows.length,snapshot.companies);
+  assert.deepEqual(report.rows.map((r:{ticker:string})=>r.ticker).sort(),members.sort());
+  assert.deepEqual(explainChanges({moves:report.rows,coverageChanges:report.coverageChanges},report.withheld),[]);
+  const records={
+    lineage:[run.base,previous.id,snapshot.id],rights:report.providers,calendar:[run.session,run.close,run.cutoff],
+    membership:[report.membership,report.issuers],filings:[report.sec,report.events,report.filings,report.counts],
+    text:[processes,report.references],prices:[report.market,report.quotes],actions:[report.splits,report.market],
+    peers:[processes,snapshot.outsidePeers],minorities:[report.fx,report.minorityClaims,report.inputs],rates:report.rates,
+    betas:[report.regression,report.fallback],multiples:[processes,report.steps["universe/peer-multiples"]],
+    lens:[processes,report.steps["universe/lens-figures"]],financials:[report.financialHash,report.financials],
+    moves:[report.coverageChanges,report.rows,report.holds],memos:[processes,snapshot.local,snapshot.reviewed],
+    tree:[tree,pathsHash]
+  };
+  const prepared=Object.fromEntries(Object.entries(records).map(([step,record])=>[step,{
+    evidence:digest([env.EVIDENCE,step,record]),ms:report.durationMs}]));
+  const receipts={...prepared,...checked};
+  assert.deepEqual(Object.keys(receipts).sort(),[...checks].sort());
+  const requiredProviders=[...weeklyPolicy.required];
+  const decision=verdict({run,snapshot,previous,tree,pathsHash,origin:"live",partial:false,findings:[],
+    requiredProviders,approvedProviders:report.providers,reviewRequired:true,
+    review:{snapshot:snapshot.id,scope:"financial-reconciliation",evidence:[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
+      expected:"Complete coverage and explained changes",actual:report.financials.companies+" reconciled",
+      severity:"info",recommendation:"accept",gaps:report.holds,effort:"high"},
+    checks:checks.map(step=>({step,snapshot:snapshot.id,tree,result:"passed",...receipts[step],
+      attempts:step in checked?ci.run_attempt:1}))},weeklyPolicy);
+  console.log(decision);
+  assert.equal(decision.decision,"ready");
+  writeFileSync(join(home,"ready.json"),JSON.stringify({decision,tree,base:run.base,head:ci.head_sha,
+    snapshot:snapshot.id,evidence:env.EVIDENCE,ci:ci.id}),{flag:"wx"});
+}
+void main();

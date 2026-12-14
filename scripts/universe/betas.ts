@@ -21,6 +21,7 @@ import {
   createYahooMarketProvider, isMarketDate, marketPrice, requirePublicMarketFeed, usMarketSecurity, validateMarketHistory,
   type MarketHistory, type MarketHistoryRequest, type MarketSecurity,
 } from "../refresh/marketData";
+import { fundingEvidence } from "../refresh/fundingEvidence";
 import { DEMO_DIR, readManifest } from "./manifest";
 
 const OUT = fileURLToPath(new URL("../../src/data/reference/betas.json", import.meta.url));
@@ -158,7 +159,8 @@ export function measureBeta(request: MarketHistoryRequest, securityHistory: Mark
     status: "measured", monthlyFallback: monthly ? null : "short-monthly-history",
     beta: {
       ...weekly, ...(monthly ? { monthly } : {}),
-      debtToEquity: round(leverage.debtToEquity), taxRate: round(leverage.taxRate),
+      // Preserve a small positive ratio (e.g. IBKR) even when three decimals would read as debt free.
+      debtToEquity: round(leverage.debtToEquity) || leverage.debtToEquity, taxRate: round(leverage.taxRate),
       ...(leverage.basis === "net" ? { debtBasis: "net" as const } : {}),
       marketEvidence: {
         provider, symbol, benchmarkProvider: market.provider, benchmarkSymbol: market.symbol, exchangeTimezone, currency, adjustment, firstSession, from, through,
@@ -172,11 +174,13 @@ export function snapshotLeverage(snapshot: CompanySnapshot): BetaLeverage | null
   if (!snapshot.quote || !marketPrice(snapshot.quote.price)) return null;
   const financials = toHistoricalFinancials(snapshot.financials);
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
-  const shares = shareCount(financials, snapshot.quote.price).shares;
+  const funding = sheet?.totalDebt == null ? fundingEvidence(snapshot) : null;
+  const debt = sheet?.totalDebt == null ? funding?.debtUSD : industrialDebt(financials, sheet.totalDebt).debt;
+  if (debt == null || !Number.isFinite(debt) || debt < 0) return null;
+  const shares = funding?.economicUnits ?? shareCount(financials, snapshot.quote.price).shares;
   const equity = snapshot.quote.price * shares;
-  if (!(equity > 0) || sheet?.totalDebt == null) return null;
-  const debt = industrialDebt(financials, sheet.totalDebt).debt;
-  return { debtToEquity: Math.max(debt, 0) / equity, taxRate: effectiveTaxRate(financials).rate, basis: "gross" };
+  if (!(equity > 0) || !Number.isFinite(equity)) return null;
+  return { debtToEquity: debt / equity, taxRate: effectiveTaxRate(financials).rate, basis: "gross" };
 }
 
 /** The outside-peer fallback uses positive net claims and a 21% tax assumption. */

@@ -1,7 +1,6 @@
 name: Refresh S&P 500 data
 
-# Public-data policy. No write token, persistent Git credential, CI artifact
-# containing provider payloads, API key or PR checkout in this workflow.
+# Only the publisher can propose data and merge the independently tested tree.
 on:
   schedule:
     - cron: "0 18 * * 5"
@@ -15,7 +14,7 @@ on:
       mode:
         type: choice
         required: true
-        options: [replay, dry-run, rehearsal, investigate, recovery]
+        options: [replay, dry-run, rehearsal, investigate, recovery, weekly]
       friday:
         type: string
         description: Original Friday in New York (YYYY-MM-DD)
@@ -35,7 +34,7 @@ concurrency:
 
 jobs:
   refresh:
-    if: github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.mode != 'weekly' && github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
@@ -114,3 +113,190 @@ jobs:
           else
             echo 'Diagnostic completed. No publication.' >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  collect:
+    if: github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.mode == 'weekly')
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    outputs:
+      state: ${{ steps.market.outputs.state }}
+      tree: ${{ steps.stage.outputs.tree || steps.market.outputs.tree }}
+      session: ${{ steps.stage.outputs.session || steps.market.outputs.session }}
+      snapshot: ${{ steps.stage.outputs.snapshot || steps.market.outputs.snapshot }}
+      key: ${{ steps.stage.outputs.key || steps.market.outputs.key }}
+      prior: ${{ steps.stage.outputs.prior || steps.market.outputs.prior }}
+      patch: ${{ steps.stage.outputs.patch }}
+      evidence: ${{ steps.stage.outputs.evidence }}
+    env:
+      DATA_MODE: demo
+      NEXT_TELEMETRY_DISABLED: "1"
+      MODE: weekly
+      REFRESH_AI: "false"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Resolve the closed Friday
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_FRIDAY: ${{ inputs.friday }}
+        run: node --conditions=react-server --import tsx scripts/refresh/schedule.ts
+      - name: Verify saved inputs and collect live observations
+        if: steps.plan.outputs.skip == 'false'
+        id: market
+        env:
+          TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
+          REFRESH_COLLECT: "true"
+          REFRESH_COLLECT_MARKET: ${{ vars.DEEPVALUE_COLLECT_MARKET || 'true' }}
+          ENABLED: ${{ vars.DEEPVALUE_COLLECT_SEC != 'false' && vars.DEEPVALUE_COLLECT_RATES != 'false' && vars.DEEPVALUE_COLLECT_TREASURY != 'false' }}
+        run: |
+          test "$ENABLED" = true
+          npm run prebuild
+          npm run memos:check
+          node --conditions=react-server --import tsx scripts/refresh/liveMarket.ts
+      - name: Check and map SEC reports
+        if: steps.market.outputs.state == 'collected'
+        env:
+          TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+        run: node --conditions=react-server --import tsx scripts/refresh/liveFilings.ts
+      - name: Rebuild all companies and verify the data-only tree offline
+        id: stage
+        if: steps.market.outputs.state == 'collected'
+        env:
+          TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
+          INPUT_HASH: ${{ steps.market.outputs.inputs }}
+          DEEP_LIVE_STAGE: ${{ github.workspace }}
+          NODE_OPTIONS: --require=${{ github.workspace }}/scripts/refresh/offline.cjs
+        run: node --conditions=react-server --import tsx scripts/refresh/liveStage.ts
+      - name: Upload normalized candidate and evidence
+        if: steps.stage.outputs.tree != '' && vars.DEEPVALUE_PUBLISH == 'true' && vars.DEEPVALUE_STOP != 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: proposal-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/data.patch
+            ${{ runner.temp }}/evidence.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check collection outcome
+        if: always()
+        env:
+          REASON: ${{ steps.plan.outputs.reason }}
+          STATE: ${{ steps.market.outputs.state }}
+          TREE: ${{ steps.stage.outputs.tree }}
+          ENABLED: ${{ vars.DEEPVALUE_PUBLISH == 'true' && vars.DEEPVALUE_STOP != 'true' }}
+        run: |
+          if [[ "$REASON" == duplicate || "$REASON" == active || "$STATE" == current ]]; then
+            echo "No new session to publish ($REASON $STATE)." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$ENABLED" != true || ( -z "$TREE" && "$STATE" != resume ) ]]; then
+            echo "No release. Check collection, reconciliation and publication controls." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+  publish:
+    needs: collect
+    if: needs.collect.result == 'success' && (needs.collect.outputs.state == 'collected' || needs.collect.outputs.state == 'resume') && needs.collect.outputs.tree != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+      checks: read
+      statuses: read
+    outputs:
+      merged: ${{ steps.merge.outputs.merged || steps.resume.outputs.merged }}
+    env:
+      DATA_MODE: demo
+      TREE: ${{ needs.collect.outputs.tree }}
+      SESSION: ${{ needs.collect.outputs.session }}
+      SNAPSHOT: ${{ needs.collect.outputs.snapshot }}
+      KEY: ${{ needs.collect.outputs.key }}
+      PRIOR: ${{ needs.collect.outputs.prior }}
+      PATCH: ${{ needs.collect.outputs.patch }}
+      EVIDENCE: ${{ needs.collect.outputs.evidence }}
+      ALLOW: ${{ vars.DEEPVALUE_PUBLISH || 'false' }}
+      STOP: ${{ vars.DEEPVALUE_STOP || 'false' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Resume an interrupted bot merge
+        id: resume
+        if: needs.collect.outputs.state == 'resume'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/refresh/publish.mjs resume
+      - run: npm ci --ignore-scripts
+        if: needs.collect.outputs.state == 'collected'
+      - name: Retrieve only this run's proposal
+        if: needs.collect.outputs.state == 'collected'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" -n "proposal-$GITHUB_RUN_ATTEMPT" -D "$RUNNER_TEMP/proposal"
+      - name: Propose data tree and dispatch required CI
+        if: needs.collect.outputs.state == 'collected'
+        id: propose
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/refresh/publish.mjs propose
+      - name: Validate the exact tested tree and compute verdict
+        if: needs.collect.outputs.state == 'collected'
+        env:
+          HEAD_SHA: ${{ steps.propose.outputs.head }}
+          BRANCH: ${{ steps.propose.outputs.branch }}
+        run: node --conditions=react-server --import tsx scripts/refresh/verifyProposal.ts
+      - name: Merge qualifying data only and verify production
+        if: needs.collect.outputs.state == 'collected'
+        id: merge
+        env:
+          HEAD_SHA: ${{ steps.propose.outputs.head }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/refresh/publish.mjs merge
+
+  receipt:
+    needs: [collect, publish]
+    if: always() && needs.collect.result == 'success' && (needs.collect.outputs.state == 'current' || (needs.publish.result == 'success' && needs.publish.outputs.merged != ''))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      DATA_MODE: demo
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ needs.publish.outputs.merged || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run prebuild
+      - run: ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium webkit
+      - name: Check anonymous pages, Terminal, workspaces and Excel
+        env:
+          SNAPSHOT: ${{ needs.collect.outputs.snapshot }}
+        run: |
+          test "$(jq -r .id .generated/market.json)" = "$SNAPSHOT"
+          node scripts/check/public.mjs --public --receipt "$RUNNER_TEMP/public.json"
+          test -s "$RUNNER_TEMP/public.json"
+          echo "Verified https://deepvalue-app.vercel.app/ at $(git rev-parse HEAD) for $SNAPSHOT." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-receipt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/public.json
+          if-no-files-found: error
+          retention-days: 90

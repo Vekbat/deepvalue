@@ -46,13 +46,14 @@ describe("every member of a kind other than operating", () => {
 });
 
 describe("every operating member", () => {
-  it("leads with the DCF, or states the reason the comparables lead", () => {
+  it("provides a DCF or explains the alternative method or explicit withholding", () => {
     const bad = walk
       .filter((member) => member.kind === "operating" && member.headline)
       .flatMap((member) => {
         const { method, perShare, reason } = member.headline!;
+        if (method === "Withheld") return perShare === null && reason?.trim() ? [] : [member.entry.ticker+": invalid withheld headline"];
         if (method === "DCF") return perShare !== null ? [] : [`${member.entry.ticker}: DCF leads with no value`];
-        return reason ? [] : [`${member.entry.ticker}: comparables lead with no reason`];
+        return method === "Comparables" && reason ? [] : [`${member.entry.ticker}: comparables lead with no reason`];
       });
     expect(bad).toEqual([]);
   });

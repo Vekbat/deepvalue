@@ -35,6 +35,7 @@ import {
   risklessLocalRate,
 } from "@/data/reference";
 import { resolveDataSources, type DataSources } from "@/data/sources";
+import { limitations, reviewClose, transactionNote } from "@/data/universe/transactionNotes";
 import { affiliateReview, basisIssue } from "@/data/universe/eligibility";
 import { peerBeta, peerDebtWeight, regressionBeta } from "@/data/reference/betas";
 import { pandemicRevenue } from "@/data/reference/pandemic";
@@ -102,7 +103,12 @@ export async function loadCompany(rawTicker: string, sources: DataSources = reso
   const { company, quote, info } = fetched;
   try {
     const kind = openingKind(company);
-    if (kind) return { ok: true, kind, data: await assembleKindWorkspace(kind, company, quote, info) };
+    if (kind) {
+      const data = await assembleKindWorkspace(kind, company, quote, info);
+      const note = transactionNote(company, quote?.asOf);
+      if (note) data.defaults.notes.unshift(note);
+      return { ok: true, kind, data };
+    }
     return { ok: true, kind: "operating", data: await assembleWorkspace(company, quote, info) };
   } catch (error) {
     return { ok: false, failure: failureFor(error, company.identity.ticker) };
@@ -250,6 +256,8 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   // A company with no saved set of its own (one read from its accounts) starts from the set nearest its industry.
   if (inputs.peers.length === 0) inputs.peers = peers;
   const withheld = basisIssue(company, quote?.asOf);
+  const eventNote = transactionNote(company, quote?.asOf);
+  if (eventNote && eventNote !== withheld) notes.unshift(eventNote);
   if (withheld) notes.unshift("Valuation withheld. " + withheld);
   const affiliate = affiliateReview(company);
   if (affiliate) notes.push(affiliate);
@@ -257,6 +265,16 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   if (issues.size) {
     inputs.peers = inputs.peers.filter(t => !issues.has(t));
     notes.push(...Array.from(issues, ([t, reason]) => t + " excluded from peers. " + reason));
+  }
+
+  // Outside peers have a dated LTM label but no saved workspace of their own.
+  for (const peer of inputs.peers) {
+    if (peer !== "RIVN" && peer !== "BJ") continue;
+    const saved = savedMultiples(peer);
+    if (saved?.priceAsOf && saved.priceAsOf >= reviewClose && saved.period === (peer === "BJ" ? "LTM Oct 2026" : "LTM Sep 2026")) {
+      const note = limitations[peer];
+      notes.push(peer + " peer. " + note.text + " (SEC " + note.accession + ")");
+    }
   }
 
   // Start with matched industry transactions regardless of the lead valuation method.

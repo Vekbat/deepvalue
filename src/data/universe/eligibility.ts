@@ -1,6 +1,7 @@
 import type { CompanyFinancials } from "@/data/model";
 import affiliates from "../reference/affiliateReview.json";
 import { ltmBasisChecks } from "./checks";
+import { limitations, transactionNote } from "./transactionNotes";
 
 /** A cross-section must use trailing results for the same business and a usable close.
  * Two quarters of age is a stop for the US quarterly reporters in the saved universe.
@@ -13,6 +14,10 @@ export function basisIssue(company: CompanyFinancials, asOf?: string | null): st
   if (!end || !asOf) return;
   if (end > asOf || company.filings.some(f => f.filed > asOf)) {
     return "The statements include information published after the selected close. Choose a matching filing and price.";
+  }
+  if (limitations[company.identity.ticker]?.withhold) {
+    const reason = transactionNote(company, asOf);
+    if (reason) return reason;
   }
   if (company.identity.ticker === "NVDA" && asOf >= "2026-11-17" && end < "2026-10-25") {
     return "October results were released on November 17. The saved statements still end in July. Trailing sales through October were $361.808bn. The next 10-Q was filed after this close.";
