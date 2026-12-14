@@ -83,7 +83,9 @@ jobs:
           TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
           MODE: ${{ inputs.mode || 'weekly' }}
           TICKER: ${{ inputs.ticker }}
-          REFRESH_COLLECT: ${{ vars.DEEPVALUE_COLLECT_TREASURY || 'true' }}
+          REFRESH_COLLECT: "true"
+          REFRESH_COLLECT_MARKET: ${{ vars.DEEPVALUE_COLLECT_MARKET || 'true' }}
+          REFRESH_COLLECT_TREASURY: ${{ vars.DEEPVALUE_COLLECT_TREASURY || 'true' }}
           REFRESH_COLLECT_RATES: ${{ vars.DEEPVALUE_COLLECT_RATES || 'true' }}
         run: |
           args=(--mode "$MODE" --friday "$TARGET_FRIDAY" --out "$RUNNER_TEMP/market-report.json")

@@ -52,6 +52,8 @@ describe("Friday report-only workflow",()=>{
     expect(probe).toContain("secrets.SEC_CONTACT_EMAIL");
     expect(probe).toContain("scripts/refresh/secProbe.ts");
     expect(probe).toContain("DEEPVALUE_COLLECT_SEC");
+    expect(workflow).toContain("REFRESH_COLLECT_MARKET: ${{ vars.DEEPVALUE_COLLECT_MARKET || 'true' }}");
+    expect(workflow).toContain("REFRESH_COLLECT_TREASURY: ${{ vars.DEEPVALUE_COLLECT_TREASURY || 'true' }}");
     expect(workflow.indexOf("secrets.SEC_CONTACT_EMAIL")).toBeGreaterThan(workflow.indexOf("npm ci"));
     expect(workflow).toContain('REFRESH_KILL: "true"');
     expect(workflow).toContain('REFRESH_PUBLISH: "false"');
