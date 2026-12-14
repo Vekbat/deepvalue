@@ -69,6 +69,10 @@ export function splitsToApply(financials: CompanyFinancials, splits: readonly St
  */
 export function applySplit(financials: CompanyFinancials, split: StockSplit): number {
   if (!validRatio(split)) throw new Error(`Invalid share split ratio on ${split.date}.`);
+  // Specialist models have additional denominators, partnership units and
+  // per-share disclosures that must be reviewed together before any mutation.
+  if (financials.sector || (financials.kind && financials.kind !== "operating"))
+    throw Error(financials.identity.ticker + ": specialist split needs verified sector and per-share restatement");
   if (alreadyApplied(financials, split)) return 0;
   const ratio = split.numerator / split.denominator;
   const note = `restated for the ${ratioText(split)} share split effective ${split.date}`;

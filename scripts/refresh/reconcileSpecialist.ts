@@ -96,6 +96,15 @@ export function specialist(a: Audit, data: KindWorkspaceData, row: Row) {
   const block = company.sector;
   const shares = (block?.ltm ?? block?.annual.at(-1))?.sharesOutstanding?.value;
   if (block?.kind !== kind || !shares || !(shares > 0)) throw Error("Missing specialist common share basis");
+  const reported=(company.ltm.balanceSheet??company.annual.balanceSheets.at(-1))?.sharesOutstanding;
+  const own=(block.ltm??block.annual.at(-1))?.sharesOutstanding;
+  // A separate class or reporting date can differ. Identical reported contexts cannot.
+  if(reported?.source.kind==="reported" && own?.source.kind==="reported" &&
+    reported.source.tag===own.source.tag && reported.source.end===own.source.end &&
+    reported.source.filing===own.source.filing && reported.source.taxonomy===own.source.taxonomy)
+    a.compare("specialist.shareBasis",shares,reported.value,0);
+  if(company.warnings.some(w=>w.code==="share-split-applied"))
+    a.fail("specialist.split","Verify sector counts and independently sourced per-share figures");
   a.calculations.marketCapUSD = quote!.price * shares;
   a.compare("marketCap",row.marketCap,a.calculations.marketCapUSD,1);
   a.unavailableFor("operating.dcf.lbo","Specialist model uses "+kind+" financials");

@@ -83,6 +83,25 @@ function funding(a: Audit, data: WorkspaceData, debt: number, cap: number) {
   a.compare("capital.debtWeight",data.defaults.dcf.debtWeight,target,1e-10);
   a.compare("capital.equityWeight",data.defaults.dcf.equityWeight,1-target,1e-10);
   a.calculations.debtWeight = target;
+  // Derive the starting risk independently. The regression file stores slopes
+  // to three decimals. Preserve all digits through averaging and the median.
+  const available = [...new Set(data.defaults.peers)].flatMap(ticker => {
+    const beta = regressionBeta(ticker,data.quote!.asOf);
+    if (!beta) return [];
+    return [beta.monthly ? (beta.monthly.unlevered + beta.unlevered) / 2 : beta.unlevered];
+  });
+  const ref = data.reference;
+  const mid = available.length >= 3 ? median(available) : null;
+  const peer = mid == null ? null : thousandth(Math.max(.5,.67*mid+.33));
+  a.compare("capital.peerMedian",ref.peerBeta?.median ?? null,mid == null ? null : thousandth(mid),1e-10);
+  a.compare("capital.peerUnlevered",ref.peerBeta?.value ?? null,peer,1e-10);
+  a.calculations.peerBetaMedian = mid;
+  const unlevered = peer ?? ref.industryUnleveredBeta;
+  const tax = peer == null ? (ref.industryTaxRate ?? .25) : data.defaults.shared.taxRate;
+  const levered = unlevered == null ? ref.industryBeta :
+    Math.min(3,Math.max(.3,unlevered*(1+(1-tax)*target/(1-target))));
+  a.compare("capital.releveredBeta",data.defaults.dcf.beta,levered,1e-10);
+  a.calculations.startingBeta = levered;
 }
 
 const forComp = (peer: PeerData, beforeSbc: boolean) => peer.ebitda == null ? null :

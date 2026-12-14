@@ -8,6 +8,7 @@ export function compare(before: Row[], after: Row[], intermediate: {group:string
     return result;
   };
   const from = index(before), to = index(after);
+  if(new Set(intermediate.map(s=>s.group)).size!==intermediate.length || intermediate.some(s=>["residual","__proto__"].includes(s.group))) throw Error("Invalid attribution groups");
   const scenarios = intermediate.map(s=>({group:s.group,byId:index(s.rows)}));
   const ids = [...new Set([...from.keys(),...to.keys()])].sort();
   return ids.map(ticker=>{
@@ -25,9 +26,10 @@ export function compare(before: Row[], after: Row[], intermediate: {group:string
       if (![a,b].every(Number.isFinite)) throw Error("Invalid valuation");
       if (a*b<0) reasons.push("sign reversal");
       if (change != null && Math.abs(change)>0.1) reasons.push("headline move over 10%");
+      let previous=a;
       for (const {group,byId} of scenarios) {
         const n = byId.get(ticker)?.value;
-        if (n!=null && Number.isFinite(n)) contributions[group]=n-a;
+        if (n!=null && Number.isFinite(n)) { contributions[group]=n-previous;previous=n; }
         else reasons.push("missing attribution");
       }
       contributions.residual = b-a-Object.values(contributions).reduce((s,n)=>s+n,0);
@@ -36,4 +38,68 @@ export function compare(before: Row[], after: Row[], intermediate: {group:string
     if (quote!=null && Math.abs(quote)>0.1) reasons.push("price move over 10%");
     return {ticker,before:a,after:b,change,quote,reasons,contributions};
   }).sort((x,y)=>Math.abs(y.change??0)-Math.abs(x.change??0));
+}
+
+type Company = {ticker:string;warnings:string[];unavailable:{field:string;reason:string}[];calculations:Record<string,number|null>};
+type Window = {raw:number;unlevered:number;end:string;observations:number;sessionEnd?:string};
+type Regression = Window & {debtBasis?:"net";monthly?:Window};
+type Betas = Record<string, Regression>;
+type Detail = {ticker:string;field:string;before:string|number|null;after:string|number|null;reason:string;blocking:boolean};
+
+// Totals can stay flat when one security disappears and another is added.
+// Compare the same identifier and the same measurement for each change.
+export function compareCoverage(before:Company[],after:Company[],previous:Betas,current:Betas) {
+  const findings:Detail[] = [];
+  const companies=(rows:Company[])=>{
+    const byTicker=new Map(rows.map(r=>[r.ticker,r]));
+    if(!rows.length || rows.length!==byTicker.size)throw Error("Incomplete financial comparison");
+    return byTicker;
+  };
+  const prior=companies(before), next=companies(after);
+  const tickers=[...new Set([...prior.keys(),...next.keys(),...Object.keys(previous),...Object.keys(current)])].sort();
+  for(const ticker of tickers) {
+    const record=(field:string,from:Detail["before"],to:Detail["after"],reason:string,blocking=true)=>{
+      findings.push({ticker,field,before:from,after:to,reason,blocking});
+    };
+    const change=(field:string,a:number|null,b:number|null)=>{
+      if(a===b) return;
+      if(a===null || b===null) return record(field,a,b,"coverage changed");
+      if(!Number.isFinite(a) || !Number.isFinite(b))throw Error("Invalid regression value");
+      if(!a)record(field,a,b,"zero baseline");
+      else if(a*b<0)record(field,a,b,"sign reversal");
+      else if(Math.abs((b-a)/a)>.1+Number.EPSILON)record(field,a,b,"beta move over 10%");
+    };
+    const old=prior.get(ticker), now=next.get(ticker);
+    if(old && now) {
+      for(const name of new Set([...old.warnings,...now.warnings])) {
+        const had=old.warnings.includes(name),has=now.warnings.includes(name);
+        if(had!==has)record("gate",had?name:null,has?name:null,has?"new failed check":"resolved check",has);
+      }
+      const unavailable=(r:Company)=>new Map(r.unavailable.map(f=>[f.field,f.reason]));
+      const a=unavailable(old), b=unavailable(now);
+      for(const name of new Set([...a.keys(),...b.keys()])) {
+        if(a.get(name)!==b.get(name))record(name,a.get(name)??null,b.get(name)??null,"availability or reason changed");
+      }
+      for(const field of ["peerBetaMedian","startingBeta"])
+        change(field,old.calculations[field]??null,now.calculations[field]??null);
+    }
+    const a=previous[ticker],b=current[ticker];
+    if (!a || !b) {
+      if(a || b)record("weekly",a?.end??null,b?.end??null,"coverage changed");
+      continue;
+    }
+    if(a.debtBasis!==b.debtBasis)record("debt basis",a.debtBasis??"gross",b.debtBasis??"gross","leverage basis changed");
+    for(const name of ["weekly","monthly"] as const) {
+      const x=name==="weekly"?a:a.monthly,y=name==="weekly"?b:b.monthly;
+      if(!x || !y) {
+        if(x || y)record(name,x?.end??null,y?.end??null,"coverage changed");
+        continue;
+      }
+      const from=x.sessionEnd??x.end,to=y.sessionEnd??y.end;
+      if(y.end<x.end || (x.sessionEnd && (!y.sessionEnd || to<from)))record(name,from,to,"window regressed");
+      if(y.observations<(name==="weekly"?52:36))record(name,x.observations,y.observations,"short regression window");
+      for(const part of ["raw","unlevered"] as const)change(name+"."+part,x[part],y[part]);
+    }
+  }
+  return findings;
 }

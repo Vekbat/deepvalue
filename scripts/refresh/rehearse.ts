@@ -51,6 +51,6 @@ if (full) {
 }
 const receipt={schema:1,mode:"rehearsal",base,eligible:false,full,tree:validated.tree,pathsHash:validated.pathsHash,
   frozen:proof,prior:summary.beforeManifest,actual:summary.afterManifest,coverage:summary.coverage,financials:summary.financials,
-  review:summary.findings.length,elapsedMs:Date.now()-started};
+  review:summary.findings.length,coverageHolds:summary.holds,elapsedMs:Date.now()-started};
 writeFileSync(join(home,"receipt.json"),JSON.stringify(receipt,null,2),{flag:"wx"});
 console.log("Fixture checks complete. No publication.",receipt.elapsedMs,"ms");

@@ -8,7 +8,7 @@ import { digest } from "@/data/contentDigest";
 import saved from "@/data/share-figures.json";
 
 const path="src/data/share-figures.json";
-const next = {...saved,asOf:"2026-12-18"};
+const next = {...saved,computed:saved.computed+1};
 const members=["HCA"];
 function setup() {
   const home=realpathSync(mkdtempSync(join(tmpdir(),"release-remote-")));
