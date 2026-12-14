@@ -18,15 +18,18 @@ export interface RegressionBeta {
   unlevered: number;
   /** Weekly returns in the regression. */
   observations: number;
-  /** The last week in the window, ISO (Yahoo dates a weekly bar by its first day). */
+  /** ISO label for the last week in the window. */
   end: string;
+  /** Confirmed adjusted close date on the final session. Older records have only the label. */
+  sessionEnd?: string;
   /** Debt ÷ market value of equity it was unlevered at. */
   debtToEquity: number;
   taxRate: number;
   /** "net" for a saved outside peer, unlevered at its net claims ahead of the equity, as no gross debt is saved. */
   debtBasis?: "net";
   /** Five years of monthly returns on the same index, unlevered at the same debt; absent with fewer than 36 months. */
-  monthly?: { raw: number; unlevered: number; observations: number; end: string };
+  monthly?: { raw: number; unlevered: number; observations: number; end: string; sessionEnd?: string };
+  marketEvidence?: { provider: string; symbol: string; benchmarkProvider: string; benchmarkSymbol: string; exchangeTimezone: string; currency: string; adjustment: string; from: string; through: string; firstSession: string };
 }
 
 /**
@@ -44,6 +47,7 @@ interface BetaFile {
   url: string;
   method: string;
   windowEnd: string | null;
+  windowSessionEnd?: string | null;
   retrieved: string;
   betas: Record<string, RegressionBeta>;
 }
@@ -52,8 +56,8 @@ export const REGRESSION_BETAS = file as BetaFile;
 
 /** Reject unfinished bars on read too, including older saves and partial refreshes. */
 export function betaAtClose(beta: RegressionBeta | undefined, asOf: string | null): RegressionBeta | null {
-  if (!beta || beta.end.length !== 10 || !periodClosed(beta.end, asOf)) return null;
-  if (!beta.monthly || (beta.monthly.end.length === 7 && periodClosed(beta.monthly.end, asOf))) return beta;
+  if (!beta || beta.end.length !== 10 || !periodClosed(beta.end, asOf, beta.sessionEnd)) return null;
+  if (!beta.monthly || (beta.monthly.end.length === 7 && periodClosed(beta.monthly.end, asOf, beta.monthly.sessionEnd))) return beta;
   const weekly = { ...beta };
   delete weekly.monthly;
   return weekly;

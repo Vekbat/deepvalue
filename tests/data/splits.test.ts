@@ -48,8 +48,12 @@ describe("a stock split after the latest balance sheet", () => {
     const company = sandisk();
     expect(splitsToApply(company, [split, { date: "2025-01-10", numerator: 2, denominator: 1 }], "2026-12-08")).toEqual([split]);
     expect(splitsToApply(company, [split], "2026-11-19")).toEqual([]);
+    expect(splitsToApply(company, [split, split], "2026-12-08")).toEqual([split]);
     applySplit(company, split);
     expect(splitsToApply(company, [split], "2026-12-08")).toEqual([]);
+    expect(applySplit(company, split)).toBe(0);
+    expect(company.ltm.balanceSheet!.sharesOutstanding!.value).toBe(1_136e6);
+    expect(() => applySplit(company, { ...split, numerator: 4 })).toThrow(/Conflicting share split/);
   });
 
   it("multiplies share counts and divides per-share figures, with a note and a warning", () => {
