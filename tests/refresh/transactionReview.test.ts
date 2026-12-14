@@ -91,9 +91,13 @@ it("preserves historical accounts, excludes only invalid headlines and removes n
     if (ltm.date < limitations[ticker].through) {
       const note = transactionNote(company, "2026-12-11");
       expect(note).toContain(limitations[ticker].accession);
-      expect(basisIssue(company, "2026-12-11")).toBe(["STE", "GDDY", "BA"].includes(ticker) ? note : undefined);
+      expect(basisIssue(company, "2026-12-11")).toBe(["STE", "GDDY", "BA", "COST"].includes(ticker) ? note : undefined);
     }
     expect(company).toEqual(original);
+    if (ticker === "COST") {
+      ltm.date = "2026-11-22";
+      expect(transactionNote(company, "2026-12-18")).toContain("0000909832-26-000181");
+    }
     ltm.date = "2026-12-31";
     expect(transactionNote(company, "2027-02-12")).toBeUndefined();
   }

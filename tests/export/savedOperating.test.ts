@@ -117,7 +117,9 @@ describe("operating exports with the actual saved company, prices, peer set and 
       }
       if (!historical && ticker === "AMZN" && activeCase === "base") {
         const amzn = savedMultiples(ticker)!;
-        const peers = ["MSFT", "GOOGL", "META", "WMT", "COST"];
+        const peers = ["MSFT", "GOOGL", "META", "WMT"];
+        if (!savedMultiples("COST")?.exclusion) peers.push("COST");
+        expect(defaults.peers).toEqual(peers);
         const googl = (await loadSnapshot("GOOGL")).quote!;
         const cells = findSheet(book, SHEET.comps).cells;
         expect(cells.get("B30")!.value).toBe(googl.price);
@@ -125,11 +127,16 @@ describe("operating exports with the actual saved company, prices, peer set and 
         expect(amzn.priceAsOf).toBe(quote!.asOf);
         const implied = (multiple: number) => (multiple * amzn.ebitda! - amzn.netDebtAndOtherClaims!) / amzn.dilutedShares!;
         const original = implied(await peerMedian(peers, quote!.asOf));
-        expect(shown(cells.get("C57"))).toBeCloseTo(original, 6);
+        // Both peer tables shrink when a company is withheld. Locate the
+        // reconciliation after those tables, independent of their lengths.
+        const median = [...cells].find(([,cell]) => cell.value === "Per share at the median")!;
+        const line = Number(median[0].slice(1)) + 2;
+        expect(cells.get("A" + line)!.value).toBe("EV / EBITDA");
+        expect(shown(cells.get("C" + line))).toBeCloseTo(original, 6);
         cells.get("B30")!.value = googl.price * 1.01;
         evaluateWorkbook(book);
         const edited = implied(await peerMedian(peers, quote!.asOf, false, "GOOGL"));
-        expect(shown(cells.get("D57"))).toBeCloseTo(edited - original, 8);
+        expect(shown(cells.get("D" + line))).toBeCloseTo(edited - original, 8);
         expect(shown(cover.cells.get("B12"))).toBeCloseTo(headline.lead === "dcf" ? dcfValue : edited, 5);
       }
       if (historical && activeCase === "base") {

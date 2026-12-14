@@ -1548,7 +1548,7 @@
    "securityIds": {
     "APD": "sec-0000002969-APD"
    },
-   "review": "The default DCF is 0.30x the share price: unlevered free cash flow is 23% of EBITDA over the forecast, capex taking 65%. Knife-edge: a recurring charge's materiality floor (RECURRING_CHARGE_RULE, workspace/adjustments.ts) at 0.9 times moves the headline from $87.13 to $72.95 a share (-16%), so the classification it rests on is a close call.",
+   "review": "The default DCF is 0.30x the share price: unlevered free cash flow is 23% of EBITDA over the forecast, capex taking 65%. Knife-edge: a recurring charge's materiality floor (RECURRING_CHARGE_RULE, workspace/adjustments.ts) at 0.9 times moves the headline from $87.78 to $73.54 a share (-16%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -3823,7 +3823,7 @@
    "securityIds": {
     "CHRW": "sec-0001043277-CHRW"
    },
-   "review": "The headline ($59.65 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 19x EBITDA against the DCF's 8.8x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "review": "The headline ($60.42 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 19x EBITDA against the DCF's 8.9x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -4679,8 +4679,7 @@
    "securityIds": {
     "COST": "sec-0000909832-COST"
    },
-   "review": "The headline ($461.52 a share) is 0.44x the share price, outside 0.5x to 2x: market value is 31x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "review": "Costco traded ex-dividend on November 24, 2026. The dividend payable was $13.314bn at November 22 for the $30 per share special dividend. The August cash balance predates this distribution and overstates cash available to new buyers (SEC 0000909832-26-000181)."
   },
   {
    "ticker": "CPAY",
@@ -4731,7 +4730,7 @@
    "state": "covered",
    "addedToIndex": "2018-07-02",
    "fiscalYearEnd": "0731",
-   "capturedAt": "2026-12-14T02:41:34.748Z",
+   "capturedAt": "2026-12-14T17:56:48.916Z",
    "flags": [],
    "gates": {
     "history": {
@@ -6483,7 +6482,7 @@
    "securityIds": {
     "ECL": "sec-0000031462-ECL"
    },
-   "review": "The headline ($133.92 a share) is 0.44x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "review": "The headline ($134.43 a share) is 0.44x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -13571,7 +13570,7 @@
    "securityIds": {
     "MSI": "sec-0000068505-MSI"
    },
-   "review": "The headline ($237.34 a share) is 0.43x the share price, outside 0.5x to 2x: market value is 28x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "review": "The headline ($270.30 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 28x EBITDA against the DCF's 15x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -16338,7 +16337,7 @@
    "sic": "7374",
    "group": "Interactive Media & Services",
    "gicsSector": "Communication Services",
-   "state": "covered-with-notes",
+   "state": "covered",
    "addedToIndex": "2026-08-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T09:17:34.815Z",
@@ -16354,8 +16353,7 @@
      "pass": true
     },
     "keyLines": {
-     "pass": false,
-     "detail": "missing: total debt"
+     "pass": true
     },
     "shares": {
      "pass": true
@@ -16367,7 +16365,6 @@
      "pass": true
     }
    },
-   "note": "Reddit reports no borrowings, but its filings carry no debt line to confirm a zero, so total debt is shown as not reported.",
    "securityIds": {
     "RDDT": "sec-0001713445-RDDT"
    }
@@ -16841,15 +16838,14 @@
    "sic": "5651",
    "group": "Apparel Retail",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered-with-notes",
+   "state": "covered",
    "addedToIndex": "2009-12-21",
    "fiscalYearEnd": "0201",
-   "capturedAt": "2026-12-09T07:26:08.891Z",
+   "capturedAt": "2026-12-14T17:56:48.671Z",
    "flags": [],
    "gates": {
     "history": {
-     "pass": false,
-     "detail": "5 fiscal years, 8 quarters; latest filed period 2026-10-31 not in data (data ends 2026-08-01)"
+     "pass": true
     },
     "traceable": {
      "pass": true
@@ -16870,7 +16866,6 @@
      "pass": true
     }
    },
-   "note": "The SEC's structured data does not yet include Ross Stores' October 2026 quarterly report, so its figures end in August.",
    "securityIds": {
     "ROST": "sec-0000745732-ROST"
    }
@@ -17596,7 +17591,7 @@
    "securityIds": {
     "SOLV": "sec-0001964738-SOLV"
    },
-   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 1.1 times moves the headline from $119.02 to $81.66 a share (-31%), so the classification it rests on is a close call.",
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 1.1 times moves the headline from $116.06 to $80.32 a share (-31%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -18979,7 +18974,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:12.887Z",
    "flags": [
-    "terminal value 105.0% of EV",
+    "terminal value 104.8% of EV",
     "DCF 0.08x the share price"
    ],
    "gates": {
@@ -20998,7 +20993,7 @@
    "securityIds": {
     "WST": "sec-0000105770-WST"
    },
-   "review": "The headline ($147.76 a share) is 0.40x the share price, outside 0.5x to 2x: market value is 27x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "review": "The headline ($148.76 a share) is 0.41x the share price, outside 0.5x to 2x: market value is 27x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {

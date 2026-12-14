@@ -60,8 +60,10 @@ export const limitations: Readonly<Record<string, Limitation>> = {
     text: "Broadcom released results through November 1. The model still uses the earlier filed period. The $20bn buyback authorization does not establish shares retired.",
   },
   COST: {
-    through: "2026-11-22", accession: "0000909832-26-000181",
-    text: "Costco’s November 22 quarterly release shows $13.314bn payable for the $30 special dividend. The model retains earlier filed balances. Check settlement before treating cash as available to shareholders.",
+    // The November 22 statement still carries the cash and a dividend payable.
+    through: "2026-11-24", accession: "0000909832-26-000181",
+    withhold: true,
+    text: "Costco traded ex-dividend on November 24, 2026. The dividend payable was $13.314bn at November 22 for the $30 per share special dividend. The August cash balance predates this distribution and overstates cash available to new buyers.",
   },
   SNPS: {
     through: "2026-10-31", accession: "0001193125-26-491035",

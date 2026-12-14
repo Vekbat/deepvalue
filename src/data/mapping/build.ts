@@ -2488,6 +2488,29 @@ export function buildCompanyFinancials(options: BuildOptions): CompanyFinancials
   const balanceAt = (date: string | null): Lines | null => {
     if (!date) return null;
     const lines = read(balanceRules, (rule) => resolver.instant(rule, date));
+    // Copart's face balance sheet presents payables together with accruals.
+    // The annual note's trade-only component has no equivalent in the 10-Q.
+    // Its Treasury bills are current despite the non-classified XBRL tags.
+    if (identity.cik === "0000900075" && identity.ticker === "CPRT") {
+      const face = lines.totalCurrentAssets?.source;
+      if (face?.kind === "reported") {
+        const same = (fact: RawFact) => fact.accn === index.filings[face.filing]!.accession;
+        const current = (tag: string, note: string) => resolver.instantFrom({
+          statement: "balance", line: tag, unit: "USD", additive: false, candidates: [{ tag, note }],
+        }, date, same);
+        const payable = current("AccountsPayableAndAccruedLiabilitiesCurrent", "includes accrued liabilities");
+        if (payable) lines.accountsPayable = payable;
+        // The October 2026 10-Q (0001193125-26-492197) transferred all remaining
+        // HTM securities to AFS. Use fair value for AFS, amortized cost for HTM.
+        const htm = current("DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLoss", "current Treasury bills at amortized cost");
+        const afs = current("AvailableForSaleSecuritiesDebtSecurities", "current Treasury bills at fair value");
+        const bills = (htm?.value ?? 0) > 0 ? htm : afs ?? htm;
+        const room = less(lines, "totalCurrentAssets", "cashAndCashEquivalents", "accountsReceivable", "inventory");
+        // The tags alone do not establish maturity in future filings.
+        if (date <= "2026-10-31" && !lines.shortTermInvestments && bills && room !== null && bills.value >= 0 && bills.value <= room &&
+            !(htm?.value && afs?.value)) lines.shortTermInvestments = bills;
+      }
+    }
     // NVIDIA presents marketable debt and equity separately. Require the
     // same filing's current-asset subtotal to prove the equity is current.
     // Combine before deriving residual assets and changes in working capital.

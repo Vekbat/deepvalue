@@ -10,6 +10,7 @@ import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { captiveFiguresFor } from "@/workspace/kinds/operating";
 import { CAPTIVE_LBO_REASON, isConsolidatedCaptive } from "@/workspace/lens";
+import { startingPeers } from "@/workspace/peers";
 import { evaluate, type WorkspaceResults } from "@/workspace/model";
 import type { PeerData } from "@/workspace/relative";
 import { Audit, type Row } from "./reconcileStatements";
@@ -74,7 +75,10 @@ function minority(c: CompanyFinancials, cap: number, units: number) {
 }
 
 function funding(a: Audit, data: WorkspaceData, debt: number, cap: number) {
-  const weights = [...new Set(data.defaults.peers)].flatMap(t => {
+  // Rebuild the risk pool independently of the filtered trading comparables.
+  const { ticker, sic } = data.company.identity;
+  const riskPeers = [...new Set(startingPeers(ticker, sic).tickers)];
+  const weights = riskPeers.flatMap(t => {
     const ratio = regressionBeta(t,data.quote!.asOf)?.debtToEquity;
     return ratio != null && Number.isFinite(ratio) && ratio >= 0 ? [thousandth(ratio / (1+ratio))] : [];
   });
@@ -85,10 +89,10 @@ function funding(a: Audit, data: WorkspaceData, debt: number, cap: number) {
   a.calculations.debtWeight = target;
   // Derive the starting risk independently. The regression file stores slopes
   // to three decimals. Preserve all digits through averaging and the median.
-  const available = [...new Set(data.defaults.peers)].flatMap(ticker => {
+  const available = riskPeers.flatMap(ticker => {
     const beta = regressionBeta(ticker,data.quote!.asOf);
-    if (!beta) return [];
-    return [beta.monthly ? (beta.monthly.unlevered + beta.unlevered) / 2 : beta.unlevered];
+    if (!beta || !Number.isFinite(beta.unlevered)) return [];
+    return [beta.monthly && Number.isFinite(beta.monthly.unlevered) ? (beta.monthly.unlevered + beta.unlevered) / 2 : beta.unlevered];
   });
   const ref = data.reference;
   const mid = available.length >= 3 ? median(available) : null;
@@ -209,8 +213,6 @@ export function operating(a: Audit, data: WorkspaceData, row: Row) {
   const offset = receivables ? receivables.current + receivables.nonCurrent : 0;
   if (receivables) a.compare("receivables",receivables.total,offset,1);
   if (!b.totalDebt && !a.limitations.some(l => l.gate === "keyLines")) a.fail("debt","Missing latest debt");
-  // Only RDDT's exact, documented no-borrowing assumption can qualify. No
-  // traded EV, EV multiples or peer EV bridge without a filed debt total.
   const debt = b.totalDebt ? Math.max(0,b.totalDebt.value - offset) : null;
   if (debt != null) funding(a,data,debt,cap);
   else a.unavailableFor("debtWeight","No reported debt total to verify the leverage ceiling");

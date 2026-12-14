@@ -9,7 +9,10 @@ import { headlineLens } from "@/workspace/lens";
 import { advisoryOnly } from "@/data/universe/checks";
 import { basisIssue, affiliateReview } from "@/data/universe/eligibility";
 import { betaAtClose, REGRESSION_BETAS } from "@/data/reference/betas";
-import { SAVED_MULTIPLES_PRICE_DATE } from "@/data/reference/peerMultiples";
+import { reconcileReviewedFilings } from "@/data/mapping/reviewedFilings";
+import { shareCount } from "@/workspace/capital";
+import { peerFigures } from "@/workspace/peers";
+import { SAVED_MULTIPLES_PRICE_DATE, savedMultiples } from "@/data/reference/peerMultiples";
 import { lastSession } from "@/data/reference/exchangeCalendar";
 import { discountStress } from "@/engines/dcf/engine";
 import { projectSpend } from "@/engines/shared/investment";
@@ -138,5 +141,97 @@ describe("dated inputs and valuation method independence", () => {
     const ev = pv + next / (k - g) / (1 + k) ** end.discountPeriod;
     expect(discountStress(d, a, .01, -.005)).toBeCloseTo((ev - 13841.9) / 222.693409, 7);
     expect(discountStress(d, a, -.001, .20)).toBeNull();
+  });
+});
+
+describe("December 11 filing and valuation controls", () => {
+  it("keeps valid measured risk and leverage even when trading comparables are withheld", async () => {
+    for (const [ticker, peer] of [["RTX","BA"],["GE","BA"],["GE","HON"],["COO","STE"],["AKAM","GDDY"],["WMT","COST"],["TGT","COST"]]) {
+      const {defaults,reference} = await model(ticker);
+      expect(reference.peerBeta?.peers.map(p=>p.ticker)).toContain(peer);
+      expect(reference.peerDebtWeight?.peers.map(p=>p.ticker)).toContain(peer);
+      if (savedMultiples(peer)?.exclusion) expect(defaults.peers).not.toContain(peer);
+    }
+    if (SAVED_MULTIPLES_PRICE_DATE === "2026-12-11") {
+      expect((await model("RTX")).results.dcf.base.impliedSharePrice).toBeCloseTo(114.445584377, 7);
+      // GE retains both Boeing and Honeywell in its risk pool.
+      expect((await model("GE")).reference.peerBeta?.median).toBe(.636);
+      expect((await model("WMT")).reference.peerBeta?.median).toBe(.52);
+      expect((await model("TGT")).reference.peerBeta?.median).toBe(.448);
+    }
+  });
+
+  it("withholds Costco's pre-dividend cash bridge and restores Reddit's verified funded debt", async () => {
+    const s = await snapshot();
+    if (s.date !== "2026-12-11") return;
+    const cost = await model("COST");
+    const why = basisIssue(cost.company, s.date);
+    expect(why).toMatch(/November 24, 2026.*13\.314bn.*0000909832-26-000181/);
+    expect(savedMultiples("COST")?.exclusion).toBe(why);
+    expect(s.rows.find(r => r.ticker === "COST")).toMatchObject({value:null, method:null, enterprise:null, evEbitda:null});
+    const {company,defaults,results} = await model("RDDT");
+    expect(defaults.dcf.netDebt).toBe(-3033.432);
+    expect(results.dataWarnings.join(" ")).not.toMatch(/net debt/i);
+    const r = s.rows.find(r => r.ticker === "RDDT")!;
+    const ev = r.marketCap! - 1357583000 - 1675849000;
+    expect(r.enterprise).toBeCloseTo(ev, 4);
+    expect(r.evEbitda).toBeCloseTo(ev/924921000, 10);
+    expect(r.evSales).toBeCloseTo(ev/3088880000, 10);
+    expect(r.leverage).toBeCloseTo(-1357583000/924921000, 10); // balance sheet net debt excludes securities
+    const missing = structuredClone(company);
+    const b = missing.ltm.balanceSheet!;
+    b.totalDebt = b.netDebt = null;
+    reconcileReviewedFilings(missing);
+    expect(b.totalDebt).toMatchObject({value:0,source:{kind:"derived"}});
+    b.totalDebt = b.netDebt = null;
+    b.totalLiabilities!.value++;
+    reconcileReviewedFilings(missing);
+    expect(peerFigures(toHistoricalFinancials(missing),"Reddit","LTM",r.price).netDebtAndOtherClaims).toBeNull();
+  }, 30000);
+
+  it("uses Ciena's RSUs once, net of unrecognized compensation, preserving the post-buyback cover count", async () => {
+    const {f,quote,company} = await model("CIEN");
+    if (f.ltm.balanceSheet?.date !== "2026-10-31") return;
+    const count = shareCount(f, quote!.price);
+    const source = structuredClone(company);
+    const b = source.ltm.balanceSheet!;
+    b.unvestedShareAwards = b.unrecognizedAwardCost = null;
+    reconcileReviewedFilings(source);
+    expect(b.unvestedShareAwards).toMatchObject({value:4044000,source:{kind:"reported"}});
+    expect(b.unrecognizedAwardCost).toMatchObject({value:358900000,source:{kind:"reported"}});
+    expect(count.outstanding).toBe(141751120);
+    expect(count.shares).toBeCloseTo(141751120 + Math.max(0,4044000-358900000/quote!.price),5);
+    expect(shareCount(f,null).shares).toBe(146095000);
+  });
+
+  it("uses the same combined Copart payable line and excludes current HTM and AFS bills from working capital", async () => {
+    const {company,defaults} = await model("CPRT");
+    if (company.ltm.balanceSheet?.date !== "2026-10-31") return;
+    const fy = company.annual.balanceSheets.at(-1)!;
+    const q = company.ltm.balanceSheet;
+    expect(fy.accountsPayable?.value).toBe(634675000);
+    expect(q.accountsPayable?.value).toBe(1055546000);
+    for (const b of [fy,q]) expect(b.accountsPayable?.source).toMatchObject({tag:"AccountsPayableAndAccruedLiabilitiesCurrent"});
+    expect(fy.shortTermInvestments?.value).toBe(2581901000);
+    expect(q.shortTermInvestments?.value).toBe(773694000);
+    expect(q.otherCurrentAssets?.value).toBe(423291000);
+    const expected = ((4418184-1514111-1908047-628567)/4236823 +
+      (5754628-2780531-2008539-683281+59)/4646958 + (5568194-1907901-2581901-703741+61)/4666209)/3;
+    expect(defaults.shared.nwcPercent[0]).toBeCloseTo(expected,12);
+  });
+
+  it("ties Ross Q3 to the accepted XBRL and reconciles all three cash sections", async () => {
+    const {company,quote} = await model("ROST");
+    if (quote?.asOf !== "2026-12-11") return;
+    expect(quote.price).toBe(190.33);
+    expect(company.filings).toContainEqual({accession:"0000745732-26-000050",form:"10-Q",filed:"2026-12-07",accepted:"2026-12-07T21:43:33.000Z"});
+    expect(company.quarterly.incomeStatements.at(-1)).toMatchObject({date:"2026-10-31",
+      revenue:{value:6255954000},operatingIncome:{value:766787000}});
+    const sheet = company.ltm.balanceSheet!;
+    expect(sheet.cashAndCashEquivalents?.value).toBe(4179980000);
+    expect(sheet.totalAssets?.value).toBe(sheet.totalLiabilities!.value+sheet.totalStockholdersEquity!.value);
+    const cf = company.quarterly.cashFlowStatements.at(-1)!;
+    expect(cf.netChangeInCash?.value).toBe(-107509000);
+    expect(cf.netChangeInCash?.value).toBe(cf.operatingCashFlow!.value+cf.investingCashFlow!.value+cf.financingCashFlow!.value);
   });
 });

@@ -205,7 +205,7 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     const reason = savedMultiples(t)?.exclusion;
     return reason ? [[t, reason] as const] : [];
   }));
-  const eligiblePeers = peers.filter(t => !issues.has(t));
+  // A stale enterprise bridge excludes trading multiples, not independently measured returns or leverage.
   const measured = (t: string) => regressionBeta(t, quote?.asOf ?? null);
   const reference = {
     riskFreeRate: riskFree.value,
@@ -217,8 +217,8 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     industryEvToEbitda: multiple.value,
     industryName: industry.beta.industry,
     marketEvToEbitda: market.value,
-    peerBeta: region === "us" ? peerBeta(eligiblePeers, measured) : null,
-    peerDebtWeight: region === "us" ? peerDebtWeight(eligiblePeers, measured) : null,
+    peerBeta: region === "us" ? peerBeta(peers, measured) : null,
+    peerDebtWeight: region === "us" ? peerDebtWeight(peers, measured) : null,
   };
   const financials = toHistoricalFinancials(company);
   const managedCare = isManagedCare(ticker, entry?.group);

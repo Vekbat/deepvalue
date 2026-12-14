@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
@@ -78,8 +79,21 @@ export function reviewCounts(report: Activity) {
   return { counts, events, distinctFilings: accessions.size, transactionFilings: transactions.size };
 }
 
+// The last mapped period, not source.latestFiledPeriod: the latter comes
+// from Submissions and may already include an unmapped report (ROST Q3).
+function savedPeriods() {
+  const read = (path: string) => JSON.parse(readFileSync("src/data/" + path + ".json", "utf8"));
+  const periods = new Map<string, string>();
+  type Saved = { identity: { cik: string }; ltm: { incomeStatement: { date: string } } };
+  const add = (company: Saved) =>
+    periods.set(company.identity.cik, company.ltm.incomeStatement.date);
+  for (const { ticker } of read("universe/manifest").entries) add(read("demo/" + ticker).financials);
+  Object.values<Saved>(read("reference/outside-filings")).forEach(add);
+  return periods;
+}
+
 type Reader = (cik: string) => Promise<Uint8Array>;
-export async function inspectActivity(previous: string, session: string, load: Reader, loadFacts?: Reader): Promise<Activity> {
+export async function inspectActivity(previous: string, session: string, load: Reader, loadFacts?: Reader, mapped: ReadonlyMap<string, string> = savedPeriods()): Promise<Activity> {
   if (closeInstant(previous) >= closeInstant(session) || Date.parse(closeInstant(session)) > Date.now())
     throw Error("SEC observation window has not closed");
   const deadline = Date.now() + 30 * 60_000;
@@ -93,7 +107,14 @@ export async function inspectActivity(previous: string, session: string, load: R
     try {
       const bytes = await load(cik);
       const body = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
-      const window = inspectFilingQueue(body,cik,previous,session);
+      const through = mapped.get(cik);
+      const window = inspectFilingQueue(body,cik,previous,session,through);
+      // A pre-window report cannot be certified as fresh activity. Hold the
+      // issuer until its missing period has been mapped and reconciled.
+      if (!through || window.catchUp?.length) {
+        failures.push(symbols[0]);
+        continue;
+      }
       const periodic = summarize(window.periodic.map(x => x.accession)), events = summarize(window.events.map(x => x.accession));
       const deferred = summarize(window.deferred);
       if (periodic.count || events.count || deferred.count)
