@@ -154,6 +154,7 @@ for (const row of rows) it("recalculates "+row[0]+" from a simulated FY26 10-K a
     const read=(html:string)=>captureFunding(next.financials,target,"next.htm","<html>"+html+"</html>");
     expect(read(body.replace("Total liabilities","Convertible notes 30 1 Total liabilities"))).toBe(false);
     if(note) expect(read(body.replace(note,""))).toBe(false);
+    expect(captureFunding(next.financials,{...target,accession:cik+"-27-654321"},"wrong.htm",body)).toBe(false);
     expect(read(body)).toBe(true);
     if(ticker==="IBKR") expect(fundingEvidence(next)?.economicUnits).toBe(1700000000);
     b.totalStockholdersEquity!.value++;

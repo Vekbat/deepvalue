@@ -140,3 +140,14 @@ it.each(["7.01","8.01"])("pairs 2.02 + %s only to a sole original same-day perio
   row.periodic.count=2;
   expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
 });
+
+it("distinguishes existing exchange listings and historical agreements from new debt and attachments",async()=>{
+  const cover="Securities registered pursuant to Section 12(b) of the Act. 4.500% Senior Notes due 2031 EX31 The NASDAQ Stock Market LLC Indicate by check mark";
+  const old="The agreement was filed with the Securities and Exchange Commission as Exhibit 10.2 with the Company’s Form 8-K filed on December 23, 2025.";
+  const inspect=(text:string)=>collect("8-K",current(cover+" Item 5.02 The board appointed a director. "+text)
+    .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
+  expect((await inspect(old)).result.reviews[0].disposition).toBe("governance");
+  for(const conflict of ["New senior notes",old.replace("2025","2026"),old+" Exhibit 10.3","Issued debt",
+    old+" Merger",old+' <a href="press.htm">Agreement</a>'])
+    expect((await inspect(conflict)).result.holds).toHaveLength(1);
+});

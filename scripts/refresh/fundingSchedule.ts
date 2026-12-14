@@ -99,8 +99,12 @@ export function deriveFunding(f:CompanyFinancials,raw:unknown,accession:string) 
   if(!rule || !row || !b || row.accession!==accession || row.period!==b.date || cik!==rule.cik ||
       row.assets!==b.totalAssets?.value || row.liabilities!==b.totalLiabilities?.value) return null;
   const anchor=b.totalAssets.source, equity=b.totalStockholdersEquity;
-  const minority=b.minorityInterest;
-  if(anchor.kind!=="reported" || equity?.source.kind!=="reported" || equity.source.tag!=="StockholdersEquity" ||
+  const minority=b.minorityInterest, liabilities=b.totalLiabilities.source;
+  if(anchor.kind!=="reported" || anchor.tag!=="Assets" || anchor.taxonomy!=="us-gaap" ||
+    anchor.end!==b.date || f.filings[anchor.filing]?.accession!==accession ||
+    liabilities.kind!=="reported" || liabilities.tag!=="Liabilities" || liabilities.taxonomy!=="us-gaap" ||
+    liabilities.end!==b.date || liabilities.filing!==anchor.filing) return null;
+  if(equity?.source.kind!=="reported" || equity.source.tag!=="StockholdersEquity" ||
     equity.source.taxonomy!=="us-gaap" || equity.source.end!==b.date || equity.source.filing!==anchor.filing ||
     (["IBKR","RJF","WRB"].includes(ticker) && !minority) ||
     (minority && (minority.source.kind!=="reported" || minority.source.tag!=="MinorityInterest" ||

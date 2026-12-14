@@ -106,8 +106,21 @@ function paymentDates(t: string) {
 }
 
 function conflict(t:string) {
-  return material(t) || /offering|issuance|issuing|\bissued (?!a (?:press|news) release)|issue (?:new |additional )?(?:shares|stock|notes|debt)|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement|capital raise|borrow(?:ing|ed)|sale of securities|senior notes|debt securities/i.test(t) ||
+  // An exchange-listed security on the 8-K cover is not a new issue. Keep
+  // the full unmodified text for the competing and issuance checks.
+  const notes=t.replace(/(Securities registered pursuant to Section 12\(b\).{1,3000}?)(?=Indicate by check mark)/i,
+    cover=>cover.replace(/\d+\.\d+% Senior Notes due (?:[A-Za-z]+ )?\d{4} [A-Z0-9]+ (?:The NASDAQ Stock Market LLC|New York Stock Exchange)/gi," "));
+  return material(t) || /senior notes/i.test(notes) || /offering|issuance|issuing|\bissued (?!a (?:press|news) release)|issue (?:new |additional )?(?:shares|stock|notes|debt)|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement|capital raise|borrow(?:ing|ed)|sale of securities|debt securities/i.test(t) ||
     /offering|issuance|issuedshares|specialdividend|buyback|capitalupdate|guidance|repurchase|divestiture/i.test(t.replace(/\s/g,""));
+}
+
+function missingAttachment(t:string,event:EventTarget) {
+  // A prior employment agreement cited by filing date does not imply a new
+  // attachment. Do not excuse undated citations, links or a current exhibit list.
+  const notice=event.items.join(",")==="5.02" ? t.replace(
+    /was filed with the Securities and Exchange Commission as Exhibit 10\.\d+ with the Company[’']s Form 8-K filed on ([A-Za-z]+ \d{1,2}, \d{4})/gi,
+    (citation,date)=>Date.parse(date+" UTC")<Date.parse(event.filed)?" ":citation) : t;
+  return /\b99\.\d|(?:press|news) release|exhibit\s+\d+\.|\b10\.\d/i.test(notice);
 }
 
 function classify(event: EventTarget, primary: Page, exhibit?: Page):
@@ -146,7 +159,7 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
       [...t.matchAll(/\bitem (\d\.\d\d)/ig)].some(m => !event.items.includes(m[1]))) return;
   if (exhibit) {
     if(releaseName(primary.body)!==exhibit.name || !wrapped(exhibit,"EX-99.1") || !/\b99\.1\b/.test(t)) return;
-  } else if (/\b99\.\d|(?:press|news) release|exhibit\s+\d+\.|\b10\.\d/i.test(t) ||
+  } else if (missingAttachment(t,event) ||
     /\bhref\s*=\s*["'](?!#)[^"']+/i.test(primary.body)) return;
   const release=exhibit?text(exhibit):"";
   if(/undeclared automated tool|rate threshold exceeded/i.test(release)) return;
