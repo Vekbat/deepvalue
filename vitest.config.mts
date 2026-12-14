@@ -9,6 +9,9 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Full-universe suites each load all issuers. Bound simultaneous copies so
+    // cold checkouts finish inside the existing per-test time limits.
+    maxWorkers: 3,
     include: ["tests/**/*.test.ts"],
   },
 });

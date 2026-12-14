@@ -169,7 +169,17 @@ describe("REIT lines read from a 10-K's words", () => {
 
 describe("reported FFO against the filings", () => {
   for (const entry of REIT_REPORTED_FFO) {
-    const html = entry.basis === "none" ? null : cachedFiling(entry.url);
+    if (entry.basis === "none") {
+      it(`withholds unsupported FFO for ${entry.ticker} with an explicit explanation`, () => {
+        expect(entry.note.trim().length).toBeGreaterThan(0);
+        expect(entry.accession).toMatch(/^\d{10}-\d{2}-\d{6}$/);
+        expect(entry.url).toContain(entry.accession.replaceAll("-", ""));
+        expect(entry.quotes).toEqual({});
+        expect([entry.perShare, entry.ffo, entry.sharesAndUnits]).toEqual([null,null,null]);
+      });
+      continue;
+    }
+    const html = cachedFiling(entry.url);
     it.skipIf(html === null)(`finds every FFO quote for ${entry.ticker} in its 10-K`, () => {
       const text = reitFilingText(html!);
       for (const quote of quotesOf(entry)) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
@@ -252,7 +262,17 @@ describe("reported AFFO", () => {
   });
 
   for (const entry of REIT_REPORTED_AFFO) {
-    const html = entry.basis === "none" ? null : cachedFiling(entry.url);
+    if (entry.basis === "none") {
+      it(`withholds unsupported AFFO for ${entry.ticker} with an explicit explanation`, () => {
+        expect(entry.note.trim().length).toBeGreaterThan(0);
+        expect(entry.accession).toMatch(/^\d{10}-\d{2}-\d{6}$/);
+        expect(entry.url).toContain(entry.accession.replaceAll("-", ""));
+        expect(entry.quotes).toEqual({});
+        expect([entry.perShare, entry.affo, entry.sharesAndUnits]).toEqual([null,null,null]);
+      });
+      continue;
+    }
+    const html = cachedFiling(entry.url);
     it.skipIf(html === null)(`finds every AFFO quote for ${entry.ticker} in its filing`, () => {
       for (const quote of affoQuotes(entry)) {
         const own = quote.url ? cachedFiling(quote.url) : html;
