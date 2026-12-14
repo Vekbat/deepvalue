@@ -40,7 +40,7 @@ const pass: GateResult = { pass: true };
 const fail = (detail: string): GateResult => ({ pass: false, detail });
 
 /** What a banker would question, from the statements alone. */
-export function dataFlags(company: CompanyFinancials): string[] {
+export function dataFlags(company: CompanyFinancials, asOf?: string): string[] {
   const flags: string[] = [];
   const latest = company.annual.incomeStatements.at(-1);
   const prior = company.annual.incomeStatements.at(-2);
@@ -51,9 +51,9 @@ export function dataFlags(company: CompanyFinancials): string[] {
   const da = value(cash?.depreciationAndAmortization) ?? value(latest?.depreciationAndAmortization);
   if (company.currency !== "USD") flags.push(`reports in ${company.currency}`);
   if (revenue && revenue > 0) {
-    const ebitda = (operating ?? 0) + (da ?? 0);
-    const margin = ebitda / revenue;
-    if (margin < -0.2 || margin > 0.7) flags.push(`EBITDA margin ${pct(margin)}`);
+    const ebitda = operating !== null && da !== null ? operating + da : null;
+    const margin = ebitda === null ? null : ebitda / revenue;
+    if (margin !== null && (margin < -0.2 || margin > 0.7)) flags.push(`EBITDA margin ${pct(margin)}`);
     if (da === null) flags.push("no D&A found");
     const capex = value(cash?.capitalExpenditure);
     if (capex !== null && Math.abs(capex) / revenue > 0.35) flags.push(`capex ${pct(Math.abs(capex) / revenue)} of revenue`);
@@ -62,10 +62,12 @@ export function dataFlags(company: CompanyFinancials): string[] {
       const growth = revenue / priorRevenue - 1;
       if (growth > 1 || growth < -0.5) flags.push(`revenue growth ${pct(growth)}`);
     }
-    const debt = value(balance?.totalDebt) ?? 0;
-    const cashOnHand = (value(balance?.cashAndCashEquivalents) ?? 0) + (value(balance?.shortTermInvestments) ?? 0);
-    if (ebitda > 0 && (debt - cashOnHand) / ebitda > 7) flags.push(`net debt ${((debt - cashOnHand) / ebitda).toFixed(1)}x EBITDA`);
-    if (ebitda <= 0) flags.push("EBITDA not positive");
+    const debt = value(balance?.totalDebt);
+    const cashBalance = value(balance?.cashAndCashEquivalents);
+    const investments = value(balance?.shortTermInvestments);
+    const cashOnHand = cashBalance !== null && investments !== null ? cashBalance + investments : null;
+    if (ebitda !== null && ebitda > 0 && debt !== null && cashOnHand !== null && (debt - cashOnHand) / ebitda > 7) flags.push(`net debt ${((debt - cashOnHand) / ebitda).toFixed(1)}x EBITDA`);
+    if (ebitda !== null && ebitda <= 0) flags.push("EBITDA not positive");
   }
   const pretax = value(latest?.incomeBeforeTax);
   const tax = value(latest?.incomeTaxExpense);
@@ -73,7 +75,7 @@ export function dataFlags(company: CompanyFinancials): string[] {
     const rate = tax / pretax;
     if (rate < -0.05 || rate > 0.45) flags.push(`tax rate ${pct(rate)}`);
   }
-  if (latest && Date.now() - Date.parse(latest.date) > 548 * 86_400_000) flags.push(`latest fiscal year ends ${latest.date}`);
+  if (latest && asOf && Date.parse(asOf) - Date.parse(latest.date) > 548 * 86_400_000) flags.push(`latest fiscal year ends ${latest.date}`);
   for (const w of company.warnings) {
     if (["quarters-do-not-sum", "ltm-mixes-bases", "share-count-rescaled", "operating-income-derived"].includes(w.code)) flags.push(`${w.code}${w.period ? ` (${w.period})` : ""}`);
   }
@@ -245,7 +247,7 @@ async function main(): Promise<void> {
       continue;
     }
     const gates = dataGates(snapshot.financials);
-    const flags = dataFlags(snapshot.financials);
+    const flags = dataFlags(snapshot.financials, snapshot.quote?.asOf);
     const model = await modelChecks(snapshot);
     gates.models = model.gate;
     flags.push(...model.flags);

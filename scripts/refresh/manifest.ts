@@ -1,6 +1,7 @@
 import { validateMinorities } from "./minorities";
 import { validateDisclosures } from "./disclosures";
-import { createHash } from "node:crypto";
+import { digest, economicHash, sha } from "../../src/data/contentDigest";
+export { canonical, digest, economicHash, sha } from "../../src/data/contentDigest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { strict as assert } from "node:assert";
@@ -13,38 +14,18 @@ import type { CompanySnapshot, SavedPeers } from "../../src/data/providers/demo"
 import type { SeededPeer } from "../../src/data/reference/peerMultiples";
 import type { MarketQuote } from "../../src/data/providers/types";
 
-export const sha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
-// Never sort positional arrays (e.g. a filing index is an offset). Sort keyed
-// records here and unordered collections by their stable ID at the boundary.
-export function canonical(value: unknown): string {
-  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
-  if (value && typeof value === "object") {
-    const fields = Object.entries(value).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
-    return "{" + fields.map(([k,v]) => JSON.stringify(k) + ":" + canonical(v)).join(",") + "}";
-  }
-  if (value === undefined || (typeof value === "number" && !Number.isFinite(value))) throw Error("Invalid digest input");
-  return JSON.stringify(value);
-}
-export const digest = (value: unknown) => sha(canonical(value));
-export function economicHash(json: string) {
-  const stamps = new Set(["retrievedAt","retrieved","capturedAt","written"]);
-  const value = JSON.parse(json,(k,v) => stamps.has(k) ? undefined : v);
-  if (Array.isArray(value?.entries) && value.entries.every((x: {ticker?:string}) => x.ticker))
-    value.entries.sort((a:{ticker:string},b:{ticker:string}) => a.ticker < b.ticker ? -1 : 1);
-  return digest(value);
-}
 function inputs() {
   const hashes: Record<string,string> = {};
   for (const root of ["src","scripts/universe","scripts/refresh"]) {
     for (const entry of readdirSync(root,{recursive:true,withFileTypes:true})) {
       if (!entry.isFile() || !/\.(?:tsx?|jsonl?)$/.test(entry.name)) continue;
       const path = join(entry.parentPath,entry.name);
-      if (path.endsWith("logos.json") || path.includes("/app/") || path.includes("/components/") && !path.includes("/landing/")) continue;
+      if (path.endsWith("logos.json") || /^scripts\/refresh\/(?:.*[Ff]ixture|run|rehearse|stage|schedule|release|policy|tree|measure|moves|reconcile\w*)\.ts$/.test(path) || path.includes("/app/") || path.includes("/components/") && !path.includes("/landing/")) continue;
       const data = readFileSync(path);
       hashes[path] = path.endsWith(".json") ? economicHash(data.toString()) : sha(data);
     }
   }
-  for (const path of ["scripts/briefs.ts","scripts/capture-peers.ts","package-lock.json"]) hashes[path] = sha(readFileSync(path));
+  for (const path of ["scripts/briefs.ts","scripts/capture-peers.ts","package-lock.json","public/excel/functions.js","public/excel/pane.js"]) hashes[path] = sha(readFileSync(path));
   return hashes;
 }
 const read = <T>(path: string): T => JSON.parse(readFileSync("src/data/" + path + ".json","utf8"));

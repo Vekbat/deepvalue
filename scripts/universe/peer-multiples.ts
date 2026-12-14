@@ -114,13 +114,17 @@ async function main(): Promise<void> {
   }
   const kindDates = Object.values(kindFigures).map((peer) => peer.priceAsOf).filter((date): date is string => Boolean(date)).sort();
   const dates = Object.values(companies).map((peer) => peer.priceAsOf).filter((date): date is string => Boolean(date)).sort();
+  // Bind both files to one economic date, independent of the clock on a retry.
+  const written = commonPriceDate([...dates, ...kindDates]);
+  if (!written || dates.length !== Object.keys(companies).length || kindDates.length !== Object.keys(kindFigures).length)
+    throw Error("Missing or mixed peer price dates");
   await writeFile(
     OUT,
-    `${JSON.stringify({ description: "Each saved company's and saved peer's comparables figures at its saved price, in dollars, with its LTM multiples.", priceDate: commonPriceDate([...dates, ...kindDates]), written: new Date().toISOString().slice(0, 10), companies: Object.fromEntries(Object.entries(companies).sort(([a], [b]) => a.localeCompare(b))) })}\n`,
+    `${JSON.stringify({ description: "Each saved company's and saved peer's comparables figures at its saved price, in dollars, with its LTM multiples.", priceDate: commonPriceDate([...dates, ...kindDates]), written, companies: Object.fromEntries(Object.entries(companies).sort(([a], [b]) => a.localeCompare(b))) })}\n`,
   );
   await writeFile(
     KIND_OUT,
-    `${JSON.stringify({ description: "Each saved bank's, insurer's, REIT's and sum-of-the-parts company's comparables figures at its saved price (scripts/universe/peer-multiples.ts).", priceDate: commonPriceDate(kindDates), written: new Date().toISOString().slice(0, 10), companies: Object.fromEntries(Object.entries(kindFigures).sort(([a], [b]) => a.localeCompare(b))) })}\n`,
+    `${JSON.stringify({ description: "Each saved bank's, insurer's, REIT's and sum-of-the-parts company's comparables figures at its saved price (scripts/universe/peer-multiples.ts).", priceDate: commonPriceDate(kindDates), written, companies: Object.fromEntries(Object.entries(kindFigures).sort(([a], [b]) => a.localeCompare(b))) })}\n`,
   );
   console.log(`${Object.keys(companies).length} companies and peers written; ${Object.keys(kindFigures).length} of other kinds`);
 }
