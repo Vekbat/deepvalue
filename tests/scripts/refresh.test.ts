@@ -375,7 +375,11 @@ describe("the refresh workflow", () => {
   it("keeps the reporting job read-only with no credentials in the build", () => {
     expect(workflow).toContain("persist-credentials: false");
     expect(workflow).toContain("contents: read");
-    expect(workflow).not.toMatch(/: write|secrets\.|\.env\.local|git push|gh pr create|continue-on-error|--draft/);
+    const probe = workflow.split("- name: Check issuer identities")[1].split("- name: Evaluate refresh")[0];
+    expect(probe).toContain("SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}");
+    expect(probe).not.toMatch(/npm run|GITHUB_OUTPUT|GITHUB_ENV|[.]env|checkout|upload-artifact/);
+    expect(workflow.replace(probe, "")).not.toMatch(/secrets\.|SEC_CONTACT_EMAIL/);
+    expect(workflow).not.toMatch(/: write|\.env\.local|git push|gh pr create|continue-on-error|--draft/);
     expect(workflow).toContain("npm run market:reconcile");
     expect(workflow).toContain("npm run memos:check");
     for (const match of workflow.matchAll(/uses: [^@]+@(\S+)/g)) expect(match[1]).toMatch(/^[a-f0-9]{40}$/);

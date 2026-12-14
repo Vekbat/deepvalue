@@ -238,7 +238,7 @@ export function decodeYahooHistory(body: unknown, request: MarketHistoryRequest,
   });
 }
 
-export function requirePublicMarketFeed(name: "Yahoo Finance" | "Financial Modeling Prep") {
+export function requirePublicMarketFeed(name: "Yahoo Finance" | "Financial Modeling Prep" | "Index membership") {
   if (!approvedPublicFeeds.has(name)) {
     throw new Error(`${name} requires reviewed public collection and redistribution rights for Git, the app and exports.`);
   }

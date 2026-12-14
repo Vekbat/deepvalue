@@ -1,5 +1,5 @@
 /**
- * The weekly refresh of every company in the universe, with no person or agent in the loop. Runs the steps the
+ * Legacy in-place diagnostic. Friday automation uses scripts/refresh/run.ts instead. Runs the steps the
  * coverage runbook's integration uses, in its order, then says what changed:
  *
  *   1. members     (with --members) the index's membership, from its public list and the SEC's ticker list
@@ -27,7 +27,7 @@
  *   npx tsx --env-file=.env.local scripts/universe/refresh.ts [options]
  *     --members            refresh the membership first (reads the index's public list)
  *     --force              capture every company again, not only those with new filings
- *     --from-cache         capture from the SEC responses already cached (a dry run)
+ *     --from-cache         cache only for SEC capture. Other steps can still write files
  *     --only T1 T2 …       only these companies for capture, prices and betas (the rest of the steps read saved data)
  *     --skip a,b           leave out steps by name (a dry run without the price source: --skip prices,betas)
  *     --date YYYY-MM-DD    the price date (default: the latest close)
@@ -40,6 +40,7 @@
  * members and capture; no other step is given it.
  */
 
+import { requirePublicMarketFeed } from "../refresh/marketData";
 import { unresolvedStale, validateDisclosures } from "../refresh/disclosures";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -300,8 +301,12 @@ export function summaryMarkdown(summary: RefreshSummary): string {
   return `${lines.join("\n")}\n`;
 }
 
-async function main(): Promise<void> {
-  const options = parseOptions(process.argv.slice(2));
+export async function legacyRefresh(args:string[]): Promise<void> {
+  const options = parseOptions(args);
+  // Never modify the checkout or call an upstream provider only to learn
+  // halfway through the diagnostic that another required feed is ineligible.
+  if (options.members && !options.only && !options.skip.has("members")) requirePublicMarketFeed("Index membership");
+  if (!options.skip.has("prices") || !options.skip.has("betas")) requirePublicMarketFeed("Yahoo Finance");
   if (changedFiles().length) throw Error("Use a clean isolated checkout for refresh");
   const work = await mkdtemp(join(tmpdir(), "deepvalue-refresh-"));
   const summary: RefreshSummary = {
@@ -469,7 +474,7 @@ async function main(): Promise<void> {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main().catch((error) => {
+  legacyRefresh(process.argv.slice(2)).catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   });

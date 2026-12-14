@@ -17,6 +17,7 @@
  * and each is validated before use.
  */
 
+import { requirePublicMarketFeed } from "../refresh/marketData";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -111,7 +112,8 @@ function preferredClass(tickers: string[], saved: Set<string>): string {
   return tickers.find((t) => saved.has(t)) ?? tickers.find((t) => /A$|-A$/.test(t)) ?? tickers[0];
 }
 
-async function main(): Promise<void> {
+export async function refreshMembers(): Promise<void> {
+  requirePublicMarketFeed("Index membership");
   const contactEmail = process.env.SEC_CONTACT_EMAIL;
   if (!contactEmail) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
   const previous = await readManifest();
@@ -217,7 +219,7 @@ async function main(): Promise<void> {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main().catch((error) => {
+  refreshMembers().catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   });

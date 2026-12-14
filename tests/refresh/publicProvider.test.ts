@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createYahooMarketProvider, requirePublicMarketFeed, usMarketSecurity } from "../../scripts/refresh/marketData";
 import { Transient } from "../../scripts/refresh/sources";
+import { legacyRefresh } from "../../scripts/universe/refresh";
+import { refreshMembers } from "../../scripts/universe/members";
 import { runBetas } from "../../scripts/universe/betas";
 import { writeMinorities } from "../../scripts/universe/listed-minorities";
 import { closeOn, runPrices } from "../../scripts/universe/prices";
@@ -43,6 +45,17 @@ describe("public market feed policy", () => {
     await expect(runBetas(["--monthly-only", "--dry-run"])).rejects.toThrow(rights);
     expect(() => requirePublicMarketFeed("Financial Modeling Prep")).toThrow(/reviewed public/);
     expect(network).not.toHaveBeenCalled();
+  });
+
+  it("checks all active feeds before legacy collection or writing membership, even in SEC cache mode",async()=>{
+    const request=vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch",request);
+    const rights=/Index membership requires reviewed public/;
+    await expect(refreshMembers()).rejects.toThrow(rights);
+    await expect(legacyRefresh(["--members","--from-cache"])).rejects.toThrow(rights);
+    await expect(legacyRefresh(["--members","--skip","prices,betas"])).rejects.toThrow(rights);
+    await expect(legacyRefresh(["--from-cache"])).rejects.toThrow(/Yahoo Finance requires reviewed public/);
+    expect(request).not.toHaveBeenCalled();
   });
 
   it("never consults the paid provider in a fixture run", async () => {
