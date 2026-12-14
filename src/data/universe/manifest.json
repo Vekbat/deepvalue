@@ -1,7 +1,7 @@
 {
- "description": "Members of the S&P 500 index as listed on 2026-12-09",
- "asOf": "2026-12-09",
- "source": "Wikipedia, List of S&P 500 companies (constituents table), each row checked against the SEC's ticker list",
+ "description": "Members of the S&P 500 index as listed on 2026-12-11",
+ "asOf": "2026-12-11",
+ "source": "Wikipedia, List of S&P 500 companies (constituents table, revision 1390039731), checked against the SEC ticker list",
  "entries": [
   {
    "ticker": "A",
@@ -38,7 +38,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($84.48 a share) is 0.46x the share price, outside 0.5x to 2x: market value is 28x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "A": "sec-0001090872-A"
+   },
+   "review": "The headline ($85.51 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 26x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -77,7 +80,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($139.37 a share) is 0.39x the share price, outside 0.5x to 2x: market value is 30x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "AAPL": "sec-0000320193-AAPL"
+   },
+   "review": "The headline ($142.03 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 28x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -114,6 +120,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ABBV": "sec-0001551152-ABBV"
    }
   },
   {
@@ -151,6 +160,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "ABNB": "sec-0001559720-ABNB"
+   },
    "review": "Unlevered free cash flow (3.9bn) is above EBITDA (3.8bn) in 2026: working capital releases 902m."
   },
   {
@@ -187,6 +199,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ABT": "sec-0000001800-ABT"
    }
   },
   {
@@ -238,6 +253,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ACGL": "sec-0000947484-ACGL"
    }
   },
   {
@@ -274,6 +292,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ACN": "sec-0001467373-ACN"
    }
   },
   {
@@ -310,6 +331,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ADBE": "sec-0000796343-ADBE"
    }
   },
   {
@@ -347,7 +371,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($146.22 a share) is 0.43x the share price, outside 0.5x to 2x: market value is 22x EBITDA against the DCF's 9.9x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "ADI": "sec-0000006281-ADI"
+   },
+   "review": "The headline ($148.33 a share) is 0.44x the share price, outside 0.5x to 2x: market value is 22x EBITDA against the DCF's 10x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -386,6 +413,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ADM": "sec-0000007084-ADM"
    }
   },
   {
@@ -424,6 +454,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ADP": "sec-0000008670-ADP"
    }
   },
   {
@@ -460,6 +493,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ADSK": "sec-0000769397-ADSK"
    }
   },
   {
@@ -475,8 +511,8 @@
    "capturedAt": "2026-12-09T07:25:35.024Z",
    "flags": [
     "capex 46.9% of revenue",
-    "terminal value 213.5% of EV",
-    "DCF value per share -56.71"
+    "terminal value 206.2% of EV",
+    "DCF value per share -55.19"
    ],
    "gates": {
     "history": {
@@ -501,6 +537,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "AEE": "sec-0001002910-AEE"
+   },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -516,7 +555,7 @@
    "capturedAt": "2026-12-09T11:23:25.392Z",
    "flags": [
     "capex 38.6% of revenue",
-    "DCF value per share -144.09"
+    "DCF value per share -145.05"
    ],
    "gates": {
     "history": {
@@ -540,6 +579,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AEP": "sec-0000004904-AEP"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -589,6 +631,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AFL": "sec-0000004977-AFL"
    }
   },
   {
@@ -640,6 +685,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AIG": "sec-0000005272-AIG"
    }
   },
   {
@@ -688,6 +736,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AIZ": "sec-0001267238-AIZ"
    }
   },
   {
@@ -726,6 +777,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AJG": "sec-0000354190-AJG"
    }
   },
   {
@@ -762,6 +816,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AKAM": "sec-0001086222-AKAM"
    }
   },
   {
@@ -776,9 +833,9 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:25.476Z",
    "flags": [
-    "terminal value 112.7% of EV",
+    "terminal value 112.5% of EV",
     "equity bridge deducts 2,126m against 1,686m of net debt, minority book, preferred, pension and leases",
-    "DCF 0.05x the share price"
+    "DCF 0.06x the share price"
    ],
    "gates": {
     "history": {
@@ -803,7 +860,10 @@
      "pass": true
     }
    },
-   "review": "The terminal value is 113% of enterprise value: the projected years' cash flow is −327m in present value, so the whole value is the terminal year's. One more check failed too."
+   "securityIds": {
+    "ALB": "sec-0000915913-ALB"
+   },
+   "review": "The terminal value is 113% of enterprise value: the projected years' cash flow is −335m in present value, so the whole value is the terminal year's. One more check failed too."
   },
   {
    "ticker": "ALGN",
@@ -839,6 +899,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ALGN": "sec-0001097149-ALGN"
    }
   },
   {
@@ -891,6 +954,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "ALL": "sec-0000899051-ALL"
+   },
    "review": "The starting return the value is built from (the latest earnings with underwriting at its median combined ratio, 20.2%) is at the top of the 20% a property and casualty insurer earns through the cycle, 0.2 points above it. It already takes the peak out of ROE excluding AOCI of 40.0% over the last twelve months; what is left is still at the range's edge."
   },
   {
@@ -927,6 +993,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ALLE": "sec-0001579241-ALLE"
    }
   },
   {
@@ -964,7 +1033,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($128.30 a share) is 0.41x the share price, outside 0.5x to 2x: market value is 25x EBITDA against the DCF's 9.6x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "AMAT": "sec-0000006951-AMAT"
+   },
+   "review": "The headline ($129.14 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 9.7x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -1001,6 +1073,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AMCR": "sec-0001748790-AMCR"
    }
   },
   {
@@ -1040,7 +1115,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.16x the share price: market value is 67x EBITDA against the DCF's 9.7x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "AMD": "sec-0000002488-AMD"
+   },
+   "review": "The default DCF is 0.16x the share price: market value is 67x EBITDA against the DCF's 9.9x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -1077,6 +1155,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AME": "sec-0001037868-AME"
    }
   },
   {
@@ -1113,6 +1194,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AMGN": "sec-0000318154-AMGN"
    }
   },
   {
@@ -1161,6 +1245,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AMP": "sec-0000820027-AMP"
    }
   },
   {
@@ -1215,6 +1302,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AMT": "sec-0001053507-AMT"
    }
   },
   {
@@ -1230,7 +1320,7 @@
    "addedToIndex": "2005-11-18",
    "capturedAt": "2026-12-09T07:25:36.803Z",
    "flags": [
-    "terminal value 104.4% of EV"
+    "terminal value 104.2% of EV"
    ],
    "gates": {
     "history": {
@@ -1255,7 +1345,10 @@
      "pass": true
     }
    },
-   "review": "The terminal value is 104% of enterprise value: the projected years' cash flow is −31.8bn in present value, so the whole value is the terminal year's. One more check failed too."
+   "securityIds": {
+    "AMZN": "sec-0001018724-AMZN"
+   },
+   "review": "The terminal value is 104% of enterprise value: the projected years' cash flow is −31.4bn in present value, so the whole value is the terminal year's."
   },
   {
    "ticker": "ANET",
@@ -1292,7 +1385,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($86.69 a share) is 0.45x the share price, outside 0.5x to 2x: market value is 43x EBITDA against the DCF's 18x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "ANET": "sec-0001596532-ANET"
+   },
+   "review": "The headline ($87.08 a share) is 0.46x the share price, outside 0.5x to 2x: market value is 42x EBITDA against the DCF's 18x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -1329,6 +1425,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AON": "sec-0000315293-AON"
    }
   },
   {
@@ -1365,6 +1464,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AOS": "sec-0000091142-AOS"
    }
   },
   {
@@ -1402,7 +1504,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($131.65 a share) is 2.95x the share price, outside 0.5x to 2x: market value is 3.1x EBITDA against the DCF's 7.6x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "APA": "sec-0001841666-APA"
+   },
+   "review": "The default DCF is 3.43x the share price: market value is 2.8x EBITDA against the DCF's 7.8x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -1416,9 +1521,7 @@
    "addedToIndex": "1985-04-30",
    "fiscalYearEnd": "0930",
    "capturedAt": "2026-12-11T15:00:12.337Z",
-   "flags": [
-    "net debt 10.6x EBITDA"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -1442,7 +1545,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.28x the share price: unlevered free cash flow is 23% of EBITDA over the forecast, capex taking 65%. Knife-edge: a recurring charge's materiality floor (RECURRING_CHARGE_RULE, workspace/adjustments.ts) at 0.9 times moves the headline from $86.33 to $72.21 a share (-16%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "APD": "sec-0000002969-APD"
+   },
+   "review": "The default DCF is 0.30x the share price: unlevered free cash flow is 23% of EBITDA over the forecast, capex taking 65%. Knife-edge: a recurring charge's materiality floor (RECURRING_CHARGE_RULE, workspace/adjustments.ts) at 0.9 times moves the headline from $87.13 to $72.95 a share (-16%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -1479,6 +1585,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "APH": "sec-0000820313-APH"
    }
   },
   {
@@ -1521,6 +1630,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "APO": "sec-0001858681-APO"
    }
   },
   {
@@ -1559,6 +1671,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "APP": "sec-0001751008-APP"
    }
   },
   {
@@ -1599,6 +1714,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "APTV": "sec-0001521332-APTV"
    },
    "review": "The last twelve months include Electrical Distribution Systems, spun off on April 1, 2026 (Versigent): the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 9.3bn there, against 15.2bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 20.6bn mixes the two bases. One more check failed too."
   },
@@ -1654,6 +1772,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ARE": "sec-0001035443-ARE"
    }
   },
   {
@@ -1696,6 +1817,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ARES": "sec-0001176948-ARES"
    }
   },
   {
@@ -1711,7 +1835,7 @@
    "capturedAt": "2026-12-09T07:25:37.925Z",
    "flags": [
     "capex 83.8% of revenue",
-    "DCF value per share -316.67"
+    "DCF value per share -324.34"
    ],
    "gates": {
     "history": {
@@ -1735,6 +1859,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ATO": "sec-0000731802-ATO"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -1773,7 +1900,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($107.21 a share) is 0.34x the share price, outside 0.5x to 2x: market value is 29x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "AVGO": "sec-0001730168-AVGO"
+   },
+   "review": "The default DCF is 0.31x the share price: market value is 33x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -1812,6 +1942,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AVY": "sec-0000008818-AVY"
    }
   },
   {
@@ -1827,8 +1960,8 @@
    "capturedAt": "2026-12-09T11:23:27.646Z",
    "flags": [
     "capex 60.8% of revenue",
-    "terminal value 130.2% of EV",
-    "DCF value per share -18.43"
+    "terminal value 128.9% of EV",
+    "DCF value per share -15.50"
    ],
    "gates": {
     "history": {
@@ -1852,6 +1985,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AWK": "sec-0001410636-AWK"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -1868,8 +2004,8 @@
    "capturedAt": "2026-12-09T07:25:38.082Z",
    "flags": [
     "tax rate -557.0%",
-    "terminal value 139.6% of EV",
-    "DCF value per share -1.36"
+    "terminal value 138.4% of EV",
+    "DCF value per share -0.97"
    ],
    "gates": {
     "history": {
@@ -1894,7 +2030,10 @@
      "pass": true
     }
    },
-   "review": "The terminal value is 140% of enterprise value: the projected years' cash flow is −431m in present value, so the whole value is the terminal year's. 2 more checks failed too. The headline ($50.48 a share) is 0.13x the share price on the comparables: the peers' median EV / EBITDA of 27.8x against the 175.7x the market pays for the company's own EBITDA over the last twelve months."
+   "securityIds": {
+    "AXON": "sec-0001069183-AXON"
+   },
+   "review": "The terminal value is 138% of enterprise value: the projected years' cash flow is −430m in present value, so the whole value is the terminal year's. 2 more checks failed too. The headline ($50.02 a share) is 0.13x the share price on the comparables: the peers' median EV / EBITDA of 27.6x against the 174.3x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "AXP",
@@ -1949,7 +2088,10 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.63x the share price on the peers' median P/E. No like-for-like peer in this universe: the card lenders' median applies to a 44% ROTCE franchise. AXP trades at 17.2x earnings against the peers' median of 10.8x, 58% above it."
+   "securityIds": {
+    "AXP": "sec-0000004962-AXP"
+   },
+   "review": "The default value is 0.62x the share price on the peers' median P/E. No like-for-like peer in this universe: the card lenders' median applies to a 44% ROTCE franchise. AXP trades at 16.6x earnings against the peers' median of 10.3x, 62% above it."
   },
   {
    "ticker": "AZO",
@@ -1985,6 +2127,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "AZO": "sec-0000866787-AZO"
    }
   },
   {
@@ -1999,7 +2144,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:27.748Z",
    "flags": [
-    "DCF value per share -39.85"
+    "DCF value per share -39.88"
    ],
    "gates": {
     "history": {
@@ -2024,7 +2169,10 @@
      "pass": true
     }
    },
-   "review": "Capex is above EBITDA in every projected year (3.0bn against 2.7bn in the first), so unlevered free cash flow is negative throughout. One more check failed too. The headline ($19.34 a share) is 0.12x the share price on the comparables: the peers' median EV / EBITDA of 17.6x against the 64.0x the market pays for the company's own EBITDA over the last twelve months."
+   "securityIds": {
+    "BA": "sec-0000012927-BA"
+   },
+   "review": "Boeing transferred Wisk, SkyGrid, Insitu and affiliates to Archer on December 1. The accounts still include the transferred businesses and omit the 155,306,835 Archer shares and two warrants received. The warrants first become exercisable in December 2027 (SEC 0001193125-26-491269). 2 more checks failed too."
   },
   {
    "ticker": "BAC",
@@ -2078,6 +2226,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BAC": "sec-0000070858-BAC"
    }
   },
   {
@@ -2116,6 +2267,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BALL": "sec-0000009389-BALL"
    }
   },
   {
@@ -2129,9 +2283,7 @@
    "addedToIndex": "1972-09-30",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T14:53:43.683Z",
-   "flags": [
-    "net debt 11.2x EBITDA"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -2154,6 +2306,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BAX": "sec-0000010456-BAX"
    }
   },
   {
@@ -2190,6 +2345,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BBY": "sec-0000764478-BBY"
    }
   },
   {
@@ -2226,6 +2384,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BDX": "sec-0000010795-BDX"
    }
   },
   {
@@ -2240,7 +2401,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:38.606Z",
    "flags": [
-    "DCF 0.13x the share price"
+    "DCF 0.14x the share price"
    ],
    "gates": {
     "history": {
@@ -2265,7 +2426,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.13x the share price: market value is 89x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "BE": "sec-0001664703-BE"
+   },
+   "review": "The default DCF is 0.14x the share price: market value is 83x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -2302,6 +2466,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BEN": "sec-0000038777-BEN"
    }
   },
   {
@@ -2338,6 +2505,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BF-B": "sec-0000014693-BF-B"
    }
   },
   {
@@ -2376,6 +2546,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BG": "sec-0001996862-BG"
    }
   },
   {
@@ -2415,7 +2588,10 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $197.71 to $273.73 a share (+38%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "BIIB": "sec-0000875045-BIIB"
+   },
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $204.16 to $282.45 a share (+38%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -2452,6 +2628,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BKNG": "sec-0001075531-BKNG"
    }
   },
   {
@@ -2490,6 +2669,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BKR": "sec-0001701605-BKR"
    }
   },
   {
@@ -2527,7 +2709,10 @@
      "pass": true
     }
    },
-   "note": "BlackRock's redeemable noncontrolling interests sit between liabilities and equity and are tagged only by entity, so the balance sheet reads the gap the face statement leaves (5.4bn at year-end 2025) as minority interest: 2.6bn held by outside investors in funds it consolidates, and 2.8bn of units issued for GIP and HPS. By September 2026 the units count as equity, and the DCF subtracts them with the rest of the 5.9bn minority claim. The fund investors' 3.9bn is left out of the claims, as are the fund assets that match it."
+   "note": "BlackRock's redeemable noncontrolling interests sit between liabilities and equity and are tagged only by entity, so the balance sheet reads the gap the face statement leaves (5.4bn at year-end 2025) as minority interest: 2.6bn held by outside investors in funds it consolidates, and 2.8bn of units issued for GIP and HPS. By September 2026 the units count as equity, and the DCF subtracts them with the rest of the 5.9bn minority claim. The fund investors' 3.9bn is left out of the claims, as are the fund assets that match it.",
+   "securityIds": {
+    "BLK": "sec-0002012383-BLK"
+   }
   },
   {
    "ticker": "BMY",
@@ -2566,7 +2751,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($169.24 a share) is 2.73x the share price, outside 0.5x to 2x: the discount rate is 7.2%, 4.7 points above terminal growth.",
+   "securityIds": {
+    "BMY": "sec-0000014272-BMY"
+   },
+   "review": "The headline ($174.80 a share) is 2.92x the share price, outside 0.5x to 2x: the discount rate is 7.1%, 4.6 points above terminal growth.",
    "reviewKeepsLead": true
   },
   {
@@ -2621,6 +2809,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BNY": "sec-0001390777-BNY"
    }
   },
   {
@@ -2657,6 +2848,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BR": "sec-0001383312-BR"
    }
   },
   {
@@ -2699,6 +2893,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BRK-B": "sec-0001067983-BRK-B"
    }
   },
   {
@@ -2737,6 +2934,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BRO": "sec-0000079282-BRO"
    }
   },
   {
@@ -2773,6 +2973,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BSX": "sec-0000885725-BSX"
    }
   },
   {
@@ -2815,6 +3018,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BX": "sec-0001393818-BX"
    }
   },
   {
@@ -2869,6 +3075,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "BXP": "sec-0001037540-BXP"
    }
   },
   {
@@ -2923,6 +3132,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "C": "sec-0000831001-C"
    }
   },
   {
@@ -2961,7 +3173,10 @@
      "pass": true
     }
    },
-   "note": "The SEC's structured data lacks Cardinal Health's March 2026 quarterly report, so that quarter is missing."
+   "note": "The SEC's structured data lacks Cardinal Health's March 2026 quarterly report, so that quarter is missing.",
+   "securityIds": {
+    "CAH": "sec-0000721371-CAH"
+   }
   },
   {
    "ticker": "CARR",
@@ -2997,6 +3212,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CARR": "sec-0001783180-CARR"
    }
   },
   {
@@ -3009,7 +3227,7 @@
    "state": "covered",
    "addedToIndex": "2026-04-09",
    "fiscalYearEnd": "0430",
-   "capturedAt": "2026-12-09T07:25:39.278Z",
+   "capturedAt": "2026-12-14T02:46:03.016Z",
    "flags": [
     "operating-income-derived (FY2026)"
    ],
@@ -3035,6 +3253,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CASY": "sec-0000726958-CASY"
    }
   },
   {
@@ -3074,6 +3295,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CAT": "sec-0000018230-CAT"
    },
    "lens": "An industrial with a captive finance arm: the filings mix the finance arm's debt and interest with the industrial business's, so it is valued mainly on the comparables; the DCF is shown beside them."
   },
@@ -3126,6 +3350,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CB": "sec-0000896159-CB"
    }
   },
   {
@@ -3162,6 +3389,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CBOE": "sec-0001374310-CBOE"
    }
   },
   {
@@ -3198,6 +3428,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CBRE": "sec-0001138118-CBRE"
    }
   },
   {
@@ -3252,6 +3485,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CCI": "sec-0001051470-CCI"
    }
   },
   {
@@ -3288,6 +3524,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CCL": "sec-0000815097-CCL"
    }
   },
   {
@@ -3325,7 +3564,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($106.74 a share) is 0.35x the share price, outside 0.5x to 2x: market value is 39x EBITDA against the DCF's 14x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "CDNS": "sec-0000813672-CDNS"
+   },
+   "review": "The headline ($108.29 a share) is 0.36x the share price, outside 0.5x to 2x: market value is 38x EBITDA against the DCF's 14x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -3362,6 +3604,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CDW": "sec-0001402057-CDW"
    }
   },
   {
@@ -3398,6 +3643,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CEG": "sec-0001868275-CEG"
    }
   },
   {
@@ -3435,7 +3683,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($288.86 a share) is 2.48x the share price, outside 0.5x to 2x: market value is 4.6x EBITDA against the DCF's 10x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "CF": "sec-0001324404-CF"
+   },
+   "review": "The headline ($298.76 a share) is 2.79x the share price, outside 0.5x to 2x: market value is 4.2x EBITDA against the DCF's 11x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -3490,6 +3741,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CFG": "sec-0000759944-CFG"
    }
   },
   {
@@ -3526,6 +3780,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CHD": "sec-0000313927-CHD"
    }
   },
   {
@@ -3563,7 +3820,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($59.12 a share) is 0.41x the share price, outside 0.5x to 2x: market value is 19x EBITDA against the DCF's 8.7x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "CHRW": "sec-0001043277-CHRW"
+   },
+   "review": "The headline ($59.65 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 19x EBITDA against the DCF's 8.8x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -3578,7 +3838,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T09:17:31.743Z",
    "flags": [
-    "DCF 5.06x the share price"
+    "DCF 5.47x the share price"
    ],
    "gates": {
     "history": {
@@ -3603,7 +3863,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 5.06x the share price: market value is 6.4x EBITDA against the DCF's 10x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "CHTR": "sec-0001091667-CHTR"
+   },
+   "review": "The default DCF is 5.47x the share price: market value is 6.4x EBITDA against the DCF's 11x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -3641,6 +3904,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "CI": "sec-0001739940-CI"
+   },
    "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
   },
   {
@@ -3653,9 +3919,9 @@
    "state": "covered-with-review",
    "addedToIndex": "2026-02-09",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-11T15:00:12.390Z",
+   "capturedAt": "2026-12-14T02:45:58.674Z",
    "flags": [
-    "DCF 0.11x the share price"
+    "DCF 0.16x the share price"
    ],
    "gates": {
     "history": {
@@ -3680,7 +3946,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.11x the share price: market value is 36x EBITDA against the DCF's 4.2x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "CIEN": "sec-0000936395-CIEN"
+   },
+   "review": "The default DCF is 0.16x the share price: market value is 31x EBITDA against the DCF's 5.4x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -3732,6 +4001,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CINF": "sec-0000020286-CINF"
    }
   },
   {
@@ -3768,6 +4040,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CL": "sec-0000021665-CL"
    }
   },
   {
@@ -3807,7 +4082,10 @@
      "pass": true
     }
    },
-   "note": "The SEC's structured data does not yet include Clorox's reports after March 2026, so its figures end there."
+   "note": "The SEC's structured data does not yet include Clorox's reports after March 2026, so its figures end there.",
+   "securityIds": {
+    "CLX": "sec-0000021076-CLX"
+   }
   },
   {
    "ticker": "CMCSA",
@@ -3820,7 +4098,9 @@
    "addedToIndex": "2002-11-19",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T09:17:31.837Z",
-   "flags": [],
+   "flags": [
+    "DCF 5.32x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -3844,7 +4124,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 4.96x the share price: market value is 5.0x EBITDA against the DCF's 16x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "CMCSA": "sec-0001166691-CMCSA"
+   },
+   "review": "The default DCF is 5.32x the share price: market value is 4.9x EBITDA against the DCF's 17x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -3881,6 +4164,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CME": "sec-0001156375-CME"
    }
   },
   {
@@ -3917,6 +4203,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CMG": "sec-0001058090-CMG"
    }
   },
   {
@@ -3953,6 +4242,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CMI": "sec-0000026172-CMI"
    }
   },
   {
@@ -3968,8 +4260,8 @@
    "capturedAt": "2026-12-09T11:23:29.958Z",
    "flags": [
     "capex 44.8% of revenue",
-    "terminal value 174.0% of EV",
-    "DCF value per share -44.97"
+    "terminal value 169.2% of EV",
+    "DCF value per share -43.55"
    ],
    "gates": {
     "history": {
@@ -3993,6 +4285,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CMS": "sec-0000811156-CMS"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -4033,6 +4328,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "CNC": "sec-0001071739-CNC"
+   },
    "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
   },
   {
@@ -4048,8 +4346,8 @@
    "capturedAt": "2026-12-09T11:23:30.680Z",
    "flags": [
     "capex 52.0% of revenue",
-    "terminal value 149.1% of EV",
-    "DCF value per share -10.80"
+    "terminal value 146.8% of EV",
+    "DCF value per share -9.60"
    ],
    "gates": {
     "history": {
@@ -4073,6 +4371,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CNP": "sec-0001130310-CNP"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -4128,6 +4429,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "COF": "sec-0000927628-COF"
    }
   },
   {
@@ -4143,8 +4447,8 @@
    "capturedAt": "2026-12-11T15:00:12.448Z",
    "flags": [
     "operating-income-derived (FY2026)",
-    "terminal value 103.9% of EV",
-    "DCF 0.16x the share price"
+    "terminal value 103.7% of EV",
+    "DCF 0.15x the share price"
    ],
    "gates": {
     "history": {
@@ -4169,7 +4473,10 @@
      "pass": true
     }
    },
-   "review": "The terminal value is 104% of enterprise value: the projected years' cash flow is −380m in present value, so the whole value is the terminal year's. One more check failed too."
+   "securityIds": {
+    "COHR": "sec-0000820318-COHR"
+   },
+   "review": "The terminal value is 104% of enterprise value: the projected years' cash flow is −371m in present value, so the whole value is the terminal year's. One more check failed too."
   },
   {
    "ticker": "COIN",
@@ -4206,7 +4513,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.21x the share price: market value is 54x EBITDA against the DCF's 7.6x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "COIN": "sec-0001679788-COIN"
+   },
+   "review": "The default DCF is 0.21x the share price: market value is 54x EBITDA against the DCF's 7.8x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -4219,8 +4529,10 @@
    "state": "covered",
    "addedToIndex": "2016-09-23",
    "fiscalYearEnd": "1031",
-   "capturedAt": "2026-12-09T11:23:30.855Z",
-   "flags": [],
+   "capturedAt": "2026-12-14T02:41:34.104Z",
+   "flags": [
+    "tax rate -15.9%"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -4243,6 +4555,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "COO": "sec-0000711404-COO"
    }
   },
   {
@@ -4281,6 +4596,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "COP": "sec-0001163165-COP"
    }
   },
   {
@@ -4317,6 +4635,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "COR": "sec-0001140859-COR"
    }
   },
   {
@@ -4355,7 +4676,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($451.78 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 33x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "COST": "sec-0000909832-COST"
+   },
+   "review": "The headline ($461.52 a share) is 0.44x the share price, outside 0.5x to 2x: market value is 31x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -4392,6 +4716,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CPAY": "sec-0001175454-CPAY"
    }
   },
   {
@@ -4404,7 +4731,7 @@
    "state": "covered",
    "addedToIndex": "2018-07-02",
    "fiscalYearEnd": "0731",
-   "capturedAt": "2026-12-09T07:25:41.983Z",
+   "capturedAt": "2026-12-14T02:41:34.748Z",
    "flags": [],
    "gates": {
     "history": {
@@ -4428,6 +4755,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CPRT": "sec-0000900075-CPRT"
    }
   },
   {
@@ -4482,6 +4812,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CPT": "sec-0000906345-CPT"
    }
   },
   {
@@ -4518,6 +4851,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CRH": "sec-0000849395-CRH"
    }
   },
   {
@@ -4527,7 +4863,7 @@
    "sic": "8731",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2021-05-14",
    "fiscalYearEnd": "1227",
    "capturedAt": "2026-12-09T11:23:31.687Z",
@@ -4555,8 +4891,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($164.65 a share) is 0.48x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "CRL": "sec-0001100682-CRL"
+   }
   },
   {
    "ticker": "CRM",
@@ -4593,6 +4930,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CRM": "sec-0001108524-CRM"
    }
   },
   {
@@ -4608,8 +4948,8 @@
    "capturedAt": "2026-12-09T07:25:42.468Z",
    "flags": [
     "EBITDA not positive",
-    "terminal value 243.0% of EV",
-    "DCF 0.01x the share price"
+    "terminal value 237.3% of EV",
+    "DCF 0.02x the share price"
    ],
    "gates": {
     "history": {
@@ -4634,7 +4974,10 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (666m) is above EBITDA (379m) in 2027: working capital releases 747m. 3 more checks failed too. The headline ($31.10 a share) is 0.12x the share price on the comparables: the peers' median EV / EBITDA of 94.3x against the 895.8x the market pays for the company's own EBITDA over the last twelve months."
+   "securityIds": {
+    "CRWD": "sec-0001535527-CRWD"
+   },
+   "review": "Unlevered free cash flow (666m) is above EBITDA (379m) in 2027: working capital releases 747m. 3 more checks failed too. The headline ($27.56 a share) is 0.12x the share price on the comparables: the peers' median EV / EBITDA of 81.8x against the 804.3x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "CSCO",
@@ -4671,7 +5014,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($54.29 a share) is 0.46x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "CSCO": "sec-0000858877-CSCO"
+   },
+   "review": "The headline ($56.22 a share) is 0.48x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -4687,7 +5033,7 @@
    "capturedAt": "2026-12-09T07:25:43.095Z",
    "flags": [
     "tax rate 76.7%",
-    "terminal value 97.5% of EV"
+    "terminal value 97.6% of EV"
    ],
    "gates": {
     "history": {
@@ -4712,7 +5058,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.29x the share price: unlevered free cash flow is 3% of EBITDA over the forecast, capex taking 88%.",
+   "securityIds": {
+    "CSGP": "sec-0001057352-CSGP"
+   },
+   "review": "The default DCF is 0.31x the share price: unlevered free cash flow is 3% of EBITDA over the forecast, capex taking 88%.",
    "reviewKeepsLead": true
   },
   {
@@ -4750,7 +5099,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($23.27 a share) is 0.46x the share price, outside 0.5x to 2x: market value is 16x EBITDA against the DCF's 8.4x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "CSX": "sec-0000277948-CSX"
+   },
+   "review": "The headline ($23.82 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 15x EBITDA against the DCF's 8.6x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -4787,6 +5139,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CTAS": "sec-0000723254-CTAS"
    }
   },
   {
@@ -4796,7 +5151,7 @@
    "sic": "7371",
    "group": "IT Consulting & Other Services",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2006-11-17",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:43.215Z",
@@ -4823,7 +5178,12 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "securityIds": {
+    "CTSH": "sec-0001058290-CTSH"
+   },
+   "review": "The headline ($125.47 a share) is 2.04x the share price, outside 0.5x to 2x: market value is 6.6x EBITDA against the DCF's 14x: the price expects a decline the forecast does not.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "CVNA",
@@ -4860,7 +5220,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.27x the share price: market value is 35x EBITDA against the DCF's 10x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "CVNA": "sec-0001690820-CVNA"
+   },
+   "review": "The default DCF is 0.28x the share price: market value is 36x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -4898,8 +5261,11 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "CVS": "sec-0000064803-CVS"
+   },
    "lens": "A pharmacy group that owns a managed care insurer: the insurer's investments back its medical reserves rather than serving as cash, and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it.",
-   "review": "The headline ($175.95 a share) is 2.11x the share price on the comparables: the peers' median P/E of 20.4x against the 9.7x the market pays for the company's own earnings over the last twelve months.",
+   "review": "The headline ($166.27 a share) is 2.07x the share price on the comparables: the peers' median P/E of 19.3x against the 9.3x the market pays for the company's own earnings over the last twelve months.",
    "reviewKeepsLead": true
   },
   {
@@ -4938,6 +5304,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "CVX": "sec-0000093410-CVX"
    }
   },
   {
@@ -4953,8 +5322,8 @@
    "capturedAt": "2026-12-09T11:23:35.837Z",
    "flags": [
     "capex 76.6% of revenue",
-    "terminal value 356.1% of EV",
-    "DCF value per share -36.58"
+    "terminal value 325.4% of EV",
+    "DCF value per share -34.59"
    ],
    "gates": {
     "history": {
@@ -4978,6 +5347,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "D": "sec-0000715957-D"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -5015,6 +5387,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DAL": "sec-0000027904-DAL"
    }
   },
   {
@@ -5029,7 +5404,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T09:17:32.275Z",
    "flags": [
-    "DCF 0.16x the share price"
+    "DCF 0.17x the share price"
    ],
    "gates": {
     "history": {
@@ -5054,7 +5429,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.16x the share price: market value is 35x EBITDA against the DCF's 4.1x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "DASH": "sec-0001792789-DASH"
+   },
+   "review": "The default DCF is 0.17x the share price: market value is 34x EBITDA against the DCF's 4.1x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -5094,6 +5472,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DD": "sec-0001666700-DD"
    }
   },
   {
@@ -5108,7 +5489,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T09:17:32.437Z",
    "flags": [
-    "DCF 0.08x the share price"
+    "DCF 0.09x the share price"
    ],
    "gates": {
     "history": {
@@ -5133,7 +5514,10 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (305m) is above EBITDA (136m) in 2026: working capital releases 248m. 2 more checks failed too. The headline ($38.92 a share) is 0.21x the share price on the comparables: the peers' median EV / EBITDA of 94.3x against the 614.4x the market pays for the company's own EBITDA over the last twelve months."
+   "securityIds": {
+    "DDOG": "sec-0001561550-DDOG"
+   },
+   "review": "Unlevered free cash flow (305m) is above EBITDA (136m) in 2026: working capital releases 248m. 2 more checks failed too. The headline ($35.29 a share) is 0.21x the share price on the comparables: the peers' median EV / EBITDA of 81.8x against the 532.8x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "DE",
@@ -5174,6 +5558,9 @@
     }
    },
    "note": "Debt is the consolidated figure, John Deere Financial's borrowings included: Deere's filings do not separate equipment operations' debt from the finance arm's, so net debt is larger than a banker's industrial-only figure would be.",
+   "securityIds": {
+    "DE": "sec-0000315189-DE"
+   },
    "lens": "An industrial with a captive finance arm: the filings mix the finance arm's debt and interest with the industrial business's, so it is valued mainly on the comparables; the DCF is shown beside them."
   },
   {
@@ -5211,7 +5598,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($165.18 a share) is 2.18x the share price, outside 0.5x to 2x: market value is 6.4x EBITDA against the DCF's 15x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "DECK": "sec-0000910521-DECK"
+   },
+   "review": "The headline ($168.24 a share) is 2.22x the share price, outside 0.5x to 2x: market value is 6.4x EBITDA against the DCF's 15x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -5224,7 +5614,7 @@
    "state": "covered",
    "addedToIndex": "2024-09-23",
    "fiscalYearEnd": "0129",
-   "capturedAt": "2026-12-09T11:23:36.022Z",
+   "capturedAt": "2026-12-14T02:41:35.491Z",
    "flags": [],
    "gates": {
     "history": {
@@ -5248,6 +5638,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DELL": "sec-0001571996-DELL"
    }
   },
   {
@@ -5284,6 +5677,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DG": "sec-0000029534-DG"
    }
   },
   {
@@ -5320,6 +5716,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DGX": "sec-0001022079-DGX"
    }
   },
   {
@@ -5358,6 +5757,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DHI": "sec-0000882184-DHI"
    }
   },
   {
@@ -5367,7 +5769,7 @@
    "sic": "3823",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1998-11-18",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:36.140Z",
@@ -5395,8 +5797,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($110.52 a share) is 0.47x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "DHR": "sec-0000313616-DHR"
+   }
   },
   {
    "ticker": "DIS",
@@ -5433,6 +5836,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DIS": "sec-0001744489-DIS"
    }
   },
   {
@@ -5487,6 +5893,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DLR": "sec-0001297996-DLR"
    }
   },
   {
@@ -5523,6 +5932,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DLTR": "sec-0000935703-DLTR"
    }
   },
   {
@@ -5577,6 +5989,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DOC": "sec-0000765880-DOC"
    }
   },
   {
@@ -5613,6 +6028,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DOV": "sec-0000029905-DOV"
    }
   },
   {
@@ -5627,9 +6045,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T10:21:42.293Z",
    "flags": [
-    "net debt 12.1x EBITDA",
-    "operating-income-derived (FY2025)",
-    "DCF 0.19x the share price"
+    "operating-income-derived (FY2025)"
    ],
    "gates": {
     "history": {
@@ -5654,7 +6070,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.19x the share price: unlevered free cash flow is 34% of EBITDA over the forecast, capex taking 58%. Knife-edge: the charges added back to EBITDA at 95% moves the headline from $5.43 to $4.50 a share (-17%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "DOW": "sec-0001751788-DOW"
+   },
+   "review": "The default DCF is 0.23x the share price: unlevered free cash flow is 34% of EBITDA over the forecast, capex taking 58%. Knife-edge: the charges added back to EBITDA at 95% moves the headline from $5.85 to $4.90 a share (-16%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -5691,6 +6110,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DPZ": "sec-0001286681-DPZ"
    }
   },
   {
@@ -5727,6 +6149,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DRI": "sec-0000940944-DRI"
    }
   },
   {
@@ -5741,8 +6166,8 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:38.636Z",
    "flags": [
-    "terminal value 125.6% of EV",
-    "DCF value per share -30.84"
+    "terminal value 124.4% of EV",
+    "DCF value per share -26.25"
    ],
    "gates": {
     "history": {
@@ -5767,6 +6192,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "DTE": "sec-0000936340-DTE"
+   },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -5782,8 +6210,8 @@
    "capturedAt": "2026-12-09T11:23:39.133Z",
    "flags": [
     "capex 43.5% of revenue",
-    "terminal value 101.7% of EV",
-    "DCF value per share -11.00"
+    "terminal value 101.6% of EV",
+    "DCF value per share -7.23"
    ],
    "gates": {
     "history": {
@@ -5807,6 +6235,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DUK": "sec-0001326160-DUK"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -5845,7 +6276,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($369.90 a share) is 2.32x the share price, outside 0.5x to 2x: market value is 8.2x EBITDA against the DCF's 13x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "DVA": "sec-0000927066-DVA"
+   },
+   "review": "The headline ($379.83 a share) is 2.37x the share price, outside 0.5x to 2x: the discount rate is 7.4%, 4.9 points above terminal growth.",
    "reviewKeepsLead": true
   },
   {
@@ -5884,6 +6318,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DVN": "sec-0001090012-DVN"
    }
   },
   {
@@ -5920,6 +6357,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "DXCM": "sec-0001093557-DXCM"
    }
   },
   {
@@ -5956,6 +6396,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EBAY": "sec-0001065088-EBAY"
    }
   },
   {
@@ -5996,7 +6439,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($38.07 a share) is 0.40x the share price on the comparables: the peers' median EV / EBITDA of 7.3x against the 25.5x the market pays for the company's own EBITDA over the last twelve months.",
+   "securityIds": {
+    "ECHO": "sec-0001415404-ECHO"
+   },
+   "review": "The headline ($37.89 a share) is 0.40x the share price on the comparables: the peers' median EV / EBITDA of 7.2x against the 25.2x the market pays for the company's own EBITDA over the last twelve months.",
    "reviewKeepsLead": true
   },
   {
@@ -6034,7 +6480,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($132.04 a share) is 0.43x the share price, outside 0.5x to 2x: market value is 25x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "ECL": "sec-0000031462-ECL"
+   },
+   "review": "The headline ($133.92 a share) is 0.44x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -6049,8 +6498,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:40.192Z",
    "flags": [
-    "terminal value 103.3% of EV",
-    "DCF 0.17x the share price"
+    "terminal value 103.2% of EV"
    ],
    "gates": {
     "history": {
@@ -6074,6 +6522,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ED": "sec-0001047862-ED"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -6111,6 +6562,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EFX": "sec-0000033185-EFX"
    }
   },
   {
@@ -6162,6 +6616,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EG": "sec-0001095073-EG"
    }
   },
   {
@@ -6176,8 +6633,8 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:48.873Z",
    "flags": [
-    "terminal value 113.6% of EV",
-    "DCF value per share -36.11"
+    "terminal value 113.1% of EV",
+    "DCF value per share -33.58"
    ],
    "gates": {
     "history": {
@@ -6202,8 +6659,11 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "EIX": "sec-0000827052-EIX"
+   },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them.",
-   "review": "The last twelve months' EBITDA margin of 41.9% (7,780m on revenue of 18,559m) is 1.3x the five fiscal years' median of 32.2%, 68% in the quarter to 2025-12-31 alone: a one-off gain the filings did not tag, kept out of the starting margin. The headline ($178.58 a share) is 2.81x the share price on the comparables: the peers' median P/E of 18.9x against the 6.7x the market pays for the company's own earnings over the last twelve months.",
+   "review": "The last twelve months' EBITDA margin of 41.9% (7,780m on revenue of 18,559m) is 1.3x the five fiscal years' median of 32.2%, 68% in the quarter to 2025-12-31 alone: a one-off gain the filings did not tag, kept out of the starting margin. The headline ($172.50 a share) is 2.85x the share price on the comparables: the peers' median P/E of 18.3x against the 6.4x the market pays for the company's own earnings over the last twelve months.",
    "reviewKeepsLead": true
   },
   {
@@ -6243,7 +6703,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.25x the share price: market value is 25x EBITDA against the DCF's 7.9x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "EL": "sec-0001001250-EL"
+   },
+   "review": "The default DCF is 0.28x the share price: market value is 23x EBITDA against the DCF's 8.1x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -6281,6 +6744,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "ELV": "sec-0001156039-ELV"
+   },
    "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
   },
   {
@@ -6317,6 +6783,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EME": "sec-0000105634-EME"
    }
   },
   {
@@ -6355,6 +6824,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EMR": "sec-0000032604-EMR"
    }
   },
   {
@@ -6392,7 +6864,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($311.31 a share) is 2.08x the share price, outside 0.5x to 2x: market value is 5.2x EBITDA against the DCF's 11x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "EOG": "sec-0000821189-EOG"
+   },
+   "review": "The headline ($324.06 a share) is 2.31x the share price, outside 0.5x to 2x: market value is 4.9x EBITDA against the DCF's 11x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -6447,6 +6922,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EQIX": "sec-0001101239-EQIX"
    }
   },
   {
@@ -6484,7 +6962,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($18.31 a share) is 0.36x the share price, outside 0.5x to 2x: unlevered free cash flow is 34% of EBITDA over the forecast, capex taking 61%.",
+   "securityIds": {
+    "EQT": "sec-0000033213-EQT"
+   },
+   "review": "The headline ($18.89 a share) is 0.38x the share price, outside 0.5x to 2x: unlevered free cash flow is 34% of EBITDA over the forecast, capex taking 61%.",
    "reviewKeepsLead": true
   },
   {
@@ -6521,6 +7002,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ERIE": "sec-0000922621-ERIE"
    }
   },
   {
@@ -6535,7 +7019,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T10:21:45.158Z",
    "flags": [
-    "DCF value per share -117.44"
+    "DCF value per share -119.12"
    ],
    "gates": {
     "history": {
@@ -6559,6 +7043,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ES": "sec-0000072741-ES"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -6614,6 +7101,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ESS": "sec-0000920522-ESS"
    }
   },
   {
@@ -6623,7 +7113,7 @@
    "sic": "3590",
    "group": "Electrical Components & Equipment",
    "gicsSector": "Industrials",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:40.673Z",
@@ -6653,8 +7143,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($160.98 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 21x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "ETN": "sec-0001551182-ETN"
+   }
   },
   {
    "ticker": "ETR",
@@ -6669,7 +7160,7 @@
    "capturedAt": "2026-12-09T11:23:44.906Z",
    "flags": [
     "capex 59.4% of revenue",
-    "terminal value 132.7% of EV"
+    "terminal value 131.2% of EV"
    ],
    "gates": {
     "history": {
@@ -6694,6 +7185,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "ETR": "sec-0000065984-ETR"
+   },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -6709,8 +7203,8 @@
    "capturedAt": "2026-12-09T07:25:51.944Z",
    "flags": [
     "capex 46.9% of revenue",
-    "terminal value 123.1% of EV",
-    "DCF value per share -25.39"
+    "terminal value 122.1% of EV",
+    "DCF value per share -23.66"
    ],
    "gates": {
     "history": {
@@ -6734,6 +7228,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EVRG": "sec-0001711269-EVRG"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -6771,6 +7268,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EW": "sec-0001099800-EW"
    }
   },
   {
@@ -6786,8 +7286,8 @@
    "capturedAt": "2026-12-09T11:23:45.276Z",
    "flags": [
     "capex 35.2% of revenue",
-    "terminal value 103.8% of EV",
-    "DCF value per share -8.11"
+    "terminal value 103.7% of EV",
+    "DCF value per share -6.63"
    ],
    "gates": {
     "history": {
@@ -6811,6 +7311,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EXC": "sec-0001109357-EXC"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -6851,7 +7354,10 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: the charges added back to EBITDA at 95% moves the headline from $34.44 to $19.96 a share (-42%), so the classification it rests on is a close call. The headline ($34.44 a share) is 0.41x the share price, outside 0.5x to 2x: unlevered free cash flow is 24% of EBITDA over the forecast, capex taking 69%.",
+   "securityIds": {
+    "EXE": "sec-0000895126-EXE"
+   },
+   "review": "Knife-edge: the charges added back to EBITDA at 95% moves the headline from $36.40 to $21.30 a share (-42%), so the classification it rests on is a close call. The headline ($36.40 a share) is 0.45x the share price, outside 0.5x to 2x: unlevered free cash flow is 24% of EBITDA over the forecast, capex taking 69%.",
    "reviewKeepsLead": true
   },
   {
@@ -6888,6 +7394,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EXPD": "sec-0000746515-EXPD"
    }
   },
   {
@@ -6924,6 +7433,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EXPE": "sec-0001324424-EXPE"
    }
   },
   {
@@ -6978,6 +7490,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "EXR": "sec-0001289490-EXR"
    }
   },
   {
@@ -7017,7 +7532,10 @@
      "pass": true
     }
    },
-   "note": "Net debt is the Company excluding Ford Credit's: its debt, cash and marketable securities, as Ford presents its liquidity. Ford Credit's borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, they are left out. Ford's filings separate the cash only from the 2024 year end on; earlier years show consolidated cash."
+   "note": "Net debt is the Company excluding Ford Credit's: its debt, cash and marketable securities, as Ford presents its liquidity. Ford Credit's borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, they are left out. Ford's filings separate the cash only from the 2024 year end on; earlier years show consolidated cash.",
+   "securityIds": {
+    "F": "sec-0000037996-F"
+   }
   },
   {
    "ticker": "FANG",
@@ -7054,7 +7572,10 @@
      "pass": true
     }
    },
-   "review": "The forecast's year-5 EBITDA of 20.2bn is 2.6x the last twelve months' 7.6bn: revenue grows 12.3% a year, from 18.6bn to 33.2bn, and the EBITDA margin moves from 40.9% to 60.8%. The headline ($83.97 a share) is 0.46x the share price on the comparables: the peers' median EV / EBITDA of 5.2x against the 8.8x the market pays for the company's own EBITDA over the last twelve months."
+   "securityIds": {
+    "FANG": "sec-0001539838-FANG"
+   },
+   "review": "The forecast's year-5 EBITDA of 20.2bn is 2.6x the last twelve months' 7.6bn: revenue grows 12.3% a year, from 18.6bn to 33.2bn, and the EBITDA margin moves from 40.9% to 60.8%. The headline ($75.77 a share) is 0.45x the share price on the comparables: the peers' median EV / EBITDA of 4.9x against the 8.3x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "FAST",
@@ -7091,7 +7612,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($23.77 a share) is 0.45x the share price, outside 0.5x to 2x: market value is 30x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "FAST": "sec-0000815556-FAST"
+   },
+   "review": "The headline ($24.23 a share) is 0.46x the share price, outside 0.5x to 2x: market value is 29x EBITDA against the DCF's 14x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -7107,7 +7631,7 @@
    "capturedAt": "2026-12-09T07:25:53.115Z",
    "flags": [
     "equity bridge deducts 42,959m against 18,808m of net debt, minority book, preferred, pension and leases",
-    "DCF 0.05x the share price"
+    "DCF 0.06x the share price"
    ],
    "gates": {
     "history": {
@@ -7132,7 +7656,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.05x the share price: net debt and other claims of 43.0bn take 92% of the DCF's enterprise value of 46.8bn.",
+   "securityIds": {
+    "FCX": "sec-0000831259-FCX"
+   },
+   "review": "The default DCF is 0.06x the share price: net debt and other claims of 43.0bn take 91% of the DCF's enterprise value of 47.5bn.",
    "reviewKeepsLead": true
   },
   {
@@ -7169,6 +7696,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "FDS": "sec-0001013237-FDS"
    }
   },
   {
@@ -7210,6 +7740,9 @@
     }
    },
    "note": "FedEx is moving its fiscal year end to December; the four-month transition period is not shown as a quarter.",
+   "securityIds": {
+    "FDX": "sec-0001048911-FDX"
+   },
    "review": "The last twelve months include FedEx Freight, spun off on June 1, 2026 (FedEx Freight Holding Company): the 10-Q for the period to 2026-09-30 restates last year without it (discontinued operations of 391m for the 4 months to 2025-09-30, where FY2026 reports none), but FY2026 is not restated until the next annual report, so last-twelve-months revenue of 98.5bn mixes the two bases."
   },
   {
@@ -7249,7 +7782,10 @@
     }
    },
    "note": "FedEx Freight was spun off from FedEx on June 1, 2026: its earlier years are carve-out figures, and it has filed one quarterly report.",
-   "review": "The headline ($57.79 a share) is 0.47x the share price, outside 0.5x to 2x: market value is 23x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "FDXF": "sec-0002082247-FDXF"
+   },
+   "review": "The headline ($59.89 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 23x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -7264,7 +7800,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T10:21:46.450Z",
    "flags": [
-    "DCF value per share -81.22"
+    "DCF value per share -81.70"
    ],
    "gates": {
     "history": {
@@ -7288,6 +7824,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "FE": "sec-0001031296-FE"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -7326,7 +7865,10 @@
      "pass": true
     }
    },
-   "note": "Ferguson moved its fiscal year end from July to December in 2025; the transition period is not shown as a quarter, and the latest quarters await its first December-year 10-K."
+   "note": "Ferguson moved its fiscal year end from July to December in 2025; the transition period is not shown as a quarter, and the latest quarters await its first December-year 10-K.",
+   "securityIds": {
+    "FERG": "sec-0002011641-FERG"
+   }
   },
   {
    "ticker": "FFIV",
@@ -7362,6 +7904,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "FFIV": "sec-0001048695-FFIV"
    }
   },
   {
@@ -7398,6 +7943,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "FICO": "sec-0000814547-FICO"
    }
   },
   {
@@ -7435,7 +7983,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($73.17 a share) is 2.90x the share price, outside 0.5x to 2x: market value is 7.1x EBITDA against the DCF's 12x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "FIS": "sec-0001136893-FIS"
+   },
+   "review": "The default DCF is 3.40x the share price: market value is 6.8x EBITDA against the DCF's 13x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -7449,7 +8000,9 @@
    "addedToIndex": "2001-04-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:47.464Z",
-   "flags": [],
+   "flags": [
+    "DCF 5.03x the share price"
+   ],
    "gates": {
     "history": {
      "pass": true
@@ -7473,7 +8026,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 4.44x the share price: market value is 7.1x EBITDA against the DCF's 20x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "FISV": "sec-0000798354-FISV"
+   },
+   "review": "The default DCF is 5.03x the share price: market value is 6.8x EBITDA against the DCF's 21x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -7528,6 +8084,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "FITB": "sec-0000035527-FITB"
    }
   },
   {
@@ -7564,6 +8123,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "FIX": "sec-0001035983-FIX"
    }
   },
   {
@@ -7600,6 +8162,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "FLEX": "sec-0000866374-FLEX"
    }
   },
   {
@@ -7641,6 +8206,10 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "FOX": "sec-0001754301-FOX",
+    "FOXA": "sec-0001754301-FOXA"
    }
   },
   {
@@ -7695,6 +8264,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "FRT": "sec-0000034903-FRT"
    }
   },
   {
@@ -7732,7 +8304,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($479.70 a share) is 3.31x the share price on the comparables: the peers' median EV / EBITDA of 20.2x against the 5.7x the market pays for the company's own EBITDA over the last twelve months.",
+   "securityIds": {
+    "FSLR": "sec-0001274494-FSLR"
+   },
+   "review": "The headline ($464.57 a share) is 3.21x the share price on the comparables: the peers' median EV / EBITDA of 19.5x against the 5.6x the market pays for the company's own EBITDA over the last twelve months.",
    "reviewKeepsLead": true
   },
   {
@@ -7770,7 +8345,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($68.30 a share) is 0.37x the share price, outside 0.5x to 2x: market value is 47x EBITDA against the DCF's 16x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "FTNT": "sec-0001262039-FTNT"
+   },
+   "review": "The headline ($68.94 a share) is 0.40x the share price, outside 0.5x to 2x: market value is 44x EBITDA against the DCF's 17x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -7807,6 +8385,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "FTV": "sec-0001659166-FTV"
    }
   },
   {
@@ -7843,6 +8424,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "GD": "sec-0000040533-GD"
    }
   },
   {
@@ -7852,7 +8436,7 @@
    "sic": "7373",
    "group": "Internet Services & Infrastructure",
    "gicsSector": "Information Technology",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2024-06-24",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:47.915Z",
@@ -7879,7 +8463,11 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "securityIds": {
+    "GDDY": "sec-0001609711-GDDY"
+   },
+   "review": "GoDaddy settled a $750m repurchase of 7,464,840 shares on December 10. The accounts predate the buyback, $2.53bn of convertible notes and related capped calls. The announced December 23 redemption was still pending at the December 11 close (SEC 0001609711-26-000141)."
   },
   {
    "ticker": "GE",
@@ -7917,6 +8505,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "GE": "sec-0000040545-GE"
    }
   },
   {
@@ -7953,6 +8544,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "GEHC": "sec-0001932393-GEHC"
    }
   },
   {
@@ -7989,6 +8583,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "GEN": "sec-0000849399-GEN"
    }
   },
   {
@@ -8004,7 +8601,7 @@
    "capturedAt": "2026-12-09T11:23:49.579Z",
    "flags": [
     "tax rate -72.5%",
-    "DCF 0.16x the share price"
+    "DCF 0.17x the share price"
    ],
    "gates": {
     "history": {
@@ -8029,7 +8626,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.16x the share price: market value is 53x EBITDA against the DCF's 4.8x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "GEV": "sec-0001996810-GEV"
+   },
+   "review": "The default DCF is 0.17x the share price: market value is 48x EBITDA against the DCF's 4.9x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -8066,6 +8666,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "GILD": "sec-0000882095-GILD"
    }
   },
   {
@@ -8080,7 +8683,6 @@
    "fiscalYearEnd": "0530",
    "capturedAt": "2026-12-09T11:23:49.662Z",
    "flags": [
-    "net debt 9.1x EBITDA",
     "tax rate 102.2%"
    ],
    "gates": {
@@ -8106,7 +8708,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($76.40 a share) is 2.33x the share price, outside 0.5x to 2x: the discount rate is 6.9%, 4.4 points above terminal growth.",
+   "securityIds": {
+    "GIS": "sec-0000040704-GIS"
+   },
+   "review": "The headline ($79.36 a share) is 2.52x the share price, outside 0.5x to 2x: the discount rate is 6.8%, 4.3 points above terminal growth.",
    "reviewKeepsLead": true
   },
   {
@@ -8155,6 +8760,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "GL": "sec-0000320335-GL"
    }
   },
   {
@@ -8169,7 +8777,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:25:55.232Z",
    "flags": [
-    "DCF 0.17x the share price"
+    "DCF 0.18x the share price"
    ],
    "gates": {
     "history": {
@@ -8194,7 +8802,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.17x the share price: market value is 22x EBITDA against the DCF's 5.3x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "GLW": "sec-0000024741-GLW"
+   },
+   "review": "The default DCF is 0.18x the share price: market value is 21x EBITDA against the DCF's 5.3x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -8235,6 +8846,9 @@
     }
    },
    "note": "Debt and cash are the consolidated figures, GM Financial's borrowings included: GM's filings separate the two businesses' debt but not their cash, so net debt is larger than a banker's automotive-only figure would be.",
+   "securityIds": {
+    "GM": "sec-0001467858-GM"
+   },
    "lens": "An industrial with a captive finance arm: the filings mix the finance arm's debt and interest with the industrial business's, so it is valued mainly on the comparables; the DCF is shown beside them."
   },
   {
@@ -8272,7 +8886,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($83.39 a share) is 0.39x the share price, outside 0.5x to 2x: market value is 20x EBITDA against the DCF's 8.5x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "GNRC": "sec-0001474735-GNRC"
+   },
+   "review": "The headline ($86.07 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 19x EBITDA against the DCF's 8.7x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -8313,6 +8930,10 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "GOOG": "sec-0001652044-GOOG",
+    "GOOGL": "sec-0001652044-GOOGL"
    }
   },
   {
@@ -8353,6 +8974,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "GPC": "sec-0000040987-GPC"
+   },
    "review": "The forecast's year-5 EBITDA of 2.2bn is 2.2x the last twelve months' 1.0bn: the EBITDA margin moves from 4.1% to 7.0%, and revenue grows 4.8% a year, from 25.3bn to 32.0bn."
   },
   {
@@ -8362,7 +8986,7 @@
    "sic": "7389",
    "group": "Transaction & Payment Processing Services",
    "gicsSector": "Financials",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2016-04-25",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:49.762Z",
@@ -8389,7 +9013,12 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "securityIds": {
+    "GPN": "sec-0001123360-GPN"
+   },
+   "review": "The headline ($185.07 a share) is 2.13x the share price, outside 0.5x to 2x: the forecast's EBITDA margin rises from 32.6% over the last twelve months to 42.2% by year 5, the average of earlier years.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "GRMN",
@@ -8427,6 +9056,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "GRMN": "sec-0001121788-GRMN"
    }
   },
   {
@@ -8481,6 +9113,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "GS": "sec-0000886982-GS"
    }
   },
   {
@@ -8517,6 +9152,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "GWW": "sec-0000277135-GWW"
    }
   },
   {
@@ -8553,6 +9191,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HAL": "sec-0000045012-HAL"
    }
   },
   {
@@ -8566,9 +9207,7 @@
    "addedToIndex": "1984-09-30",
    "fiscalYearEnd": "1227",
    "capturedAt": "2026-12-09T11:23:50.008Z",
-   "flags": [
-    "net debt 17.0x EBITDA"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -8592,7 +9231,10 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: the charges added back to EBITDA at 95% moves the headline from $51.98 to $42.26 a share (-19%), so the classification it rests on is a close call. The headline ($51.98 a share) is 0.44x the share price, outside 0.5x to 2x: the forecast's EBITDA margin falls from 28.2% over the last twelve months to 18.2% by year 5, the average of earlier years.",
+   "securityIds": {
+    "HAS": "sec-0000046080-HAS"
+   },
+   "review": "Knife-edge: the charges added back to EBITDA at 95% moves the headline from $53.61 to $43.79 a share (-18%), so the classification it rests on is a close call. The headline ($53.61 a share) is 0.45x the share price, outside 0.5x to 2x: the forecast's EBITDA margin falls from 28.2% over the last twelve months to 18.2% by year 5, the average of earlier years.",
    "reviewKeepsLead": true
   },
   {
@@ -8647,6 +9289,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HBAN": "sec-0000049196-HBAN"
    }
   },
   {
@@ -8686,6 +9331,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HCA": "sec-0000860730-HCA"
    }
   },
   {
@@ -8723,6 +9371,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HD": "sec-0000354950-HD"
    }
   },
   {
@@ -8774,6 +9425,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HIG": "sec-0000874766-HIG"
    }
   },
   {
@@ -8810,6 +9464,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HII": "sec-0001501585-HII"
    }
   },
   {
@@ -8847,7 +9504,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($139.55 a share) is 0.37x the share price, outside 0.5x to 2x: market value is 30x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "HLT": "sec-0001585689-HLT"
+   },
+   "review": "The headline ($145.71 a share) is 0.40x the share price, outside 0.5x to 2x: market value is 29x EBITDA against the DCF's 14x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -8887,6 +9547,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HON": "sec-0000773840-HON"
    },
    "review": "The last twelve months include Aerospace Technologies, spun off on June 29, 2026 (Honeywell Aerospace): the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 14.7bn there, against 30.6bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 37.7bn mixes the two bases."
   },
@@ -8928,6 +9591,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HONA": "sec-0002089271-HONA"
    }
   },
   {
@@ -8980,7 +9646,10 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.499x the share price, outside 0.5x to 2x: the shares trade at 31.9x earnings against the peers' median of 15.9x."
+   "securityIds": {
+    "HOOD": "sec-0001783879-HOOD"
+   },
+   "review": "The default value is 0.495x the share price, outside 0.5x to 2x: the shares trade at 30.8x earnings against the peers' median of 15.3x."
   },
   {
    "ticker": "HPE",
@@ -8989,13 +9658,11 @@
    "sic": "3570",
    "group": "Technology Hardware, Storage & Peripherals",
    "gicsSector": "Information Technology",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2015-11-02",
    "fiscalYearEnd": "1031",
    "capturedAt": "2026-12-09T10:21:49.090Z",
-   "flags": [
-    "net debt 7.2x EBITDA"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -9019,8 +9686,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($21.54 a share) is 0.46x the share price, outside 0.5x to 2x: the discount rate is 10.5%, on a beta of 1.52.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "HPE": "sec-0001645590-HPE"
+   }
   },
   {
    "ticker": "HPQ",
@@ -9056,6 +9724,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HPQ": "sec-0000047217-HPQ"
    }
   },
   {
@@ -9092,6 +9763,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HRL": "sec-0000048465-HRL"
    }
   },
   {
@@ -9128,6 +9802,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HSIC": "sec-0001000228-HSIC"
    }
   },
   {
@@ -9182,6 +9859,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HST": "sec-0001070750-HST"
    }
   },
   {
@@ -9218,6 +9898,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HSY": "sec-0000047111-HSY"
    }
   },
   {
@@ -9254,6 +9937,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "HUBB": "sec-0000048898-HUBB"
    }
   },
   {
@@ -9291,8 +9977,11 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "HUM": "sec-0000049071-HUM"
+   },
    "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it.",
-   "review": "The headline ($168.43 a share) is 0.40x the share price on the comparables: the peers' median P/E of 16.2x against the 40.6x the market pays for the company's own earnings over the last twelve months.",
+   "review": "The headline ($162.48 a share) is 0.39x the share price on the comparables: the peers' median P/E of 15.7x against the 40.0x the market pays for the company's own earnings over the last twelve months.",
    "reviewKeepsLead": true
   },
   {
@@ -9330,7 +10019,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($82.66 a share) is 0.36x the share price, outside 0.5x to 2x: market value is 31x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "HWM": "sec-0000004281-HWM"
+   },
+   "review": "The headline ($84.64 a share) is 0.36x the share price, outside 0.5x to 2x: market value is 32x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -9383,7 +10075,10 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.45x the share price, outside 0.5x to 2x: the shares trade at 30.1x earnings against the peers' median of 13.4x."
+   "securityIds": {
+    "IBKR": "sec-0001381197-IBKR"
+   },
+   "review": "The default value is 0.43x the share price, outside 0.5x to 2x: the shares trade at 29.7x earnings against the peers' median of 12.8x."
   },
   {
    "ticker": "IBM",
@@ -9421,6 +10116,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "IBM": "sec-0000051143-IBM"
    }
   },
   {
@@ -9457,6 +10155,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ICE": "sec-0001571949-ICE"
    }
   },
   {
@@ -9494,7 +10195,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($268.59 a share) is 0.37x the share price, outside 0.5x to 2x: market value is 35x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "IDXX": "sec-0000874716-IDXX"
+   },
+   "review": "The headline ($271.42 a share) is 0.38x the share price, outside 0.5x to 2x: market value is 34x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -9531,6 +10235,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "IEX": "sec-0000832101-IEX"
    }
   },
   {
@@ -9544,9 +10251,7 @@
    "addedToIndex": "1976-03-31",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:50.938Z",
-   "flags": [
-    "net debt 9.7x EBITDA"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -9569,6 +10274,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "IFF": "sec-0000051253-IFF"
    },
    "review": "The last twelve months include Food Ingredients, held for sale from the quarter to 2026-06-30: the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 5.8bn there, against 8.3bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 10.9bn mixes the two bases."
   },
@@ -9607,7 +10315,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.29x the share price: market value is 26x EBITDA against the DCF's 7.8x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "ILMN": "sec-0001110803-ILMN"
+   },
+   "review": "The default DCF is 0.32x the share price: market value is 24x EBITDA against the DCF's 7.9x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -9644,6 +10355,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "INCY": "sec-0000879169-INCY"
    }
   },
   {
@@ -9684,6 +10398,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "INTC": "sec-0000050863-INTC"
+   },
    "review": "Capex is above EBITDA in every projected year (13.0bn against 12.7bn in the first), so unlevered free cash flow is negative throughout. One more check failed too."
   },
   {
@@ -9720,6 +10437,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "INTU": "sec-0000896878-INTU"
    }
   },
   {
@@ -9774,6 +10494,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "INVH": "sec-0001687229-INVH"
    }
   },
   {
@@ -9790,7 +10513,7 @@
    "flags": [
     "EBITDA not positive",
     "operating-income-derived (FY2025)",
-    "DCF 0.12x the share price"
+    "DCF 0.13x the share price"
    ],
    "gates": {
     "history": {
@@ -9815,7 +10538,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.12x the share price: unlevered free cash flow is 33% of EBITDA over the forecast, capex taking 61%. Knife-edge: the charges added back to EBITDA at 105% moves the headline from $3.71 to $6.15 a share (+66%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "IP": "sec-0000051434-IP"
+   },
+   "review": "The default DCF is 0.13x the share price: unlevered free cash flow is 33% of EBITDA over the forecast, capex taking 61%. Knife-edge: the charges added back to EBITDA at 105% moves the headline from $4.08 to $6.57 a share (+61%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -9852,6 +10578,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "IQV": "sec-0001478242-IQV"
    }
   },
   {
@@ -9888,6 +10617,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "IR": "sec-0001699150-IR"
    }
   },
   {
@@ -9942,6 +10674,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "IRM": "sec-0001020569-IRM"
    }
   },
   {
@@ -9978,6 +10713,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ISRG": "sec-0001035267-ISRG"
    }
   },
   {
@@ -10014,6 +10752,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "IT": "sec-0000749251-IT"
    }
   },
   {
@@ -10051,6 +10792,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ITW": "sec-0000049826-ITW"
    }
   },
   {
@@ -10089,6 +10833,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "IVZ": "sec-0000914208-IVZ"
    }
   },
   {
@@ -10125,6 +10872,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "J": "sec-0000052988-J"
    }
   },
   {
@@ -10162,7 +10912,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($106.76 a share) is 0.46x the share price, outside 0.5x to 2x: unlevered free cash flow is 36% of EBITDA over the forecast, capex taking 51%.",
+   "securityIds": {
+    "JBHT": "sec-0000728535-JBHT"
+   },
+   "review": "The headline ($108.43 a share) is 0.49x the share price, outside 0.5x to 2x: unlevered free cash flow is 36% of EBITDA over the forecast, capex taking 51%.",
    "reviewKeepsLead": true
   },
   {
@@ -10199,6 +10952,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "JBL": "sec-0000898293-JBL"
    }
   },
   {
@@ -10237,6 +10993,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "JCI": "sec-0000833444-JCI"
    }
   },
   {
@@ -10273,6 +11032,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "JKHY": "sec-0000779152-JKHY"
    }
   },
   {
@@ -10312,6 +11074,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "JNJ": "sec-0000200406-JNJ"
    }
   },
   {
@@ -10366,6 +11131,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "JPM": "sec-0000019617-JPM"
    }
   },
   {
@@ -10402,6 +11170,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "KDP": "sec-0001418135-KDP"
    }
   },
   {
@@ -10456,6 +11227,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "KEY": "sec-0000091576-KEY"
    }
   },
   {
@@ -10493,7 +11267,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($115.02 a share) is 0.39x the share price, outside 0.5x to 2x: market value is 29x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "KEYS": "sec-0001601046-KEYS"
+   },
+   "review": "The headline ($117.57 a share) is 0.40x the share price, outside 0.5x to 2x: market value is 29x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -10533,7 +11310,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($60.35 a share) is 2.38x the share price, outside 0.5x to 2x: the discount rate is 6.8%, 4.3 points above terminal growth.",
+   "securityIds": {
+    "KHC": "sec-0001637459-KHC"
+   },
+   "review": "The headline ($62.51 a share) is 2.54x the share price, outside 0.5x to 2x: the discount rate is 6.7%, 4.2 points above terminal growth.",
    "reviewKeepsLead": true
   },
   {
@@ -10588,6 +11368,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "KIM": "sec-0000879101-KIM"
    }
   },
   {
@@ -10633,6 +11416,9 @@
     }
    },
    "note": "Global Atlantic valued at nothing: KKR's filings state no book value for it, so the value excludes it (KKR's book value of 35,512.1m at 2026-09-30, its 10-Q 0001404912-26-000034, MD&A, includes it). Not a floor.",
+   "securityIds": {
+    "KKR": "sec-0001404912-KKR"
+   },
    "review": "Material segments are excluded. The subtotal cannot be compared with the full share price. 2 more checks failed too."
   },
   {
@@ -10672,7 +11458,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($55.18 a share) is 0.39x the share price, outside 0.5x to 2x: market value is 28x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "KLAC": "sec-0000319201-KLAC"
+   },
+   "review": "The headline ($55.53 a share) is 0.39x the share price, outside 0.5x to 2x: market value is 29x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -10709,6 +11498,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "KMB": "sec-0000055785-KMB"
    }
   },
   {
@@ -10745,6 +11537,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "KMI": "sec-0001506307-KMI"
    }
   },
   {
@@ -10782,6 +11577,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "KO": "sec-0000021344-KO"
    }
   },
   {
@@ -10818,6 +11616,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "KR": "sec-0000056873-KR"
    }
   },
   {
@@ -10866,6 +11667,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "L": "sec-0000060086-L"
    }
   },
   {
@@ -10902,6 +11706,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "LDOS": "sec-0001336920-LDOS"
    }
   },
   {
@@ -10941,6 +11748,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "LEN": "sec-0000920760-LEN"
+   },
    "review": "The forecast's year-5 EBITDA of 5.3bn is 2.5x the last twelve months' 2.2bn: the EBITDA margin moves from 6.7% to 13.4%, and revenue grows 4.5% a year, from 32.0bn to 39.8bn. One more check failed too."
   },
   {
@@ -10977,6 +11787,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "LH": "sec-0000920148-LH"
    }
   },
   {
@@ -11013,6 +11826,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "LHX": "sec-0000202058-LHX"
    }
   },
   {
@@ -11049,6 +11865,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "LII": "sec-0001069202-LII"
    }
   },
   {
@@ -11058,7 +11877,7 @@
    "sic": "2810",
    "group": "Industrial Gases",
    "gicsSector": "Materials",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1992-07-01",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:53.884Z",
@@ -11086,8 +11905,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($251.21 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 19x EBITDA against the DCF's 10x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "LIN": "sec-0001707925-LIN"
+   }
   },
   {
    "ticker": "LITE",
@@ -11101,7 +11921,7 @@
    "fiscalYearEnd": "0627",
    "capturedAt": "2026-12-09T10:21:52.061Z",
    "flags": [
-    "terminal value -83.4% of EV",
+    "terminal value -86.5% of EV",
     "DCF 0.02x the share price"
    ],
    "gates": {
@@ -11127,7 +11947,10 @@
      "pass": true
     }
    },
-   "review": "The terminal value is −83% of enterprise value: the projected years' cash flow is 621m in present value, so the whole value is the terminal year's. One more check failed too."
+   "securityIds": {
+    "LITE": "sec-0001633978-LITE"
+   },
+   "review": "The terminal value is −87% of enterprise value: the projected years' cash flow is 618m in present value, so the whole value is the terminal year's. One more check failed too."
   },
   {
    "ticker": "LLY",
@@ -11166,7 +11989,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($639.52 a share) is 0.45x the share price, outside 0.5x to 2x: market value is 32x EBITDA against the DCF's 15x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "LLY": "sec-0000059478-LLY"
+   },
+   "review": "The headline ($659.50 a share) is 0.48x the share price, outside 0.5x to 2x: market value is 31x EBITDA against the DCF's 15x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -11204,6 +12030,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "LMT": "sec-0000936468-LMT"
    }
   },
   {
@@ -11220,8 +12049,8 @@
    "flags": [
     "capex 56.9% of revenue",
     "tax rate -22.5%",
-    "terminal value 217.3% of EV",
-    "DCF value per share -31.98"
+    "terminal value 207.9% of EV",
+    "DCF value per share -30.93"
    ],
    "gates": {
     "history": {
@@ -11245,6 +12074,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "LNT": "sec-0000352541-LNT"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -11282,6 +12114,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "LOW": "sec-0000060667-LOW"
    }
   },
   {
@@ -11319,7 +12154,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($82.96 a share) is 0.44x the share price, outside 0.5x to 2x: market value is 23x EBITDA against the DCF's 9.9x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "LRCX": "sec-0000707549-LRCX"
+   },
+   "review": "The headline ($84.04 a share) is 0.46x the share price, outside 0.5x to 2x: market value is 22x EBITDA against the DCF's 10x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -11332,7 +12170,7 @@
    "state": "covered-with-review",
    "addedToIndex": "2023-10-18",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T09:21:54.951Z",
+   "capturedAt": "2026-12-14T02:46:00.304Z",
    "flags": [],
    "gates": {
     "history": {
@@ -11357,7 +12195,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 3.43x the share price: market value is 3.7x EBITDA against the DCF's 14x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "LULU": "sec-0001397187-LULU"
+   },
+   "review": "The default DCF is 3.51x the share price: market value is 3.7x EBITDA against the DCF's 14x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -11372,7 +12213,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T10:28:25.001Z",
    "flags": [
-    "terminal value -17.2% of EV",
+    "terminal value -17.6% of EV",
     "DCF value per share -9.12"
    ],
    "gates": {
@@ -11397,6 +12238,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "LUV": "sec-0000092380-LUV"
    },
    "review": "Capex is above EBITDA in every projected year (3.4bn against 2.9bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
@@ -11434,6 +12278,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "LVS": "sec-0001300514-LVS"
    }
   },
   {
@@ -11472,6 +12319,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "LYB": "sec-0001489393-LYB"
    }
   },
   {
@@ -11509,7 +12359,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($94.13 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 32x EBITDA against the DCF's 18x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "LYV": "sec-0001335258-LYV"
+   },
+   "review": "The headline ($97.46 a share) is 0.497x the share price, outside 0.5x to 2x: market value is 33x EBITDA against the DCF's 18x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -11546,6 +12399,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MA": "sec-0001141391-MA"
    }
   },
   {
@@ -11600,6 +12456,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MAA": "sec-0000912595-MAA"
    }
   },
   {
@@ -11609,7 +12468,7 @@
    "sic": "7011",
    "group": "Hotels, Resorts & Cruise Lines",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1998-05-29",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:55.554Z",
@@ -11637,8 +12496,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($211.95 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 25x EBITDA against the DCF's 14x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "MAR": "sec-0001048286-MAR"
+   }
   },
   {
    "ticker": "MAS",
@@ -11674,6 +12534,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MAS": "sec-0000062996-MAS"
    }
   },
   {
@@ -11713,6 +12576,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MCD": "sec-0000063908-MCD"
    }
   },
   {
@@ -11750,7 +12616,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($21.51 a share) is 0.37x the share price, outside 0.5x to 2x: market value is 20x EBITDA against the DCF's 9.0x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "MCHP": "sec-0000827054-MCHP"
+   },
+   "review": "The headline ($22.06 a share) is 0.37x the share price, outside 0.5x to 2x: market value is 20x EBITDA against the DCF's 9.1x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -11787,6 +12656,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MCK": "sec-0000927653-MCK"
    }
   },
   {
@@ -11823,6 +12695,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MCO": "sec-0001059556-MCO"
    }
   },
   {
@@ -11859,6 +12734,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MDLZ": "sec-0001103982-MDLZ"
    }
   },
   {
@@ -11895,6 +12773,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MDT": "sec-0001613103-MDT"
    }
   },
   {
@@ -11943,6 +12824,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MET": "sec-0001099219-MET"
    }
   },
   {
@@ -11980,6 +12864,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "META": "sec-0001326801-META"
    }
   },
   {
@@ -12019,7 +12906,10 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: the charges added back to EBITDA at 95% moves the headline from $96.03 to $135.26 a share (+41%), so the classification it rests on is a close call. The headline ($96.03 a share) is 2.85x the share price, outside 0.5x to 2x: market value is 5.6x EBITDA against the DCF's 12x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "MGM": "sec-0000789570-MGM"
+   },
+   "review": "Knife-edge: the charges added back to EBITDA at 95% moves the headline from $98.50 to $138.40 a share (+41%), so the classification it rests on is a close call. The headline ($98.50 a share) is 2.96x the share price, outside 0.5x to 2x: market value is 5.5x EBITDA against the DCF's 12x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -12056,6 +12946,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MKC": "sec-0000063754-MKC"
    }
   },
   {
@@ -12095,7 +12988,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.05x the share price: net debt of 12.7bn is 6.1x the last twelve months' EBITDA of 2.1bn, debt raised for an acquisition whose earnings are not yet in the twelve months, and with the other claims takes 87% of the DCF's enterprise value of 14.6bn.",
+   "securityIds": {
+    "MLM": "sec-0000916076-MLM"
+   },
+   "review": "The default DCF is 0.05x the share price: net debt of 12.7bn is 6.1x the last twelve months' EBITDA of 2.1bn, debt raised for an acquisition whose earnings are not yet in the twelve months, and with the other claims takes 86% of the DCF's enterprise value of 14.8bn.",
    "reviewKeepsLead": true
   },
   {
@@ -12105,7 +13001,7 @@
    "sic": "3841",
    "group": "Industrial Conglomerates",
    "gicsSector": "Industrials",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1957-03-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:23:56.454Z",
@@ -12133,8 +13029,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($92.40 a share) is 0.48x the share price, outside 0.5x to 2x: market value is 17x EBITDA against the DCF's 8.9x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "MMM": "sec-0000066740-MMM"
+   }
   },
   {
    "ticker": "MNST",
@@ -12170,6 +13067,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MNST": "sec-0000865752-MNST"
    }
   },
   {
@@ -12206,6 +13106,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MO": "sec-0000764180-MO"
    }
   },
   {
@@ -12244,6 +13147,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MOS": "sec-0001285785-MOS"
    }
   },
   {
@@ -12280,6 +13186,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MPC": "sec-0001510295-MPC"
    }
   },
   {
@@ -12317,7 +13226,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.27x the share price: market value is 53x EBITDA against the DCF's 14x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "MPWR": "sec-0001280452-MPWR"
+   },
+   "review": "The default DCF is 0.26x the share price: market value is 56x EBITDA against the DCF's 14x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -12356,6 +13268,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MRK": "sec-0000310158-MRK"
    }
   },
   {
@@ -12372,7 +13287,7 @@
    "flags": [
     "EBITDA margin -147.1%",
     "EBITDA not positive",
-    "DCF value per share -100.02"
+    "DCF value per share -102.77"
    ],
    "gates": {
     "history": {
@@ -12396,6 +13311,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MRNA": "sec-0001682852-MRNA"
    },
    "review": "EBITDA is negative in every projected year, so unlevered free cash flow is too. One more check failed too."
   },
@@ -12433,6 +13351,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MRSH": "sec-0000062709-MRSH"
    }
   },
   {
@@ -12470,7 +13391,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.22x the share price: market value is 42x EBITDA against the DCF's 9.2x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "MRVL": "sec-0001835632-MRVL"
+   },
+   "review": "The default DCF is 0.22x the share price: market value is 42x EBITDA against the DCF's 9.4x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -12525,6 +13449,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MS": "sec-0000895421-MS"
    }
   },
   {
@@ -12561,6 +13488,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MSCI": "sec-0001408198-MSCI"
    }
   },
   {
@@ -12598,6 +13528,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MSFT": "sec-0000789019-MSFT"
    }
   },
   {
@@ -12635,7 +13568,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($230.58 a share) is 0.42x the share price, outside 0.5x to 2x: market value is 28x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "MSI": "sec-0000068505-MSI"
+   },
+   "review": "The headline ($237.34 a share) is 0.43x the share price, outside 0.5x to 2x: market value is 28x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -12690,6 +13626,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "MTB": "sec-0000036270-MTB"
    }
   },
   {
@@ -12699,7 +13638,7 @@
    "sic": "3826",
    "group": "Life Sciences Tools & Services",
    "gicsSector": "Health Care",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2016-09-06",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:03.555Z",
@@ -12729,8 +13668,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($840.04 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 26x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "MTD": "sec-0001037646-MTD"
+   }
   },
   {
    "ticker": "MU",
@@ -12770,7 +13710,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($275.13 a share) is 0.41x the share price, outside 0.5x to 2x: unlevered free cash flow is 25% of EBITDA over the forecast, capex taking 65%.",
+   "securityIds": {
+    "MU": "sec-0000723125-MU"
+   },
+   "review": "The headline ($277.87 a share) is 0.37x the share price, outside 0.5x to 2x: unlevered free cash flow is 25% of EBITDA over the forecast, capex taking 65%.",
    "reviewKeepsLead": true
   },
   {
@@ -12785,7 +13728,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:03.633Z",
    "flags": [
-    "terminal value 96.4% of EV"
+    "terminal value 96.5% of EV"
    ],
    "gates": {
     "history": {
@@ -12810,7 +13753,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.28x the share price: unlevered free cash flow is 5% of EBITDA over the forecast, capex taking 92%. The headline ($57.21 a share) is 3.15x the share price on the comparables: the peers' median EV / EBITDA of 15.4x against the 8.7x the market pays for the company's own EBITDA over the last twelve months.",
+   "securityIds": {
+    "NCLH": "sec-0001513761-NCLH"
+   },
+   "review": "The default DCF is 0.31x the share price: unlevered free cash flow is 5% of EBITDA over the forecast, capex taking 92%. The headline ($57.44 a share) is 3.01x the share price on the comparables: the peers' median EV / EBITDA of 15.5x against the 8.8x the market pays for the company's own EBITDA over the last twelve months.",
    "reviewKeepsLead": true
   },
   {
@@ -12847,6 +13793,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NDAQ": "sec-0001120193-NDAQ"
    }
   },
   {
@@ -12883,6 +13832,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NDSN": "sec-0000072331-NDSN"
    }
   },
   {
@@ -12899,8 +13851,8 @@
    "flags": [
     "capex 87.7% of revenue",
     "tax rate -17.7%",
-    "terminal value 1723.5% of EV",
-    "DCF value per share -50.51"
+    "terminal value 1145.6% of EV",
+    "DCF value per share -49.21"
    ],
    "gates": {
     "history": {
@@ -12924,6 +13876,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NEE": "sec-0000753308-NEE"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -12964,7 +13919,10 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $60.68 to $110.84 a share (+83%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "NEM": "sec-0001164727-NEM"
+   },
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $61.77 to $112.86 a share (+83%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -13002,6 +13960,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NFLX": "sec-0001065280-NFLX"
    }
   },
   {
@@ -13017,7 +13978,7 @@
    "capturedAt": "2026-12-09T11:23:58.018Z",
    "flags": [
     "capex 42.7% of revenue",
-    "DCF value per share -68.13"
+    "DCF value per share -68.72"
    ],
    "gates": {
     "history": {
@@ -13041,6 +14002,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NI": "sec-0001111711-NI"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -13081,6 +14045,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NKE": "sec-0000320187-NKE"
    }
   },
   {
@@ -13117,6 +14084,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NOC": "sec-0001133421-NOC"
    }
   },
   {
@@ -13126,7 +14096,7 @@
    "sic": "7372",
    "group": "Systems Software",
    "gicsSector": "Information Technology",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2019-11-21",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:04.387Z",
@@ -13154,8 +14124,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($42.37 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 33x EBITDA against the DCF's 16x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "NOW": "sec-0001373715-NOW"
+   }
   },
   {
    "ticker": "NRG",
@@ -13191,6 +14162,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NRG": "sec-0001013871-NRG"
    }
   },
   {
@@ -13228,7 +14202,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($119.07 a share) is 0.36x the share price, outside 0.5x to 2x: unlevered free cash flow is 38% of EBITDA over the forecast, capex taking 47%.",
+   "securityIds": {
+    "NSC": "sec-0000702165-NSC"
+   },
+   "review": "The headline ($121.45 a share) is 0.38x the share price, outside 0.5x to 2x: unlevered free cash flow is 38% of EBITDA over the forecast, capex taking 47%.",
    "reviewKeepsLead": true
   },
   {
@@ -13265,6 +14242,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NTAP": "sec-0001002047-NTAP"
    }
   },
   {
@@ -13319,6 +14299,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NTRS": "sec-0000073124-NTRS"
    }
   },
   {
@@ -13359,7 +14342,10 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $166.18 to $272.63 a share (+64%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "NUE": "sec-0000073309-NUE"
+   },
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $171.19 to $280.22 a share (+64%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -13373,7 +14359,7 @@
    "fiscalYearEnd": "0131",
    "gicsSector": "Information Technology",
    "addedToIndex": "2001-11-30",
-   "capturedAt": "2026-12-09T07:26:04.630Z",
+   "capturedAt": "2026-12-14T02:46:01.714Z",
    "flags": [],
    "gates": {
     "history": {
@@ -13397,6 +14383,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NVDA": "sec-0001045810-NVDA"
    }
   },
   {
@@ -13436,7 +14425,10 @@
      "pass": true
     }
    },
-   "note": "Net debt is homebuilding's senior notes less homebuilding's cash: NVR's mortgage banking arm funds the mortgages it sells and its costs are in operating costs, so, as a banker would, it is left out."
+   "note": "Net debt is homebuilding's senior notes less homebuilding's cash: NVR's mortgage banking arm funds the mortgages it sells and its costs are in operating costs, so, as a banker would, it is left out.",
+   "securityIds": {
+    "NVR": "sec-0000906163-NVR"
+   }
   },
   {
    "ticker": "NWSA",
@@ -13454,7 +14446,7 @@
    "capturedAt": "2026-12-11T09:17:34.708Z",
    "flags": [
     "operating-income-derived (FY2026)",
-    "equity bridge deducts 4,415m against 837m of net debt, minority book, preferred, pension and leases"
+    "equity bridge deducts 4,200m against 837m of net debt, minority book, preferred, pension and leases"
    ],
    "gates": {
     "history": {
@@ -13478,6 +14470,10 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NWS": "sec-0001564708-NWS",
+    "NWSA": "sec-0001564708-NWSA"
    }
   },
   {
@@ -13514,6 +14510,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "NXPI": "sec-0001413447-NXPI"
    }
   },
   {
@@ -13568,6 +14567,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "O": "sec-0000726728-O"
    }
   },
   {
@@ -13604,6 +14606,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ODFL": "sec-0000878927-ODFL"
    }
   },
   {
@@ -13641,7 +14646,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($202.44 a share) is 2.16x the share price, outside 0.5x to 2x: the discount rate is 7.3%, 4.8 points above terminal growth.",
+   "securityIds": {
+    "OKE": "sec-0001039684-OKE"
+   },
+   "review": "The headline ($214.05 a share) is 2.45x the share price, outside 0.5x to 2x: the discount rate is 7.1%, 4.6 points above terminal growth.",
    "reviewKeepsLead": true
   },
   {
@@ -13678,6 +14686,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "OKTA": "sec-0001660134-OKTA"
    },
    "review": "Unlevered free cash flow (667m) is above EBITDA (480m) in 2027: working capital releases 297m. One more check failed too."
   },
@@ -13717,6 +14728,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "OMC": "sec-0000029989-OMC"
    }
   },
   {
@@ -13753,6 +14767,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ON": "sec-0001097864-ON"
    }
   },
   {
@@ -13768,8 +14785,8 @@
    "capturedAt": "2026-12-09T07:26:05.155Z",
    "flags": [
     "capex 82.6% of revenue",
-    "terminal value 180.1% of EV",
-    "DCF 0.13x the share price"
+    "terminal value 175.7% of EV",
+    "DCF 0.16x the share price"
    ],
    "gates": {
     "history": {
@@ -13793,6 +14810,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ORCL": "sec-0001341439-ORCL"
    },
    "review": "Capex is above EBITDA in every projected year (83.2bn against 38.5bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
@@ -13830,6 +14850,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ORLY": "sec-0000898173-ORLY"
    }
   },
   {
@@ -13866,6 +14889,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "OTIS": "sec-0001781335-OTIS"
    }
   },
   {
@@ -13904,6 +14930,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "OXY": "sec-0000797468-OXY"
    }
   },
   {
@@ -13916,10 +14945,10 @@
    "state": "covered-with-review",
    "addedToIndex": "2026-09-21",
    "fiscalYearEnd": "0131",
-   "capturedAt": "2026-12-09T07:26:05.296Z",
+   "capturedAt": "2026-12-14T02:41:36.134Z",
    "flags": [
-    "terminal value 127.0% of EV",
-    "DCF 0.03x the share price"
+    "terminal value 133.2% of EV",
+    "DCF 0.04x the share price"
    ],
    "gates": {
     "history": {
@@ -13944,7 +14973,10 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow is negative in every projected year (−34m in the first): capex, tax and working capital take more than EBITDA of 437m. 2 more checks failed too. The headline ($13.18 a share) is 0.12x the share price on the comparables: the peers' median EV / EBITDA of 10.4x against the 96.6x the market pays for the company's own EBITDA over the last twelve months."
+   "securityIds": {
+    "P": "sec-0001474432-P"
+   },
+   "review": "Unlevered free cash flow is negative in every projected year (−52m in the first): capex, tax and working capital take more than EBITDA of 469m. 2 more checks failed too. The headline ($13.27 a share) is 0.13x the share price on the comparables: the peers' median EV / EBITDA of 9.2x against the 83.8x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "PANW",
@@ -13958,7 +14990,7 @@
    "fiscalYearEnd": "0731",
    "capturedAt": "2026-12-09T07:26:05.339Z",
    "flags": [
-    "DCF 0.10x the share price"
+    "DCF 0.11x the share price"
    ],
    "gates": {
     "history": {
@@ -13983,7 +15015,10 @@
      "pass": true
     }
    },
-   "review": "Unlevered free cash flow (2.0bn) is above EBITDA (1.9bn) in 2027: working capital releases 818m. 2 more checks failed too. The headline ($100.85 a share) is 0.21x the share price on the comparables: the peers' median EV / EBITDA of 47.4x against the 238.0x the market pays for the company's own EBITDA over the last twelve months."
+   "securityIds": {
+    "PANW": "sec-0001327567-PANW"
+   },
+   "review": "Unlevered free cash flow (2.0bn) is above EBITDA (1.9bn) in 2027: working capital releases 818m. 2 more checks failed too. The headline ($94.93 a share) is 0.22x the share price on the comparables: the peers' median EV / EBITDA of 44.3x against the 221.9x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
    "ticker": "PAYX",
@@ -14019,6 +15054,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PAYX": "sec-0000723531-PAYX"
    }
   },
   {
@@ -14058,7 +15096,10 @@
      "pass": true
     }
    },
-   "note": "Net debt is Truck, Parts and Other's, which has no debt, less its cash and marketable securities: PACCAR Financial Services' borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, it is left out."
+   "note": "Net debt is Truck, Parts and Other's, which has no debt, less its cash and marketable securities: PACCAR Financial Services' borrowings fund its loans and leases and its interest is already in operating costs, so, as a banker would, it is left out.",
+   "securityIds": {
+    "PCAR": "sec-0000075362-PCAR"
+   }
   },
   {
    "ticker": "PCG",
@@ -14074,8 +15115,8 @@
    "flags": [
     "capex 47.3% of revenue",
     "tax rate -11.6%",
-    "terminal value -81.5% of EV",
-    "DCF value per share -34.48"
+    "terminal value -86.7% of EV",
+    "DCF value per share -34.37"
    ],
    "gates": {
     "history": {
@@ -14100,6 +15141,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "PCG": "sec-0001004980-PCG"
+   },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -14114,7 +15158,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:07.255Z",
    "flags": [
-    "DCF value per share -30.51"
+    "DCF value per share -29.93"
    ],
    "gates": {
     "history": {
@@ -14138,6 +15182,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PEG": "sec-0000788784-PEG"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -14176,6 +15223,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PEP": "sec-0000077476-PEP"
    }
   },
   {
@@ -14214,6 +15264,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PFE": "sec-0000078003-PFE"
    }
   },
   {
@@ -14262,6 +15315,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PFG": "sec-0001126328-PFG"
    }
   },
   {
@@ -14299,6 +15355,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PG": "sec-0000080424-PG"
    }
   },
   {
@@ -14308,7 +15367,7 @@
    "sic": "6331",
    "group": "Property & Casualty Insurance",
    "gicsSector": "Financials",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "1997-08-04",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-11T07:41:20.308Z",
@@ -14351,7 +15410,9 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.498x the share price, outside 0.5x to 2x: the default ROE of 19.2% fading to 14.0% against the 30.0% the price implies at a 9.0% cost of equity. The starting ROE puts underwriting at the 5-year median combined ratio of 94.9% against 87.6% now, which takes $4.9bn after tax off $11.6bn of earnings, and the cost of equity is held at the 9.0% floor for insurers."
+   "securityIds": {
+    "PGR": "sec-0000080661-PGR"
+   }
   },
   {
    "ticker": "PH",
@@ -14387,6 +15448,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PH": "sec-0000076334-PH"
    }
   },
   {
@@ -14426,7 +15490,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($256.28 a share) is 2.08x the share price, outside 0.5x to 2x: the forecast's EBITDA margin rises from 15.6% over the last twelve months to 20.8% by year 5, the average of earlier years.",
+   "securityIds": {
+    "PHM": "sec-0000822416-PHM"
+   },
+   "review": "The headline ($258.02 a share) is 2.08x the share price, outside 0.5x to 2x: the forecast's EBITDA margin rises from 15.6% over the last twelve months to 20.8% by year 5, the average of earlier years.",
    "reviewKeepsLead": true
   },
   {
@@ -14463,6 +15530,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PKG": "sec-0000075677-PKG"
    }
   },
   {
@@ -14517,6 +15587,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PLD": "sec-0001045609-PLD"
    }
   },
   {
@@ -14556,7 +15629,10 @@
      "pass": true
     }
    },
-   "review": "Market value is 137x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too. The default DCF is 0.09x the share price: market value is 137x EBITDA against the DCF's 9.8x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "PLTR": "sec-0001321655-PLTR"
+   },
+   "review": "Market value is 133x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too. The default DCF is 0.09x the share price: market value is 133x EBITDA against the DCF's 9.8x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -14593,6 +15669,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PM": "sec-0001413329-PM"
    }
   },
   {
@@ -14647,6 +15726,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PNC": "sec-0000713676-PNC"
    }
   },
   {
@@ -14683,6 +15765,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PNR": "sec-0000077360-PNR"
    }
   },
   {
@@ -14698,8 +15783,8 @@
    "capturedAt": "2026-12-09T10:21:59.048Z",
    "flags": [
     "capex 49.2% of revenue",
-    "terminal value 123.4% of EV",
-    "DCF value per share -1.79"
+    "terminal value 122.5% of EV",
+    "DCF 0.02x the share price"
    ],
    "gates": {
     "history": {
@@ -14723,6 +15808,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PNW": "sec-0000764622-PNW"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -14761,7 +15849,10 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: a cyclical peak's fall within the cycle (CYCLE_FALL_SHARE) at 0.9 times moves the headline from $118.44 to $82.73 a share (-30%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "PODD": "sec-0001145197-PODD"
+   },
+   "review": "Knife-edge: a cyclical peak's fall within the cycle (CYCLE_FALL_SHARE) at 0.9 times moves the headline from $120.98 to $84.70 a share (-30%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -14800,6 +15891,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PPG": "sec-0000079879-PPG"
    }
   },
   {
@@ -14815,8 +15909,8 @@
    "capturedAt": "2026-12-09T11:23:59.605Z",
    "flags": [
     "capex 44.6% of revenue",
-    "terminal value 124.3% of EV",
-    "DCF value per share -6.03"
+    "terminal value 123.3% of EV",
+    "DCF value per share -5.08"
    ],
    "gates": {
     "history": {
@@ -14840,6 +15934,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PPL": "sec-0000922224-PPL"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -14889,6 +15986,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PRU": "sec-0001137774-PRU"
    }
   },
   {
@@ -14943,6 +16043,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PSA": "sec-0001393311-PSA"
    }
   },
   {
@@ -14981,6 +16084,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PSX": "sec-0001534701-PSX"
    }
   },
   {
@@ -15017,6 +16123,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "PTC": "sec-0000857005-PTC"
    }
   },
   {
@@ -15054,7 +16163,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($226.44 a share) is 0.36x the share price, outside 0.5x to 2x: market value is 27x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "PWR": "sec-0001050915-PWR"
+   },
+   "review": "The headline ($230.30 a share) is 0.39x the share price, outside 0.5x to 2x: market value is 26x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -15092,7 +16204,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($145.97 a share) is 2.56x the share price, outside 0.5x to 2x: market value is 6.7x EBITDA against the DCF's 18x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "PYPL": "sec-0001633917-PYPL"
+   },
+   "review": "The headline ($152.45 a share) is 2.75x the share price, outside 0.5x to 2x: market value is 6.5x EBITDA against the DCF's 18x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -15131,6 +16246,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "Q": "sec-0002058873-Q"
    }
   },
   {
@@ -15169,6 +16287,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "QCOM": "sec-0000804328-QCOM"
    }
   },
   {
@@ -15205,6 +16326,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "RCL": "sec-0000884887-RCL"
    }
   },
   {
@@ -15243,7 +16367,10 @@
      "pass": true
     }
    },
-   "note": "Reddit reports no borrowings, but its filings carry no debt line to confirm a zero, so total debt is shown as not reported."
+   "note": "Reddit reports no borrowings, but its filings carry no debt line to confirm a zero, so total debt is shown as not reported.",
+   "securityIds": {
+    "RDDT": "sec-0001713445-RDDT"
+   }
   },
   {
    "ticker": "REG",
@@ -15297,6 +16424,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "REG": "sec-0000910606-REG"
    }
   },
   {
@@ -15333,6 +16463,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "REGN": "sec-0000872589-REGN"
    }
   },
   {
@@ -15387,6 +16520,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "RF": "sec-0001281761-RF"
    }
   },
   {
@@ -15441,6 +16577,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "RJF": "sec-0000720005-RJF"
    }
   },
   {
@@ -15493,7 +16632,10 @@
      "pass": true
     }
    },
-   "review": "The default value is 0.49x the share price, outside 0.5x to 2x: the shares trade at 3.69x tangible book."
+   "securityIds": {
+    "RKT": "sec-0001805284-RKT"
+   },
+   "review": "The default value is 0.46x the share price, outside 0.5x to 2x: the shares trade at 3.75x tangible book."
   },
   {
    "ticker": "RL",
@@ -15529,6 +16671,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "RL": "sec-0001037038-RL"
    }
   },
   {
@@ -15565,6 +16710,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "RMD": "sec-0000943819-RMD"
    }
   },
   {
@@ -15603,6 +16751,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ROK": "sec-0001024478-ROK"
    }
   },
   {
@@ -15639,6 +16790,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ROL": "sec-0000084839-ROL"
    }
   },
   {
@@ -15675,6 +16829,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ROP": "sec-0000882835-ROP"
    }
   },
   {
@@ -15713,7 +16870,10 @@
      "pass": true
     }
    },
-   "note": "The SEC's structured data does not yet include Ross Stores' October 2026 quarterly report, so its figures end in August."
+   "note": "The SEC's structured data does not yet include Ross Stores' October 2026 quarterly report, so its figures end in August.",
+   "securityIds": {
+    "ROST": "sec-0000745732-ROST"
+   }
   },
   {
    "ticker": "RSG",
@@ -15749,6 +16909,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "RSG": "sec-0001060391-RSG"
    }
   },
   {
@@ -15785,6 +16948,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "RTX": "sec-0000101829-RTX"
    }
   },
   {
@@ -15822,7 +16988,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($71.05 a share) is 0.46x the share price, outside 0.5x to 2x: market value is 22x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "RVTY": "sec-0000031791-RVTY"
+   },
+   "review": "The headline ($71.92 a share) is 0.49x the share price, outside 0.5x to 2x: market value is 21x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -15877,6 +17046,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SBAC": "sec-0001034054-SBAC"
    }
   },
   {
@@ -15885,7 +17057,7 @@
    "cik": "0000829224",
    "sic": "5810",
    "group": "Restaurants",
-   "state": "covered-with-review",
+   "state": "covered",
    "featured": true,
    "fiscalYearEnd": "0928",
    "gicsSector": "Consumer Discretionary",
@@ -15915,8 +17087,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($50.92 a share) is 0.47x the share price, outside 0.5x to 2x: market value is 25x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "SBUX": "sec-0000829224-SBUX"
+   }
   },
   {
    "ticker": "SCHW",
@@ -15970,6 +17143,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SCHW": "sec-0000316709-SCHW"
    }
   },
   {
@@ -16008,6 +17184,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SHW": "sec-0000089800-SHW"
    }
   },
   {
@@ -16021,9 +17200,7 @@
    "addedToIndex": "2008-11-06",
    "fiscalYearEnd": "0430",
    "capturedAt": "2026-12-09T10:22:00.700Z",
-   "flags": [
-    "net debt 7.5x EBITDA"
-   ],
+   "flags": [],
    "gates": {
     "history": {
      "pass": true
@@ -16046,6 +17223,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SJM": "sec-0000091419-SJM"
    }
   },
   {
@@ -16086,7 +17266,10 @@
     }
    },
    "note": "Skydance acquired Paramount Global on August 7, 2025. Its 2025 is Paramount Global's figures to August 6 plus Paramount Skydance's from August 7, both as its 10-K prints them; its years before are Paramount Global's.",
-   "review": "Knife-edge: the charges added back to EBITDA at 105% moves the headline from $3.17 to $6.85 a share (+116%), so the classification it rests on is a close call. The headline ($3.17 a share) is 0.49x the share price, outside 0.5x to 2x: net debt and other claims of 14.6bn take 80% of the DCF's enterprise value of 18.2bn.",
+   "securityIds": {
+    "SKYD": "sec-0002041610-SKYD"
+   },
+   "review": "Knife-edge: the charges added back to EBITDA at 105% moves the headline from $3.43 to $7.46 a share (+118%), so the classification it rests on is a close call. The headline ($3.43 a share) is 0.49x the share price, outside 0.5x to 2x: net debt and other claims of 14.6bn take 79% of the DCF's enterprise value of 18.5bn.",
    "reviewKeepsLead": true
   },
   {
@@ -16125,6 +17308,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SLB": "sec-0000087347-SLB"
    }
   },
   {
@@ -16162,7 +17348,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($55.15 a share) is 2.47x the share price, outside 0.5x to 2x: market value is 4.4x EBITDA against the DCF's 9.0x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "SMCI": "sec-0001375365-SMCI"
+   },
+   "review": "The headline ($56.54 a share) is 2.62x the share price, outside 0.5x to 2x: market value is 4.3x EBITDA against the DCF's 9.1x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -16172,7 +17361,7 @@
    "sic": "3630",
    "group": "Household Appliances",
    "gicsSector": "Consumer Discretionary",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2026-12-02",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:09.460Z",
@@ -16200,8 +17389,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($119.37 a share) is 0.47x the share price, outside 0.5x to 2x: market value is 28x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "SN": "sec-0001957132-SN"
+   }
   },
   {
    "ticker": "SNA",
@@ -16237,6 +17427,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SNA": "sec-0000091440-SNA"
    }
   },
   {
@@ -16275,6 +17468,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SNDK": "sec-0002023554-SNDK"
    }
   },
   {
@@ -16312,7 +17508,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($154.89 a share) is 0.37x the share price, outside 0.5x to 2x: market value is 30x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "SNPS": "sec-0000883241-SNPS"
+   },
+   "review": "The headline ($157.20 a share) is 0.36x the share price, outside 0.5x to 2x: market value is 32x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -16328,8 +17527,8 @@
    "capturedAt": "2026-12-09T11:24:02.078Z",
    "flags": [
     "capex 43.1% of revenue",
-    "terminal value 103.1% of EV",
-    "DCF value per share -42.30"
+    "terminal value 103.0% of EV",
+    "DCF value per share -41.66"
    ],
    "gates": {
     "history": {
@@ -16353,6 +17552,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SO": "sec-0000092122-SO"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -16391,7 +17593,10 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 1.1 times moves the headline from $111.87 to $77.88 a share (-30%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "SOLV": "sec-0001964738-SOLV"
+   },
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 1.1 times moves the headline from $119.02 to $81.66 a share (-31%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -16446,6 +17651,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SPG": "sec-0001063761-SPG"
    }
   },
   {
@@ -16486,6 +17694,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "SPGI": "sec-0000064040-SPGI"
+   },
    "review": "The last twelve months include Mobility, spun off on July 1, 2026 (Mobility Global): the 10-Q for the period to 2026-09-30 restates last year without it (revenue for the nine months to 2025-09-30 is 10.1bn there, against 11.4bn as first filed), but FY2025 is not restated until the next annual report, so last-twelve-months revenue of 16.3bn mixes the two bases."
   },
   {
@@ -16502,8 +17713,8 @@
    "flags": [
     "capex 77.4% of revenue",
     "operating-income-derived (FY2025)",
-    "terminal value 221.5% of EV",
-    "DCF value per share -21.06"
+    "terminal value 213.2% of EV",
+    "DCF value per share -18.70"
    ],
    "gates": {
     "history": {
@@ -16528,6 +17739,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "SRE": "sec-0001032208-SRE"
+   },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -16537,7 +17751,7 @@
    "sic": "3842",
    "group": "Health Care Equipment",
    "gicsSector": "Health Care",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2019-12-23",
    "fiscalYearEnd": "0331",
    "capturedAt": "2026-12-09T11:24:03.139Z",
@@ -16564,7 +17778,11 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "securityIds": {
+    "STE": "sec-0001757898-STE"
+   },
+   "review": "STERIS bought Xodus on December 9 for $2.1bn in cash before adjustments, with up to $150m contingent. The $500m loan funded only part of the price. The accounts omit the acquired operations and the full financing (SEC 0001193125-26-492126)."
   },
   {
    "ticker": "STLD",
@@ -16601,7 +17819,10 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $164.26 to $244.60 a share (+49%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "STLD": "sec-0001022671-STLD"
+   },
+   "review": "Knife-edge: a one-off year's margin gap (ONE_OFF_MARGIN_GAP, engines/shared/defaults.ts) at 0.9 times moves the headline from $168.26 to $250.53 a share (+49%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -16656,6 +17877,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "STT": "sec-0000093751-STT"
    }
   },
   {
@@ -16670,7 +17894,7 @@
    "fiscalYearEnd": "0627",
    "capturedAt": "2026-12-09T10:22:01.494Z",
    "flags": [
-    "DCF 0.14x the share price"
+    "DCF 0.15x the share price"
    ],
    "gates": {
     "history": {
@@ -16695,7 +17919,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.14x the share price: the forecast's EBITDA margin falls from 41.6% over the last twelve months to 18.9% by year 5, the average of earlier years.",
+   "securityIds": {
+    "STX": "sec-0001137789-STX"
+   },
+   "review": "The default DCF is 0.15x the share price: the forecast's EBITDA margin falls from 41.6% over the last twelve months to 18.9% by year 5, the average of earlier years.",
    "reviewKeepsLead": true
   },
   {
@@ -16732,6 +17959,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "STZ": "sec-0000016918-STZ"
    }
   },
   {
@@ -16768,6 +17998,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SW": "sec-0002005951-SW"
    }
   },
   {
@@ -16806,6 +18039,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SWK": "sec-0000093556-SWK"
    }
   },
   {
@@ -16843,7 +18079,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($27.70 a share) is 0.36x the share price, outside 0.5x to 2x: market value is 23x EBITDA against the DCF's 8.2x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "SWKS": "sec-0000004127-SWKS"
+   },
+   "review": "The headline ($28.24 a share) is 0.36x the share price, outside 0.5x to 2x: market value is 23x EBITDA against the DCF's 8.3x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -16898,6 +18137,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SYF": "sec-0001601712-SYF"
    }
   },
   {
@@ -16934,6 +18176,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SYK": "sec-0000310764-SYK"
    }
   },
   {
@@ -16970,6 +18215,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "SYY": "sec-0000096021-SYY"
    }
   },
   {
@@ -17006,6 +18254,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "T": "sec-0000732717-T"
    }
   },
   {
@@ -17042,6 +18293,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TDG": "sec-0001260221-TDG"
    }
   },
   {
@@ -17078,6 +18332,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TDY": "sec-0001094285-TDY"
    }
   },
   {
@@ -17114,6 +18371,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TEL": "sec-0001385157-TEL"
    }
   },
   {
@@ -17151,7 +18411,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.31x the share price: market value is 19x EBITDA against the DCF's 5.5x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "TER": "sec-0000097210-TER"
+   },
+   "review": "The default DCF is 0.31x the share price: market value is 19x EBITDA against the DCF's 5.6x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -17206,6 +18469,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TFC": "sec-0000092230-TFC"
    }
   },
   {
@@ -17242,6 +18508,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TGT": "sec-0000027419-TGT"
    }
   },
   {
@@ -17280,6 +18549,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TJX": "sec-0000109198-TJX"
    }
   },
   {
@@ -17317,7 +18589,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($78.24 a share) is 0.37x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 10x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "TKO": "sec-0001973266-TKO"
+   },
+   "review": "The headline ($80.92 a share) is 0.38x the share price, outside 0.5x to 2x: market value is 25x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -17355,7 +18630,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($316.55 a share) is 0.44x the share price, outside 0.5x to 2x: market value is 26x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "TMO": "sec-0000097745-TMO"
+   },
+   "review": "The headline ($320.68 a share) is 0.48x the share price, outside 0.5x to 2x: market value is 24x EBITDA against the DCF's 13x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -17365,7 +18643,7 @@
    "sic": "4812",
    "group": "Wireless Telecommunication Services",
    "gicsSector": "Communication Services",
-   "state": "covered",
+   "state": "covered-with-review",
    "addedToIndex": "2019-07-15",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:24:03.725Z",
@@ -17392,7 +18670,12 @@
     "price": {
      "pass": true
     }
-   }
+   },
+   "securityIds": {
+    "TMUS": "sec-0001283699-TMUS"
+   },
+   "review": "The headline ($322.57 a share) is 2.04x the share price, outside 0.5x to 2x: the discount rate is 6.5%, 4.0 points above terminal growth.",
+   "reviewKeepsLead": true
   },
   {
    "ticker": "TPL",
@@ -17430,6 +18713,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TPL": "sec-0001811074-TPL"
    }
   },
   {
@@ -17466,6 +18752,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TPR": "sec-0001116132-TPR"
    }
   },
   {
@@ -17502,6 +18791,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TRGP": "sec-0001389170-TRGP"
    }
   },
   {
@@ -17538,6 +18830,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TRMB": "sec-0000864749-TRMB"
    }
   },
   {
@@ -17574,6 +18869,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TROW": "sec-0001113169-TROW"
    }
   },
   {
@@ -17625,6 +18923,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TRV": "sec-0000086312-TRV"
    }
   },
   {
@@ -17661,6 +18962,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TSCO": "sec-0000916365-TSCO"
    }
   },
   {
@@ -17675,8 +18979,8 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T07:26:12.887Z",
    "flags": [
-    "terminal value 105.2% of EV",
-    "DCF 0.07x the share price"
+    "terminal value 105.0% of EV",
+    "DCF 0.08x the share price"
    ],
    "gates": {
     "history": {
@@ -17700,6 +19004,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TSLA": "sec-0001318605-TSLA"
    },
    "review": "The terminal value is 105% of enterprise value: the projected years' cash flow is −3.4bn in present value, so the whole value is the terminal year's. 2 more checks failed too."
   },
@@ -17737,6 +19044,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TSN": "sec-0000100493-TSN"
    }
   },
   {
@@ -17773,6 +19083,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TT": "sec-0001466258-TT"
    }
   },
   {
@@ -17812,7 +19125,10 @@
      "pass": true
     }
    },
-   "review": "Market value is 1,164x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too. Knife-edge: the charges added back to EBITDA at 95% moves the headline from $27.51 to $40.27 a share (+46%), so the classification it rests on is a close call. The default DCF is 0.12x the share price: market value is 1,164x EBITDA against the DCF's 154x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "TTWO": "sec-0000946581-TTWO"
+   },
+   "review": "Market value is 1,138x EBITDA over the last twelve months, outside the 2x to 100x a correct EBITDA, debt and share count give. One more check failed too. Knife-edge: the charges added back to EBITDA at 95% moves the headline from $27.96 to $40.91 a share (+46%), so the classification it rests on is a close call. The default DCF is 0.12x the share price: market value is 1,138x EBITDA against the DCF's 156x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -17827,7 +19143,7 @@
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T11:24:05.415Z",
    "flags": [
-    "DCF 0.13x the share price"
+    "DCF 0.15x the share price"
    ],
    "gates": {
     "history": {
@@ -17852,7 +19168,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.13x the share price: the forecast's EBITDA margin falls from 10.0% over the last twelve months to 2.5% by year 5, the average of earlier years. Knife-edge: the turned-profitable share of the latest margin (LATEST_MARGIN_SHARE) at 1.1 times moves the headline from $24.71 to $70.85 a share (+187%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "TWLO": "sec-0001447669-TWLO"
+   },
+   "review": "The default DCF is 0.15x the share price: the forecast's EBITDA margin falls from 10.0% over the last twelve months to 2.5% by year 5, the average of earlier years. Knife-edge: the turned-profitable share of the latest margin (LATEST_MARGIN_SHARE) at 1.1 times moves the headline from $24.73 to $72.31 a share (+192%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -17890,7 +19209,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.24x the share price: market value is 24x EBITDA against the DCF's 6.2x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "TXN": "sec-0000097476-TXN"
+   },
+   "review": "The default DCF is 0.24x the share price: market value is 24x EBITDA against the DCF's 6.3x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -17930,7 +19252,10 @@
      "pass": true
     }
    },
-   "note": "Net debt is the Manufacturing group's debt less its cash: the Finance group's borrowings fund its loans and its interest is already in operating costs, so, as a banker would, it is left out."
+   "note": "Net debt is the Manufacturing group's debt less its cash: the Finance group's borrowings fund its loans and its interest is already in operating costs, so, as a banker would, it is left out.",
+   "securityIds": {
+    "TXT": "sec-0000217346-TXT"
+   }
   },
   {
    "ticker": "TYL",
@@ -17966,6 +19291,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "TYL": "sec-0000860731-TYL"
    }
   },
   {
@@ -17975,7 +19303,7 @@
    "sic": "4512",
    "group": "Passenger Airlines",
    "gicsSector": "Industrials",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2015-09-03",
    "fiscalYearEnd": "1231",
    "capturedAt": "2026-12-09T09:21:55.654Z",
@@ -18003,8 +19331,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($218.26 a share) is 2.16x the share price on the comparables: the peers' median EV / EBITDA of 10.3x against the 5.5x the market pays for the company's own EBITDA over the last twelve months.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "UAL": "sec-0000100517-UAL"
+   }
   },
   {
    "ticker": "UBER",
@@ -18042,6 +19371,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "UBER": "sec-0001543151-UBER"
    }
   },
   {
@@ -18096,6 +19428,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "UDR": "sec-0000074208-UDR"
    }
   },
   {
@@ -18133,7 +19468,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($449.23 a share) is 2.57x the share price, outside 0.5x to 2x: market value is 6.0x EBITDA against the DCF's 12x: the price expects a decline the forecast does not.",
+   "securityIds": {
+    "UHS": "sec-0000352915-UHS"
+   },
+   "review": "The headline ($458.67 a share) is 2.58x the share price, outside 0.5x to 2x: market value is 6.1x EBITDA against the DCF's 12x: the price expects a decline the forecast does not.",
    "reviewKeepsLead": true
   },
   {
@@ -18170,6 +19508,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ULTA": "sec-0001403568-ULTA"
    }
   },
   {
@@ -18208,6 +19549,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "UNH": "sec-0000731766-UNH"
+   },
    "lens": "A managed care insurer: its investments back medical reserves and its margin is regulated, so it is valued mainly on P/E; the DCF is shown beside it."
   },
   {
@@ -18245,6 +19589,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "UNP": "sec-0000100885-UNP"
    }
   },
   {
@@ -18281,6 +19628,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "UPS": "sec-0001090727-UPS"
    }
   },
   {
@@ -18317,6 +19667,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "URI": "sec-0001067701-URI"
    }
   },
   {
@@ -18371,6 +19724,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "USB": "sec-0000036104-USB"
    }
   },
   {
@@ -18407,6 +19763,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "V": "sec-0001403161-V"
    }
   },
   {
@@ -18443,6 +19802,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "VEEV": "sec-0001393052-VEEV"
    }
   },
   {
@@ -18497,6 +19859,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "VICI": "sec-0001705696-VICI"
    }
   },
   {
@@ -18534,7 +19899,10 @@
      "pass": true
     }
    },
-   "review": "Knife-edge: a commodity spike's EBITDA multiple (COMMODITY_SPIKE_MULTIPLE) at 1.1 times moves the headline from $334.67 to $421.59 a share (+26%), so the classification it rests on is a close call.",
+   "securityIds": {
+    "VLO": "sec-0001035002-VLO"
+   },
+   "review": "Knife-edge: a commodity spike's EBITDA multiple (COMMODITY_SPIKE_MULTIPLE) at 1.1 times moves the headline from $346.59 to $435.78 a share (+26%), so the classification it rests on is a close call.",
    "reviewKeepsLead": true
   },
   {
@@ -18571,6 +19939,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "VLTO": "sec-0001967680-VLTO"
    }
   },
   {
@@ -18608,7 +19979,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($132.34 a share) is 0.48x the share price, outside 0.5x to 2x: market value is 18x EBITDA against the DCF's 9.4x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "VMC": "sec-0001396009-VMC"
+   },
+   "review": "The headline ($135.01 a share) is 0.47x the share price, outside 0.5x to 2x: market value is 18x EBITDA against the DCF's 9.5x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -18664,6 +20038,9 @@
      "pass": true
     }
    },
+   "securityIds": {
+    "VMRK": "sec-0000906107-VMRK"
+   },
    "review": "The last twelve months hold the combined company for 45 days only: an acquisition closed on 2026-08-17, inside the twelve months to 2026-09-30, so NOI, EBITDA, the dividend yield and EV/EBITDA understate a full year of the merged company. The quarter to 2026-09-30 reported $1,193.5m of rental revenue against the $1,588.0m the filing states pro forma, as if merged from the start of the comparative year: a reference, not applied."
   },
   {
@@ -18700,6 +20077,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "VRSK": "sec-0001442145-VRSK"
    }
   },
   {
@@ -18736,6 +20116,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "VRSN": "sec-0001014473-VRSN"
    }
   },
   {
@@ -18772,6 +20155,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "VRT": "sec-0001674101-VRT"
    }
   },
   {
@@ -18808,6 +20194,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "VRTX": "sec-0000875320-VRTX"
    }
   },
   {
@@ -18845,7 +20234,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.23x the share price: the forecast's EBITDA margin falls from 34.0% over the last twelve months to 22.2% by year 5, the average of earlier years.",
+   "securityIds": {
+    "VST": "sec-0001692819-VST"
+   },
+   "review": "The default DCF is 0.25x the share price: the forecast's EBITDA margin falls from 34.0% over the last twelve months to 22.2% by year 5, the average of earlier years.",
    "reviewKeepsLead": true
   },
   {
@@ -18900,6 +20292,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "VTR": "sec-0000740260-VTR"
    }
   },
   {
@@ -18938,6 +20333,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "VTRS": "sec-0001792044-VTRS"
    }
   },
   {
@@ -18976,6 +20374,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "VYLR": "sec-0002128626-VYLR"
    }
   },
   {
@@ -19013,7 +20414,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($99.28 a share) is 2.02x the share price, outside 0.5x to 2x: the discount rate is 6.6%, 4.1 points above terminal growth.",
+   "securityIds": {
+    "VZ": "sec-0000732712-VZ"
+   },
+   "review": "The headline ($103.48 a share) is 2.16x the share price, outside 0.5x to 2x: the discount rate is 6.4%, 3.9 points above terminal growth.",
    "reviewKeepsLead": true
   },
   {
@@ -19050,6 +20454,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "WAB": "sec-0000943452-WAB"
    }
   },
   {
@@ -19089,7 +20496,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($196.64 a share) is 0.41x the share price, outside 0.5x to 2x: market value is 43x EBITDA against the DCF's 20x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "WAT": "sec-0001000697-WAT"
+   },
+   "review": "The headline ($199.49 a share) is 0.43x the share price, outside 0.5x to 2x: market value is 42x EBITDA against the DCF's 20x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -19099,7 +20509,7 @@
    "sic": "7374",
    "group": "Application Software",
    "gicsSector": "Information Technology",
-   "state": "covered-with-review",
+   "state": "covered",
    "addedToIndex": "2024-12-23",
    "fiscalYearEnd": "0131",
    "capturedAt": "2026-12-11T09:17:36.011Z",
@@ -19127,8 +20537,9 @@
      "pass": true
     }
    },
-   "review": "The headline ($81.28 a share) is 0.46x the share price, outside 0.5x to 2x: market value is 23x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
-   "reviewKeepsLead": true
+   "securityIds": {
+    "WDAY": "sec-0001327811-WDAY"
+   }
   },
   {
    "ticker": "WDC",
@@ -19165,7 +20576,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($116.39 a share) is 0.39x the share price, outside 0.5x to 2x: the discount rate is 12.8%, on a beta of 1.87.",
+   "securityIds": {
+    "WDC": "sec-0000106040-WDC"
+   },
+   "review": "The headline ($117.89 a share) is 0.39x the share price, outside 0.5x to 2x: the discount rate is 12.7%, on a beta of 1.86.",
    "reviewKeepsLead": true
   },
   {
@@ -19181,8 +20595,8 @@
    "capturedAt": "2026-12-09T07:26:16.669Z",
    "flags": [
     "capex 44.9% of revenue",
-    "terminal value 109.4% of EV",
-    "DCF 0.02x the share price"
+    "terminal value 109.1% of EV",
+    "DCF 0.04x the share price"
    ],
    "gates": {
     "history": {
@@ -19206,6 +20620,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "WEC": "sec-0000783325-WEC"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -19262,7 +20679,10 @@
      "pass": true
     }
    },
-   "review": "Net asset value is 0.40x the share price, outside 0.5x to 2x: the 6.25% cap rate against the 2.76% the price implies on in-place NOI."
+   "securityIds": {
+    "WELL": "sec-0000766704-WELL"
+   },
+   "review": "Net asset value is 0.40x the share price, outside 0.5x to 2x: the 6.25% cap rate against the 2.79% the price implies on in-place NOI."
   },
   {
    "ticker": "WFC",
@@ -19316,6 +20736,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "WFC": "sec-0000072971-WFC"
    }
   },
   {
@@ -19352,6 +20775,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "WM": "sec-0000823768-WM"
    }
   },
   {
@@ -19367,8 +20793,8 @@
    "capturedAt": "2026-12-09T11:24:06.690Z",
    "flags": [
     "capex 40.9% of revenue",
-    "terminal value 95.3% of EV",
-    "DCF 0.13x the share price"
+    "terminal value 95.4% of EV",
+    "DCF 0.16x the share price"
    ],
    "gates": {
     "history": {
@@ -19393,7 +20819,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.13x the share price: unlevered free cash flow is 7% of EBITDA over the forecast, capex taking 78%.",
+   "securityIds": {
+    "WMB": "sec-0000107263-WMB"
+   },
+   "review": "The default DCF is 0.16x the share price: unlevered free cash flow is 7% of EBITDA over the forecast, capex taking 78%.",
    "reviewKeepsLead": true
   },
   {
@@ -19432,7 +20861,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($47.16 a share) is 0.37x the share price, outside 0.5x to 2x: unlevered free cash flow is 30% of EBITDA over the forecast, capex taking 55%.",
+   "securityIds": {
+    "WMT": "sec-0000104169-WMT"
+   },
+   "review": "The headline ($47.61 a share) is 0.38x the share price, outside 0.5x to 2x: unlevered free cash flow is 30% of EBITDA over the forecast, capex taking 55%.",
    "reviewKeepsLead": true
   },
   {
@@ -19484,6 +20916,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "WRB": "sec-0000011544-WRB"
    }
   },
   {
@@ -19520,6 +20955,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "WSM": "sec-0000719955-WSM"
    }
   },
   {
@@ -19557,7 +20995,10 @@
      "pass": true
     }
    },
-   "review": "The headline ($146.96 a share) is 0.41x the share price, outside 0.5x to 2x: market value is 27x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "WST": "sec-0000105770-WST"
+   },
+   "review": "The headline ($147.76 a share) is 0.40x the share price, outside 0.5x to 2x: market value is 27x EBITDA against the DCF's 11x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -19594,6 +21035,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "WTW": "sec-0001140536-WTW"
    }
   },
   {
@@ -19648,6 +21092,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "WY": "sec-0000106535-WY"
    }
   },
   {
@@ -19684,6 +21131,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "WYNN": "sec-0001174922-WYNN"
    }
   },
   {
@@ -19700,8 +21150,8 @@
    "flags": [
     "capex 74.4% of revenue",
     "tax rate -13.8%",
-    "terminal value -26.3% of EV",
-    "DCF value per share -86.83"
+    "terminal value -27.4% of EV",
+    "DCF value per share -86.60"
    ],
    "gates": {
     "history": {
@@ -19725,6 +21175,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "XEL": "sec-0000072903-XEL"
    },
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
@@ -19764,6 +21217,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "XOM": "sec-0002115436-XOM"
    }
   },
   {
@@ -19800,6 +21256,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "XYL": "sec-0001524472-XYL"
    }
   },
   {
@@ -19837,7 +21296,10 @@
      "pass": true
     }
    },
-   "review": "The default DCF is 0.23x the share price: market value is 29x EBITDA against the DCF's 5.4x: the price holds growth beyond a five-year forecast fading to 2.5%.",
+   "securityIds": {
+    "XYZ": "sec-0001512673-XYZ"
+   },
+   "review": "The default DCF is 0.24x the share price: market value is 27x EBITDA against the DCF's 5.7x: the price holds growth beyond a five-year forecast fading to 2.5%.",
    "reviewKeepsLead": true
   },
   {
@@ -19874,6 +21336,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "YUM": "sec-0001041061-YUM"
    }
   },
   {
@@ -19910,6 +21375,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ZBH": "sec-0001136869-ZBH"
    }
   },
   {
@@ -19946,6 +21414,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ZBRA": "sec-0000877212-ZBRA"
    }
   },
   {
@@ -19984,6 +21455,9 @@
     "price": {
      "pass": true
     }
+   },
+   "securityIds": {
+    "ZTS": "sec-0001555280-ZTS"
    }
   }
  ]
