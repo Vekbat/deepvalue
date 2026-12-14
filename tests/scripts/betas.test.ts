@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { betaAtClose, blendedUnlevered } from "@/data/reference/betas";
 import { sessions } from "@/data/reference/exchangeCalendar";
 import { betaHistoryRequest, benchmarkHistoryRequest, measureBeta, onlyTickers, type BetaLeverage } from "../../scripts/universe/betas";
-import { MARKET_ADJUSTMENT, usMarketSecurity, type MarketHistory, type MarketHistoryRequest } from "../../scripts/refresh/marketData";
+import { checkedJson } from "../../scripts/refresh/tree";
+import { readFileSync } from "node:fs";
+import { MARKET_ADJUSTMENT, marketQuote, usMarketSecurity, type MarketHistory, type MarketHistoryRequest } from "../../scripts/refresh/marketData";
 
 /** Berkshire's reviewed peers; every one but SPGI already has a beta. */
 const PEERS: Record<string, string[]> = { "BRK-B": ["HON", "MMM", "DD", "V", "BLK", "SPGI"], BX: ["KKR", "APO", "ARES", "BLK", "TROW", "BEN", "IVZ"] };
@@ -125,4 +127,25 @@ describe("frozen adjusted daily beta coverage", () => {
     expect(result).toMatchObject({ status: "measured", monthlyFallback: "short-monthly-history", beta: { debtBasis: "net" } });
     if (result.status === "measured") expect(result.beta.monthly).toBeUndefined();
   });
+});
+
+it("carries pre-calendar listings and holiday Monday labels through the actual trusted JSON gate",()=>{
+  const {request,stock,benchmark}=pairThrough("2026-05-29");
+  const result=measureBeta(request,stock,benchmark,leverage);
+  if(result.status!=="measured") throw Error("Expected a measured beta");
+  const {beta}=result;
+  const data={source:stock.provider,url:"https://example.invalid/history",method:"Paired fixture",
+    windowEnd:beta.end,windowSessionEnd:beta.sessionEnd,retrieved:"2026-05-30",betas:{AAPL:beta}};
+  const validate=(name:string,value:unknown)=>checkedJson("src/data/"+name+".json",Buffer.from(JSON.stringify(value)),new Set(["AAPL"]));
+  const company=JSON.parse(readFileSync("src/data/demo/AAPL.json","utf8"));
+  const quote=marketQuote(request,stock);
+  expect(quote.marketEvidence.firstSession).toBe("1980-12-12");
+  expect(beta.end).toBe("2026-05-25");
+  expect(()=>validate("demo/AAPL",{...company,quote})).not.toThrow();
+  expect(()=>validate("reference/betas",data)).not.toThrow();
+  for(const [end,sessionEnd] of [["2026-05-26","2026-05-29"],["2026-05-25","2026-05-28"],["2026-05-25","2026-05-30"]]){
+    expect(()=>validate("reference/betas",{...data,windowEnd:end,windowSessionEnd:sessionEnd,betas:{AAPL:{...beta,end,sessionEnd}}})).toThrow();
+  }
+  expect(()=>validate("reference/betas",{...data,betas:{AAPL:{...beta,monthly:{...beta.monthly,sessionEnd:"2026-05-28"}}}})).toThrow();
+  expect(()=>validate("demo/AAPL",{...company,quote:{...quote,marketEvidence:{...quote.marketEvidence,firstSession:"2026-05-25"}}})).toThrow();
 });

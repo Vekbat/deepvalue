@@ -2,12 +2,16 @@
 // schemas here come from the trusted base. Cross-file/economic checks run too.
 import { z } from "zod";
 import { YieldTable } from "../../src/data/reference/yields";
+import { periodEndSession, weekLabel } from "../../src/data/reference/closedPeriods";
 import { isSession } from "../../src/data/reference/exchangeCalendar";
 import { validateMinorities } from "./minorities";
 
 export const symbol = z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/);
 const filingID = z.string().regex(/^\d{10}$/);
 const day = z.iso.date(), session = day.refine(isSession);
+// A historical listing is metadata. Never infer historical sessions from it.
+// Actual observation endpoints must be covered by the pinned calendar.
+const listing = day.refine(d=>d<"2019-01-01" || isSession(d));
 const hash = z.string().regex(/^[0-9a-f]{64}$/);
 const record = z.record(z.string(),z.unknown()).refine(r=>Object.keys(r).length>0);
 const label = z.string().trim().min(1).max(600);
@@ -15,7 +19,7 @@ const quote = z.strictObject({
   ticker:symbol,price:z.number().positive(),asOf:session,source:label,
   marketCap:z.number().nonnegative().nullable(),yearLow:z.number().positive(),yearHigh:z.number().positive(),
   marketEvidence:z.strictObject({provider:label,symbol,exchangeTimezone:z.literal("America/New_York"),
-    currency:z.literal("USD"),adjustment:z.literal("split-adjusted-to-target+total-return"),firstSession:session}).optional(),
+    currency:z.literal("USD"),adjustment:z.literal("split-adjusted-to-target+total-return"),firstSession:listing}).optional(),
 }).refine(q=>q.yearLow<=q.price&&q.yearHigh>=q.price&&(!q.marketEvidence||
   (q.marketEvidence.provider===q.source && q.marketEvidence.symbol===q.ticker && q.marketEvidence.firstSession<=q.asOf)));
 const company = z.strictObject({
@@ -40,14 +44,22 @@ const brief = z.union([
 ]);
 const regression = z.strictObject({raw:z.number(),unlevered:z.number(),observations:z.number().int().min(36),
   end:z.string().regex(/^\d{4}-\d\d(?:-\d\d)?$/),sessionEnd:session});
-const betas = z.strictObject({source:label,url:z.url({protocol:/^https$/}),method:label,windowEnd:session,
+const betas = z.strictObject({source:label,url:z.url({protocol:/^https$/}),method:label,windowEnd:day,
   windowSessionEnd:session,retrieved:day,betas:z.record(symbol,regression.extend({
     observations:z.number().int().min(52),debtToEquity:z.number().nonnegative(),taxRate:z.number().min(0).max(1),
-    debtBasis:z.string().optional(),monthly:regression.optional(),
+    debtBasis:z.literal("net").optional(),monthly:regression.optional(),
     marketEvidence:z.strictObject({provider:label,symbol,benchmarkProvider:label,benchmarkSymbol:z.literal("^GSPC"),
       exchangeTimezone:z.literal("America/New_York"),currency:z.literal("USD"),adjustment:z.literal("split-adjusted-to-target+total-return"),
-      firstSession:session,from:day,through:session}),
-  }))}).refine(v=>Object.keys(v.betas).length>0&&Object.values(v.betas).every(b=>b.sessionEnd===v.windowSessionEnd&&b.end===v.windowEnd));
+      firstSession:listing,from:day,through:session}),
+  }))}).refine(v=>Object.keys(v.betas).length>0 && weekLabel(v.windowSessionEnd)===v.windowEnd &&
+    periodEndSession(v.windowEnd)===v.windowSessionEnd && v.windowSessionEnd<=v.retrieved &&
+    Object.entries(v.betas).every(([ticker,b])=>{
+      const source=b.marketEvidence;
+      return b.sessionEnd===v.windowSessionEnd && b.end===v.windowEnd && source.symbol===ticker &&
+        source.from<=b.sessionEnd && source.through===v.windowSessionEnd && source.firstSession<=b.sessionEnd &&
+        (!b.monthly || (b.monthly.end.length===7 && periodEndSession(b.monthly.end)===b.monthly.sessionEnd &&
+          b.monthly.sessionEnd<=b.sessionEnd && b.monthly.sessionEnd>=source.firstSession));
+    }));
 const outside = z.strictObject({ savedOn:day,
   peers:z.record(symbol,z.strictObject({figures:z.object({ticker:symbol,name:label,period:label}),quote})),
 }).refine(v=>Object.entries(v.peers).every(([t,p])=>p.figures.ticker===t&&p.quote.ticker===t&&p.quote.asOf===v.savedOn));
