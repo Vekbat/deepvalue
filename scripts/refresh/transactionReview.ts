@@ -1,6 +1,7 @@
 import { digest } from "../../src/data/contentDigest";
 import { limitations, reviewClose } from "../../src/data/universe/transactionNotes";
 import { reviewedEvents, type Disposition, type Evidence } from "./reviewedEvents";
+import { EventEvidence, reviewEventEvidence } from "./eventEvidence";
 import { Activity } from "./secActivity";
 import type { EventTarget, PeriodicTarget } from "./submissionWindow";
 
@@ -47,7 +48,8 @@ function route(event: EventTarget, reports: PeriodicTarget[]) {
 
 /** Preserve every issuer-accession pair, even for filings indexed under both
  * parties. A release hold is separate from a reviewed valuation exclusion. */
-export function reviewTransactions(input: Activity) {
+export function reviewTransactions(input: Activity, evidence: EventEvidence = []) {
+  const documents = EventEvidence.parse(evidence);
   const a = Activity.parse(input);
   const holds: string[] = [];
   const reviews: EventReview[] = [];
@@ -87,6 +89,10 @@ export function reviewTransactions(input: Activity) {
         }
       } else if (a.previous !== previousClose || a.session !== reviewClose) {
         row.disposition = route(event, reports);
+        if (row.disposition === "unresolved" && documents.length) {
+          const decision = reviewEventEvidence(symbol, event, documents);
+          if (decision) Object.assign(row, decision);
+        }
         if (row.disposition === "reconciled") row.periodicAccession = reports[0].accession;
         if (row.disposition === "filed-basis") row.note = "Results announcement only. Retain filed statements until reconciled.";
       }

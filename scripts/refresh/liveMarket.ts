@@ -12,7 +12,10 @@ import { publicComparison } from "./diagnostics";
 import { Run } from "./contract";
 import { captureMarket,marketSummary } from "./marketCapture";
 import { liveMembership,liveMinorities } from "./liveInputs";
+import { buildMinorities } from "./minorities";
+import { LISTED_MINORITIES } from "../../src/data/reference/listedMinorities";
 import { liveRates } from "./liveRates";
+import yields from "../../src/data/reference/yields.json";
 import { savedVintages } from "./vintages";
 import { digest } from "../../src/data/contentDigest";
 
@@ -51,6 +54,21 @@ async function main() {
   assert(comparison.verified,comparison.summary);
   assert(prior.date<=session,"Market date would regress");
   if(prior.date===session) {
+    if(process.env.GITHUB_EVENT_NAME==="workflow_dispatch") {
+      const saved=await readManifest();
+      const [{rates,evidence},members,subsidiaries]=await Promise.all([
+        liveRates(friday),liveMembership(friday,saved),liveMinorities(session,prior.date)
+      ]);
+      assert.deepEqual(members.entries,saved.entries,"Membership changed since publication");
+      const {parents}=buildMinorities(subsidiaries,session);
+      assert.deepEqual(parents,LISTED_MINORITIES.parents,"Subsidiary or FX data changed since publication");
+      console.log("Verified live constituents",members.entries.length,"subsidiaries",Object.keys(parents).length,"FX pairs",subsidiaries.fx.length);
+      for(const {currency,date} of evidence.observations) {
+        assert.equal(date,yields[currency].asOf,currency+" observation changed since publication");
+        assert.equal(rates[currency].value,yields[currency].value,currency+" yield changed since publication");
+        console.log("Verified live yield",currency,date,rates[currency].value);
+      }
+    }
     console.log("Verified existing public release",prior.id);
     appendFileSync(process.env.GITHUB_OUTPUT!,"state=current\nsnapshot="+prior.id+"\n");
     return;

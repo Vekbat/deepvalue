@@ -2,11 +2,12 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { shift, target } from "../../src/data/reference/exchangeCalendar";
 import { YieldTable, yields } from "../../src/data/reference/yields";
+import { canadaTable } from "./canadaTable";
 import { fetchEuropeanRate } from "./europeRates";
 import { fetchPacificRate } from "./pacificRates";
 import { RATE_POLICY } from "./rateCalendar";
 import { rateCsv } from "./rateCsv";
-import { fetchTreasury, RATE_MAX_AGE, RateObservation, SERIES } from "./sources";
+import { fetchTreasury, RATE_MAX_AGE, RateObservation, SERIES, Transient } from "./sources";
 
 type Currency = keyof typeof SERIES;
 type Week = ReturnType<typeof target>;
@@ -43,16 +44,25 @@ const statcan = z.tuple([z.object({
     vectorDataPoint: z.array(z.object({
       refPer: z.iso.date(), value: z.number().nullable(), scalarFactorCode: z.literal(0), statusCode: z.number(),
       securityLevelCode: z.literal(0), frequencyCode: z.literal(1), releaseTime: z.iso.datetime({ local: true, precision: -1 }),
-    })).min(1).max(8),
+    })).max(8),
   }),
 })]);
 
-async function governmentRate(c: "CAD" | "CHF", week: Week, get: typeof fetch) {
+async function governmentRate(c: "CAD" | "CHF", week: Week, get: typeof fetch, setBatch: (day: string) => void) {
   const start = shift(week.session, -RATE_MAX_AGE[c]);
   const url = c === "CHF" ? "https://www.snb.ch/public/rates/interestRates" :
     "https://www150.statcan.gc.ca/t1/wds/rest/getDataFromVectorByReferencePeriodRange?vectorIds=39055&startRefPeriod=" +
       start + "&endReferencePeriod=" + week.session;
-  const bytes = await rateCsv(url, c, 64_000, ["application/json"], get);
+  // Statistics Canada may return [] while updating the product. Only
+  // unavailability can trigger the alternative, never bad series or values.
+  let bytes: Uint8Array;
+  try {
+    bytes = await rateCsv(url, c, 64_000, ["application/json"], get);
+  } catch (error) {
+    if (c === "CAD" && error instanceof Transient) return canadaTable(week, get, setBatch);
+    throw error;
+  }
+  if (c === "CAD" && !bytes.length) return canadaTable(week, get, setBatch);
   const retrieved = new Date().toISOString();
   const digest = createHash("sha256").update(bytes).digest("hex");
   const payload: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
@@ -71,9 +81,12 @@ async function governmentRate(c: "CAD" | "CHF", week: Week, get: typeof fetch) {
       if (date >= start && date <= week.session && value !== null) append(date, value);
     }
   } else {
+    if (Array.isArray(payload) && payload.length === 0) return canadaTable(week, get, setBatch);
     const parsed = statcan.safeParse(payload);
     if (!parsed.success) throw Error("CAD invalid Statistics Canada series, unit or frequency");
-    for (const point of parsed.data[0].object.vectorDataPoint) {
+    const points = parsed.data[0].object.vectorDataPoint;
+    if (!points.length) return canadaTable(week, get, setBatch);
+    for (const point of points) {
       if (point.value === null && point.statusCode === 1) continue;
       if (point.statusCode !== 0 || point.value === null || point.refPer < start || point.refPer > week.session ||
           !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(point.releaseTime) || point.releaseTime.slice(0, 10) < point.refPer)
@@ -99,7 +112,7 @@ async function collect(c: Currency, week: Week, get: typeof fetch) {
   const rows = c === "USD" ? await fetchTreasury(Number(week.session.slice(0, 4)), read) :
     c === "EUR" || c === "GBP" ? await fetchEuropeanRate(c, week.session, read) :
     c === "JPY" || c === "AUD" ? await fetchPacificRate(c, week.session, read, date => { source.batch = date; }, scheduled) :
-    await governmentRate(c, week, read);
+    await governmentRate(c, week, read, date => { source.batch = date; });
   const { url, batch } = source;
   const latest = rows.filter(r => r.date <= week.session).sort((a, b) => b.date.localeCompare(a.date))[0];
   const holidayBatch = ["2026-12-25", "2027-01-01", "2027-03-26", "2028-04-14"].includes(week.friday);

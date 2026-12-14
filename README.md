@@ -134,7 +134,7 @@ The [December snapshot](docs/terminal/VALUATION-REVISION.md) covers **423 operat
 
 - **Financial statements.** The [mapping rules](src/data/mapping/) translate SEC company facts and use [filing-specific supplements](src/data/mapping/supplements.ts) for missing tags. [Separation rules](src/data/mapping/separations.ts) flag incompatible periods after disposals or spin-offs. A balanced statement can still contain a classification error.
 - **Prices and rates.** The saved December 8 closes come from Yahoo Finance. Market inputs include government bond yields and Aswath Damodaran’s January 2026 risk premiums, industry data and credit spreads. The saved US Treasury observation and membership list have different dates.
-- **Refresh.** The [Friday workflow](.github/workflows/refresh.yml) starts at 6 PM New York time. It runs in report-only mode until source rights and release controls are verified. See the [operations guide](docs/market-refresh.md) for the rehearsal and hold conditions.
+- **Refresh.** The [Friday workflow](.github/workflows/refresh.yml) starts at 6 PM New York time. It automatically proposes and publishes verified data changes. Missing inputs or unresolved events hold publication. See the [operations guide](docs/market-refresh.md) for the schedule and recovery steps.
 - **Missing values.** An issuer can open without a reliable headline. The comparison file names unavailable results. Treat a blank field as unavailable or inapplicable.
 
 </details>

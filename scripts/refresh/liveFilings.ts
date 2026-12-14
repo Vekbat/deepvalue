@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -12,10 +12,11 @@ import { digest } from "../../src/data/contentDigest";
 import { probeSec, probeActivity, SecProbeReport } from "./secProbe";
 import { activityCounts, reviewCounts } from "./secActivity";
 import { reviewTransactions } from "./transactionReview";
+import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { assertFilingBasis } from "./filings";
 import filingBasis from "./filingBasis.json";
 
-export function checkActivity(raw:unknown,previous:string,session:string) {
+export function checkActivity(raw:unknown,previous:string,session:string,documents:EventEvidence=[],summary?:string) {
   const sec=SecProbeReport.parse(raw);
   assert(sec.success && sec.activity && sec.matched===sec.expected,"SEC identity verification incomplete");
   const a=sec.activity;
@@ -24,7 +25,11 @@ export function checkActivity(raw:unknown,previous:string,session:string) {
   const counts=activityCounts(a);
   const details=reviewCounts(a);
   assert.equal(counts.periodic,details.counts.tied,"Unreconciled periodic reports");
-  const events=reviewTransactions(a);
+  const events=reviewTransactions(a,documents);
+  if(summary && events.holds.length) {
+    const rows=events.holds.map(s=>"    "+s.replace(/[^a-zA-Z0-9 /.,():_-]/g," ").slice(0,220));
+    appendFileSync(summary,"### SEC review required before publication\n\n"+rows.join("\n")+"\n\n");
+  }
   if(events.holds.length)throw Error(events.holds.join("\n"));
   assert.equal(events.reviews.length,counts.events);
   const reports=a.changes.filter(c=>c.reports.length);
@@ -54,10 +59,12 @@ async function main() {
   const sec=await probeSec();
   if (!sec.success)throw Error(sec.error??"SEC unavailable");
   sec.activity=await probeActivity(base.date,session);
-  const {reports,events,counts}=checkActivity(sec,base.date,session);
+  const client=new RefreshEdgarClient({contactEmail:z.email().parse(process.env.SEC_CONTACT_EMAIL),
+    cacheDir:join(home,"filings"),minIntervalMs:310,maxAttempts:3});
+  const documents=await collectEventEvidence(sec.activity,client);
+  const {reports,events,counts}=checkActivity(sec,base.date,session,documents,process.env.GITHUB_STEP_SUMMARY);
   console.log("SEC coverage",sec.matched,sec.activity.checked,counts,"Withheld",events.withheld);
-  const provider=new EdgarProvider(new RefreshEdgarClient({contactEmail:z.email().parse(process.env.SEC_CONTACT_EMAIL),
-    cacheDir:join(home,"filings"),minIntervalMs:310,maxAttempts:3}));
+  const provider=new EdgarProvider(client);
   const updates:Updates={};
   const reviewed=Object.values(filingBasis).flat();
   for(const {symbol,queue} of reports) {
@@ -66,15 +73,15 @@ async function main() {
       assert(result);
       const known=reviewed.find(r=>r.accession===e.accession);
       if(known)return {...known,disposition:z.enum(["no-impact","reconciled"]).parse(known.disposition)};
-      const governance = result.disposition === "governance";
-      assert(governance || result.periodicAccession, symbol+" requires filing reconciliation");
+      const routine = ["governance","product","declared","historical"].includes(result.disposition);
+      assert(routine || result.periodicAccession, symbol+" requires filing reconciliation");
       return {accession:e.accession,items:e.items.join(","),evidence:digest(result),
         disposition:result.periodicAccession?"reconciled" as const:"no-impact" as const};
     });
     console.log("Mapping periodic report",symbol);
     updates[symbol]=await provider.getFinancials(symbol,{session,previousSession:base.date,reviewedEvents});
   }
-  writeFileSync(join(home,"mapped.json"),JSON.stringify({sec,updates}),{mode:0o600,flag:"wx"});
+  writeFileSync(join(home,"mapped.json"),JSON.stringify({sec,updates,documents}),{mode:0o600,flag:"wx"});
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) void main().catch(e=>{
   const message=e instanceof Error?e.message:"SEC request failed";
