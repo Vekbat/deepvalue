@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import { MarketStatus } from "@/data/marketStatus";
+import { builtManifest, MarketStatus } from "@/data/marketStatus";
 import { longDate } from "@/workspace/format";
 
 type Status = z.infer<typeof MarketStatus>;
@@ -28,17 +28,21 @@ export function MarketDate({ date, version, compact = false }: { date: string; v
     }
   }, []);
   useEffect(() => {
-    void refresh();
+    const initial = window.setTimeout(refresh, 0);
     const timer = window.setInterval(refresh, 15 * 60 * 1000);
     document.addEventListener("visibilitychange",refresh);
     window.addEventListener("pageshow",refresh);
     return () => {
+      window.clearTimeout(initial);
       window.clearInterval(timer);
+      pending.current?.abort();
       document.removeEventListener("visibilitychange",refresh);
       window.removeEventListener("pageshow",refresh);
     };
   }, [refresh]);
-  const changed = status && (status.date !== date || (version && version !== status.key));
+  const pinned = builtManifest();
+  const changed = status && (status.date !== date || (version && version !== status.key) ||
+    (pinned && pinned.id !== status.id));
   const label = changed ? "Reload for update" : status?.status === "overdue" ? "Update overdue" :
     status === null || status?.status === "unknown" ? "Status unavailable" : "Saved prices";
   return (

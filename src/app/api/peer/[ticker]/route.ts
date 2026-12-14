@@ -1,3 +1,4 @@
+import { guardSnapshot, peerReply } from "@/data/marketStatus";
 import { NextResponse } from "next/server";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
 import { toHistoricalFinancials } from "@/data/model";
@@ -17,7 +18,9 @@ import { periodLabel } from "@/workspace/tables/statements";
  * months, its latest balance sheet, and its share price when a price source
  * has one. Runs on the server so no key or contact address reaches the browser.
  */
-export async function GET(_request: Request, context: { params: Promise<{ ticker: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ ticker: string }> }) {
+  const conflict = guardSnapshot(request);
+  if (conflict) return conflict;
   const { ticker: rawTicker } = await context.params;
   const ticker = rawTicker.trim().toUpperCase();
   if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(ticker)) {
@@ -34,7 +37,7 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
         // Its treasury-method dilution and minority claims were computed at this exact close.
         const quote = saved.quote;
         const peer: PeerData = { ...saved.figures, price: quote?.price ?? null, priceSource: quote?.source ?? null, priceAsOf: quote?.asOf ?? null };
-        return NextResponse.json({ peer });
+        return peerReply(peer);
       }
     }
 
@@ -68,7 +71,7 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
       priceSource: quote?.source ?? null,
       priceAsOf: quote?.asOf ?? null,
     };
-    return NextResponse.json({ peer });
+    return peerReply(peer);
   } catch (error) {
     // Not found is final: asking again will not find it. Only a failure of the source is worth another try.
     if (error instanceof CompanyNotFoundError) return NextResponse.json({ error: error.message }, { status: 404 });

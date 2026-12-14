@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPeer } from "@/data/marketStatus";
+
 import { X } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -39,7 +41,7 @@ export function BankComps() {
     setLoading(symbol);
     setProblem(null);
     try {
-      const response = await fetch(`/api/kind-peer/${encodeURIComponent(symbol)}?kind=bank`);
+      const response = await fetchPeer(`/api/kind-peer/${encodeURIComponent(symbol)}?kind=bank`, sources.marketID);
       const body = (await response.json()) as { peer?: KindPeerFigures; error?: string };
       if (response.ok && body.peer) {
         changes.add(body.peer);

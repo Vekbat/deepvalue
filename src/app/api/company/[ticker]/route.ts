@@ -1,3 +1,4 @@
+import { builtManifest, guardSnapshot } from "@/data/marketStatus";
 import { NextResponse } from "next/server";
 import { UnsupportedCompanyError } from "@/data/mapping/build";
 import { unbuiltKind } from "@/data/universe";
@@ -8,7 +9,9 @@ import { resolveDataSources } from "@/data/sources";
  * One company's financials, with sources, plus its quote when a price source
  * has one. Runs on the server so no key or contact address reaches the browser.
  */
-export async function GET(_request: Request, context: { params: Promise<{ ticker: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ ticker: string }> }) {
+  const conflict = guardSnapshot(request);
+  if (conflict) return conflict;
   const { ticker: rawTicker } = await context.params;
   const ticker = rawTicker.trim().toUpperCase();
   if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(ticker)) {
@@ -39,8 +42,9 @@ export async function GET(_request: Request, context: { params: Promise<{ ticker
         prices: sources.market.name,
         demoFinancials: sources.demoFinancials,
         demoPrices: sources.demoPrices,
+        marketID: sources.demoFinancials && sources.demoPrices ? builtManifest()?.id : undefined,
       },
-    });
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof CompanyNotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404 });

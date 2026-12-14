@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CaseComparison } from "@/components/workspace/CaseComparison";
 import { parseUpload } from "@/components/upload/uploads";
 import { loadSnapshot } from "@/data/providers/demo";
 import { resolveDataSources } from "@/data/sources";
@@ -6,7 +9,7 @@ import { SAMPLE_DEALS } from "@/workspace/deals";
 import { loadCompany } from "@/workspace/load";
 import { attachKindSession } from "@/workspace/kinds/session";
 import { createKindStore } from "@/workspace/kinds/store";
-import { readSession, sessionBasis, writeSession } from "@/workspace/session";
+import { openSession, readSession, sessionBasis, sessionIdentity, workspaceSessionKey, writeSession } from "@/workspace/session";
 
 vi.mock("server-only", () => ({}));
 
@@ -94,6 +97,91 @@ describe("saved work", () => {
     expect(writeSession("AAPL", "date", inputs, defaults, {})).toBe(false);
   });
 
+  it("keeps the previous period's complete case through an edit, reload and reset", async () => {
+    const result = await loadCompany("AAPL", resolveDataSources({ DATA_MODE: "demo" }));
+    if (!result.ok || result.kind !== "operating") throw Error("Missing AAPL");
+    const defaults = result.data.defaults;
+    const old = { ...defaults, dcf: { ...defaults.dcf, waccOverride: 0.123 } };
+    const kept = { "reader/text": "private announcement", "memo/written": { title: "private memo" } };
+    expect(writeSession("AAPL", "old", old, defaults, kept)).toBe(true);
+    const fresh = { ...defaults, activeCase: "downside" as const };
+    expect(writeSession("AAPL", "new", fresh, defaults, {})).toBe(true);
+    expect(readSession("AAPL", "new", defaults)?.inputs.activeCase).toBe("downside");
+    expect(readSession("AAPL", "old", defaults)?.kept).toEqual(kept);
+    const current = openSession("AAPL", "new", defaults);
+    expect(current.previous).toHaveLength(1);
+    const comparison = renderToStaticMarkup(createElement(CaseComparison, { previous: current.previous, current: fresh }));
+    expect(comparison).toContain("Compare saved inputs");
+    expect(comparison).toContain("12.3%");
+    expect(comparison).toContain("downside");
+    expect(comparison).not.toMatch(/private|per the announcement/i);
+    expect(writeSession("AAPL", "new", defaults, defaults, {})).toBe(true);
+    expect(readSession("AAPL", "new", defaults)).toBeNull();
+    expect(readSession("AAPL", "old", defaults)?.inputs.dcf.waccOverride).toBe(0.123);
+  });
+
+  it("isolates issuer and period changes, blocks stale tabs, and keeps multiple cases on a quota failure", async () => {
+    const result = await loadCompany("HCA", resolveDataSources({ DATA_MODE: "demo" }));
+    if (!result.ok || result.kind !== "operating") throw Error("Missing HCA");
+    const { company, defaults } = result.data;
+    const freshMarket = { ...result.data, sources: { ...result.data.sources, marketID: "new" } };
+    expect(workspaceSessionKey(result.data)).not.toBe(workspaceSessionKey(freshMarket));
+    const first = sessionIdentity(company);
+    const second = sessionIdentity({ ...company, identity: { ...company.identity, cik: "9999999999" } });
+    const edited = { ...defaults, activeCase: "upside" as const };
+    const stale = openSession("HCA", "basis", defaults, first);
+    expect(stale.save(edited, {})).toBe(true);
+    const newPeriod = { ...defaults, dcf: { ...defaults.dcf, periodEnd: "2030-01-01" } };
+    expect(openSession("HCA", "basis", newPeriod, first).current).toBeNull();
+    const next = openSession("HCA", "basis", defaults, second);
+    expect(next.current).toBeNull();
+    expect(next.save({ ...defaults, activeCase: "downside" }, {})).toBe(true);
+    expect(stale.save(defaults, {})).toBe(false);
+    expect(openSession("HCA", "basis", defaults, second).current?.inputs.activeCase).toBe("downside");
+    const third = openSession("HCA", "newer", defaults, second);
+    expect(third.previous).toHaveLength(2);
+    vi.spyOn(storage, "setItem").mockImplementationOnce(() => { throw Error("quota"); });
+    expect(third.save(edited, {})).toBe(false);
+    expect(openSession("HCA", "newer", defaults, second).previous).toEqual(third.previous);
+    expect(openSession("HCA", "basis", defaults, first).current?.inputs.activeCase).toBe("upside");
+  });
+
+  it("rebases unedited parts and rejects a stale specialist reset", () => {
+    const a = { id: "fees", multiple: 10 };
+    const b = { id: "book", multiple: 1 };
+    function open(multiple: number) {
+      const store = createKindStore<unknown>({ parts: [a, { ...b, multiple }] });
+      attachKindSession(store, "parts", "APO", "date", [], {});
+      return store;
+    }
+    const stale = open(1);
+    stale.getState().edit(() => ({ parts: [{ ...a, multiple: 12 }, b] }));
+    const fresh = open(2);
+    expect(fresh.getState().settings).toEqual({ parts: [{ ...a, multiple: 12 }, { ...b, multiple: 2 }] });
+    fresh.getState().edit(() => ({ parts: [a, { ...b, multiple: 3 }] }));
+    stale.getState().reset();
+    expect(stale.getState().session).toBe("failed");
+    expect(open(2).getState().settings).toEqual(fresh.getState().settings);
+  });
+
+  it("keeps incompatible part IDs separate even on a matching date and an equally sized grid", () => {
+    const old = { parts: [{ id: "insurance", multiple: 1 }] };
+    const fresh = { parts: [{ id: "earnings", multiple: 13 }] };
+    function open(initial: typeof old) {
+      const store = createKindStore<unknown>(initial);
+      attachKindSession(store, "parts", "APO", "date", [], {});
+      return store;
+    }
+    const edited = { parts: [{ id: "insurance", multiple: 2 }] };
+    open(old).getState().edit(() => edited);
+    const next = open(fresh);
+    expect(next.getState().settings).toEqual(fresh);
+    next.getState().edit(() => ({ parts: [{ id: "earnings", multiple: 15 }] }));
+    expect(open(old).getState().settings).toEqual(edited);
+    next.getState().reset();
+    expect(open(old).getState().settings).toEqual(edited);
+  });
+
   it.each(["JPM", "MET", "O", "BX", "BRK-B"])("restores %s settings, peers and reset", async (ticker) => {
     const result = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }));
     if (!result.ok || result.kind === "operating") throw Error("Missing specialist");
@@ -111,6 +199,7 @@ describe("saved work", () => {
     original.getState().edit(() => changed);
     expect(start("changed").getState().settings).toEqual(initial);
     if (added.length) {
+      expect(start("date", []).getState().settings).toEqual(initial);
       const peer = { ...added[0]!, price: 432.1 };
       expect(start("date", [peer]).getState().settings).toMatchObject({ peerEdits: { added: [peer] } });
       expect(start("date", [peer], { ...peers, [peer.ticker]: peer }).getState().settings).toMatchObject({ peerEdits: { added: [] } });

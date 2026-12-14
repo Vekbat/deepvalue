@@ -16,7 +16,10 @@ import { useShell } from "@/components/shell/ShellContext";
 import { Leader, SourcesColumn } from "@/components/shell/SourcesPanel";
 import { KIND_VIEWS, type ViewId } from "@/components/tabs/kinds";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
+import { savedSettings } from "@/workspace/kinds/session";
 import { kindTabs } from "@/workspace/kinds";
+import { CaseComparison } from "./CaseComparison";
+import { workspaceSessionKey } from "@/workspace/session";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { KindProvider, useKindState, useKindWorkspace } from "./KindProvider";
 
@@ -136,7 +139,8 @@ function Frame({ initialView }: { initialView: ViewId }) {
       </div>
       <div className="min-w-0">
         <main id="work" ref={scrollRef} className="px-6 pt-5 pb-10 max-[73.75rem]:pb-[calc(max(var(--sheet-h,0px),2.5rem)+1.5rem)] max-[47.5rem]:px-4 max-[47.5rem]:pt-3">
-          {session === "failed" && <Notice tone="error">This browser could not save your latest changes. They may be lost on reload.</Notice>}
+          {session === "failed" && <Notice tone="error">This browser could not save your latest changes. Another tab may have saved work. Copy your edits before reloading.</Notice>}
+          {data.previousCases.length > 0 && <CaseComparison previous={data.previousCases} current={savedSettings(data.settings)} />}
           {session === "restored" && (
             <div className="mb-4 max-w-[68ch]">
               <Notice action={<TextButton onClick={data.store.getState().reset}>Start again</TextButton>}>
@@ -165,7 +169,7 @@ function Frame({ initialView }: { initialView: ViewId }) {
 export function KindWorkspace({ data, initialView }: { data: KindWorkspaceData; initialView: string }) {
   const view = isView(initialView) ? initialView : "overview";
   return (
-    <KindProvider key={data.company.identity.ticker} data={data} exportButton={KIND_VIEWS[data.kind].exportButton}>
+    <KindProvider key={workspaceSessionKey(data)} data={data} exportButton={KIND_VIEWS[data.kind].exportButton}>
       <Frame initialView={view} />
     </KindProvider>
   );
