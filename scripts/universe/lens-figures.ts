@@ -17,12 +17,18 @@
  *
  *   lockf <lock> env EDGAR_CACHE_DIR=<dir> npx tsx --conditions=react-server --env-file=<.env.local> scripts/universe/lens-figures.ts
  *
- * Reads the SEC responses already cached first (a response not cached is fetched through the EDGAR client, spaced and
+ * Uses --from-cache to require frozen SEC responses. Otherwise refreshes facts and submissions (requests spaced and
  * with the SEC User-Agent). Filings are untrusted data: numbers only, nothing in them followed. Run it again after
  * peer-multiples.ts, so the industrial multiples are at the same prices as the comparables.
  */
 
-import { readFile, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { readFile, rename, writeFile } from "node:fs/promises";
+import type { SubmissionsJson } from "../../src/data/providers/edgar/provider";
+import { factsAtClose, filingsAtClose } from "../../src/data/providers/edgar/eligibility";
+import { isSession, lastSession, shift } from "../../src/data/reference/exchangeCalendar";
+import { verifyLens } from "../refresh/disclosures";
 import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials } from "../../src/data/model";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
@@ -47,6 +53,7 @@ import {
   type CaptiveTicker,
   type IndustryMultiple,
   type LensFiledFigure,
+  type LensFiguresFile,
   type LensWorkedFigure,
   type OneOffItem,
   type PlantNote,
@@ -66,10 +73,19 @@ const DAMODARAN = fileURLToPath(new URL("../../src/data/reference/damodaran-ev-e
 const DAY = 86_400_000;
 const M = (x: number): string => `${(x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 
-/** Responses already cached are read whatever their age; the figures are dated by their filings, not by the fetch. */
+/** Archive documents are immutable by accession. Facts and submissions are
+ * mutable and must agree on the filings available at the staged price close. */
 class CachedClient extends EdgarClient {
-  override getJson<T>(url: string): Promise<T> {
-    return super.getJson<T>(url, Number.MAX_SAFE_INTEGER);
+  constructor(readonly session: string, private readonly offline: boolean, contactEmail: string) {
+    super({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR, maxAttempts: offline ? 1 : 3,
+      ...(offline ? { fetchImpl: async () => { throw Error("Missing frozen lens evidence"); } } : {}) });
+  }
+  async facts(cik: string): Promise<CompanyFacts> {
+    const age = this.offline ? Number.MAX_SAFE_INTEGER : 0;
+    const filings = await super.getJson<SubmissionsJson>("https://data.sec.gov/submissions/CIK" + cik.padStart(10,"0") + ".json",age);
+    const selected = filingsAtClose(filings,{session:this.session, previousSession:lastSession(shift(this.session,-7))});
+    const facts = await super.getJson<CompanyFacts>(factsUrl(cik),age);
+    return factsAtClose(facts, selected) as CompanyFacts;
   }
   override getText(url: string): Promise<string> {
     return super.getText(url, Number.MAX_SAFE_INTEGER);
@@ -1941,7 +1957,7 @@ async function captive(client: CachedClient, reader: FilingInstanceReader, ticke
   // The parent's filing for the balance sheet date: the one its cash is reported from.
   const parentFiling = cashSource?.kind === "reported" ? parent.filings[cashSource.filing] : undefined;
   if (!parentFiling) throw new Error(`${ticker}: the saved balance sheet's filing is not listed.`);
-  const facts = await client.getJson<CompanyFacts>(factsUrl(arm.cik));
+  const facts = await client.facts(arm.cik);
   const own = filingArmFigures(facts, arm.cik, arm.short, date);
   return {
     ticker,
@@ -1991,13 +2007,45 @@ function industryRow(damodaran: Damodaran, name: string): IndustryMultiple {
   return { name: row.industry, firms: row.firms, evEbitda: row.evToEbitda, source: "Damodaran", url: damodaran.url, asOf: damodaran.dataAsOf };
 }
 
+// Ford Credit inputs preserved in lens-figures.json at 2230f18 (GM's F
+// comparator, exArm). The prior file retained the filed USD millions, tags
+// and accessions in the calculation text. Restate those as typed terms here
+// so replay never parses prose or reuses a stale price, ke, or book multiple.
+function frozenFordCredit(date: string) {
+  if (date !== "2026-09-30") throw Error("Review the new Ford Credit disclosure before repricing");
+  const annual = "0000038009-26-000010";
+  const quarter = "0000038009-26-000095";
+  const fact = (value:number,tag:string,accession:string) =>
+    ({ value:value*1e6, tag, accession, form:accession === quarter ? "10-Q" : "10-K" });
+  const trailing = (tag:string, yr:number, ytd:number, prior:number) => ({
+    value:(yr+ytd-prior)*1e6,
+    terms:[{figure:fact(yr,tag,annual),op:""}, {figure:fact(ytd,tag,quarter),op:"+"}, {figure:fact(prior,tag,quarter),op:"−"}],
+  });
+  const equityTag = "StockholdersEquity";
+  const years = ([
+    ["2021",4521,15567,12376,"0000038009-24-000016","0000038009-23-000013"],
+    ["2022",1989,12376,11877,"0000038009-25-000007",annual],
+    ["2023",1324,11877,13389,annual,annual],
+    ["2024",1256,13389,13757,annual,quarter],
+    ["2025",2175,13757,14804,annual,quarter],
+  ] as const).map(([end,income,start,finish,ni,eq])=>({
+    netIncome:{...fact(income,"NetIncomeLoss",ni),end},
+    equityStart:{value:start*1e6},equityEnd:fact(finish,equityTag,eq),
+  }));
+  return {
+    years, equity:fact(14538,equityTag,quarter),
+    pretax:trailing("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",2557,2343,1856),
+    depreciation:trailing("OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease",2522,2123,1834),
+  };
+}
+
 /**
  * A peer that consolidates a finance arm, on its own industrial business: its EV at the saved price (as the comparables
  * work it, on the peer's debt and cash without the arm's) less the arm at its justified price to book (the peer's own
  * cost of equity and terminal growth from its DCF), over its EBITDA as the models use it less the arm's pre-tax income
  * and depreciation. The same split as the captive's own.
  */
-async function exArmPeer(client: CachedClient, ticker: keyof typeof PEER_ARMS, entry: PeerEntry): Promise<CaptivePeer | null> {
+async function exArmPeer(client: CachedClient | null, ticker: keyof typeof PEER_ARMS, entry: PeerEntry): Promise<CaptivePeer | null> {
   const arm = PEER_ARMS[ticker];
   const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot;
   const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
@@ -2006,11 +2054,13 @@ async function exArmPeer(client: CachedClient, ticker: keyof typeof PEER_ARMS, e
   const ke = wacc.costOfEquity;
   const g = data.defaults.dcf.terminalGrowthRate;
   const date = (snapshot.financials.ltm.balanceSheet ?? snapshot.financials.annual.balanceSheets.at(-1)!).date;
-  const facts = await client.getJson<CompanyFacts>(factsUrl(arm.cik));
-  const own = filingArmFigures(facts, arm.cik, arm.short, date);
+  if (snapshot.quote?.asOf !== entry.priceAsOf || snapshot.quote?.price !== entry.price) throw Error(ticker + " peer quote mismatch");
+  const own = client ? filingArmFigures(await client.facts(arm.cik), arm.cik, arm.short, date) : frozenFordCredit(date);
   const { ebitda, price, dilutedShares, netDebtAndOtherClaims, longTermInvestments } = entry;
   if (ebitda === null || price === null || dilutedShares === null || netDebtAndOtherClaims === null) return null;
-  const { median: roe, years } = armRoe(own);
+  const years = own.years.map(y => ({end:y.netIncome.end, roe:2*y.netIncome.value/(y.equityStart.value+y.equityEnd.value)}));
+  if (years.length !== 5) throw Error(ticker + " missing finance arm return history");
+  const roe = years.map(y=>y.roe).sort((a,b)=>a-b)[2];
   const book = justifiedBook(roe, ke, g);
   const armValue = book.value * own.equity.value;
   const equityValue = price * dilutedShares;
@@ -2018,7 +2068,7 @@ async function exArmPeer(client: CachedClient, ticker: keyof typeof PEER_ARMS, e
   const industrialEbitda = ebitda - own.pretax.value - own.depreciation.value;
   if (!(industrialEbitda > 0) || !(ev > 0)) return null;
   const evEbitda = Math.round((ev / industrialEbitda) * 100) / 100;
-  const source = (w: LensWorkedFigure): string => w.terms.map((t) => `${t.op ? `${t.op} ` : ""}${M(t.figure.value)} (${t.figure.tag}, ${t.figure.form} ${t.figure.accession})`).join(" ");
+  const source = (w: LensWorkedFigure | ReturnType<typeof frozenFordCredit>["pretax"]): string => w.terms.map((t) => `${t.op ? `${t.op} ` : ""}${M(t.figure.value)} (${t.figure.tag}, ${t.figure.form} ${t.figure.accession})`).join(" ");
   const j = book.justified;
   const bound =
     j !== null && j > ARM_BOOK_MAX
@@ -2042,7 +2092,7 @@ async function exArmPeer(client: CachedClient, ticker: keyof typeof PEER_ARMS, e
  * those left out (a finance arm, something else made, a distorted figure), and the ex-captive set the dominance test
  * measures against; with Damodaran's figure for the company's own industry by its SIC code.
  */
-async function industrialMultiple(client: CachedClient, ticker: CaptiveTicker, rule: CaptiveRule, sic: string, file: PeerMultiples, damodaran: Damodaran): Promise<CaptiveFigures["multiple"]> {
+async function industrialMultiple(client: CachedClient | null, ticker: CaptiveTicker, rule: CaptiveRule, sic: string, file: PeerMultiples, damodaran: Damodaran): Promise<CaptiveFigures["multiple"]> {
   const match = industryBetaForSic(sic);
   if (!match.matched) throw new Error(`${ticker}: SIC ${sic} maps to no industry.`);
   const unlike: Record<string, string> = rule.unlike;
@@ -2054,6 +2104,7 @@ async function industrialMultiple(client: CachedClient, ticker: CaptiveTicker, r
   const tickers = [...new Set([...startingPeers(ticker).tickers, ...exArm])];
   for (const peer of tickers) {
     const entry = file.companies[peer];
+    if (!entry || entry.priceAsOf !== file.priceDate) throw Error(peer + " missing or stale industrial multiple");
     const evEbitda = entry?.multiples.evEbitda ?? null;
     if (exArm.includes(peer) && peer in PEER_ARMS && entry) {
       const worked = await exArmPeer(client, peer as keyof typeof PEER_ARMS, entry);
@@ -2140,7 +2191,7 @@ function openingEquity(facts: CompanyFacts, cik: string, snapshot: CompanySnapsh
 }
 
 async function utility(client: CachedClient, ticker: string, cik: string, fiscalYearEnd: string, snapshot: CompanySnapshot): Promise<UtilityFigures> {
-  const facts = await client.getJson<CompanyFacts>(factsUrl(cik));
+  const facts = await client.facts(cik);
   const plant = plantSeries(facts, cik, fiscalYearEnd);
   const opening = openingEquity(facts, cik, snapshot);
   // Of the two per-share tags, the one whose latest 10-K reaches the latest fiscal year (declared on a tie); every year
@@ -2152,7 +2203,7 @@ async function utility(client: CachedClient, ticker: string, cik: string, fiscal
       const latest = annual.sort((a, b) => a.end.localeCompare(b.end) || a.filed.localeCompare(b.filed)).at(-1);
       return { tag, rows, annual, latest };
     })
-    .filter((c) => c.latest && Date.parse(c.latest.end) > Date.now() - 2 * 365 * DAY);
+    .filter((c) => c.latest && Date.parse(c.latest.end) > Date.parse(client.session) - 2 * 365 * DAY);
   const best = candidates.sort((a, b) => b.latest!.end.localeCompare(a.latest!.end))[0];
   if (best) {
     const { tag, rows, annual, latest } = best;
@@ -2198,12 +2249,36 @@ async function utility(client: CachedClient, ticker: string, cik: string, fiscal
   return { ticker, years: [], ltm: null, quarter: null, commonDividends: common ? filed(cik, "DividendsCommonStock", `Dividends declared to common, the quarter to ${common.end}`, common) : null, plant, openingEquity: opening };
 }
 
+/** Frozen replay. Run in a fresh staged process after peer-multiples.ts.
+ * Passing an output path is useful for checking a replay without touching the saved file. */
+export async function refreshLensMultiples(output = OUT): Promise<void> {
+  const file = JSON.parse(await readFile(OUT,"utf8")) as LensFiguresFile;
+  const peers = JSON.parse(await readFile(PEER_MULTIPLES,"utf8")) as PeerMultiples;
+  const industry = JSON.parse(await readFile(DAMODARAN,"utf8")) as Damodaran;
+  if (!peers.priceDate || !isSession(peers.priceDate)) throw Error("Missing staged price session");
+  verifyLens(file,ticker => {
+    const snapshot = JSON.parse(readFileSync(DEMO_DIR + ticker + ".json","utf8")) as CompanySnapshot;
+    if (snapshot.quote?.asOf !== peers.priceDate) throw Error(ticker + " inconsistent lens date");
+    return snapshot.financials;
+  });
+  for (const ticker of Object.keys(CAPTIVE_RULES) as CaptiveTicker[]) {
+    const c = file.captives[ticker];
+    c.multiple = await industrialMultiple(null,ticker,CAPTIVE_RULES[ticker],c.multiple.sic,peers,industry);
+  }
+  file.written = peers.priceDate;
+  const temporary = output + "." + randomUUID() + ".tmp";
+  await writeFile(temporary,JSON.stringify(file,null,1)+"\n",{flag:"wx"});
+  await rename(temporary,output);
+}
+
 async function main(): Promise<void> {
-  const email = process.env.SEC_CONTACT_EMAIL;
-  if (!email) throw new Error("Set SEC_CONTACT_EMAIL in .env.local first.");
-  const client = new CachedClient({ contactEmail: email, cacheDir: process.env.EDGAR_CACHE_DIR });
-  const reader = new FilingInstanceReader(client);
   const peerMultiples = JSON.parse(await readFile(PEER_MULTIPLES, "utf8")) as PeerMultiples;
+  if (!peerMultiples.priceDate || !isSession(peerMultiples.priceDate)) throw Error("Missing staged price session");
+  const offline = process.argv.includes("--from-cache");
+  const email = offline ? "offline@example.invalid" : process.env.SEC_CONTACT_EMAIL;
+  if (!email) throw new Error("Missing SEC contact");
+  const client = new CachedClient(peerMultiples.priceDate,offline,email);
+  const reader = new FilingInstanceReader(client);
   const damodaran = JSON.parse(await readFile(DAMODARAN, "utf8")) as Damodaran;
 
   const captives: Record<string, CaptiveFigures> = {};
@@ -2238,14 +2313,20 @@ async function main(): Promise<void> {
     );
   }
 
+  verifyLens({captives,utilities}, ticker => {
+    const snapshot = JSON.parse(readFileSync(DEMO_DIR + ticker + ".json","utf8")) as CompanySnapshot;
+    if (snapshot.quote?.asOf !== client.session) throw Error(ticker + " inconsistent lens date");
+    return snapshot.financials;
+  });
+  const temporary = OUT + "." + randomUUID() + ".tmp";
   await writeFile(
-    OUT,
+    temporary,
     `${JSON.stringify(
       {
         description:
           "Filed figures for the cross-check views on operating companies (src/workspace/kinds/operating.ts): captive finance arms from their own filings or the parent's segment and supplemental data, the industrial multiples' inputs, and utilities' dividends per share, plant, opening equity and the one-off gains and charges their filings state, each with its quote. Written by scripts/universe/lens-figures.ts; no snapshot depends on it.",
         source: "SEC EDGAR: company facts, each filing's own XBRL instance, and Deere's supplemental consolidating data (read from the filing's text, each row quoted)",
-        written: new Date().toISOString().slice(0, 10),
+        written: client.session,
         captives,
         utilities,
       },
@@ -2253,11 +2334,12 @@ async function main(): Promise<void> {
       1,
     )}\n`,
   );
+  await rename(temporary, OUT);
   console.log(`${Object.keys(captives).length} captives, ${Object.keys(utilities).length} utilities`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main().catch((error) => {
+  (process.argv.includes("--multiples-only") ? refreshLensMultiples() : main()).catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   });

@@ -16,9 +16,15 @@ export interface ListedMinority {
   currency: string;
   /** The subsidiary's closing price on the date, in its own currency. */
   price: number;
-  /** US dollars per unit of its currency on the same date (1 for US dollars). */
+  /** US dollars per unit of its currency at fxDate (1 for US dollars). */
   usdPerUnit: number;
   priceDate: string;
+  /** Absent in the historical Dec 8 capture, which did not preserve separate dates. */
+  fxDate?: string | null;
+  ownershipAsOf?: string;
+  ownershipFiled?: string;
+  sharesPublished?: string;
+  closure?: string | null;
   /** Shares (or units) outstanding, and the date they are stated at. */
   shares: number;
   sharesAsOf: string;
@@ -29,7 +35,7 @@ export interface ListedMinority {
   minorityValueUsd: number;
 }
 
-interface ListedMinorityFile {
+export interface ListedMinorityFile {
   source: string;
   retrieved: string;
   parents: Record<string, ListedMinority>;
@@ -38,5 +44,10 @@ interface ListedMinorityFile {
 export const LISTED_MINORITIES = file as ListedMinorityFile;
 
 export function listedMinority(ticker: string): ListedMinority | null {
-  return LISTED_MINORITIES.parents[ticker.trim().toUpperCase()] ?? null;
+  const key = ticker.trim().toUpperCase();
+  const claim = Object.hasOwn(LISTED_MINORITIES.parents, key) ? LISTED_MINORITIES.parents[key] : null;
+  if (!claim && ["LVS", "WYNN", "MGM", "MPC", "XOM", "NWSA"].includes(key)) {
+    throw Error(key + " missing listed minority claim");
+  }
+  return claim;
 }
