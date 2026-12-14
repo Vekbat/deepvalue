@@ -20,3 +20,8 @@ it("becomes overdue at Saturday noon without redeployment", () => {
   expect(freshness("2026-12-24",new Date("2026-12-26T17:00Z")).status).toBe("current");
   expect(freshness("2026-12-24",new Date("2031-12-26T17:00Z")).status).toBe("unknown");
 });
+
+it("does not report the future rehearsal session as published before its close", () => {
+  expect(freshness("2026-12-18",new Date("2026-12-18T20:59:59.999Z"))).toEqual({expected:"2026-12-11",status:"unknown"});
+  expect(freshness("2026-12-18",new Date("2026-12-18T21:00:00Z"))).toEqual({expected:"2026-12-11",status:"current"});
+});

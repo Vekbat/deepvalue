@@ -53,7 +53,12 @@ async function health() {
   const { status, expected: due, revision, ...actual } = await request("market-status");
   assert.deepEqual(actual, expected);
   assert.match(due, /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(status, actual.date < due ? "overdue" : "current");
+  // The pinned Dec 18 fixture can be rehearsed before that close. The app
+  // must explicitly withhold freshness until 4pm ET. Public verification
+  // never accepts a future close or unknown freshness.
+  const futureFixture = !flags.public && process.env.DEEP_REHEARSAL &&
+    actual.date === "2026-12-18" && Date.now() < Date.parse("2026-12-18T21:00:00Z");
+  assert.equal(status, futureFixture ? "unknown" : actual.date < due ? "overdue" : "current");
   if (flags.public || revision !== null) assert.equal(revision, sha);
   return { revision, status, due };
 }
