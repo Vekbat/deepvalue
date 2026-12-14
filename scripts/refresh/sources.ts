@@ -12,6 +12,7 @@ export const SERIES = {
   AUD: "RBA F2 10Y",
   CHF: "Trading Economics Switzerland 10Y",
 } as const;
+export const RATE_MAX_AGE = {USD:4, GBP:7, EUR:7, JPY:7, CAD:7, AUD:7, CHF:7} as const;
 const time = z.iso.datetime({ offset: true });
 export const RateObservation = z.strictObject({
   currency: z.enum(Object.keys(SERIES) as (keyof typeof SERIES)[]),
@@ -25,7 +26,7 @@ type Week = ReturnType<typeof target>;
 // An unavailable series is a hold for any model dependent on that currency.
 export function selectRate(rows: unknown[], currency: keyof typeof SERIES, week: Week, due: string) {
   z.iso.date().parse(due);
-  if (due > week.session || Date.parse(week.session) - Date.parse(due) > (currency === "USD" ? 4 : 7) * 86400000)
+  if (due > week.session || Date.parse(week.session) - Date.parse(due) > RATE_MAX_AGE[currency] * 86400000)
     throw Error(currency + " release calendar outside lag policy");
   const selected = rows.map(r => RateObservation.parse(r)).filter(r => r.currency === currency && r.date <= week.session
     && Date.parse(r.published ?? r.retrieved) <= Date.parse(week.cutoff)).sort((a,b) => b.date.localeCompare(a.date));

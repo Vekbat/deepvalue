@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Node --require preloader */
 // Preload in every Node subprocess in frozen staging. Fail immediately on a
 // TCP/TLS request; allow local IPC used by the compiler and browser harness.
 const net = require("node:net");
