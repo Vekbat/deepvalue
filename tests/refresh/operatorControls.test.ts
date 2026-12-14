@@ -5,10 +5,17 @@ import { join } from "node:path";
 import { latestCheck, operatorGuard } from "../../scripts/refresh/publishControls.mjs";
 import { ReviewHold, recordHold } from "../../scripts/refresh/holds";
 
-it("re-reads live variables and fails closed on changes, missing values and API failures",()=>{
-  const env={ALLOW:"true",STOP:"false"};
+const allowed={ALLOW:"true",STOP:"false"};
+const workflow="actions/workflows/refresh.yml";
+const denied=Object.assign(new Error("gh api failed"),{
+  status:1,stderr:"gh: Resource not accessible by integration (HTTP 403)",
+});
+
+it("checks the live workflow every time, even with readable variables",()=>{
   const values:Record<string,string>={DEEPVALUE_PUBLISH:"true",DEEPVALUE_STOP:"false"};
-  const guard=()=>operatorGuard(env,(path:string)=>{
+  let state="active";
+  const guard=()=>operatorGuard(allowed,(path:string)=>{
+    if(path===workflow) return {state};
     const name=path.split("/").pop()!;
     return {name,value:values[name]};
   });
@@ -18,9 +25,49 @@ it("re-reads live variables and fails closed on changes, missing values and API 
   values.DEEPVALUE_STOP="false";
   values.DEEPVALUE_PUBLISH="false";
   expect(guard).toThrow(/PUBLISH/);
-  expect(()=>operatorGuard(env,()=>null)).toThrow();
-  expect(()=>operatorGuard(env,()=>{throw Error("403");})).toThrow("403");
-  expect(()=>operatorGuard({...env,STOP:"true"},()=>null)).toThrow(/disabled/);
+  values.DEEPVALUE_PUBLISH="true";
+  for(state of ["disabled_manually","disabled_inactivity","deleted",""]) expect(guard).toThrow(/suspended/);
+});
+
+it("uses job-start controls plus live workflow state only on a variable permission denial",()=>{
+  const notes:string[]=[];
+  let state="active";
+  const api=(path:string)=>{
+    if(path===workflow)return {state};
+    throw denied;
+  };
+  const guard=()=>operatorGuard(allowed,api,(msg:string)=>notes.push(msg));
+  guard();
+  expect(notes).toHaveLength(1);
+  expect(notes[0]).toMatch(/Variables read.*Disable the weekly workflow/);
+  state="disabled_manually";
+  expect(guard).toThrow(/suspended/);
+  for(const env of [{...allowed,ALLOW:"false"},{...allowed,STOP:"true"},{ALLOW:"true"},{STOP:"false"}])
+    expect(()=>operatorGuard(env,api)).toThrow(/disabled/);
+  expect(()=>operatorGuard(allowed,()=>{throw denied;})).toThrow("gh api failed");
+});
+
+it("enforces every readable control even if the other is denied",()=>{
+  for(const [name,value] of [["DEEPVALUE_STOP","true"],["DEEPVALUE_PUBLISH","false"],["DEEPVALUE_STOP","False"]]){
+    expect(()=>operatorGuard(allowed,(path:string)=>{
+      if(path===workflow)return {state:"active"};
+      if(path.endsWith(name))return {name,value};
+      throw Object.assign(new Error("Forbidden"),{status:403});
+    })).toThrow(name);
+  }
+});
+
+it("rejects missing, malformed, rate-limited and unavailable controls",()=>{
+  for(const invalid of [null,{}, {name:"DEEPVALUE_PUBLISH",value:true},{name:"other",value:"true"}])
+    expect(()=>operatorGuard(allowed,(path:string)=>path===workflow?{state:"active"}:invalid)).toThrow(/PUBLISH/);
+  for(const error of [new Error("403"),new Error("ETIMEDOUT"),
+    Object.assign(new Error("API rate limit exceeded"),{status:403}),
+    Object.assign(new Error("gh api failed"),{status:1,stderr:"gh: secondary rate limit (HTTP 403)"}),
+    ...[401,404,429,503].map(status=>Object.assign(new Error("Unavailable"),{status}))])
+    expect(()=>operatorGuard(allowed,(path:string)=>{
+      if(path===workflow)return {state:"active"};
+      throw error;
+    })).toThrow(error.message);
 });
 
 it("uses only the newest Actions check on this exact head, even when pending",()=>{

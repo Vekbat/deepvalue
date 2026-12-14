@@ -23,7 +23,7 @@ const git=(...args)=>execFileSync("git",args,{encoding:"utf8",timeout:120000}).t
 const api=(path,body,method="POST")=>{
   const args=["api","repos/"+repo+"/"+path];
   if(body)args.push("--method",method,"--input","-");
-  const result=execFileSync("gh",args,{encoding:"utf8",input:body?JSON.stringify(body):undefined,maxBuffer:12e6,timeout:45000});
+  const result=execFileSync("gh",args,{encoding:"utf8",stdio:"pipe",input:body?JSON.stringify(body):undefined,maxBuffer:12e6,timeout:45000});
   return result.trim()?JSON.parse(result):null;
 };
 const note=s=>{console.log(s);appendFileSync(env.GITHUB_STEP_SUMMARY,s+"\n\n");};
@@ -34,10 +34,13 @@ const status=async()=>{
   assert(res.ok);
   return res.json();
 };
-const controls=()=>operatorGuard(env,api);
+let reportedFallback=false;
+const controls=()=>operatorGuard(env,api,message=>{
+  if(!reportedFallback) note(message);
+  reportedFallback=true;
+});
 async function guard() {
   controls();
-  assert.equal(api("actions/workflows/refresh.yml").state,"active","Weekly workflow suspended");
   assert.equal(main(),base,"Main has changed");
   const current=await status();
   assert(current.id===prior && current.revision===base && current.date<session,"Production has changed");
@@ -74,6 +77,7 @@ async function test(ref,sha) {
     api(path+"/dispatches",{ref,inputs:{snapshot:id,tree}});
     for(let n=0;n<20;n++){
       await sleep(6000);
+      controls();
       run=runs().find(r=>r.id!==old);
       if(run)break;
     }
@@ -181,7 +185,7 @@ if(command==="propose") {
   await verifyMain(merged,base);
 } else if(command==="resume"){
   controls();
-  assert(main()===base && api("actions/workflows/refresh.yml").state==="active");
+  assert.equal(main(),base,"Main has changed");
   const merged=api("git/commits/"+base);
   assert(merged.tree.sha===tree && merged.parents.length===2);
   const [previous,head]=merged.parents.map(p=>p.sha);
