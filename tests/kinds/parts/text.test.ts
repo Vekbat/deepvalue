@@ -1,14 +1,7 @@
-// The figures the parts companies state only in their 10-K text (src/data/sector/text/parts-text.json): each quote is
-// found word for word in the filing where the shared EDGAR cache holds it (skipped where it does not, as on CI), a
-// figure the filing does not state is left empty and says so, and the spec's part notes carry that note.
-
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { filingEvidence } from "../../fixtures/filingEvidence";
 import type { CompanyFinancials } from "@/data/model";
-import { filingWords } from "@/data/sector/text/filingWords";
 import { PARTS_TEXT, partsTextFor, partsTextForm, partsTextLatest } from "@/data/sector/text/partsText";
 import { partsSpec } from "@/workspace/kinds/parts";
 import type { KindContext } from "@/workspace/kinds/types";
@@ -81,25 +74,13 @@ describe("the spec's part notes", () => {
   });
 });
 
-// The filings themselves, from the shared EDGAR cache where this machine has one (filled through the lock).
-const cacheDirs = [process.env.EDGAR_CACHE_DIR, join(homedir(), "deepvalue-work", "edgar-cache"), join(tmpdir(), "deepvalue-edgar-cache")].filter(
-  (dir): dir is string => typeof dir === "string" && dir.length > 0,
-);
-const cached = (url: string): string | null => {
-  const name = `${createHash("sha256").update(url).digest("hex").slice(0, 32)}.json`;
-  for (const dir of cacheDirs) {
-    const path = join(dir, name);
-    if (existsSync(path)) return JSON.parse(readFileSync(path, "utf8")) as string;
-  }
-  return null;
-};
-
 describe("parts text figures against the filings", () => {
-  for (const document of [...new Set(PARTS_TEXT.map((entry) => entry.document))]) {
-    const html = cached(document);
-    it.skipIf(html === null)(`finds every quote word for word in ${document.split("/").at(-1)}`, () => {
-      const words = filingWords(html!);
-      for (const entry of PARTS_TEXT.filter((e) => e.document === document)) expect(words.includes(entry.quote), `${entry.ticker} ${entry.figure}`).toBe(true);
+  for (const [url, entries] of Map.groupBy(PARTS_TEXT, (entry) => entry.document)) {
+    const { ticker, accession } = entries[0]!;
+    const evidence = filingEvidence({ ticker, accession, url }, "filingWords");
+    it(`[${evidence.scope}] verifies every quote in ${url.split("/").at(-1)}`, () => {
+      for (const entry of entries) expect([entry.ticker, entry.accession]).toEqual([ticker, accession]);
+      evidence.verify(entries.map((entry) => entry.quote));
     });
   }
 });

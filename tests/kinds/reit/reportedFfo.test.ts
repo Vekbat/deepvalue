@@ -1,29 +1,9 @@
-// FFO as the REITs report it (src/data/sector/text/reit-ffo.json): every entry points at its 10-K, says how its figure
-// a share was reached, and quotes the filing for every figure; where the filing is in the shared EDGAR cache, each
-// quote is found in it word for word and states its figure (skipped where the cache is absent, as in CI).
-
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { filingEvidence } from "../../fixtures/filingEvidence";
 import { REIT_REPORTED_AFFO, reportedAffoOf, reportedAffoPerShare } from "@/data/sector/text/reitAffo";
 import { REIT_TEXT_LINES } from "@/data/sector/text/reitTextLines";
 import { REIT_REPORTED_FFO, quotedValue, reportedFfoAmount, reportedFfoOf, reportedFfoPerShare, type FilingQuote } from "@/data/sector/text/reitFfo";
-import { reitFilingText } from "../../../scripts/precedents/reit";
 import { PRO_FORMA_QUARTER } from "@/workspace/kinds/reit";
-
-const cacheDirs = [process.env.EDGAR_CACHE_DIR, join(homedir(), "deepvalue-work", "edgar-cache"), join(tmpdir(), "deepvalue-edgar-cache")].filter(
-  (dir): dir is string => typeof dir === "string" && dir.length > 0,
-);
-const cachedFiling = (url: string): string | null => {
-  const name = `${createHash("sha256").update(url).digest("hex").slice(0, 32)}.json`;
-  for (const dir of cacheDirs) {
-    const path = join(dir, name);
-    if (existsSync(path)) return JSON.parse(readFileSync(path, "utf8")) as string;
-  }
-  return null;
-};
 
 const statedValue = quotedValue;
 const quotesOf = (entry: (typeof REIT_REPORTED_FFO)[number]): FilingQuote[] =>
@@ -159,10 +139,9 @@ describe("REIT lines read from a 10-K's words", () => {
   });
 
   for (const entry of REIT_TEXT_LINES) {
-    const html = cachedFiling(entry.url);
-    it.skipIf(html === null)(`finds every quote for ${entry.ticker}'s ${entry.line} in its ${entry.form}`, () => {
-      const text = reitFilingText(html!);
-      for (const quote of [...entry.quotes, ...(entry.ffoShares ? [entry.ffoShares] : [])]) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
+    const evidence = filingEvidence(entry, "reitFilingText");
+    it(`[${evidence.scope}] verifies ${entry.ticker}'s ${entry.line} in its ${entry.form} (${entry.fiscalYear}, ${entry.charged?.inLine ?? entry.periodEnd})`, () => {
+      evidence.verify([...entry.quotes, ...(entry.ffoShares ? [entry.ffoShares] : [])].map((quote) => quote.words));
     });
   }
 });
@@ -179,27 +158,26 @@ describe("reported FFO against the filings", () => {
       });
       continue;
     }
-    const html = cachedFiling(entry.url);
-    it.skipIf(html === null)(`finds every FFO quote for ${entry.ticker} in its 10-K`, () => {
-      const text = reitFilingText(html!);
-      for (const quote of quotesOf(entry)) expect(text.includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
+    const evidence = filingEvidence(entry, "reitFilingText");
+    it(`[${evidence.scope}] verifies every FFO quote for ${entry.ticker} in its 10-K`, () => {
+      evidence.verify(quotesOf(entry).map((quote) => quote.words));
     });
   }
   // A count restated by a reverse acquisition's exchange ratio: the ratio's words are found in the filing that states it.
   for (const ratio of REIT_REPORTED_FFO.flatMap((entry) => quotesOf(entry).flatMap((quote) => (quote.exchangeRatio ? [{ ticker: entry.ticker, ...quote.exchangeRatio }] : [])))) {
-    const html = cachedFiling(ratio.url);
-    it.skipIf(html === null)(`finds the exchange ratio for ${ratio.ticker} in ${ratio.accession}`, () => {
-      expect(reitFilingText(html!).includes(ratio.words), ratio.words).toBe(true);
+    const evidence = filingEvidence(ratio, "reitFilingText");
+    it(`[${evidence.scope}] verifies the exchange ratio for ${ratio.ticker} in ${ratio.accession}`, () => {
+      evidence.verify([ratio.words]);
     });
   }
 });
 
 describe("pro forma quarters a filing states", () => {
   for (const [ticker, entry] of Object.entries(PRO_FORMA_QUARTER)) {
-    const html = cachedFiling(entry.url);
-    it.skipIf(html === null)(`finds ${ticker}'s pro forma rental income in ${entry.accession}`, () => {
+    const evidence = filingEvidence({ ...entry, ticker }, "reitFilingText");
+    it(`[${evidence.scope}] verifies ${ticker}'s pro forma rental income in ${entry.accession}`, () => {
       expect(entry.url.includes(`/${entry.accession.replace(/-/g, "")}/`)).toBe(true);
-      expect(reitFilingText(html!).includes(entry.words), entry.words).toBe(true);
+      evidence.verify([entry.words]);
       expect(entry.words.split("$ ")[1]!.trim().replace(/,/g, "") + "000").toBe(String(entry.value));
     });
   }
@@ -224,6 +202,7 @@ describe("reported AFFO", () => {
 
   it("gives each figure from the words that state it, and divides by the FFO's own diluted count where it computes one", () => {
     for (const entry of REIT_REPORTED_AFFO) {
+      if (entry.basis !== "none") expect(affoQuotes(entry).length).toBeGreaterThan(0);
       for (const quote of affoQuotes(entry)) expect(quote.words.includes(quote.stated), `${entry.ticker}: ${quote.words}`).toBe(true);
       if (entry.basis === "none") {
         expect(entry.perShare).toBeNull();
@@ -272,13 +251,15 @@ describe("reported AFFO", () => {
       });
       continue;
     }
-    const html = cachedFiling(entry.url);
-    it.skipIf(html === null)(`finds every AFFO quote for ${entry.ticker} in its filing`, () => {
-      for (const quote of affoQuotes(entry)) {
-        const own = quote.url ? cachedFiling(quote.url) : html;
-        if (own === null) continue;
-        expect(reitFilingText(own).includes(quote.words), `${entry.ticker}: ${quote.words}`).toBe(true);
-      }
-    });
+    // A quarterly release needs its own evidence even when the annual release is cached.
+    const byFiling = Map.groupBy(affoQuotes(entry), (quote) => quote.url ?? entry.url);
+    for (const [url, quotes] of byFiling) {
+      const accession = quotes[0]!.accession ?? entry.accession;
+      const evidence = filingEvidence({ ticker: entry.ticker, accession, url }, "reitFilingText");
+      it(`[${evidence.scope}] verifies ${entry.ticker}'s AFFO quotes in ${accession}`, () => {
+        for (const quote of quotes) expect(quote.accession ?? entry.accession).toBe(accession);
+        evidence.verify(quotes.map((quote) => quote.words));
+      });
+    }
   }
 });

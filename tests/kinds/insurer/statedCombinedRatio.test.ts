@@ -1,15 +1,8 @@
-// The combined ratio each insurer states in its 10-K (src/data/sector/text/insurer-combined-ratio.json): every entry
-// cites its filing, and, where the shared EDGAR cache holds the document, its quote is found word for word in it with
-// the heading that names its basis shortly before. On CI, without the cache, the filing checks are skipped.
-
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { filingEvidence } from "../../fixtures/filingEvidence";
 import { STATED_COMBINED_RATIOS, statedCombinedRatios } from "@/data/sector/text/insurerCombinedRatio";
-import { plain } from "../../../scripts/capture-precedents";
 
 /** The underwriting families' members (P&C, the reinsurer, AIG, Loews for CNA): Assurant and the life insurers state none. */
 const STATING = "ACGL ALL CB CINF EG HIG PGR TRV WRB AIG L".split(" ");
@@ -45,28 +38,19 @@ describe("the combined ratios insurers state", () => {
   });
 });
 
-// The filings themselves, from the shared EDGAR cache where this machine has one, as the bank precedents test reads them.
-const cacheDirs = [process.env.EDGAR_CACHE_DIR, join(homedir(), "deepvalue-work", "edgar-cache"), join(tmpdir(), "deepvalue-edgar-cache")].filter(
-  (dir): dir is string => typeof dir === "string" && dir.length > 0,
-);
-const cachedFiling = (url: string): string | null => {
-  const name = `${createHash("sha256").update(url).digest("hex").slice(0, 32)}.json`;
-  for (const dir of cacheDirs) {
-    const path = join(dir, name);
-    if (existsSync(path)) return JSON.parse(readFileSync(path, "utf8")) as string;
-  }
-  return null;
-};
-
 describe("the stated combined ratios against the filings", () => {
   for (const e of STATED_COMBINED_RATIOS) {
-    const html = cachedFiling(e.document);
-    it.skipIf(html === null)(`finds ${e.ticker}'s ${e.segment ?? e.basis} ratio word for word in its 10-K, under the heading that names its basis`, () => {
-      const text = plain(html!);
-      const at = text.indexOf(e.quote);
-      expect(at, `${e.ticker}: ${e.quote}`).toBeGreaterThanOrEqual(0);
-      const heading = text.lastIndexOf(e.basisQuote, at);
-      expect(heading, `${e.ticker}: ${e.basisQuote}`).toBeGreaterThanOrEqual(0);
+    const evidence = filingEvidence({ ...e, url: e.document }, "plain");
+    it(`[${evidence.scope}] verifies ${e.ticker}'s ${e.segment ?? e.basis} ratio under its 10-K basis heading`, () => {
+      const { full, offsets } = evidence.verify([e.quote, e.basisQuote]);
+      const [at, heading] = offsets;
+      if (full !== null) {
+        expect(full.indexOf(e.quote)).toBe(at);
+        expect(full.lastIndexOf(e.basisQuote, at)).toBe(heading);
+      }
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(heading).toBeGreaterThanOrEqual(0);
+      expect(heading).toBeLessThanOrEqual(at);
       expect(at - heading, e.ticker).toBeLessThan(WINDOW);
     });
   }

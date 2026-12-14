@@ -1,0 +1,743 @@
+{
+  "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000009/q42025earningspressrelea.htm": {
+    "ticker": "IRM", "parser": "reitFilingText",
+    "sha256": "0d7d0b6b59d4e59a3d0b44476a26e7110effa214feed314e16e4798e4f42d305",
+    "excerpts": [
+      {"spans":[[35959,96],[35959,74]],"digest":"4a1a8792ee69aef026c3e124deac199417be3b3aed3e611b456f1695813f0e9e"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1020569/000102056926000013/irm-20251231.htm": {
+    "ticker": "IRM", "parser": "reitFilingText",
+    "sha256": "195c948f7aceaeae5b89606f4da5347b5b87b73524e205882cf91ddd279edab7",
+    "excerpts": [
+      {"spans":[[243162,374]],"digest":"ff3d0c69efa2de4d4197b33706a13763c3e3f20ac7a607101d67ce58553eb328"},
+      {"spans":[[243162,384]],"digest":"467b423998713f9da49df6e3632cac10f88ffdedb8eb2c3eed9a6234e7ab3330"},
+      {"spans":[[244872,55]],"digest":"67e1041d58a77d6565392d92351ec1982f6b7965aa96dc7426d68b9212289559"},
+      {"spans":[[215468,71],[393499,43]],"digest":"6b03ef312a303378f8d5a1d7a6ec770daabaf7067e7629cac82b30b19868f2d6"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1028918/000119312525141461/d85421ddefm14a.htm": {
+    "ticker": "PPBI", "parser": "bankFilingText",
+    "sha256": "7032188ca5cee8c56b67149481341821e691cafac46059fa0555eb3fdba253ff",
+    "excerpts": [
+      {"spans":[[305892,133],[306797,79],[306593,63],[306877,30]],"digest":"a3c3e5e563d1252cc9da6e5e3dca73d3f276f67a316063365733b733bdbbfe2f"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1033012/000119312521200556/d125734ddefm14a.htm": {
+    "ticker": "FBC", "parser": "bankFilingText",
+    "sha256": "f22c1cfdf066498c452f7a268a547f271e8aded803f2fa983cc197958fe8cba2",
+    "excerpts": [
+      {"spans":[[288147,143],[288800,65],[288866,43],[289016,28]],"digest":"bd235147ab6395fb86bb3bc9de5a058d5690a55973942417bd52d667ea6092fd"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1034054/000119312525100556/d788453dex991.htm": {
+    "ticker": "SBAC", "parser": "reitFilingText",
+    "sha256": "30afdffedbdeedcf37d6121ecc8bc4b09b922c43192d4deeddcebdd61672525f",
+    "excerpts": [
+      {"spans":[[41968,101]],"digest":"d7902791c29e09213a777a9ed0404ac5e3256ef9d3a9f0192314e1afa0fac943"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1034054/000119312525172604/d36808dex991.htm": {
+    "ticker": "SBAC", "parser": "reitFilingText",
+    "sha256": "9ea5545763f2e76ebbe61dc68b7c78b5f9adf7e3b4ea19a52943e4abec9db609",
+    "excerpts": [
+      {"spans":[[42047,101]],"digest":"66154b53047eb16c94f73d6a20712ad2e33d18fc85ea5effa4dd952958509973"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1034054/000119312525262644/d94208dex991.htm": {
+    "ticker": "SBAC", "parser": "reitFilingText",
+    "sha256": "918e128b583dcc1205a43202c12a98ad28e9193c7264b3e652a50b88ceb8cfea",
+    "excerpts": [
+      {"spans":[[41868,101]],"digest":"2a357bdf25fc7cc7282255206e0a82d46cdb3d6c14931a9999cddbb289a4505b"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1034054/000119312526076767/d106126dex991.htm": {
+    "ticker": "SBAC", "parser": "reitFilingText",
+    "sha256": "ee3302fda7bb65f269888b8bee06f8da6487e766f523c4ae476fe45073a34145",
+    "excerpts": [
+      {"spans":[[43520,101],[24446,39]],"digest":"31626e952aa75ae5b16f649adffc25f1997aac5c99ab89a440881124ecfb9862"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1035443/000103544326000013/are-20251231.htm": {
+    "ticker": "ARE", "parser": "reitFilingText",
+    "sha256": "4054a7ca24f03e2f2ddfabf4aa176b929485ce33b78112f2dd04d7de29db4180",
+    "excerpts": [
+      {"spans":[[595128,120],[592164,119]],"digest":"27aa09a06d122ad0255847dedc7cf3de4432c5f581aa2b675fa910b10f0d1e67"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1035443/000103544326000076/are-20260930.htm": {
+    "ticker": "ARE", "parser": "reitFilingText",
+    "sha256": "2a9c7cc8ec15a1e568ba44015ea22a6e050a727578c3440741460e54f6bfbe14",
+    "excerpts": [
+      {"spans":[[357372,295]],"digest":"a903d0c39f5e40a2ccaf744bc65464bee9e449b6dda1678b11bbbd6615b84f9d"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1037540/000103754026000006/bxp-20251231.htm": {
+    "ticker": "BXP", "parser": "reitFilingText",
+    "sha256": "4e1615df50396c9e3b5d338f07dde1b97c91d678ccb928d75b1a950b2430877c",
+    "excerpts": [
+      {"spans":[[686623,43],[686581,41],[686531,49],[686482,48]],"digest":"8b4ea3b9126425b159154c17b0096427b10768677e3509674ccd940a021da222"},
+      {"spans":[[452340,77],[452969,74]],"digest":"7ac2b1a3fc73e9bb0368e4673f37694331808ed97c78465f532c6f21befe028c"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1045609/000119312526051453/pld-20251231.htm": {
+    "ticker": "PLD", "parser": "reitFilingText",
+    "sha256": "6916c4e3ee853de0950ee00fb709a5b9a4da62e3226fb22023e31fb6d39e7367",
+    "excerpts": [
+      {"spans":[[260940,74],[299298,58]],"digest":"a63ec84a72bba95c2eddc6df7ae8b5daf0712f704fcc9d1ac1c7f7a67fd47a0c"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1051470/000105147026000008/q42025earningsrelease.htm": {
+    "ticker": "CCI", "parser": "reitFilingText",
+    "sha256": "f47904538c4d573a67c4d87556c88ba1848b47ce7613a73f65999d6062ff2f98",
+    "excerpts": [
+      {"spans":[[2873,75],[2873,36]],"digest":"71e7ca3a63141d155ecacb366b27a1f9f4462cf321d69eb89b2cad837bcf5b26"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1053507/000105350726000035/amt-20251231.htm": {
+    "ticker": "AMT", "parser": "reitFilingText",
+    "sha256": "eb5cf27f7ce86110762db3f292d33fd7283bc8c982ff5f75c2a3418aa80f4dba",
+    "excerpts": [
+      {"spans":[[560894,77]],"digest":"95f04f9cd543b6a03425d4d3f38f0a399a0dfe020f2eacf05e784f3585ac7265"},
+      {"spans":[[271499,83],[573952,58]],"digest":"b5814d4dfccf46f653271475e4b22bc16f9ba22bfb131da11f245f058e102195"},
+      {"spans":[[272402,77],[573952,58]],"digest":"b46d59fddc550e7df1de4a29feebffd36a88957f4f461b765ac513e67b884278"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1059556/000105955625000025/mco-20241231.htm": {
+    "ticker": "MCO", "parser": "filingWords",
+    "sha256": "6c2bfa009b7097131a5f93a23e5f648197e53929d3844837c9f161e23cae35d9",
+    "excerpts": [
+      {"spans":[[368292,184],[368478,100]],"digest":"b8018734feee80a534e6e2d6da8e0643acd5823b791576ef693f38324486b160"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1063761/000110465926019419/spg-20251231x10k.htm": {
+    "ticker": "SPG", "parser": "reitFilingText",
+    "sha256": "966b5da96c14901b49a72ba3766b69809113ecf35326e0bbebfe5a7c42d9e089",
+    "excerpts": [
+      {"spans":[[373580,29],[372310,106]],"digest":"881d9696f9e2a37f255b9debe57a2677115614f6c5662795bdccbb171c62e8ce"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1067983/000095017024019719/brka-20231231.htm": {
+    "ticker": "BRK-B", "parser": "filingWords",
+    "sha256": "5c38394c5a6f49e855505476b5a2b01e2d0ecd30e25bd5344eb3bd195575100f",
+    "excerpts": [
+      {"spans":[[207275,131],[207275,131]],"digest":"22be1f29e12e4fe7460165efd91c05822149adc2ccb64bc9228c344ad23efd01"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1067983/000119312526083899/brka-20251231.htm": {
+    "ticker": "BRK-B", "parser": "filingWords",
+    "sha256": "358b1a61b60020bdc9c43ee1990aa9cf0d20f3f1ff8eee451d8980f01d63fc57",
+    "excerpts": [
+      {"spans":[[202470,131],[202470,131],[202470,131],[183154,129],[183154,129],[183154,129]],"digest":"43f9ac512d38ad353804e6894b585058cca6f7af8ae34aff97db022154491e8c"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1067983/000119312526452412/brka-20260930.htm": {
+    "ticker": "BRK-B", "parser": "filingWords",
+    "sha256": "5d0ff04961b5cd7dfe2fcc1f2bcbc1ff049bb8f7c9e18f17f30052f1fdcf1378",
+    "excerpts": [
+      {"spans":[[122427,113]],"digest":"cd8f1d3b1f31c01c24b331a6c4d1622c86eccb202b12d28cc49c2dd973d80bb8"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1070154/000114036121023758/nt10023441x6_defm14a.htm": {
+    "ticker": "STL", "parser": "bankFilingText",
+    "sha256": "b418657737a8237bc0745b161c7fc76c1533d43e6b15bf4783f1e312e74db672",
+    "excerpts": [
+      {"spans":[[403553,145],[404135,63],[404199,57],[404381,64]],"digest":"dde6517c78485088ed57876352813118e7fd1a43d9aa0f803458826f014408b6"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1070750/000107075026000054/hst-20251231.htm": {
+    "ticker": "HST", "parser": "reitFilingText",
+    "sha256": "2d44408aaf339a26fc2d54367690840783d0e25fef02dfbea05ed4e5761a99e0",
+    "excerpts": [
+      {"spans":[[229937,30]],"digest":"4280a6caaca0edfe4d04984700105a8bc27fefccb9bb8be437840627a10cbca3"},
+      {"spans":[[310359,181]],"digest":"47069e0f882bac9cfa1a3c2bbf997062b3e12364cf4e9edd79854e79401448f7"},
+      {"spans":[[337216,35],[336844,82]],"digest":"8c3402af78744a8967708e86c8723b8c5c591877c15535b05e490dd04b45e844"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1070750/000107075026000126/hst-20260630.htm": {
+    "ticker": "HST", "parser": "reitFilingText",
+    "sha256": "b86ae6fd22cf408948a0358ff7879ac008a1e48c4e61f37150ff6d1c5eee8244",
+    "excerpts": [
+      {"spans":[[66404,233]],"digest":"1c06b3296585220dafea52cb7f713047c054cdba012b38609c0cbea15d370c30"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1079577/000119312515323801/d91438ddefm14a.htm": {
+    "ticker": "SFG", "parser": "insurerFilingText",
+    "sha256": "9e0be40e7e5d29adf2e72ed2635dec971011e61322d20e91564c83660db21917",
+    "excerpts": [
+      {"spans":[[171534,56],[171657,111],[170901,177]],"digest":"7a8c779ea27fe952a987b8ab2ae429874256748ca4821baf342ce72b7a627c67"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1095073/000109507326000006/eg-20251231.htm": {
+    "ticker": "EG", "parser": "plain",
+    "sha256": "b499240939194fa895369599ac86b62b6d91897d277c66d1937594af43cc3e7f",
+    "excerpts": [
+      {"spans":[[286269,97],[286085,41]],"digest":"5e7d300faac3285e98f98ca4637b67902b5f9cbba4d96a2d6943835bbdf06456"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1101239/000110123926000032/eqix-20251231.htm": {
+    "ticker": "EQIX", "parser": "reitFilingText",
+    "sha256": "93b82ff9e4f95211b5d399f136832a4928551c7abc72d6592366e83c522d4515",
+    "excerpts": [
+      {"spans":[[293205,111],[359586,61]],"digest":"b4716161bfd0e399b3b9b18d2a01ccee010fcdff0984483fb0f23b877e707cb4"},
+      {"spans":[[294209,48],[359586,61]],"digest":"1a633c37b7065ebfe3697c891b0233c40052d45540b6e87a3d9b455de43531d3"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1129633/000117494715001684/t1502501_defm14a.htm": {
+    "ticker": "PNX", "parser": "insurerFilingText",
+    "sha256": "f50f8726d914837966a9b314406ae577340a658b7610a3900523b82bf53fb85c",
+    "excerpts": [
+      {"spans":[[207057,70],[207682,98],[207781,88],[206890,140],[135654,185]],"digest":"9d9b7c7ade437f22247ae8fc66848c7855166dcb31fe721442e1026009e19088"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1139812/000119312518238250/d592854ddefm14a.htm": {
+    "ticker": "MBFI", "parser": "bankFilingText",
+    "sha256": "9d2e84801feca6cc60af42eb5c30153d3443b4fe353dd4fd548f01208a2e865b",
+    "excerpts": [
+      {"spans":[[256103,147],[257232,85],[256976,91],[257318,69]],"digest":"06718643a5a872150487dfa71a66ffdc66db96befac1f7b76009b88fee1d0427"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/11544/000001154426000005/wrb-20251231.htm": {
+    "ticker": "WRB", "parser": "plain",
+    "sha256": "1a996578d207000005f78dc9845689bbff44bdc37eae2c663b2cf25aaeed096c",
+    "excerpts": [
+      {"spans":[[336506,53],[336334,48]],"digest":"8aebcdbea9f348aae03f54b88e3b254fa41d97b0e56289b20f4f647a90ab974c"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1171825/000114036120029429/nt10016461x5_defm14a.htm": {
+    "ticker": "CIT", "parser": "bankFilingText",
+    "sha256": "c272357b53fbc6311c579d0eb7ab9f676ae417a27c205178c07281fbd595b18c",
+    "excerpts": [
+      {"spans":[[362676,143],[363249,55],[363356,68],[363494,70]],"digest":"45bfadbac43a52a8de20c593b36e201aced24f5a1fffd4d8a4d0be7a78e7d5b0"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1195933/000119312518139272/d575320ddefm14a.htm": {
+    "ticker": "IPCC", "parser": "insurerFilingText",
+    "sha256": "3cb8e86c89ad05abbea0fc29414cbaaf5f21d1691647c349181c28252d3843b1",
+    "excerpts": [
+      {"spans":[[542527,130],[545571,75],[545647,34],[545977,30]],"digest":"61b6d7b5e023b9e896f873652b96c9325ca0cde3707283213c188bdb56958b82"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1267395/000119312518319595/d636466ddefm14a.htm": {
+    "ticker": "AHL", "parser": "insurerFilingText",
+    "sha256": "d4fca12cda0cb51a98de62bb0ef0660d19c3aaf2b65604fa67a3fdfd83e7fcc6",
+    "excerpts": [
+      {"spans":[[207767,105],[207897,47],[207767,64],[207633,132]],"digest":"51a04743e4abf7ccdcd327fc3e9fd0c9b951df198b94e75d2ad1cfcbb0f7d345"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1289236/000119312515396849/d78293ddefm14a.htm": {
+    "ticker": "BMR", "parser": "reitFilingText",
+    "sha256": "a813e95a679ebb7c3d7cda6948c624e20642d58718cbdb606f337012e8706ca6",
+    "excerpts": [
+      {"spans":[[256543,107],[23092,121],[256724,255],[256086,226],[253217,433]],"digest":"0d903b5fd289ff669012840df7fc57d9d4c2873ce360c0b307aa9c5eeff0c47e"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1289490/000128949026000011/exr-20251231.htm": {
+    "ticker": "EXR", "parser": "reitFilingText",
+    "sha256": "c93c434cace983a3fca7826559a7fdc24b8f0437a0620f2783d6149bc8473f04",
+    "excerpts": [
+      {"spans":[[258116,120]],"digest":"8d222c373fb355a30b20f1d5cab1b4f12a4d2b01cdff092493d4254257091689"},
+      {"spans":[[258220,34]],"digest":"b70745b12e01e53ed03d200e5c6bdb5f812cd2dc8c83e5613c26e1a708868481"},
+      {"spans":[[258237,32]],"digest":"d5a06b1cb0db88b17195c43dcd6e59e82a1fbe7ee15c7804d77776cd588591d8"},
+      {"spans":[[258250,34]],"digest":"a5e5f3860ec2163ae8945af61072bba79ffb33777257381b77dd118e38ea116d"},
+      {"spans":[[258265,34]],"digest":"c89ba42a4722ad73c1882f8429754b682f6a5137f1eeece3bf13bdf09f2af64b"},
+      {"spans":[[258280,34],[258295,32],[258310,30],[258323,30],[258336,36],[258349,49]],"digest":"acb004d1a390dc2a411ad29ad5eeaf4675d1fd6c952af900a29d499d57cbed8b"},
+      {"spans":[[156100,86],[229078,65],[228368,25]],"digest":"ba9cae8d4b9d30a9945fd168d670965ccd616337faafcd738c5380e72bedf31b"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1297996/000110465926010887/dlr-20260205xex99d1.htm": {
+    "ticker": "DLR", "parser": "reitFilingText",
+    "sha256": "e16536d16552185e6c055e2aa1ab47b9eeb7563582f862f93234481213c30236",
+    "excerpts": [
+      {"spans":[[42364,64],[42013,113]],"digest":"835625eda291c92aece4cd3cf6bbd253e0fdbca9fa6741d395b1885db594be0f"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1297996/000110465926015365/dlr-20251231x10k.htm": {
+    "ticker": "DLR", "parser": "reitFilingText",
+    "sha256": "4f29d050f47d750e1540b44443b7dbd1b9923533bccc40d8a16e676d8670d0b8",
+    "excerpts": [
+      {"spans":[[595427,73]],"digest":"9a16baccb72ebc35017388d96d3ad934a572df37462107cda3456eb65d8eb6fd"},
+      {"spans":[[399090,44],[398947,68]],"digest":"5ee845e28188c56c7153cec46f7b03f71f5725b1ee6a1962633947a9d6203142"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1378946/000119312521129023/d154318ddefm14a.htm": {
+    "ticker": "PBCT", "parser": "bankFilingText",
+    "sha256": "df1b99bd89253b6a7b8c708a8f435d7a3caafb81e3734f5523913eb44fbee863",
+    "excerpts": [
+      {"spans":[[347282,172],[361615,136],[361776,25],[361987,26]],"digest":"bb31ae64b4a2bfa69605c090f56fff74ea7498dd3165e61a1a0791ded8f20af7"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1385157/000110465925109150/tel-20250926x10k.htm": {
+    "ticker": "TEL", "parser": "filingWords",
+    "sha256": "edd88d9d4247422115f294df582a71220cfb49326fb9042ac4e6f4661819b7f3",
+    "excerpts": [
+      {"spans":[[276453,84],[273190,28]],"digest":"0085065053da0b6aa32250ce073a704b87c27b3cf2bd3d02d67289c1d34837b4"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1385157/000110465926124497/tel-20260925x10k.htm": {
+    "ticker": "TEL", "parser": "filingWords",
+    "sha256": "540b1cba7efdcf2fff51bd32b9480fc6070954cd459b8d794c804a78b961dee3",
+    "excerpts": [
+      {"spans":[[265818,85],[262602,28]],"digest":"92295473552a770392b317ba5cf64f7662258062457c92d25821854c57d51f9c"},
+      {"spans":[[265054,82],[262602,28]],"digest":"5838b2ac76b888ffbdf1aebce8f501a6da916857b19bf1c513507c9987040b75"},
+      {"spans":[[264082,81],[262602,28]],"digest":"1a133bdfbdaa5950c59174bd4e95fffff93e347156868984ad21b5e8e81eb8f5"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1393311/000162828026007696/psa-20251231.htm": {
+    "ticker": "PSA", "parser": "reitFilingText",
+    "sha256": "4288c0fa0128921088ed52ae802736397d78a53419479bacef2b20ef26d1c89f",
+    "excerpts": [
+      {"spans":[[157397,35],[156298,42]],"digest":"5129af17248fd29e41cd4834f1bd0b4390407cdba88f33a041bf782dd94b02c4"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1403385/000104746915007608/a2225990zdefm14a.htm": {
+    "ticker": "SYA", "parser": "insurerFilingText",
+    "sha256": "9db61e8fac977ae12cfa28cc77268b19f2d07ed5e2ac5f6a3ca988f6db8c2067",
+    "excerpts": [
+      {"spans":[[199080,183],[198843,221],[24851,127],[198896,120]],"digest":"34b9cc44b4e34f13959537eb960e97053e00199a0674b9823e8217b31bcb36ee"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000007/kkr-20251231.htm": {
+    "ticker": "KKR", "parser": "filingWords",
+    "sha256": "03ef2c4a236eb7b2419cdd68f41457d2c83f1ec4791e2bb59d97483a2f235156",
+    "excerpts": [
+      {"spans":[[546852,132],[548096,112],[550143,29],[510932,80],[514938,73],[526150,87],[992128,55],[551073,197]],"digest":"7a4ab349eccbbc800dfcedc844138677812c1cdb197e11a03faf866ca99994cb"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1404912/000140491226000034/kkr-20260930.htm": {
+    "ticker": "KKR", "parser": "filingWords",
+    "sha256": "afdd16ad2d3d00fc9e166e3a9b51cd9bfd004bb43c85811c84c087d37c40efb7",
+    "excerpts": [
+      {"spans":[[525639,80],[529948,73],[541937,87],[197177,55],[567705,198],[568316,204],[568316,204],[568316,204],[568014,205],[275606,131],[566775,29]],"digest":"a399a4fdbdf8652c75e07c5b8ddd068648da88330c103b9e108b14fc2ed20c7e"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1407739/000119312517257795/d442112ddefm14a.htm": {
+    "ticker": "DFT", "parser": "reitFilingText",
+    "sha256": "35e146119e9e282e07c8cbfe38d44fc47cdecebcef0d35b7f7915df12b97c09f",
+    "excerpts": [
+      {"spans":[[398520,156],[57611,131],[402543,66],[402056,115]],"digest":"a905211b10c5928344b325e3705c6e5af8f75a8ab82824c8a44383f896501b8a"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1430592/000119312518184241/d587873ddefm14a.htm": {
+    "ticker": "FNGN", "parser": "reitFilingText",
+    "sha256": "298da53f0d67f248bed9620cb25dc45c8aea712c57749e13cb300f6fbe583010",
+    "excerpts": [
+      {"spans":[[2482,68],[134756,151],[177205,78],[190401,96],[189990,357],[178036,38],[190502,123],[178297,74],[177920,114]],"digest":"bcb2ea5a49ad5322ae44d934143d0418c585f0e0f7a01e2b2de33b3aa4a5231e"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1476651/000114036118041495/s002405x9_defm14a.htm": {
+    "ticker": "FCB", "parser": "bankFilingText",
+    "sha256": "affdcab8dd99955781dadc1629591e05980b5efb78941e13744b9f6fe8e14d8c",
+    "excerpts": [
+      {"spans":[[329389,120],[331236,78],[331024,60],[331420,50]],"digest":"21deab697e680d8b0b1cda56928890b3d55d92ba6f1a9e76fe47700f67a26014"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1479750/000093041317002734/c89013_defm14a.htm": {
+    "ticker": "CBF", "parser": "bankFilingText",
+    "sha256": "c4e4d3b34811f2fbc28a0454dc17844383277569111ea4b0b2b717cfc056c729",
+    "excerpts": [
+      {"spans":[[284894,149],[285823,78],[285575,57],[285994,48]],"digest":"ffdf1abff797df5f37ae6cbefed12456f00076ed5be7fdbbc54b5d31bbc6a1a6"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1481832/000148183222000050/projectarchery-definitivep.htm": {
+    "ticker": "APTS", "parser": "reitFilingText",
+    "sha256": "24726bb18ef07080b7424b4697b0a8e44ddd44ef16f04e498e43fb4307f73fce",
+    "excerpts": [
+      {"spans":[[244493,72],[605886,69],[244566,33],[244383,182]],"digest":"5f221ac74fffc1387b5d82871ce10c87c20b7051a0469fffc5bc19fb10e4363f"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1496048/000119312518204333/d552937ddefm14a.htm": {
+    "ticker": "GGP", "parser": "reitFilingText",
+    "sha256": "7e8ceeb0b1b748009507f6be19755787370beee19929570d3695143e7b5ef205",
+    "excerpts": [
+      {"spans":[[430992,302],[432456,128],[432092,159]],"digest":"7f9d47ba5414d26a1ea226a19b8b346fb0a3a4e493a66547cc2d64f659e72800"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1527469/000152746926000013/ahl-20251231.htm": {
+    "ticker": "APO", "parser": "filingWords",
+    "sha256": "f5cadbd9e539fe109fc44143990681e11f84e1d55e08e663cebb8d54efd3e006",
+    "excerpts": [
+      {"spans":[[570761,127],[570893,127],[571161,127],[571293,127]],"digest":"c52865ff12c3e932feb1bc3d44ff010238a38d60f7ed7b6b0ab3f87b54aa1b85"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1527469/000152746926000085/ahl-20260930.htm": {
+    "ticker": "APO", "parser": "filingWords",
+    "sha256": "2311051e31dbe480558f3c1cba539704649ac91f5bb977341a4f5bbdc5258b51",
+    "excerpts": [
+      {"spans":[[272425,95]],"digest":"810f8863eef2b44693b32a862cbc6509f3dad3ed8d6a93ba258f53f51dfe9809"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1594012/000119312521294203/d236885ddefm14a.htm": {
+    "ticker": "ISBC", "parser": "bankFilingText",
+    "sha256": "c6e6e5782574f43d12d61eef3f0f89f4053f577c91628753c57b4c731c775206",
+    "excerpts": [
+      {"spans":[[261447,145],[262098,65],[262164,59],[262352,28]],"digest":"4bb9fe28456ea502308726f875ee2e13dc313fb96a4d1aa89261c7471ff3cd5d"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1639947/000119312517224333/d423037ddefm14a.htm": {
+    "ticker": "CCP", "parser": "reitFilingText",
+    "sha256": "bd7888554c70fabef5cf57e7b50a70019daf2ad2d8507fdc50889bb753ea5111",
+    "excerpts": [
+      {"spans":[[293865,147],[101327,143],[290857,79],[290405,212]],"digest":"ee0ad4647c69d7a5a7a356bf72029c87dd13c5cae2a4124817b5898351bb882c"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1647509/000119312518298438/d576562ddefm14a.htm": {
+    "ticker": "FCRT", "parser": "reitFilingText",
+    "sha256": "346de658e447d1392531f61fe7b5d5380739437af157afbd941e276281a43307",
+    "excerpts": [
+      {"spans":[[304937,62],[26313,160],[306809,96],[306639,69],[305265,42]],"digest":"71fbd930621e155227678f8cd4fd12f289f95b0208851ebcf741b0e8407ed542"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1687229/000168722926000016/invh-20251231.htm": {
+    "ticker": "INVH", "parser": "reitFilingText",
+    "sha256": "557b6c307df03f1b63f7c32604b4d78ab618579d88d81fd9da8aa18db6032ba3",
+    "excerpts": [
+      {"spans":[[375902,39]],"digest":"afb646bf6186bf038debe7b045c0d0dbf8795550a46a2e5e1d8c9007b82ba6d6"},
+      {"spans":[[386622,42],[385569,114]],"digest":"aa9fd8e54ff883407518e9d29c44ecd9d859d290a6903edcbf1e8b10ddaaeb30"},
+      {"spans":[[386741,43]],"digest":"d62062335b8c19cd6f3b9101ddebf43fd804542adc345fe895339e091eb67c74"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/1705696/000170569626000034/vici-20251231.htm": {
+    "ticker": "VICI", "parser": "reitFilingText",
+    "sha256": "83cdba17b7f5abb3d919a4901e4a5dad031280bb59dc936dd00588ed8df506af",
+    "excerpts": [
+      {"spans":[[299954,55],[298987,74]],"digest":"a379970ba34696b7e208404cbbddc43639bf5577a69624c5d46274a3ff4d0da5"},
+      {"spans":[[300017,56]],"digest":"40fa57c9e1b3d7e704a5bf5d28d08ba3ef4cec5c2b402592f8ab1c421fe6ae98"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/19612/000114036121005227/nt10018604x7_defm14a.htm": {
+    "ticker": "TCF", "parser": "bankFilingText",
+    "sha256": "6fc2aafc81911b9198552a50bf92b580bcc1d02291e7ed3d24fd0b54f113fab6",
+    "excerpts": [
+      {"spans":[[326701,160],[341398,131],[341603,25],[341653,25]],"digest":"609dace81dada49529a5d6d0a0c2465aa6634482c4d0556df920b5a3173a0eac"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/2002473/000114036126039513/ny20080231x9_defm14a.htm": {
+    "ticker": "BOW", "parser": "insurerFilingText",
+    "sha256": "ff0e6072b8f7d3b3c06744266b66cab4ceadfbcc6cf8871ba37645678c0e5219",
+    "excerpts": [
+      {"spans":[[249785,116],[249926,37],[245542,74],[249992,59]],"digest":"183d99403675817b2cfbb17fbb72737c6693dc3e00e9cf34ef915eeabf0d11b6"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/20171/000119312515318547/d36120ddefm14a.htm": {
+    "ticker": "CB", "parser": "insurerFilingText",
+    "sha256": "9ddfc717ee253a8c0a62ef5ceffdd4a22fddc8b41f6443d20b76445a9f5b8525",
+    "excerpts": [
+      {"spans":[[288812,201],[288031,81],[288113,30],[288214,83],[287369,239],[286104,75]],"digest":"ea8b5415215e4aaf0698e469caf379c93f1d70de7dc933c6386eccd9dddbbeb7"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/20286/000002028626000008/cinf-20251231.htm": {
+    "ticker": "CINF", "parser": "plain",
+    "sha256": "89cfaec8354005409d97e3949ef1060a379f9c7c6b1e04cd1f5fdf69c7d012ce",
+    "excerpts": [
+      {"spans":[[284641,40],[284451,66]],"digest":"3289f3bb0808a87466cc26f85f7d5d9c96d2cbd2aab6daf2d2b457decc188b6e"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/2969/000000296925000055/apd-20250930.htm": {
+    "ticker": "APD", "parser": "filingWords",
+    "sha256": "13ebd2890ac29c042b37b3ea809d3957c2a5f434a4f76c0d9c97f6452fc495fd",
+    "excerpts": [
+      {"spans":[[297193,111],[291885,164]],"digest":"b9f2f5ed4e3bbb69d0a0592d3ce5335c8491d6f59acde997970d3b1b5ddcf127"},
+      {"spans":[[294372,29],[291885,164],[294510,241]],"digest":"ec9b668bf076f4b71179d2324aa2aede9c028b5b15c4daf091cb6dc397e52c31"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/2969/000000296926000050/apd-20260930.htm": {
+    "ticker": "APD", "parser": "filingWords",
+    "sha256": "081da1e82201ee61bb42e781e9a8f3795b2831bf47925d198919114919de5689",
+    "excerpts": [
+      {"spans":[[288442,58],[291143,156],[288016,223],[288631,155]],"digest":"485bb2f11b995fdaa00ca206667c4e9f0a17975dd451911c65659973bef63da6"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/34903/000003490326000017/frt-20251231.htm": {
+    "ticker": "FRT", "parser": "reitFilingText",
+    "sha256": "e1648d13bbd2338477bfac732125c34401aa55d1d9e9b4f0ad250a1b3323b87d",
+    "excerpts": [
+      {"spans":[[233740,81],[233836,61]],"digest":"bdd481e9243e526a5bce7ad325581b302abcf1035c41c3daa14e026c7dcb6846"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/354869/000119312516567522/d187230ddefm14a.htm": {
+    "ticker": "FMER", "parser": "bankFilingText",
+    "sha256": "66765cc66f1edd262cee59963ef9acc11211293aeff86079909fb59074004727",
+    "excerpts": [
+      {"spans":[[322261,136],[322848,53],[322568,184],[322926,30]],"digest":"fb0c391ab02250e738fed6436c2d182c7a0e2d2e0c1cfe054340d852f032ea72"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/4127/000000412724000131/swks-20240927.htm": {
+    "ticker": "SWKS", "parser": "filingWords",
+    "sha256": "b0958f15278858f8d239146638fb424895145639c179110902dca9c0bc8f988c",
+    "excerpts": [
+      {"spans":[[205100,219]],"digest":"3b7e4ffb6f6f303d87ffe3c51ef172bbebf2ee34e23d2d1df148a65065ecaf2c"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/4127/000000412726000055/swks-20261002.htm": {
+    "ticker": "SWKS", "parser": "filingWords",
+    "sha256": "267cad490260440bf6ba80cb6d4221b7773a9fef16413344c156b948839a51cd",
+    "excerpts": [
+      {"spans":[[246168,225]],"digest":"585bd6f2418d592d925ed20c820e9d96903c543fe7a63fa52235b4b47bcdaa2d"},
+      {"spans":[[245706,390]],"digest":"ab4766b7418271132e49e9f3a5fa2f7a66a168b5897f8a1ed387fb49c43f50bd"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/5272/000000527226000023/aig-20251231.htm": {
+    "ticker": "AIG", "parser": "plain",
+    "sha256": "fa4f722a9c3b539f835cccf05a476a5c80cb75ce2a5acf4179662823eab41879",
+    "excerpts": [
+      {"spans":[[433000,72],[431841,78]],"digest":"182fb2b53dbf405c7d3aa3ac7c19a39b2977fc2d817011b124f5b03475769fae"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/60086/000006008626000008/l-20251231.htm": {
+    "ticker": "L", "parser": "plain",
+    "sha256": "7b4c9d2da96fb006f971821dcf7a1f7b308bb79244bf4f2e32eda071bd23c8be",
+    "excerpts": [
+      {"spans":[[360869,69],[360215,82]],"digest":"fc688ba93eb4bf44f57c58e195c0c453774d509b32b78c8c4ffa319a2600bab6"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/726728/000072672826000011/o-20251231.htm": {
+    "ticker": "O", "parser": "reitFilingText",
+    "sha256": "ba7e5749741dd296da053d02ae98dfa98f072a72885ea37eb61f046435d40ff7",
+    "excerpts": [
+      {"spans":[[278159,55]],"digest":"6303124306cca0ddaf7a704bcf4da8b2118e330d178783128dc9b1137e19bd29"},
+      {"spans":[[278227,45]],"digest":"1938a66a204fcf5780c8fef4b78e9b219b3faa05b604a66f30b8ec3f2b659515"},
+      {"spans":[[278283,40]],"digest":"efa8556950ca1b9337ee0b158bfe65e9044ce7951f467ab32c87ef83cb50d595"},
+      {"spans":[[278329,44]],"digest":"13e6bd54b0893c13e13a54980d7818e25d4cca70cd489253d6bc4944d0eabec5"},
+      {"spans":[[278384,32]],"digest":"209f3928c5c865a291995353e4a370baa935f331f49ee4b90c3df78c50eeb576"},
+      {"spans":[[278422,37]],"digest":"b59f16f802d0b873e53cfe12fc29aaf9f91d565abc68849416da157d076bfe72"},
+      {"spans":[[267166,31],[267102,46]],"digest":"817c918f7d48192679a363fae06ff1fb4f03be1ad85c9969a8da3e6b0c457dc8"},
+      {"spans":[[270872,32],[270808,47]],"digest":"9adc66ca5c4247c6c4372149f119658728884a0ac94b026e29bc336249011e2e"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/729237/000119312516655849/d226427ddefm14a.htm": {
+    "ticker": "PKY", "parser": "reitFilingText",
+    "sha256": "0c6883669bef39f2644ff8c8eacc95034cc130a639379a0b90c05bb71eb341eb",
+    "excerpts": [
+      {"spans":[[412580,70],[804912,137],[412712,53],[412519,131],[412820,66],[411972,191]],"digest":"e52410b08b19a169b22d6f289418a18c3a2c6e5295c0c3910b4c6de629886998"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/740260/000074026026000006/vtr-20251231.htm": {
+    "ticker": "VTR", "parser": "reitFilingText",
+    "sha256": "30ca438698c282bab6688e26d38a87b8a3c930ee2169110bedb4fa99095bd2f3",
+    "excerpts": [
+      {"spans":[[327732,79],[530782,83]],"digest":"7928ac5a3f3d3d2741d1fd84cb63875782ca767094254d9de699cff366580a6c"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/74208/000007420826000013/udr-20251231x10k.htm": {
+    "ticker": "UDR", "parser": "reitFilingText",
+    "sha256": "cb69f799d293128cfe373d944c804259e7820647d2a7a06490858b37ff7b387f",
+    "excerpts": [
+      {"spans":[[310775,62],[310527,74]],"digest":"fa4a67e75495f54da0fa7ca02a352cf207b2b83ac0691fb82c36b2c1a570bf12"},
+      {"spans":[[311950,63],[311854,75]],"digest":"cc35df7e091c0bf0e3e072c7c073f20870c28493c1ed9606787f7daf5107b937"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/750556/000119312519176596/d748103ddefm14a.htm": {
+    "ticker": "STI", "parser": "bankFilingText",
+    "sha256": "34024fba2f870396a25c34e84ded1b6467f688bc8c2f645e4c6c0b45b7d8bb48",
+    "excerpts": [
+      {"spans":[[284492,145],[284159,295],[283054,140]],"digest":"c90cf4f47b99bdace067217899a6a617a88ba5512bb83dbbb64a986410164667"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/765880/000162828026005044/peak-20251231.htm": {
+    "ticker": "DOC", "parser": "reitFilingText",
+    "sha256": "c09ce3da9e3b3486ee079ee1aad198c16b1cef40ae88e3f1cc04db30d574f336",
+    "excerpts": [
+      {"spans":[[426408,112],[611906,98]],"digest":"16bd38ba78d4da9339d053f320d614fbfaac5fc17332783a7d3957626185428c"},
+      {"spans":[[365326,42],[611906,98]],"digest":"57c57b87e2cecadaeca81910c54faacd1977de7b9feea96df45e76787a1a0619"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/766704/000076670426000010/well-20251231.htm": {
+    "ticker": "WELL", "parser": "reitFilingText",
+    "sha256": "1f94454557a3f5f7b1c9ab01ece374d4d308b4c3fd09c236f8cc262ca7afddad",
+    "excerpts": [
+      {"spans":[[428631,176],[439110,43]],"digest":"2f271b99673fb0f07b42fa2bd7a91a1229aab6ea3b67a3e4610cb168288a8dd6"},
+      {"spans":[[439170,160],[438968,117]],"digest":"8fbc699adad515a6dcdc4b2b7ee93a00f6d2de71fcc1759d0837e2e086c07e30"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/793547/000119312518298223/d608948ddefm14a.htm": {
+    "ticker": "NAVG", "parser": "insurerFilingText",
+    "sha256": "22c08a8acfc3ba2a19aa722750e937063b033f090dfc928a33b4a0e6d8d4f795",
+    "excerpts": [
+      {"spans":[[217735,258],[219856,50],[220074,27],[218826,115]],"digest":"8b305cc414d20cba3fde97ce44c0aac36d55895e082d63ef1d77775e450a3346"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/80661/000008066126000086/pgr-20251231_d2.htm": {
+    "ticker": "PGR", "parser": "plain",
+    "sha256": "8b1723342f1b8316cbb0f58a4036db61ee710d98ef1ddb401a4cf1576ac42b24",
+    "excerpts": [
+      {"spans":[[184860,153],[183961,164]],"digest":"abae1a82845e3314978aa41e4e45afc87c3a9b0ee609c3abf2bec294ecd4fc72"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/820318/000082031824000016/iivi-20240630.htm": {
+    "ticker": "COHR", "parser": "filingWords",
+    "sha256": "1300e51436ed85b55d352ad21d831ac35d39555a193ddca9ad3dbf384eed6957",
+    "excerpts": [
+      {"spans":[[417625,48],[417347,188]],"digest":"a5281bc51ea54960e2950e6f9df29800329f74c0e4c2b51130c112272700f3b9"},
+      {"spans":[[417724,61],[417347,70]],"digest":"525dd078419c5185372b3fdfa5979b4516fee1781a5041e493694b26f19f3d96"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/820318/000082031825000014/iivi-20250630.htm": {
+    "ticker": "COHR", "parser": "filingWords",
+    "sha256": "ce9e19f13cb7e2ef39e96011af7461d039466119985630da56d7869349fdc9a4",
+    "excerpts": [
+      {"spans":[[344038,48],[346567,50],[343750,70],[346480,70]],"digest":"6ff9d32db3ac62c4bad7375deae4c2ceea74f78f07bd280b0df2892e62e2be92"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/820318/000082031826000020/iivi-20260630.htm": {
+    "ticker": "COHR", "parser": "filingWords",
+    "sha256": "64f42fe47ba83c2827527794b44be2f0ab8fc287041a02fb0f4f460b7a6a57ec",
+    "excerpts": [
+      {"spans":[[293569,41],[295888,54],[293394,70],[295730,70]],"digest":"c217e1f4cd2537463c90a9a8cc2fcbd7c285f21f10a22177ef215724e286f0a8"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/846901/000119312522310265/d411594ddefm14a.htm": {
+    "ticker": "LBAI", "parser": "bankFilingText",
+    "sha256": "1867b8fd0e4b3026dc60de42b32c130209721f32bb8bd1198d39cfadd0844fad",
+    "excerpts": [
+      {"spans":[[316416,144],[317010,64],[317075,58],[317259,51]],"digest":"ccd36bb0568d87b07567f3bc8f0ce1b49918078d779c03c166a359332de9f864"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/86312/000008631226000065/trv-20251231.htm": {
+    "ticker": "TRV", "parser": "plain",
+    "sha256": "f06dc77c7b2e767e90480ed2789cccf700a737867524b46c0286fe5a9cec99a0",
+    "excerpts": [
+      {"spans":[[422767,77],[421854,56]],"digest":"c0409fa943286007506b90c14ee8e8502f465823005e3693081dac325bfd2ed9"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/874766/000087476626000012/hig-20251231.htm": {
+    "ticker": "HIG", "parser": "plain",
+    "sha256": "5255147b42e81975375ffcd286a2b6bccd9c1f9b99df31d252899434c7911e95",
+    "excerpts": [
+      {"spans":[[565786,69],[562479,78]],"digest":"8cff538de33816bd1a0a0b2d3d0d66af0b098c243db4412cf6852a07b2ebde55"},
+      {"spans":[[575115,63],[572054,78]],"digest":"15244d9f7642a30ac993b301861ffb3c5376c9fb07224efdb2d8cd74d84c125a"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/879101/000119312526060760/kim-20251231.htm": {
+    "ticker": "KIM", "parser": "reitFilingText",
+    "sha256": "564701cfeaee4fd80be13b8b4b11d8d8780fb9026c83508c2b58c01e1eb06350",
+    "excerpts": [
+      {"spans":[[306587,130],[360261,90]],"digest":"c6f5ca5c8edcb51d58d04b91a8292bac3659ccbf9dd893e386ded26770a9da2c"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/888919/000104746915006922/a2225755zdefm14a.htm": {
+    "ticker": "HCC", "parser": "insurerFilingText",
+    "sha256": "b947b2a1d09cf007ffb28e9985bf2647e08983c1b1b8481b7f7694ca59147403",
+    "excerpts": [
+      {"spans":[[190449,97],[190547,36],[190871,111],[189860,223]],"digest":"74f6fb7a21cccb95fe9c0b8e14db1f607ee92b68225526e38612e6678a42baa8"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/889936/000104746917002540/a2231789zdefm14a.htm": {
+    "ticker": "PVTB", "parser": "bankFilingText",
+    "sha256": "a9c8c5efa1d2cb9215aa4baa938403766f860abffd014259dc2c8e14e9431f9b",
+    "excerpts": [
+      {"spans":[[338484,128],[319708,73],[319462,48],[319782,47]],"digest":"6effd490435f0992cbb6ee5012adbb19c98a2b304257dae4c8d2c3148ae7953b"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/896159/000089615926000005/cb-20251231.htm": {
+    "ticker": "CB", "parser": "plain",
+    "sha256": "35dc4aed185164fac017d12527f2a0bb25316669a539856f8c8a3fd47862eac0",
+    "excerpts": [
+      {"spans":[[431243,86],[430970,68]],"digest":"784c5220133519e076ab387514e9c5bf091d856c42e5028ab740ddeb7a98586d"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/899051/000089905126000031/all-20251231.htm": {
+    "ticker": "ALL", "parser": "plain",
+    "sha256": "e03edf70c1d47e416629c38105186f51d638ee6fef17c7a35bf2059da38f46c0",
+    "excerpts": [
+      {"spans":[[267444,111],[266631,85]],"digest":"b2461ac22445c04416be4f92a8c6d717e9c5afbcfb6f8f06c31bf1b435e3c756"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/906107/000119312526453735/vmrk-20260930.htm": {
+    "ticker": "VMRK", "parser": "reitFilingText",
+    "sha256": "bb57f19f42825437ab7263d9e0a7f811bef152469e8059f55deae25554ea35b0",
+    "excerpts": [
+      {"spans":[[230367,165]],"digest":"d3c61199e180a10f211ff6417c95d5f63ac82580ddc45e83e38815f93765bd38"},
+      {"spans":[[116165,272]],"digest":"288797fb13319e447f59f0b3e09ea9ca6759b85f0d54727e0033442bda042e2d"},
+      {"spans":[[45604,83]],"digest":"c32ce063be86c343d356d801105fedc1fe83814c5f524171821b8b7c7422fc3d"},
+      {"spans":[[117391,61]],"digest":"2974552d25ddfc5914ace911f2466076d92ad430418dadc7e304775c7999aa87"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/906345/000162828026007697/cpt-20251231.htm": {
+    "ticker": "CPT", "parser": "reitFilingText",
+    "sha256": "53f9641c2d055fabd4de2df32e60369b6e3be16a8e1b48e29754e2d7fa5072b3",
+    "excerpts": [
+      {"spans":[[137431,31],[138073,39]],"digest":"6ad5a9d597202f330bb32b5a99ce0c36a1d0a5b0c124dcdfc6b5f67eae4afed5"},
+      {"spans":[[137863,45],[138073,39]],"digest":"da361cc64886a24b80ef2672ee079a6fb847331d280cd9f213e5fb531a47889e"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/910322/000157104917004184/t1701346_defm14a.htm": {
+    "ticker": "AF", "parser": "bankFilingText",
+    "sha256": "ef32dcae67d98cc89d7c0ae4a606d84ea93bc7929aa343ec820d211af57f0301",
+    "excerpts": [
+      {"spans":[[326657,117],[327160,73],[326846,96],[327234,47]],"digest":"539dd35adfdac2ac8cf299d765edc820560771a7b73c1f9b10e3694f2f58c950"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/910606/000119312526051668/reg-20251231.htm": {
+    "ticker": "REG", "parser": "reitFilingText",
+    "sha256": "1f4c8877ece267afd8ca697d2398300b91ca9567fc7b580ce8cd5bab4c7f3064",
+    "excerpts": [
+      {"spans":[[324498,66],[532813,69]],"digest":"136fee623fae47ea78f952c7a626de474a957fb7c557eb9df9cdcb8279b8a319"},
+      {"spans":[[325350,14],[532813,69]],"digest":"5b48fd85e8544cc924778ec75846659ebbd7265684d847ef213fe8910635b056"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/911635/000119312515223496/d933647ddefm14a.htm": {
+    "ticker": "AEC", "parser": "reitFilingText",
+    "sha256": "5969c251ee592a3076d5df09b45d3e2aa50105ef2157fb300b934bb3dd68007d",
+    "excerpts": [
+      {"spans":[[151890,90],[21638,187],[152197,192],[152723,170]],"digest":"c3ac287d14761463d8dc1702abe851f6e8d66bbd00fa551dcddfbb1b4489bd44"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/912595/000119312526041208/maa-20251231.htm": {
+    "ticker": "MAA", "parser": "reitFilingText",
+    "sha256": "803df505d2c355468e0e09ac7457220a05f5fb7fd135b4471b9157f4dc34618b",
+    "excerpts": [
+      {"spans":[[313335,29]],"digest":"3cc1c79db2b88c4eef51e7c8b4019400f3626abe246ba12fcd255165a97e9e0e"},
+      {"spans":[[307014,128],[461238,47]],"digest":"cd781d94809b711957eefa5ac511abd6c54532332749fb28848632c4bb3d4f42"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/915912/000091591226000004/avb-20251231.htm": {
+    "ticker": "VMRK", "parser": "reitFilingText",
+    "sha256": "f020b55fa7af36113c79aa286e0ee1eaf25811f2e2636b3458d841ea8d95b120",
+    "excerpts": [
+      {"spans":[[279154,69],[279767,64]],"digest":"faf58d9ca301041ac223f4fc18627faf5ca8277d5b7fd3b98964195614e31d33"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/920522/000092052226000003/ess-20251231.htm": {
+    "ticker": "ESS", "parser": "reitFilingText",
+    "sha256": "24e0c916416619826571dcab48452bb79c508c21ddc208e4388c0cd84e6c7f24",
+    "excerpts": [
+      {"spans":[[345472,29],[345362,85]],"digest":"213deba8b854d9e669252df2a4929b071125d154bc38ed2991167370b1f46c00"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/921112/000104746919006933/a2240315zdefm14a.htm": {
+    "ticker": "LPT", "parser": "reitFilingText",
+    "sha256": "8aba9353a1f71459dab7134dac3a3879539bc9f4a0aa078e541f3134a4e03370",
+    "excerpts": [
+      {"spans":[[282924,69],[44643,133],[283631,108]],"digest":"19b06f6ba4256777d0595096fe341ed33b3566457c38facad170f936cef246b5"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/933141/000093041320000822/c95432_defm14a.htm": {
+    "ticker": "IBKC", "parser": "bankFilingText",
+    "sha256": "224c50cff3cd7045e413f222ebacb30b0aea358ee86f010f7e89ca79d0ce88a2",
+    "excerpts": [
+      {"spans":[[379127,62],[379190,135],[378523,115]],"digest":"706c20c3460c76dc14bc4e350af1bae256aecab0852ecb82249d4a8af53df2dc"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/9346/000114036121010311/nt10021478x2_defm14a.htm": {
+    "ticker": "PTVCB", "parser": "insurerFilingText",
+    "sha256": "0e5818cbd6526a60a585470903ac2f28efd92903de985faf190d4b9cb3d927bd",
+    "excerpts": [
+      {"spans":[[176637,242],[177713,54],[177867,39],[177414,125]],"digest":"7248d5d089566feb53ac04651432312caf53245e554a52cf8ee4e923d4e7368e"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/936395/000162828025056698/cien-20251101.htm": {
+    "ticker": "CIEN", "parser": "filingWords",
+    "sha256": "3a78028d19790cd51392ccb19699b7bb7b78020412d9fd9f460a7c744ddaa911",
+    "excerpts": [
+      {"spans":[[150235,197]],"digest":"c4eef385fa0527e48411cde47eac9ad1c80cf933efc0efbc369fac783e734e69"}
+    ]
+  },
+  "https://www.sec.gov/Archives/edgar/data/947484/000094748426000017/acgl-20251231.htm": {
+    "ticker": "ACGL", "parser": "plain",
+    "sha256": "906cef039d89372151434ccc4f6c62d3f33417e6ad8fbe02773ee4362847d1f8",
+    "excerpts": [
+      {"spans":[[750128,42],[748619,88]],"digest":"786140e61e94088d21df2f1f804292326ae063dd276e976d4c3a848f031fc741"}
+    ]
+  }
+}

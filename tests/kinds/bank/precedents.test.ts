@@ -1,10 +1,7 @@
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { filingEvidence } from "../../fixtures/filingEvidence";
 import { kindDeals } from "@/data/precedents/kinds";
-import { BANK_METRICS, CANDIDATES, bankFilingText, checkCandidate, earningsBasis, quoteStates, statedFigures } from "../../../scripts/precedents/bank";
+import { BANK_METRICS, CANDIDATES, checkCandidate, earningsBasis, quoteStates, statedFigures } from "../../../scripts/precedents/bank";
 
 const deals = kindDeals("bank");
 
@@ -93,29 +90,15 @@ describe("reading the figure a quote states", () => {
   });
 });
 
-// The filings themselves, from the shared EDGAR cache where this machine has one (the builder fills it through the
-// lock). Where a filing is not cached (on CI), its check is skipped: the library's own tests above still run.
-const cacheDirs = [process.env.EDGAR_CACHE_DIR, join(homedir(), "deepvalue-work", "edgar-cache"), join(tmpdir(), "deepvalue-edgar-cache")].filter(
-  (dir): dir is string => typeof dir === "string" && dir.length > 0,
-);
-const cachedFiling = (url: string): string | null => {
-  const name = `${createHash("sha256").update(url).digest("hex").slice(0, 32)}.json`;
-  for (const dir of cacheDirs) {
-    const path = join(dir, name);
-    if (existsSync(path)) return JSON.parse(readFileSync(path, "utf8")) as string;
-  }
-  return null;
-};
-
 describe("bank precedents against the filings", () => {
   for (const deal of deals) {
-    const html = cachedFiling(deal.filing.url);
-    it.skipIf(html === null)(`finds every quote for ${deal.target} in its merger proxy`, () => {
-      const text = bankFilingText(html!);
-      for (const quote of deal.quotes) expect(text.includes(quote.words), `${deal.target}: ${quote.words}`).toBe(true);
+    const evidence = filingEvidence({ ...deal.filing, ticker: deal.targetTicker! }, "bankFilingText");
+    it(`[${evidence.scope}] verifies every quote for ${deal.target} in its merger proxy`, () => {
       const candidate = CANDIDATES.find((entry) => entry.target === deal.target)!;
-      expect(text.includes(candidate.price.words), `${deal.target}: price`).toBe(true);
-      expect(checkCandidate(candidate, text)).toEqual(deal);
+      const words = deal.quotes.map((quote) => quote.words);
+      words.push(candidate.price.words);
+      const { candidateText } = evidence.verify([...new Set(words)]);
+      expect(checkCandidate(candidate, candidateText)).toEqual(deal);
     });
   }
 });
