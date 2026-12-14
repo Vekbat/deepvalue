@@ -16,7 +16,9 @@ import { checkMemo, memoCitations, memoSegments, memoText } from "../src/ai/memo
 import { specFor } from "../src/workspace/kinds";
 import { longDate, perShare, setDisplayCurrency } from "../src/workspace/format";
 import { digestOf, evidenceKey, unsupportedDates, validBriefQuote, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
-import { headlineWithComps } from "../src/workspace/lens";
+import { headlineOn } from "../src/workspace/headlineBand";
+import { transactionNote } from "../src/data/universe/transactionNotes";
+import { reviewChanges } from "./universe/briefReview";
 import { readArchive, verifyResearch } from "../src/workspace/research";
 import analyst from "../src/ai/saved/analyst.json";
 
@@ -50,6 +52,7 @@ async function run() {
     }
     setDisplayCurrency(company.currency);
     let method: string;
+    let headline: number | null;
     let facts: Fact[];
     let memo: Memo;
     if (w.kind === "operating") {
@@ -62,10 +65,10 @@ async function run() {
       const args = { company, quote, inputs, notes, lens, subject, results: evaluate(f, quote, inputs),
         comps: compsFor(subject, inputs, peerSeed ?? {}), precedents: precedentsFor(subject, inputs.deals, price, inputs.investmentsAsCash) };
       facts = memoFacts(args);
-      const base = args.results.dcf.base;
-      const choice = headlineWithComps(lens, {
-        ltmEbitda: subject.ebitda, terminalShare: base.terminalValue.tvAsPctOfEV, dcfValue: base.impliedSharePrice,
-      }, args.comps.result.implied);
+      const { headline: choice } = headlineOn(lens, {
+        financials: f, results: args.results, comps: args.comps, subject, price, investmentsAsCash: inputs.investmentsAsCash,
+      });
+      headline = choice.value;
       method = choice.lead === "comps" ? choice.multiple : choice.lead;
       memo = modelBrief(args);
     } else {
@@ -73,8 +76,10 @@ async function run() {
       const result = spec.evaluate(company, quote, w.data.defaults.settings, w.data.context);
       facts = spec.memoFacts(result, company, quote);
       if (w.kind === "reit") facts = facts.filter(f => f.label !== "Method");
-      method = spec.headline(result).method;
-      memo = specialistBrief(w.kind, spec.headline(result), quote.price, facts);
+      const choice = spec.headline(result);
+      method = choice.method;
+      headline = choice.perShare;
+      memo = specialistBrief(w.kind, choice, quote.price, facts);
     }
     const key = w.kind === "operating" ? ticker : JSON.stringify([ticker, quote.price, quote.asOf]);
     const digest = await digestOf(evidenceKey(key, facts));
@@ -89,6 +94,7 @@ async function run() {
     const reasons: string[] = [];
     if (!prior || prior.cik !== company.identity.cik) reasons.push("new issuer");
     else {
+      reasons.push(...reviewChanges(prior, { price: quote.price, headline, transaction: transactionNote(company, asOf) }));
       if (prior.filingDigest !== await digestOf(JSON.stringify(company.filings))) reasons.push("filings");
       if (prior.kind !== w.kind || prior.method !== method) reasons.push("method");
       const thesis = memoText(memo).replace(/[0-9][0-9,.]*/g, "#");

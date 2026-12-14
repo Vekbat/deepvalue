@@ -1,5 +1,6 @@
 "use client";
 
+import { valuationNotice } from "@/workspace/valuationNotice";
 import { useMemo } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { buildFootballField, METHOD_LABEL, type FootballField, type MissingRange, type ValuationRange } from "@/engines/football/engine";
@@ -19,7 +20,7 @@ const COUNT_WORD: Record<number, string> = { 3: "Three", 4: "Four", 5: "Five" };
  * says what the bars show. Shared by the Overview and the landing page's tear
  * sheet. Each caller supplies the case its reader picked.
  */
-export function useFootballField(valuationCase: ValuationCase = "base"): { field: FootballField; titleFor: (shown: FootballField) => string; lens: HeadlineLens } {
+export function useFootballField(valuationCase: ValuationCase = "base"): { field: FootballField; titleFor: (shown: FootballField) => string; lens: HeadlineLens & { withheld?: string } } {
   const { company, quote, results, comps, precedents } = useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const name = company.identity.name;
@@ -31,12 +32,14 @@ export function useFootballField(valuationCase: ValuationCase = "base"): { field
   const dcfWorks = dcf.projectedFinancials.length > 0 && Number.isFinite(base) && range !== null;
   const sponsor = results.sponsorPrice[valuationCase];
 
+  const lens = useValuationLead(valuationCase);
   const field = useMemo(() => {
     const ranges: ValuationRange[] = [];
     const missing: MissingRange[] = [];
     if (quote && quote.yearLow !== null && quote.yearHigh !== null) {
       ranges.push({ id: "market", method: "market", label: "52-week trading range", basis: "Low to high", low: quote.yearLow, mid: null, high: quote.yearHigh });
     }
+    if (lens.withheld) return buildFootballField({ ranges, missing, sharePrice: quote?.price ?? null });
     if (dcfWorks) {
       ranges.push({
         id: "dcf",
@@ -69,12 +72,11 @@ export function useFootballField(valuationCase: ValuationCase = "base"): { field
     }
     const relative = relativeRanges(comps, precedents, deals);
     return buildFootballField({ ranges: [...ranges, ...relative.ranges], missing: [...missing, ...relative.missing], sharePrice: quote?.price ?? null });
-  }, [quote, dcfWorks, base, range, rangeBasis, sponsor, comps, precedents, deals]);
-
-  const lens = useValuationLead(valuationCase);
+  }, [quote, dcfWorks, base, range, rangeBasis, sponsor, comps, precedents, deals, lens.withheld]);
 
   /** The takeaway for the bars on show: with more than two methods it speaks for all of them. Sample bars are not methods. */
   const titleFor = (shown: FootballField): string => {
+    if (lens.withheld) return "Valuation withheld. " + lens.withheld;
     const dcfRange = field.ranges.find((range) => range.id === "dcf");
     const lboRange = field.ranges.find((range) => range.id === "lbo" && !range.illustrative);
     const against = quote ? `, against ${perShare(quote.price)} ${quote.manual ? "entered as the share price" : "in the market"}` : "";
@@ -120,7 +122,7 @@ export function useFootballField(valuationCase: ValuationCase = "base"): { field
 }
 
 export function useValuationLead(valuationCase: ValuationCase) {
-  const { results, comps, lens: companyLens, financials } = useWorkspace();
+  const { company, results, comps, lens: companyLens, financials } = useWorkspace();
   const dcf = results.dcf[valuationCase];
   const base = dcf.impliedSharePrice;
   // Where the headline leads: the comparables for a utility, managed care, a company under review, negative EBITDA
@@ -138,10 +140,12 @@ export function useValuationLead(valuationCase: ValuationCase) {
     [companyLens, ltmEbitda, terminalShare, base, comps],
   );
 
-  return lens;
+  const peer = comps.result.implied.find(r => r.kind === lens.multiple);
+  const withheld = valuationNotice(company, companyLens, lens.lead, peer?.mid.perShare);
+  return { ...lens, withheld };
 }
 
-export function valuationCell(lens: HeadlineLens, valuationCase: ValuationCase) {
-  if (lens.lead === "none") return null;
+export function valuationCell(lens: HeadlineLens & { withheld?: string }, valuationCase: ValuationCase) {
+  if (lens.withheld || lens.lead === "none") return null;
   return lens.lead === "comps" ? `overview-relative/comps-${lens.multiple}/mid` : `overview-methods/dcfPerShare/${valuationCase}`;
 }

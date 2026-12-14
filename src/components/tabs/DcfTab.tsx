@@ -23,6 +23,8 @@ import {
   waccRows,
 } from "@/workspace/tables/dcf";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { useValuationLead } from "./useFootballField";
+import { DIAGNOSTIC_DCF } from "@/workspace/valuationNotice";
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
 
 /** What the valuation date means against the accounts and the rates, in a line. */
@@ -40,11 +42,12 @@ function staleValuation(periodEnd: string, valuationDate: string | null, ratesAs
 }
 
 export function DcfTab() {
-  const { store, lens, notes, results, previousResults, defaults, quote, company, industry, referenceNotes, fieldNotes } = useWorkspace();
+  const { store, notes, results, previousResults, defaults, quote, company, industry, referenceNotes, fieldNotes } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const previous = useWorkspaceState((state) => state.previous);
   const edit = store.getState().edit;
   const activeCase = inputs.activeCase;
+  const { withheld } = useValuationLead(activeCase);
   const output = results.dcf[activeCase];
   const marketPrice = quote?.price ?? null;
   const name = company.identity.name;
@@ -112,7 +115,7 @@ export function DcfTab() {
   // The page says so in the title and in plain words, rather than showing a "blend" that is not one.
   const fellBack = output.terminalValue.perpetuityGrowthTV === null && inputs.dcf.terminalValueMethod !== "exitMultiple";
   const opening = fellBack ? `On the exit multiple alone, the discounted cash flow (DCF) values` : `A discounted cash flow (DCF) values`;
-  const summaryTitle = lens?.withheld ? "Valuation withheld · diagnostic cash flows only" :
+  const summaryTitle = withheld ? DIAGNOSTIC_DCF :
     marketPrice !== null && marketPrice > 0
       ? `${opening} ${name} at ${perShare(selectedValue)} a share in the ${CASE_LABEL[activeCase].toLowerCase()} case, ${signedPercent(selectedValue / marketPrice - 1, 0).replace("+", "").replace("−", "")} ${selectedValue >= marketPrice ? "above" : "below"} the ${perShare(marketPrice)} ${priceName(quote!)}`
       : `${opening} ${name} at ${perShare(selectedValue)} a share in the ${CASE_LABEL[activeCase].toLowerCase()} case, in a range of ${perShare(low)} to ${perShare(high)}`;
@@ -166,7 +169,7 @@ export function DcfTab() {
   return (
     <>
       <Exhibit lead title={summaryTitle} notes={marked.summary.notes} source={`Source: model output for each case.${quote ? ` ${priceAttribution(quote)}` : ""}`}>
-        {lens?.withheld && <Notice tone="warning">{lens.withheld} These calculations are excluded from valuation rankings.</Notice>}
+        {withheld && <Notice tone="warning">{withheld} These calculations are excluded from valuation rankings.</Notice>}
         {affiliate && <Notice tone="warning">{affiliate}</Notice>}
         {output.errors.length + modelWarnings.length > 0 && (
           <div className="mb-3 space-y-2">
@@ -193,7 +196,7 @@ export function DcfTab() {
         <Sheet id="dcf-summary" caption="DCF valuation by case" unit={moneyUnit()} columns={now.summary.columns} rows={marked.summary.tables[0]!} previousRows={before?.summary.rows} />
       </Exhibit>
 
-      {!lens?.withheld && !output.errors.length && (
+      {!withheld && !output.errors.length && (
         <Exhibit
           title={CASE_LABEL[activeCase] + " case · discount rate stress"}
           source="Per share, holding the operating forecast and equity bridge fixed. A negative result represents a shortfall after senior claims."

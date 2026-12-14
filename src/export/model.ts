@@ -37,6 +37,8 @@ export interface CellStyle {
   align?: "left" | "right" | "center";
   indent?: number;
   wrap?: boolean;
+  /** Width in columns of a full-width notice beginning in column A. */
+  span?: number;
   /** A rule above the cell, as on a total. */
   ruleAbove?: boolean;
 }

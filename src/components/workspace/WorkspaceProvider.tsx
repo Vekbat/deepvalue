@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageRequest } from "@/components/ui/usePageRequest";
 import { fetchPeer } from "@/data/marketStatus";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -237,12 +238,16 @@ export function WorkspaceProvider({
   const [peerData, setPeerData] = useState<Record<string, PeerData>>(() => data.peerSeed ?? {});
   const [peerErrors, setPeerErrors] = useState<Record<string, PeerError>>({});
   const requested = useRef(new Set<string>());
+  const active = useRef<AbortSignal | null>(null);
 
   const loadPeer = useCallback((peer: string): void => {
+    const signal = active.current;
+    if (!signal || signal.aborted) return;
     requested.current.add(peer);
-    fetchPeer(`/api/peer/${encodeURIComponent(peer)}`, data.sources.marketID)
+    fetchPeer(`/api/peer/${encodeURIComponent(peer)}`, data.sources.marketID, signal)
       .then(async (response) => {
         const body = (await response.json()) as { peer?: PeerData; error?: string };
+        if (signal.aborted) return;
         if (response.ok && body.peer) {
           const loaded = body.peer;
           setPeerData((current) => ({ ...current, [peer]: loaded }));
@@ -252,9 +257,18 @@ export function WorkspaceProvider({
         }
       })
       .catch(() => {
+        if (signal.aborted) return;
         setPeerErrors((current) => ({ ...current, [peer]: { message: "This company could not be loaded. Check the connection and try again.", retryable: true } }));
       });
   }, [data.sources.marketID]);
+
+  // Restart source lookups after a back/forward-cache restore, including
+  // any peers whose requests were pending when the document was hidden.
+  usePageRequest(useCallback((signal: AbortSignal) => {
+    active.current = signal;
+    requested.current.clear();
+    for (const peer of store.getState().inputs.peers) loadPeer(peer);
+  }, [loadPeer, store]));
 
   const peers = inputs.peers;
   useEffect(() => {

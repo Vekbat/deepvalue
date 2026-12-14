@@ -20,7 +20,7 @@ import { peerFigures } from "@/workspace/peers";
 import { compsFor, precedentsFor } from "@/workspace/relative";
 
 vi.mock("server-only", () => ({}));
-const roundTrip = new Set(["APD", "AAPL", "MSFT", "AMZN", "NVDA", "GOOGL", "LIN", "PPG", "Q", "DD", "IFF", "MRNA"]);
+const roundTrip = new Set(["BA", "GDDY", "STE", "COST", "HCA", "RTX", "APD", "AAPL", "MSFT", "AMZN", "NVDA", "GOOGL", "LIN", "PPG", "Q", "DD", "IFF", "MRNA"]);
 const saved = resolveDataSources({ DATA_MODE: "demo" });
 const operating = UNIVERSE.entries.filter((entry) => hasSnapshot(entry) && companyKind(entry) === "operating");
 
@@ -83,12 +83,35 @@ describe("operating exports with the actual saved company, prices, peer set and 
       expect(shown(dcf.cells.get(`C${DCF_ROW.perShare}`)), activeCase).toBeCloseTo(dcfValue, 5);
       const expected = headline.lead === "dcf" ? dcfValue : headline.value;
       const value = shown(cover.cells.get("B12"));
-      if (expected === null) expect(value).toBe("N/M");
+      const withheld = !!lens?.withheld || (!!lens?.review && headline.lead === "comps" && headline.value === null);
+      if (withheld) {
+        expect(shown(cover.cells.get("A3"))).toContain(lens?.withheld ?? lens?.review);
+        expect(shown(cover.cells.get("A3"))).toMatch(/SEC \d{10}-\d{2}-\d{6}/);
+        expect(shown(dcf.cells.get("A3"))).toBe("Valuation withheld · diagnostic cash flows only");
+        for (const ref of ["B12", ...[5,6,7,8].flatMap(row => ["B","C","D"].map(col => col + row))]) {
+          expect(cover.cells.get(ref), ref).toMatchObject({value:"Withheld"});
+          expect(cover.cells.get(ref)?.formula).toBeUndefined();
+        }
+        expect(cover.cells.get("B13")?.value).toBe(quote?.price);
+      } else if (expected === null) expect(value).toBe("N/M");
       else expect(value, activeCase).toBeCloseTo(expected, 5);
 
       if (activeCase === "base" && roundTrip.has(ticker)) {
         const file = new ExcelJS.Workbook();
         await file.xlsx.load(await writeWorkbook(book));
+        const actualCover = file.getWorksheet("Cover")!;
+        const diagnostic = file.getWorksheet("DCF")!.getCell("C90");
+        expect(diagnostic.formula).toBeTruthy();
+        expect(diagnostic.result).toBeCloseTo(dcfValue, 5);
+        if (withheld) {
+          expect(actualCover.getCell("A3").value).toBe(shown(cover.cells.get("A3")));
+          expect(actualCover.getCell("D3").master.address).toBe("A3");
+          expect(actualCover.getRow(3).height).toBeGreaterThan(24);
+          expect(actualCover.getCell("B12").value).toBe("Withheld");
+        } else if (ticker === "HCA") {
+          expect(actualCover.getCell("B12").result).toBe(diagnostic.result);
+          expect(actualCover.getCell("C5").value).toBe(dcfValue);
+        }
         for (const name of [SHEET.comps, SHEET.cover, SHEET.dcf]) {
           const actual = file.getWorksheet(name)!;
           for (const [ref, cell] of findSheet(book, name).cells) {

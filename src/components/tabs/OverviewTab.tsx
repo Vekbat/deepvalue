@@ -73,7 +73,7 @@ const selectCell = (id: string) => (): void => {
 };
 
 export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
-  const { company, quote, results, previousResults, notes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents, subject, store, lens: companyLens, financials } =
+  const { company, quote, results, previousResults, notes: allNotes, fieldNotes, unsupportedIndustry, sources, comps, precedents, previousComps, previousPrecedents, subject, store, lens: companyLens, financials } =
     useWorkspace();
   const deals = useWorkspaceState((state) => state.inputs.deals);
   const investmentsAsCash = useWorkspaceState((state) => state.inputs.investmentsAsCash);
@@ -89,6 +89,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   // ── Value per share by method ─────────────────────────────────────────────
   const activeCase = useWorkspaceState((state) => state.inputs.activeCase);
   const { field, titleFor, lens } = useFootballField(activeCase);
+  const withheld = lens.withheld;
   const leadId = lens.lead === "comps" ? `comps-${lens.multiple}` : lens.lead;
 
   // The chart is drawn from the methods left switched on; its axis is refitted to them.
@@ -243,8 +244,10 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         },
       );
     }
-    return annotate([rows], caveats);
-  }, [company, income, cashFlow, quote, caveats, subject, investmentsAsCash, netDebt]);
+    // A stale cash or earnings bridge also invalidates market EV and leverage.
+    const bridge = new Set(["netDebt", "leverage", "claims", "enterpriseValue", "evEbitda"]);
+    return annotate([companyLens?.withheld ? rows.filter(row => !bridge.has(row.key)) : rows], caveats);
+  }, [company, income, cashFlow, quote, caveats, subject, investmentsAsCash, netDebt, companyLens?.withheld]);
 
   const revenue = income?.revenue?.value ?? null;
   const margin = subject.ebitda !== null && revenue ? subject.ebitda / revenue : null;
@@ -257,7 +260,11 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   // An acquisition since the year end is set out at the head of the page, with the acquired EBITDA to enter.
   const dataWarnings = company.warnings.filter((warning) => warning.severity === "warning" && warning.code !== ACQUISITION_WARNING);
   const dataNotes = company.warnings.filter((warning) => warning.severity === "info" && !warning.code.endsWith("-not-possible"));
-  const review = companyLens?.review ?? null;
+  const reason = companyLens?.review;
+  const review = reason && !withheld?.includes(reason)
+    ? (companyLens?.withheld && reason.startsWith(companyLens.withheld) ? reason.slice(companyLens.withheld.length).trim() : reason)
+    : null;
+  const notes = allNotes.filter(note => !withheld || note !== "Valuation withheld. " + companyLens?.withheld);
   const caveatCount = dataWarnings.length + dataNotes.length + notes.length + (unsupportedIndustry ? 1 : 0) + (review ? 1 : 0);
   const caveatTitle =
     caveatCount === 0
@@ -267,97 +274,115 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   return (
     <>
       <ProFormaNotice />
-      <ValuationHero selectCell={selectCell} />
-      <Exhibit
-        title="Valuation ranges"
-        actions={<span className="text-ink-2">{money()} per share</span>}
-        source={`Source: model output on the assumptions in each tab.${quote ? ` ${priceAttribution(quote)}` : ""}`}
-      >
-        {chartRows.length > 0 && (
-          <div className="mb-5 pt-1">
-            <RangeChart
-              label="Value per share by method"
-              rows={chartRows}
-              reference={quote ? { value: quote.price, label: quote.manual ? "Share price entered" : "Market price" } : undefined}
-            />
-          </div>
-        )}
-        <details className="mb-4 text-ink-2">
-          <summary className="cursor-pointer font-semibold">Methods and assumptions</summary>
-          <p className="my-2">
-            {title} {lens.reason ?? lens.notMeaningful}
-          </p>
-          {onChart.length > 1 && (
-            <fieldset className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <legend className="sr-only">Methods shown on the chart</legend>
-              <span aria-hidden className="text-ink-2">
-                Show
-              </span>
-              {onChart.map((method) => (
-                <label key={method} className="flex cursor-pointer items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={!hidden.includes(method)}
-                    onChange={(event) => setHidden((current) => (event.target.checked ? current.filter((entry) => entry !== method) : [...current, method]))}
-                    className="size-3.5 accent-(--ink)"
-                  />
-                  {METHOD_LABEL[method]}
-                </label>
-              ))}
-            </fieldset>
+      {withheld ? (
+        <section className="mb-6" aria-labelledby="withheld-heading">
+          <Notice tone="warning">
+            <div className="grid items-start gap-x-5 sm:grid-cols-[1fr_auto]">
+              <div>
+                <h2 className="font-semibold" id="withheld-heading">Valuation withheld</h2>
+                <p className="mt-1 max-w-[85ch]">{withheld}</p>
+              </div>
+              <button type="button" className="min-h-11 justify-self-start font-semibold text-claret underline underline-offset-2" onClick={() => onOpen("dcf")}>
+                Open diagnostic DCF →
+              </button>
+            </div>
+          </Notice>
+        </section>
+      ) : (
+        <>
+          <ValuationHero selectCell={selectCell} />
+          <Exhibit
+            title="Valuation ranges"
+            actions={<span className="text-ink-2">{money()} per share</span>}
+            source={`Source: model output on the assumptions in each tab.${quote ? ` ${priceAttribution(quote)}` : ""}`}
+          >
+            {chartRows.length > 0 && (
+              <div className="mb-5 pt-1">
+                <RangeChart
+                  label="Value per share by method"
+                  rows={chartRows}
+                  reference={quote ? { value: quote.price, label: quote.manual ? "Share price entered" : "Market price" } : undefined}
+                />
+              </div>
+            )}
+            <details className="mb-4 text-ink-2">
+              <summary className="cursor-pointer font-semibold">Methods and assumptions</summary>
+              <p className="my-2">
+                {title} {lens.reason ?? lens.notMeaningful}
+              </p>
+              {onChart.length > 1 && (
+                <fieldset className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <legend className="sr-only">Methods shown on the chart</legend>
+                  <span aria-hidden className="text-ink-2">
+                    Show
+                  </span>
+                  {onChart.map((method) => (
+                    <label key={method} className="flex cursor-pointer items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={!hidden.includes(method)}
+                        onChange={(event) => setHidden((current) => (event.target.checked ? current.filter((entry) => entry !== method) : [...current, method]))}
+                        className="size-3.5 accent-(--ink)"
+                      />
+                      {METHOD_LABEL[method]}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </details>
+            <div className="min-[73.8125rem]:hidden">
+              <ValuationAnalysis onOpen={onOpen} compact />
+            </div>
+
+            {field.missing.length > 0 && (
+              <ul className="mb-4 space-y-1 text-ink-2">
+                {field.missing.map((entry) => (
+                  <li key={entry.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span>
+                      <span className="font-semibold text-ink">Not on the chart: {entry.label.charAt(0).toLowerCase()}{entry.label.slice(1)}.</span> {entry.reason}
+                    </span>
+                    {/* With no deals yet, the method can still be seen at work on the sample deals, marked as samples throughout. */}
+                    {entry.method === "precedents" && deals.length === 0 && (
+                      <TextButton onClick={() => store.getState().edit((current) => addDeals(current, SAMPLE_DEALS))}>Load the sample deals</TextButton>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {shownField.ranges.some((range) => range.illustrative && range.method === "lbo") && (
+              <p className="mb-4 max-w-[78ch] text-ink-2">
+                The hatched buyout range is for reference only. The transaction is too large for the sponsor comparison.
+              </p>
+            )}
+            {shownField.ranges.some((range) => range.illustrative && range.method === "precedents") && (
+              <p className="mb-4 max-w-[78ch] text-ink-2">
+                The hatched precedent range uses invented sample deals. It shows how the method works and takes no part
+                in the comparison above.
+              </p>
+            )}
+            {relative.rows.length > 0 && (
+              <div className="mb-5">
+                <Sheet id="overview-relative" caption="Value per share on peers' and deals' multiples" columns={relative.columns} rows={relative.rows} previousRows={previousRelative?.rows} />
+              </div>
+            )}
+            <Sheet id="overview-methods" caption="Valuation by method and case" columns={caseColumns} rows={methods} previousRows={previousMethods} />
+          </Exhibit>
+
+          <LensCrossCheck />
+
+          {impliedHeading && results.dcf.base.projectedFinancials.length > 0 && (
+            <Exhibit
+              title={impliedHeading}
+              description="The market-implied view beside the default DCF, base case. Each implied figure moves one assumption alone, the rest held as in the DCF, until the DCF's value equals the share price."
+              actions={<TextButton onClick={() => onOpen("dcf")}>Open the DCF</TextButton>}
+              source={`Source: model output on the assumptions in the DCF tab. ${priceAttribution(quote!)}`}
+            >
+              <div className="max-w-[40rem]">
+                <Sheet id="overview-implied" caption="The DCF beside what the share price implies" columns={implied.columns} rows={implied.rows} previousRows={previousImplied?.rows} />
+              </div>
+            </Exhibit>
           )}
-        </details>
-        <div className="min-[73.8125rem]:hidden">
-          <ValuationAnalysis onOpen={onOpen} compact />
-        </div>
-
-        {field.missing.length > 0 && (
-          <ul className="mb-4 space-y-1 text-ink-2">
-            {field.missing.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span>
-                  <span className="font-semibold text-ink">Not on the chart: {entry.label.charAt(0).toLowerCase()}{entry.label.slice(1)}.</span> {entry.reason}
-                </span>
-                {/* With no deals yet, the method can still be seen at work on the sample deals, marked as samples throughout. */}
-                {entry.method === "precedents" && deals.length === 0 && (
-                  <TextButton onClick={() => store.getState().edit((current) => addDeals(current, SAMPLE_DEALS))}>Load the sample deals</TextButton>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {shownField.ranges.some((range) => range.illustrative && range.method === "lbo") && (
-          <p className="mb-4 max-w-[78ch] text-ink-2">
-            The hatched buyout range is for reference only. The transaction is too large for the sponsor comparison.
-          </p>
-        )}
-        {shownField.ranges.some((range) => range.illustrative && range.method === "precedents") && (
-          <p className="mb-4 max-w-[78ch] text-ink-2">
-            The hatched precedent range uses invented sample deals. It shows how the method works and takes no part
-            in the comparison above.
-          </p>
-        )}
-        {relative.rows.length > 0 && (
-          <div className="mb-5">
-            <Sheet id="overview-relative" caption="Value per share on peers' and deals' multiples" columns={relative.columns} rows={relative.rows} previousRows={previousRelative?.rows} />
-          </div>
-        )}
-        <Sheet id="overview-methods" caption="Valuation by method and case" columns={caseColumns} rows={methods} previousRows={previousMethods} />
-      </Exhibit>
-
-      <LensCrossCheck />
-
-      {impliedHeading && results.dcf.base.projectedFinancials.length > 0 && (
-        <Exhibit
-          title={impliedHeading}
-          description="The market-implied view beside the default DCF, base case. Each implied figure moves one assumption alone, the rest held as in the DCF, until the DCF's value equals the share price."
-          actions={<TextButton onClick={() => onOpen("dcf")}>Open the DCF</TextButton>}
-          source={`Source: model output on the assumptions in the DCF tab. ${priceAttribution(quote!)}`}
-        >
-          <div className="max-w-[40rem]">
-            <Sheet id="overview-implied" caption="The DCF beside what the share price implies" columns={implied.columns} rows={implied.rows} previousRows={previousImplied?.rows} />
-          </div>
-        </Exhibit>
+        </>
       )}
 
       <div className="grid grid-cols-2 gap-x-8 max-[82.5rem]:grid-cols-1">

@@ -228,7 +228,10 @@
         }
       ],
       "caveats": []
-    }
+    },
+    "reviewReasons": [
+      "transaction note"
+    ]
   },
   "ADI": {
     "digest": "1647f46e2a6cabab1be68d4a26e8f0bbe5e97b0a26109f0317c460134c651697",
@@ -793,6 +796,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "headline move over 10%",
       "thesis"
     ]
   },
@@ -968,7 +972,10 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "price move over 10%"
+    ]
   },
   "APD": {
     "digest": "5b31fec58f8b2c5fe421140f08a0b744dc84b6f64289ed81d4ea5e039c9022f3",
@@ -1051,7 +1058,10 @@
         }
       ],
       "caveats": []
-    }
+    },
+    "reviewReasons": [
+      "transaction note"
+    ]
   },
   "APP": {
     "digest": "51fdb5575c07800f83896013d011f5b68788360a269bcf5c425c7f393f23a84d",
@@ -1189,7 +1199,11 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "transaction note",
+      "price move over 10%"
+    ]
   },
   "AVY": {
     "digest": "ae587d0e547b41ff9aea5c5209f7a12e55b1472380a687d5851afb63c70bd03d",
@@ -1329,6 +1343,8 @@
       ]
     },
     "reviewReasons": [
+      "transaction note",
+      "headline unavailable",
       "method",
       "thesis"
     ]
@@ -1466,7 +1482,10 @@
         }
       ],
       "caveats": []
-    }
+    },
+    "reviewReasons": [
+      "transaction note"
+    ]
   },
   "BE": {
     "digest": "09925a80f14eb6285b42962f32e905916671b2d9c1af4c2239588dee82ba063d",
@@ -2450,6 +2469,7 @@
       ]
     },
     "reviewReasons": [
+      "headline move over 10%",
       "filings",
       "thesis"
     ]
@@ -2791,6 +2811,7 @@
       ]
     },
     "reviewReasons": [
+      "price move over 10%",
       "thesis"
     ]
   },
@@ -2856,6 +2877,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "headline move over 10%",
       "filings",
       "thesis"
     ]
@@ -2924,6 +2946,8 @@
       ]
     },
     "reviewReasons": [
+      "transaction note",
+      "headline unavailable",
       "method",
       "thesis"
     ]
@@ -2985,6 +3009,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "headline move over 10%",
       "filings",
       "thesis"
     ]
@@ -3035,7 +3060,10 @@
         }
       ],
       "caveats": []
-    }
+    },
+    "reviewReasons": [
+      "transaction note"
+    ]
   },
   "CRL": {
     "digest": "07d647d916b5602a1650c4bd8c9258a19945a6ab8894ba5610faa6ab00f4ce48",
@@ -3067,6 +3095,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "transaction note",
       "thesis"
     ]
   },
@@ -3100,6 +3129,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "price move over 10%",
       "thesis"
     ]
   },
@@ -3133,7 +3163,11 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "headline move over 10%",
+      "price move over 10%"
+    ]
   },
   "CSCO": {
     "digest": "5647afd460a7fd8726a4c0a027d75277afb73ab7a270077dc0fcc17de4abccd7",
@@ -3539,7 +3573,10 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "price move over 10%"
+    ]
   },
   "DE": {
     "digest": "8e649814981389cabb1e786b55ef15f8b4cc451cfb43e3acebabc9c018499982",
@@ -3627,6 +3664,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "price move over 10%",
       "filings",
       "thesis"
     ]
@@ -4925,7 +4963,10 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "headline move over 10%"
+    ]
   },
   "FDS": {
     "digest": "733d81ea542769e356703b940465548338c3d1969b235609467d5f75f6f1d80c",
@@ -5440,6 +5481,8 @@
       ]
     },
     "reviewReasons": [
+      "transaction note",
+      "headline unavailable",
       "method",
       "thesis"
     ]
@@ -5474,6 +5517,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "headline move over 10%",
       "thesis"
     ]
   },
@@ -5930,6 +5974,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "price move over 10%",
       "thesis"
     ]
   },
@@ -6199,6 +6244,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "price move over 10%",
       "thesis"
     ]
   },
@@ -6503,6 +6549,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "headline move over 10%",
       "thesis"
     ]
   },
@@ -6747,7 +6794,10 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "headline move over 10%"
+    ]
   },
   "IQV": {
     "digest": "ed904608629dfb837ea41e7aaecd8d0d9e5adcc12e3ca281dfc8d76a060267ee",
@@ -7928,7 +7978,10 @@
         }
       ],
       "caveats": []
-    }
+    },
+    "reviewReasons": [
+      "price move over 10%"
+    ]
   },
   "LYV": {
     "digest": "fbd4e93f809cb31e8852086d62c5bf406d4261343c5934e897e08772f0694426",
@@ -8268,7 +8321,10 @@
         }
       ],
       "caveats": []
-    }
+    },
+    "reviewReasons": [
+      "price move over 10%"
+    ]
   },
   "META": {
     "digest": "1e605c036ad7e2f82e64447cfc5f2b046535c293ebc54c5e2e6e13fed0cc739d",
@@ -8392,7 +8448,10 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "headline move over 10%"
+    ]
   },
   "MMM": {
     "digest": "246001866ee9145e1269db819f15a8144e415b1e266bab7cb8dba1ffbddc5008",
@@ -8797,7 +8856,10 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "headline move over 10%"
+    ]
   },
   "MTB": {
     "digest": "d53437a1425ab76560a7a404b8b11e44dd9cd20cbab0ed1535896babc6239ebe",
@@ -8880,7 +8942,10 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "price move over 10%"
+    ]
   },
   "NCLH": {
     "digest": "65b06259a7f4ed95f1023ecaa915741ca99f22e57a7c0ac5624215be988d8a2f",
@@ -9189,6 +9254,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "price move over 10%",
       "thesis"
     ]
   },
@@ -9422,6 +9488,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "transaction note",
       "thesis"
     ]
   },
@@ -9565,7 +9632,10 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "price move over 10%"
+    ]
   },
   "OMC": {
     "digest": "0e822e933bbcd08eec1a15524202ef3ff2decb48afe4634b0f4d3dceed513531",
@@ -9988,7 +10058,10 @@
         }
       ],
       "caveats": []
-    }
+    },
+    "reviewReasons": [
+      "price move over 10%"
+    ]
   },
   "PG": {
     "digest": "dffdf67fcbed840f6b10f5a726d61f54a34b3d752e7903a7f71e3e831e414256",
@@ -11351,7 +11424,10 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "transaction note"
+    ]
   },
   "SO": {
     "digest": "603f1f04754c35353ce5b4cff0b2558bde5ccf38ae9a75a883c218b96c0824e7",
@@ -11480,6 +11556,8 @@
       ]
     },
     "reviewReasons": [
+      "transaction note",
+      "headline unavailable",
       "method",
       "thesis"
     ]
@@ -12437,7 +12515,10 @@
       "caveats": [
         "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
       ]
-    }
+    },
+    "reviewReasons": [
+      "price move over 10%"
+    ]
   },
   "TXN": {
     "digest": "669fd4b77493996317ad898aa54caf18fd53245b4ee3054539dc937117c44181",
@@ -12561,6 +12642,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "price move over 10%",
       "thesis"
     ]
   },
@@ -13912,6 +13994,7 @@
       "caveats": []
     },
     "reviewReasons": [
+      "headline move over 10%",
       "thesis"
     ]
   },
