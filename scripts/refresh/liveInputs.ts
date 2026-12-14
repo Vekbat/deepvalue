@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
-import { target, closeInstant } from "../../src/data/reference/exchangeCalendar";
+import { LISTED_MINORITIES, type ListedMinority } from "../../src/data/reference/listedMinorities";
+import { target, closeInstant, shift, ZONE } from "../../src/data/reference/exchangeCalendar";
 import { parseConstituents } from "../universe/members";
 import type { Manifest } from "../universe/manifest";
 import { priorListings, reconcileMembership } from "./filings";
-import { LISTED_SUBSIDIARIES, REVIEWED_OWNERSHIP, type MinorityEvidence } from "./minorities";
+import { LISTED_SUBSIDIARIES, REVIEWED_OWNERSHIP, validateMinorities, type MinorityEvidence } from "./minorities";
 import { requirePublicMarketFeed } from "./marketData";
 import { bounded, Transient } from "./sources";
 import baseline from "./issuer-baseline.json";
@@ -87,29 +90,101 @@ export function observation(raw:unknown,symbol:string,currency:keyof typeof zone
 }
 
 const count=z.object({asOfDate:z.iso.date(),reportedValue:z.object({raw:z.int().positive()})});
+const annual="annualOrdinarySharesNumber", quarterly="quarterlyOrdinarySharesNumber";
 const shareSeries=z.object({timeseries:z.object({error:z.null(),result:z.array(z.object({
-  meta:z.object({symbol:z.array(z.string())}),quarterlyOrdinarySharesNumber:z.array(count.nullable()).optional(),
-  annualOrdinarySharesNumber:z.array(count.nullable()).optional()
-}))})});
+  meta:z.object({symbol:z.array(z.string()),type:z.tuple([z.enum([annual,quarterly])])}),
+  [quarterly]:z.array(count).optional(),[annual]:z.array(count).optional()
+})).length(2)})});
+
+type Stake = typeof LISTED_SUBSIDIARIES[number];
+type Amount = {asOf:string; count:number};
+export function latestShares(raw:unknown,symbol:string,through:string,prior?:Amount):Amount {
+  const series=shareSeries.parse(raw).timeseries.result;
+  const values=new Map<string,number>();
+  for (const type of [annual,quarterly] as const) {
+    const entry=series.find(r=>r.meta.type[0]===type);
+    assert(entry && !entry[type===annual?quarterly:annual],symbol+" ambiguous share series");
+    assert.deepEqual(entry.meta.symbol,[symbol]);
+    const rows=entry[type];
+    assert(rows?.length,symbol+" missing share series");
+    const seen=new Set<string>();
+    for (const row of rows) {
+      if (row.asOfDate>through) continue;
+      const date=row.asOfDate, value=row.reportedValue.raw;
+      assert(!seen.has(date) && (!values.has(date)||values.get(date)===value),symbol+" ambiguous share count");
+      seen.add(date);
+      values.set(date,value);
+    }
+  }
+  const asOf=[...values.keys()].sort().at(-1);
+  assert(asOf,symbol+" missing share count");
+  if (prior) assert(values.get(prior.asOf)===prior.count,symbol+" prior share count changed or missing");
+  return {asOf,count:values.get(asOf)!};
+}
+
+async function query(path:string) {
+  await wait(400);
+  return request("https://query1.finance.yahoo.com/"+path);
+}
+export async function fetchShares(symbol:string,through:string,prior?:Amount) {
+  requirePublicMarketFeed("Yahoo Finance");
+  const end=Math.floor(Date.now()/1000);
+  return latestShares(await query("ws/fundamentals-timeseries/v1/finance/timeseries/"+symbol+
+    "?type="+quarterly+","+annual+"&period1="+(end-3*365*86400)+"&period2="+end),symbol,through,prior);
+}
+
+const capture=z.strictObject({
+  schema:z.literal(1),provider:z.literal("Yahoo Finance"),friday:z.iso.date(),runId:z.string().regex(/^[1-9]\d{0,19}$/),
+  observedBy:z.iso.datetime(),rows:z.array(z.strictObject({
+    parent:z.string(),symbol:z.string(),asOf:z.iso.date(),count:z.int().positive(),
+  })).length(LISTED_SUBSIDIARIES.length),
+});
+type Capture=z.infer<typeof capture>;
+export function verifyCapture(raw:unknown,session:string,runId:string) {
+  const file=capture.parse(raw);
+  const week=target(file.friday);
+  const observed=new Date(file.observedBy);
+  const day=observed.toLocaleDateString("en-CA",{timeZone:ZONE});
+  assert(file.runId===runId && week.session===session && day>=shift(week.friday,-1)
+    && observed.getTime()<Date.parse(week.close),"Unmatched or late share observation");
+  for (const {parent,symbol} of LISTED_SUBSIDIARIES) {
+    const row=file.rows.find(r=>r.parent===parent);
+    assert(row && row.symbol===symbol && row.asOf<=day,symbol+" invalid share observation");
+  }
+  return file;
+}
+
+export function priorShares(stake:Stake,saved:ListedMinority) {
+  const amount={asOf:saved.sharesAsOf,count:saved.shares};
+  if (saved.sharesPublished) return {...amount,published:saved.sharesPublished};
+  if (saved.sharesObservedBy && saved.sharesObservationRun)
+    return {...amount,observedBy:saved.sharesObservedBy,observationRun:saved.sharesObservationRun};
+  // The original December 8 snapshot predates the dated evidence fields.
+  const pinned=basis.find(b=>b.parent===stake.parent)?.shares;
+  assert(saved.priceDate==="2026-12-08" && pinned && pinned.count===amount.count && pinned.asOf===amount.asOf,
+    stake.symbol+" missing prior share dates");
+  return pinned;
+}
+
+export function reconcileShares(stake:Stake,prior:ReturnType<typeof priorShares>,latest:Amount,file?:Capture) {
+  const {symbol,parent}=stake;
+  const row=file?.rows.find(r=>r.parent===parent);
+  if (file) assert(row && latest.asOf===row.asOf && latest.count===row.count,symbol+" share series changed after capture");
+  if (latest.asOf===prior.asOf && latest.count===prior.count) return prior;
+  assert(file && latest.asOf>prior.asOf,symbol+" share count needs dated evidence");
+  return {...latest,observedBy:file.observedBy,observationRun:file.runId};
+}
 export async function liveMinorities(session:string,previous:string):Promise<MinorityEvidence> {
   requirePublicMarketFeed("Yahoo Finance");
   const observations:MinorityEvidence["observations"]=[],fx:MinorityEvidence["fx"]=[];
-  const end=Math.floor(Date.now()/1000);
-  const query=async(path:string)=>{
-    await wait(400);
-    return request("https://query1.finance.yahoo.com/"+path);
-  };
-  for(const {symbol,parent,currency} of LISTED_SUBSIDIARIES) {
+  const saved=validateMinorities(LISTED_MINORITIES,previous);
+  const {SHARE_RUN_ID,RUNNER_TEMP}=process.env;
+  const file=SHARE_RUN_ID ? verifyCapture(JSON.parse(readFileSync(join(RUNNER_TEMP!,"shares.json"),"utf8")),session,SHARE_RUN_ID) : undefined;
+  for(const stake of LISTED_SUBSIDIARIES) {
+    const {symbol,parent,currency}=stake;
     const {price}=observation(await query("v8/finance/chart/"+symbol+"?range=3mo&interval=1d&events=splits"),symbol,currency,session,previous);
-    const body=await query("ws/fundamentals-timeseries/v1/finance/timeseries/"+symbol+
-      "?type=quarterlyOrdinarySharesNumber,annualOrdinarySharesNumber&period1="+(end-3*365*86400)+"&period2="+end);
-    const counts=shareSeries.parse(body).timeseries.result.flatMap(r=>{
-      assert.deepEqual(r.meta.symbol,[symbol]);
-      return [...r.annualOrdinarySharesNumber??[],...r.quarterlyOrdinarySharesNumber??[]];
-    }).filter(r=>r!==null).filter(r=>r.asOfDate<=session).sort((a,b)=>b.asOfDate.localeCompare(a.asOfDate));
-    const shares=basis.find(b=>b.parent===parent)!.shares;
-    assert(counts.length && counts[0].asOfDate===shares.asOf &&
-      counts.filter(r=>r.asOfDate===shares.asOf).every(r=>r.reportedValue.raw===shares.count),symbol+" share count needs dated evidence");
+    const prior=priorShares(stake,saved.parents[parent]);
+    const shares=reconcileShares(stake,prior,await fetchShares(symbol,session,prior),file);
     observations.push({parent,symbol,currency,price,priceDate:session,shares:[shares],ownership:REVIEWED_OWNERSHIP[parent],actionsReviewedThrough:session});
   }
   for(const pair of ["HKDUSD=X","AUDUSD=X"] as const) {

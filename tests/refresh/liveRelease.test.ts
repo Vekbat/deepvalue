@@ -22,6 +22,21 @@ it("isolates collection, data-only push, exact checks and anonymous receipt",()=
   for(const use of workflow.matchAll(/uses: [^@]+@(\S+)/g))expect(use[1]).toMatch(/^[a-f0-9]{40}$/);
 });
 
+it("binds share evidence to the scheduled main job, the target week and the original run",()=>{
+  const capture=readFileSync(".github/workflows/share-observations.yml","utf8");
+  const workflow=readFileSync(".github/workflows/refresh.yml","utf8");
+  expect(capture).toContain('cron: "15 11 * * 4"');
+  expect(capture).toContain('timezone: "America/New_York"');
+  expect(capture).toContain("scripts/refresh/shareObservations.ts");
+  expect(capture).toContain("subsidiary-shares-${{ steps.observe.outputs.friday }}");
+  expect(capture).not.toMatch(/workflow_dispatch|: write|secrets\.|persist-credentials: true/);
+  expect(workflow).toContain("share-observations.yml/runs?event=schedule&branch=main&status=success");
+  expect(workflow).toContain('.head_repository.full_name == "Vekbat/deepvalue"');
+  expect(workflow).toContain('.created_at[:10] == $day');
+  expect(workflow).toContain('gh run download "$id" -n "subsidiary-shares-$TARGET_FRIDAY"');
+  expect(workflow).toContain("SHARE_RUN_ID: ${{ steps.shares.outputs.run_id }}");
+});
+
 it("rejects missing, skipped, failed or unrelated CI evidence",()=>{
   const head="b".repeat(40);
   const names=["Run npm run lint","Run npm run typecheck","Run npm test","Run npm run build","Run npm run memos:check",

@@ -147,10 +147,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_FRIDAY: ${{ inputs.friday }}
         run: node --conditions=react-server --import tsx scripts/refresh/schedule.ts
+      - name: Retrieve this week's pre-close share observations
+        id: shares
+        if: steps.plan.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
+        shell: bash
+        run: |
+          thursday=$(date -u -d "$TARGET_FRIDAY -1 day" +%F)
+          runs=$(gh api 'repos/Vekbat/deepvalue/actions/workflows/share-observations.yml/runs?event=schedule&branch=main&status=success&per_page=5')
+          id=$(jq -r --arg day "$thursday" '[.workflow_runs[] | select(
+            .event == "schedule" and .head_branch == "main" and .conclusion == "success" and
+            .head_repository.full_name == "Vekbat/deepvalue" and .created_at[:10] == $day and
+            .path == ".github/workflows/share-observations.yml")][0].id // empty' <<< "$runs")
+          if [[ -n "$id" ]]; then
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh run download "$id" -n "subsidiary-shares-$TARGET_FRIDAY" -D "$RUNNER_TEMP/observations"
+            file="$RUNNER_TEMP/observations/shares.json"
+            [[ -f "$file" && ! -L "$file" && $(stat -c %s "$file") -lt 65536 ]]
+            mv "$file" "$RUNNER_TEMP/shares.json"
+            echo "run_id=$id" >> "$GITHUB_OUTPUT"
+          fi
       - name: Verify saved inputs and collect live observations
         if: steps.plan.outputs.skip == 'false'
         id: market
         env:
+          SHARE_RUN_ID: ${{ steps.shares.outputs.run_id }}
           TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
           REFRESH_COLLECT: "true"
           REFRESH_COLLECT_MARKET: ${{ vars.DEEPVALUE_COLLECT_MARKET || 'true' }}

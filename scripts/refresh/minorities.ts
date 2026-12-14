@@ -17,7 +17,14 @@ export const LISTED_SUBSIDIARIES = [
 type Stake = typeof LISTED_SUBSIDIARIES[number];
 const date = z.iso.date();
 const instant = z.iso.datetime();
-const shares = z.strictObject({ asOf: date, published: instant, count: z.int().positive() });
+const observationRun = z.string().regex(/^[1-9]\d{0,19}$/);
+const amount = { asOf: date, count: z.int().positive() };
+// A vendor time series establishes availability by the time we read it. It
+// cannot establish when a particular observation was first published.
+const shares = z.union([
+  z.strictObject({ ...amount, published: instant }),
+  z.strictObject({ ...amount, observedBy: instant, observationRun }),
+]);
 const ownership = z.strictObject({
   report: z.string().max(100), period: date, filed: instant, quote: z.string().max(300), parentShare: z.number().gt(0).lt(1),
   form: z.enum(["10-Q", "10-K"]).optional(), accession: z.string().regex(/^\d{10}-\d{2}-\d{6}$/).optional(),
@@ -120,7 +127,7 @@ export function buildMinorities(raw: unknown, session: string, closures: Closure
     const own = ownershipBasis(stake, input.provider === "Yahoo Finance", row.ownership.filed);
     assert.deepEqual(row.ownership, own, parent + " ownership filing needs review");
     const { parentShare } = own;
-    const eligible = row.shares.filter(s => s.asOf <= session && Date.parse(s.published) <= close)
+    const eligible = row.shares.filter(s => s.asOf <= session && ("published" in s ? Date.parse(s.published) <= close : Date.parse(s.observedBy) < close))
       .sort((a,b) => b.asOf.localeCompare(a.asOf));
     const count = eligible[0];
     assert(count && eligible[1]?.asOf !== count.asOf, parent + " missing or ambiguous eligible share count");
@@ -130,7 +137,10 @@ export function buildMinorities(raw: unknown, session: string, closures: Closure
     const usdPerUnit = conversion?.close ?? 1;
     parents[parent] = {
       subsidiary, symbol, currency, price: row.price, priceDate, closure, usdPerUnit, fxDate: conversion?.date ?? null,
-      shares: count.count, sharesAsOf: count.asOf, sharesPublished: count.published, parentShare,
+      shares: count.count, sharesAsOf: count.asOf,
+      ...("published" in count ? { sharesPublished: count.published }
+        : { sharesObservedBy: count.observedBy, sharesObservationRun: count.observationRun }),
+      parentShare,
       ownershipSource: ownershipSource(own), ownershipAsOf: own.period, ownershipFiled: own.filed,
       minorityValueUsd: Math.round((1-parentShare) * count.count * row.price * usdPerUnit),
     };
@@ -140,7 +150,8 @@ export function buildMinorities(raw: unknown, session: string, closures: Closure
 
 const savedRow = z.strictObject({
   subsidiary:z.string(), symbol:z.string(), currency, price:z.number().positive(), priceDate:date, closure:z.string().nullable(),
-  usdPerUnit:z.number().positive(), fxDate:date.nullable(), shares:z.int().positive(), sharesAsOf:date, sharesPublished:instant,
+  usdPerUnit:z.number().positive(), fxDate:date.nullable(), shares:z.int().positive(), sharesAsOf:date,
+  sharesPublished:instant.optional(), sharesObservedBy:instant.optional(), sharesObservationRun:observationRun.optional(),
   parentShare:z.number(), ownershipSource:z.string(), ownershipAsOf:date, ownershipFiled:instant, minorityValueUsd:z.int().positive(),
 });
 const savedFile = z.strictObject({source:z.enum([source("fixture"),source("Yahoo Finance")]), retrieved:instant,
@@ -180,8 +191,10 @@ export function validateMinorities(raw: unknown, session: string, closures: Clos
       && row.ownershipAsOf === own.period && row.ownershipFiled === own.filed
       && row.ownershipAsOf >= shift(session,-460) && row.ownershipAsOf < row.ownershipFiled.slice(0,10)
       && Date.parse(row.ownershipFiled) <= close, parent + " ineligible ownership");
-    assert(row.sharesAsOf <= row.priceDate && row.sharesAsOf >= shift(session,-220) && row.sharesAsOf <= row.sharesPublished.slice(0,10)
-      && Date.parse(row.sharesPublished) <= close, parent + " ineligible share basis");
+    const knownBy = row.sharesPublished ?? row.sharesObservedBy;
+    assert(knownBy && (row.sharesPublished ? !row.sharesObservedBy && !row.sharesObservationRun : row.sharesObservationRun)
+      && row.sharesAsOf <= row.priceDate && row.sharesAsOf >= shift(session,-220) && row.sharesAsOf <= knownBy.slice(0,10)
+      && (row.sharesPublished ? Date.parse(knownBy) <= close : Date.parse(knownBy) < close), parent + " ineligible share basis");
     assert(row.minorityValueUsd === Math.round((1-row.parentShare)*row.shares*row.price*fx), parent + " minority value mismatch");
   }
   return file;

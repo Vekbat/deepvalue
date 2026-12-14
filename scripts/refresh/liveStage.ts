@@ -69,8 +69,8 @@ async function main() {
   const collected=Run.parse(inputs.run);
   assert.deepEqual({...collected,collected:run.collected},run);
   assert.deepEqual(inputs.vintages,savedVintages());
-  const {sec,updates}:{sec:unknown;updates:Updates}=readJson(join(home,"mapped.json"));
-  const {reports,events,counts,details}=checkActivity(sec,prior.date,session);
+  const {sec,updates,documents}:{sec:unknown;updates:Updates;documents:import("./eventEvidence").EventEvidence}=readJson(join(home,"mapped.json"));
+  const {reports,events,counts,details}=checkActivity(sec,prior.date,session,documents);
   const previous=await readManifest();
   const members:typeof previous=inputs.members;
   const tickers=previous.entries.map(e=>e.ticker);
@@ -114,7 +114,7 @@ async function main() {
   const tree=candidateTree(process.cwd(),base,tickers);
   assert(tree.changes.length>0 && snapshot.date===session && snapshot.key!==prior.key);
   const evidence={durationMs:Date.now()-Date.parse(collected.collected),run:collected,snapshot,prior,...tree,counts,details,regression,withheld:events.withheld,events:events.digest,
-    inputs:digest(inputs),market:digest(result.hashes),sec:digest(sec),rates:inputs.rates.evidence,fx:inputs.subsidiaries.fx,
+    eventReviews:events.reviews,inputs:digest(inputs),market:digest(result.hashes),sec:digest(sec),rates:inputs.rates.evidence,fx:inputs.subsidiaries.fx,
     references:inputs.vintages.referencePin,filings:reports.map(r=>r.reports[0].target),fallback:result.fallback,
     membership:members.source, issuers:baseline.length,quotes:market.size-1, minorityClaims:Object.keys(result.minorities.parents),
     splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),

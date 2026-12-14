@@ -24,6 +24,9 @@ export interface ListedMinority {
   ownershipAsOf?: string;
   ownershipFiled?: string;
   sharesPublished?: string;
+  /** If the publication instant is unknown, the latest possible availability and its capture run. */
+  sharesObservedBy?: string;
+  sharesObservationRun?: string;
   closure?: string | null;
   /** Shares (or units) outstanding, and the date they are stated at. */
   shares: number;

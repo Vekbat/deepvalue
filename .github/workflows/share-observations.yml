@@ -1,0 +1,33 @@
+name: Observe listed subsidiary shares
+on:
+  schedule:
+    - cron: "15 11 * * 4"
+      timezone: "America/New_York"
+
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    if: github.event_name == 'schedule' && github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATA_MODE: demo
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - id: observe
+        run: node --conditions=react-server --import tsx scripts/refresh/shareObservations.ts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: subsidiary-shares-${{ steps.observe.outputs.friday }}
+          path: ${{ runner.temp }}/shares.json
+          if-no-files-found: error
+          retention-days: 14
