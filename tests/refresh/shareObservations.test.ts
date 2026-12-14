@@ -65,3 +65,69 @@ it("accepts agreeing annual and quarterly counts and rejects revisions, conflict
   expect(()=>read([prior],[amount(latest.asOf,0)])).toThrow();
   expect(()=>read([prior],[next,null])).toThrow();
 });
+
+import { observationWeek } from "../../scripts/refresh/shareObservations";
+import { observation } from "../../scripts/refresh/liveInputs";
+import { foreignClosures } from "../../scripts/refresh/foreignCalendar";
+import { REVIEWED_OWNERSHIP } from "../../scripts/refresh/minorities";
+import { LISTED_MINORITIES } from "@/data/reference/listedMinorities";
+
+it.each([["2026-12-25","2026-12-24","18"],["2027-01-01","2026-12-31","21"]])(
+  "uses Thursday's actual close for %s",(friday,session,hour)=>{
+    const observedBy=session+"T16:15:00Z";
+    expect(observationWeek(new Date(observedBy))).toMatchObject({friday,session});
+    expect(verifyCapture({...capture(),friday,observedBy},session,runId).friday).toBe(friday);
+    expect(()=>observationWeek(new Date(session+"T"+hour+":00:00Z"))).toThrow(/missed/);
+  });
+
+it("accepts semiannual June counts on Feb 12 while retaining quarterly and legacy controls",()=>{
+  const day="2027-02-12";
+  const file=buildMinorities(minorityFixture(day),day);
+  expect(validateMinorities(file,day).parents.LVS.sharesAsOf).toBe("2026-06-30");
+  file.parents.MPC.sharesAsOf="2026-06-30";
+  expect(()=>validateMinorities(file,day)).toThrow(/share basis/);
+  expect(()=>buildMinorities(minorityFixture("2027-03-19"),"2027-03-19")).toThrow(/share basis/);
+  // Current data rolls each week. Exercise the dated migration separately.
+  validateMinorities(LISTED_MINORITIES,LISTED_MINORITIES.parents.MPC.priceDate);
+  const legacy=minorityFixture("2026-12-11");
+  const lvs=legacy.observations.find(row=>row.parent==="LVS")!;
+  lvs.shares=[{asOf:"2026-06-30",count:8093379566,observedBy:"2026-12-09T08:32:45.000Z",observationRun:"legacy-2026-12-11"}];
+  const saved=buildMinorities(legacy,"2026-12-11");
+  expect(saved.parents.LVS.sharesPublished).toBeUndefined();
+  saved.parents.LVS.sharesObservedBy="2026-12-10T00:00:00Z";
+  expect(()=>validateMinorities(saved,"2026-12-11")).toThrow(/legacy/);
+});
+
+it.each([["2027-10-01","2027-09-30"],["2027-10-08","2027-10-07"]])(
+  "requires the actual prior HKEX close on %s and converts it with US-session FX",(day,local)=>{
+    const evidence=minorityFixture(day);
+    evidence.provider="Yahoo Finance";
+    // Simulate an independently reviewed FY26 Imperial ownership filing.
+    // Never roll the 2025 annual stake forward past the 460-day limit.
+    const previous={...REVIEWED_OWNERSHIP.XOM};
+    try {
+      Object.assign(REVIEWED_OWNERSHIP.XOM,{period:"2026-12-31",filed:"2027-02-18T21:00:00Z",accession:"0000049938-27-999999"});
+      for(const row of evidence.observations) {
+        row.ownership={...REVIEWED_OWNERSHIP[row.parent as keyof typeof REVIEWED_OWNERSHIP]};
+        row.shares=[{asOf:"2027-06-30",observedBy:"2027-09-23T15:00:00Z",observationRun:runId,count:row.shares[0].count}];
+        if(row.currency!=="HKD") continue;
+        const frame={meta:{symbol:row.symbol,currency:"HKD",exchangeTimezoneName:"Asia/Hong_Kong",dataGranularity:"1d"},
+          timestamp:[Date.parse(local+"T01:30Z")/1000],indicators:{quote:[{close:[row.price]}]}};
+        const read=()=>observation({chart:{result:[frame],error:null}},row.symbol,"HKD",day,"2027-09-24");
+        expect(read().closure).toContain("HKEX");
+        row.priceDate=read().priceDate;
+        frame.timestamp[0]+=86400;
+        expect(read).toThrow(/holiday/);
+      }
+      const saved=buildMinorities(evidence,day);
+      expect(saved.parents.LVS).toMatchObject({priceDate:local,fxDate:day,closure:expect.stringContaining("HKEX")});
+      expect(saved.parents.NWSA.priceDate).toBe(day);
+      expect(validateMinorities(saved,day)).toEqual(saved);
+    } finally { Object.assign(REVIEWED_OWNERSHIP.XOM,previous); }
+  });
+
+it("skips the weekend and the preceding closed day on ASX and HKEX",()=>{
+  expect(foreignClosures("2027-12-28").AUD?.previous).toBe("2027-12-24");
+  expect(foreignClosures("2028-01-28").HKD?.previous).toBe("2028-01-25");
+  expect(foreignClosures("2026-12-24")).toEqual({});
+});

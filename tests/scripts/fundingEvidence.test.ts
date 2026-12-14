@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { CompanySnapshot } from "@/data/providers/demo";
 import { fundingEvidence } from "../../scripts/refresh/fundingEvidence";
+import { captureFunding } from "../../scripts/refresh/fundingSchedule";
+import legacy from "../../scripts/refresh/legacyFunding.json";
 import { snapshotLeverage } from "../../scripts/universe/betas";
 
 // Minimal fixed extracts so weekly price and filing updates cannot roll the test inputs.
@@ -24,7 +26,10 @@ const rows = [
 
 function snapshot([ticker, cik, accession, filed, assets, liabilities, price, shares]: typeof rows[number]): CompanySnapshot {
   const empty = { incomeStatements: [], balanceSheets: [], cashFlowStatements: [] };
+  const minority=({IBKR:17036000000,RJF:76000000,WRB:10460000} as Record<string,number>)[ticker];
   const b = {
+    totalStockholdersEquity:fact(assets-liabilities-(minority??0),"StockholdersEquity"),
+    ...(minority?{minorityInterest:fact(minority,"MinorityInterest")}:{}),
     date, totalAssets: fact(assets, "Assets"), totalLiabilities: fact(liabilities, "Liabilities"),
     totalDebt: null, shortTermDebt: null, longTermDebt: null, netDebt: null,
     sharesOutstanding: ticker === "IBKR" || ticker === "ARES" ? null : fact(shares, "EntityCommonStockSharesOutstanding", "dei"),
@@ -116,4 +121,48 @@ describe("issuer-specific funding for Hamada unlevering", () => {
     parts.ltm!.corporateDebt = fact(9_000_000_000, "Debt");
     expect(snapshotLeverage(kkr)).toBeNull();
   });
+});
+
+for (const row of rows) it("recalculates "+row[0]+" from a simulated FY26 10-K and rejects mismatched facts",()=>{
+  const [ticker,cik,,,,,,,millions]=row;
+  const f=snapshot(row);
+  const period="2026-12-31";
+  const next:CompanySnapshot=JSON.parse(JSON.stringify(f).replaceAll(date,period));
+  const target={cik,period,accession:cik+"-27-123456",form:"10-K",filed:"2027-02-10",accepted:"2027-02-10T19:00:00.000Z"};
+  next.financials.filings=[target];
+  next.quote!.asOf="2027-02-12";
+  const b=next.financials.ltm.balanceSheet!;
+  const old=legacy[ticker as keyof typeof legacy];
+  let delta=0;
+  if(old) {
+    expect(fundingEvidence(next)).toBeNull();
+    const scale=["RDDT","WRB"].includes(ticker)?1000:1e6;
+    const lines:Record<string,number>={...old.schedule.lines};
+    const keys:Record<string,string>={AIZ:"Debt",EG:"Senior notes",IBKR:"Short-term borrowings",
+      NTRS:"Long-Term Debt",RJF:"Other borrowings",WRB:"Subordinated debentures"};
+    if(keys[ticker]) {
+      delta=2e6;
+      lines[keys[ticker]]+=delta;
+      b.totalAssets!.value+=delta;
+      b.totalLiabilities!.value+=delta;
+    }
+    const note=ticker==="IBKR"?" interests held by IBG, Inc. and Holdings as of December 31, 2026. IBG, Inc. Holdings Total Ownership % 27 % 73 % 100 % Membership interests 460,000,000 1,240,000,000 1,700,000,000":
+      ticker==="RDDT"?" $500 million, revolving loan and standby letter of credit facility. As of December 31, 2026, we have issued four letters of credit for an aggregate of $6 million. The aggregate available balance under the Revolving Credit Facility was $494 million as of December 31, 2026.":"";
+    const body="Total assets $ "+b.totalAssets!.value/scale+" $ 1 Liabilities "+
+      Object.entries(lines).map(([key,value])=>key+" "+value/scale+" 1").join(" ")+
+      " Total liabilities "+b.totalLiabilities!.value/scale+note;
+    const read=(html:string)=>captureFunding(next.financials,target,"next.htm","<html>"+html+"</html>");
+    expect(read(body.replace("Total liabilities","Convertible notes 30 1 Total liabilities"))).toBe(false);
+    if(note) expect(read(body.replace(note,""))).toBe(false);
+    expect(captureFunding(next.financials,{...target,accession:cik+"-27-654321"},"wrong.htm",body)).toBe(false);
+    expect(read(body)).toBe(true);
+    if(ticker==="IBKR") expect(fundingEvidence(next)?.economicUnits).toBe(1700000000);
+    b.totalStockholdersEquity!.value++;
+    expect(fundingEvidence(next)).toBeNull();
+    b.totalStockholdersEquity!.value--;
+  }
+  expect(fundingEvidence(next)).toMatchObject({period,accession:target.accession,debtUSD:Math.round(millions*1e6)+delta});
+  expect(snapshotLeverage(next)).not.toBeNull();
+  b.totalLiabilities!.source={...fact(1,"Liabilities").source,end:date};
+  expect(fundingEvidence(next)).toBeNull();
 });

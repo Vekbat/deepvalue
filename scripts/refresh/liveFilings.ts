@@ -14,6 +14,8 @@ import { activityCounts, reviewCounts } from "./secActivity";
 import { reviewTransactions } from "./transactionReview";
 import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { assertFilingBasis } from "./filings";
+import { ReviewHold, recordHold } from "./holds";
+import { collectFunding } from "./fundingSchedule";
 import filingBasis from "./filingBasis.json";
 
 export function checkActivity(raw:unknown,previous:string,session:string,documents:EventEvidence=[],summary?:string) {
@@ -30,11 +32,12 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
     const rows=events.holds.map(s=>"    "+s.replace(/[^a-zA-Z0-9 /.,():_-]/g," ").slice(0,220));
     appendFileSync(summary,"### SEC review required before publication\n\n"+rows.join("\n")+"\n\n");
   }
-  if(events.holds.length)throw Error(events.holds.join("\n"));
+  if(events.holds.length)throw new ReviewHold(events.holds.join("\n"));
   assert.equal(events.reviews.length,counts.events);
   const reports=a.changes.filter(c=>c.reports.length);
   for(const {reports:rows,symbol} of reports)
-    assert(rows.length===1 && /^(10-Q|10-K)$/.test(rows[0].target.form),symbol+" amendment or multiple reports require review");
+    if(rows.length!==1 || !/^(10-Q|10-K)$/.test(rows[0].target.form))
+      throw new ReviewHold(symbol+" amendment or multiple reports require review");
   return {reports,events,counts,details};
 }
 
@@ -67,23 +70,25 @@ async function main() {
   const provider=new EdgarProvider(client);
   const updates:Updates={};
   const reviewed=Object.values(filingBasis).flat();
-  for(const {symbol,queue} of reports) {
+  for(const {symbol,queue,reports:periodics} of reports) {
     const reviewedEvents=queue.map(e=>{
       const result=events.reviews.find(r=>r.symbol===symbol&&r.accession===e.accession);
       assert(result);
       const known=reviewed.find(r=>r.accession===e.accession);
       if(known)return {...known,disposition:z.enum(["no-impact","reconciled"]).parse(known.disposition)};
-      const routine = ["governance","product","declared","historical"].includes(result.disposition);
+      const routine = ["governance","product","declared","historical","registration"].includes(result.disposition);
       assert(routine || result.periodicAccession, symbol+" requires filing reconciliation");
       return {accession:e.accession,items:e.items.join(","),evidence:digest(result),
         disposition:result.periodicAccession?"reconciled" as const:"no-impact" as const};
     });
     console.log("Mapping periodic report",symbol);
     updates[symbol]=await provider.getFinancials(symbol,{session,previousSession:base.date,reviewedEvents});
+    await collectFunding(updates[symbol],periodics[0].target,client);
   }
   writeFileSync(join(home,"mapped.json"),JSON.stringify({sec,updates,documents}),{mode:0o600,flag:"wx"});
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) void main().catch(e=>{
+  recordHold(e);
   const message=e instanceof Error?e.message:"SEC request failed";
   console.error(message.includes("@")||message.includes("://")?"SEC mapping failed":message.slice(0,1600));
   process.exitCode=1;

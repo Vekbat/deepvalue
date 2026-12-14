@@ -184,6 +184,7 @@ jobs:
           npm run memos:check
           node --conditions=react-server --import tsx scripts/refresh/liveMarket.ts
       - name: Check and map SEC reports
+        id: filings
         if: steps.market.outputs.state == 'collected'
         env:
           TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
@@ -198,6 +199,9 @@ jobs:
           DEEP_LIVE_STAGE: ${{ github.workspace }}
           NODE_OPTIONS: --require=${{ github.workspace }}/scripts/refresh/offline.cjs
         run: node --conditions=react-server --import tsx scripts/refresh/liveStage.ts
+      - name: Record non-retryable hold
+        if: failure() && (steps.filings.outputs.result == 'hold' || steps.stage.outputs.result == 'hold')
+        run: echo 'Manual review required. Catch-up collection suspended for this Friday.' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload normalized candidate and evidence
         if: steps.stage.outputs.tree != '' && vars.DEEPVALUE_PUBLISH == 'true' && vars.DEEPVALUE_STOP != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -246,7 +250,7 @@ jobs:
       PATCH: ${{ needs.collect.outputs.patch }}
       EVIDENCE: ${{ needs.collect.outputs.evidence }}
       ALLOW: ${{ vars.DEEPVALUE_PUBLISH || 'false' }}
-      STOP: ${{ vars.DEEPVALUE_STOP || 'false' }}
+      STOP: ${{ vars.DEEPVALUE_STOP }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

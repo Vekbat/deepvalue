@@ -23,9 +23,11 @@ export interface ListedMinority {
   fxDate?: string | null;
   ownershipAsOf?: string;
   ownershipFiled?: string;
+  /** Only a documented issuer publication time. Vendor reads use sharesObservedBy. */
   sharesPublished?: string;
   /** If the publication instant is unknown, the latest possible availability and its capture run. */
   sharesObservedBy?: string;
+  /** The legacy-2026-12-11 marker identifies pre-workflow observations, without a GitHub run. */
   sharesObservationRun?: string;
   closure?: string | null;
   /** Shares (or units) outstanding, and the date they are stated at. */

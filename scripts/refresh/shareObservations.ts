@@ -7,6 +7,13 @@ import { shift, target, ZONE } from "../../src/data/reference/exchangeCalendar";
 import { fetchShares, verifyCapture } from "./liveInputs";
 import { LISTED_SUBSIDIARIES } from "./minorities";
 
+export function observationWeek(now:Date) {
+  const day=now.toLocaleDateString("en-CA",{timeZone:ZONE});
+  const week=target(shift(day,1));
+  assert(now.getTime()<Date.parse(week.close),"Share observation missed market close");
+  return {...week,day};
+}
+
 async function main() {
   const env=process.env;
   assert(env.GITHUB_ACTIONS==="true" && env.GITHUB_EVENT_NAME==="schedule" &&
@@ -15,9 +22,7 @@ async function main() {
     !execFileSync("git",["status","--porcelain"],{encoding:"utf8"}).trim() &&
     env.DATA_MODE==="demo" && env.RUNNER_TEMP && env.GITHUB_RUN_ID && env.GITHUB_OUTPUT &&
     !env.SEC_CONTACT_EMAIL && !env.GH_TOKEN && !env.GITHUB_TOKEN,"Untrusted share observation run");
-  const day=new Date().toLocaleDateString("en-CA",{timeZone:ZONE});
-  const {friday,session,close}=target(shift(day,1)); // Scheduled Thursday in New York.
-  assert(Date.now()<Date.parse(close),"Share observation missed market close");
+  const {day,friday,session}=observationWeek(new Date());
   const rows=[];
   for (const {parent,symbol} of LISTED_SUBSIDIARIES) {
     rows.push({parent,symbol,...await fetchShares(symbol,day)});

@@ -40,7 +40,7 @@ export function compare(before: Row[], after: Row[], intermediate: {group:string
   }).sort((x,y)=>Math.abs(y.change??0)-Math.abs(x.change??0));
 }
 
-type Company = {ticker:string;warnings:string[];unavailable:{field:string;reason:string}[];calculations:Record<string,number|null>};
+type Company = {ticker:string;peerRiskPool?:string[];warnings:string[];unavailable:{field:string;reason:string}[];calculations:Record<string,number|null>};
 type Window = {raw:number;unlevered:number;end:string;observations:number;sessionEnd?:string};
 type Regression = Window & {debtBasis?:"net";monthly?:Window};
 type Betas = Record<string, Regression>;
@@ -71,6 +71,8 @@ export function compareCoverage(before:Company[],after:Company[],previous:Betas,
     };
     const old=prior.get(ticker), now=next.get(ticker);
     if(old && now) {
+      const pool=(row:Company)=>row.peerRiskPool?.slice().sort().join(",")??null;
+      if(pool(old)!==pool(now)) record("peerRiskPool",pool(old),pool(now),"peer membership changed");
       for(const name of new Set([...old.warnings,...now.warnings])) {
         const had=old.warnings.includes(name),has=now.warnings.includes(name);
         if(had!==has)record("gate",had?name:null,has?name:null,has?"new failed check":"resolved check",has);

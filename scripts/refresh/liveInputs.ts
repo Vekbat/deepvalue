@@ -12,6 +12,7 @@ import { LISTED_SUBSIDIARIES, REVIEWED_OWNERSHIP, validateMinorities, type Minor
 import { requirePublicMarketFeed } from "./marketData";
 import { bounded, Transient } from "./sources";
 import baseline from "./issuer-baseline.json";
+import { foreignClosures } from "./foreignCalendar";
 import basis from "./shareBasis.json";
 
 async function request(url:string) {
@@ -73,20 +74,23 @@ export function observation(raw:unknown,symbol:string,currency:keyof typeof zone
   const fx=currency==="FX", timeZone=zones[currency];
   assert(meta.symbol===symbol&&meta.currency===(fx?"USD":currency)&&meta.exchangeTimezoneName===timeZone&&
     meta.dataGranularity===(fx?"5m":"1d"),symbol+" metadata");
+  const closure=currency==="HKD" || currency==="AUD" ? foreignClosures(session)[currency] : undefined;
+  const priceDate=closure?.previous??session;
   const day=(seconds:number)=>new Date(seconds*1000).toLocaleDateString("en-CA",{timeZone});
   assert(!Object.values(events?.splits??{}).some(s=>day(s.date)>previous),symbol+" split requires reconciliation");
   const prices=indicators.quote[0].close;
   assert(prices.length===timestamp.length && timestamp.every((t,i)=>i===0||t>timestamp[i-1]),symbol+" unordered data");
   const candidates=timestamp.flatMap((t,i)=>{
     const price=prices[i];
-    if(!price||day(t)!==session) return [];
+    if(closure && price && day(t)>priceDate && day(t)<=session) throw Error(symbol+" unexpected holiday trade");
+    if(!price||day(t)!==priceDate) return [];
     const at=(t+(fx?300:0))*1000;
     if(fx && new Date(at).toLocaleTimeString("en-GB",{timeZone:zones.USD})>"18:00:00")return [];
     return [{price,at}];
   });
   const row=candidates.at(-1);
   assert(row && (fx ? row.at>=Date.parse(closeInstant(session)) : candidates.length===1),symbol+" missing or ambiguous close");
-  return row;
+  return {...row,priceDate,closure:closure?.reference??null};
 }
 
 const count=z.object({asOfDate:z.iso.date(),reportedValue:z.object({raw:z.int().positive()})});
@@ -169,7 +173,12 @@ export function priorShares(stake:Stake,saved:ListedMinority) {
 export function reconcileShares(stake:Stake,prior:ReturnType<typeof priorShares>,latest:Amount,file?:Capture) {
   const {symbol,parent}=stake;
   const row=file?.rows.find(r=>r.parent===parent);
-  if (file) assert(row && latest.asOf===row.asOf && latest.count===row.count,symbol+" share series changed after capture");
+  if (file) {
+    assert(row && row.symbol===symbol,symbol+" missing Thursday share observation");
+    assert(latest.asOf===row.asOf && latest.count===row.count,
+      symbol+" share series changed after capture "+file.runId+" at "+file.observedBy+
+      " ("+row.asOf+" "+row.count+" vs "+latest.asOf+" "+latest.count+"). Require matching pre-close evidence.");
+  }
   if (latest.asOf===prior.asOf && latest.count===prior.count) return prior;
   assert(file && latest.asOf>prior.asOf,symbol+" share count needs dated evidence");
   return {...latest,observedBy:file.observedBy,observationRun:file.runId};
@@ -182,10 +191,10 @@ export async function liveMinorities(session:string,previous:string):Promise<Min
   const file=SHARE_RUN_ID ? verifyCapture(JSON.parse(readFileSync(join(RUNNER_TEMP!,"shares.json"),"utf8")),session,SHARE_RUN_ID) : undefined;
   for(const stake of LISTED_SUBSIDIARIES) {
     const {symbol,parent,currency}=stake;
-    const {price}=observation(await query("v8/finance/chart/"+symbol+"?range=3mo&interval=1d&events=splits"),symbol,currency,session,previous);
+    const {price,priceDate}=observation(await query("v8/finance/chart/"+symbol+"?range=3mo&interval=1d&events=splits"),symbol,currency,session,previous);
     const prior=priorShares(stake,saved.parents[parent]);
     const shares=reconcileShares(stake,prior,await fetchShares(symbol,session,prior),file);
-    observations.push({parent,symbol,currency,price,priceDate:session,shares:[shares],ownership:REVIEWED_OWNERSHIP[parent],actionsReviewedThrough:session});
+    observations.push({parent,symbol,currency,price,priceDate,shares:[shares],ownership:REVIEWED_OWNERSHIP[parent],actionsReviewedThrough:session});
   }
   for(const pair of ["HKDUSD=X","AUDUSD=X"] as const) {
     const raw=await query("v8/finance/chart/"+encodeURIComponent(pair)+"?range=5d&interval=5m");

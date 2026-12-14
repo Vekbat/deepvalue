@@ -21,6 +21,7 @@ const swiss = [Date.parse(friday), -0.15];
 function feed(points = [canadian], r10 = [swiss]): typeof fetch {
   return async input => {
     const url = new URL(String(input));
+    if (url.pathname.endsWith(".zip")) throw Error("CAD archive unavailable");
     if (url.hostname === "www150.statcan.gc.ca") {
       expect(url.searchParams.get("vectorIds")).toBe("39055");
       return Response.json([{ status: "SUCCESS", object: { responseStatusCode: 0,
@@ -80,9 +81,9 @@ const heading = '"REF_DATE","GEO","DGUID","Financial market statistics","UOM","U
 const benchmark = '"2026-12-09","Canada","2016A000011124","Government of Canada benchmark bond yields, 10 year",' +
   '"Percent","239","units","0","v39055","1.17","3.62","","","","2"';
 
-async function archive(row = benchmark, period = wed) {
+async function archive(row = benchmark, period = wed, stamp = modified) {
   const zip = new JSZip();
-  const date = new Date(modified);
+  const date = new Date(stamp);
   zip.file("10100139.csv", "\uFEFF" + [heading, benchmark.replace(wed, "2026-12-08").replace("3.62", "3.71"), row]
     .join("\r\n"), { date });
   zip.file("10100139_MetaData.csv", 'header\n"Bank of Canada, money market and other interest rates","10100139",' +
@@ -104,7 +105,9 @@ it("uses the same official Canadian series for empty or unavailable JSON, preser
   vi.useRealTimers();
   const data = await archive();
   vi.useFakeTimers({ now: Date.parse(retrieved) });
-  for (const vector of [() => Response.json([]), () => new Response(null, {
+  for (const vector of [() => Response.json([{status:"SUCCESS",object:{responseStatusCode:0,
+    productId:10100139,vectorId:39055,vectorDataPoint:[{...canadian,releaseTime:friday+"T18:01"}]}}]),
+    () => Response.json([]), () => new Response(null, {
     status: 503, headers: { "retry-after": "120" },
   })]) {
     const { rates, evidence } = await liveRates(friday, tableFeed(data, modified, vector));
@@ -140,3 +143,29 @@ it("refuses stale, undated, late, inaccurate and oversized Statistics Canada rel
   view.setUint32(central + 24, 200_000_000, true);
   await expect(liveRates(friday, tableFeed(data))).rejects.toThrow("size");
 });
+
+it.each([
+  ["2026-12-25","2026-12-24","2026-12-22","2026-12-23","2026-12-24"],
+  ["2027-01-01","2026-12-31","2026-12-29","2026-12-30","2026-12-29"],
+])("reconstructs seven holiday-week rates including a Thursday StatCan batch for %s",
+  async (holiday,session,tuesday,wednesday,japan)=>{
+    vi.useRealTimers();
+    const stamp=new Date(session+"T13:30:37Z").toUTCString();
+    const zip=await archive(benchmark.replace(wed,tuesday),tuesday,stamp);
+    vi.useFakeTimers({now:Date.parse(holiday+"T23:15:00Z")});
+    vi.mocked(fetchEuropeanRate).mockImplementation(async c=>[observation(c,c==="GBP"?tuesday:wednesday,2)]);
+    vi.mocked(fetchPacificRate).mockImplementation(async (c,_date,_get,batch)=>{
+      if(c==="AUD")batch?.(session);
+      return [observation(c,c==="AUD"?tuesday:japan,1)];
+    });
+    const result=await liveRates(holiday,async input=>{
+      const url=new URL(String(input));
+      if(url.hostname==="home.treasury.gov")return new Response("Date,10 Yr\n12/"+session.slice(-2)+"/2026,4.12");
+      if(url.hostname==="www.snb.ch")return Response.json({r10:[[Date.parse(wednesday),0.12]]});
+      return tableFeed(zip,stamp)(input);
+    });
+    expect(result.evidence.session).toBe(session);
+    expect(result.evidence.observations).toHaveLength(7);
+    expect(result.rates.CAD.asOf).toBe(tuesday);
+    expect(result.rates.USD.asOf).toBe(session);
+  });

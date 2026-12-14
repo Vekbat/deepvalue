@@ -2,6 +2,9 @@ import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { closeInstant, shift } from "../../src/data/reference/exchangeCalendar";
+import { foreignClosures, type Closures } from "./foreignCalendar";
+import basis from "./shareBasis.json";
+export type { Closures } from "./foreignCalendar";
 import type { ListedMinorityFile } from "../../src/data/reference/listedMinorities";
 
 // The annual reports reviewed for the original capture. A new report, changed
@@ -17,7 +20,7 @@ export const LISTED_SUBSIDIARIES = [
 type Stake = typeof LISTED_SUBSIDIARIES[number];
 const date = z.iso.date();
 const instant = z.iso.datetime();
-const observationRun = z.string().regex(/^[1-9]\d{0,19}$/);
+const observationRun = z.union([z.string().regex(/^[1-9]\d{0,19}$/),z.literal("legacy-2026-12-11")]);
 const amount = { asOf: date, count: z.int().positive() };
 // A vendor time series establishes availability by the time we read it. It
 // cannot establish when a particular observation was first published.
@@ -83,7 +86,6 @@ export type MinorityEvidence = z.infer<typeof evidence>;
 // A trusted exchange calendar, supplied separately from the quote feed. No
 // previous-close substitution on a missing bar. USD securities always require
 // the US session. A closure does not shift the conversion date.
-export type Closures = Partial<Record<"HKD" | "AUD", { session: string; previous: string; reference: string }>>;
 function market(stake: Stake, session: string, closures: Closures) {
   const closed = stake.currency === "USD" ? undefined : closures[stake.currency];
   if (!closed) return { priceDate: session, closure: null };
@@ -111,7 +113,7 @@ function cutoff(session: string) {
   return {close, fx:close + (18-localHour)*3600000};
 }
 
-export function buildMinorities(raw: unknown, session: string, closures: Closures = {}) {
+export function buildMinorities(raw: unknown, session: string, closures: Closures = foreignClosures(session)) {
   const input = evidence.parse(raw);
   const { close, fx } = cutoff(session);
   const retrieved = Date.parse(input.retrieved);
@@ -160,7 +162,7 @@ const savedFile = z.strictObject({source:z.enum([source("fixture"),source("Yahoo
 // Only this frozen file omitted the FX and publication dates. Its close and
 // conversion were saved to 4 and 6 decimals respectively, after valuation.
 const legacy = "f30db1e5757fde2f9dab3ad69a27e080cdf8aaaf21b1d0017f60c03248721142";
-export function validateMinorities(raw: unknown, session: string, closures: Closures = {}): ListedMinorityFile {
+export function validateMinorities(raw: unknown, session: string, closures: Closures = foreignClosures(session)): ListedMinorityFile {
   const {close} = cutoff(session);
   if (session === "2026-12-08" && createHash("sha256").update(JSON.stringify(raw)).digest("hex") === legacy) {
     const file = raw as ListedMinorityFile;
@@ -191,9 +193,15 @@ export function validateMinorities(raw: unknown, session: string, closures: Clos
       && row.ownershipAsOf === own.period && row.ownershipFiled === own.filed
       && row.ownershipAsOf >= shift(session,-460) && row.ownershipAsOf < row.ownershipFiled.slice(0,10)
       && Date.parse(row.ownershipFiled) <= close, parent + " ineligible ownership");
+    if(row.sharesObservationRun==="legacy-2026-12-11") {
+      const original=basis.find(b=>b.parent===parent)?.shares;
+      assert(original && row.sharesAsOf===original.asOf && row.shares===original.count &&
+        row.sharesObservedBy===original.published, parent+" invalid legacy observation");
+    }
+    const maxDays=currency==="USD"?220:260;
     const knownBy = row.sharesPublished ?? row.sharesObservedBy;
     assert(knownBy && (row.sharesPublished ? !row.sharesObservedBy && !row.sharesObservationRun : row.sharesObservationRun)
-      && row.sharesAsOf <= row.priceDate && row.sharesAsOf >= shift(session,-220) && row.sharesAsOf <= knownBy.slice(0,10)
+      && row.sharesAsOf <= row.priceDate && row.sharesAsOf >= shift(session,-maxDays) && row.sharesAsOf <= knownBy.slice(0,10)
       && (row.sharesPublished ? Date.parse(knownBy) <= close : Date.parse(knownBy) < close), parent + " ineligible share basis");
     assert(row.minorityValueUsd === Math.round((1-row.parentShare)*row.shares*row.price*fx), parent + " minority value mismatch");
   }

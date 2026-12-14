@@ -22,10 +22,14 @@ const directory = (event: EventTarget) =>
   "https://www.sec.gov/Archives/edgar/data/" + Number(event.cik) + "/" + event.accession.replaceAll("-", "") + "/";
 
 function candidate(event: EventTarget) {
+  const items=event.items.filter(x=>x!=="9.01").join(",");
+  if(event.classification==="results") return event.form==="8-K" && ["2.02","2.02,7.01","2.02,8.01"].includes(items);
   if (event.classification !== "other") return false;
   if (event.form === "424B3") return event.cik === "0000019617";
-  if (event.form === "DEFA14A") return true;
-  return event.form === "8-K" && ["5.02,7.01,9.01", "7.01,9.01", "8.01,9.01"].includes(event.items.join(","));
+  if (["DEF 14A","DEFA14A","S-8","S-8 POS","EFFECT"].includes(event.form)) return true;
+  if(event.form==="8-K/A" || event.form==="8-K") return ["5.02","5.02,7.01"].includes(items) ||
+    (event.form==="8-K" && ["7.01,9.01","8.01,9.01"].includes(event.items.join(",")));
+  return false;
 }
 
 // Follow exactly one local HTML exhibit, never an arbitrary document link.
@@ -47,7 +51,7 @@ function text(page: Page) {
 }
 
 function wrapped(page: Page, type: string) {
-  const header = page.body.match(/^\s*<DOCUMENT>\s*<TYPE>(\S+)\s+<SEQUENCE>(\d+)\s+<FILENAME>(\S+)\s/i);
+  const header = page.body.match(/^\s*<DOCUMENT>\s*<TYPE>([^\r\n<]+?)\s+<SEQUENCE>(\d+)\s+<FILENAME>(\S+)\s/i);
   return header?.[1] === type && header[3] === page.name && (type === "EX-99.1" ? +header[2] > 1 : header[2] === "1")
     && /<\/html>\s*<\/TEXT>\s*<\/DOCUMENT>\s*$/i.test(page.body);
 }
@@ -101,43 +105,86 @@ function paymentDates(t: string) {
   return new Set([...dates].map(m => Date.parse(m[1] + " UTC")));
 }
 
-function classify(event: EventTarget, primary: Page, exhibit?: Page): "governance" | "product" | "declared" | undefined {
+function conflict(t:string) {
+  // An exchange-listed security on the 8-K cover is not a new issue. Keep
+  // the full unmodified text for the competing and issuance checks.
+  const notes=t.replace(/(Securities registered pursuant to Section 12\(b\).{1,3000}?)(?=Indicate by check mark)/i,
+    cover=>cover.replace(/\d+\.\d+% Senior Notes due (?:[A-Za-z]+ )?\d{4} [A-Z0-9]+ (?:The NASDAQ Stock Market LLC|New York Stock Exchange)/gi," "));
+  return material(t) || /senior notes/i.test(notes) || /offering|issuance|issuing|\bissued (?!a (?:press|news) release)|issue (?:new |additional )?(?:shares|stock|notes|debt)|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement|capital raise|borrow(?:ing|ed)|sale of securities|debt securities/i.test(t) ||
+    /offering|issuance|issuedshares|specialdividend|buyback|capitalupdate|guidance|repurchase|divestiture/i.test(t.replace(/\s/g,""));
+}
+
+function missingAttachment(t:string,event:EventTarget) {
+  // A prior employment agreement cited by filing date does not imply a new
+  // attachment. Do not excuse undated citations, links or a current exhibit list.
+  const notice=event.items.join(",")==="5.02" ? t.replace(
+    /was filed with the Securities and Exchange Commission as Exhibit 10\.\d+ with the Company[’']s Form 8-K filed on ([A-Za-z]+ \d{1,2}, \d{4})/gi,
+    (citation,date)=>Date.parse(date+" UTC")<Date.parse(event.filed)?" ":citation) : t;
+  return /\b99\.\d|(?:press|news) release|exhibit\s+\d+\.|\b10\.\d/i.test(notice);
+}
+
+function classify(event: EventTarget, primary: Page, exhibit?: Page):
+  "governance" | "product" | "declared" | "registration" | "results" | undefined {
   if (!candidate(event) || primary.url !== directory(event) + primary.name ||
       (exhibit && exhibit.url !== directory(event) + exhibit.name)) return;
   const t = text(primary);
-  // Only exclude standard product risk and secondary-market language from
-  // the conflict screen. Other transactions must remain on hold.
-  const screened = event.form === "424B3" ? t
-    .replace(/notional financing cost|selected risk considerations|transaction referencing the index/ig, "")
-    .replace(/not sponsored, endorsed, sold or promoted by/ig, "")
-    .replace(/purchase (?:the notes|notes from you) in the secondary market/ig, "") : t;
-  if (material(screened) || /undeclared automated tool|rate threshold exceeded/i.test(t)) return;
+  if (/undeclared automated tool|rate threshold exceeded/i.test(t)) return;
   if (event.form === "424B3") {
-    if (!exhibit && wrapped(primary, event.form) && product(t)) return "product";
+    const screened=t.replace(/notional financing cost|selected risk considerations|transaction referencing the index/ig, "")
+      .replace(/not sponsored, endorsed, sold or promoted by/ig, "")
+      .replace(/purchase (?:the notes|notes from you) in the secondary market/ig, "");
+    if (!exhibit && wrapped(primary, event.form) && !material(screened) && product(t)) return "product";
     return;
   }
-  if (event.form === "DEFA14A") {
-    // Image-only covers and special meetings are insufficient.
-    if (!exhibit && wrapped(primary, event.form) && t.length < 8000 && /schedule 14A/i.test(t) &&
-        /annual meeting/i.test(t) && /availability of proxy materials/i.test(t) && /proxyvote\.com/i.test(t) &&
-        /elect.{1,30}directors/i.test(t) && /independent registered public accounting firm/i.test(t) &&
-        !/[$€£¥]|special meeting|amend|authoriz|solicitation contest|proposed transaction|issuance of/i.test(t)) return "governance";
+  if (event.form==="DEFA14A" || event.form==="DEF 14A") {
+    if (!exhibit && wrapped(primary,event.form) && !conflict(t) && t.length<16000 && /schedule 14A/i.test(t) &&
+        /annual meeting/i.test(t) && /proxy (?:materials|statement)|proxyvote\.com/i.test(t) &&
+        /elect.{1,60}directors/i.test(t) && /ratif.{1,130}(?:independent registered public accounting firm|auditor)/i.test(t) &&
+        !/[$€£¥]|special (?:stockholders? |shareholders? )?meeting|amend|authoriz|contest|(?:amend|modify|change) (?:the )?charter|increase|incentive plan|shareholder proposal|dissident|opposition|reincorporat|adjourn/i.test(t)) return "governance";
     return;
   }
-  if (!exhibit || releaseName(primary.body) !== exhibit.name || !wrapped(exhibit, "EX-99.1") ||
-      !/<\/html>\s*$/i.test(primary.body) || !/form 8-K\b/i.test(t) || !/signatures?\b/i.test(t) ||
-      !/\b99\.1\b/.test(t) || /\b99\.[2-9]/.test(t) || t.length > 10000 ||
-      ![...primary.body.matchAll(/name="dei:EntityCentralIndexKey"[^>]*>(\d{10})</g)].some(m => m[1] === event.cik)) return;
-  const release = text(exhibit);
-  if (material(release) || release.length > 12000 ||
+  if (["S-8","S-8 POS","EFFECT"].includes(event.form)) {
+    // Standard S-8 registrations issue shares. Require affirmative removal of
+    // unsold plan shares. A bare effectiveness notice never proves this.
+    if (!exhibit && wrapped(primary,event.form) && !conflict(t) && t.length<16000 &&
+        /form s-8\b/i.test(t) && /employee (?:benefit|savings|stock) plan/i.test(t) &&
+        /deregister(?:s|ing)? all (?:remaining|unissued) shares/i.test(t) &&
+        /no additional (?:shares|securities)/i.test(t) && !/new shares|register additional|resale|proceeds/i.test(t)) return "registration";
+    return;
+  }
+  if (!/<\/html>\s*$/i.test(primary.body) || !/form 8-K\b/i.test(t) || !/signatures?\b/i.test(t) ||
+      /\b99\.(?!1\b)\d+/.test(t) || t.length > 10000 || (event.form==="8-K/A")!==/form 8-K\/A\b/i.test(t) ||
+      ![...primary.body.matchAll(/name="dei:EntityCentralIndexKey"[^>]*>(\d{10})</g)].some(m => m[1] === event.cik) ||
       event.items.some(item => !t.toLowerCase().includes("item " + item)) ||
       [...t.matchAll(/\bitem (\d\.\d\d)/ig)].some(m => !event.items.includes(m[1]))) return;
+  if (exhibit) {
+    if(releaseName(primary.body)!==exhibit.name || !wrapped(exhibit,"EX-99.1") || !/\b99\.1\b/.test(t)) return;
+  } else if (missingAttachment(t,event) ||
+    /\bhref\s*=\s*["'](?!#)[^"']+/i.test(primary.body)) return;
+  const release=exhibit?text(exhibit):"";
+  if(/undeclared automated tool|rate threshold exceeded/i.test(release)) return;
+  const full=t+" "+release;
+  if(event.classification==="results") {
+    // Only the subject of this form is allowed. All the other competing
+    // signals, including guidance, remain disqualifying in either document.
+    if (exhibit && release.length<=60000 && /(?:financial results|earnings)/i.test(release) &&
+      /(?:quarter|fiscal year)/i.test(release) && !conflict(full.replace(/financial results|earnings/ig," "))) return "results";
+    return;
+  }
+  if (material(t) || material(release) || release.length>12000) return;
   if (event.items.includes("5.02")) {
-    const notice = t.slice(t.search(/item 7\.01/i), t.search(/item 9\.01/i));
-    const role = /appoint|retir|elect|resign|leadership|officer transition/i;
-    if (!/[$€£¥]/.test(notice + release) && notice.length < 1500 && /(?:press|news) release/i.test(notice) && role.test(notice) && role.test(release) &&
-        !/dividend|transfer of|issued stock|issued common|aggregate principal/i.test(t + " " + release)) return "governance";
-  } else {
+    if(conflict(full)) return;
+    const role=/appoint|retir|elect|resign|leadership|officer transition|succeed|step down/i;
+    if(!/director|officer|president|chair|chief|board/i.test(t)) return;
+    if(event.items.includes("7.01")) {
+      const notice=t.slice(t.search(/item 7\.01/i),t.search(/item 9\.01/i));
+      if(!exhibit || /[$€£¥]/.test(notice+release) || notice.length>=1500 ||
+        !/(?:press|news) release/i.test(notice) || !role.test(notice)) return;
+    }
+    const action=t.slice(t.search(/item 5\.02/i)).replace(/departure of directors.{0,180}?compensatory arrangements of certain officers/i,"");
+    if((role.test(action) || /cease serving|no longer required to be designated/i.test(action)) &&
+       (!exhibit || role.test(release))) return "governance";
+  } else if(exhibit) {
     const amount = quarterly(t);
     const dates = paymentDates(release), disclosed = paymentDates(t);
     const [date] = dates;
@@ -145,7 +192,6 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page): "governanc
         (!disclosed.size || (disclosed.size === 1 && disclosed.has(date)))) return "declared";
   }
 }
-
 export function reviewEventEvidence(symbol: string, event: EventTarget, evidence: EventEvidence) {
   const id = digest({ symbol, event });
   const match = evidence.find(r => r.eventDigest === id);
@@ -187,7 +233,7 @@ export async function collectEventEvidence(input: Activity, client: Client): Pro
       };
       const primary = await load(name.data);
       if (!primary) continue;
-      const link = event.form === "8-K" ? releaseName(primary.body) : undefined;
+      const link = event.form.startsWith("8-K") ? releaseName(primary.body) : undefined;
       const exhibit = link ? await load(link) : undefined;
       if (classify(event, primary, exhibit)) result.push({ eventDigest: digest({ symbol, event }), primary, exhibit });
     }

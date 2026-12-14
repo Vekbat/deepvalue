@@ -258,3 +258,38 @@ describe("revalidate after promotion and before issuing the public receipt",()=>
     expect(state.owner).toBe(previous);
   });
 });
+
+import { proposalReview, type ReviewInput } from "../../scripts/refresh/proposalReview";
+import { compareCoverage } from "../../scripts/refresh/moves";
+
+it("independently holds beta shocks, changed peer pools, incomplete math, upstream holds and expired bridges",()=>{
+  const c=proposal();
+  const periods={NVDA:"2026-10-25",AMZN:"2026-09-30",APD:"2026-09-30",SMCI:"2026-09-30"};
+  const report:ReviewInput={rows:[{ticker:"NVDA",before:100,after:105,change:0.05,quote:0.01,reasons:[],
+    contributions:{"quotes, actions and filings":1,rates:1,betas:3,"minority claims":0,residual:0}}],
+    coverageChanges:[],withheld:[],holds:[]};
+  const decide=()=>verdict({...c,reviewRequired:true,...proposalReview(report,periods,id,[digest("moves")])},policy);
+  expect(decide().decision).toBe("ready");
+  report.rows[0].contributions.betas=12;
+  expect(decide().reasons.join()).toMatch(/attribution does not reconcile/);
+  report.rows[0].after=114;
+  expect(decide().reasons.join()).toMatch(/NVDA beta contribution/);
+  report.rows[0].contributions.betas=3;
+  report.rows[0].after=105;
+  const peer={ticker:"A",warnings:[],unavailable:[],calculations:{},peerRiskPool:["A","B","C"]};
+  report.coverageChanges=compareCoverage([peer],[{...peer,peerRiskPool:["B","C","D"]}],{},{});
+  expect(decide().reasons.join()).toContain("peerRiskPool");
+  report.coverageChanges=[{ticker:"A",field:"startingBeta",reason:"beta move over 10%",before:1,after:1.2,blocking:false}];
+  expect(decide().reasons.join()).toContain("startingBeta");
+  report.coverageChanges=[];
+  report.holds=["unresolved filing"];
+  expect(decide().reasons.join()).toContain("unresolved filing");
+  report.holds=[];
+  for(const t of Object.keys(periods) as (keyof typeof periods)[]) {
+    const original=periods[t];
+    periods[t]=t==="NVDA"?"2027-01-31":"2026-12-31";
+    expect(decide().decision).toBe("hold");
+    expect(decide().reasons.join()).toContain(t==="NVDA"?"$65,528m":t+" override");
+    periods[t]=original;
+  }
+});

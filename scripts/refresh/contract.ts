@@ -86,7 +86,7 @@ export function verdict(raw:unknown, policy:PublicationPolicy = publicPolicy):Ve
   if (c.reviewRequired && !c.review || c.review && (c.review.snapshot !== s.id || c.review.gaps.length ||
       c.review.recommendation !== "accept" || c.review.severity === "material" ||
       c.review.evidence.some(e => !c.checks.some(x => x.evidence === e)))) reasons.push("Unresolved review");
-  reasons.push(...c.findings.filter(f => f.severity === "hold").map(f => f.step + " hold"));
+  reasons.push(...c.findings.filter(f => f.severity === "hold").map(f => [f.step+" hold",f.security,f.reason].filter(Boolean).join(" ")));
   if (reasons.length) return {decision:"hold", reasons};
   const retry = c.findings.filter(f => f.retryable).map(f => f.step + " delayed");
   if (retry.length) return {decision:"retry",reasons:retry};

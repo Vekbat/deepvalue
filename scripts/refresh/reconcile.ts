@@ -41,7 +41,7 @@ export async function reconcile(screen: Snapshot) {
     }
     issues.push(...a.issues);
     limitations.push(...a.limitations);
-    companies.push({ticker,kind:row?.kind,period:a.period,calculations:a.calculations,unavailable:a.unavailable,warnings});
+    companies.push({ticker,kind:row?.kind,period:a.period,peerRiskPool:a.peerRiskPool,calculations:a.calculations,unavailable:a.unavailable,warnings});
   }
   return {schema:1,ok:issues.length===0 && counts.companies===SAVED_TICKERS.length,snapshot:screen.key,date:screen.date,
     counts,issues,limitations,companies};
