@@ -368,7 +368,10 @@
   text-underline-offset: .2em;
   cursor: pointer;
 }
+.on-shell .market-stamp { line-height: 1.35; }
+.on-shell .market-stamp span { font-weight: 550; color: var(--shell-ink); }
 dialog.market-dates {
+  overflow-wrap: anywhere;
   position: fixed;
   inset: 0;
   margin: auto;
@@ -385,9 +388,14 @@ dialog.market-dates {
   overscroll-behavior: contain;
 }
 .market-dates::backdrop { background: rgb(30 22 19 / .45); }
-.market-dates form { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.market-dates form { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
 .market-dates h2 { font-size: 1.1rem; font-weight: 650; }
 .market-dates button { padding: .35rem .65rem; min-height: 2.2rem; border: 1px solid var(--field-border); border-radius: 2px; }
 .market-dates p, .market-dates dl { margin-block: .75rem; }
-.market-dates dl { display: grid; grid-template-columns: 1fr auto; gap: .4rem .7rem; padding-block: .65rem; border-block: 1px solid var(--rule); }
+.market-dates dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: .4rem .7rem; padding-block: .65rem; border-block: 1px solid var(--rule); }
 .market-dates dd { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 21rem) {
+  .market-dates dl { grid-template-columns: minmax(0, 1fr); gap: .1rem; }
+  .market-dates dd { text-align: left; font-weight: 600; margin-bottom: .45rem; }
+}

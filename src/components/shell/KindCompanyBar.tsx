@@ -3,6 +3,7 @@
 import { Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect } from "react";
 import { useKindState, useKindWorkspace } from "@/components/workspace/KindProvider";
+import { MarketDate } from "@/components/ui/MarketDate";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { atKindDefaults } from "@/workspace/kinds/store";
 import { industryName, perShare } from "@/workspace/format";
@@ -13,7 +14,8 @@ import { dateFormat, IconButton, RangeBar } from "./CompanyBar";
 const lowerFirst = (text: string): string => (/^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text);
 
 export function KindCompanyBar() {
-  const { company, quote, store, spec, coverage, results } = useKindWorkspace();
+  const { company, quote, sources, store, spec, coverage, results } = useKindWorkspace();
+  const unsaved = useKindState(state => state.session === "failed");
   const canUndo = useKindState((state) => state.past.length > 0);
   const canRedo = useKindState((state) => state.future.length > 0);
   const isDefault = useKindState((state) => state.past.length === 0 || atKindDefaults(state));
@@ -23,7 +25,7 @@ export function KindCompanyBar() {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
       if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA") return;
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" || document.querySelector("dialog[open]")) return;
       event.preventDefault();
       if (event.shiftKey) store.getState().redo();
       else store.getState().undo();
@@ -57,7 +59,7 @@ export function KindCompanyBar() {
             <>
               <div className="text-right max-[47.5rem]:flex max-[47.5rem]:items-baseline max-[47.5rem]:gap-2">
                 <p className="figures text-lead leading-tight font-semibold">{perShare(quote.price)}</p>
-                <p className="text-note text-shell-ink-2">{dateFormat.format(new Date(`${quote.asOf}T00:00:00Z`))}</p>
+                <div className="text-note text-shell-ink-2">{sources.demoPrices && !quote.manual ? <MarketDate date={quote.asOf} compact unsaved={unsaved} /> : dateFormat.format(new Date(`${quote.asOf}T00:00:00Z`))}</div>
               </div>
               {quote.yearLow !== null && quote.yearHigh !== null && (
                 <div className="max-[56rem]:hidden">

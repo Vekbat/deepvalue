@@ -7,7 +7,7 @@ import { longDate } from "@/workspace/format";
 
 type Status = z.infer<typeof MarketStatus>;
 
-export function MarketDate({ date, version, compact = false }: { date: string; version?: string; compact?: boolean }) {
+export function MarketDate({ date, version, compact = false, unsaved = false }: { date: string; version?: string; compact?: boolean; unsaved?: boolean }) {
   const [status, setStatus] = useState<Status | null | undefined>();
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<AbortController | null>(null);
@@ -43,20 +43,23 @@ export function MarketDate({ date, version, compact = false }: { date: string; v
   const pinned = builtManifest();
   const changed = status && (status.date !== date || (version && version !== status.key) ||
     (pinned && pinned.id !== status.id));
-  const label = changed ? "Reload for update" : status?.status === "overdue" ? "Update overdue" :
+  const label = unsaved ? "Changes unsaved" : changed ? "Reload for update" : status?.status === "overdue" ? "Update overdue" :
     status === null || status?.status === "unknown" ? "Status unavailable" : "Saved prices";
   return (
     <>
       <button type="button" className="market-stamp" aria-haspopup="dialog"
         aria-label={longDate(date) + " · " + label + " · Market data dates"}
         onClick={() => { dialog.current?.showModal(); void refresh(); }}>
-        {longDate(date)}{!compact && <span>{label}</span>}
+        {longDate(date)}{(!compact || label !== "Saved prices") && <span className="block">{label}</span>}
       </button>
       <dialog className="market-dates" aria-label="Market data dates" ref={dialog}>
         <form method="dialog"><h2>Market data dates</h2><button type="submit">Close</button></form>
         <p>Prices on this page reflect the {longDate(date)} close.</p>
+        {unsaved && (
+          <p role="alert"><strong>Changes unsaved.</strong> Another tab or a storage limit may have prevented saving. Copy your edits before leaving this page.</p>
+        )}
         {changed ? (
-          <p>The published snapshot changed. Save your work, then reload to compare the latest data.</p>
+          <p>The published snapshot changed.{!unsaved && " Save your work, then reload to compare the latest data."}</p>
         ) : !status ? (
           <p role="status">{status === null ? "Freshness unavailable. Your saved prices are still visible." : "Checking published dates…"}</p>
         ) : (
@@ -75,7 +78,7 @@ export function MarketDate({ date, version, compact = false }: { date: string; v
           </>
         )}
         <p>Weekly checks start Friday at 6 PM New York time. A missing update is flagged Saturday at noon.</p>
-        {changed ? <button type="button" onClick={() => window.location.reload()}>Reload page</button> :
+        {changed && !unsaved ? <button type="button" onClick={() => window.location.reload()}>Reload page</button> :
           status === null && <button type="button" onClick={refresh}>Try again</button>}
       </dialog>
     </>

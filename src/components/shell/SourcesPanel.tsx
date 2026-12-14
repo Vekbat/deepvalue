@@ -287,7 +287,7 @@ export function SourcesPanel({ readOnly = false }: { readOnly?: boolean }) {
   // Esc clears the selection, and with it the sheet on a narrow screen, unless a field or a menu is taking the key.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
       if (store.getState().selected) store.getState().select(null);
