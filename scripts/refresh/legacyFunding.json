@@ -1,0 +1,163 @@
+{
+  "AIZ": {
+    "filed": "2026-11-05",
+    "form": "10-Q",
+    "schedule": {
+      "accession": "0001267238-26-000046",
+      "period": "2026-09-30",
+      "document": "aiz-20260930.htm",
+      "sha256": "1729e185c8dd58b41aac309f81847fa16d88879dddf4a885b0517fa326be1af4",
+      "assets": 36493500000,
+      "liabilities": 30501600000,
+      "lines": {
+        "Future policy benefits and expenses": 52800000,
+        "Unearned premiums": 21528200000,
+        "Claims and benefits payable": 2086800000,
+        "Commissions payable": 657300000,
+        "Funds held under reinsurance": 280300000,
+        "Accounts payable and other liabilities": 3687500000,
+        "Debt": 2208700000,
+        "Liabilities held for sale": 0
+      }
+    }
+  },
+  "EG": {
+    "filed": "2026-10-30",
+    "form": "10-Q",
+    "schedule": {
+      "accession": "0001095073-26-000043",
+      "period": "2026-09-30",
+      "document": "eg-20260930.htm",
+      "sha256": "51eef93f3c82b36a7655a3a4a6ee38e79b318d2571689c7d18384c1abfd047f8",
+      "assets": 62052000000,
+      "liabilities": 47800000000,
+      "lines": {
+        "Reserve for losses and loss adjustment expenses": 35288000000,
+        "Unearned premium reserve": 6409000000,
+        "Funds held under reinsurance treaties": 273000000,
+        "Amounts due to reinsurers": 1013000000,
+        "Losses in course of payment": 213000000,
+        "Senior notes": 2353000000,
+        "Long-term notes": 218000000,
+        "Borrowings from FHLB": 1019000000,
+        "Accrued interest on debt and borrowings": 43000000,
+        "Unsettled securities payable": 30000000,
+        "Other liabilities": 943000000
+      }
+    }
+  },
+  "IBKR": {
+    "filed": "2026-11-05",
+    "form": "10-Q",
+    "schedule": {
+      "accession": "0001381197-26-000163",
+      "period": "2026-09-30",
+      "document": "ibkr-20260930.htm",
+      "sha256": "424a7cbd919916775f5eaea3f374e53e7fc69cfc395755d5a9956a3085cdbdf2",
+      "assets": 243235000000,
+      "liabilities": 219984000000,
+      "lines": {
+        "Short-term borrowings": 18000000,
+        "Securities loaned": 35212000000,
+        "Financial instruments sold, but not yet purchased, at fair value": 756000000,
+        "Total payables": 183998000000
+      },
+      "interests": [
+        453172548,
+        1248237849,
+        1701410397
+      ]
+    }
+  },
+  "NTRS": {
+    "filed": "2026-10-29",
+    "form": "10-Q",
+    "schedule": {
+      "accession": "0000073124-26-000066",
+      "period": "2026-09-30",
+      "document": "ntrs-20260930.htm",
+      "sha256": "49961c562b466ecfd4f9beb0544d4a4f836e699658fb334801f958a78369f2c6",
+      "assets": 167270300000,
+      "liabilities": 153907400000,
+      "lines": {
+        "Total Deposits": 132177000000,
+        "Federal Funds Purchased": 1566200000,
+        "Securities Sold Under Agreements to Repurchase": 397400000,
+        "Other Borrowings": 8685600000,
+        "Senior Notes": 3288400000,
+        "Long-Term Debt": 2026400000,
+        "Other Liabilities": 5766400000
+      }
+    }
+  },
+  "RDDT": {
+    "filed": "2026-10-30",
+    "form": "10-Q",
+    "schedule": {
+      "accession": "0001713445-26-000116",
+      "period": "2026-09-30",
+      "document": "rddt-20260930.htm",
+      "sha256": "5572527d71bd681f247632c242542093501dac461476dbf3e141fcdbe01425bc",
+      "assets": 3962029000,
+      "liabilities": 380321000,
+      "lines": {
+        "Accounts payable": 110246000,
+        "Operating lease liabilities": 8364000,
+        "Accrued expenses and other current liabilities": 238598000,
+        "Total current liabilities": 357208000,
+        "Operating lease liabilities, noncurrent": 23045000,
+        "Other noncurrent liabilities": 68000
+      },
+      "revolver": [
+        500000000,
+        5700000,
+        494300000
+      ]
+    }
+  },
+  "RJF": {
+    "filed": "2026-11-24",
+    "form": "10-K",
+    "schedule": {
+      "accession": "0000720005-26-000086",
+      "period": "2026-09-30",
+      "document": "rjf-20260930.htm",
+      "sha256": "52ced285571e6ecc94c980e089f9589bef0231ae3e85f8dfa9d817667cb40909",
+      "assets": 94430000000,
+      "liabilities": 81226000000,
+      "lines": {
+        "Bank deposits": 63294000000,
+        "Collateralized financings": 867000000,
+        "Trading liabilities": 853000000,
+        "Derivative liabilities": 347000000,
+        "Brokerage client payables": 6477000000,
+        "Accrued compensation, commissions and benefits": 2900000000,
+        "Other payables": 2206000000,
+        "Other borrowings": 760000000,
+        "Senior notes payable": 3522000000
+      }
+    }
+  },
+  "WRB": {
+    "filed": "2026-11-02",
+    "form": "10-Q",
+    "schedule": {
+      "accession": "0000011544-26-000048",
+      "period": "2026-09-30",
+      "document": "wrb-20260930.htm",
+      "sha256": "e2ece80b83bd657daa98d6ea8e2ba279d8f018d003164aa4348a3186bb54a2d0",
+      "assets": 45675961000,
+      "liabilities": 36055288000,
+      "lines": {
+        "Reserves for losses and loss expenses": 23610579000,
+        "Unearned premiums": 7179631000,
+        "Due to reinsurers": 647665000,
+        "Trading account securities sold but not yet purchased": 10000,
+        "Current and deferred federal and foreign income taxes": 0,
+        "Other liabilities": 1778463000,
+        "Subordinated debentures": 1011066000,
+        "Senior notes and other debt": 1827874000
+      }
+    }
+  }
+}

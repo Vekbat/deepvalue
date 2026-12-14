@@ -141,13 +141,13 @@ describe("read-only SEC submission window", () => {
   });
 
   it("skips routine notices and pricing supplements while preserving potential transactions", () => {
-    const routine = ["3", "4/A", "5", "144", "144/A", "FWP", "424B2", "S-8"].map((f, i) => row(i + 1, f));
+    const routine = ["3", "4/A", "5", "144", "144/A", "FWP", "424B2"].map((f, i) => row(i + 1, f));
     expect(inspect(fixture(...routine,
-      { ...row(9, "424B3"), primaryDocDescription: "PRELIMINARY PRICING SUPPLEMENT" },
+      row(8,"S-8"), { ...row(9, "424B3"), primaryDocDescription: "PRELIMINARY PRICING SUPPLEMENT" },
       { ...row(10, "FWP"), primaryDocDescription: "Spin-off" },
       { ...row(11, "424B2"), primaryDocDescription: "Merger proxy" },
       { ...row(12, "DEF 14A"), reportDate: "2027-01-31" },
-      row(13, "4", "2026-12-28")))).toEqual({ ...empty, events: [id(10), id(11), id(12)] });
+      row(13, "4", "2026-12-28")))).toEqual({ ...empty, events: [id(8), id(10), id(11), id(12)] });
   });
 
   it("checks every column and rejects cross-issuer, malformed, empty and duplicate records", () => {

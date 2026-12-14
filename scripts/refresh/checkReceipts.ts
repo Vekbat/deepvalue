@@ -5,8 +5,8 @@ import { digest } from "../../src/data/contentDigest";
 const ciChecks={
   lint:"Run npm run lint",typecheck:"Run npm run typecheck",test:"Run npm test",build:"Run npm run build",
   snapshot:"Bind dispatched CI to the reviewed snapshot and Git tree",
-  browser:"Tap through cases and reconcile real Excel downloads",
-  exports:"Tap through cases and reconcile real Excel downloads",archive:"Run npm run memos:check"
+  browser:"Verify browser journeys",
+  exports:"Download and reconcile Excel workbooks",archive:"Run npm run memos:check"
 };
 export function ciReceipts(data:unknown,head:string) {
   const step=z.object({name:z.string(),conclusion:z.string().nullable(),started_at:z.string().nullable(),completed_at:z.string().nullable()});

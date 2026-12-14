@@ -52,8 +52,8 @@ jobs:
       - name: Install Chromium and WebKit
         id: browsers
         run: ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium webkit
-      - name: Tap through cases and reconcile real Excel downloads
-        id: parity
+      - name: Verify browser journeys
+        id: journeys
         env:
           PORT: "3917"
           TERMINAL_CHECK_DIR: ${{ runner.temp }}/terminal-checks
@@ -64,13 +64,24 @@ jobs:
           server=$!
           trap 'kill "$server" || true' EXIT
           curl --retry 20 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:3917/ -o /dev/null
-          node scripts/check/parity.cjs
           node scripts/check/audit.cjs
           node scripts/check/terminal.mjs
           node scripts/check/terminalFlows.mjs
           node scripts/check/memos.mjs
           node scripts/check/market.mjs
           node scripts/check/public.mjs
+      - name: Download and reconcile Excel workbooks
+        id: parity
+        env:
+          PORT: "3917"
+          CHECK_OUT: ${{ runner.temp }}/screens
+        shell: bash
+        run: |
+          ./node_modules/.bin/next start -H 127.0.0.1 -p 3917 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 20 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:3917/ -o /dev/null
+          node scripts/check/parity.cjs
           node scripts/verifyExcelPane.mjs http://127.0.0.1:3917
           node --conditions=react-server --import tsx scripts/check/valuation.ts
           node --conditions=react-server --import tsx scripts/check/snapshot.ts

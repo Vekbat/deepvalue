@@ -21,7 +21,7 @@ const run = (name: string, ...args: string[]) => ["--conditions=react-server", "
 function sandbox() {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "deepvalue-rehearsal-")));
   const env: NodeJS.ProcessEnv = {
-    NODE_ENV: "test", PATH: process.env.PATH, HOME: home, DATA_MODE: "demo", NEXT_TELEMETRY_DISABLED: "1", DEEP_REHEARSAL: home,
+    NODE_ENV: "test", PATH: process.env.PATH, HOME: home, TMPDIR: home, DATA_MODE: "demo", NEXT_TELEMETRY_DISABLED: "1", DEEP_REHEARSAL: home,
     TZ: "UTC", LANG: "en_US.UTF-8", GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file", GIT_NO_LAZY_FETCH: "1",
   };
   // Let Next select production for build and start, and Vitest select test.

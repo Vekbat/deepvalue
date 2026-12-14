@@ -21,7 +21,7 @@ const current = (notice: string) => `<html>FORM 8-K <ix:nonNumeric name="dei:Ent
 
 async function collect(form: string, content: string, items: string[] = [], press = "",
   file = "main.htm", listed = form) {
-  const event = { cik, accession, filed:day, accepted, period:"", form, items, classification:"other" };
+  const event = { cik, accession, filed:day, accepted, period:"", form, items, classification:items.includes("2.02")?"results":"other" };
   const activity = Activity.parse({ schema:2, previous:"2026-12-11", session:"2026-12-18",
     sampled:"2026-12-18T23:00:00.000Z", expected, checked:expected, interrupted:false, failures:[],
     digest:"a".repeat(64), changes:[{ symbol:"JPM", periodic:none, deferred:none, reports:[],
@@ -38,7 +38,7 @@ async function collect(form: string, content: string, items: string[] = [], pres
       urls.push(url);
       if (url === folder + "press.htm") return wrap("EX-99.1","press.htm",press);
       expect(url).toBe(folder + "main.htm");
-      return form === "8-K" ? content : wrap(form, "main.htm", content);
+      return form.startsWith("8-K") ? content : wrap(form, "main.htm", content);
     },
   });
   const replay = EventEvidence.parse(JSON.parse(JSON.stringify(documents)));
@@ -90,4 +90,53 @@ it("distinguishes meeting and officer notices from mixed corporate actions", asy
   const check = (text: string) => collect("8-K",appointment,["5.02","7.01","9.01"],text);
   expect((await check("Officer appointment")).result.reviews[0].disposition).toBe("governance");
   expect((await check("Officer appointment and buyback")).result.holds).toHaveLength(1);
+});
+
+it.each(["DEF 14A","DEFA14A"])("requires a routine agenda and rejects conflicting %s notices",async form=>{
+  const proxy="SCHEDULE 14A Proxy Statement. Annual meeting. Elect nine directors. Ratify the auditor. Advisory say-on-pay.";
+  expect((await collect(form,proxy)).result.reviews[0].disposition).toBe("governance");
+  for(const warning of ["Special meeting","Charter amendment","Increase authorized shares","Mer<span>ger</span>",
+    "Proxy contest","New equity incentive plan","Tender offer","Private placement"])
+    expect((await collect(form,proxy+" "+warning)).result.holds).toHaveLength(1);
+});
+
+it.each(["S-8","S-8 POS","EFFECT"])("requires affirmative deregistration for %s",async form=>{
+  const notice="Form S-8 employee benefit plan. Deregistering all remaining shares. No additional securities.";
+  expect((await collect(form,notice)).result.reviews[0].disposition).toBe("registration");
+  for(const t of ["Form S-4 is effective","Form S-8 employee benefit plan",notice+" Offering of common stock",
+    notice+" New shares",notice+" Share issuance",notice+" Proposed merger"])
+    expect((await collect(form,t)).result.holds).toHaveLength(1);
+});
+
+it.each(["8-K","8-K/A"])("screens the entire %s officer notice, including the exhibit",async form=>{
+  const body=current("Item 5.02 The board appointed an officer.").replace("FORM 8-K","FORM "+form)
+    .replace('<a href="press.htm">99.1</a>',"104 Cover page");
+  const inspect=(extra:string)=>collect(form,body.replace("SIGNATURES",extra+" SIGNATURES"),["5.02","9.01"]);
+  expect((await inspect("")).result.reviews[0].disposition).toBe("governance");
+  for(const extra of ["Debt issuance","Issued common stock","Exhibit 99.1","Share repurchase","Convertible notes",
+    "Special dividend","Sale of business","Pending transaction","Item 2.03","Capital update"])
+    expect((await inspect(extra)).result.holds).toHaveLength(1);
+});
+
+it.each(["7.01","8.01"])("pairs 2.02 + %s only to a sole original same-day periodic filing",async item=>{
+  const body=current("Item 2.02 Quarterly financial results. Item "+item+" Release.");
+  const press="Quarterly financial results for the fiscal year.";
+  const get=(extra:string)=>collect("8-K",body,["2.02",item,"9.01"],press+extra);
+  const {activity,documents,result}=await get("");
+  expect(result.holds).toHaveLength(1);
+  const target={cik,accession:"0000019617-26-654322",form:"10-Q",filed:day,accepted,period:"2026-10-31"};
+  const row=activity.changes[0];
+  row.reports=[{target,review:"not-requested"}];
+  row.periodic={count:1,example:target.accession};
+  expect(reviewTransactions(activity,documents).reviews[0]).toMatchObject({disposition:"reconciled",periodicAccession:target.accession});
+  for(const conflict of [" Merger"," Offering"," Special dividend"," Buyback"," Outlook"," Issued debt"," Guidance"]) {
+    expect(reviewTransactions(activity,(await get(conflict)).documents).holds).toHaveLength(1);
+  }
+  for(const change of [{form:"10-Q/A"},{period:"2026-06-30"},{accepted:"2026-12-16T11:00:00.000Z"}]) {
+    row.reports[0].target={...target,...change};
+    expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
+  }
+  row.reports=[{target,review:"not-requested"},{target:{...target,accession:"0000019617-26-654323"},review:"not-requested"}];
+  row.periodic.count=2;
+  expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
 });

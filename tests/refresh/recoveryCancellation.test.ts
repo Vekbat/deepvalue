@@ -12,7 +12,7 @@ it("closes the recovery proxy and both deployments on parent loss without a succ
   const previous = join(home, "previous"), stage = join(home, "stage");
   const env: NodeJS.ProcessEnv = { NODE_ENV:"test", HOME: home, PATH: process.env.PATH, DATA_MODE: "demo", DEEP_REHEARSAL: home,
     GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_ALLOW_PROTOCOL: "file" };
-  const prior = { date: "2026-12-08", id: "a".repeat(64), key: "b".repeat(16) };
+  const prior = { date: "2026-12-11", id: "a".repeat(64), key: "b".repeat(16) };
   const next = { date: "2026-12-18", id: "c".repeat(64), key: "d".repeat(16) };
   const file = (name: string, value: string) => writeFileSync(join(home, name), value);
   mkdirSync(previous);

@@ -16,7 +16,7 @@ import { DEMO_DIR } from "./manifest";
 export { LISTED_SUBSIDIARIES };
 const OUT = fileURLToPath(new URL("../../src/data/reference/listedMinorities.json", import.meta.url));
 
-export async function writeMinorities(path: string, raw: unknown, session: string, closures: Closures = {}) {
+export async function writeMinorities(path: string, raw: unknown, session: string, closures?: Closures) {
   // Frozen data needs the same rights as a live feed before it enters the tracked app file.
   if (resolve(path) === OUT) {
     if (!raw || typeof raw !== "object" || !("provider" in raw) || raw.provider !== "Yahoo Finance") {

@@ -26,12 +26,12 @@ type EventReview = EventTarget & {
 // 7.01 / 8.01 can cover acquisitions and buybacks, a 424B3 can cover a merger,
 // and a Schedule 13D may disclose an asset sale. Never infer a closing from a
 // registration or merger communication. An amendment gets its own review.
-function route(event: EventTarget, reports: PeriodicTarget[]) {
+function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=false) {
   if (event.form === "SCHEDULE 13G" || event.form === "SCHEDULE 13G/A") return "historical";
   if (event.form !== "8-K") return "unresolved";
   const items = event.items.filter(x => x !== "9.01");
-  if (items.length && items.every(x => ["5.02", "5.04", "5.07", "5.08"].includes(x))) return "governance";
-  if (items.length === 1 && items[0] === "2.02") {
+  if (items.length && items.every(x => ["5.04", "5.07", "5.08"].includes(x))) return "governance";
+  if (verifiedResults && items[0] === "2.02") {
     // Results are an announcement, never a substitute for tagged accounts.
     // Pair only a sole, contemporaneous original report. Mapping, period and
     // statement checks still apply independently to every periodic accession.
@@ -41,7 +41,7 @@ function route(event: EventTarget, reports: PeriodicTarget[]) {
         report.period <= event.filed && Date.parse(event.filed) - Date.parse(report.period) <= 100 * 86400000) {
       return "reconciled";
     }
-    return "filed-basis";
+    if(items.length===1) return "filed-basis";
   }
   return "unresolved";
 }
@@ -87,11 +87,14 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
             else row.disposition = "unresolved";
           }
         }
-      } else if (a.previous !== previousClose || a.session !== reviewClose) {
+      } else if (!archive.size || a.previous !== previousClose || a.session !== reviewClose) {
         row.disposition = route(event, reports);
         if (row.disposition === "unresolved" && documents.length) {
           const decision = reviewEventEvidence(symbol, event, documents);
-          if (decision) Object.assign(row, decision);
+          if (decision?.disposition==="results") {
+            row.disposition=route(event,reports,true);
+            row.sources=decision.sources;
+          } else if(decision) Object.assign(row,decision);
         }
         if (row.disposition === "reconciled") row.periodicAccession = reports[0].accession;
         if (row.disposition === "filed-basis") row.note = "Results announcement only. Retain filed statements until reconciled.";

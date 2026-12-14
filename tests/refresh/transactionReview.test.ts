@@ -61,8 +61,8 @@ it("routes later routine filings but stops on opaque, mixed, amended or unreview
     filed: "2026-12-15", period: "2026-12-15", classification: "other" as const };
   const next = (event: EventTarget) => activity(event, "2026-12-11", "2026-12-18");
   const routine = next({ ...future, items: ["5.02", "9.01"] });
-  expect(reviewTransactions(routine)).toMatchObject({ holds: [], withheld: [], reviews: [{ disposition: "governance" }] });
-  expect(reviewTransactions({ ...routine, interrupted: true, checked: expected - 1 }).holds).toHaveLength(1);
+  expect(reviewTransactions(routine).holds).toHaveLength(1);
+  expect(reviewTransactions({ ...routine, interrupted: true, checked: expected - 1 }).holds).toHaveLength(2);
   for (const change of [
     { items: ["5.02", "7.01", "9.01"] }, { items: ["8.01"] }, { items: ["5.02"], form: "8-K/A" },
     { items: [], form: "OTHER" }, { items: [], form: "SCHEDULE 13D" }, { items: [], form: "424B3" },
@@ -72,12 +72,12 @@ it("routes later routine filings but stops on opaque, mixed, amended or unreview
     expect(reviewTransactions(next({ ...future, ...change })).holds.join(" ")).toContain(future.accession);
   }
   const results = next({ ...future, items: ["2.02", "9.01"], classification: "results" });
-  expect(reviewTransactions(results).reviews[0]).toMatchObject({ disposition: "filed-basis", periodicAccession: null });
+  expect(reviewTransactions(results).reviews[0]).toMatchObject({ disposition: "unresolved", periodicAccession: null });
   const target = { cik: steris.cik, accession: "0001757898-26-654322", form: "10-Q",
     filed: future.filed, accepted: future.accepted, period: "2026-10-31" };
   results.changes[0].reports.push({ target, review: "not-requested" });
   results.changes[0].periodic = { count: 1, example: target.accession };
-  expect(reviewTransactions(results).reviews[0]).toMatchObject({ disposition: "reconciled", periodicAccession: target.accession });
+  expect(reviewTransactions(results).reviews[0]).toMatchObject({ disposition: "unresolved", periodicAccession: null });
 });
 
 it("preserves historical accounts, excludes only invalid headlines and removes notes when a later period covers the event", () => {
@@ -104,4 +104,14 @@ it("preserves historical accounts, excludes only invalid headlines and removes n
   // Daily purchases are different from the cumulative program totals.
   expect(limitations.NWSA.text).toContain((26973 + 28539 + 28539).toLocaleString("en-US"));
   expect(limitations.NWSA.text).toContain((11741 + 12422 + 12422).toLocaleString("en-US"));
+});
+
+it("holds unreviewed capital changes, mixed officer votes and corporate actions regardless of issuer",()=>{
+  const event={...steris,accession:"0001757898-27-123456",filed:"2026-12-16",accepted:"2026-12-16T16:00:00.000Z"};
+  for(const row of [
+    {...event,form:"425",items:[]},
+    {...event,classification:"financing" as const,items:["2.03","3.02"]},
+    {...event,classification:"other" as const,items:["5.02","5.07","9.01"]},
+    {...event,classification:"results" as const,items:["2.02","8.01","9.01"]},
+  ]) expect(reviewTransactions(activity(row,"2026-12-11","2026-12-18")).holds[0]).toContain(event.accession);
 });

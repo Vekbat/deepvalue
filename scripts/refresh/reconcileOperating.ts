@@ -90,11 +90,14 @@ function funding(a: Audit, data: WorkspaceData, debt: number, cap: number) {
   a.calculations.debtWeight = target;
   // Derive the starting risk independently. The regression file stores slopes
   // to three decimals. Preserve all digits through averaging and the median.
+  const peerRiskPool: string[] = [];
   const available = riskPeers.flatMap(ticker => {
     const beta = regressionBeta(ticker,data.quote!.asOf);
     if (!beta || !Number.isFinite(beta.unlevered)) return [];
+    peerRiskPool.push(ticker);
     return [beta.monthly && Number.isFinite(beta.monthly.unlevered) ? (beta.monthly.unlevered + beta.unlevered) / 2 : beta.unlevered];
   });
+  a.peerRiskPool = peerRiskPool;
   const ref = data.reference;
   const mid = available.length >= 3 ? median(available) : null;
   const peer = mid == null ? null : thousandth(Math.max(.5,.67*mid+.33));

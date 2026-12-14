@@ -8,7 +8,8 @@ import { checks,commit,Run,verdict } from "./contract";
 import { verifyTree } from "./tree";
 import { weeklyPolicy } from "./policy";
 import { ciReceipts,computationReceipts } from "./checkReceipts";
-import { explainChanges } from "./liveStage";
+import { proposalReview } from "./proposalReview";
+import { pinnedPeriods } from "./overrideGuards";
 import { readManifest } from "../universe/manifest";
 
 // Runs on the unmodified trusted main checkout, without a write token.
@@ -34,7 +35,6 @@ async function main() {
   const git=(...args:string[])=>execFileSync("git",args,{encoding:"utf8"}).trim();
   assert.equal(git("rev-parse","HEAD"),run.base);
   assert.equal(git("write-tree"),tree);
-  assert.deepEqual(report.holds,[]);
   assert.equal(report.financials.companies,members.length);
   assert.equal(report.regression.weekly+report.regression.shortWeekly,snapshot.companies+snapshot.outsidePeers);
   assert.equal(report.regression.monthly+report.regression.shortMonthly,report.regression.weekly);
@@ -51,7 +51,12 @@ async function main() {
   assert.equal(report.details.counts.tied,report.counts.periodic);
   assert.equal(report.rows.length,snapshot.companies);
   assert.deepEqual(report.rows.map((r:{ticker:string})=>r.ticker).sort(),members.sort());
-  assert.deepEqual(explainChanges({moves:report.rows,coverageChanges:report.coverageChanges},report.withheld),[]);
+  // Read the actual candidate blobs, independent of the collector's expiry claims.
+  const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
+    const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],
+      {encoding:"utf8",maxBuffer:2*1024*1024}));
+    return [ticker,company.financials.source.latestFiledPeriod];
+  }));
   const records={
     lineage:[run.base,previous.id,snapshot.id],rights:report.providers,calendar:[run.session,run.close,run.cutoff],
     membership:[report.membership,report.issuers],filings:[report.sec,report.events,report.filings,report.counts],
@@ -67,11 +72,9 @@ async function main() {
   const receipts={...prepared,...checked};
   assert.deepEqual(Object.keys(receipts).sort(),[...checks].sort());
   const requiredProviders=[...weeklyPolicy.required];
-  const decision=verdict({run,snapshot,previous,tree,pathsHash,origin:"live",partial:false,findings:[],
+  const decision=verdict({run,snapshot,previous,tree,pathsHash,origin:"live",partial:false,
     requiredProviders,approvedProviders:report.providers,reviewRequired:true,
-    review:{snapshot:snapshot.id,scope:"financial-reconciliation",evidence:[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
-      expected:"Complete coverage and explained changes",actual:report.financials.companies+" reconciled",
-      severity:"info",recommendation:"accept",gaps:report.holds,effort:"high"},
+    ...proposalReview(report,periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence]),
     checks:checks.map(step=>({step,snapshot:snapshot.id,tree,result:"passed",...receipts[step],
       attempts:step in checked?ci.run_attempt:1}))},weeklyPolicy);
   console.log(decision);

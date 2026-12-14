@@ -19,6 +19,8 @@ import { candidateTree } from "./tree";
 import { Run } from "./contract";
 import baseline from "./issuer-baseline.json";
 import { citedNote,limitations } from "../../src/data/universe/transactionNotes";
+import { ReviewHold,recordHold } from "./holds";
+import { overrideHolds } from "./overrideGuards";
 import { weeklyPolicy } from "./policy";
 
 type Staged=ReturnType<typeof stageData>;
@@ -92,6 +94,9 @@ async function main() {
     const member=members.entries.find(e=>e.ticker===t);
     if(member) member.capturedAt=f.source.retrievedAt;
   }
+  const periods=Object.fromEntries(Object.entries(snapshots).map(([ticker,f])=>[ticker,f.source.latestFiledPeriod]));
+  const expired=overrideHolds(periods);
+  if(expired.length) throw new ReviewHold(expired.join(", "));
   const directory=join(home,"market-capture");
   const load=(name:string,hash:string)=>{
     const bytes=readFileSync(join(directory,name));
@@ -116,7 +121,7 @@ async function main() {
   const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>r.symbol in filingData)?filingData:undefined);
   const {afterManifest:snapshot,financials,findings,coverageChanges,steps}=staged;
   const holds=explainChanges(staged,events.withheld);
-  assert.deepEqual(holds,[],"Unresolved moves: "+holds.join(", "));
+  if(holds.length) throw new ReviewHold("Unresolved moves: "+holds.join(", "));
   const tree=candidateTree(process.cwd(),base,tickers);
   assert(tree.changes.length>0 && snapshot.date===session && snapshot.key!==prior.key);
   const evidence={durationMs:Date.now()-Date.parse(collected.collected),run:collected,snapshot,prior,...tree,counts,details,regression,withheld:events.withheld,events:events.digest,
@@ -142,4 +147,4 @@ async function main() {
     "Prepared "+snapshot.id+" for CI. Publication still pending.",""
   ].join("\n"));
 }
-if(process.argv[1]===fileURLToPath(import.meta.url))void main();
+if(process.argv[1]===fileURLToPath(import.meta.url))void main().catch(error=>{recordHold(error); throw error;});

@@ -29,7 +29,7 @@ const submissions = z.object({
 });
 
 const ownership = /^(3|4|5|144)(\/A)?$/;
-const prospectus = /^(424B2|FWP|S-8)(\/A)?$/;
+const prospectus = /^(424B2|FWP)(\/A)?$/;
 const transaction = /merger|acquisition|spin[ -]?off|tender offer|exchange offer|proxy|vote|equity offering|common stock/i;
 
 // Unknown forms stay in the review queue. A 424B3 can be a merger prospectus,
@@ -45,7 +45,7 @@ function routine(form: string, description: string) {
 const eventForms = new Set([
   "8-K", "8-K12B", "8-K12G3", "8-K15D5", "6-K", "20-F", "40-F", "NT 10-K", "NT 10-Q",
   "25", "25-NSE", "15-12B", "15-12G", "15-15D", "10-12B", "10-12G",
-  "S-1", "S-3", "S-3ASR", "S-4", "S-8", "F-1", "F-3", "F-4", "FWP", "425",
+  "S-1", "S-3", "S-3ASR", "S-4", "S-8", "S-8 POS", "EFFECT", "F-1", "F-3", "F-4", "FWP", "425",
   "424B1", "424B2", "424B3", "424B4", "424B5", "424B7", "424B8",
   "SC TO-T", "SC TO-I", "SC TO-C", "SC 14D9", "SCHEDULE 13D", "SCHEDULE 13G",
   "PREM14A", "DEFM14A", "PRE 14A", "DEF 14A", "DEFA14A",

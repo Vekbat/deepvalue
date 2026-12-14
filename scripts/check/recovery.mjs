@@ -42,7 +42,7 @@ function checkout(name, expected, date) {
   assert.match(manifest.key, /^[a-f0-9]{16}$/);
   return { cwd, manifest };
 }
-const previous = checkout("previous", report.beforeManifest, "2026-12-08");
+const previous = checkout("previous", report.beforeManifest, "2026-12-11");
 const stage = checkout("stage", report.afterManifest, "2026-12-18");
 assert.notEqual(previous.manifest.id, stage.manifest.id);
 assert.notEqual(previous.manifest.key, stage.manifest.key);

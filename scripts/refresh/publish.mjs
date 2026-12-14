@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 
+import { operatorGuard, latestCheck } from "./publishControls.mjs";
+
 const env=process.env;
 const [command]=process.argv.slice(2);
 const repo="Vekbat/deepvalue", origin="https://deepvalue-app.vercel.app";
@@ -32,8 +34,9 @@ const status=async()=>{
   assert(res.ok);
   return res.json();
 };
+const controls=()=>operatorGuard(env,api);
 async function guard() {
-  assert(env.ALLOW==="true" && env.STOP==="false","Publishing disabled");
+  controls();
   assert.equal(api("actions/workflows/refresh.yml").state,"active","Weekly workflow suspended");
   assert.equal(main(),base,"Main has changed");
   const current=await status();
@@ -52,10 +55,12 @@ function checkHead(head) {
   assert.equal(refs(),head);
 }
 function checks(sha) {
-  const check=api("commits/"+sha+"/check-runs?check_name=check").check_runs.find(c=>c.app.id===15368 && c.head_sha===sha);
+  const page=api("commits/"+sha+"/check-runs?check_name=check&filter=all&per_page=100");
+  assert.equal(page.total_count,page.check_runs.length,"Incomplete check history");
+  const check=latestCheck(page.check_runs,sha);
   const preview=api("commits/"+sha+"/statuses").find(s=>s.context==="Vercel" && s.creator.login==="vercel[bot]");
   assert(!["failure","error"].includes(preview?.state),"Vercel failed");
-  return check?.conclusion==="success" && preview?.state==="success";
+  return check?.status==="completed" && check.conclusion==="success" && preview?.state==="success";
 }
 async function test(ref,sha) {
   const path="actions/workflows/ci.yml";
@@ -64,6 +69,7 @@ async function test(ref,sha) {
   let run=runs()[0];
   if(!run || (run.status==="completed" && run.conclusion!=="success")) {
     const old=run?.id;
+    controls();
     api(path+"/dispatches",{ref,inputs:{snapshot:id,tree}});
     for(let n=0;n<20;n++){
       await sleep(6000);
@@ -74,6 +80,7 @@ async function test(ref,sha) {
   assert(run,"Missing CI run");
   note("Checking "+sha+" in "+run.html_url);
   for(let n=0;n<125;n++) {
+    controls();
     const result=api("actions/runs/"+run.id);
     assert(result.head_sha===sha && result.head_branch===ref);
     if(result.status==="completed"){
@@ -86,8 +93,10 @@ async function test(ref,sha) {
 }
 assert.equal(git("rev-parse","HEAD"),base);
 async function verifyMain(merged,previous){
+  controls();
   await test("main",merged.sha);
   for(let n=0;n<40;n++){
+    controls();
     const current=await status();
     if(current.revision===merged.sha){
       assert(current.date===session && current.id===id && current.key===env.KEY && current.status==="current");
@@ -123,6 +132,7 @@ if(command==="propose") {
   if(!head){
     head=git("-c","user.name=github-actions[bot]","-c","user.email=41898282+github-actions[bot]@users.noreply.github.com",
       "commit-tree",tree,"-p",base,"-m","Refresh DeepValue for "+session);
+    await guard();
     git("-c","credential.helper=","-c","credential.helper=!gh auth git-credential","push","origin",head+":refs/heads/"+branch);
   }
   checkHead(head);
@@ -140,11 +150,13 @@ if(command==="propose") {
   checkHead(head);
   const existing=api("pulls?state=all&base=main&head=Vekbat:"+branch);
   assert(existing.length<=1 && (!existing.length || existing[0].state==="open"),"Proposal no longer open");
+  if(!existing.length) await guard();
   const pr=existing[0]??api("pulls",{head:branch,base:"main",title:"Refresh DeepValue for "+session,
     body:"Data only. Snapshot "+id+". Automated CI https://github.com/"+repo+"/actions/runs/"+ready.ci+".\n\nEvidence SHA-256 "+env.EVIDENCE});
   note("Proposal "+pr.html_url);
   let clean=false;
   for(let n=0;n<40;n++) {
+    controls();
     const current=api("pulls/"+pr.number);
     assert(current.head.sha===head && current.base.sha===base && current.head.ref===branch &&
       current.head.repo.full_name===repo && current.base.ref==="main" && current.state==="open" &&
@@ -156,6 +168,7 @@ if(command==="propose") {
   await guard();
   checkHead(head);
   assert(checks(head));
+  controls();
   const result=api("pulls/"+pr.number+"/merge",{sha:head,merge_method:"merge"},"PUT");
   assert(result.merged);
   const merged=api("git/commits/"+result.sha);
@@ -166,7 +179,8 @@ if(command==="propose") {
   output("merged",merged.sha);
   await verifyMain(merged,base);
 } else if(command==="resume"){
-  assert(env.ALLOW==="true" && env.STOP==="false" && main()===base && api("actions/workflows/refresh.yml").state==="active");
+  controls();
+  assert(main()===base && api("actions/workflows/refresh.yml").state==="active");
   const merged=api("git/commits/"+base);
   assert(merged.tree.sha===tree && merged.parents.length===2);
   const [previous,head]=merged.parents.map(p=>p.sha);
@@ -179,6 +193,7 @@ if(command==="propose") {
   assert(proposal.tree.sha===tree && checks(head));
   const current=await status();
   assert(current.revision===previous && current.id===prior && current.date<session);
+  controls();
   output("merged",base);
   await verifyMain(merged,previous);
 } else throw Error("Unknown release phase");

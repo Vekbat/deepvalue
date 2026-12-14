@@ -85,7 +85,6 @@ async function governmentRate(c: "CAD" | "CHF", week: Week, get: typeof fetch, s
     const parsed = statcan.safeParse(payload);
     if (!parsed.success) throw Error("CAD invalid Statistics Canada series, unit or frequency");
     const points = parsed.data[0].object.vectorDataPoint;
-    if (!points.length) return canadaTable(week, get, setBatch);
     for (const point of points) {
       if (point.value === null && point.statusCode === 1) continue;
       if (point.statusCode !== 0 || point.value === null || point.refPer < start || point.refPer > week.session ||
@@ -98,6 +97,7 @@ async function governmentRate(c: "CAD" | "CHF", week: Week, get: typeof fetch, s
         Date.parse(week.cutoff) - Date.parse(week.friday + "T18:00:00Z")).toISOString();
       if (published <= week.cutoff) append(point.refPer, point.value, published);
     }
+    if (!rows.length) return canadaTable(week, get, setBatch);
   }
   return rows;
 }

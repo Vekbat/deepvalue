@@ -28,6 +28,7 @@ export class Audit {
   issues: Finding[] = [];
   limitations: Limitation[] = [];
   unavailable: { field: string; reason: string }[] = [];
+  peerRiskPool?: string[];
   calculations: Record<string, number | null> = {};
   constructor(readonly ticker: string, readonly period: string) {}
 

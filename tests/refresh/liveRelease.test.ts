@@ -40,11 +40,17 @@ it("binds share evidence to the scheduled main job, the target week and the orig
 it("rejects missing, skipped, failed or unrelated CI evidence",()=>{
   const head="b".repeat(40);
   const names=["Run npm run lint","Run npm run typecheck","Run npm test","Run npm run build","Run npm run memos:check",
-    "Install Chromium and WebKit","Tap through cases and reconcile real Excel downloads",
+    "Install Chromium and WebKit","Verify browser journeys","Download and reconcile Excel workbooks",
     'Run npm run market:reconcile -- --out "$RUNNER_TEMP/financials.json"',
     "Bind dispatched CI to the reviewed snapshot and Git tree"];
   const steps=names.map(name=>({name,conclusion:"success",started_at:"2026-12-11T23:15:00Z",completed_at:"2026-12-11T23:15:10Z"}));
   const jobs=[{name:"check",head_sha:head,conclusion:"success",id:1,steps}];
+  const receipts=ciReceipts(jobs,head);
+  expect(receipts.browser.evidence).not.toEqual(receipts.exports.evidence);
+  for (const index of [6,7]) {
+    expect(()=>ciReceipts([{...jobs[0],steps:steps.filter((_,i)=>i!==index)}],head)).toThrow();
+    expect(()=>ciReceipts([{...jobs[0],steps:[...steps,steps[index]]}],head)).toThrow();
+  }
   expect(ciReceipts(jobs,head).test.ms).toBe(10000);
   expect(()=>ciReceipts(jobs,"a".repeat(40))).toThrow();
   for(const state of ["skipped","failure"]) {

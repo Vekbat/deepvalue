@@ -24,13 +24,13 @@ export function fixture():Frozen {
   const prior = read<Manifest>("universe/manifest"), members=structuredClone(prior);
   const peers = read<SavedPeers>("demo/peers").peers;
   const all = Object.fromEntries(prior.entries.map(({ticker})=>[ticker,read<CompanySnapshot>("demo/"+ticker)]));
-  assert.equal(all.APD.quote?.asOf,"2026-12-08","Fixture requires the saved December baseline");
+  assert.equal(all.APD.quote?.asOf,"2026-12-11","Fixture requires the saved December baseline");
   const snapshots = Object.fromEntries(Object.entries(all).map(([t,x])=>[t,x.financials]));
   const filing = filingsAtClose({filings:{recent:{
     accessionNumber:["0001524472-26-999998","0001524472-26-999999"],form:["10-Q/A","10-Q/A"],
     filingDate:[friday,friday],reportDate:["2026-09-30","2026-09-30"],
     acceptanceDateTime:[friday+"T20:59:00Z",friday+"T21:01:00Z"],
-  }}},{session:friday,previousSession:"2026-12-08"});
+  }}},{session:friday,previousSession:"2026-12-11"});
   assert.equal(filing.changes.length,1);
   assert.equal(filing.deferred.length,1);
   // The test amendment restates only the October 23 cover shares. The later
@@ -73,7 +73,8 @@ export function fixture():Frozen {
   const outside=JSON.parse(readFileSync("tests/fixtures/refresh/outside-filings.json","utf8")) as Record<string,CompanyFinancials>;
   const calendar=rateCalendarFixture(), due=rateDue(friday,calendar,"rehearsal");
   const vintages=vintageFixture(friday,collected,[...Object.values(snapshots),...Object.values(outside)]);
-  return {origin:"fixture",previousSession:"2026-12-08",friday,prior,members,history,snapshots,collected,announcements:[],
+  vintages.previousSession="2026-12-11";
+  return {origin:"fixture",previousSession:"2026-12-11",friday,prior,members,history,snapshots,collected,announcements:[],
     outside,calendar,vintages,
     sec:structuredClone(identities),
     yields:ccy.map(currency=>({currency,date:due[currency],series:SERIES[currency],unit:"decimal",
