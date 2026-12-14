@@ -112,15 +112,26 @@ export async function release(raw:unknown, last:Release, io:ReleasePort) {
     throw new Conflict("Restored previous deployment. Publication suspended.");
   };
   if (record?.phase === "rollback-pending") return restore(deployment.parse(record.staged));
+  // An interrupted assignment can return directly to finish(). A green
+  // browser check cannot establish that earlier checks are still valid.
+  const stillVerified = async (bad:string,sha:string) => {
+    if (!record?.pr || record.staged !== bad || record.merged !== sha) return false;
+    const [p, m, d] = await Promise.all([io.proposal(id), io.merged(record.pr), io.deployment(sha)]);
+    return p?.checks === "passed" && p.pr === record.pr && p.base === base && p.head === record.head &&
+      p.tree === c.tree && p.pathsHash === c.pathsHash && m?.sha === sha && m.head === p.head &&
+      m.parent === base && m.tree === c.tree && d?.sha === sha && d.id === bad && d.production &&
+      d.tree === c.tree && d.ready && d.ci === "passed";
+  };
   const finish = async (bad:string,sha:string) => {
     await recoveryLock();
     requireMatch(await io.alias()===bad,"Alias changed before public verification");
     if(record?.phase!=="promoted") await save("promoted");
     const ok = await io.smoke(bad,sha,c.snapshot.key,id,true).catch(()=>false);
+    const lineage = ok && await stillVerified(bad,sha).catch(()=>false);
     const g = await recoveryLock();
     const allowed=g.publish && !g.reportOnly && g.protectedMain &&
       await io.policy().then(p=>verdict(c,p).decision==="ready").catch(()=>false);
-    if(!ok || !allowed || await io.main()!==sha) {
+    if(!lineage || !allowed || await io.main()!==sha) {
       await save("rollback-pending");
       return restore(bad);
     }

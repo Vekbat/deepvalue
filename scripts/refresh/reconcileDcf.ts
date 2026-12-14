@@ -35,4 +35,3 @@ export function rebuild(a: DCFAssumptions, startingSales: number,
   const claims = a.netDebt + a.minorityInterest + a.preferredEquity - a.otherAdjustments;
   return { rate, ev, terminal, price: (ev - claims) / a.dilutedShares };
 }
-

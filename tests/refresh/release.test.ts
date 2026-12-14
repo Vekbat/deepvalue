@@ -232,3 +232,29 @@ it("does not assign when preview checks change after staging",async()=>{
   expect(state.owner).toBe(previous);
   expect(writes).not.toContain(next);
 });
+
+describe("revalidate after promotion and before issuing the public receipt",()=>{
+  it.each([next,"promoted"])("restores if a check or an identity changes after %s",async point=>{
+    for(const change of [{ci:"failed"},{mainCi:"failed"},{ci:"waiting"},{preview:false},
+      {proposed:false},{merged:false},{staged:false},{head:base},{tree:base}]) {
+      const {state,records,run,writes}=simulation();
+      state.interruption=point;
+      await expect(run()).rejects.toThrow("runner lost");
+      Object.assign(state,change);
+      await expect(run()).rejects.toThrow("Restored");
+      expect(records.at(-1)?.phase).toBe("rolled-back");
+      expect(writes).toEqual(["propose","merge","stage",next,previous]);
+    }
+  });
+  it("rejects a successful smoke if production CI turns red during that check",async()=>{
+    const {io,state,run}=simulation();
+    const original=io.smoke;
+    io.smoke=async(d,sha,key,snap,live)=>{
+      const ok=await original(d,sha,key,snap,live);
+      if(live && d===next) state.mainCi="failed";
+      return ok;
+    };
+    await expect(run()).rejects.toThrow("Restored");
+    expect(state.owner).toBe(previous);
+  });
+});
