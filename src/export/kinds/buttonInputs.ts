@@ -16,6 +16,7 @@ import type { InsurerResults } from "@/workspace/kinds/insurer";
 import type { PartsResults } from "@/workspace/kinds/parts";
 import type { ReitResults } from "@/workspace/kinds/reit";
 import type { KindContext } from "@/workspace/kinds/types";
+import { companySources, type CompanySources } from "../market";
 import type { ReferenceLine } from "../build";
 import type { BankWorkbookInput } from "./bank";
 import type { InsurerWorkbookInput } from "./insurer";
@@ -33,11 +34,17 @@ export interface KindPage<Results> {
   notes: string[];
   defaults: { fieldNotes?: Record<string, string> };
   referenceNotes: ReferenceLine[];
-  sources: { demoFinancials: boolean };
+  sources: CompanySources;
 }
 
 /** The page's own words and reference rates, which every kind's workbook writes beside its inputs and in its notes. */
-const pageSources = (page: KindPage<unknown>) => ({ notes: page.notes, fieldNotes: page.defaults.fieldNotes, referenceNotes: page.referenceNotes, savedData: page.sources.demoFinancials });
+const pageSources = (page: KindPage<unknown>) => ({
+  notes: page.notes,
+  fieldNotes: page.defaults.fieldNotes,
+  referenceNotes: page.referenceNotes,
+  savedData: page.sources.demoFinancials,
+  marketSources: companySources(page.sources, page.company, page.quote, Object.values(page.context.reference.peerFigures)),
+});
 
 export const bankExportInput = (page: KindPage<BankResults>, generatedOn: string): BankWorkbookInput => ({
   company: page.company,

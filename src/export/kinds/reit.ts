@@ -468,6 +468,7 @@ function buildNotesSheet(input: ReitWorkbookInput): SheetModel {
       savedData: input.savedData,
       peerPrices: [...peers].map((ticker) => ({ ticker, priceAsOf: input.peerFigures?.[ticker]?.priceAsOf ?? null })),
       referenceNotes: input.referenceNotes,
+      marketSources: input.marketSources,
     },
     2,
   );

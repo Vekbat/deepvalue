@@ -52,11 +52,17 @@
     return { formula, request };
   }
 
+  async function readCatalog() {
+    const response = await fetch(api + "?catalog=1", { cache: "no-store", credentials: "omit" });
+    const data = await response.json();
+    if (!response.ok || typeof data.key !== "string" || !data.key || !data.metrics?.length)
+      throw new Error("Could not verify the saved snapshot. Preview again.");
+    return data;
+  }
+
   async function catalog() {
     try {
-      const response = await fetch(api + "?catalog=1", { cache: "no-store", credentials: "omit" });
-      const data = await response.json();
-      if (!response.ok || !data.key || !data.metrics?.length) throw new Error();
+      const data = await readCatalog();
       version = data.key;
       metrics = data.metrics;
       el("version").textContent = "Saved snapshot " + version;
@@ -178,9 +184,13 @@
         const request = literal(formula);
         return request ? lookup.lookup(request) : null;
       }));
-      if (el("scope").value !== scope) return;
       const versions = new Set(rows.filter(row => row?.key && !row.local).map(row => row.key));
-      if (versions.size > 1) throw new Error("Data changed while previewing. Preview again.");
+      // Excel resolves cell references itself. A scope made entirely of these
+      // formulas still needs a reviewed saved key before recalculation.
+      if (!versions.size && rows.some((row, i) => !row && /\bDV\.(GET|TABLE)\(/i.test(entries[i].formula)))
+        versions.add((await readCatalog()).key);
+      if (el("scope").value !== scope) return;
+      if (versions.size > 1 || rows.some(row => row?.changed)) throw new Error("Data changed while previewing. Preview again.");
       entries.forEach(({ cell, before }, i) => {
         const line = document.createElement("p");
         const row = rows[i];
@@ -200,12 +210,9 @@
       const entries = await scan(ctx, current.scope);
       if (globalThis.DeepValue.historyKey()!==current.tape || current.scope !== el("scope").value || fingerprint(entries) !== current.signature)
         throw new Error("Selection or formulas changed. Preview again.");
-      if (current.key) {
-        const response = await fetch(api + "?catalog=1", { cache: "no-store", credentials: "omit" });
-        if (!response.ok || (await response.json()).key !== current.key)
-          throw new Error("Snapshot changed. Preview again.");
-      }
-      shared.clear();
+      if (current.key && (await readCatalog()).key !== current.key)
+        throw new Error("Snapshot changed. Preview again.");
+      shared.clear(current.key);
       entries.forEach(({ cell }) => cell.calculate());
       await ctx.sync();
       el("status").textContent = "Recalculation requested for " + entries.length + " formulas. Check the worksheet for results.";

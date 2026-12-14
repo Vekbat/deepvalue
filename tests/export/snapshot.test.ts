@@ -14,7 +14,8 @@ vi.mock("@/components/workspace/WorkspaceProvider", () => ({
   useWorkspace: () => ({
     defaults: state.defaults,
     results: { method: state.inputs.method },
-    sources: { demoFinancials: true },
+    sources: { demoFinancials: true, demoPrices: true },
+    comps: { peers: [] },
     store: { getState: () => state },
   }),
   useWorkspaceState: (select: (s: typeof state) => unknown) => select(state),

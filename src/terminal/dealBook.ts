@@ -1,3 +1,4 @@
+import { transactionSources } from "@/export/market";
 import { z } from "zod";
 import type { LibraryDeal } from "@/data/precedents/types";
 import { PRECEDENT_LIBRARY } from "@/data/precedents/library";
@@ -323,6 +324,7 @@ export function dealWorkbook(
     notes: [
       `Frozen announcement terms · ${status} · ${selected.deals.length} of ${base.length} matching announcements · newest first`,
       `SEC announcement library · snapshot ${PRECEDENT_LIBRARY.builtOn} · ${PRECEDENT_LIBRARY.deals.length} records through ${PRECEDENT_LIBRARY.deals[0].announced}`,
+      ...transactionSources(),
       criteria(filter),
       group
         ? `Saved group · ${group.count} saved IDs · ${group.missing} unavailable in this library. Group name omitted.`

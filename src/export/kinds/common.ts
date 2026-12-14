@@ -12,6 +12,7 @@
 
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
+import type { SourceLine } from "../market";
 import type { RateRisk } from "@/workspace/kinds/rateRisk";
 import { moneyUnit } from "@/workspace/format";
 import { FORMAT, label, section, title, type ReferenceLine } from "../build";
@@ -19,6 +20,7 @@ import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type
 
 /** What the page hands a kind's workbook beyond its results, where the page has it: each setting's basis and the reference rates. */
 export interface KindExportSources {
+  marketSources?: SourceLine[];
   /** The starting assumptions' notes (the kind's defaults.notes). */
   notes?: string[];
   /** Each setting's basis, by setting (the kind's defaults.fieldNotes): written beside the setting's blue cell. */
@@ -129,7 +131,7 @@ export function buildKindCover(input: CoverInput): SheetModel {
 export function writeSources(
   sheet: SheetModel,
   top: number,
-  input: { company: CompanyFinancials; quote: MarketQuote | null; savedData: boolean; peerPrices?: { ticker: string; priceAsOf: string | null }[]; referenceNotes?: ReferenceLine[] },
+  input: { company: CompanyFinancials; quote: MarketQuote | null; savedData: boolean; marketSources?: SourceLine[]; peerPrices?: { ticker: string; priceAsOf: string | null }[]; referenceNotes?: ReferenceLine[] },
   width: number,
 ): number {
   const { company, quote } = input;
@@ -140,6 +142,10 @@ export function writeSources(
   row += 1;
   setValue(sheet, `A${row}`, quote ? `Share price: ${quote.manual ? "entered by hand" : `${quote.source}, ${quote.asOf}`}.` : "Share price: none available.", { role: "note", wrap: true });
   row += 1;
+  for (const [what, where] of input.marketSources ?? []) {
+    setValue(sheet, `A${row}`, what + " · " + where, { role: "note", wrap: true });
+    row += 1;
+  }
   const peers = input.peerPrices ?? [];
   if (peers.length) {
     const dates = [...new Set(peers.map((peer) => peer.priceAsOf ?? "undated"))].sort();

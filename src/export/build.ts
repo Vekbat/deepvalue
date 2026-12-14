@@ -41,6 +41,7 @@ import type { CompsFigures, CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
 import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
 import { statementTables, type StatementLines } from "@/workspace/tables/statements";
+import type { SourceLine } from "./market";
 import { evaluateWorkbook } from "./formulas";
 import {
   address,
@@ -84,6 +85,7 @@ export interface WorkbookInput {
   generatedOn: string;
   /** True when the statements are saved data rather than a live read of SEC EDGAR. */
   savedData: boolean;
+  marketSources?: SourceLine[];
 }
 
 export const SHEET = {
@@ -1112,6 +1114,7 @@ function buildNotes(input: WorkbookInput): SheetModel {
         : `Company filings on SEC EDGAR, ${input.savedData ? "saved" : "retrieved"} ${retrieved}. CIK ${company.identity.cik}.`,
     ],
     ["Share price", quote ? (quote.manual ? "Entered by hand." : `${quote.source}, ${quote.asOf}.`) : "None available."],
+    ...(input.marketSources ?? []),
   ];
   for (const [what, where] of lines) {
     setValue(sheet, `A${row}`, what, { role: "label" });

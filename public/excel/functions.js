@@ -55,7 +55,14 @@
     const cache = new Map();
     const queue = [];
     let generation = 0;
-    const clear = () => { generation++; cache.clear(); };
+    // One workbook generation uses one saved key, including across split
+    // batches and cache expiry. Loading a CSV only invalidates pending lookups.
+    let savedKey;
+    const clear = (nextKey = savedKey) => {
+      generation++;
+      cache.clear();
+      savedKey = nextKey;
+    };
 
     async function send(batch) {
       const controller = new AbortController();
@@ -69,14 +76,19 @@
         });
         if (!response.ok) throw new Error("Metrics request failed (" + response.status + ").");
         const { key, results } = await response.json();
-        if (!key || !Array.isArray(results) || results.length !== batch.length) throw new Error("Invalid response.");
+        if (typeof key !== "string" || !key || !Array.isArray(results) || results.length !== batch.length) throw new Error("Invalid response.");
         batch.forEach(({ request, resolve, epoch }, i) => {
           const row = results[i];
           if (generation !== epoch) resolve({ error: "Refresh in progress. Recalculate." });
+          else if (savedKey && key !== savedKey) resolve({ changed: true, error: "Saved snapshot changed. Preview and refresh in the DeepValue pane." });
           else if (row?.error) resolve({ error: String(row.error) });
-          else if (request.snapshot !== "LATEST" && request.snapshot !== key) resolve({ error: "Snapshot mismatch." });
+          else if ((request.snapshot !== "LATEST" && request.snapshot !== key) ||
+            (row?.snapshot !== undefined && row.snapshot !== key)) resolve({ error: "Snapshot mismatch." });
           else if (!row?.source || !row.unit || !row.period || !validValue(request, row.value)) resolve({ error: "Invalid or unsourced result." });
-          else resolve({ ...row, key });
+          else {
+            savedKey = key;
+            resolve({ ...row, key });
+          }
         });
       } catch (err) {
         for (const { resolve } of batch) resolve({ error: err.message || "Metrics unavailable." });
@@ -90,7 +102,9 @@
     }
 
     function lookup(request) {
-      if ("start" in request && (tape || request.snapshot?.startsWith("csv-"))) return Promise.resolve(localHistory(request));
+      const privateKey = request.snapshot?.startsWith("csv-");
+      if ("start" in request && (tape || privateKey)) return Promise.resolve(localHistory(request));
+      if (privateKey) return Promise.resolve({ error: "A CSV key only applies to imported history." });
       const id = JSON.stringify(request);
       const hit = cache.get(id);
       if (hit && hit.expires > Date.now()) return hit.promise;

@@ -1,3 +1,4 @@
+import { decemberInputs, peerMedian } from "./peerInputs";
 import { dec8, historicalDcf, rollingDcf } from "../fixtures/dec2026";
 import { expect, it, vi } from "vitest";
 import { toHistoricalFinancials } from "@/data/model";
@@ -16,12 +17,15 @@ import { compsImpliedTable, peerFiguresTable, peerTable } from "@/workspace/tabl
 vi.mock("server-only", () => ({}));
 const saved = resolveDataSources({ DATA_MODE: "demo" });
 
-async function model(ticker: string, beforeSbc = false, asCash = true, historicalAxon = false) {
+const applePeers = ["MSFT", "GOOGL", "META", "AMZN", "NVDA"];
+async function model(ticker: string, beforeSbc = false, asCash = true, historical = false) {
   const loaded = await loadWorkspace(ticker, saved);
   if (!loaded.ok) throw new Error(loaded.failure.message);
   const { data } = loaded;
   const { company, defaults } = data;
-  const quote = historicalAxon ? { ...data.quote!, price: 397.42, asOf: dec8 } : data.quote;
+  const historicalAxon = historical && ticker === "AXON";
+  const historicalApple = historical && ticker === "AAPL";
+  const quote = historical ? { ...data.quote!, price: historicalAxon ? 397.42 : 354.05, asOf: dec8 } : data.quote;
   const basis = historicalAxon ? {
     riskFreeRate: 0.0501, equityRiskPremium: 0.0423, preTaxCostOfDebt: 0.101,
     beta: 0.9445426868905742, debtWeight: 0.077, equityWeight: 0.923, terminalGrowthRate: 0.025,
@@ -29,23 +33,25 @@ async function model(ticker: string, beforeSbc = false, asCash = true, historica
   } : {};
   const inputs = {
     ...defaults,
+    ...(historicalApple ? { peers: applePeers } : {}),
     ...(ticker === "AXON" ? { dcf: { ...defaults.dcf, ...basis, costOfEquityFloorSpread: 0 } }
       : { ebitdaBeforeStockComp: beforeSbc, investmentsAsCash: asCash }),
   };
   const financials = adjustedFinancials(toHistoricalFinancials(company), inputs.ebitdaAdjustments);
   const price = quote?.price ?? null;
   const results = evaluate(financials, quote, inputs);
-  const subject = peerFigures(financials, company.identity.name, "LTM", price);
-  const comps = compsFor(subject, inputs, data.peerSeed ?? {});
+  const subject = historicalApple ? decemberInputs.AAPL : peerFigures(financials, company.identity.name, "LTM", price);
+  const comps = compsFor(subject, inputs, historicalApple ? decemberInputs : data.peerSeed ?? {});
   const precedents = precedentsFor(subject, inputs.deals, price, inputs.investmentsAsCash);
   const page = { ...data, quote, results, inputs, subject, comps, precedents };
   const book = buildWorkbook({ ...page, appName: "DeepValue", generatedOn: "2026-12-13", savedData: true });
   return { ...page, financials, book, price };
 }
 
-it.each([[true, true], [true, false], [false, true], [false, false]])(
-  "AAPL traces and exports the EBITDA add-back (%s) and cash treatment (%s)", async (beforeSbc, asCash) => {
-    const { comps, inputs, price, book, financials, lens, results, subject } = await model("AAPL", beforeSbc, asCash);
+const appleCases = [[true, true], [true, false], [false, true], [false, false]];
+it.each(appleCases.flatMap(([beforeSbc, asCash]) => [true, false].map(historical => ({ historical, beforeSbc, asCash }))))(
+  "AAPL EBITDA add-back $beforeSbc and cash treatment $asCash (December inputs $historical)", async ({ historical, beforeSbc, asCash }) => {
+    const { comps, inputs, price, book, financials, lens, results, subject, quote } = await model("AAPL", beforeSbc, asCash, historical);
     const ebitda = 171486 + (beforeSbc ? 13789 : 0);
     const claims = asCash ? -56824 : 23389;
     const shares = 14532.182;
@@ -56,7 +62,8 @@ it.each([[true, true], [true, false], [false, true], [false, false]])(
     expect(trace.terms.map((t) => t.op)).toEqual(beforeSbc ? [undefined, "+", "×"] : [undefined, "×"]);
     const operands = trace.terms.map((t) => Number(t.display.replace(/[,x]/g, "")));
     const multiple = operands.pop()!;
-    if (beforeSbc) expect(multiple).toBeCloseTo(12.9766484, 7);
+    if (historical && beforeSbc) expect(multiple).toBeCloseTo(12.9766484, 7);
+    if (!historical) expect(multiple).toBeCloseTo(await peerMedian(applePeers, quote!.asOf, beforeSbc), 7);
     expect(operands).toEqual(beforeSbc ? [171486, 13789] : [171486]);
     // The displayed multiple is rounded to seven decimal places.
     const ev = operands.reduce((sum, value) => sum + value, 0) * multiple;

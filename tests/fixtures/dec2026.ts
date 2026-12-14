@@ -1,5 +1,6 @@
 import { EQUITY_RISK_PREMIUM, RISK_FREE_RATE_SNAPSHOT } from "@/data/reference";
 import observations from "@/data/reference/betas.json";
+import disney from "@/data/demo/DIS.json";
 
 // Historical date-only controls, from 2230f1852b6036d540b102beb481a23ec5463733.
 // USD millions / millions of shares. LTM periods, sales and closes: src/data/demo/{ticker}.json.
@@ -25,6 +26,16 @@ const newmont = {
 };
 
 const assumptions = {
+  // AAPL FY 2026 10-K and Dec 8 base case. EBITDA after stock compensation,
+  // long-term investments netted against debt, exit multiple of 16.95x.
+  AAPL: {
+    period: "2026-09-26", price: 354.05, sales: 478834, tax: 0.1889866047443294,
+    growth: path(0.04974022934310507, 0.03), margin: path(0.35010682767851226),
+    da: 0.028470157550028703, capex: path(0.024531108139415735),
+    wc: -0.12784765451805313, fixed: 0.109, amortization: 0.365,
+    beta: 1.2548248816099432, debtRate: 0.0541, debtWeight: 0.034,
+    claims: 23389 - 80213, shares: 14532.182,
+  },
   // 682cdeea3, TRMB 2026-10-02 statements and Dec 8 starting assumptions.
   // Margin starts at filed EBITDA + within-operations restructuring, no impairment.
   TRMB: {
@@ -91,6 +102,7 @@ const assumptions = {
 };
 
 const peers = {
+  AAPL: ["MSFT", "GOOGL", "META", "AMZN", "NVDA"],
   TRMB: ["PTC", "ADSK", "ROP", "ZBRA", "KEYS"],
   AWK: ["ATO", "ED", "AEE", "CMS", "WEC"],
   F: ["GM", "TSLA", "PCAR"],
@@ -131,11 +143,33 @@ export function historicalDcf(ticker: Case, growth = 0.025) {
 
 export function rollingDcf(ticker: Case, close: string, growth?: number) {
   const market = marketFor(ticker === "NEMAlternative" ? "NEM" : ticker, assumptions[ticker].tax);
-  return calculate(ticker, close, { ...market, growth: growth ?? market.growth });
+  const bridge = ticker === "DIS" ? disneyBridge(disney.quote.price) : assumptions[ticker];
+  return calculate(ticker, close, { ...market, growth: growth ?? market.growth }, bridge);
+}
+
+// Disney FY 2026 10-K, accession 0001744489-26-000066. Cover shares at Nov 11,
+// Oct 3 awards/options and three annual minority profits (USD and shares in millions).
+// Reprice the option buyback and the minority P/E, capped at 25x and 3x book.
+export function disneyBridge(price: number) {
+  if (!Number.isFinite(price) || price <= 0) throw Error("Missing Disney close");
+  const shares = 1708.029668 + 24 + 18 * Math.max(0, 1 - 118.21 / price);
+  const minority = Math.min(7105 * 3, ((801 + 1027 + 749) / 3) * Math.min(25, price * shares / 9899));
+  return { price, shares, claims: 44473 - 6679 - 6266 + minority };
+}
+
+// Browser edits on Apple: change just the terminal method or year-two sales growth.
+export function appleScenarios(close?: string) {
+  const a = assumptions.AAPL;
+  const market = close ? marketFor("AAPL", a.tax) : {
+    beta: a.beta, debtWeight: a.debtWeight, riskFree: 0.0501, premium: 0.0423, growth: 0.025,
+  };
+  const value = (edit?: "exit" | "growth") => calculate("AAPL", close ?? dec8, market, a, edit).value;
+  return { base: value(), exit: value("exit"), growth: value("growth") };
 }
 
 // Independent five-year midyear DCF. No application model, spreadsheet or formatter imports.
-function calculate(ticker: Case, close: string, market: ReturnType<typeof marketFor>) {
+function calculate(ticker: Case, close: string, market: ReturnType<typeof marketFor>,
+  bridge: { price: number; shares: number; claims: number } = assumptions[ticker], edit?: "exit" | "growth") {
   const a = assumptions[ticker];
   const { riskFree, premium, beta, debtWeight, growth: terminalGrowth } = market;
   const stub = stubAt(a.period, close);
@@ -147,7 +181,7 @@ function calculate(ticker: Case, close: string, market: ReturnType<typeof market
   let sales = a.sales;
   let ev = 0;
   for (let i = 0; i < 5; i++) {
-    const change = sales * a.growth[i];
+    const change = sales * (edit === "growth" && i === 1 ? 0.15 : a.growth[i]);
     sales += change;
     const ebit = sales * (a.margin[i] - a.da);
     const nopat = ebit - Math.max(0, ebit) * a.tax;
@@ -157,11 +191,13 @@ function calculate(ticker: Case, close: string, market: ReturnType<typeof market
     if (i === 4) {
       const sustainable = (nopat + sales * a.da * a.amortization) * (1 + terminalGrowth)
         - sales * (a.fixed + a.wc) * terminalGrowth;
-      ev += sustainable / (wacc - terminalGrowth) / (1 + wacc) ** t;
+      ev += edit === "exit"
+        ? sales * a.margin[i] * 16.95 / (1 + wacc) ** (5 - stub)
+        : sustainable / (wacc - terminalGrowth) / (1 + wacc) ** t;
     }
   }
-  const equity = ev - a.claims;
-  return { stub, buildUp, equityRate, wacc, equity, value: equity / a.shares, shares: a.shares, price: a.price };
+  const equity = ev - bridge.claims;
+  return { stub, buildUp, equityRate, wacc, equity, value: equity / bridge.shares, shares: bridge.shares, price: bridge.price };
 }
 
 export function quoteDay(date: string) {

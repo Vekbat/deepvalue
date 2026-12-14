@@ -3,6 +3,7 @@ import lin from "@/data/demo/LIN.json";
 import ppg from "@/data/demo/PPG.json";
 import { universeEntry } from "@/data/universe";
 import disSaved from "@/data/demo/DIS.json";
+import iffSaved from "@/data/demo/IFF.json";
 import { dec8, historicalDcf, quoteDay, rollingDcf } from "./fixtures/dec2026";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -90,16 +91,28 @@ describe("Portfolio preview and model exposure", () => {
   it("keeps a withheld issuer in market and review weights but excludes it from the gap", () => {
     const held = importHoldings("ticker,shares\nDIS,1\nIFF,2", data.rows, []);
     const report = analyze(held, data.rows, quiet)!;
-    const total = 133.07 + 2 * 82.44;
-    expect(report.total).toBeCloseTo(total, 10);
-    expect(report.coveredAmount).toBe(133.07);
-    expect(report.uncoveredAmount).toBe(164.88);
-    expect(report.uncovered).toBeCloseTo(164.88 / total, 10);
-    expect(report.review).toBeCloseTo(report.uncovered, 10);
-    const historical = [{ ...row("DIS"), price: 133.07, value: historicalDcf("DIS").value }, row("IFF")];
-    expect(analyze(held, historical, quiet)?.gap).toBeCloseTo(107.70067698796822 / 133.07 - 1, 10);
+    const historical = [
+      { ...row("DIS"), price: 133.07, value: historicalDcf("DIS").value, state: "open" as const },
+      { ...row("IFF"), price: 82.44, value: null, state: "review" as const },
+    ];
+    const prior = analyze(held, historical, quiet)!;
+    expect(prior.total).toBeCloseTo(133.07 + 2 * 82.44, 10);
+    expect(prior.coveredAmount).toBe(133.07);
+    expect(prior.uncoveredAmount).toBe(164.88);
+    expect(prior.uncovered).toBeCloseTo(164.88 / (133.07 + 2 * 82.44), 10);
+    expect(prior.review).toBeCloseTo(prior.uncovered, 10);
+    expect(prior.gap).toBeCloseTo(107.70067698796822 / 133.07 - 1, 10);
+
+    const price = disSaved.quote.price;
+    const withheld = 2 * iffSaved.quote.price;
     expect(data.date).toBe(disSaved.quote.asOf);
-    expect(report.gap).toBeCloseTo(rollingDcf("DIS", disSaved.quote.asOf).value / 133.07 - 1, 10);
+    expect(data.date).toBe(iffSaved.quote.asOf);
+    expect(report.total).toBeCloseTo(price + withheld, 10);
+    expect(report.coveredAmount).toBe(price);
+    expect(report.uncoveredAmount).toBe(withheld);
+    expect(report.uncovered).toBeCloseTo(withheld / (price + withheld), 10);
+    expect(report.review).toBeCloseTo(report.uncovered, 10);
+    expect(report.gap).toBeCloseTo(rollingDcf("DIS", disSaved.quote.asOf).value / price - 1, 10);
     expect(report.positions[1].modelGap).toBeNull();
     expect(analyze([held[1]], data.rows, quiet)).toMatchObject({ covered: 0, uncovered: 1, gap: null });
     expect(analyze([held[0]], [{ ...row("DIS"), value: NaN }], quiet)).toMatchObject({ covered: 0, gap: null });

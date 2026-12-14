@@ -1,6 +1,6 @@
 // Exercise the actual local API, pane and functions, substituting only the Office host.
 import { strict as assert } from "node:assert";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 
@@ -31,11 +31,20 @@ try {
   await page.goto(origin + "/excel/pane.html");
   await page.locator("#version").filter({ hasText: "Saved snapshot" }).waitFor({timeout: 60000});
   await page.locator("#lookup").press("Enter");
-  // APD at the December 8 close, USD millions and shares in millions.
-  const multiple = (310.55 * 222.693409 + 13841.9) / 4697.1;
-  await page.locator("#result").filter({ hasText: multiple.toFixed(2) }).waitFor();
+  // Rebuild APD from the same checkout's raw quote, shares, claims and EBITDA.
+  const saved = path => JSON.parse(readFileSync(new URL("../src/data/" + path + ".json", import.meta.url), "utf8"));
+  const { quote } = saved("demo/APD");
+  const { companies: { APD }, priceDate } = saved("reference/peer-multiples");
+  assert.ok(quote.price > 0 && APD.dilutedShares > 0 && Number.isFinite(APD.netDebtAndOtherClaims) && APD.ebitda > 0);
+  assert.equal(APD.price, quote.price);
+  assert.equal(quote.asOf, priceDate);
+  assert.equal(APD.priceAsOf, priceDate);
+  const multiple = (quote.price * APD.dilutedShares + APD.netDebtAndOtherClaims) / APD.ebitda;
+  const preview = page.locator("#result").filter({ hasText: priceDate });
+  await preview.waitFor();
+  assert.ok(Math.abs(parseFloat(await preview.innerText()) - multiple) < 1e-9);
   const loaded = await page.evaluate(() => window.GET("APD", "EV_EBITDA", "LTM", "LATEST"));
-  assert.ok(Math.abs(loaded - multiple) < 0.005);
+  assert.ok(Math.abs(loaded - multiple) < 1e-9);
   await page.locator("#insert").click();
   await page.locator("#freeze").click();
   for (const scope of ["selected", "sheet", "book"]) {
@@ -56,7 +65,7 @@ try {
     window.TABLE("Chemicals", "Trading_Comps"),
     window.HISTORY("NVDA", "PRICE", "2024-01-01", "2025-12-31"),
   ]));
-  assert.equal(result[0], 310.55);
+  assert.equal(result[0], quote.price);
   assert.ok(result[1] > 0 && result[2] > 0);
   assert.ok(Array.isArray(result[3]) && result[3].length > 1);
   assert.equal(result[4].code, "#N/A");
