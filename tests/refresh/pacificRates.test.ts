@@ -112,3 +112,11 @@ it("caps retries at three attempts, respects Retry-After and never retries inval
   await check;
   expect(get).toHaveBeenCalledTimes(3);
 });
+
+it("retrieves the preceding month's lagged JGB when Friday is the first session", async () => {
+  vi.setSystemTime(new Date("2027-10-01T22:30:00.000Z"));
+  const get = vi.fn().mockResolvedValueOnce(csv(jgb([day("2027/10/1", "3.12")], "Interest Rate (October 2027)")))
+    .mockResolvedValueOnce(csv(jgb([day("2027/9/30", "2.95")], "Interest Rate")));
+  const rows = await fetchPacificRate("JPY", "2027-10-01", get, undefined, "2027-09-30");
+  expect(rows).toEqual([expect.objectContaining({ date: "2027-09-30", value: 2.95 })]);
+});

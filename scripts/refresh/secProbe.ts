@@ -53,7 +53,7 @@ function assertTrusted() {
   if (env.GITHUB_ACTIONS === "true" && env.GITHUB_REPOSITORY === "Vekbat/deepvalue" &&
       env.GITHUB_REF === "refs/heads/main" &&
       ((env.GITHUB_EVENT_NAME === "schedule" && env.MODE === "weekly") ||
-       (env.GITHUB_EVENT_NAME === "workflow_dispatch" && env.MODE === "dry-run"))) {
+       (env.GITHUB_EVENT_NAME === "workflow_dispatch" && (env.MODE === "dry-run" || env.MODE === "weekly")))) {
     const git = (...args: string[]) => execFileSync("git", args, {
       cwd: root, encoding: "utf8", env: { PATH: env.PATH, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
     }).trim();

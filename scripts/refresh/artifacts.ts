@@ -1,5 +1,6 @@
 // Parse only approved data structures from a candidate. All code, paths and
 // schemas here come from the trusted base. Cross-file/economic checks run too.
+import { requiredOutsidePeers } from "../capture-peers";
 import { z } from "zod";
 import { YieldTable } from "../../src/data/reference/yields";
 import { periodEndSession, weekLabel } from "../../src/data/reference/closedPeriods";
@@ -74,6 +75,12 @@ export function parseArtifact(path:string,data:unknown, members:ReadonlySet<stri
     return;
   }
   switch(path) {
+    case "reference/outside-filings": {
+      const rows=z.record(symbol,company.shape.financials).parse(data);
+      if(JSON.stringify(Object.keys(rows).sort())!==JSON.stringify(requiredOutsidePeers([...members]).sort()) ||
+          Object.entries(rows).some(([t,f])=>f.identity.ticker!==t)) throw Error("Incorrect peer filing universe");
+      break;
+    }
     case "demo/peers": outside.parse(data);break;
     case "universe/manifest":case "universe/companies":{
       const {entries}=membership.parse(data);

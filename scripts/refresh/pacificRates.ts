@@ -33,7 +33,7 @@ function rbaDate(raw: string) {
 
 // Source: RBA (publication year in F2). Financial Data, sections 3 and 5
 // of https://www.rba.gov.au/copyright/ . Accept only the RBA's own nominal series.
-function f2(lines: string[], retrieved: string) {
+function f2(lines: string[], retrieved: string, batch?: (date: string) => void) {
   const field = (index: number, key: string) => {
     const cells = lines[index]?.split(",");
     if (cells?.length !== 6 || cells[0] !== key) throw Error("AUD columns");
@@ -51,6 +51,7 @@ function f2(lines: string[], retrieved: string) {
   const publication = rbaDate(field(9, "Publication date"));
   const today = new Date(retrieved).toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" });
   if (publication > today) throw Error("AUD future publication");
+  batch?.(publication);
   return lines.slice(11).filter(Boolean).map(line => {
     const cells = line.split(",");
     const date = rbaDate(cells[0]);
@@ -87,22 +88,24 @@ function japan(lines: string[], month: string | null) {
 }
 
 /** Diagnostics only. The caller must independently establish the due date and vintage. */
-export async function fetchPacificRate(currency: Currency, session: string, get: typeof fetch = fetch): Promise<Observation[]> {
+export async function fetchPacificRate(currency: Currency, session: string, get: typeof fetch = fetch,
+  batch?: (date: string) => void, due = session): Promise<Observation[]> {
   // Valet bond_yields_benchmark / BD.CDN.10YR.DQ.YLD metadata source_notes
   // restrict reuse to licensed parties. https://www.bankofcanada.ca/terms/ §2.3.
   if (currency === "CAD") throw Error("CAD benchmark requires CanDeal permissions");
-  if ((currency !== "JPY" && currency !== "AUD") || !isIsoDay(session) || !isSession(session))
+  if ((currency !== "JPY" && currency !== "AUD") || !isIsoDay(session) || !isSession(session) ||
+      !isIsoDay(due) || due > session || due < shift(session, -RATE_MAX_AGE[currency]))
     throw Error("Invalid Pacific rate request");
   const start = shift(session, -RATE_MAX_AGE[currency]);
   let file = currency === "JPY" ? await download(jgb + "jgbcme.csv", 32_768, get) : await download(rba, 512_000, get);
   let month = currency === "JPY" ? jgbMonth(file.lines[0], false) : null;
-  // After month rollover, MOF moves the prior session to the historical file.
-  if (month && month > session.slice(0, 7)) {
+  // After month rollover, MOF moves the prior observation to the historical file.
+  if (month && month > due.slice(0, 7)) {
     file = await download(jgb + "historical/jgbcme_all.csv", 2_000_000, get);
     month = jgbMonth(file.lines[0], true);
   }
   const { lines, retrieved, digest } = file;
-  const records = currency === "JPY" ? japan(lines, month) : f2(lines, retrieved);
+  const records = currency === "JPY" ? japan(lines, month) : f2(lines, retrieved, batch);
   const observations: Observation[] = [];
   for (const { date, raw, width } of records) {
     if (date < start || date > session) continue;

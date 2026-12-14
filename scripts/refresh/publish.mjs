@@ -1,0 +1,165 @@
+// No application imports. Only the trusted default branch runs with write access.
+// Never check out a proposal, run npm scripts with a token or persist credentials.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { appendFileSync,readFileSync,writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { createHash } from "node:crypto";
+
+const env=process.env;
+const repo="Vekbat/deepvalue", origin="https://deepvalue-app.vercel.app";
+const {GITHUB_SHA:base,RUNNER_TEMP:home,SNAPSHOT:id,TREE:tree,PRIOR:prior,SESSION:session}=env;
+assert(env.GITHUB_REPOSITORY===repo && env.GITHUB_REF==="refs/heads/main" &&
+  ["schedule","workflow_dispatch"].includes(env.GITHUB_EVENT_NAME) && env.GITHUB_ACTIONS==="true");
+for(const sha of [base,tree])assert.match(sha,/^[a-f0-9]{40}$/);
+for(const hash of [id,prior,env.PATCH,env.EVIDENCE])assert.match(hash,/^[a-f0-9]{64}$/);
+assert.match(session,/^\d{4}-\d\d-\d\d$/);
+const branch="codex/market-"+session+"-"+tree.slice(0,16);
+const git=(...args)=>execFileSync("git",args,{encoding:"utf8",timeout:120000}).trim();
+const api=(path,body,method="POST")=>{
+  const args=["api","repos/"+repo+"/"+path];
+  if(body)args.push("--method",method,"--input","-");
+  const result=execFileSync("gh",args,{encoding:"utf8",input:body?JSON.stringify(body):undefined,maxBuffer:12e6,timeout:45000});
+  return result.trim()?JSON.parse(result):null;
+};
+const note=s=>{console.log(s);appendFileSync(env.GITHUB_STEP_SUMMARY,s+"\n\n");};
+const output=(k,v)=>appendFileSync(env.GITHUB_OUTPUT,k+"="+v+"\n");
+const main=()=>api("commits/main").sha;
+const status=async()=>{
+  const res=await fetch(origin+"/api/market-status",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(20000)});
+  assert(res.ok);
+  return res.json();
+};
+async function guard() {
+  assert(env.ALLOW==="true" && env.STOP==="false","Publishing disabled");
+  assert.equal(api("actions/workflows/refresh.yml").state,"active","Weekly workflow suspended");
+  assert.equal(main(),base,"Main has changed");
+  const current=await status();
+  assert(current.id===prior && current.revision===base && current.date<session,"Production has changed");
+  const policy=api("rules/branches/main").find(r=>r.type==="required_status_checks")?.parameters;
+  assert(policy?.strict_required_status_checks_policy);
+  for(const [context,integration] of [["check",15368],["Vercel",8329]])
+    assert(policy.required_status_checks.some(c=>c.context===context && c.integration_id===integration),"Protection changed");
+}
+const refs=()=>api("git/matching-refs/heads/"+branch).find(x=>x.ref==="refs/heads/"+branch)?.object.sha;
+function checkHead(head) {
+  assert.match(head,/^[a-f0-9]{40}$/);
+  const commit=api("git/commits/"+head);
+  assert.equal(commit.tree.sha,tree);
+  assert.deepEqual(commit.parents.map(p=>p.sha),[base]);
+  assert.equal(refs(),head);
+}
+function checks(sha) {
+  const check=api("commits/"+sha+"/check-runs?check_name=check").check_runs.find(c=>c.app.id===15368 && c.head_sha===sha);
+  const preview=api("commits/"+sha+"/statuses").find(s=>s.context==="Vercel" && s.creator.login==="vercel[bot]");
+  assert(!["failure","error"].includes(preview?.state),"Vercel failed");
+  return check?.conclusion==="success" && preview?.state==="success";
+}
+async function test(ref,sha) {
+  const path="actions/workflows/ci.yml";
+  const runs=()=>api(path+"/runs?event=workflow_dispatch&head_sha="+sha+"&per_page=20").workflow_runs
+    .filter(r=>r.head_branch===ref && r.head_sha===sha && r.actor.login==="github-actions[bot]");
+  let run=runs()[0];
+  if(!run || (run.status==="completed" && run.conclusion!=="success")) {
+    const old=run?.id;
+    api(path+"/dispatches",{ref,inputs:{snapshot:id,tree}});
+    for(let n=0;n<20;n++){
+      await sleep(6000);
+      run=runs().find(r=>r.id!==old);
+      if(run)break;
+    }
+  }
+  assert(run,"Missing CI run");
+  note("Checking "+sha+" in "+run.html_url);
+  for(let n=0;n<125;n++) {
+    const result=api("actions/runs/"+run.id);
+    assert(result.head_sha===sha && result.head_branch===ref);
+    if(result.status==="completed"){
+      assert.equal(result.conclusion,"success","Required CI failed");
+      return result;
+    }
+    await sleep(20000);
+  }
+  throw Error("CI deadline exceeded");
+}
+assert.equal(git("rev-parse","HEAD"),base);
+const [command]=process.argv.slice(2);
+if(command==="propose") {
+  await guard();
+  const file=join(home,"proposal","data.patch");
+  assert.equal(createHash("sha256").update(readFileSync(file)).digest("hex"),env.PATCH);
+  git("apply","--cached","--whitespace=nowarn",file);
+  assert.equal(git("write-tree"),tree);
+  const paths=git("diff","--cached","--name-only","--diff-filter=M").split("\n");
+  assert.deepEqual(git("diff","--cached","--name-only").split("\n"),paths);
+  const approved=new Set(["demo/peers","universe/manifest","universe/companies","reference/yields","reference/outside-filings",
+    "reference/peer-multiples","reference/kind-peer-figures","reference/listedMinorities","reference/lens-figures",
+    "reference/betas","briefs","share-figures"].map(p=>"src/data/"+p+".json"));
+  const members=JSON.parse(readFileSync("src/data/universe/manifest.json")).entries;
+  for(const e of members) {
+    const path="src/data/demo/"+e.ticker+".json";
+    approved.add(path);
+    assert(paths.includes(path));
+  }
+  assert(paths.every(p=>approved.has(p)) && git("diff","--cached","--summary")==="","Non-data edit");
+  let head=refs();
+  if(!head){
+    head=git("-c","user.name=github-actions[bot]","-c","user.email=41898282+github-actions[bot]@users.noreply.github.com",
+      "commit-tree",tree,"-p",base,"-m","Refresh DeepValue for "+session);
+    git("-c","credential.helper=","-c","credential.helper=!gh auth git-credential","push","origin",head+":refs/heads/"+branch);
+  }
+  checkHead(head);
+  const ci=await test(branch,head);
+  const {jobs}=api("actions/runs/"+ci.id+"/attempts/"+ci.run_attempt+"/jobs");
+  writeFileSync(join(home,"checked.json"),JSON.stringify({...ci,jobs}),{flag:"wx"});
+  output("head",head);
+  output("branch",branch);
+} else if(command==="merge") {
+  const ready=JSON.parse(readFileSync(join(home,"ready.json")));
+  const head=env.HEAD_SHA;
+  assert(ready.decision.decision==="ready" && ready.base===base && ready.head===head &&
+    ready.tree===tree && ready.snapshot===id && ready.evidence===env.EVIDENCE);
+  await guard();
+  checkHead(head);
+  const existing=api("pulls?state=all&base=main&head=Vekbat:"+branch);
+  assert(existing.length<=1 && (!existing.length || existing[0].state==="open"),"Proposal no longer open");
+  const pr=existing[0]??api("pulls",{head:branch,base:"main",title:"Refresh DeepValue for "+session,
+    body:"Data only. Snapshot "+id+". Automated CI https://github.com/"+repo+"/actions/runs/"+ready.ci+".\n\nEvidence SHA-256 "+env.EVIDENCE});
+  note("Proposal "+pr.html_url);
+  let clean=false;
+  for(let n=0;n<40;n++) {
+    const current=api("pulls/"+pr.number);
+    assert(current.head.sha===head && current.base.sha===base && current.head.ref===branch &&
+      current.head.repo.full_name===repo && current.base.ref==="main" && current.state==="open" &&
+      current.user.login==="github-actions[bot]" && !current.draft);
+    if(current.mergeable && current.mergeable_state==="clean" && checks(head)){clean=true;break;}
+    await sleep(15000);
+  }
+  assert(clean,"Required checks, preview or merge permissions unavailable");
+  await guard();
+  checkHead(head);
+  assert(checks(head));
+  const result=api("pulls/"+pr.number+"/merge",{sha:head,merge_method:"merge"},"PUT");
+  assert(result.merged);
+  const merged=api("git/commits/"+result.sha);
+  assert.deepEqual(merged.parents.map(p=>p.sha),[base,head]);
+  assert.equal(merged.tree.sha,tree);
+  assert.equal(main(),merged.sha);
+  note("Merged "+merged.sha+". Waiting for production checks.");
+  output("merged",merged.sha);
+  await test("main",merged.sha);
+  for(let n=0;n<40;n++){
+    const current=await status();
+    if(current.revision===merged.sha){
+      assert(current.date===session && current.id===id && current.key===env.KEY && current.status==="current");
+      assert.equal(main(),merged.sha);
+      assert(checks(merged.sha));
+      note("Production serves "+id+". Anonymous journey checks pending.");
+      process.exit(0);
+    }
+    assert(current.revision===base && current.id===prior,"Unexpected alias owner");
+    await sleep(15000);
+  }
+  throw Error("Production assignment not verified");
+} else throw Error("Unknown release phase");

@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { MarketManifest } from "../../src/data/marketStatus";
+import type { Snapshot } from "../../src/terminal/data";
+import { type calculateSecurities, write } from "./construct";
+import { compare, compareCoverage } from "./moves";
+
+// Re-evaluate every input group in a separate process so module caches cannot
+// carry a prior quote, share count, discount rate or multiple into the next run.
+export function stageData(home:string, result:ReturnType<typeof calculateSecurities> & {rates:unknown},
+  beforeManifest:ReturnType<typeof MarketManifest.parse>,session:string, outside?:unknown) {
+  assert(process.env.DATA_MODE==="demo" && process.env.NODE_OPTIONS?.includes("offline.cjs"));
+  const steps:Record<string,number> = {};
+  const completed:{script:string;ms:number}[]=[];
+  function run(script:string,...args:string[]) {
+    const start=Date.now();
+    execFileSync(process.execPath,["--conditions=react-server","--import","tsx","scripts/"+script+".ts",...args],
+      {stdio:"inherit",timeout:10*60*1000});
+    steps[script]=(steps[script]??0)+(Date.now()-start);
+    completed.push({script,ms:Date.now()-start});
+  }
+  function screen():Snapshot {
+    return JSON.parse(readFileSync(".generated/terminal.json","utf8"));
+  }
+  const before = screen();
+  const priorBetas=JSON.parse(readFileSync("src/data/reference/betas.json","utf8")).betas;
+  run("refresh/reconcile","--out",join(home,"prior-financials.json"));
+  const previous=JSON.parse(readFileSync(join(home,"prior-financials.json"),"utf8"));
+  assert(previous.ok && previous.snapshot===before.key && previous.counts.companies===before.rows.length);
+  if (outside) write("reference/outside-filings",outside);
+  const measurements:{group:string;rows:Snapshot["rows"]}[] = [];
+  // Use cumulative observations. A future beta loaded against an old quote is
+  // correctly withheld by the app and would give a false attribution here.
+  for (const [ticker,company] of Object.entries(result.snapshots)) write("demo/"+ticker,company);
+  write("demo/peers",result.peers);
+  write("universe/manifest",result.members,1);
+  run("universe/peer-multiples");
+  run("refresh/measure");
+  measurements.push({group:"quotes, actions and filings",rows:screen().rows});
+  for (const [group,path,values] of [
+    ["rates","reference/yields",result.rates],["betas","reference/betas",result.betas],
+    ["minority claims","reference/listedMinorities",result.minorities],
+  ] as const) {
+    write(path,values,group==="rates"?2:1);
+    run("refresh/measure");
+    const measured=screen();
+    if(group==="betas") assert(measured.lateBetas===0 && measured.date===session);
+    measurements.push({group,rows:measured.rows});
+  }
+  run("universe/peer-multiples");
+  run("universe/lens-figures","--multiples-only");
+  run("universe/report","--values",join(home,"values.json"));
+  run("universe/share-figures");
+  run("briefs","--write");
+  run("briefs");
+  run("buildTerminal");
+  run("refresh/reconcile","--out",join(home,"financials.json"));
+  const after = screen();
+  const moves = compare(before.rows,after.rows,measurements);
+  const oldBetas = before.betaCount, measured = after.betaCount;
+  const findings = moves.filter(m=>m.reasons.length);
+  const afterManifest=MarketManifest.parse(JSON.parse(readFileSync(".generated/market.json","utf8")));
+  const financials=JSON.parse(readFileSync(join(home,"financials.json"),"utf8"));
+  assert(financials.ok && financials.snapshot===after.key && financials.counts.companies===after.rows.length,"Financial reconciliation failed");
+  assert(afterManifest.id!==beforeManifest.id && after.key!==before.key && afterManifest.date===session);
+  const coverageChanges=compareCoverage(previous.companies,financials.companies,priorBetas,result.betas.betas);
+  return {coverageChanges,after,before,afterManifest,measurements,financials,steps,completed,findings,moves,oldBetas,measured};
+}

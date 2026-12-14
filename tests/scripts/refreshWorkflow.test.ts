@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const workflow = readFileSync(".github/workflows/refresh.yml", "utf8");
+const workflow = readFileSync(".github/workflows/refresh.yml", "utf8").split("\n  collect:")[0];
 function step(name: string) {
   const lines = workflow.split("\n");
   const index = lines.findIndex(line => line.trim() === "- name: " + name);

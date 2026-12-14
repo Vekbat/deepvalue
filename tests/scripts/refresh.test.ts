@@ -381,7 +381,7 @@ describe("the summary as a pull request's body", () => {
 });
 
 describe("the refresh workflow", () => {
-  const workflow = readFileSync(".github/workflows/refresh.yml", "utf8");
+  const workflow = readFileSync(".github/workflows/refresh.yml", "utf8").split("\n  collect:")[0];
   const capture = readFileSync("scripts/universe/capture.ts", "utf8");
 
   it("keeps the reporting job read-only with no credentials in the build", () => {

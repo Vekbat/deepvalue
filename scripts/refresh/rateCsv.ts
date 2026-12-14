@@ -1,7 +1,8 @@
 import { bounded, Transient } from "./sources";
 
 const budget = 90_000;
-const hosts = new Set(["www.bankofengland.co.uk", "data-api.ecb.europa.eu", "www.mof.go.jp", "www.rba.gov.au"]);
+const hosts = new Set(["www.bankofengland.co.uk", "data-api.ecb.europa.eu", "www.mof.go.jp", "www.rba.gov.au",
+  "www.snb.ch", "www150.statcan.gc.ca"]);
 
 // Keep response guards identical across official CSV publishers. Each adapter
 // pins the endpoint, currency, acceptable representations and decoding.

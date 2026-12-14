@@ -4,6 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        required: true
+        type: string
+      tree:
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -33,6 +41,14 @@ jobs:
       - run: npm run market:reconcile -- --out "$RUNNER_TEMP/financials.json"
       - run: npm run build
         id: build
+      - name: Bind dispatched CI to the reviewed snapshot and Git tree
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EXPECTED_SNAPSHOT: ${{ inputs.snapshot }}
+          EXPECTED_TREE: ${{ inputs.tree }}
+        run: |
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          test "$(jq -r .id .generated/market.json)" = "$EXPECTED_SNAPSHOT"
       - name: Install Chromium and WebKit
         id: browsers
         run: ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium webkit

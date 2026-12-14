@@ -23,3 +23,10 @@ export function controls(env:NodeJS.ProcessEnv) {
     missing, paidAI:false, reportOnly:true, externalNotifications:false,
   };
 }
+
+// Specific to the weekly reconstruction. Owner-approved public inputs only.
+// Legacy commands retain their existing restrictions on other source paths.
+// This list describes the configured scope, not an independent license opinion.
+const weeklySources = ["SEC EDGAR","US Treasury","Yahoo Finance","Wikipedia constituents",
+  "Bank of England","ECB","Japan MOF","Statistics Canada","RBA","Swiss National Bank","NYU Stern"] as const;
+export const weeklyPolicy = {required:weeklySources,approved:new Set<string>(weeklySources)};
