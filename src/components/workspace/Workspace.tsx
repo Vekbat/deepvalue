@@ -11,6 +11,8 @@ import { FinancialsTab } from "@/components/tabs/FinancialsTab";
 import { LboTab } from "@/components/tabs/LboTab";
 import dynamic from "next/dynamic";
 import { OverviewTab } from "@/components/tabs/OverviewTab";
+import { CaseComparison } from "./CaseComparison";
+import { workspaceSessionKey, type PreviousCase } from "@/workspace/session";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { useValuationLead, valuationCell } from "@/components/tabs/useFootballField";
 import { ValuationAnalysis } from "@/components/tabs/ValuationAnalysis";
@@ -27,7 +29,7 @@ const VIEWS: ViewLink[] = [
   { id: "precedents", label: "Precedents" },
   { id: "dcf", label: "DCF" },
   { id: "lbo", label: "LBO" },
-  { id: "memo", label: "AI memo" },
+  { id: "memo", label: "Memo" },
 ];
 
 /** The figure each view opens on: its headline, selected so its source is on screen from the start. */
@@ -49,7 +51,8 @@ function viewFromLocation(): string {
 }
 
 function Frame({ initialView }: { initialView: string }) {
-  const { company, quote, sources, store } = useWorkspace();
+  const { company, quote, sources, store, kept } = useWorkspace();
+  const previousCases = useStore(kept, (state) => state["session/previous"] as PreviousCase[] | undefined);
   const activeCase = useWorkspaceState((state) => state.inputs.activeCase);
   const lead = useValuationLead(activeCase);
 
@@ -194,6 +197,7 @@ function Frame({ initialView }: { initialView: string }) {
       <div className="min-w-0">
         <main id="work" ref={scrollRef} className="px-6 pt-5 pb-10 max-[73.75rem]:pb-[calc(max(var(--sheet-h,0px),2.5rem)+1.5rem)] max-[47.5rem]:px-4 max-[47.5rem]:pt-3">
           <RestoredNote />
+          {previousCases && <CaseComparison previous={previousCases} current={inputs} />}
           {view === "overview" && <OverviewTab onOpen={selectView} />}
           {view === "financials" && <FinancialsTab />}
           {view === "comps" && <CompsTab />}
@@ -222,7 +226,7 @@ const restoredFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", month:
 function RestoredNote() {
   const { restoredAt, startAgain, company, kept } = useWorkspace();
   const failed = useStore(kept, (state) => Boolean(state["session/failed"]));
-  if (failed) return <Notice tone="error">This browser could not save your latest changes. They may be lost on reload.</Notice>;
+  if (failed) return <Notice tone="error">This browser could not save your latest changes. Another tab may have saved work. Copy your edits before reloading.</Notice>;
   if (!restoredAt) return null;
   return (
     <div className="mb-4 max-w-[68ch]">
@@ -238,7 +242,7 @@ export function Workspace({ data, initialView, sessionKey }: { data: WorkspaceDa
   const view = VIEWS.some((entry) => entry.id === initialView) ? initialView : VIEWS[0]!.id;
   return (
     // A new company gets a new store: nothing carries over from the last one.
-    <WorkspaceProvider key={sessionKey ?? data.company.identity.ticker} data={data} sessionKey={sessionKey} persist>
+    <WorkspaceProvider key={workspaceSessionKey(data, sessionKey)} data={data} sessionKey={sessionKey} persist>
       <Frame initialView={view} />
     </WorkspaceProvider>
   );

@@ -1,4 +1,7 @@
 import ExcelJS from "exceljs";
+import { loadSnapshot } from "@/data/providers/demo";
+import { savedMultiples } from "@/data/reference/peerMultiples";
+import { decemberInputs, peerMedian } from "./peerInputs";
 import { writeWorkbook } from "@/export/excel";
 import { describe, expect, it, vi } from "vitest";
 import { companyKind } from "@/data/kinds";
@@ -22,16 +25,23 @@ const saved = resolveDataSources({ DATA_MODE: "demo" });
 const operating = UNIVERSE.entries.filter((entry) => hasSnapshot(entry) && companyKind(entry) === "operating");
 
 describe("operating exports with the actual saved company, prices, peer set and adjustments", () => {
-  it.each(operating)("$ticker reconciles every active case", async ({ ticker }) => {
+  const cases = [...operating.map(({ ticker }) => ({ ticker, session: "current" })), { ticker: "AMZN", session: "Dec 8 peer inputs" }];
+  it.each(cases)("$ticker ($session) reconciles every active case", async ({ ticker, session }) => {
     const loaded = await loadWorkspace(ticker, saved);
     if (!loaded.ok) throw new Error(loaded.failure.message);
     const { data } = loaded;
-    const { company, quote, defaults, lens } = data;
+    const { company, lens } = data;
+    const historical = session === "Dec 8 peer inputs";
+    const quote = historical ? { ...data.quote!, price: 259.43, asOf: "2026-12-08" } : data.quote;
+    const defaults = historical ? {
+      ...data.defaults, peers: ["MSFT", "GOOGL", "META", "WMT", "COST"],
+      dcf: { ...data.defaults.dcf, dilutedShares: decemberInputs.AMZN.dilutedShares! / 1e6, strategicInvestments: 247228 },
+    } : data.defaults;
     const price = quote?.price ?? null;
     const financials = adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments);
     const results = evaluate(financials, quote, defaults);
-    const subject = peerFigures(financials, company.identity.name, "LTM", price);
-    const comps = compsFor(subject, defaults, data.peerSeed ?? {});
+    const subject = historical ? decemberInputs.AMZN : peerFigures(financials, company.identity.name, "LTM", price);
+    const comps = compsFor(subject, defaults, historical ? decemberInputs : data.peerSeed ?? {});
     const precedents = precedentsFor(subject, defaults.deals, price, defaults.investmentsAsCash);
     const { headline } = headlineOn(lens, { financials, results, comps, subject, price, investmentsAsCash: defaults.investmentsAsCash });
     const deal = defaults.deal;
@@ -63,7 +73,7 @@ describe("operating exports with the actual saved company, prices, peer set and 
     }
     for (const activeCase of VALUATION_CASES) {
       const book = buildWorkbook({
-        ...data, inputs: { ...defaults, activeCase }, results, subject, comps, precedents,
+        ...data, quote, defaults, inputs: { ...defaults, activeCase }, results, subject, comps, precedents,
         appName: "DeepValue", generatedOn: "2026-12-11", savedData: true,
       });
       const dcf = findSheet(book, SHEET.dcf);
@@ -105,7 +115,24 @@ describe("operating exports with the actual saved company, prices, peer set and 
           });
         });
       }
-      if (ticker === "AMZN" && activeCase === "base") {
+      if (!historical && ticker === "AMZN" && activeCase === "base") {
+        const amzn = savedMultiples(ticker)!;
+        const peers = ["MSFT", "GOOGL", "META", "WMT", "COST"];
+        const googl = (await loadSnapshot("GOOGL")).quote!;
+        const cells = findSheet(book, SHEET.comps).cells;
+        expect(cells.get("B30")!.value).toBe(googl.price);
+        expect(quote!.price).toBe(amzn.price);
+        expect(amzn.priceAsOf).toBe(quote!.asOf);
+        const implied = (multiple: number) => (multiple * amzn.ebitda! - amzn.netDebtAndOtherClaims!) / amzn.dilutedShares!;
+        const original = implied(await peerMedian(peers, quote!.asOf));
+        expect(shown(cells.get("C57"))).toBeCloseTo(original, 6);
+        cells.get("B30")!.value = googl.price * 1.01;
+        evaluateWorkbook(book);
+        const edited = implied(await peerMedian(peers, quote!.asOf, false, "GOOGL"));
+        expect(shown(cells.get("D57"))).toBeCloseTo(edited - original, 8);
+        expect(shown(cover.cells.get("B12"))).toBeCloseTo(headline.lead === "dcf" ? dcfValue : edited, 5);
+      }
+      if (historical && activeCase === "base") {
         const sheet = findSheet(book, SHEET.comps);
         const cell = sheet.cells.get("B30")!;
         expect(cell.value).toBe(284.55);

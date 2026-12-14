@@ -8,7 +8,7 @@ import type { SectorKind } from "@/data/sector";
 import type { KindContext, KindDefaults, KindPeerFigures } from "./types";
 
 export interface KindWorkspaceData {
-  brief?: import("@/workspace/brief").SavedBrief;
+  reviewedAsOf?: string;
   kind: SectorKind;
   company: CompanyFinancials;
   quote: MarketQuote | null;

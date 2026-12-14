@@ -1,12 +1,13 @@
 import { AI_LABEL } from "@/ai/modelName";
-import type { Fact, Memo } from "@/ai/memo";
+import type { Fact, Memo, MemoRequest } from "@/ai/memo";
+import type { MarketQuote } from "@/data/providers/types";
 import type { SectorKind } from "@/data/sector";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
 import { discountStress } from "@/engines/dcf/engine";
 import { headlineWithComps } from "./lens";
 import type { KindHeadline } from "./kinds/types";
 import type { MemoFactsInput } from "./memoFacts";
-import { percent, perShare } from "./format";
+import { longDate, percent, perShare } from "./format";
 
 export interface SavedBrief {
   digest: string;
@@ -24,7 +25,7 @@ export function reviewKey(ticker: string, brief: SavedBrief) {
 
 // Keep the edited text in one place. Each refreshed snapshot either pins an
 // approved revision or stores a deterministic interpretation for that issuer.
-export type PublishedBrief = { digest: string; reviewDigest: string } | SavedBrief;
+export type PublishedBrief = { digest: string; reviewDigest: string } | (SavedBrief & { reviewReasons?: string[] });
 
 export async function resolveBrief(ticker: string, entry?: PublishedBrief, draft?: SavedBrief): Promise<SavedBrief | undefined> {
   if (!entry) return undefined;
@@ -54,6 +55,23 @@ export function memoByline(brief?: SavedBrief) {
 // peer membership, price date and the displayed reporting basis.
 export function evidenceKey(ticker: string, facts: Fact[]) {
   return JSON.stringify([ticker, facts.map(({ label, value }) => [label, value])]);
+}
+
+export function validBriefQuote(ticker: string, quote: MarketQuote): boolean {
+  if (quote.ticker !== ticker || !Number.isFinite(quote.price) || quote.price <= 0) return false;
+  if (quote.manual) return true;
+  const date = Date.parse(quote.asOf + "T00:00:00Z");
+  return !!quote.source?.trim() && /^\d{4}-\d{2}-\d{2}$/.test(quote.asOf) &&
+    Number.isFinite(date) && new Date(date).toISOString().startsWith(quote.asOf);
+}
+
+// The numeric reader deliberately treats dates as prose. A published date
+// still needs a source, either the quote date or an explicit dated fact.
+export function unsupportedDates(text: string, evidence: Pick<MemoRequest, "facts" | "asOf">) {
+  const dates = text.match(/\b(?:\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4})\b/gi) ?? [];
+  if (!dates.length) return [];
+  const given = [evidence.asOf, longDate(evidence.asOf), ...evidence.facts.flatMap(f => [f.label, f.value])];
+  return dates.filter(date => !given.some(value => value.includes(date)));
 }
 
 export async function digestOf(key: string) {

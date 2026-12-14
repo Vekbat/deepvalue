@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { historicalDcf, rollingDcf } from "../fixtures/dec2026";
 import { toHistoricalFinancials } from "@/data/model";
 import { loadSavedPeers, loadSnapshot } from "@/data/providers/demo";
 import { balanceSheet, cashFlowStatement, incomeStatement, type HistoricalFinancials, type IncomeStatement } from "@/engines/shared/financials";
@@ -105,9 +106,15 @@ describe("Trimble: a goodwill impairment below operating income is not added bac
     expect(adjusted.ltm.incomeStatement!.ebitda! / M).toBeCloseTo(873.5, 6);
   });
 
-  it("values the DCF at $48.90 a share, not $49.07", async () => {
-    const { results } = await open("TRMB");
-    expect(results.dcf.base.impliedSharePrice).toBeCloseTo(48.9, 1);
+  it("values the December 8 DCF at $48.9 a share to the nearest dime", () => {
+    expect(historicalDcf("TRMB").value).toBeCloseTo(48.9, 1);
+  });
+
+  it("discounts only the operating adjustments at the saved close", async () => {
+    const { data, results } = await open("TRMB");
+    const expected = rollingDcf("TRMB", data.quote!.asOf);
+    expect(results.dcf.base.wacc.wacc).toBeCloseTo(expected.wacc, 12);
+    expect(results.dcf.base.impliedSharePrice).toBeCloseTo(expected.value, 8);
   });
 });
 

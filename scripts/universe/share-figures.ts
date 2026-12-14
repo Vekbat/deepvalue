@@ -1,5 +1,5 @@
 /**
- * Writes src/components/landing/shareFigures.ts: the figures the share image draws, HCA Healthcare on the
+ * Writes src/data/share-figures.json: the figures the share image draws, HCA Healthcare on the
  * saved data, as the models give them now. The weekly refresh runs it after the prices, so the image and
  * tests/landing/shareFigures.test.ts follow the new data instead of failing on it.
  *
@@ -15,7 +15,7 @@ import { adjustedFinancials } from "@/workspace/adjustments";
 import { filedPeerFigures, peerFigures } from "@/workspace/peers";
 import { compsFor, type PeerData } from "@/workspace/relative";
 
-const OUT = "src/components/landing/shareFigures.ts";
+const OUT = "src/data/share-figures.json";
 const TICKER = "HCA";
 
 async function main(): Promise<void> {
@@ -50,23 +50,12 @@ async function main(): Promise<void> {
     { label: "Discounted cash flow", low: Math.round(range.low), high: Math.round(range.high) },
     { label: "Leveraged buyout", low: Math.round(sponsor.atDemandingReturn), high: Math.round(sponsor.atMinimumReturn) },
   ];
-  const line = (b: (typeof bars)[number]) =>
-    `  { label: ${JSON.stringify(b.label)}, low: ${b.low}, high: ${b.high}${"context" in b && b.context ? ", context: true" : ""} },`;
-  const text = `/**
- * The figures the share image draws: HCA Healthcare on the saved data (prices of ${asOf}).
- * The image renderer does not run the models, so they are written here, by
- * scripts/universe/share-figures.ts, and tests/landing/shareFigures.test.ts fails when the models no longer give them.
- */
-
-/** Rounded to the dollar: the same bars the app draws. */
-export const SHARE_BARS: { label: string; low: number; high: number; context?: boolean }[] = [
-${bars.map(line).join("\n")}
-];
-
-/** The base-case DCF value per share, shown as the sample of a computed figure. */
-export const SHARE_COMPUTED = ${Math.round(results.dcf.base.impliedSharePrice * 100) / 100};
-`;
-  await writeFile(OUT, text);
+  const annual = data.company.annual.incomeStatements.at(-1);
+  const revenue = annual?.revenue, ebitda = annual?.ebitda;
+  if (revenue?.source.kind !== "reported" || !revenue.value || !ebitda) throw Error("Missing filed HCA revenue or EBITDA");
+  const figures = { asOf: data.quote.asOf, bars, computed: Math.round(results.dcf.base.impliedSharePrice * 100) / 100,
+    revenueMillions: Math.round(revenue.value / 1e6), margin: ebitda.value / revenue.value, growth: data.defaults.dcf.terminalGrowthRate };
+  await writeFile(OUT, JSON.stringify(figures, null, 2) + "\n");
   console.log(`Share image figures written for ${TICKER} at prices of ${asOf}.`);
 }
 

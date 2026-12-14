@@ -172,7 +172,7 @@ export function minorityClaim(financials: HistoricalFinancials, marketCap: numbe
   const listed = financials.currency.toUpperCase() === "USD" ? listedMinority(financials.symbol) : null;
   if (listed) {
     const day = new Date(`${listed.priceDate}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-    const fx = listed.currency === "USD" ? "" : ` at ${listed.usdPerUnit.toFixed(4)} US dollars per ${listed.currency}`;
+    const fx = listed.currency === "USD" ? "" : ` at ${listed.usdPerUnit.toFixed(4)} US dollars per ${listed.currency}${listed.fxDate ? " on " + new Date(listed.fxDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : ""}`;
     return {
       value: listed.minorityValueUsd,
       book,

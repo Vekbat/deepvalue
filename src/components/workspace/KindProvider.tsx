@@ -12,7 +12,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { ShellProvider, type SelectionSlice } from "@/components/shell/ShellContext";
-import { sessionBasis } from "@/workspace/session";
+import { sessionBasis, sessionIdentity, type PreviousCase } from "@/workspace/session";
 import { attachKindSession } from "@/workspace/kinds/session";
 import { setDisplayCurrency } from "@/workspace/format";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
@@ -25,6 +25,7 @@ export interface KindWorkspaceValue<Settings = unknown, Results = unknown> exten
   spec: AnyKindSpec;
   store: KindStore<Settings>;
   settings: Settings;
+  previousCases: PreviousCase[];
   results: Results;
   /** Results on the settings before the last edit, to mark what moved. */
   previousResults: Results | null;
@@ -42,8 +43,10 @@ export function KindProvider({ data, exportButton, children }: { data: KindWorks
   const [store] = useState(() => createKindStore<unknown>(data.defaults.settings));
   const ticker = data.company.identity.ticker;
   const basis = useMemo(() => sessionBasis(data.company, data.sources.demoFinancials), [data.company, data.sources.demoFinancials]);
-  useEffect(() => attachKindSession(store, data.kind, ticker, basis, data.peerCandidates, data.context.reference.peerFigures),
-    [store, data.kind, ticker, basis, data.peerCandidates, data.context.reference.peerFigures]);
+  const identity = sessionIdentity(data.company);
+  const [previousCases, setPreviousCases] = useState<PreviousCase[]>([]);
+  useEffect(() => attachKindSession(store, data.kind, ticker, basis, data.peerCandidates, data.context.reference.peerFigures, identity, setPreviousCases),
+    [store, data.kind, ticker, basis, identity, data.peerCandidates, data.context.reference.peerFigures]);
   const settings = useStore(store, (state) => state.settings);
   const previous = useStore(store, (state) => state.previous);
   // The company is valued on the peer set in use: the starting peers, less any taken out, plus any added.
@@ -58,8 +61,8 @@ export function KindProvider({ data, exportButton, children }: { data: KindWorks
 
   const warnings = useMemo(() => kindWarnings(data.kind, data.company.warnings), [data.kind, data.company.warnings]);
   const value = useMemo<KindWorkspaceValue>(
-    () => ({ ...data, context, spec, store, settings, results, previousResults, notes: data.defaults.notes, hasMarketQuote: data.quote !== null, warnings }),
-    [data, context, spec, store, settings, results, previousResults, warnings],
+    () => ({ ...data, context, spec, store, settings, previousCases, results, previousResults, notes: data.defaults.notes, hasMarketQuote: data.quote !== null, warnings }),
+    [data, context, spec, store, settings, previousCases, results, previousResults, warnings],
   );
   const shell = useMemo(
     () => ({ store: store as unknown as StoreApi<SelectionSlice>, recompute: results, exportButton: exportButton ?? null }),

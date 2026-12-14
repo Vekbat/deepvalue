@@ -13,7 +13,7 @@
 import type { CompanyFinancials } from "@/data/model";
 import type { KindDeal } from "@/data/precedents/kinds";
 import type { MarketQuote } from "@/data/providers/types";
-import { FORMAT as BUILD_FORMAT, label, section, title, writeTable } from "@/export/build";
+import { FORMAT as BUILD_FORMAT, label, section, title, writeStatement, writeTable } from "@/export/build";
 import { evaluateWorkbook } from "@/export/formulas";
 import {
   buildKindCover,
@@ -468,6 +468,7 @@ function buildNotesSheet(input: ReitWorkbookInput): SheetModel {
       savedData: input.savedData,
       peerPrices: [...peers].map((ticker) => ({ ticker, priceAsOf: input.peerFigures?.[ticker]?.priceAsOf ?? null })),
       referenceNotes: input.referenceNotes,
+      marketSources: input.marketSources,
     },
     2,
   );
@@ -507,7 +508,7 @@ function buildStatements(company: CompanyFinancials): SheetModel {
     ["Cash flow statement", tables.cashFlow, "cashFlow"],
   ] as const) {
     const marked = annotate([reitStatementRows(rows, statement)], caveats);
-    row = writeTable(sheet, row, heading, moneyUnit(), { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
+    row = writeStatement(sheet, row, heading, company, { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
   }
   return sheet;
 }

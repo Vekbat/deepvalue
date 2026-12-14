@@ -31,15 +31,35 @@ export const SPLIT_WARNING = "share-split-applied";
 const ratioText = (split: StockSplit): string =>
   split.denominator === 1 ? `${split.numerator}-for-1` : `${split.numerator}-for-${split.denominator}`;
 
+const validRatio = ({ numerator, denominator }: StockSplit): boolean =>
+  Number.isSafeInteger(numerator) && Number.isSafeInteger(denominator) && numerator > 0 && denominator > 0 && numerator !== denominator;
+
+function alreadyApplied(financials: CompanyFinancials, split: StockSplit): boolean {
+  const warnings = financials.warnings.filter((warning) => warning.code === SPLIT_WARNING);
+  for (const warning of warnings) {
+    const previous = /split (\d+)-for-(\d+) \(split effective (\d{4}-\d{2}-\d{2})\)/.exec(warning.message);
+    if (previous?.[3] !== split.date) continue;
+    if (Number(previous[1]) / Number(previous[2]) !== split.numerator / split.denominator) {
+      throw new Error(`Conflicting share split on ${split.date}.`);
+    }
+    return true;
+  }
+  return false;
+}
+
 /** The splits a company's saved data must still be restated for: after its latest balance sheet, on or before the price date. */
-export function splitsToApply(financials: CompanyFinancials, splits: StockSplit[], priceDate: string): StockSplit[] {
+export function splitsToApply(financials: CompanyFinancials, splits: readonly StockSplit[], priceDate: string): StockSplit[] {
   const balanceDate = financials.ltm.balanceSheet?.date ?? financials.annual.balanceSheets.at(-1)?.date ?? "";
-  const done = new Set(financials.warnings.filter((w) => w.code === SPLIT_WARNING).map((w) => w.message));
-  return splits
-    .filter((split) => split.numerator > 0 && split.denominator > 0 && split.numerator !== split.denominator)
-    .filter((split) => split.date > balanceDate && split.date <= priceDate)
-    .filter((split) => ![...done].some((message) => message.includes(`split effective ${split.date}`)))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const unique = new Map<string, StockSplit>();
+  for (const split of splits) {
+    if (!validRatio(split) || split.date <= balanceDate || split.date > priceDate || alreadyApplied(financials, split)) continue;
+    const previous = unique.get(split.date);
+    if (previous && previous.numerator / previous.denominator !== split.numerator / split.denominator) {
+      throw new Error(`Conflicting share split on ${split.date}.`);
+    }
+    unique.set(split.date, split);
+  }
+  return [...unique.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /**
@@ -48,6 +68,12 @@ export function splitsToApply(financials: CompanyFinancials, splits: StockSplit[
  * for it), or the cover page's count dated on or after it. Returns the number of figures restated.
  */
 export function applySplit(financials: CompanyFinancials, split: StockSplit): number {
+  if (!validRatio(split)) throw new Error(`Invalid share split ratio on ${split.date}.`);
+  // Specialist models have additional denominators, partnership units and
+  // per-share disclosures that must be reviewed together before any mutation.
+  if (financials.sector || (financials.kind && financials.kind !== "operating"))
+    throw Error(financials.identity.ticker + ": specialist split needs verified sector and per-share restatement");
+  if (alreadyApplied(financials, split)) return 0;
   const ratio = split.numerator / split.denominator;
   const note = `restated for the ${ratioText(split)} share split effective ${split.date}`;
   const filedOnOrAfter = (value: SourcedValue): boolean => {
@@ -60,6 +86,8 @@ export function applySplit(financials: CompanyFinancials, split: StockSplit): nu
     for (const key of keys) {
       const value = statement[key] as SourcedValue | null | undefined;
       if (!value || filedOnOrAfter(value)) continue;
+      const source = value.source.kind === "derived" ? value.source.formula : value.source.note;
+      if (source?.includes(`share split effective ${split.date}`)) continue;
       // A derived figure follows the reported ones beside it: on the new basis when they are.
       if (value.source.kind === "derived" && statement.date >= split.date) continue;
       statement[key] = {

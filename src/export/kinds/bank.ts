@@ -419,6 +419,7 @@ function buildNotes(input: BankWorkbookInput): SheetModel {
       savedData: input.savedData ?? true,
       peerPrices: results.comps.peers.map((peer) => ({ ticker: peer.ticker, priceAsOf: input.peers.starting[peer.ticker]?.priceAsOf ?? null })),
       referenceNotes: input.referenceNotes,
+      marketSources: input.marketSources,
     },
     2,
   );

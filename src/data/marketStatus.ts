@@ -1,0 +1,50 @@
+import { z } from "zod";
+
+export const MarketManifest = z.strictObject({
+  schema: z.literal(1),
+  id: z.string().regex(/^[a-f0-9]{64}$/),
+  key: z.string().regex(/^[a-f0-9]{16}$/),
+  date: z.iso.date(),
+  treasury: z.iso.date(),
+  membership: z.iso.date(),
+  betaWeek: z.iso.date(),
+  companies: z.number().int().positive(),
+  outsidePeers: z.number().int().nonnegative(),
+  reviewed: z.number().int().nonnegative(),
+  local: z.number().int().nonnegative(),
+  pointInTime: z.literal(false),
+}).refine(m => m.local + m.reviewed === m.companies && m.treasury <= m.date && m.betaWeek <= m.date);
+export const MarketStatus = MarketManifest.safeExtend({
+  expected: z.iso.date().nullable(),
+  status: z.enum(["current", "overdue", "unknown"]),
+  revision: z.string().regex(/^[a-f0-9]{40}$/).nullable(),
+});
+
+// Next inlines this public manifest at build time. A tab must keep its own
+// version across deployments, even when the freshness endpoint has advanced.
+export function builtManifest() {
+  const json = process.env.NEXT_PUBLIC_MARKET_MANIFEST;
+  return json ? MarketManifest.parse(JSON.parse(json)) : null;
+}
+
+const mismatch = "The market snapshot has changed. Save your work and reload the page.";
+export function guardSnapshot(request: Request) {
+  const requested = new URL(request.url).searchParams.get("snapshot");
+  if (requested !== null && requested !== builtManifest()?.id)
+    return Response.json({ error: mismatch }, { status: 409, headers: { "Cache-Control": "no-store" } });
+}
+export function peerReply(peer: unknown) {
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  const manifest = builtManifest();
+  if (manifest) headers.set("X-Market-Snapshot", manifest.id);
+  return Response.json({ peer }, { headers });
+}
+
+/** Older releases do not know about the query parameter. Check both ends. */
+export async function fetchPeer(path: string, id?: string) {
+  const query = id ? (path.includes("?") ? "&" : "?") + "snapshot=" + encodeURIComponent(id) : "";
+  const response = await fetch(path + query);
+  if (id && response.ok && response.headers.get("X-Market-Snapshot") !== id)
+    return Response.json({ error: mismatch }, { status: 409 });
+  return response;
+}

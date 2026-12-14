@@ -26,7 +26,8 @@ import {
   type FieldNote,
   type ValuationCase,
 } from "@/engines/shared/defaults";
-import { toHistoricalFinancials } from "@/data/model";
+import { filingUrl, toHistoricalFinancials } from "@/data/model";
+import { reconciliations } from "@/terminal/cashBridge";
 import { valueForYear, type OperatingField, type OperatingOverrides } from "@/engines/shared/projections";
 import { annotate, caveatsFor, type ExhibitNote } from "@/workspace/caveats";
 import { dollarsBeside, money, moneyMillions, moneyUnit, projectionStart, projectionYearLabel, setDisplayCurrency, type FigureKind } from "@/workspace/format";
@@ -41,6 +42,7 @@ import type { CompsFigures, CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
 import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
 import { statementTables, type StatementLines } from "@/workspace/tables/statements";
+import type { SourceLine } from "./market";
 import { evaluateWorkbook } from "./formulas";
 import {
   address,
@@ -84,6 +86,7 @@ export interface WorkbookInput {
   generatedOn: string;
   /** True when the statements are saved data rather than a live read of SEC EDGAR. */
   savedData: boolean;
+  marketSources?: SourceLine[];
 }
 
 export const SHEET = {
@@ -591,9 +594,11 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
     true,
   );
   single(R.dilutedShares, "Diluted shares (millions)", settings.dilutedShares, FORMAT.shares);
-  computed(R.perShare, "Value per share", `IF(${C}${R.dilutedShares}>0,${C}${R.equityValue}/${C}${R.dilutedShares},0)`, FORMAT.perShare(), true);
+  const shares = `${C}${R.dilutedShares}`, equityValue = `${C}${R.equityValue}`, perShare = `${C}${R.perShare}`;
+  const price = `${C}${R.sharePrice}`, appValue = `${C}${R.appValue}`;
+  computed(R.perShare, "Value per share", `IF(AND(COUNT(${equityValue},${shares})=2,${shares}>0),${equityValue}/${shares},"N/M")`, FORMAT.perShare(), true);
   single(R.sharePrice, input.quote?.manual ? "Share price (entered by hand)" : "Share price", input.quote?.price ?? null, FORMAT.perShare());
-  computed(R.againstPrice, "Value per share against the share price", `IF(AND(${C}${R.sharePrice}<>"",${C}${R.sharePrice}>0),${C}${R.perShare}/${C}${R.sharePrice}-1,"")`, percent);
+  computed(R.againstPrice, "Value per share against the share price", `IF(COUNT(${perShare})=0,"N/M",IF(${price}="","",IF(AND(COUNT(${price})=1,${price}>0),${perShare}/${price}-1,"N/M")))`, percent);
 
   // ── Check against the app ─────────────────────────────────────────────────
   const exported = input.inputs.activeCase;
@@ -601,7 +606,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[]): Sh
   label(sheet, R.appValue, `Value per share in the app when exported (${CASE_NAME[exported].toLowerCase()} case)`);
   setValue(sheet, `${C}${R.appValue}`, input.results.dcf[exported].impliedSharePrice, { role: "model", numFmt: FORMAT.perShare() });
   label(sheet, R.difference, "This sheet less the app: zero until an input or the case is changed");
-  setFormula(sheet, `${C}${R.difference}`, `${C}${R.perShare}-${C}${R.appValue}`, { role: "model", numFmt: `${FORMAT.perShare()};${FORMAT.perShare().split(";")[0]!.replace("#,##0.00", "0.00")}` });
+  setFormula(sheet, `${C}${R.difference}`, `IF(COUNT(${perShare},${appValue})=2,${perShare}-${appValue},"N/M")`, { role: "model", numFmt: `${FORMAT.perShare()};${FORMAT.perShare().split(";")[0]!.replace("#,##0.00", "0.00")}` });
 
   return sheet;
 }
@@ -952,6 +957,85 @@ function buildPrecedents(input: WorkbookInput): SheetModel {
   return sheet;
 }
 
+/** Append the cash reconciliation after the statement and footnotes, keeping all existing row addresses. */
+export function writeStatement(sheet: SheetModel, top: number, heading: string, company: CompanyFinancials, table: Table, notes: ExhibitNote[]): number {
+  let row = writeTable(sheet, top, heading, moneyUnit(), table, notes);
+  if (heading !== "Cash flow statement") return row;
+
+  const lines = ["operatingCashFlow", "investingCashFlow", "financingCashFlow", "netChangeInCash"]
+    .map(key => table.rows.findIndex(entry => entry.key === key));
+  const note = (text: string) => setValue(sheet, `A${row++}`, text, { role: "note", wrap: true });
+  if (lines.includes(-1)) {
+    note("Cash reconciliation unavailable. One or more activity totals or the net change in cash are missing.");
+    return row + 1;
+  }
+
+  // The terminal's verified components belong to a specific annual statement.
+  // Never apply them to a derived LTM, a different accession or a partial statement.
+  const evidence = table.columns.map((column, i) => {
+    const cf = company.annual.cashFlowStatements[i];
+    if (company.currency !== "USD" || company.report || cf?.period !== "FY" || column.key !== `FY-${cf.date}`) return;
+    const ref = reconciliations.find(r => r.ticker === company.identity.ticker && r.date === cf.date);
+    if (!ref || !ref.url.startsWith(filingUrl(company.identity.cik, ref.accession))) return;
+    const source = table.rows[lines[3]!]!.cells?.[i]?.source;
+    if (source?.kind !== "reported" || !source.start) return;
+    const matches = lines.every(index => {
+      const cell = table.rows[index]!.cells?.[i];
+      const s = cell?.source;
+      return Number.isFinite(cell?.value) && s?.kind === "reported" && s.form === "10-K" &&
+        s.accession === ref.accession && ref.url.startsWith(s.url) && s.start === source.start && s.end === ref.date;
+    });
+    return matches ? ref : undefined;
+  });
+
+  section(sheet, row, "Cash reconciliation", table.columns.length + 1);
+  table.columns.forEach((column, i) => setValue(sheet, address(i + 2, row), column.label, { role: "section", align: "right" }));
+  const total = ++row;
+  label(sheet, total, "Operating + investing + financing");
+  const components = [
+    { label: "Exchange rate effects", values: evidence.map(ref => ref?.exchange) },
+    { label: "Discontinued operations", values: evidence.map(ref => ref?.discontinued) },
+  ].filter(component => component.values.some(value => value !== undefined));
+  for (const component of components) label(sheet, ++row, component.label);
+  const change = ++row;
+  label(sheet, change, "Net change per statement");
+  const remaining = ++row;
+  label(sheet, remaining, "Unexplained difference", { bold: true, ruleAbove: true });
+
+  const numFmt = FORMAT.number(3);
+  table.columns.forEach((_, i) => {
+    const at = (r: number) => address(i + 2, r);
+    const inputs = lines.map(index => at(top + 2 + index));
+    const net = inputs.pop()!;
+    const formula = (r: number, refs: string[], expression: string) =>
+      setFormula(sheet, at(r), `IF(COUNT(${refs.join(",")})=${refs.length},${expression},"N/M")`,
+        { role: "model", numFmt, bold: r === remaining, ruleAbove: r === remaining });
+    formula(total, inputs, `SUM(${inputs.join(",")})`);
+    const terms = [at(total)];
+    components.forEach(({ values }, j) => {
+      const target = at(total + j + 1);
+      const value = values[i];
+      if (value === undefined || (Array.isArray(value) && !value.length)) setValue(sheet, target, "—", { role: "missing", align: "right" });
+      else {
+        if (Array.isArray(value)) setFormula(sheet, target, `SUM(${value.join(",")})`, { role: "model", numFmt });
+        else setValue(sheet, target, value, { role: "reported", numFmt });
+        terms.push(target);
+      }
+    });
+    formula(change, [net], net);
+    const gap = `${at(change)}-${terms.join("-")}`;
+    // Values are in millions. Match the terminal's one-unit tolerance for floating point arithmetic.
+    formula(remaining, [at(change), ...terms], `IF(ABS(${gap})<0.000001,0,${gap})`);
+  });
+  row++;
+  note("The difference is the net change less the activities and any verified items shown. N/M means a required amount is missing.");
+  if (components.length) note("A dash means no separate amount was verified for that period.");
+  for (const ref of evidence) {
+    if (ref) note(`${ref.ticker} · ${ref.date} · 10-K statement of cash flows · ${ref.accession} · ${ref.url}`);
+  }
+  return row + 1;
+}
+
 function buildFinancials(input: WorkbookInput): SheetModel {
   const { company } = input;
   const caveats = caveatsFor(company, input.fieldNotes);
@@ -971,7 +1055,7 @@ function buildFinancials(input: WorkbookInput): SheetModel {
     ["Cash flow statement", tables.cashFlow],
   ] as const) {
     const marked = annotate([rows], caveats);
-    row = writeTable(sheet, row, heading, `${moneyUnit()}`, { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
+    row = writeStatement(sheet, row, heading, company, { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
     if (heading === "Income statement") {
       const bridge = ebitdaAdjustmentRows(toHistoricalFinancials(company), input.inputs, input.defaults, noEdit);
       row = writeTable(sheet, row, "Reported to adjusted EBITDA, last twelve months", `${moneyUnit()}`, { columns: bridge.columns, rows: bridge.rows });
@@ -998,7 +1082,7 @@ export function buildStatementsSheet(company: WorkbookInput["company"], name: st
     ["Cash flow statement", tables.cashFlow],
   ] as const) {
     const marked = annotate([rows], caveats);
-    row = writeTable(sheet, row, heading, `${moneyUnit()}`, { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
+    row = writeStatement(sheet, row, heading, company, { columns: tables.columns, rows: marked.tables[0]! }, marked.notes);
   }
   return sheet;
 }
@@ -1112,6 +1196,7 @@ function buildNotes(input: WorkbookInput): SheetModel {
         : `Company filings on SEC EDGAR, ${input.savedData ? "saved" : "retrieved"} ${retrieved}. CIK ${company.identity.cik}.`,
     ],
     ["Share price", quote ? (quote.manual ? "Entered by hand." : `${quote.source}, ${quote.asOf}.`) : "None available."],
+    ...(input.marketSources ?? []),
   ];
   for (const [what, where] of lines) {
     setValue(sheet, `A${row}`, what, { role: "label" });

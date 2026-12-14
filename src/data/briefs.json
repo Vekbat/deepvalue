@@ -864,8 +864,28 @@
     "reviewDigest": "b755d8b14794165c4a38aaf25b0d7a58e9c6ad843f27aa4ff7faca6788f648fc"
   },
   "HCA": {
-    "digest": "1cb16bf1e33dbb4ce551263cd8c6fb6d57b2178d93a68e59a0a08ac297ba7186",
-    "reviewDigest": "fd3edbe239451fcc0b70f6adcb6568ecab46467916930d1a04d1588522b075b0"
+    "digest": "9d9ff792fbf2b5b7515cbda14b8a90a008fda33d0b2a2790b10dfb787799123a",
+    "savedOn": "2026-12-08",
+    "model": null,
+    "memo": {
+      "headline": "HCA looks cheaper on cash flow. Which comparison holds up?",
+      "summary": "The share price is $466.82. The base case DCF gives $725.13 per share. Applying the peer median EV / EBITDA gives $181.71. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
+      "sections": [
+        {
+          "heading": "Cost of capital",
+          "paragraphs": [
+            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $548.78. The model stays above the price under that stress. The next risk to test is weaker cash generation."
+          ]
+        },
+        {
+          "heading": "What to check in the next filing",
+          "paragraphs": [
+            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
+          ]
+        }
+      ],
+      "caveats": []
+    }
   },
   "HD": {
     "digest": "344b95586d05158b3479ae57b9201e55861d72691b7af2accbaa256befcbe43d",

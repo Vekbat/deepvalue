@@ -423,6 +423,7 @@ function buildNotes(input: InsurerWorkbookInput): SheetModel {
       savedData: input.savedData,
       peerPrices: results.comps.peers.map((peer) => ({ ticker: peer.ticker, priceAsOf: input.peerFigures[peer.ticker.toUpperCase()]?.priceAsOf ?? null })),
       referenceNotes: input.referenceNotes,
+      marketSources: input.marketSources,
     },
     2,
   );

@@ -1,3 +1,5 @@
+import dis from "@/data/demo/DIS.json";
+import { dec8, historicalDcf, quoteDay, rollingDcf } from "./fixtures/dec2026";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +23,7 @@ vi.mock("server-only", () => ({}));
 afterEach(() => vi.unstubAllGlobals());
 
 const issuer = async (ticker: string) => (await snapshot()).rows.find((row) => row.ticker === ticker)!;
-const render = (row: ScreenRow, field: "marketCap" | "price" = "price") =>
+const render = (row: ScreenRow, field: "marketCap" | "price" = "price", date = prices.priceDate) =>
   renderToStaticMarkup(
     createElement(Inspector, {
       row,
@@ -29,7 +31,7 @@ const render = (row: ScreenRow, field: "marketCap" | "price" = "price") =>
       filingsTrace: 0,
       field,
       trace: 0,
-      date: prices.priceDate,
+      date,
       names: {},
       cases: [],
       star: false,
@@ -99,7 +101,11 @@ describe("Terminal company inspector", () => {
     const { DIS } = prices.companies;
     const symbols = ["CMCSA", "NFLX", "FOXA", "LYV", "TKO"] as const;
     const original = structuredClone(group);
-    expect(usd(row.valuation?.dcf)).toBe("$107.70");
+    expect(usd(historicalDcf("DIS").value)).toBe("$107.70");
+    expect(DIS.priceAsOf).toBe(dis.quote.asOf);
+    const expected = rollingDcf("DIS", dis.quote.asOf).value;
+    expect(row.valuation?.dcf).toBeCloseTo(expected, 9);
+    expect(usd(row.valuation?.dcf)).toBe(`$${expected.toFixed(2)}`);
     expect(usd(row.price)).toBe("$133.07");
     expect(usd(row.valuation?.evEbitda)).toBe("$172.57");
     expect(group.sets).toHaveLength(6);
@@ -132,7 +138,8 @@ describe("Terminal company inspector", () => {
     expect(group).toEqual(original);
     const screen = render(row);
     expect(screen.match(/\$133\.07/g)).toHaveLength(1);
-    expect(screen).toContain("Dec 8, 2026");
+    expect(render(row, "price", dec8)).toContain("Dec 8, 2026");
+    expect(screen).toContain(quoteDay(dis.quote.asOf));
     expect(screen).toContain("/company/DIS?view=memo");
     expect(render(row, "marketCap")).toContain("USD billions");
   }, 30000);

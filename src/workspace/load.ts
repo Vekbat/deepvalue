@@ -4,6 +4,7 @@
 // are configured, and assembles everything the workspace needs to open.
 // =============================================================================
 
+import { builtManifest } from "@/data/marketStatus";
 import { apdSources } from "@/engines/shared/investment";
 import { startingPeers } from "./peers";
 import { universeEntry } from "@/data/universe";
@@ -154,6 +155,7 @@ async function fetchCompany(rawTicker: string, sources: DataSources): Promise<Fe
       prices: sources.market.name,
       demoFinancials: sources.demoFinancials,
       demoPrices: sources.demoPrices,
+      marketID: sources.demoFinancials && sources.demoPrices ? builtManifest()?.id : undefined,
     };
     return { ok: true, company, quote, info };
   } catch (error) {

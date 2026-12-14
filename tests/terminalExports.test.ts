@@ -1,3 +1,8 @@
+import { comparisonGroups, historicalRows } from "./helpers/comparisons";
+import { enrich } from "@/terminal/facts";
+import dis from "@/data/demo/DIS.json";
+import { peerMedian } from "./export/peerInputs";
+import { dec8, disneyBridge, historicalDcf, rollingDcf } from "./fixtures/dec2026";
 import { Workbook, type Worksheet } from "exceljs";
 import { describe, expect, it, vi } from "vitest";
 import { PRECEDENT_LIBRARY } from "@/data/precedents/library";
@@ -102,6 +107,31 @@ describe("Frozen Terminal workbooks", () => {
     expect(field(report.getWorksheet("Transactions")!, 2, "Completed by (report)").value).toBe("2021-10-08");
   });
 
+  it("preserves the December 8 Disney export down to the dispersion denominator", async () => {
+    const data = await snapshot();
+    const dis = data.rows.find((r) => r.ticker === "DIS")!;
+    const value = historicalDcf("DIS").value;
+    const row = enrich({
+      ...dis, price: 133.07, value, gap: value / 133.07 - 1,
+      valuation: { ...dis.valuation!, dcf: value, evEbitda: 172.5673122488289 },
+    }, null, dis.cik);
+    const file = coverageWorkbook({
+      data: { ...data, date: dec8, rows: [row] }, rows: [row], columns: [], filter: initial, sort: "ticker", desc: false,
+    }, origin);
+    const sheet = (await reopen(file)).getWorksheet("Coverage")!;
+    expect(field(sheet, 2, "Close date").value).toBe("2026-12-08");
+    expect(field(sheet, 2, "Price (USD/share)").value).toBe(133.07);
+    expect(field(sheet, 2, "Peer EV / EBITDA USD/share").value).toBeCloseTo(172.57, 2);
+    expect(disneyBridge(133.07).shares).toBeCloseTo(1734.0397378880289, 10);
+    expect(disneyBridge(133.07).claims).toBeCloseTo(31528 + 20023.548413368302, 9);
+    expect(disneyBridge(100).shares).toBeCloseTo(1708.029668 + 24, 10);
+    expect(disneyBridge(200).claims).toBe(31528 + 7105 * 3);
+    expect(field(sheet, 2, "Base DCF USD/share").value).toBeCloseTo(107.7, 2);
+    expect(field(sheet, 2, "Dispersion (%)").value).toBeCloseTo(
+      ((172.5673122488289 - 107.70067698796822) / 133.07) * 100, 9,
+    );
+  }, 30000);
+
   it("keeps base per-share estimates, trading multiples, precision, reviews, periods and withheld blanks", async () => {
     const data = await snapshot();
     const names = ["DIS", "APD", "JPM", "PLD", "IFF", "KKR", "MRNA", "TSLA"];
@@ -143,11 +173,16 @@ describe("Frozen Terminal workbooks", () => {
       expect(cell("Valuation link").hyperlink).toBe(origin + "/company/" + r.ticker);
       expect(cell("Latest SEC filing").hyperlink).toContain(r.accession!.replaceAll("-", ""));
     }
-    expect(field(table, 2, "Price (USD/share)").value).toBe(133.07);
-    expect(field(table, 2, "Base DCF USD/share").value).toBeCloseTo(107.7, 2);
-    expect(field(table, 2, "Peer EV / EBITDA USD/share").value).toBeCloseTo(172.57, 2);
+    expect(field(table, 2, "Price (USD/share)").value).toBe(dis.quote.price);
+    expect(data.date).toBe(dis.quote.asOf);
+    const expected = rollingDcf("DIS", dis.quote.asOf);
+    expect(field(table, 2, "Base DCF USD/share").value).toBeCloseTo(expected.value, 9);
+    const { shares, claims } = disneyBridge(dis.quote.price);
+    const median = await peerMedian(["CMCSA", "NFLX", "FOXA", "LYV", "TKO"], dis.quote.asOf);
+    const peer = (median * 22102 - claims) / shares;
+    expect(field(table, 2, "Peer EV / EBITDA USD/share").value).toBeCloseTo(peer, 9);
     expect(field(table, 2, "Dispersion (%)").value).toBeCloseTo(
-      ((172.5673122488289 - 107.70067698796822) / 133.07) * 100,
+      (Math.abs(peer - expected.value) / dis.quote.price) * 100,
       9,
     );
     expect(field(table, 3, "Review summary").text).toMatch(/spending and recurring costs/);
@@ -177,7 +212,15 @@ describe("Frozen Terminal workbooks", () => {
     };
     const file = coverageWorkbook(input, origin);
     expect(file.records.slice(1).map((r) => r[0])).toEqual(screen.visible.map((r) => r.ticker));
-    expect(file.notes.join(" ")).toContain("131 crossings of 386 eligible · 31 crossings under review");
+    const expected = comparisonGroups(data.rows);
+    expect(file.notes.join(" ")).toContain(
+      `${expected.opposite.length} crossings of ${expected.eligible} eligible · ${expected.review} crossings under review`,
+    );
+    const historical = screenRows(historicalRows, filter, {}, "marketCap", true);
+    const old = coverageWorkbook({
+      ...input, data: { ...data, date: dec8, rows: historicalRows }, rows: historical.visible, screen: historical,
+    }, origin);
+    expect(old.notes.join(" ")).toContain("131 crossings of 386 eligible · 31 crossings under review");
     const capFilter = { ...initial, rules: [{ field: "marketCap" as const, op: ">" as const, limit: 10000 }] };
     const capScreen = screenRows(data.rows, capFilter, {}, "marketCap", true);
     const cap = coverageWorkbook(

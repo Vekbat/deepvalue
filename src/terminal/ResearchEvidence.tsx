@@ -1,3 +1,4 @@
+import { terminalSources } from "@/export/market";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
@@ -93,6 +94,7 @@ function FiscalReview({ study, preview }: { study: Study; preview: boolean }) {
         ],
         [
           "Saved " + study.plan.frequency + " statements · " + study.key + " · Actuals before model adjustments",
+          ...terminalSources(study),
           "Growth = revenue / prior-year revenue − 1. Margin = EBITDA / revenue. Both as fractions. FCF = OCF + signed capex.",
           "LTM EV / EBITDA is the monitor multiple at " +
             (study.date ?? "unknown date") +

@@ -1,0 +1,86 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { z } from "zod";
+import { builtManifest, MarketStatus } from "@/data/marketStatus";
+import { longDate } from "@/workspace/format";
+
+type Status = z.infer<typeof MarketStatus>;
+
+export function MarketDate({ date, version, compact = false, unsaved = false }: { date: string; version?: string; compact?: boolean; unsaved?: boolean }) {
+  const [status, setStatus] = useState<Status | null | undefined>();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pending = useRef<AbortController | null>(null);
+  const refresh = useCallback(async () => {
+    if (pending.current || document.hidden) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    const cancel = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch("/api/market-status", {cache:"no-store", signal:controller.signal});
+      if (!response.ok) throw Error();
+      setStatus(MarketStatus.parse(await response.json()));
+    } catch {
+      setStatus(null);
+    } finally {
+      window.clearTimeout(cancel);
+      pending.current = null;
+    }
+  }, []);
+  useEffect(() => {
+    const initial = window.setTimeout(refresh, 0);
+    const timer = window.setInterval(refresh, 15 * 60 * 1000);
+    document.addEventListener("visibilitychange",refresh);
+    window.addEventListener("pageshow",refresh);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(timer);
+      pending.current?.abort();
+      document.removeEventListener("visibilitychange",refresh);
+      window.removeEventListener("pageshow",refresh);
+    };
+  }, [refresh]);
+  const pinned = builtManifest();
+  const changed = status && (status.date !== date || (version && version !== status.key) ||
+    (pinned && pinned.id !== status.id));
+  const label = unsaved ? "Changes unsaved" : changed ? "Reload for update" : status?.status === "overdue" ? "Update overdue" :
+    status === null || status?.status === "unknown" ? "Status unavailable" : "Saved prices";
+  return (
+    <>
+      <button type="button" className="market-stamp" aria-haspopup="dialog"
+        aria-label={longDate(date) + " · " + label + " · Market data dates"}
+        onClick={() => { dialog.current?.showModal(); void refresh(); }}>
+        {longDate(date)}{(!compact || label !== "Saved prices") && <span className="block">{label}</span>}
+      </button>
+      <dialog className="market-dates" aria-label="Market data dates" ref={dialog}>
+        <form method="dialog"><h2>Market data dates</h2><button type="submit">Close</button></form>
+        <p>Prices on this page reflect the {longDate(date)} close.</p>
+        {unsaved && (
+          <p role="alert"><strong>Changes unsaved.</strong> Another tab or a storage limit may have prevented saving. Copy your edits before leaving this page.</p>
+        )}
+        {changed ? (
+          <p>The published snapshot changed.{!unsaved && " Save your work, then reload to compare the latest data."}</p>
+        ) : !status ? (
+          <p role="status">{status === null ? "Freshness unavailable. Your saved prices are still visible." : "Checking published dates…"}</p>
+        ) : (
+          <>
+            {status.status === "overdue" && status.expected &&
+              <p role="status"><strong>Update overdue.</strong> The {longDate(status.expected)} close has yet to publish.</p>}
+            {status.status === "unknown" && <p>Refresh timing unavailable.</p>}
+            <dl>
+              <dt>Last published close</dt><dd>{longDate(status.date)}</dd>
+              <dt>US Treasury</dt><dd>{longDate(status.treasury)}</dd>
+              <dt>Index membership</dt><dd>{longDate(status.membership)}</dd>
+              <dt>Latest beta week starts</dt><dd>{longDate(status.betaWeek)}</dd>
+              <dt>Terminal snapshot</dt><dd>{status.key}</dd>
+            </dl>
+            <p>{status.companies} companies and {status.outsidePeers} outside peers. These observations have different dates and do not support a point-in-time backtest.</p>
+          </>
+        )}
+        <p>Weekly checks start Friday at 6 PM New York time. A missing update is flagged Saturday at noon.</p>
+        {changed && !unsaved ? <button type="button" onClick={() => window.location.reload()}>Reload page</button> :
+          status === null && <button type="button" onClick={refresh}>Try again</button>}
+      </dialog>
+    </>
+  );
+}

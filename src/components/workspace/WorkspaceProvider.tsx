@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPeer } from "@/data/marketStatus";
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { ShellProvider, type SelectionSlice } from "@/components/shell/ShellContext";
@@ -25,7 +27,7 @@ import type { CompanyLens } from "@/workspace/lens";
 import { headlineOn } from "@/workspace/headlineBand";
 import { liveReview } from "@/workspace/review";
 import { createWorkspaceStore, type WorkspaceState, type WorkspaceStore } from "@/workspace/store";
-import { sessionBasis, KEPT_KEYS, readSession, writeSession } from "@/workspace/session";
+import { sessionBasis, KEPT_KEYS, openSession, sessionIdentity } from "@/workspace/session";
 import { periodLabel } from "@/workspace/tables/statements";
 
 /** A reference figure with the date and source it carries, for display. */
@@ -42,10 +44,11 @@ export interface DataSourceInfo {
   prices: string;
   demoFinancials: boolean;
   demoPrices: boolean;
+  marketID?: string;
 }
 
 export interface WorkspaceData {
-  brief?: import("@/workspace/brief").SavedBrief;
+  reviewedAsOf?: string;
   company: CompanyFinancials;
   quote: MarketQuote | null;
   reference: CostOfCapitalReference;
@@ -151,10 +154,13 @@ export function WorkspaceProvider({
   const ticker = data.company.identity.ticker;
   const sessionId = sessionKey ?? ticker;
   const dataAsOf = useMemo(() => sessionBasis(data.company, data.sources.demoFinancials), [data.company, data.sources.demoFinancials]);
+  const identity = sessionIdentity(data.company);
   const restoredAt = useStore(kept, (state) => (state["session/restoredAt"] as string | undefined) ?? null);
   useEffect(() => {
     if (!persist) return;
-    const saved = readSession(sessionId, dataAsOf, data.defaults);
+    const session = openSession(sessionId, dataAsOf, data.defaults, identity);
+    kept.setState({ "session/previous": session.previous, "session/failed": session.blocked });
+    const saved = session.current;
     if (saved) {
       store.getState().restore(saved.inputs);
       kept.setState({ ...saved.kept, "session/restoredAt": saved.savedAt });
@@ -162,7 +168,7 @@ export function WorkspaceProvider({
     // An edit can be followed immediately by a reload. Save at commit,
     // ignoring transient selections and status updates.
     const save = (): void => {
-      const ok = writeSession(sessionId, dataAsOf, store.getState().inputs, data.defaults, kept.getState());
+      const ok = session.save(store.getState().inputs, kept.getState());
       if (Boolean(kept.getState()["session/failed"]) !== !ok) kept.setState({ "session/failed": !ok });
     };
     const offInputs = store.subscribe((state, before) => {
@@ -177,7 +183,7 @@ export function WorkspaceProvider({
       offInputs();
       offKept();
     };
-  }, [persist, sessionId, dataAsOf, data.defaults, store, kept]);
+  }, [persist, sessionId, dataAsOf, data.defaults, identity, store, kept]);
 
   const startAgain = useCallback((): void => {
     // Remove keys so useKept falls back to the correct initial type
@@ -234,7 +240,7 @@ export function WorkspaceProvider({
 
   const loadPeer = useCallback((peer: string): void => {
     requested.current.add(peer);
-    fetch(`/api/peer/${encodeURIComponent(peer)}`)
+    fetchPeer(`/api/peer/${encodeURIComponent(peer)}`, data.sources.marketID)
       .then(async (response) => {
         const body = (await response.json()) as { peer?: PeerData; error?: string };
         if (response.ok && body.peer) {
@@ -248,7 +254,7 @@ export function WorkspaceProvider({
       .catch(() => {
         setPeerErrors((current) => ({ ...current, [peer]: { message: "This company could not be loaded. Check the connection and try again.", retryable: true } }));
       });
-  }, []);
+  }, [data.sources.marketID]);
 
   const peers = inputs.peers;
   useEffect(() => {

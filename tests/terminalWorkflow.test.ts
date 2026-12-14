@@ -13,8 +13,13 @@ vi.mock("server-only", () => ({}));
 const root = "https://example.test/api/terminal";
 const query = (requests: unknown[]) => POST(new Request(root, { method: "POST", body: JSON.stringify({ requests }) }));
 it("rejects point-in-time claims and drops partially completed weeks and months before regression", async () => {
-  const bars = ["2026-11", "2026-12", "2026-12-02", "2026-12-03", "2026-12-11"].map((date) => ({ date, close: 100 }));
-  expect(closedBars(bars, "2026-12-08").map((b) => b.date)).toEqual(["2026-11", "2026-12-02"]);
+  const bars = [
+    { date: "2026-11", close: 100, sessionEnd: "2026-11-30" },
+    { date: "2026-12", close: 100, sessionEnd: "2026-12-08" },
+    { date: "2026-11-30", close: 100, sessionEnd: "2026-12-04" },
+    { date: "2026-12-07", close: 100, sessionEnd: "2026-12-08" },
+  ];
+  expect(closedBars(bars, "2026-12-08").map((b) => b.date)).toEqual(["2026-11", "2026-11-30"]);
   expect(closedBars(bars, "")).toEqual([]);
   expect((await GET(new Request(root + "?symbols=APD&asOf=2026-12-08"))).status).toBe(400);
   const d = await snapshot();

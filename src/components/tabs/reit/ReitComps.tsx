@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPeer } from "@/data/marketStatus";
+
 import { X } from "lucide-react";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -59,7 +61,7 @@ export function ReitComps() {
     setLoading(symbol);
     setProblem(null);
     try {
-      const response = await fetch(`/api/kind-peer/${encodeURIComponent(symbol)}?kind=reit`);
+      const response = await fetchPeer(`/api/kind-peer/${encodeURIComponent(symbol)}?kind=reit`, sources.marketID);
       const body = (await response.json()) as { peer?: KindPeerFigures; error?: string };
       if (!response.ok || !body.peer) {
         setProblem(body.error ?? `${symbol}'s figures could not be loaded.`);

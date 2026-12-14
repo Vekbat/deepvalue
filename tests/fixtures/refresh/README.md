@@ -1,0 +1,3 @@
+Frozen outside-peer inputs for the December 2026 rehearsal
+
+The normalized SEC statements in outside-filings.json come from the local Company Facts and submissions cache, joined by CIK using the SEC ticker file. Each sourced field refers to the filing index in the same record. Unused historical quarters and years were removed only where doing so reproduced the full-history peer calculation, including source text. The file has no quotes. It reproduces the 34 peers in the December 8 comparison after correcting ACHC dilution. It includes UNFI's December 8 after-close filing and is suitable only for the later December 18 fixture. Never use these snapshots as a collector or live as-of source.

@@ -61,7 +61,7 @@ In Monitor, choose **Columns** to switch between valuation, growth and margins, 
 
 ## Saved coverage
 
-In the current snapshot, all 500 of the index's members open from saved data. Coverage describes which checks passed at capture time.
+In the December 8, 2026 snapshot, all 500 of the index's members open from saved data. Coverage describes which checks passed at capture time.
 
 - Of the 423 operating companies, 243 pass every check, 5 carry a note the app shows, 36 open on a different lens and 139 are marked for review with the driver named (a data check or a model assumption). This group includes 15 fee businesses among the financials.
 - The specialist models cover the 26 banks, lenders and brokers and use net asset value for 27 of the 28 REITs. Of these 53, 48 pass every check and 5 are marked for review with the driver named (American Express, Robinhood, Interactive Brokers, Rocket and Welltower). Vivmark Residential (VMRK) is reviewed separately.
@@ -134,7 +134,7 @@ The [December snapshot](docs/terminal/VALUATION-REVISION.md) covers **423 operat
 
 - **Financial statements.** The [mapping rules](src/data/mapping/) translate SEC company facts and use [filing-specific supplements](src/data/mapping/supplements.ts) for missing tags. [Separation rules](src/data/mapping/separations.ts) flag incompatible periods after disposals or spin-offs. A balanced statement can still contain a classification error.
 - **Prices and rates.** The saved December 8 closes come from Yahoo Finance. Market inputs include government bond yields and Aswath Damodaran’s January 2026 risk premiums, industry data and credit spreads. The saved US Treasury observation and membership list have different dates.
-- **Refresh.** The [weekly workflow](.github/workflows/refresh.yml) checks membership and new filings, updates prices, betas and multiples, and proposes changes for review. It preserves reviewed peer lists and flags hand-collected figures that may be stale. The [capture scripts](scripts/universe/) and [architecture guide](docs/terminal/ARCHITECTURE.md) explain how to identify a snapshot.
+- **Refresh.** The [Friday workflow](.github/workflows/refresh.yml) starts at 6 PM New York time. It runs in report-only mode until source rights and release controls are verified. See the [operations guide](docs/market-refresh.md) for the rehearsal and hold conditions.
 - **Missing values.** An issuer can open without a reliable headline. The comparison file names unavailable results. Treat a blank field as unavailable or inapplicable.
 
 </details>

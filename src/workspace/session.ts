@@ -7,6 +7,7 @@
 
 import { announcementSource, reportWarning } from "@/ai/modelName";
 import type { CompanyFinancials } from "@/data/model";
+import type { MarketQuote } from "@/data/providers/types";
 import type { WorkspaceInputs } from "./model";
 
 // 2: the DCF settings gained the valuation date, stub and normalised final year.
@@ -30,6 +31,8 @@ export interface SavedSession {
   savedAt: string;
   /** The date of the data the inputs were made on; a session on older data is not restored. */
   dataAsOf: string;
+  /** Older records predate the extra issuer, period and currency check. */
+  identity?: string;
   inputs: WorkspaceInputs;
   /** Absent on older version-5 records. */
   defaults?: WorkspaceInputs;
@@ -49,18 +52,80 @@ export function onCurrentDefaults<T>(edited: T, previous: T, current: T): T {
   return result;
 }
 
-const keyFor = (ticker: string): string => `${PREFIX}${ticker.toUpperCase()}`;
+export function sessionIdentity(company: CompanyFinancials): string {
+  return JSON.stringify([company.identity.cik, company.source.latestFiledPeriod, company.currency]);
+}
 
-/** A saved session for this company on this data, or null. A session that does not fit today's inputs is ignored. */
-export function readSession(ticker: string, dataAsOf: string, defaults: WorkspaceInputs): SavedSession | null {
+/** A route refresh can replace the data while the ticker stays the same. */
+export function workspaceSessionKey(data: { company: CompanyFinancials; quote: MarketQuote | null; sources: { demoFinancials: boolean; marketID?: string } }, sessionKey?: string) {
+  const { company, quote, sources } = data;
+  return JSON.stringify([sessionKey ?? company.identity.ticker, sessionIdentity(company), sessionBasis(company, sources.demoFinancials), sources.marketID, quote?.asOf, quote?.price]);
+}
+
+export interface PreviousCase {
+  savedAt?: string;
+  inputs: unknown;
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * One atomic write per company. Keep incompatible records alongside the active
+ * one so resetting it can't erase them, and forgetting an upload removes all
+ * its private work. A rollback can reopen the matching case. Keep the existing
+ * root shape for browsers with just one case.
+ */
+export function openCases<T extends object>(key: string, restore: (row: Record<string, unknown>) => T | null) {
+  let raw: string | null = null;
+  const previous: Record<string, unknown>[] = [];
+  let current: T | null = null;
+  let blocked = false;
   try {
-    const raw = window.localStorage.getItem(keyFor(ticker));
-    if (!raw) return null;
-    const saved = JSON.parse(raw) as Partial<SavedSession>;
+    raw = window.localStorage.getItem(key);
+    const parsed: unknown = raw && JSON.parse(raw);
+    if (isRecord(parsed)) {
+      const { previousCases, ...latest } = parsed;
+      for (const row of [latest, ...(Array.isArray(previousCases) ? previousCases : [])]) {
+        if (!isRecord(row)) continue;
+        const restored: T | null = current ? null : restore(row);
+        if (restored) current = restored;
+        else previous.push(row);
+      }
+    }
+  } catch (error) {
+    // Malformed JSON can be replaced. Never overwrite a record we couldn't read.
+    blocked = !(error instanceof SyntaxError);
+  }
+
+  function save(next: object | null): boolean {
+    try {
+      // An older tab must not replace work committed since it opened.
+      if (blocked || window.localStorage.getItem(key) !== raw) return false;
+      const [latest, ...rest] = next ? [next, ...previous] : previous;
+      const updated = latest ? JSON.stringify(rest.length ? { ...latest, previousCases: rest } : latest) : null;
+      if (updated === raw) return true;
+      if (updated === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, updated);
+      raw = updated;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return { current, previous, save, blocked };
+}
+
+function restoreSession(saved: Partial<SavedSession>, dataAsOf: string, defaults: WorkspaceInputs, identity?: string): SavedSession | null {
+  try {
     if (saved.version !== VERSION || saved.dataAsOf !== dataAsOf || !saved.inputs || typeof saved.savedAt !== "string" || !Number.isFinite(Date.parse(saved.savedAt))) return null;
-    // Every part of today's inputs must be there, so a session from an older shape never half-restores.
-    const inputs = saved.inputs as unknown as Record<string, unknown>;
-    if (!Object.keys(defaults).every((key) => key in inputs)) return null;
+    if (identity && saved.identity && saved.identity !== identity) return null;
+    const inputs = saved.inputs;
+    if (!Object.keys(defaults).every((key) => Object.hasOwn(inputs, key))
+      || inputs.dcf.periodEnd !== defaults.dcf.periodEnd
+      || inputs.dcf.financeArm?.ticker !== defaults.dcf.financeArm?.ticker) return null;
     // Older sessions carried model IDs in the reader, memo, and extracted deal attribution.
     for (const key of ["reader/answer", "memo/written"]) {
       const entry = saved.kept?.[key];
@@ -81,19 +146,24 @@ export function readSession(ticker: string, dataAsOf: string, defaults: Workspac
   }
 }
 
-/** Saves the session, or removes it when there is nothing of the analyst's in it. */
-export function writeSession(ticker: string, dataAsOf: string, inputs: WorkspaceInputs, defaults: WorkspaceInputs, kept: Record<string, unknown>): boolean {
-  try {
+/** Use one handle for the life of a tab, including edits and resets. */
+export function openSession(ticker: string, dataAsOf: string, defaults: WorkspaceInputs, identity?: string) {
+  const cases = openCases(PREFIX + ticker.toUpperCase(), row => restoreSession(row, dataAsOf, defaults, identity));
+  const previous: PreviousCase[] = cases.previous.flatMap(({ inputs, savedAt }) =>
+    isRecord(inputs) ? [{ inputs, savedAt: typeof savedAt === "string" ? savedAt : undefined }] : []);
+  function save(inputs: WorkspaceInputs, kept: Record<string, unknown>): boolean {
     const keptWork = Object.fromEntries(KEPT_KEYS.filter((key) => kept[key] !== undefined && kept[key] !== null && kept[key] !== "" && kept[key] !== false).map((key) => [key, kept[key]]));
-    const changed = JSON.stringify(inputs) !== JSON.stringify(defaults);
-    if (!changed && Object.keys(keptWork).length === 0) {
-      window.localStorage.removeItem(keyFor(ticker));
-      return true;
-    }
-    const session: SavedSession = { version: VERSION, savedAt: new Date().toISOString(), dataAsOf, inputs, defaults, kept: keptWork };
-    window.localStorage.setItem(keyFor(ticker), JSON.stringify(session));
-    return true;
-  } catch {
-    return false;
+    if (JSON.stringify(inputs) === JSON.stringify(defaults) && !Object.keys(keptWork).length) return cases.save(null);
+    const session: SavedSession = { version: VERSION, savedAt: new Date().toISOString(), dataAsOf, identity, inputs, defaults, kept: keptWork };
+    return cases.save(session);
   }
+  return { current: cases.current, previous, save, blocked: cases.blocked };
+}
+
+export function readSession(ticker: string, dataAsOf: string, defaults: WorkspaceInputs): SavedSession | null {
+  return openSession(ticker, dataAsOf, defaults).current;
+}
+
+export function writeSession(ticker: string, dataAsOf: string, inputs: WorkspaceInputs, defaults: WorkspaceInputs, kept: Record<string, unknown>): boolean {
+  return openSession(ticker, dataAsOf, defaults).save(inputs, kept);
 }

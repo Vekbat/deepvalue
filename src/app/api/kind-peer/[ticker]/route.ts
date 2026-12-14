@@ -1,3 +1,4 @@
+import { guardSnapshot, peerReply } from "@/data/marketStatus";
 import { NextResponse } from "next/server";
 import { companyKind } from "@/data/kinds";
 import { kindPeerFigures } from "@/data/reference/kindPeerFigures";
@@ -9,6 +10,8 @@ import { UNIVERSE } from "@/data/universe";
  * Saved figures only (data/reference/kind-peer-figures.json); no request leaves the server.
  */
 export async function GET(request: Request, context: { params: Promise<{ ticker: string }> }) {
+  const conflict = guardSnapshot(request);
+  if (conflict) return conflict;
   const { ticker: rawTicker } = await context.params;
   const ticker = rawTicker.trim().toUpperCase();
   if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(ticker)) return NextResponse.json({ error: "That is not a ticker symbol." }, { status: 400 });
@@ -20,5 +23,5 @@ export async function GET(request: Request, context: { params: Promise<{ ticker:
   }
   const peer = kindPeerFigures([ticker])[ticker];
   if (!peer) return NextResponse.json({ error: `No saved figures for ${ticker}.` }, { status: 404 });
-  return NextResponse.json({ peer });
+  return peerReply(peer);
 }

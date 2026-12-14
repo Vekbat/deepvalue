@@ -4,6 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
+    "market:check": "node --conditions=react-server --import tsx scripts/refresh/run.ts",
+    "market:rehearse": "node --conditions=react-server --import tsx scripts/refresh/rehearse.ts",
+    "market:reconcile": "node --conditions=react-server --import tsx scripts/refresh/reconcile.ts",
     "prebuild": "node --conditions=react-server --import tsx scripts/buildTerminal.ts",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",

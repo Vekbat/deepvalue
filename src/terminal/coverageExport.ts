@@ -1,3 +1,4 @@
+import { coverageManifest } from "@/export/market";
 import { filingUrl } from "@/data/model";
 import { coverageRows, METRIC_INFO, metrics, units, type Metric, type ScreenRow } from "./catalog";
 import type { Snapshot } from "./data";
@@ -112,6 +113,7 @@ export function coverageWorkbook(
     },
     notes: [
       `Frozen Monitor · ${data.key} · ${rows.length} visible companies out of ${data.rows.length} in saved coverage`,
+      coverageManifest(data),
       ...scopeNotes(normalizeFilter(filter)),
       "Sort · " + (sort === "ticker" ? "Ticker" : label(sort)) + (desc ? " descending" : " ascending"),
       "Active metric columns · " + columns.map(label).join(" · "),

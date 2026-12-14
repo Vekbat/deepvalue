@@ -511,6 +511,7 @@ function buildNotes(input: PartsWorkbookInput): SheetModel {
         .filter((peer) => peer.ticker.toUpperCase() !== company.identity.ticker.toUpperCase())
         .map((peer) => ({ ticker: peer.ticker, priceAsOf: peer.priceAsOf })),
       referenceNotes: input.referenceNotes,
+      marketSources: input.marketSources,
     },
     2,
   );

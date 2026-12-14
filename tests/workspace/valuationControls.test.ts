@@ -9,6 +9,8 @@ import { headlineLens } from "@/workspace/lens";
 import { advisoryOnly } from "@/data/universe/checks";
 import { basisIssue, affiliateReview } from "@/data/universe/eligibility";
 import { betaAtClose, REGRESSION_BETAS } from "@/data/reference/betas";
+import { SAVED_MULTIPLES_PRICE_DATE } from "@/data/reference/peerMultiples";
+import { lastSession } from "@/data/reference/exchangeCalendar";
 import { discountStress } from "@/engines/dcf/engine";
 import { projectSpend } from "@/engines/shared/investment";
 import { snapshot } from "@/terminal/data";
@@ -42,13 +44,40 @@ describe("dated inputs and valuation method independence", () => {
   });
 
   it("rejects a partial week, strips incomplete months and rejects an undated close", () => {
-    const beta = REGRESSION_BETAS.betas.AAPL!;
+    // Original AAPL bars from reference/betas.json at 682cdeea3, before session evidence.
+    const beta = {
+      raw: 0.963, unlevered: 0.951, observations: 103, end: "2026-11-30",
+      monthly: { raw: 1.085, unlevered: 1.071, observations: 58, end: "2026-11" },
+      debtToEquity: 0.016, taxRate: 0.189,
+    };
+    expect(betaAtClose(beta, "2026-12-08")).toBe(beta);
     expect(betaAtClose(beta, null)).toBeNull();
     expect(betaAtClose({ ...beta, end: "2026-12-07" }, "2026-12-08")).toBeNull();
     expect(betaAtClose({ ...beta, monthly: { ...beta.monthly!, end: "2026-12" } }, "2026-12-08")?.monthly).toBeUndefined();
-    for (const b of Object.values(REGRESSION_BETAS.betas)) {
-      expect(betaAtClose(b, "2026-12-08")).toBe(b);
-      if (b.monthly) expect(b.monthly.end < "2026-12").toBe(true);
+  });
+
+  it("uses only completed weekly and monthly bars at the saved market close", () => {
+    const close = SAVED_MULTIPLES_PRICE_DATE!;
+    expect(REGRESSION_BETAS.betas.AAPL).toBeDefined();
+    for (const [ticker, b] of Object.entries(REGRESSION_BETAS.betas)) {
+      expect(betaAtClose(b, close), ticker).toBe(b);
+      // Independent of the reader: Friday or the previous open session,
+      // and the final exchange day before the next month.
+      const monday = new Date(b.end);
+      expect(monday.getUTCDay(), ticker).toBe(1);
+      const friday = new Date(+monday + 4 * 86400000).toISOString().slice(0, 10);
+      const complete = (end: string, session?: string) => {
+        if (session === undefined) expect(end < close, ticker).toBe(true);
+        else {
+          expect(session, ticker).toBe(end);
+          expect(end <= close, ticker).toBe(true);
+        }
+      };
+      complete(lastSession(friday), b.sessionEnd);
+      if (b.monthly) {
+        const [year, month] = b.monthly.end.split("-").map(Number);
+        complete(lastSession(new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)), b.monthly.sessionEnd);
+      }
     }
   });
 

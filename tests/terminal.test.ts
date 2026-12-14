@@ -1,3 +1,4 @@
+import {comparisonGroups,historicalRows} from "./helpers/comparisons"
 import {describe,it,expect,vi} from 'vitest'
 import {research,snapshot} from '@/terminal/data'
 import {GET} from '@/app/api/terminal/route'
@@ -11,8 +12,11 @@ vi.mock('server-only',()=>({}))
 describe('saved terminal',()=>{
 it('screens with named fields and excludes missing values',async()=>{
 const s=await snapshot()
-expect(s.rows.filter(r=>split(r)!==null)).toHaveLength(386)
-expect(s.rows.filter(split)).toHaveLength(131)
+expect(historicalRows.filter(r=>split(r)!==null)).toHaveLength(386)
+expect(historicalRows.filter(split)).toHaveLength(131)
+const expected=comparisonGroups(s.rows)
+expect(s.rows.filter(r=>split(r)!==null)).toHaveLength(expected.eligible)
+expect(s.rows.filter(split).map(r=>r.ticker)).toEqual(expected.opposite.map(r=>r.ticker))
 const nonnegative = {...specialty,minGrowth:'0'}
 expect(requestFilter('Specialty chemicals up to 15x')).toEqual(specialty)
 expect(findRows(s.rows,specialty,{}).filter(r=>!screenReason(r,specialty)).map(r=>r.ticker).sort()).toEqual(['ALB','LYB','PPG'])

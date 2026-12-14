@@ -1,4 +1,5 @@
 import "server-only";
+import { economicHash } from "@/data/contentDigest";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -45,7 +46,7 @@ export async function buildSnapshot() {
   const rows = [];
   for (const row of core) {
     const data = isSavedTicker(row.ticker) ? await loadSnapshot(row.ticker) : null;
-    hash.update(JSON.stringify(data));
+    hash.update(economicHash(JSON.stringify(data)));
     rows.push(enrich(row, data?.financials ?? null, universeEntry(row.ticker)?.cik ?? ""));
   }
   const ends = Object.values(betas.betas).map((b) => b.end);
@@ -61,7 +62,7 @@ export async function buildSnapshot() {
   };
   await addReferenceInputs(hash);
   const key = hash
-    .update(JSON.stringify(["terminal-v4", rows, dates, catalog, reconciliations, balanceNotes]))
+    .update(economicHash(JSON.stringify(["terminal-v5", rows, { ...dates, betaRetrieved: undefined }, catalog, reconciliations, balanceNotes])))
     .digest("hex")
     .slice(0, 16);
   return { rows, ...dates, key };

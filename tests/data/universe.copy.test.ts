@@ -6,13 +6,14 @@ import { UNIVERSE, hasSnapshot, type CoverageState, type UniverseEntry } from "@
 import { UNIVERSE_COUNTS } from "@/data/universe/directory";
 
 /**
- * The counts the README and the first page state, against what the manifest gives. The manifest is the truth: where
- * a count in the copy is wrong, the test fails naming the sentence and both numbers, and the copy is fixed, not the test.
+ * The README documents the Dec 8 release. Validate the current directory and landing page
+ * against the active manifest separately, including every company whose state changes.
  */
 
 const root = process.cwd();
 const read = (path: string): string => readFileSync(join(root, path), "utf8");
-const readme = read("README.md");
+const readme = read("README.md").split("## Saved coverage")[1]!.split("\n## ")[0]!;
+const manifest = JSON.parse(read("src/data/universe/manifest.json")) as { entries: UniverseEntry[] };
 
 const entries = UNIVERSE.entries;
 const ofKind = (kind: CompanyKind): UniverseEntry[] => entries.filter((entry) => companyKind(entry) === kind);
@@ -40,6 +41,15 @@ describe("the manifest's own counts", () => {
     expect(operating.length + banks.length + reits.length + insurers.length + parts.length).toBe(500);
   });
 
+  it("publishes each captured state and the corresponding operating totals", () => {
+    const identity = ({ ticker, cik, state }: UniverseEntry) => [ticker, cik, state].join("/");
+    expect(entries.map(identity).sort()).toEqual(manifest.entries.map(identity).sort());
+    const captured = manifest.entries.filter(entry => companyKind(entry) === "operating");
+    for (const state of ["covered", "covered-with-notes", "covered-with-review", "covered-different-lens"] as const) {
+      expect(inState(operating, state)).toHaveLength(inState(captured, state).length);
+    }
+  });
+
   it("agree with the counts the app derives from it", () => {
     expect(UNIVERSE_COUNTS).toMatchObject({
       total: 500,
@@ -54,6 +64,15 @@ describe("the manifest's own counts", () => {
 });
 
 describe("the README's counts", () => {
+  // Original operating coverage by state from 682cdeea3, universe/manifest.json.
+  const original = { passed: 243, notes: 5, lens: 36, review: 139 };
+
+  it("dates the coverage and accounts for every original operating company", () => {
+    expect(readme).toContain("In the December 8, 2026 snapshot, all 500");
+    expect(stated(/Of the (\d+) operating companies/, "the operating companies"))
+      .toBe(Object.values(original).reduce((sum, count) => sum + count, 0));
+  });
+
   it("opens all 500 members", () => {
     expect(stated(/all (\d+) of the index's members open from saved data/, "how many members open")).toBe(entries.length);
   });
@@ -81,19 +100,19 @@ describe("the README's counts", () => {
   });
 
   it("counts the operating companies that pass every check", () => {
-    expect(stated(/Of the \d+ operating companies, (\d+) pass every check/, "the operating companies that pass")).toBe(inState(operating, "covered").length);
+    expect(stated(/Of the \d+ operating companies, (\d+) pass every check/, "the operating companies that pass")).toBe(original.passed);
   });
 
   it("counts the operating companies with a note", () => {
-    expect(stated(/(\d+) carry a note the app shows/, "the operating companies with a note")).toBe(inState(operating, "covered-with-notes").length);
+    expect(stated(/(\d+) carry a note the app shows/, "the operating companies with a note")).toBe(original.notes);
   });
 
   it("counts the operating companies on a different lens", () => {
-    expect(stated(/(\d+) open on a different lens/, "the operating companies on a different lens")).toBe(inState(operating, "covered-different-lens").length);
+    expect(stated(/(\d+) open on a different lens/, "the operating companies on a different lens")).toBe(original.lens);
   });
 
   it("counts the operating companies marked for review", () => {
-    expect(stated(/(\d+) are marked for review with the driver named \(a data check/, "the operating companies under review")).toBe(inState(operating, "covered-with-review").length);
+    expect(stated(/(\d+) are marked for review with the driver named \(a data check/, "the operating companies under review")).toBe(original.review);
   });
 
   it("names the companies it says are under review among the banks, insurers and parts, and no others", () => {

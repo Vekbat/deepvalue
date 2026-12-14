@@ -96,7 +96,7 @@ describe("reviewed operating workbook layout, styles, live formulas and cash flo
     expect(dcf.lists).toEqual([{ address: "C68", options: ["Perpetuity", "Exit multiple", "Blend"] }]);
     expect(formulaRefs(dcf)).toEqual(expectedDcf);
     expect(dcf.cells.get("C90")?.style).toEqual({ role: "model", bold: true, ruleAbove: true, numFmt: '"$"#,##0.00;("$"#,##0.00)' });
-    expect(dcf.cells.get("C96")?.formula).toBe("C90-C95");
+    expect(dcf.cells.get("C96")?.formula).toBe('IF(COUNT(C90,C95)=2,C90-C95,"N/M")');
     expect(shown(dcf.cells.get("C96"))).toBeCloseTo(0, 6);
     const sheet = findSheet(book, SHEET.lbo);
     expect([6, 8, 14, 15, 16, 18, 19].map(r => shown(sheet.cells.get("A" + r)))).toEqual([

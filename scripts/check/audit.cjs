@@ -4,6 +4,7 @@ const { chromium, webkit } = require("playwright-core");
 const Excel = require("exceljs");
 const base = new URL(process.argv[2] || "http://127.0.0.1:3917");
 assert.ok(["localhost", "127.0.0.1"].includes(base.hostname));
+const { apple, usd, comps, jpmCost, count } = require("./terminalExpected.cjs");
 const growth = "assumptions-dcf/revenueGrowth/y1";
 const cost = "bank-er-assumptions/costOfEquity/value";
 const cell = (p, id) => p.locator('[data-cell-id="' + id + '"]');
@@ -34,7 +35,7 @@ async function download(p, during) {
 async function desktop(p) {
   await go(p, "/company/AAPL?view=dcf");
   const price = cell(p, "dcf-summary/perShare/base");
-  assert.equal(await price.innerText(), "$139.37");
+  assert.equal(await price.innerText(), usd(apple.base));
   // Force first-export interleaving. The method changes after click, before the import resolves.
   const gate = Promise.withResolvers();
   const started = p.waitForRequest(jsRequest => /\.js(\?|$)/.test(jsRequest.url()));
@@ -47,40 +48,40 @@ async function desktop(p) {
     try {
       await started;
       await p.getByText("Exit multiple", { exact: true }).first().click();
-      assert.equal(await price.innerText(), "$192.27");
+      assert.equal(await price.innerText(), usd(apple.exit));
     } finally {
       gate.resolve();
     }
   });
   await p.unroute(js);
   for (const [sheet, address] of [["Cover", "C5"], ["Cover", "B12"], ["DCF", "C90"], ["DCF", "C95"]]) {
-    assert.equal(read(sheet, address).toFixed(2), "139.37");
+    assert.equal(read(sheet, address).toFixed(2), apple.base.toFixed(2));
   }
   assert.ok(Math.abs(read("DCF", "C96")) < 1e-6);
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle" });
   await edit(p, growth);
-  assert.equal(await price.innerText(), "$139.37");
+  assert.equal(await price.innerText(), usd(apple.base));
   assert.equal(await p.locator('[data-override="true"]').count(), 0);
   assert.equal(await p.evaluate(() => localStorage.getItem("deepvalue:session:AAPL")), null);
   await button(p, "Financials").click();
   await edit(p, "assumptions-shared/revenueGrowth/y2", "15");
   await button(p, "DCF").click();
-  assert.equal(await price.innerText(), "$152.67");
+  assert.equal(await price.innerText(), usd(apple.growth));
   await edit(p, growth, "12");
   await p.reload({ waitUntil: "networkidle" });
   assert.equal(await cell(p, growth).innerText(), "12.0%");
   await button(p, "Start again").click();
-  assert.equal(await price.innerText(), "$139.37");
+  assert.equal(await price.innerText(), usd(apple.base));
   await button(p, "Comps").click();
   await p.getByText(/EBITDA before stock-based compensation, for Apple/).first().click();
-  await p.getByText("2,404,249", { exact: true }).first().click();
+  await p.getByText(Math.round(comps.enterprise).toLocaleString("en-US"), { exact: true }).first().click();
   const source = await p.locator("aside").innerText();
   for (const amount of ["171,486", "13,789", "185,275"]) assert.ok(source.includes(amount), source);
   const comp = await download(p);
   assert.equal(comp("Comps", "H50") + comp("Comps", "I50"), 185275);
   assert.equal(comp("Comps", "C50"), 185275);
-  assert.equal(comp("Comps", "C15").toFixed(2), "169.35");
+  assert.equal(comp("Comps", "C15").toFixed(2), comps.price.toFixed(2));
   const input = p.getByRole("combobox").first();
   await input.focus();
   await p.getByRole("option").first().waitFor();
@@ -93,7 +94,7 @@ async function desktop(p) {
   });
   await input.press("Escape");
   // First visit to deferred views must transfer focus once the heading exists.
-  for (const label of ["Precedents", "AI memo"]) {
+  for (const label of ["Precedents", "Memo"]) {
     await button(p, label).press("Enter");
     await p.waitForFunction(() => document.activeElement.matches("#work h2"));
   }
@@ -113,7 +114,7 @@ async function desktop(p) {
   assert.equal(await cell(p, cost).innerText(), "11.00%");
   await button(p, "Start again").click();
   await p.reload({ waitUntil: "networkidle" });
-  assert.equal(await cell(p, cost).innerText(), "9.95%");
+  assert.equal(await cell(p, cost).innerText(), jpmCost);
   await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("quota"); }; });
   await edit(p, cost, "11");
   await p.getByText(/could not save your latest changes/).waitFor();
@@ -148,19 +149,19 @@ async function phone(p) {
   const rows = p.locator("table.screen tbody tr");
   assert.equal(await rows.count(), 50);
   await button(p, "Next").tap();
-  await p.getByText("51–100 of 500").waitFor();
+  await p.getByText("51–100 of " + count).waitFor();
   // Allow the browser's idle-time prefetch scheduler to run before navigating away.
   await p.waitForTimeout(750);
   await p.waitForLoadState("networkidle");
   await button(p, "Previous").tap();
-  await p.getByText("1–50 of 500").waitFor();
+  await p.getByText("1–50 of " + count).waitFor();
   assert.deepEqual(preloads, [], "Paging should not speculatively load every visible company");
   await rows.first().getByRole("checkbox").tap();
   await button(p, "Next").tap();
   await rows.first().getByRole("checkbox").tap();
   await p.getByText("2 companies side by side").waitFor();
   await p.locator("th.screen-company button").tap();
-  await p.getByText("1–50 of 500").waitFor();
+  await p.getByText("1–50 of " + count).waitFor();
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   const first = rows.first().locator("a.screen-name");
   const href = await first.getAttribute("href");

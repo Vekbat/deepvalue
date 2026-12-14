@@ -44,6 +44,7 @@ import {
   type UtilityFigures,
 } from "@/workspace/kinds/operating";
 import { evaluate } from "@/workspace/model";
+import { marketFor } from "../../fixtures/dec2026";
 
 vi.mock("server-only", () => ({}));
 const formulaText = (source: { kind: string; formula?: string }): string => source.formula ?? "";
@@ -139,8 +140,35 @@ describe("the captives' sum of the parts", () => {
     expect(view.armBook.held).toBe("ceiling");
     expect(view.multiple.dominant).toEqual([{ ticker: "TSLA", evEbitda: 147.62 }]);
     expect(view.multiple.basis).toMatch(/so one company dominates it: TSLA, at 147\.62x the only starting peer above 2 times their median, drives the test alone/);
-    // Ford Credit inside the peer's multiple, held at the same ceiling and said so.
-    expect(captiveFiguresFor("GM")!.multiple.eligible[0]!.exArm).toMatch(/= 1\.88x, held at the 1\.6x ceiling;/);
+  });
+
+  it("reconciles Ford Credit's stated justification and ceiling with Ford's own DCF", async () => {
+    // FY2021–25 Ford Credit NetIncomeLoss / average StockholdersEquity, USD m.
+    // The saved worked example lists each 10-K and 10-Q accession (GM, lens-figures.json).
+    const roe = [[4521,15567,12376], [1989,12376,11877], [1324,11877,13389], [1256,13389,13757], [2175,13757,14804]]
+      .map(([income, start, end]) => 2 * income / (start + end)).sort((a, b) => a - b)[2];
+    const tax = 0.1851237384211254;
+    // The old Dec 8 example (c8c27f48) included APTV and unfinished beta bars.
+    // Its rounded Blume beta and target debt weight reproduce the old 1.88x only.
+    const oldKe = 0.0501 + 0.0423 * 0.861 * (1 + (1 - tax) * 0.176 / 0.824);
+    expect((100 * oldKe).toFixed(2)).toBe("9.29");
+    const old = justifiedBook(roe, oldKe, 0.025);
+    expect(old.justified!.toFixed(2)).toBe("1.88");
+    expect(old.value).toBe(1.6);
+
+    const { results, data, snapshot } = await workspace("F");
+    const { riskFree, beta, premium, growth } = marketFor("F", tax);
+    const ke = Math.max(riskFree + beta * premium, riskFree + 0.007 + 0.02);
+    expect(results.dcf.base.wacc.costOfEquity).toBeCloseTo(ke, 12);
+    expect(data.defaults.dcf.terminalGrowthRate).toBe(growth);
+    const multiple = captiveFiguresFor("GM")!.multiple;
+    expect(multiple.priceDate).toBe(snapshot.quote!.asOf);
+    const ford = multiple.eligible.find(peer => peer.ticker === "F")!;
+    const justified = (roe - growth) / (ke - growth);
+    const book = Math.min(1.6, Math.max(0.8, justified));
+    const bound = justified > 1.6 ? "held at the 1.6x ceiling" : justified < 0.8 ? "held at the 0.8x floor" : "within 0.8–1.6x";
+    expect(ford.exArm).toContain(`Ford Credit at ${book.toFixed(2)}x its equity of 14,538 million`);
+    expect(ford.exArm).toContain(`(ke ${(100 * ke).toFixed(2)}% − g) = ${justified.toFixed(2)}x, ${bound};`);
   });
 
   it("GM: the industry figure fails the dominance test, so Ford without Ford Credit leads, indicative, with the range beside it", async () => {
@@ -326,13 +354,33 @@ describe("the utilities' three-stage dividend discount", () => {
   });
 
   it("names the driver beside a value far from the price: AWK's implied return against its cost of equity, with the cap binding", async () => {
-    const { utility } = await workspace("AWK");
-    const view = utilityDividendDiscount(utility(), utilityFiguresFor("AWK")!)!;
-    const ratio = 1 + view.toPrice!;
-    expect(ratio).toBeLessThan(DRIVER_BAND.low);
-    expect(view.impliedReturn!).toBeLessThan(view.settings.costOfEquity);
-    expect(view.driver).toMatch(/^Why the value is 35% below the price: the price gives the same three stages a 6\.5\d% return, against the 8\.14% cost of equity in use; /);
-    expect(view.driver).toMatch(/stage one is held at the 7% cap on the rate base's measured 8\.2% a year, a measure that counts plant bought \(note 2\)\.$/);
+    const { utility, price } = await workspace("AWK");
+    const figures = utilityFiguresFor("AWK")!;
+    // December 8 AWK quote, starting dividend and DCF assumptions from 682cdeea3.
+    const fixed = { dividend: 3.31, growth: 0.07, terminalGrowth: 0.035, costOfEquity: 0.0501 + 0.0423 * 0.739436199881075 };
+    const historical = utilityDividendDiscount({ ...utility(), price: 157.53, riskFreeRate: 0.0501 }, figures, fixed)!;
+    expect(historical.driver).toMatch(/^Why the value is 35% below the price: the price gives the same three stages a 6\.5\d% return, against the 8\.14% cost of equity in use; /);
+    expect(historical.driver).toMatch(/stage one is held at the 7% cap on the rate base's measured 8\.2% a year, a measure that counts plant bought \(note 2\)\.$/);
+
+    const view = utilityDividendDiscount(utility(), figures)!;
+    const { riskFree, beta, premium } = marketFor("AWK", 0.2186818740722818);
+    const ke = Math.max(riskFree + beta * premium, riskFree + 0.0089 + 0.02);
+    expect(view.settings.costOfEquity).toBeCloseTo(ke, 12);
+    const g = Math.min(0.035, riskFree);
+    const dividends = view.result.years.map(y => y.dividend);
+    expect(dividends).toHaveLength(10);
+    const pv = (k: number) => dividends.reduce((sum, d, i) => sum + d / (1 + k) ** (i + 1), 0)
+      + dividends[9] * (1 + g) / (k - g) / (1 + k) ** 10;
+    const ratio = pv(ke) / price!;
+    expect(view.toPrice).toBeCloseTo(ratio - 1, 10);
+    expect(pv(view.impliedReturn!)).toBeCloseTo(price!, 4);
+    if (ratio < DRIVER_BAND.low || ratio > DRIVER_BAND.high) {
+      const direction = ratio < 1 ? "below" : "above";
+      expect(view.driver).toContain(`Why the value is ${(100 * Math.abs(ratio - 1)).toFixed(0)}% ${direction} the price: the price gives the same three stages a ${(100 * view.impliedReturn!).toFixed(2)}% return, against the ${(100 * ke).toFixed(2)}% cost of equity in use; `);
+      if (ratio < 1) expect(view.driver).toContain("stage one is held at the 7% cap on the rate base's measured 8.2% a year");
+    } else {
+      expect(view.driver).toBeNull();
+    }
     // Above the price, the one-offs EIX's EPS is read without lower the value, so they are not named as its driver.
     const eix = await workspace("EIX");
     const high = utilityDividendDiscount(eix.utility(), utilityFiguresFor("EIX")!)!;

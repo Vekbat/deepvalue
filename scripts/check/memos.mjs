@@ -1,9 +1,13 @@
 // Run against the local demo. Block generation even if a provider is configured.
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright-core";
 
 const origin = "http://127.0.0.1:" + (process.env.PORT || 3147);
 const errors = [];
+const archive = new Map(readFileSync("src/ai/saved/research-2026-12-08.jsonl", "utf8")
+  .trimEnd().split("\n").map(line => { const row = JSON.parse(line); return [row.ticker, row]; }));
+const date = iso => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 for (const [driver, width, height, ticker] of [
   [chromium, 1440, 950, "APD"],
   [chromium, 1440, 950, "HIG"],
@@ -11,13 +15,15 @@ for (const [driver, width, height, ticker] of [
   [webkit, 360, 760, "JPM"],
   [webkit, 390, 844, "APD"],
   [webkit, 844, 390, "NVDA"],
+  [webkit, 932, 430, "HCA"],
+  [webkit, 568, 320, "HST"],
   [webkit, 430, 932, "Q"],
   [webkit, 768, 1024, "PLD"],
   [chromium, 1280, 820, "AIG"],
   [chromium, 1920, 1080, "BRK-B"],
 ]) {
   const touch = driver === webkit;
-  const browser = await driver.launch(touch ? {} : { channel: "chrome" });
+  const browser = await driver.launch(!touch && !process.env.CI ? { channel: "chrome" } : {});
   try {
     const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
     page.setDefaultTimeout(9000);
@@ -35,9 +41,14 @@ for (const [driver, width, height, ticker] of [
     const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     const response = await page.goto(origin + "/company/" + ticker + "?view=memo");
     assert.equal(response.status(), 200);
-    await page.getByText(/Saved AI memo · Reviewed by AI/).first().waitFor();
+    const current = JSON.parse(readFileSync("src/data/demo/" + ticker + ".json", "utf8")).quote;
+    const row = archive.get(ticker);
+    const byline = page.getByText("Current model brief · Price on " + date(current.asOf), { exact: true });
+    await byline.waitFor();
+    await page.getByRole("button", { name: "Memo", exact: true }).first().waitFor();
+    assert.doesNotMatch(await page.locator("body").innerText(), /Reviewed by AI/);
     assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
-    assert.equal(await page.locator("article section").count(), 5);
+    await page.locator("article section").first().waitFor({state:"visible"});
     assert.equal(await page.locator(".memo-unsupported").count(), 0);
     const panel = page.locator("[data-memo-evidence]");
     const cited = panel.getByRole("button", { name: /Cited figures/ });
@@ -64,10 +75,30 @@ for (const [driver, width, height, ticker] of [
     await fits();
     await press(all);
     assert.equal(await cells.count(), 0);
-    const figure = page.locator('article [data-cell-id^="memo/"]').nth(1);
+    const figure = page.locator('article [data-cell-id^="memo/"]').first();
     await press(figure);
     assert.equal(await figure.getAttribute("aria-pressed"), "true");
-    console.log(ticker, width, count, "citations verified");
+    await press(page.getByRole("link", { name: "Reviewed research · " + date(row.asOf) }));
+    await page.getByText(/Saved AI memo · Reviewed by AI/).waitFor();
+    assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
+    assert.equal(await page.locator("article section").count(), 5);
+    assert.equal(await page.locator("#research ol li").count(), row.citations.length);
+    assert((await page.locator("#research").innerText()).includes("Price on " + date(row.asOf)));
+    await fits();
+    const amounts = await page.locator("#research ol li a").evaluateAll(links =>
+      links.map(el => [el.hash, el.lastElementChild.textContent]));
+    assert.deepEqual(amounts, row.citations.map(({fact, amount}) => ["#fact-" + fact, amount]));
+    const first = page.locator('#research article a').first();
+    const id = await first.getAttribute("href");
+    await press(first);
+    await page.locator(id + ":target").waitFor();
+    const original = row.facts[Number(id.split("-")[1])];
+    assert.equal(await page.locator(id + " dt").textContent(), original.label);
+    assert.equal(await page.locator(id + " dd").first().textContent(), original.value);
+    await fits();
+    await press(page.getByRole("link", { name: "Current model brief", exact: true }));
+    await byline.waitFor();
+    console.log(ticker, width, count, "current and", row.citations.length, "archived citations verified");
   } finally {
     await browser.close();
   }

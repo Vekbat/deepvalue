@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { loadCompany } from "../src/workspace/load";
 import { resolveDataSources } from "../src/data/sources";
-import { UNIVERSE } from "../src/data/universe";
+import { hasSnapshot, UNIVERSE } from "../src/data/universe";
 import { toHistoricalFinancials } from "../src/data/model";
 import { adjustedFinancials } from "../src/workspace/adjustments";
 import { evaluate } from "../src/workspace/model";
@@ -10,15 +10,24 @@ import { peerFigures } from "../src/workspace/peers";
 import { peerSources } from "../src/workspace/peerSources";
 import { periodLabel } from "../src/workspace/tables/statements";
 import { compsFor, precedentsFor } from "../src/workspace/relative";
-import { asSent, memoFacts } from "../src/workspace/memoFacts";
+import { memoFacts } from "../src/workspace/memoFacts";
 import { MemoSchema, MemoRequestSchema, type Fact, type Memo } from "../src/ai/memo";
 import { checkMemo, memoCitations, memoSegments, memoText } from "../src/ai/memoText";
 import { specFor } from "../src/workspace/kinds";
-import { perShare, setDisplayCurrency } from "../src/workspace/format";
-import { digestOf, evidenceKey, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
+import { longDate, perShare, setDisplayCurrency } from "../src/workspace/format";
+import { digestOf, evidenceKey, unsupportedDates, validBriefQuote, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
+import { headlineWithComps } from "../src/workspace/lens";
+import { readArchive, verifyResearch } from "../src/workspace/research";
 import analyst from "../src/ai/saved/analyst.json";
 
 async function run() {
+  const research = readArchive();
+  let historicalCitations = 0;
+  for (const row of research.values()) {
+    await verifyResearch(row);
+    historicalCitations += row.citations.length;
+  }
+  const reviewQueue: Record<string, string[]> = {};
   const source = resolveDataSources({ DATA_MODE: "demo" });
   const archive: Record<string, PublishedBrief> = {};
   const drafts: Record<string, SavedBrief> = analyst;
@@ -26,15 +35,21 @@ async function run() {
   const errors = [];
   const headlines = new Set<string>();
   const summaries = new Set<string>();
+  let currentCitations = 0;
   let authored = 0, operating = 0, figures = 0, words = 0, citations = 0;
-  for (const { ticker } of UNIVERSE.entries) {
+  for (const { ticker } of UNIVERSE.entries.filter(hasSnapshot)) {
     const w = await loadCompany(ticker, source);
     if (!w.ok) {
-      if (w.failure.kind !== "not-saved") errors.push([ticker, w.failure.kind]);
+      errors.push([ticker, w.failure.kind]);
       continue;
     }
     const { company, quote } = w.data;
+    if (!quote || quote.manual || !validBriefQuote(ticker, quote) || company.identity.ticker !== ticker) {
+      errors.push([ticker, "Invalid quote or issuer"]);
+      continue;
+    }
     setDisplayCurrency(company.currency);
+    let method: string;
     let facts: Fact[];
     let memo: Memo;
     if (w.kind === "operating") {
@@ -42,28 +57,50 @@ async function run() {
       const { defaults: inputs, notes, lens, peerSeed } = w.data;
       const f = adjustedFinancials(toHistoricalFinancials(company), inputs.ebitdaAdjustments);
       const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
-      const price = quote?.price ?? null;
+      const price = quote.price;
       const subject = { ...peerFigures(f, company.identity.name, income ? periodLabel(income) : "Latest", price), ticker, sources: peerSources(company, f, price) };
       const args = { company, quote, inputs, notes, lens, subject, results: evaluate(f, quote, inputs),
         comps: compsFor(subject, inputs, peerSeed ?? {}), precedents: precedentsFor(subject, inputs.deals, price, inputs.investmentsAsCash) };
-      facts = asSent(memoFacts(args));
+      facts = memoFacts(args);
+      const base = args.results.dcf.base;
+      const choice = headlineWithComps(lens, {
+        ltmEbitda: subject.ebitda, terminalShare: base.terminalValue.tvAsPctOfEV, dcfValue: base.impliedSharePrice,
+      }, args.comps.result.implied);
+      method = choice.lead === "comps" ? choice.multiple : choice.lead;
       memo = modelBrief(args);
     } else {
       const spec = specFor(w.kind);
       const result = spec.evaluate(company, quote, w.data.defaults.settings, w.data.context);
       facts = spec.memoFacts(result, company, quote);
       if (w.kind === "reit") facts = facts.filter(f => f.label !== "Method");
-      memo = specialistBrief(w.kind, spec.headline(result), quote?.price ?? null, facts);
+      method = spec.headline(result).method;
+      memo = specialistBrief(w.kind, spec.headline(result), quote.price, facts);
     }
-    const key = w.kind === "operating" ? ticker : JSON.stringify([ticker, quote?.price, quote?.asOf]);
+    const key = w.kind === "operating" ? ticker : JSON.stringify([ticker, quote.price, quote.asOf]);
     const digest = await digestOf(evidenceKey(key, facts));
-    const draft = drafts[ticker];
-    const asOf = quote?.asOf;
-    if (!asOf) { errors.push([ticker, "quote date missing"]); continue; }
+    const asOf = quote.asOf;
     const req = { company: company.identity.name, ticker, asOf, facts };
-    if (w.kind === "operating" && !MemoRequestSchema.safeParse(req).success) errors.push([ticker, "request invalid"]);
-    if (draft && draft.digest !== digest) console.warn(ticker, "Evidence changed. Falling back to the model brief.");
-    const saved = draft?.digest === digest ? draft : { digest, savedOn: asOf, model: null, memo };
+    const evidence = w.kind === "operating" ? req : { ...req, facts: [...facts, {
+      group: longDate(asOf), label: "Share price", value: perShare(quote.price),
+      source: { kind: "market", source: quote.source, asOf },
+    }] };
+    if (!MemoRequestSchema.safeParse(evidence).success) errors.push([ticker, "Invalid evidence"]);
+    const prior = research.get(ticker);
+    const reasons: string[] = [];
+    if (!prior || prior.cik !== company.identity.cik) reasons.push("new issuer");
+    else {
+      if (prior.filingDigest !== await digestOf(JSON.stringify(company.filings))) reasons.push("filings");
+      if (prior.kind !== w.kind || prior.method !== method) reasons.push("method");
+      const thesis = memoText(memo).replace(/[0-9][0-9,.]*/g, "#");
+      if (prior.thesisDigest !== await digestOf(thesis)) reasons.push("thesis");
+      if (prior.digest === digest && (prior.asOf !== asOf || prior.company !== req.company ||
+          prior.currency !== company.currency || JSON.stringify(prior.facts) !== JSON.stringify(evidence.facts))) reasons.push("source");
+    }
+    if (reasons.length) reviewQueue[ticker] = reasons;
+    const draft = reasons.length ? undefined : drafts[ticker];
+    const saved = draft?.digest === digest ? draft : {
+      digest, savedOn: asOf, model: null, memo, ...(reasons.length ? { reviewReasons: reasons } : {}),
+    };
     if (saved.model) {
       authored++;
       const { headline, summary, sections, caveats } = saved.memo;
@@ -80,20 +117,28 @@ async function run() {
     if (process.argv.includes("--evidence")) console.log(JSON.stringify({ ...req, digest, kind: w.kind, close: perShare(quote.price), facts: facts.map(({label, value}) => ({label, value})) }));
     for (const candidate of new Set([memo, saved.memo])) {
       MemoSchema.parse(candidate);
-      const evidence = w.kind === "operating" ? req : { ...req, facts: [...facts, { label: "Share price", value: perShare(quote.price) }] };
+      const dates = unsupportedDates(memoText(candidate), evidence);
+      if (dates.length) errors.push([ticker, dates]);
       const check = checkMemo(candidate, evidence);
       if (check.unsupported.length) errors.push([ticker, check.unsupported]);
+      const links = memoCitations(memoSegments(memoText(candidate), evidence));
+      if (candidate === memo) currentCitations += links.length;
       if (candidate === saved.memo) {
         const text = memoText(candidate);
         figures += check.figures;
         words += text.trim().split(/\s+/).length;
-        citations += memoCitations(memoSegments(text, evidence)).length;
+        citations += links.length;
       }
     }
     archive[ticker] = saved.model && saved.reviewDigest ? { digest, reviewDigest: saved.reviewDigest } : saved;
   }
   const count = Object.keys(archive).length;
-  console.error({ count, operating, authored, figures, citations, meanWords: count ? Math.round(words / count) : null, failures: errors.length }, errors.slice(0,12));
+  if (Object.keys(reviewQueue).length) console.error(JSON.stringify({ reviewQueue }));
+  console.error({
+    historical: research.size, historicalCitations, currentCitations, queued: Object.keys(reviewQueue).length,
+    count, operating, authored, local: count - authored, figures, citations,
+    meanWords: count ? Math.round(words / count) : null, failures: errors.length,
+  }, errors.slice(0,12));
   if (process.argv.includes("--require-reviewed") && (count !== authored || authored !== Object.keys(drafts).length)) {
     throw new Error("The reviewed draft set must exactly match the published universe");
   }

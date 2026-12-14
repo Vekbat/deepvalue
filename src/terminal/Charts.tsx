@@ -1,4 +1,5 @@
 "use client";
+import { terminalSources } from "@/export/market";
 import { useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { COMPARE_LIMIT } from "@/components/landing/screen";
@@ -138,7 +139,13 @@ function standaloneChart(plot: SVGSVGElement) {
   return new XMLSerializer().serializeToString(copy);
 }
 
-function Plot({ lines, unit, title, source }: { lines: Line[]; unit: string; title: string; source: string }) {
+function Plot({ lines, unit, title, source, page }: {
+  lines: Line[];
+  unit: string;
+  title: string;
+  source: string;
+  page: { key: string; date: string | null } | null;
+}) {
   const ref = useRef<SVGSVGElement>(null);
   const [selected, pick] = useState<number | null>(null),
     [error, fail] = useState("");
@@ -187,7 +194,7 @@ function Plot({ lines, unit, title, source }: { lines: Line[]; unit: string; tit
           <button onClick={save}>SVG</button>
           <button
             onClick={() =>
-              download("Chart", [headers, ...cells], [title + " · " + unit, source]).catch(() =>
+              download("Chart", [headers, ...cells], [title + " · " + unit, source, ...terminalSources(page)]).catch(() =>
                 fail("Export failed."),
               )
             }
@@ -546,6 +553,7 @@ export default function Charts({
         title={field + " · " + period}
         unit={unit}
         source={source + (indexed && canIndex ? " Start = 100 at the first shared positive observation." : "")}
+        page={market ? null : { key: version, date }}
       />
     );
   }

@@ -14,7 +14,7 @@ import {
   textFiguresIn,
   type CompanyValue,
 } from "../../scripts/universe/refreshLib";
-import { md, parseOptions, STEPS, summaryMarkdown, type RefreshSummary } from "../../scripts/universe/refresh";
+import { md, parseOptions, rebuildMultiples, STEPS, summaryMarkdown, type RefreshSummary } from "../../scripts/universe/refresh";
 import { proposeOnly, type Candidate, type PeerSet } from "../../scripts/universe/peers";
 
 const saved = (ticker: string): CompanySnapshot => JSON.parse(readFileSync(`src/data/demo/${ticker}.json`, "utf8")) as CompanySnapshot;
@@ -274,6 +274,18 @@ describe("the refresh's steps and options", () => {
     expect([...STEPS]).toEqual(["members", "capture", "text", "gates", "peers", "prices", "betas", "multiples", "lens", "report", "share", "memos"]);
   });
 
+  it("reprices the saved lens after a date-only roll without requesting a new filing", () => {
+    const calls: unknown[] = [];
+    expect(rebuildMultiples(true, (...args) => { calls.push(args); return 0; }).code).toBe(0);
+    expect(calls).toEqual([
+      ["peer-multiples.ts", [], { reactServer:true }],
+      ["lens-figures.ts", ["--multiples-only"], { reactServer:true }],
+    ]);
+    expect(rebuildMultiples(true, name => name === "lens-figures.ts" ? 2 : 0).code).toBe(2);
+    expect(rebuildMultiples(true, name => name === "peer-multiples.ts" ? 1 : 0).code).toBe(1);
+    expect(rebuildMultiples(false, name => name === "peer-multiples.ts" ? 0 : 1).code).toBe(0);
+  });
+
   it("reads its options", () => {
     const options = parseOptions(["--from-cache", "--only", "sndk", "JPM", "--skip", "prices,betas", "--threshold", "0.2"]);
     expect(options).toMatchObject({ fromCache: true, force: false, members: false, only: ["SNDK", "JPM"], threshold: 0.2, date: null });
@@ -372,35 +384,21 @@ describe("the refresh workflow", () => {
   const workflow = readFileSync(".github/workflows/refresh.yml", "utf8");
   const capture = readFileSync("scripts/universe/capture.ts", "utf8");
 
-  it("names the SEC contact secret and never prints or commits it", () => {
-    expect(workflow).toContain("${{ secrets.SEC_CONTACT_EMAIL }}");
-    expect(workflow).not.toMatch(/echo[^\n]*\$\{?SEC_CONTACT_EMAIL/);
-    expect(workflow).not.toMatch(/cat[^\n]*\.env\.local/);
-    // Removed before anything is committed, and only the data is added.
-    expect(workflow.indexOf("rm -f .env.local")).toBeLessThan(workflow.indexOf("git commit"));
-    expect(workflow).toContain("git add src/data src/components/landing/shareFigures.ts");
-    expect(workflow).not.toMatch(/git add (-A|\.|--all)/);
-  });
-
-  it("runs the refresh, then opens a pull request or says there is no change, and never pushes to main", () => {
-    expect(workflow).toContain("scripts/universe/refresh.ts --members");
-    expect(workflow).not.toContain("--from-cache");
-    expect(workflow).toContain('git push origin "$branch"');
-    expect(workflow).toContain("gh pr create --base main");
-    expect(workflow).toContain("No change to the saved data");
-    expect(workflow).not.toMatch(/git push[^\n]*\bmain\b/);
-    expect(workflow).not.toMatch(/git push[^\n]*(--force|-f\b)/);
-  });
-
-  it("opens a draft pull request listing the failed checks when the refreshed data fails them", () => {
-    for (const id of ["lint", "typecheck", "test", "build"]) expect(workflow).toContain(`- id: ${id}\n        continue-on-error: true`);
-    expect(workflow).toContain('draft="--draft"');
-    expect(workflow).toContain("Checks that failed on the refreshed data");
-    expect(workflow).toContain('gh pr create --base main --head "$branch" $draft');
+  it("keeps the reporting job read-only with no credentials in the build", () => {
+    expect(workflow).toContain("persist-credentials: false");
+    expect(workflow).toContain("contents: read");
+    const probe = workflow.split("- name: Check issuer identities")[1].split("- name: Evaluate refresh")[0];
+    expect(probe).toContain("SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}");
+    expect(probe).not.toMatch(/npm run|GITHUB_OUTPUT|GITHUB_ENV|[.]env|checkout|upload-artifact/);
+    expect(workflow.replace(probe, "")).not.toMatch(/secrets\.|SEC_CONTACT_EMAIL/);
+    expect(workflow).not.toMatch(/: write|\.env\.local|git push|gh pr create|continue-on-error|--draft/);
+    expect(workflow).toContain("npm run market:reconcile");
+    expect(workflow).toContain("npm run memos:check");
+    for (const match of workflow.matchAll(/uses: [^@]+@(\S+)/g)) expect(match[1]).toMatch(/^[a-f0-9]{40}$/);
   });
 
   it("leaves the SEC client's pacing and User-Agent as the app sets them", () => {
-    expect(capture).toContain("new Client({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR })");
+    expect(capture).toContain("new Client({ contactEmail, cacheDir: process.env.EDGAR_CACHE_DIR");
     expect(capture).not.toMatch(/minIntervalMs|userAgent|User-Agent/);
   });
 });
