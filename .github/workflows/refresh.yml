@@ -71,6 +71,7 @@ jobs:
       - name: Check issuer identities
         if: steps.plan.outputs.skip == 'false' && (github.event_name == 'schedule' || inputs.mode == 'dry-run') && vars.DEEPVALUE_COLLECT_SEC != 'false'
         env:
+          TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
           MODE: ${{ inputs.mode || 'weekly' }}
         run: node --conditions=react-server --import tsx scripts/refresh/secProbe.ts --out "$RUNNER_TEMP/sec.json"

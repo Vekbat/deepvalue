@@ -7,6 +7,7 @@ import { z } from "zod";
 import { buildSnapshot } from "../../src/terminal/data";
 import { marketManifest } from "./manifest";
 import { SecProbeReport } from "./secProbe";
+import { activityCounts } from "./secActivity";
 import { MarketManifest, MarketStatus } from "../../src/data/marketStatus";
 import { freshness, target } from "../../src/data/reference/exchangeCalendar";
 import { Run, modes } from "./contract";
@@ -61,6 +62,8 @@ async function main() {
   const sec = values.sec ? SecProbeReport.parse(JSON.parse(readFileSync(values.sec,"utf8"))) : null;
   if (sec && (Date.now()-Date.parse(sec.retrieved)>150*60000 || Date.parse(sec.retrieved)>Date.now()))
     throw Error("Outdated SEC preflight");
+  const activity=sec?.activity;
+  const events=activity && activityCounts(activity);
   let published:z.infer<typeof MarketStatus>|null=null;
   if (mode==="weekly" || mode==="recovery" || (mode==="dry-run" && live)) {
     try {
@@ -83,6 +86,16 @@ async function main() {
     if (!live) holds.push("Live Treasury collection disabled");
     if (!sec) holds.push("Missing SEC issuer directory check");
     else if (!sec.success) { holds.push(sec.error!); retry ||= sec.retryable; }
+    else if (!activity || !events) holds.push("Missing SEC submission window");
+    else if (activity.previous!==saved.date || activity.session!==week.session ||
+      Date.parse(activity.sampled)>Date.now() || Date.parse(activity.sampled)<Date.parse(week.close)) {
+      holds.push("SEC filing window does not match the saved and requested sessions");
+    } else {
+      if(activity.interrupted) { retry=true; holds.push("SEC submissions check interrupted"); }
+      if(activity.failures.length) holds.push("Invalid or incomplete SEC submissions for "+activity.failures.length+" issuers");
+      if(events.periodic) holds.push(events.periodic+" periodic filings require mapping and reconciliation");
+      if(events.events) holds.push(events.events+" events require evidence review");
+    }
     if(week.session<saved.date)holds.push("Earlier session is ineligible for publication");
     if (live) {
       try {
@@ -127,6 +140,10 @@ async function main() {
     "",Object.entries(coverage.currencies).map(([ccy,date])=>ccy+" "+date).join(" · "),
     "",disclosures.checked+" disclosures, "+saved.reviewed+" matching reviews, "+saved.local+" local brief"+(saved.local===1?"":"s"),
     "",...(sec?["SEC directory "+sec.matched+"/"+sec.expected+" matched"]:[]),
+    ...(activity && events?["SEC submissions "+activity.checked+"/"+activity.expected+" · periodic "+events.periodic+
+      " · events "+events.events+" · deferred "+events.deferred,
+      ...activity.changes.filter(c=>c.periodic.count>0).slice(0,12).map(c=>" - "+c.symbol+" · "+c.periodic.count+" periodic · "+c.periodic.example),
+      ...activity.failures.slice(0,12).map(t=>" - "+t+" · filing window unavailable")]:[]),
     ...(treasury?["Latest Treasury observation "+treasury]:[]),
     ...foreign.map(item=>item.currency+" "+(item.observed??"unavailable")+" · "+item.status),
     ...(foreign.length?["CAD and CHF not collected · public reuse unconfirmed. Observation dates only."]:[]),

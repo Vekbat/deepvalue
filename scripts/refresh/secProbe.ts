@@ -1,11 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, realpathSync, writeFileSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { checkIdentity } from "./filings";
+import { Activity, inspectActivity } from "./secActivity";
+import { target } from "../../src/data/reference/exchangeCalendar";
+import { MarketManifest } from "../../src/data/marketStatus";
 import baseline from "./issuer-baseline.json";
 import { bounded, Transient } from "./sources";
 
@@ -28,8 +31,9 @@ export const SecProbeReport = z.strictObject({
   retrieved: z.iso.datetime(), digest: z.string().regex(/^[a-f0-9]{64}$/).nullable(),
   expected: z.literal(baseline.length), matched: z.int().min(0).max(baseline.length),
   blockers: z.array(z.string().refine(t => pinned.has(t))).max(baseline.length),
-  error: z.enum(errors).nullable(),
+  error: z.enum(errors).nullable(), activity: Activity.optional(),
 }).refine(r => {
+  if (r.activity && (!r.success || r.activity.sampled < r.retrieved)) return false;
   if (r.success !== (r.error === null) || r.retryable !== (r.error === errors.temporary) ||
       r.invalid !== (!r.success && !r.retryable)) return false;
   if (r.success || r.error === errors.mismatch)
@@ -87,31 +91,64 @@ function compare(bytes: Uint8Array) {
   return { blockers, digest: createHash("sha256").update(bytes).digest("hex") };
 }
 
-async function readDirectory(res: Response) {
+async function readJsonBytes(res: Response, url: string, limit: number) {
   const size = res.headers.get("content-length");
-  if (res.redirected || (res.url && res.url !== endpoint) || res.status !== 200 || !res.body ||
+  if (res.redirected || (res.url && res.url !== url) || res.status !== 200 || !res.body ||
       res.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json" ||
-      (size !== null && (!/^\d+$/.test(size) || Number(size) > maxBytes))) {
+      (size !== null && (!/^\d+$/.test(size) || Number(size) > limit))) {
     await res.body?.cancel().catch(() => {});
     throw Error(errors.invalid);
   }
   const reader = res.body.getReader();
-  const bytes = new Uint8Array(maxBytes);
+  const parts: Uint8Array[] = [];
   let offset = 0;
   for (;;) {
     const { done, value } = await reader.read().catch(() => { throw new Transient(errors.temporary); });
     if (done) break;
-    if (offset + value.length > maxBytes) {
+    if (offset + value.length > limit) {
       await reader.cancel().catch(() => {});
       throw Error(errors.invalid);
     }
-    bytes.set(value, offset);
+    parts.push(value);
     offset += value.length;
   }
-  return compare(bytes.subarray(0, offset));
+  return Buffer.concat(parts);
 }
 
 let nextStart = 0;
+function requestSec(url:string, limit:number, contact:string, get:typeof fetch, pause?:(ms:number)=>Promise<void>) {
+  return bounded(async signal => {
+    // Recheck after waking in case another caller started during the delay.
+    while (Date.now() < nextStart) await sleep(nextStart - Date.now(), undefined, { signal });
+    nextStart = Date.now() + 200;
+    const res = await get(url, {
+      headers: { "User-Agent": "deepvalue " + contact, Accept: "application/json" },
+      signal, redirect: "manual", cache: "no-store",
+    }).catch(() => { throw new Transient(errors.temporary); });
+    if ([403, 408, 429].includes(res.status) || res.status >= 500) {
+      await res.body?.cancel().catch(() => {});
+      const after = res.headers.get("retry-after") ?? "0";
+      const delay = /^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now();
+      throw new Transient(errors.temporary, Number.isFinite(delay) ? delay : budget);
+    }
+    return readJsonBytes(res, url, limit);
+  }, budget, pause);
+}
+
+// Fixed SEC host and validated numeric CIK only. The contact is never forwarded
+// to another domain, to the build, or to the evaluator reading the report.
+export async function probeActivity(previous:string, session:string, get = fetch) {
+  assertTrusted();
+  const parsed = z.email().max(254).safeParse(process.env.SEC_CONTACT_EMAIL);
+  if (!parsed.success) throw Error(errors.contact);
+  const contact = parsed.data;
+  return inspectActivity(previous, session, cik => {
+    if (!/^\d{10}$/.test(cik)) throw Error("Invalid issuer");
+    const url = "https://data.sec.gov/submissions/CIK" + cik + ".json";
+    return requestSec(url,32 * 1024 * 1024,contact,get);
+  });
+}
+
 export async function probeSec(get = fetch, pause?: (ms: number) => Promise<void>): Promise<SecProbeReport> {
   assertTrusted();
   const report = (error: SecProbeReport["error"], digest: string | null = null, blockers: string[] = []) =>
@@ -123,22 +160,7 @@ export async function probeSec(get = fetch, pause?: (ms: number) => Promise<void
   const contact = z.email().max(254).safeParse(process.env.SEC_CONTACT_EMAIL);
   if (!contact.success) return report(errors.contact);
   try {
-    const { digest, blockers } = await bounded(async signal => {
-      // Recheck after waking in case another caller started during the delay.
-      while (Date.now() < nextStart) await sleep(nextStart - Date.now(), undefined, { signal });
-      nextStart = Date.now() + 125;
-      const res = await get(endpoint, {
-        headers: { "User-Agent": "deepvalue " + contact.data, Accept: "application/json" },
-        signal, redirect: "manual", cache: "no-store",
-      }).catch(() => { throw new Transient(errors.temporary); });
-      if ([403, 408, 429].includes(res.status) || res.status >= 500) {
-        await res.body?.cancel().catch(() => {});
-        const after = res.headers.get("retry-after") ?? "0";
-        const delay = /^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now();
-        throw new Transient(errors.temporary, Number.isFinite(delay) ? delay : budget);
-      }
-      return readDirectory(res);
-    }, budget, pause);
+    const { digest, blockers } = compare(await requestSec(endpoint, maxBytes, contact.data, get, pause));
     return report(blockers.length ? errors.mismatch : null, digest, blockers);
   } catch (e) {
     return report(e instanceof Transient ? errors.temporary : errors.invalid);
@@ -151,7 +173,13 @@ async function main() {
   const out = join(realpathSync(dirname(resolve(path))), basename(path));
   if (out.startsWith(root + sep) || lstatSync(out, { throwIfNoEntry: false })) throw Error("Invalid report path");
   const report = await probeSec();
-  writeFileSync(out, JSON.stringify(report) + "\n", { flag: "wx", mode: 0o600 });
+  if (report.success && process.env.TARGET_FRIDAY) {
+    const window = target(z.iso.date().parse(process.env.TARGET_FRIDAY));
+    const saved = MarketManifest.parse(JSON.parse(readFileSync(join(root,".generated/market.json"),"utf8")));
+    if (saved.date < window.session && Date.parse(window.close) <= Date.now())
+      report.activity = await probeActivity(saved.date,window.session);
+  }
+  writeFileSync(out, JSON.stringify(SecProbeReport.parse(report)) + "\n", { flag: "wx", mode: 0o600 });
   // Source holds are handled by the evaluator alongside the other feeds.
   if (report.error) console.error(report.error);
 }
