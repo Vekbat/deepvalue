@@ -34,7 +34,8 @@ function host(answer: (requests: RequestRow[]) => unknown = requests => requests
   runInNewContext(asset("functions.js"), context);
   const runtime = (context as typeof context & { DeepValue: {
     literal: (s: string) => RequestRow | null;
-    shared: { clear: (key?: string) => void };
+    client: () => { lookup: (request: RequestRow) => Promise<unknown> };
+    shared: { clear: (key?: string) => void; pin: (key: string) => boolean; accepts: (key: string) => boolean };
     loadHistory: (text: string) => Promise<string>;
   } }).DeepValue;
   return { functions, fetch, runtime };
@@ -142,6 +143,31 @@ describe("Office.js shared runtime with a fixture host", () => {
     expect(split.slice(0, 100)).toEqual(Array(100).fill(120));
     expect(split[100]).toMatchObject({ code: "#N/A" });
     expect(JSON.stringify(fetch.mock.calls)).not.toContain("csv-");
+  });
+
+  it("isolates builder previews and reserves the inserted key until workbook refresh", async () => {
+    const { functions, fetch, runtime } = host();
+    const request = runtime.literal('=DV.GET("APD","EV_EBITDA","LTM")')!;
+    const preview = () => runtime.client().lookup(request);
+    const calculate = () => functions.GET("APD", "EV_EBITDA", "LTM");
+    const session = (key: string, value: number) => Response.json({ key, results: [{ ...observation, value }] });
+    fetch.mockResolvedValueOnce(session("a", 10)).mockResolvedValueOnce(session("b", 11));
+    expect(await preview()).toMatchObject({ key: "a", value: 10 });
+    expect(await preview()).toMatchObject({ key: "b", value: 11 });
+    expect(runtime.shared.accepts("b")).toBe(true);
+    expect(runtime.shared.pin("b")).toBe(true);
+    expect(runtime.shared.pin("c")).toBe(false);
+    // A rollover between writing the cell and Excel's asynchronous calculation
+    // must fail closed, even if the builder has already previewed the new data.
+    fetch.mockImplementation(async () => session("c", 12));
+    expect(await preview()).toMatchObject({ key: "c", value: 12 });
+    expect(await calculate()).toMatchObject({ code: "#N/A" });
+    runtime.shared.clear("c");
+    expect(await calculate()).toBe(12);
+    fetch.mockImplementation(async () => session("d", 13));
+    expect(await preview()).toMatchObject({ key: "d", value: 13 });
+    expect(await calculate()).toBe(12);
+    expect(fetch).toHaveBeenCalledTimes(6);
   });
 
   it("discards pre-refresh responses before they can set the next generation's key", async () => {

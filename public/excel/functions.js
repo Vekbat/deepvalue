@@ -58,6 +58,14 @@
     // One workbook generation uses one saved key, including across split
     // batches and cache expiry. Loading a CSV only invalidates pending lookups.
     let savedKey;
+    const accepts = key => !savedKey || savedKey === key;
+    // Reserve the verified key before writing a formula. Excel may invoke it
+    // asynchronously, after the service has advanced to another snapshot.
+    function pin(key) {
+      if (!accepts(key)) return false;
+      savedKey = key;
+      return true;
+    }
     const clear = (nextKey = savedKey) => {
       generation++;
       cache.clear();
@@ -80,7 +88,7 @@
         batch.forEach(({ request, resolve, epoch }, i) => {
           const row = results[i];
           if (generation !== epoch) resolve({ error: "Refresh in progress. Recalculate." });
-          else if (savedKey && key !== savedKey) resolve({ changed: true, error: "Saved snapshot changed. Preview and refresh in the DeepValue pane." });
+          else if (!accepts(key)) resolve({ changed: true, error: "Saved snapshot changed. Preview and refresh in the DeepValue pane." });
           else if (row?.error) resolve({ error: String(row.error) });
           else if ((request.snapshot !== "LATEST" && request.snapshot !== key) ||
             (row?.snapshot !== undefined && row.snapshot !== key)) resolve({ error: "Snapshot mismatch." });
@@ -119,7 +127,7 @@
       });
       return promise;
     }
-    return { lookup, clear };
+    return { lookup, clear, accepts, pin };
   }
 
   // Only preview direct literal formulas. Excel itself resolves references and

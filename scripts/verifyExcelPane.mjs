@@ -20,7 +20,7 @@ try {
     contentType: "application/javascript",
     body: `
       window.calls = [];
-      const cell = { address: "Local!A1", cellCount: 1, load() {}, getCell() { return this; }, calculate() { calls.push("calculate"); }, formulas: [[""]], valueTypes: [["Empty"]], values: [[0]] };
+      const cell = window.cell = { address: "Local!A1", cellCount: 1, load() {}, getCell() { return this; }, calculate() { calls.push("calculate"); }, formulas: [[""]], valueTypes: [["Empty"]], values: [[0]] };
       const sheet = { getUsedRangeOrNullObject() { return cell; }, getRange() { return { format: {font: {}} }; },
         getRangeByIndexes() { return {format: { autofitColumns() {} }}; }, activate() { calls.push("freeze"); } };
       window.Excel = {run: fn => fn({sync: async () => {}, workbook: { getSelectedRange: () => cell, worksheets: { add: () => sheet, getActiveWorksheet: () => sheet, items: [sheet], load() {} }}})};
@@ -43,9 +43,51 @@ try {
   const preview = page.locator("#result").filter({ hasText: priceDate });
   await preview.waitFor();
   assert.ok(Math.abs(parseFloat(await preview.innerText()) - multiple) < 1e-9);
+  // Simulate a deployment before the first insertion. A preview must neither
+  // pin the workbook runtime nor reuse an earlier preview's cached value.
+  const original = (await page.locator("#version").innerText()).split(" ").at(-1);
+  const earlier = (original.startsWith("a") ? "b" : "a").repeat(16);
+  const newer = "d".repeat(16);
+  let deployed = earlier;
+  let unavailable = false;
+  await page.route("**/api/terminal*", async route => {
+    const post = route.request().method() === "POST";
+    if (unavailable && post) return route.fulfill({status:503,json:{error:"fixture"}});
+    const response = await route.fetch();
+    const data = await response.json();
+    data.key = deployed;
+    if (post) {
+      const { requests } = route.request().postDataJSON();
+      data.results = data.results.map((row, i) => {
+        if (requests[i].snapshot !== "LATEST" && requests[i].snapshot !== deployed)
+          return { error: "Snapshot unavailable" };
+        if (row.snapshot) row.snapshot = deployed;
+        if (row.source) row.source = row.source.replace(original, deployed);
+        return row;
+      });
+    }
+    return route.fulfill({response,json:data});
+  });
+  const lookup = page.locator("#lookup");
+  const version = page.locator("#version");
+  const resultText = page.locator("#result");
+  await lookup.click();
+  await page.waitForFunction(() => !document.querySelector("#result").textContent.startsWith("Checking"));
+  assert.equal(await version.innerText(), "Saved snapshot " + earlier);
+  assert.equal(await page.locator("#insert").isDisabled(), true);
+  assert.equal(await page.locator("#freeze").isDisabled(), true);
+  await page.selectOption("#scope", "book");
+  await page.click("#inspect");
+  await page.locator("#status").filter({hasText:"0 DeepValue formulas"}).waitFor();
+  assert.equal(await page.locator("#refresh").isDisabled(), true);
+  await lookup.click();
+  await resultText.filter({hasText:earlier}).waitFor();
+  assert.ok(Math.abs(parseFloat(await preview.innerText()) - multiple) < 1e-9);
+  await page.locator("#insert").click();
+  await resultText.filter({hasText:"Formula inserted"}).waitFor();
+  assert.equal(await page.evaluate(() => window.cell.formulas[0][0]), '=DV.GET("APD","EV_EBITDA","LTM","LATEST")');
   const loaded = await page.evaluate(() => window.GET("APD", "EV_EBITDA", "LTM", "LATEST"));
   assert.ok(Math.abs(loaded - multiple) < 1e-9);
-  await page.locator("#insert").click();
   await page.locator("#freeze").click();
   for (const scope of ["selected", "sheet", "book"]) {
     await page.locator("#scope").selectOption(scope);
@@ -55,18 +97,18 @@ try {
     await page.locator("#status").filter({ hasText: "Recalculation requested" }).waitFor();
   }
   assert.deepEqual(await page.evaluate(() => window.calls), ["freeze", "calculate", "calculate", "calculate"]);
-  // Simulate a roll between a preview in one tab and a scoped refresh.
-  const earlier = (await page.locator("#version").innerText()).split(" ").at(-1);
-  const newer = (earlier.startsWith("a")?"b":"a").repeat(16);
-  let unavailable = true;
-  await page.route("**/api/terminal*", async route => {
-    if (unavailable && route.request().method()==="POST") return route.fulfill({status:503,json:{error:"fixture"}});
-    const response=await route.fetch();
-    const data=await response.json();
-    data.key=newer;
-    for (const row of data.results??[]) if (row.snapshot) row.snapshot=newer;
-    return route.fulfill({response,json:data});
-  });
+  // Once Excel owns the key, a pane preview must leave that generation
+  // intact until the existing formulas have been reviewed and refreshed.
+  deployed = "c".repeat(16);
+  await lookup.click();
+  await version.filter({hasText:deployed}).waitFor();
+  await lookup.click();
+  await resultText.filter({hasText:deployed}).waitFor();
+  assert.equal(await page.locator("#insert").isDisabled(), true);
+  assert.equal(await page.evaluate(async () => (await window.GET("APD", "PRICE", "CLOSE")).code), "#N/A");
+  // Another roll between the builder preview and a scoped refresh.
+  deployed = newer;
+  unavailable = true;
   await page.locator("#inspect").click();
   await page.locator("#status").filter({hasText:"could not be verified"}).waitFor();
   assert.equal(await page.locator("#refresh").isDisabled(),true);
@@ -103,6 +145,46 @@ try {
   assert.deepEqual(await page.evaluate(()=>window.HISTORY("DEMO","PRICE","2025-01-01","2025-01-07")), [["Date","Close USD"],["2025-01-06",20],["2025-01-07",21]]);
   assert.equal(await page.evaluate(async()=>(await window.HISTORY("DEMO","ADJUSTED_PRICE","2025-01-01","2025-01-07",window.DeepValue.historyKey()))[1][1]),19);
   assert.equal(await page.evaluate(async()=>(await window.HISTORY("DEMO","PRICE","2025-01-01","2025-01-07","csv-old")).code),"#N/A");
+  // Deleting the last DV formula must not leave the workbook locked. Only a
+  // verified whole-book review can release the former generation.
+  await page.selectOption("#kind", "GET");
+  await page.selectOption("#snapshot", newer);
+  deployed = "e".repeat(16);
+  await lookup.click();
+  await version.filter({ hasText: deployed }).waitFor();
+  assert.equal(await page.locator("#snapshot").inputValue(), "LATEST");
+  await lookup.click();
+  await resultText.filter({ hasText: deployed }).waitFor();
+  assert.equal(await page.locator("#insert").isDisabled(), true);
+  const setFormula = formula => page.evaluate(value => { window.cell.formulas = [[value]]; }, formula);
+  await setFormula("");
+  await page.selectOption("#scope", "selected");
+  await page.click("#inspect");
+  await page.locator("#status").filter({ hasText: "0 DeepValue formulas" }).waitFor();
+  assert.equal(await page.locator("#refresh").isDisabled(), true);
+  await page.selectOption("#scope", "book");
+  await page.click("#inspect");
+  await page.locator("#status").filter({ hasText: deployed }).waitFor();
+  await setFormula('=DV.GET("APD","PRICE","CLOSE")');
+  await page.click("#refresh");
+  await page.locator("#status").filter({ hasText: "formulas changed" }).waitFor();
+  assert.equal(await page.locator("#insert").isDisabled(), true);
+  await setFormula("");
+  await page.click("#inspect");
+  await page.locator("#status").filter({ hasText: deployed }).waitFor();
+  await page.click("#refresh");
+  await page.locator("#status").filter({ hasText: "Saved snapshot updated" }).waitFor();
+  await lookup.click();
+  await resultText.filter({ hasText: deployed }).waitFor();
+  assert.equal(await page.locator("#insert").isEnabled(), true);
+  assert.equal(await page.evaluate(() => window.GET("APD", "PRICE", "CLOSE")), quote.price);
+  assert.equal(await page.evaluate(async () => (await window.HISTORY("DEMO", "PRICE", "2025-01-01", "2025-01-07"))[1][1]), 20);
+  // Do not write a stale preview if the catalog changes at insertion time.
+  deployed = "f".repeat(16);
+  await page.click("#insert");
+  await version.filter({ hasText: deployed }).waitFor();
+  assert.equal(await page.evaluate(() => window.cell.formulas[0][0]), "");
+  assert.equal(await page.locator("#insert").isDisabled(), true);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   console.log("Excel pane fixture host OK. APD price, AAPL FY2025 sales, MSFT FY2025 margin, comparison rows, NVDA history", ...result.slice(0, 3), result[3].length, result[4].code);
