@@ -8,6 +8,7 @@ import { headlineWithComps } from "./lens";
 import type { KindHeadline } from "./kinds/types";
 import type { MemoFactsInput } from "./memoFacts";
 import { longDate, percent, perShare } from "./format";
+import { caseValuationNotice } from "./valuationNotice";
 
 export interface SavedBrief {
   digest: string;
@@ -102,7 +103,15 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
   const caveats: string[] = [];
   const price = quote?.price;
   const ticker = company.identity.ticker;
-  if (lens?.withheld || !first || !last || base.errors.length) {
+  // Withheld exactly as the evidence below it, the Overview and the workbook's Cover: no value per share by any method.
+  const withheld = caseValuationNotice(company, lens, subject.ebitda, base, comps.result.implied);
+  if (withheld && !lens?.withheld) {
+    return { headline: `Resolve the review before valuing ${name}`,
+      // The release gate admits a memo without sections only under this opening.
+      summary: "The model cannot support a base case while the figures are under review: the peer valuation the headline depends on is unavailable. Resolve the review before drawing a conclusion from the price.",
+      sections, caveats: ["Valuation withheld. See the withholding notice in the evidence below."] };
+  }
+  if (withheld || !first || !last || base.errors.length) {
     return { headline: `Resolve the reporting basis before valuing ${name}`,
       summary: "The model cannot support a base case on these inputs. Reconcile the reporting currency, share count and period with the filing before drawing a conclusion from the price.",
       sections, caveats: [lens?.withheld ? "Valuation withheld. See the reporting discrepancy in the evidence below." : "The current assumptions do not produce a usable cash flow forecast."] };

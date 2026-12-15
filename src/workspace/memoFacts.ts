@@ -17,6 +17,7 @@ import { SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from
 import type { PeerFigures } from "./peers";
 import type { CompsView } from "./relative";
 import type { FigureSource } from "./store";
+import { caseValuationNotice } from "./valuationNotice";
 
 /** Where a fact belongs in the list shown beside the memo. */
 export type FactGroup = "company" | "dcf" | "lbo" | "comps" | "precedents" | "notes";
@@ -105,10 +106,15 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   // ── Discounted cash flow ──────────────────────────────────────────────────
   group = "dcf";
   const base = results.dcf.base;
-  if (lens?.withheld) say("Caveat", lens.withheld);
-  if (lens?.review) say("Caveat on valuation reliability", lens.review);
+  // The memo reads the base case, withheld exactly as the Overview, the Terminal and the workbook's Cover withhold it.
+  // A withheld company states no value per share by any method; the model behind it is unchanged.
+  const withheld = caseValuationNotice(company, lens, subject.ebitda, base, comps.result.implied);
+  if (withheld) say("Caveat", withheld);
+  if (lens?.review && !withheld?.includes(lens.review)) say("Caveat on valuation reliability", lens.review);
   if (lens?.differentLens) say("Caveat on valuation method", lens.differentLens);
-  if (base.projectedFinancials.length > 0 && !base.errors.length && !lens?.withheld) {
+  if (withheld) {
+    say("DCF", "Withheld with the valuation. The DCF tab shows its cash flows as diagnostics only.");
+  } else if (base.projectedFinancials.length > 0 && !base.errors.length) {
     for (const c of VALUATION_CASES) {
       if (results.dcf[c].errors.length) continue;
       add("DCF value per share, " + CASE[c] + " case", perShare(results.dcf[c].impliedSharePrice), model(`Equity value ÷ diluted shares, in the ${CASE[c]} case. See the DCF tab.`));
@@ -162,7 +168,8 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
     add("Buyout exit multiple of EBITDA, base case", multiple(lbo.output.exitAnalysis.exitMultiple), input("An assumption on the LBO tab."));
     add("Buyout holding period", inputs.deal.exitYear + " years", input("An assumption on the LBO tab."));
     const price = results.sponsorPrice.base;
-    if (price.reason === null) {
+    if (withheld) say("What a sponsor could pay per share", "Withheld with the valuation.");
+    else if (price.reason === null) {
       const paying = (rate: number): FigureSource => model(`The entry price at which the buyout returns ${percent(rate, 0)} a year, solved by search. See the LBO tab.`);
       add("Price per share a sponsor could pay for a " + percent(SPONSOR_RETURN_BAND.minimum, 0) + " yearly return, base case", perShare(price.atMinimumReturn), paying(SPONSOR_RETURN_BAND.minimum));
       if (price.atDemandingReturn !== null) {
@@ -176,7 +183,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
 
   // ── Trading comparables ───────────────────────────────────────────────────
   group = "comps";
-  if (lens?.withheld) say("Trading comparables", "No result on this reporting basis.");
+  if (withheld) say("Trading comparables", "Withheld with the valuation.");
   else if (comps.result.implied.length > 0) {
     say("Trading comparables: peers", comps.peers.map((peer) => peer.name).join(", "));
     if (comps.peers.some((peer) => peer.price === null)) {
@@ -201,7 +208,8 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   // ── Precedent transactions ────────────────────────────────────────────────
   group = "precedents";
   const sample = inputs.deals.some((deal) => deal.sample);
-  if (sample || inputs.deals.length === 0 || precedents.implied.length === 0) {
+  if (withheld) say("Precedent transactions", "Withheld with the valuation.");
+  else if (sample || inputs.deals.length === 0 || precedents.implied.length === 0) {
     say("Precedent transactions", sample ? "No result: only sample deals are loaded, which are invented and must not be used." : "No result: too few real deals were entered.");
   } else {
     add("Precedent transactions: eligible deals", String(precedents.deals.filter(includedInPrecedents).length), { kind: "entry", note: "Completed library acquisitions and separately entered analyst terms on the Precedents tab." });
@@ -221,7 +229,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   group = "notes";
   for (const warning of company.warnings.filter((entry) => !entry.code.endsWith("-not-possible"))) say("Data note", warning.message);
   for (const note of notes) say("Note on the starting assumptions", note);
-  if (!lens?.withheld && !base.errors.length && base.enterpriseValue > 0 && base.terminalValue.tvAsPctOfEV > 0.75) {
+  if (!withheld && !base.errors.length && base.enterpriseValue > 0 && base.terminalValue.tvAsPctOfEV > 0.75) {
     say("Caveat", "The present value of cash flows beyond the explicit forecast accounts for most of enterprise value. Test the discount rate and the selected terminal assumptions.");
   }
   return facts;

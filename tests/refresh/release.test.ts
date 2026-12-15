@@ -261,10 +261,12 @@ describe("revalidate after promotion and before issuing the public receipt",()=>
 
 import { proposalReview, type ReviewInput } from "../../scripts/refresh/proposalReview";
 import { compareCoverage } from "../../scripts/refresh/moves";
+import { overrideHolds, pinnedPeriods } from "../../scripts/refresh/overrideGuards";
+import { readFileSync as readSaved } from "node:fs";
 
 it("independently holds beta shocks, changed peer pools, incomplete math, upstream holds and expired bridges",()=>{
   const c=proposal();
-  const periods={NVDA:"2026-10-25",AMZN:"2026-09-30",APD:"2026-09-30",SMCI:"2026-09-30"};
+  const periods:Record<string,string>=Object.fromEntries(Object.entries(pinnedPeriods).map(([t,[period]])=>[t,period]));
   const report:ReviewInput={rows:[{ticker:"NVDA",before:100,after:105,change:0.05,quote:0.01,reasons:[],
     contributions:{"quotes, actions and filings":1,rates:1,betas:3,"minority claims":0,residual:0}}],
     coverageChanges:[],withheld:[],holds:[]};
@@ -285,11 +287,22 @@ it("independently holds beta shocks, changed peer pools, incomplete math, upstre
   report.holds=["unresolved filing"];
   expect(decide().reasons.join()).toContain("unresolved filing");
   report.holds=[];
-  for(const t of Object.keys(periods) as (keyof typeof periods)[]) {
+  for(const t of Object.keys(periods)) {
     const original=periods[t];
     periods[t]=t==="NVDA"?"2027-01-31":"2026-12-31";
     expect(decide().decision).toBe("hold");
     expect(decide().reasons.join()).toContain(t==="NVDA"?"$65,528m":t+" override");
     periods[t]=original;
+  }
+});
+
+it("pins every period-limited mapping rule to the saved filing and holds the next one",()=>{
+  expect(Object.keys(pinnedPeriods).sort()).toEqual(["AMZN","APD","CIEN","CPRT","DELL","DUK","NVDA","SMCI","URI"]);
+  const saved=Object.fromEntries(Object.keys(pinnedPeriods).map(t=>[t,
+    JSON.parse(readSaved("src/data/demo/"+t+".json","utf8")).financials.source.latestFiledPeriod as string]));
+  expect(overrideHolds(saved)).toEqual([]);
+  for(const t of ["CPRT","CIEN","URI","DUK","DELL"]) {
+    const next={...saved,[t]:t==="DELL"?"2027-01-29":t==="CPRT"||t==="CIEN"?"2027-01-31":"2026-12-31"};
+    expect(overrideHolds(next)).toEqual([expect.stringMatching(new RegExp("^"+t+" override requires review for 20"))]);
   }
 });

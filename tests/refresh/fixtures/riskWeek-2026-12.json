@@ -1,0 +1,283 @@
+{
+ "description": "Peer risk inputs that moved over 10% in the Dec 8-11, 2026 week, with each company's headline before and after. Measured offline on the saved Dec 11 data with only src/data/reference/betas.json swapped between commit 2f2dc84c (published for 2026-12-08) and cac46843 (2026-12-11), so the beta step is the whole change.",
+ "coverageChanges": [
+  {
+   "ticker": "ADM",
+   "field": "peerBetaMedian",
+   "before": 0.182,
+   "after": 0.213,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "AMGN",
+   "field": "peerBetaMedian",
+   "before": 0.255,
+   "after": 0.281,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "APA",
+   "field": "peerBetaMedian",
+   "before": 0.254,
+   "after": 0.2145,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "BG",
+   "field": "peerBetaMedian",
+   "before": 0.182,
+   "after": 0.213,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "COP",
+   "field": "peerBetaMedian",
+   "before": 0.251,
+   "after": 0.198,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "CVX",
+   "field": "peerBetaMedian",
+   "before": 0.251,
+   "after": 0.198,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "DVN",
+   "field": "peerBetaMedian",
+   "before": 0.254,
+   "after": 0.2145,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "FANG",
+   "field": "peerBetaMedian",
+   "before": 0.254,
+   "after": 0.2145,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "REGN",
+   "field": "peerBetaMedian",
+   "before": 0.255,
+   "after": 0.281,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "TPL",
+   "field": "peerBetaMedian",
+   "before": 0.254,
+   "after": 0.2145,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "VRTX",
+   "field": "peerBetaMedian",
+   "before": 0.255,
+   "after": 0.281,
+   "reason": "beta move over 10%",
+   "blocking": true
+  },
+  {
+   "ticker": "XOM",
+   "field": "peerBetaMedian",
+   "before": 0.254,
+   "after": 0.2145,
+   "reason": "beta move over 10%",
+   "blocking": true
+  }
+ ],
+ "moves": [
+  {
+   "ticker": "VRTX",
+   "before": 489.845617854,
+   "after": 483.067667487,
+   "change": -0.013836911304206473,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": -6.777950367000017,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "REGN",
+   "before": 971.890239937,
+   "after": 959.355191688,
+   "change": -0.012897596594665467,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": -12.535048249000056,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "ADM",
+   "before": 86.6561653522,
+   "after": 87.4081919973,
+   "change": 0.008678282059256805,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": 0.7520266450999884,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "XOM",
+   "before": 209.066223834,
+   "after": 210.204541232,
+   "change": 0.005444769495161638,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": 1.138317397999998,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "CVX",
+   "before": 236.11125505,
+   "after": 237.256854532,
+   "change": 0.004851947789432558,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": 1.1455994819999944,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "COP",
+   "before": 220.880673113,
+   "after": 221.910846414,
+   "change": 0.004663935900235898,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": 1.0301733009999907,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "APA",
+   "before": 136.608193645,
+   "after": 137.152502471,
+   "change": 0.003984452260707521,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": 0.5443088259999911,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "DVN",
+   "before": 69.2995987538,
+   "after": 69.551138629,
+   "change": 0.0036297450450418706,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": 0.2515398751999953,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "AMGN",
+   "before": 565.391718876,
+   "after": 566.489203977,
+   "change": 0.001941105722563047,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": 1.097485100999961,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "BG",
+   "before": 97.53222611885344,
+   "after": 97.53222611885344,
+   "change": 0,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": 0,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "FANG",
+   "before": 75.77268367707212,
+   "after": 75.77268367707212,
+   "change": 0,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": 0,
+    "minority claims": 0,
+    "residual": 0
+   }
+  },
+  {
+   "ticker": "TPL",
+   "before": 281.264084311,
+   "after": 281.264084311,
+   "change": 0,
+   "quote": 0,
+   "reasons": [],
+   "contributions": {
+    "quotes, actions and filings": 0,
+    "rates": 0,
+    "betas": 0,
+    "minority claims": 0,
+    "residual": 0
+   }
+  }
+ ]
+}

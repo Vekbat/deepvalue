@@ -21,7 +21,9 @@ import {
   sourcesAndUsesRows,
   trancheRows,
 } from "@/workspace/tables/lbo";
+import { DIAGNOSTIC_LBO, LBO_WITHHELD_NOTE } from "@/workspace/valuationNotice";
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
+import { useValuationLead } from "./useFootballField";
 
 export function LboTab() {
   const { store, results, previousResults, defaults, financials, quote, company, fieldNotes } = useWorkspace();
@@ -29,6 +31,8 @@ export function LboTab() {
   const previous = useWorkspaceState((state) => state.previous);
   const edit = store.getState().edit;
   const activeCase = inputs.activeCase;
+  // Withheld exactly as on the Overview and the DCF: the returns stay as diagnostics, the price per share does not.
+  const { withheld } = useValuationLead(activeCase);
   const result = results.lbo[activeCase];
   const asCash = inputs.investmentsAsCash;
   const offer = offerPrice(inputs.deal);
@@ -41,7 +45,7 @@ export function LboTab() {
     const tables = (r: WorkspaceResults, i: typeof inputs) => {
       const active = r.lbo[i.activeCase];
       return {
-        summary: lboSummaryRows(r),
+        summary: lboSummaryRows(r, { withheld: !!withheld }),
         deal: dealRows(i, defaults, entry, r.transaction, edit),
         sourcesAndUses: sourcesAndUsesRows(r.transaction),
         tranches: trancheRows(i, defaults, r.transaction, edit),
@@ -72,7 +76,7 @@ export function LboTab() {
       };
     };
     return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
-  }, [results, previousResults, inputs, previous, defaults, entry, edit, lastFiscalYear, startsAt, financials]);
+  }, [results, previousResults, inputs, previous, defaults, entry, edit, lastFiscalYear, startsAt, financials, withheld]);
   const { now, before } = build;
 
   // Rows that rest on an estimated or missing line carry a reference mark, with the note at the exhibit's foot.
@@ -91,7 +95,7 @@ export function LboTab() {
     inputs.deal.entryMode === "premium" && inputs.deal.sharePrice !== null
       ? `At a ${percent(inputs.deal.premiumPct, 0)} premium`
       : `At ${multiple(inputs.deal.entryMultiple)} EBITDA`;
-  const summaryTitle =
+  const summaryTitle = withheld ? DIAGNOSTIC_LBO :
     base.ok && base.output.returns.grossIrr !== null && base.output.returns.grossMoic !== null
       ? `${priced}, a leveraged buyout (LBO) of ${company.identity.name} returns ${percent(base.output.returns.grossIrr)} a year and ${multiple(base.output.returns.grossMoic)} the equity over ${hold} years in the base case`
       : base.ok
@@ -148,6 +152,11 @@ export function LboTab() {
   return (
     <>
       <Exhibit lead title={summaryTitle} notes={marked.summary.notes} source="Source: model output for each case. The downside and upside also move the exit multiple one turn.">
+        {withheld && (
+          <div className="mb-3">
+            <Notice tone="warning">{withheld} {LBO_WITHHELD_NOTE}</Notice>
+          </div>
+        )}
         {!result.ok && (
           <div className="mb-3">
             <Notice tone="error">{result.error}</Notice>

@@ -8,6 +8,7 @@ import { parseArgs } from "node:util";
 import { chromium, webkit } from "playwright-core";
 import Excel from "exceljs";
 import parity from "./parity.cjs";
+import { leavingWindow } from "./interruptedPrefetch.mjs";
 
 const { values: flags } = parseArgs({ options: { public: { type: "boolean" }, receipt: { type: "string" } } });
 const port = Number(process.env.PORT || 3917);
@@ -115,7 +116,14 @@ for (const [driver, width, height] of sizes) {
     let page;
     let sameTab = false;
     const errors = [];
-    context.on("page", tab => tab.on("pageerror", error => errors.push(new URL(tab.url()).pathname + " " + error.name + " " + error.message)));
+    const excused = [];
+    // Excuse only an RSC prefetch interrupted by our own same-tab goto, on the
+    // tab being left and before the destination commits. Every other error fails.
+    let leaving = null;
+    context.on("page", tab => tab.on("pageerror", error => {
+      const text = new URL(tab.url()).pathname + " " + error.name + " " + error.message;
+      (leaving?.excuses(tab, error) ? excused : errors).push(text);
+    }));
     await context.route("**/*", route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
@@ -129,7 +137,14 @@ for (const [driver, width, height] of sizes) {
     const button = name => page.getByRole("button", { name, exact: true });
     async function visit(path) {
       if (!sameTab || !page) page = await context.newPage();
-      const response = await page.goto(origin + path, { waitUntil: "networkidle" });
+      leaving = leavingWindow(page, origin, origin + path);
+      let response;
+      try {
+        response = await page.goto(origin + path, { waitUntil: "networkidle" });
+      } finally {
+        leaving.close();
+        leaving = null;
+      }
       assert.equal(response.status(), 200);
       assert.equal(new URL(page.url()).pathname, path.split("?")[0]);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), path + " page overflow");
@@ -200,7 +215,8 @@ for (const [driver, width, height] of sizes) {
       const start = page;
       assert.equal(await journey(), displayed);
       assert.equal(page, start);
-      console.log("WebKit", width, height, "same-tab navigation passed");
+      console.log("WebKit", width, height, "same-tab navigation passed" +
+        (excused.length ? "; excused interrupted prefetch: " + excused.join("; ") : ""));
     }
     console.log(driver.name(), width, height, "dates, Terminal, research and HCA workbook passed");
   } finally {

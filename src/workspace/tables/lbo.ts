@@ -43,8 +43,9 @@ const dollars = (value: number | null | undefined, formula: string): SheetCell =
 
 const valueColumn: SheetColumn[] = [{ key: "value", label: "Value" }];
 
-/** Returns for each case, side by side. */
-export function lboSummaryRows(results: WorkspaceResults): { columns: SheetColumn[]; rows: SheetRow[] } {
+/** Returns for each case, side by side. A withheld valuation keeps the returns
+ * as diagnostics but leaves out what a sponsor could pay per share. */
+export function lboSummaryRows(results: WorkspaceResults, { withheld = false }: { withheld?: boolean } = {}): { columns: SheetColumn[]; rows: SheetRow[] } {
   const each = (build: (output: LBOOutput) => SheetCell, formula: string): SheetCell[] =>
     VALUATION_CASES.map((c) => {
       const result: LboResult = results.lbo[c];
@@ -71,7 +72,7 @@ export function lboSummaryRows(results: WorkspaceResults): { columns: SheetColum
       row("exitEquity", "Sponsor proceeds at exit", (o) => dollars(o.returns.sponsorExitEquity, "Equity value at exit, never below nothing, × the sponsor's share of the equity, less any shortfall in the exit year settled from the sale."), "total"),
       row("moic", "Multiple of money", (o) => model(o.returns.grossMoic, "multiple", "Sponsor proceeds, including any dividends, ÷ sponsor equity invested.", 2), "total"),
       row("irr", "Internal rate of return", (o) => model(o.returns.grossIrr, "percent", "The yearly rate at which the sponsor's proceeds, discounted, equal the equity invested."), "total"),
-      ...sponsorPriceRows(results),
+      ...(withheld ? [] : sponsorPriceRows(results)),
     ],
   };
 }

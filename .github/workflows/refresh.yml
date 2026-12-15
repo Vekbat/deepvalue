@@ -279,10 +279,14 @@ jobs:
         run: node scripts/refresh/publish.mjs propose
       - name: Validate the exact tested tree and compute verdict
         if: needs.collect.outputs.state == 'collected'
+        id: verify
         env:
           HEAD_SHA: ${{ steps.propose.outputs.head }}
           BRANCH: ${{ steps.propose.outputs.branch }}
         run: node --conditions=react-server --import tsx scripts/refresh/verifyProposal.ts
+      - name: Record non-retryable hold
+        if: failure() && steps.verify.outputs.result == 'hold'
+        run: echo 'Proposal review held publication. Previous release retained.' >> "$GITHUB_STEP_SUMMARY"
       - name: Merge qualifying data only and verify production
         if: needs.collect.outputs.state == 'collected'
         id: merge

@@ -118,27 +118,27 @@ it.each(["8-K","8-K/A"])("screens the entire %s officer notice, including the ex
     expect((await inspect(extra)).result.holds).toHaveLength(1);
 });
 
-it.each(["7.01","8.01"])("pairs 2.02 + %s only to a sole original same-day periodic filing",async item=>{
-  const body=current("Item 2.02 Quarterly financial results. Item "+item+" Release.");
-  const press="Quarterly financial results for the fiscal year.";
-  const get=(extra:string)=>collect("8-K",body,["2.02",item,"9.01"],press+extra);
-  const {activity,documents,result}=await get("");
+it.each([[],["7.01"],["8.01"]])("never clears an Item 2.02 earnings release automatically (%j)",async(...extra)=>{
+  // Word lists could not catch every guidance, issuance or debt disclosure in
+  // a release (footnote markers, split words, synonyms), so every release
+  // goes to a reviewer, who records "filed-basis" or "reconciled".
+  const items=["2.02",...extra.flat(),"9.01"];
+  const body=current("Item 2.02 Quarterly financial results."+extra.flat().map(item=>" Item "+item+" Release.").join(""));
+  const press=(text:string)=>collect("8-K",body,items,"Fourth quarter financial results for the fiscal year."+text);
+  const {activity,documents,urls,result}=await press("");
   expect(result.holds).toHaveLength(1);
+  // Nothing is fetched or kept for an automatic decision.
+  expect(urls).toEqual([]);
+  expect(documents).toEqual([]);
+  // Paired with a sole same-day 10-Q, it still holds.
   const target={cik,accession:"0000019617-26-654322",form:"10-Q",filed:day,accepted,period:"2026-10-31"};
-  const row=activity.changes[0];
-  row.reports=[{target,review:"not-requested"}];
-  row.periodic={count:1,example:target.accession};
-  expect(reviewTransactions(activity,documents).reviews[0]).toMatchObject({disposition:"reconciled",periodicAccession:target.accession});
-  for(const conflict of [" Merger"," Offering"," Special dividend"," Buyback"," Outlook"," Issued debt"," Guidance"]) {
-    expect(reviewTransactions(activity,(await get(conflict)).documents).holds).toHaveLength(1);
-  }
-  for(const change of [{form:"10-Q/A"},{period:"2026-06-30"},{accepted:"2026-12-16T11:00:00.000Z"}]) {
-    row.reports[0].target={...target,...change};
-    expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
-  }
-  row.reports=[{target,review:"not-requested"},{target:{...target,accession:"0000019617-26-654323"},review:"not-requested"}];
-  row.periodic.count=2;
+  activity.changes[0].reports=[{target,review:"not-requested"}];
+  activity.changes[0].periodic={count:1,example:target.accession};
   expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
+  for(const signal of [" We expect diluted EPS of $5.10 to $5.20 next fiscal year.",
+    " We placed $500 million of Senior Notes1 with institutional investors."," We closed a $300 million term-loan facility.",
+    " We raised US$500 million in a private sale."," We expect dilu<!-- break -->ted EPS of $5.10."])
+    expect((await press(signal)).result.holds,signal).toHaveLength(1);
 });
 
 it("distinguishes existing exchange listings and historical agreements from new debt and attachments",async()=>{
@@ -148,6 +148,43 @@ it("distinguishes existing exchange listings and historical agreements from new 
     .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
   expect((await inspect(old)).result.reviews[0].disposition).toBe("governance");
   for(const conflict of ["New senior notes",old.replace("2025","2026"),old+" Exhibit 10.3","Issued debt",
-    old+" Merger",old+' <a href="press.htm">Agreement</a>'])
-    expect((await inspect(conflict)).result.holds).toHaveLength(1);
+    old+" Merger",old+' <a href="press.htm">Agreement</a>',
+    // Signals the screen used to miss, in the text or as rendered.
+    "We placed $500 million of Senior Notes1.","We placed a new unsecured note due 2033.","We closed a $300 million term-loan facility.",
+    "We raised US$500 million.","We will borrow $100 million.","Shares is<span>sued</span> to the director.",
+    "Shares is<!-- -->sued to the director.","A quarterly divi<b>dend</b>."])
+    expect((await inspect(conflict)).result.holds,conflict).toHaveLength(1);
+  // A listed note on the cover is not a new issue: senior or not, with its
+  // ticker in an adjacent span, and with hidden XBRL whose closing tag has a space.
+  const listing=(text:string)=>collect("8-K",current(text+" Item 5.02 The board appointed a director. "+old)
+    .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
+  // A biography that names a stock exchange or an equity desk is not a share grant.
+  expect((await listing(cover+" He co-led the equity research department of a bank listed on the New York Stock Exchange."))
+    .result.reviews[0].disposition).toBe("governance");
+  for(const text of [cover.replace("Senior Notes","Notes"),
+    cover.replace("2031 EX31","<span>2031</span><span>EX31</span>"),
+    cover+' <ix:header><ix:hidden>Secured notes</ix:hidden></ix:header >'])
+    expect((await listing(text)).result.reviews[0].disposition,text).toBe("governance");
+  // With the listing exempt, the appointment's own text must still hold a share issue, whatever the punctuation.
+  const adjacent=cover.replace("2031 EX31","<span>2031</span><span>EX31</span>");
+  for(const issue of [" In connection with the appointment, 2,000,000 shares of common stock were issued.",
+    " The Company is<span>sued</span>, as a signing bonus, 2,000,000 shares of common stock to the director.",
+    " The Company issues 2,000,000 shares to the director."," 2,000,000 shares were issued; the director joins the board."])
+    for(const text of [adjacent,cover])
+      expect((await listing(text+issue)).result.holds,issue).toHaveLength(1);
+  // Any share count or equity grant in the items holds, whatever the verb or markup.
+  const appointment=(text:string,grant:string)=>collect("8-K",current(text+" Item 5.02 The board appointed a director."+grant+" "+old)
+    .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
+  for(const grant of [" The director was granted 2,000,000 shares of common stock."," She will receive 50,000 restricted stock units.",
+    " Two million shares were allotted to him."," He received 1.5 million options."," Shares awarded to the director vest in 2027.",
+    " He will receive an initial grant of restricted stock units."," She was awarded options to purchase common stock.",
+    " He receives 2,0<span>00,000</span> shares."," The director was gr<b>anted</b> stock options."])
+    for(const text of [adjacent,cover])
+      expect((await appointment(text,grant)).result.holds,grant).toHaveLength(1);
+  // A salary, a biography or a share count on the cover alone stays governance.
+  for(const text of [" He will receive an annual base salary."," He served 12 years in the equity research department.",
+    " She was awarded an MBA in 2019 and later joined the New York Stock Exchange."])
+    expect((await appointment(cover,text)).result.reviews[0].disposition,text).toBe("governance");
+  expect((await appointment(cover.replace("Indicate","Common Stock 1,000 shares outstanding. Indicate"),""))
+    .result.reviews[0].disposition).toBe("governance");
 });

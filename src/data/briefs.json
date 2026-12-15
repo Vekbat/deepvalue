@@ -1097,7 +1097,7 @@
     ]
   },
   "APTV": {
-    "digest": "ba4e5eded53f276dc2433e7a61ac3306f9dad884138a67c6778a419808bef289",
+    "digest": "57ae01c24cde17a8a47f91f099f9803b91f2640ab90b1c470cb89e555fdcd488",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -1331,7 +1331,7 @@
     }
   },
   "BA": {
-    "digest": "fd9acbd8e02ac1ac34d409070d0e05ae4c0e4c8bf581a80aa825feaf0eb40454",
+    "digest": "4b77dcc65435d0696ab297be7b4e809448991ccaad2fbeabe2d35ce3fc0a4ef5",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -2934,7 +2934,7 @@
     ]
   },
   "COST": {
-    "digest": "76e49933c2f90c5b3c235972fa3c94c0808f390e251850a27bb03091cf5dd436",
+    "digest": "c89ca7fa2a55c4d9cd1fb282e8c30f5feaa495dd90bdcd7a95eeaa44565ee8d6",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -2980,7 +2980,7 @@
     ]
   },
   "CPRT": {
-    "digest": "499ac1c504fbb80719b7ea3ccd38a0df78681cf65ac2af91c522e4d6f521ba95",
+    "digest": "bddfa0ce8e3ebd4e8fb48b666368a0424191f8ee02e049a64476cabe240ba1e3",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -5002,7 +5002,7 @@
     ]
   },
   "FDX": {
-    "digest": "558f3ff2f22e1a5bb9d12c44539dca0bdb67bd775eca10e023a8682f211db3f9",
+    "digest": "d00f03c97df5b13cfdce81f8a1e6b06b4073d136867beb1ef3dd83b64cb734b6",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -5469,7 +5469,7 @@
     }
   },
   "GDDY": {
-    "digest": "70195c2951d5b1768161563c98d41345b966deea57a6f3d54a2b2ae8972c6644",
+    "digest": "ec552f1754096cc4c17aae49d7dcbcd58758358a2157f5edbaa5011e56cef3f4",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -6156,7 +6156,7 @@
     }
   },
   "HON": {
-    "digest": "7653c0145bbe61ee305c1d65736c1672977adba31473674ea39ff6d7d4685ca0",
+    "digest": "650adb5ec23499a10238005f46196c1e58c6a9b5afcc2b728ed2f22d1e7798bb",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -6611,7 +6611,7 @@
     }
   },
   "IFF": {
-    "digest": "7a25a35747ab0f59a9d466ecae7d9d3b5b682f63eb7abca1a0af5f99f92021a9",
+    "digest": "b1c230b526443ab17951afdc634457ecf99a9314e4bdb4e95fbbf35fdea97d4b",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -8649,31 +8649,20 @@
     }
   },
   "MRNA": {
-    "digest": "1eb2404ea4d07a7e3b32f0cfe3c113de7a03ef3aad6acfe912c21dc77d869fbc",
+    "digest": "4cd27de60718fba36ae920c1652298be7518956af52d2a649280487fe51432e0",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
-      "headline": "What would turn MRNA’s cash flow positive?",
-      "summary": "The share price is $235.11.The base cash flows leave no positive modeled value for common shareholders. Treat that as a warning about the assumptions rather than a forecast of a wipeout.",
-      "sections": [
-        {
-          "heading": "Which earnings deserve a multiple?",
-          "paragraphs": [
-            "Start with the peer range and check the cash conversion of its constituents. A median EBITDA multiple will overstate relative value if this business has to spend more than peers to maintain the same earnings."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Every forecast year consumes cash. Build a runway from unrestricted cash, recurring losses and committed investment, then test whether new financing would dilute existing holders before break-even."
-          ]
-        }
-      ],
+      "headline": "Resolve the review before valuing Moderna",
+      "summary": "The model cannot support a base case while the figures are under review: the peer valuation the headline depends on is unavailable. Resolve the review before drawing a conclusion from the price.",
+      "sections": [],
       "caveats": [
-        "There is no positive peer median value on the selected basis. Check peer coverage and the claims ahead of equity.",
-        "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
+        "Valuation withheld. See the withholding notice in the evidence below."
       ]
-    }
+    },
+    "reviewReasons": [
+      "thesis"
+    ]
   },
   "MRSH": {
     "digest": "6591fba32e533dc884b87addf0345406e9851e166073b14cf093d19be6f529df",
@@ -11499,7 +11488,7 @@
     }
   },
   "SPGI": {
-    "digest": "c7400b45cf26bb2395c0bca57b0887298002b1c402fd898ff3c925505ab3bf16",
+    "digest": "395b40a4a4c94ea2ffb904650899cdfe1060276c2fcd2306e614342e269099a8",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -11536,7 +11525,7 @@
     }
   },
   "STE": {
-    "digest": "ff3ac1ed961b73b1c86c00013a20c635e7b738b7d266bbfd385aea52772cd1b7",
+    "digest": "52c5d3e020f370e9ec953afa0fbbb6e804eda07cc72cbc6a41f259087b317f47",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -12349,43 +12338,20 @@
     }
   },
   "TSLA": {
-    "digest": "b138bb4dc4fae2f969975402ca2d82775aef6fd71f948212b74f0259e181e92b",
+    "digest": "96d54a43784ef7603842233fd8c0ba360b4db07ee9b8c39b49947166a99d2605",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
-      "headline": "How much of TSLA’s EBITDA survives reinvestment?",
-      "summary": "The share price is $349.17. The base case DCF gives $26.29 per share.",
-      "sections": [
-        {
-          "heading": "Which earnings deserve a multiple?",
-          "paragraphs": [
-            "Start with the peer range and check the cash conversion of its constituents. A median EBITDA multiple will overstate relative value if this business has to spend more than peers to maintain the same earnings."
-          ]
-        },
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 88.9%. Base case compound annual revenue growth is 6.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $30.66. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "First-year capital spending absorbs 9.9% of revenue and more than half of projected EBITDA. Split maintenance spending from expansion. Only the latter offers a plausible source of cash relief once projects finish."
-          ]
-        }
-      ],
+      "headline": "Resolve the review before valuing Tesla",
+      "summary": "The model cannot support a base case while the figures are under review: the peer valuation the headline depends on is unavailable. Resolve the review before drawing a conclusion from the price.",
+      "sections": [],
       "caveats": [
-        "There is no positive peer median value on the selected basis. Check peer coverage and the claims ahead of equity.",
-        "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
+        "Valuation withheld. See the withholding notice in the evidence below."
       ]
-    }
+    },
+    "reviewReasons": [
+      "thesis"
+    ]
   },
   "TSN": {
     "digest": "2432c95976e4f7eee019d2de8b0835092dd89801e9555644142d9c1771cc71ff",

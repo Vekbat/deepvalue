@@ -23,7 +23,12 @@ const directory = (event: EventTarget) =>
 
 function candidate(event: EventTarget) {
   const items=event.items.filter(x=>x!=="9.01").join(",");
-  if(event.classification==="results") return event.form==="8-K" && ["2.02","2.02,7.01","2.02,8.01"].includes(items);
+  // An earnings release is never cleared automatically, so none is fetched.
+  // Three reviews found guidance, issuance and debt that no word list caught:
+  // footnote markers, split words, synonyms. A reviewer records "filed-basis"
+  // or "reconciled" in the archive. On Dec 8-11 all eight releases were held
+  // anyway.
+  if(event.classification==="results") return false;
   if (event.classification !== "other") return false;
   if (event.form === "424B3") return event.cik === "0000019617";
   if (["DEF 14A","DEFA14A","S-8","S-8 POS","EFFECT"].includes(event.form)) return true;
@@ -41,7 +46,7 @@ function releaseName(body: string) {
 
 function text(page: Page) {
   return page.body.replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(style|script|ix:header)\b[^>]*>[\s\S]*?<\/\1>/ig, " ")
+    .replace(/<(style|script|ix:header)\b[^>]*>[\s\S]*?<\/\1\s*>/ig, " ")
     .replace(/<[^>]*>/g, " ")
     .replace(/&#(x[0-9a-f]+|\d+);/ig, (_, n: string) => {
       const value = /^x/i.test(n) ? parseInt(n.slice(1),16) : Number(n);
@@ -49,6 +54,13 @@ function text(page: Page) {
     }).replace(/&nbsp;/ig, " ").replace(/&amp;/ig, "&").replace(/[\u200b-\u200d\ufeff]/g, "")
     .replace(/\s+/g, " ").trim();
 }
+
+// Inline formatting or a comment can split a word: "divi<span>dend</span>",
+// "dilu<!-- -->ted". The signal screen also reads each document with those
+// removed outright, as a browser renders it. The hidden XBRL header is still
+// dropped whole.
+const INLINE = /<\/?(?:span|font|b|i|u|em|strong|sup|sub|small|a|ix:(?!header\b)[a-z]+)\b[^>]*>/gi;
+const rendered = (page: Page) => text({ ...page, body: page.body.replace(/<!--[\s\S]*?-->/g, "").replace(INLINE, "") });
 
 function wrapped(page: Page, type: string) {
   const header = page.body.match(/^\s*<DOCUMENT>\s*<TYPE>([^\r\n<]+?)\s+<SEQUENCE>(\d+)\s+<FILENAME>(\S+)\s/i);
@@ -108,11 +120,26 @@ function paymentDates(t: string) {
 function conflict(t:string) {
   // An exchange-listed security on the 8-K cover is not a new issue. Keep
   // the full unmodified text for the competing and issuance checks.
+  // Callers also pass the rendered text (see INLINE).
   const notes=t.replace(/(Securities registered pursuant to Section 12\(b\).{1,3000}?)(?=Indicate by check mark)/i,
-    cover=>cover.replace(/\d+\.\d+% Senior Notes due (?:[A-Za-z]+ )?\d{4} [A-Z0-9]+ (?:The NASDAQ Stock Market LLC|New York Stock Exchange)/gi," "));
-  return material(t) || /senior notes/i.test(notes) || /offering|issuance|issuing|\bissued (?!a (?:press|news) release)|issue (?:new |additional )?(?:shares|stock|notes|debt)|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement|capital raise|borrow(?:ing|ed)|sale of securities|debt securities/i.test(t) ||
-    /offering|issuance|issuedshares|specialdividend|buyback|capitalupdate|guidance|repurchase|divestiture/i.test(t.replace(/\s/g,""));
+    cover=>cover.replace(/\d+\.\d+% (?:Senior )?Notes due (?:[A-Za-z]+ )?\d{4}\s*[A-Z0-9]+\s*(?:The NASDAQ Stock Market LLC|New York Stock Exchange)/gi," "));
+  // Any note, debenture or term loan outside the cover, footnote markers
+  // included ("Senior Notes1"), money raised and any form of "borrow" hold.
+  // So does "issued" before any punctuation ("shares were issued."), unless
+  // it issued a press or news release.
+  return material(t) || /\b(?:senior|secured|unsecured|subordinated|convertible|exchangeable|guaranteed) notes?(?![a-z])|\bnotes? (?:due|maturing)\b|debentures?(?![a-z])|term[- ]loan|\braised\b/i.test(notes) || /offering|issuance|issuing|\bissued\b(?! a (?:press|news) release)|\bissues?\b[^.;]{0,60}?\b(?:shares|stock|notes|debt|securities)\b|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement|capital raise|borrow|sale of securities|debt securities/i.test(t) ||
+    /offering|issuance|issued(?!a(?:press|news)release)|dividend|borrow|buyback|capitalupdate|guidance|repurchase|divestiture/i.test(t.replace(/\s/g,""));
 }
+
+// An officer 8-K that counts shares or equity awards, or grants, awards,
+// issues, allots or sells them, changes what holders own. Read from the first
+// item heading on, so the cover's listed classes do not count. On Dec 8-11
+// every officer 8-K this matches (APO, EIX, HII, HPQ, PANW, T) was held for
+// other reasons; none of the six cleared ones matches.
+const SHARE_COUNT = /\b\d[\d,.]*\s*(?:million\s+|thousand\s+)?(?:(?:class [a-z] )?(?:common |ordinary )?shares?|(?:restricted |performance )?stock(?: units?)?|units?|options?|warrants?|RSUs?|PSUs?)\b/i;
+const EQUITY = String.raw`(?:shares?|stock(?! exchange| market)(?: units?)?|RSUs?|PSUs?|options?|warrants?)`;
+const SHARE_GRANT = new RegExp(String.raw`\b(?:grant|award|issu|allot|sold|sell)\w*\b[^.;]{0,80}\b${EQUITY}\b|\b${EQUITY}\b[^.;]{0,80}\b(?:grant|award|issu|allot|sold)\w*`, "i");
+const items = (t: string) => t.slice(Math.max(t.search(/\bitem \d\.\d\d\b/i), 0));
 
 function missingAttachment(t:string,event:EventTarget) {
   // A prior employment agreement cited by filing date does not imply a new
@@ -128,6 +155,7 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
   if (!candidate(event) || primary.url !== directory(event) + primary.name ||
       (exhibit && exhibit.url !== directory(event) + exhibit.name)) return;
   const t = text(primary);
+  const shown = rendered(primary);
   if (/undeclared automated tool|rate threshold exceeded/i.test(t)) return;
   if (event.form === "424B3") {
     const screened=t.replace(/notional financing cost|selected risk considerations|transaction referencing the index/ig, "")
@@ -137,7 +165,7 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
     return;
   }
   if (event.form==="DEFA14A" || event.form==="DEF 14A") {
-    if (!exhibit && wrapped(primary,event.form) && !conflict(t) && t.length<16000 && /schedule 14A/i.test(t) &&
+    if (!exhibit && wrapped(primary,event.form) && !conflict(t) && !conflict(shown) && t.length<16000 && /schedule 14A/i.test(t) &&
         /annual meeting/i.test(t) && /proxy (?:materials|statement)|proxyvote\.com/i.test(t) &&
         /elect.{1,60}directors/i.test(t) && /ratif.{1,130}(?:independent registered public accounting firm|auditor)/i.test(t) &&
         !/[$€£¥]|special (?:stockholders? |shareholders? )?meeting|amend|authoriz|contest|(?:amend|modify|change) (?:the )?charter|increase|incentive plan|shareholder proposal|dissident|opposition|reincorporat|adjourn/i.test(t)) return "governance";
@@ -146,7 +174,7 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
   if (["S-8","S-8 POS","EFFECT"].includes(event.form)) {
     // Standard S-8 registrations issue shares. Require affirmative removal of
     // unsold plan shares. A bare effectiveness notice never proves this.
-    if (!exhibit && wrapped(primary,event.form) && !conflict(t) && t.length<16000 &&
+    if (!exhibit && wrapped(primary,event.form) && !conflict(t) && !conflict(shown) && t.length<16000 &&
         /form s-8\b/i.test(t) && /employee (?:benefit|savings|stock) plan/i.test(t) &&
         /deregister(?:s|ing)? all (?:remaining|unissued) shares/i.test(t) &&
         /no additional (?:shares|securities)/i.test(t) && !/new shares|register additional|resale|proceeds/i.test(t)) return "registration";
@@ -164,16 +192,15 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
   const release=exhibit?text(exhibit):"";
   if(/undeclared automated tool|rate threshold exceeded/i.test(release)) return;
   const full=t+" "+release;
-  if(event.classification==="results") {
-    // Only the subject of this form is allowed. All the other competing
-    // signals, including guidance, remain disqualifying in either document.
-    if (exhibit && release.length<=60000 && /(?:financial results|earnings)/i.test(release) &&
-      /(?:quarter|fiscal year)/i.test(release) && !conflict(full.replace(/financial results|earnings/ig," "))) return "results";
-    return;
-  }
+  const releaseShown=exhibit?rendered(exhibit):"";
+  const fullShown=shown+" "+releaseShown;
+  // Unreachable while candidate() refuses earnings releases.
+  if(event.classification==="results") return;
   if (material(t) || material(release) || release.length>12000) return;
   if (event.items.includes("5.02")) {
-    if(conflict(full)) return;
+    if(conflict(full) || conflict(fullShown)) return;
+    if([items(t)+" "+release,items(shown)+" "+releaseShown]
+      .some(x=>SHARE_COUNT.test(x) || SHARE_GRANT.test(x))) return;
     const role=/appoint|retir|elect|resign|leadership|officer transition|succeed|step down/i;
     if(!/director|officer|president|chair|chief|board/i.test(t)) return;
     if(event.items.includes("7.01")) {
