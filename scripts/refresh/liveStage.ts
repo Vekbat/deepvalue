@@ -36,33 +36,53 @@ const SLOPE_REASONS=["beta move over 10%","sign reversal","zero baseline"];
  * both. That contribution is held at 10% of the prior value. */
 export const slopeNoise=(c:Pick<Coverage,"field"|"reason">)=>SLOPE.test(c.field) && SLOPE_REASONS.includes(c.reason);
 export const isRiskField=(field:string):field is typeof RISK_FIELDS[number]=>(RISK_FIELDS as readonly string[]).includes(field);
+/** A peer or starting beta moving 10% can leave the valuation untouched: a
+ * peer median of 0.18 against a 0.5 floor, or a headline led by peer
+ * multiples. Its effect is the staged beta step, so that move is recorded
+ * rather than held when the step stays within 2% of the prior headline. The
+ * Dec 8-11 week moved 12 such medians by at most 1.4%. Membership changes,
+ * sign reversals, zero baselines, a missing headline on either side and a
+ * ticker without a finite attribution still hold. */
+export const RISK_MATERIALITY=0.02;
+type Move=Staged["moves"][number];
+export function riskNoise(c:Pick<Coverage,"ticker"|"field"|"reason">,
+  moves:readonly Pick<Move,"ticker"|"before"|"after"|"contributions">[]) {
+  if(!(c.field==="peerBetaMedian" || c.field==="startingBeta") || c.reason!=="beta move over 10%")return false;
+  const m=moves.find(x=>x.ticker===c.ticker);
+  if(!m || m.before===null || m.after===null)return false;
+  const betas=m.contributions.betas;
+  return Number.isFinite(betas) && Math.abs(betas)<=Math.abs(m.before)*RISK_MATERIALITY;
+}
 
 export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,withheld:string[],
   reviews:readonly RiskReview[]=[]) {
   const holds:string[]=[];
   const open=(c:Coverage)=>!(isRiskField(c.field) && reviewed(reviews,c.ticker,c.field,c.before,c.after));
   const values=(before:string|number|null,after:string|number|null)=>" ("+shown(before)+" -> "+shown(after)+")";
+  // A valuation acknowledgement names the beta contribution printed here.
+  const attributed=(m:Move)=>values(m.before,m.after)+" betas "+shown(m.contributions.betas);
   // These transitions have independent statement, OLS and prior-close checks.
   // Changes to method, unsupported coverage losses and unexplained residuals
   // are never auto-cleared by a large-move threshold or an acknowledgement.
   for(const m of stage.moves) {
-    const valuation=m.before!==null && m.after!==null && reviewed(reviews,m.ticker,"valuation",m.before,m.after);
+    const valuation=m.before!==null && m.after!==null &&
+      reviewed(reviews,m.ticker,"valuation",m.before,m.after,m.contributions.betas);
     if(Math.abs(m.contributions.residual??0)>1e-6 || (m.before!=null && m.after!=null &&
         Object.keys(m.contributions).length!==5)) holds.push(m.ticker+" incomplete attribution");
     if(m.before!==null && m.after!==null && Math.abs(m.contributions.betas)>Math.abs(m.before)*0.1 && !valuation)
-      holds.push(m.ticker+" beta contribution over 10%"+values(m.before,m.after));
+      holds.push(m.ticker+" beta contribution over 10%"+attributed(m));
     if(withheld.includes(m.ticker) && m.after!==null)holds.push(m.ticker+" unresolved transaction displayed");
     for(const reason of m.reasons) {
       if(["price move over 10%","coverage state"].includes(reason))continue;
       // OLS verification proves the slopes, not the composition of the risk pool.
       // Hold if the beta step accounts for at least half the absolute headline
-      // move, or an unreviewed starting or peer median beta moved.
+      // move, or an unreviewed starting or peer median beta moved it materially.
       if(reason==="headline move over 10%" && m.before!==null && m.after!==null) {
         const risk=stage.coverageChanges.some(c=>c.ticker===m.ticker && c.blocking &&
-          (c.field==="peerBetaMedian" || c.field==="startingBeta") && open(c));
+          (c.field==="peerBetaMedian" || c.field==="startingBeta") && open(c) && !riskNoise(c,stage.moves));
         const betaDriven=Math.abs(m.contributions.betas) >= Math.abs(m.after-m.before)/2;
         if(!risk && (!betaDriven || valuation))continue;
-        holds.push(m.ticker+" "+reason+values(m.before,m.after));
+        holds.push(m.ticker+" "+reason+attributed(m));
         continue;
       }
       if(withheld.includes(m.ticker) && m.after===null && ["availability","method"].includes(reason))continue;
@@ -71,7 +91,7 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
   }
   for(const c of stage.coverageChanges) {
     if(isRiskField(c.field)) {
-      if(open(c))holds.push(c.ticker+" "+c.field+" "+c.reason+values(c.before,c.after));
+      if(open(c) && !riskNoise(c,stage.moves))holds.push(c.ticker+" "+c.field+" "+c.reason+values(c.before,c.after));
       continue;
     }
     if(slopeNoise(c))continue;

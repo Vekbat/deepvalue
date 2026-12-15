@@ -1,4 +1,4 @@
 {
-  "description": "Reviewed acknowledgements for beta-driven Friday holds. Each entry clears exactly one hold: the same session, ticker, field and the before and after values printed in the hold message. A different value, another week or any non-beta reason still holds. Add entries only through a reviewed pull request.",
+  "description": "Reviewed acknowledgements for beta-driven Friday holds. Each entry clears exactly one hold: the same session, ticker, field and the before and after values printed in the hold message, and for a valuation the beta contribution it prints. A different value, another week or any non-beta reason still holds. Add entries only through a reviewed pull request.",
   "reviews": []
 }

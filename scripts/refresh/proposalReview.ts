@@ -1,7 +1,7 @@
 import type { Candidate, Finding } from "./contract";
 import type { compare, compareCoverage } from "./moves";
 import { overrideHolds } from "./overrideGuards";
-import { explainChanges, isRiskField, slopeNoise } from "./liveStage";
+import { explainChanges, isRiskField, riskNoise, slopeNoise } from "./liveStage";
 import { type RiskReview, reviewed } from "./riskReviews";
 
 export type ReviewInput = {
@@ -32,7 +32,7 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
         add("moves","attribution does not reconcile",ticker,before,after);
       if(Math.abs(c.betas)>Math.abs(before)*0.1)
         add("betas","beta contribution over 10% of prior valuation",ticker,before,before+c.betas,
-          reviewed(reviews,ticker,"valuation",before,after)?"info":"hold");
+          reviewed(reviews,ticker,"valuation",before,after,c.betas)?"info":"hold");
       if(before*after<0 || (before===0 && after!==0)) add("moves","sign or zero baseline",ticker,before,after);
       if(Math.abs(after-before)>Math.abs(before)*0.1)
         add("moves","headline move over 10%",ticker,before,after,"info");
@@ -41,10 +41,12 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
   }
   for(const c of coverageChanges) {
     const {ticker,field,before,after,reason}=c;
-    // Risk-pool inputs hold unless reviewed at exactly these values. A single
-    // security's slope is recorded for the audit trail only (see slopeNoise).
+    // Risk-pool inputs hold unless reviewed at exactly these values or the
+    // move leaves the headline within 2% (riskNoise). A single security's
+    // slope is recorded for the audit trail only (see slopeNoise).
     if(isRiskField(field))
-      add("betas",field+" "+reason,ticker,before,after,reviewed(reviews,ticker,field,before,after)?"info":"hold");
+      add("betas",field+" "+reason,ticker,before,after,
+        reviewed(reviews,ticker,field,before,after) || riskNoise(c,rows)?"info":"hold");
     else if(slopeNoise(c)) add("betas",field+" "+reason,ticker,before,after,"info");
   }
   const gaps=findings.filter(f=>f.severity==="hold").map(f=>[f.security,f.reason].filter(Boolean).join(" "));
