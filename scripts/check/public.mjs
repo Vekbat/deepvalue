@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { chromium, webkit } from "playwright-core";
 import Excel from "exceljs";
 import parity from "./parity.cjs";
-import { interruptedPrefetch } from "./interruptedPrefetch.mjs";
+import { leavingWindow } from "./interruptedPrefetch.mjs";
 
 const { values: flags } = parseArgs({ options: { public: { type: "boolean" }, receipt: { type: "string" } } });
 const port = Number(process.env.PORT || 3917);
@@ -118,11 +118,11 @@ for (const [driver, width, height] of sizes) {
     const errors = [];
     const excused = [];
     // Excuse only an RSC prefetch interrupted by our own same-tab goto, on the
-    // tab being left and while that goto runs. Every other error still fails.
+    // tab being left and before the destination commits. Every other error fails.
     let leaving = null;
     context.on("page", tab => tab.on("pageerror", error => {
       const text = new URL(tab.url()).pathname + " " + error.name + " " + error.message;
-      (leaving === tab && interruptedPrefetch(error, origin) ? excused : errors).push(text);
+      (leaving?.excuses(tab, error) ? excused : errors).push(text);
     }));
     await context.route("**/*", route => {
       const url = new URL(route.request().url());
@@ -137,11 +137,12 @@ for (const [driver, width, height] of sizes) {
     const button = name => page.getByRole("button", { name, exact: true });
     async function visit(path) {
       if (!sameTab || !page) page = await context.newPage();
-      leaving = page.url() === "about:blank" ? null : page;
+      leaving = leavingWindow(page, origin, origin + path);
       let response;
       try {
         response = await page.goto(origin + path, { waitUntil: "networkidle" });
       } finally {
+        leaving.close();
         leaving = null;
       }
       assert.equal(response.status(), 200);
