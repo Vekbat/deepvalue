@@ -144,6 +144,12 @@ describe("an acquisition since the year end", () => {
       const cited = acquisitionSinceYearEnd(copartWith(), both)!.message;
       expect(cited).toContain("an acquisition completed on 2026-10-16 (8-K filed 2026-10-16, placeholder-8-k");
       expect(cited).not.toContain("later-8-k");
+      // A later dated disposal, plural or not, never takes the acquisition's place.
+      for (const sale of ["Completion of asset sales", "Completion of sales of two subsidiaries", "Completion of sale of a division"]) {
+        const later = { ...both, filingDate: ["2026-12-09", "2026-10-20", "2026-10-16", "2026-09-29"],
+          reportDate: ["2026-10-31", "2026-10-20", "2026-10-16", "2026-07-31"], primaryDocDescription: ["10-Q", sale, "8-K", "10-K"] };
+        expect(acquisitionSinceYearEnd(copartWith(), later)!.message, sale).toContain("completed on 2026-10-16 (8-K filed 2026-10-16, placeholder-8-k");
+      }
       // Nor does one filed inside the period: its filing date does not date the deal.
       const inside = { ...both, filingDate: ["2026-12-09", "2026-10-20", "2026-10-16", "2026-09-29"] };
       expect(acquisitionSinceYearEnd(copartWith(), inside)!.message).toContain("completed on 2026-10-16 (8-K filed 2026-10-16, placeholder-8-k");
@@ -153,7 +159,8 @@ describe("an acquisition since the year end", () => {
       const described = (text: string) => acquisitionSinceYearEnd(copartWith(), { ...acv, primaryDocDescription: ["10-Q", text, "10-K"] });
       for (const sale of ["Completion of sale of the European salvage business", "Divestiture of National Powersport Auctions",
         "Sale of previously acquired European subsidiary", "Completion of sale of division under asset purchase agreement",
-        "European business sale completed", "Completion of the spin-off of Copart Europe", "Sold the UK business"])
+        "European business sale completed", "Completion of the spin-off of Copart Europe", "Sold the UK business",
+        "Completion of asset sales", "Completion of sales of two subsidiaries"])
         expect(described(sale), sale).toBeNull();
       expect(described("Completion of Acquisition or Disposition of Assets; sale of a subsidiary")).toBeNull();
       // "Sales" in a name or a division is not a sale.

@@ -49,10 +49,10 @@ const CASH_FUNDED = 0.5;
 /** Descriptions that name the form, not the deal. */
 const GENERIC = /^\s*(current report|form\s*8-k|8-k(\/a)?|8k|report|press release)?\s*$/i;
 /** Item 2.01 also reports disposals. Apart from the item's own title, a description that names one is not
- * attributed: "Sale of previously acquired European subsidiary" describes a sale. "Sales" alone is a name or a
- * division ("ABC Sales, Inc.", "the sales division"), not a sale. */
+ * attributed: "Sale of previously acquired European subsidiary" describes a sale, and so do "asset sales" and "sales
+ * of two subsidiaries". "Sales" otherwise is a name or a division ("ABC Sales, Inc.", "the sales division"). */
 const ITEM_TITLE = /completion of acquisition or disposition of assets/gi;
-const DISPOSAL = /dispos|divest|\bsale\b|\bsold\b|spin[- ]?off|split[- ]?off|separation|carve[- ]?out|transfer of/i;
+const DISPOSAL = /dispos|divest|\bsale\b|\bsales (?:of|completed|closed)\b|\basset sales\b|\bsold\b|spin[- ]?off|split[- ]?off|separation|carve[- ]?out|transfer of/i;
 /** Calendar days an Item 2.01 8-K may follow its event: four business days, with weekends and holidays. */
 const FILING_LAG_DAYS = 10;
 const plusDays = (date: string, days: number): string => new Date(Date.parse(date + "T00:00:00Z") + days * 86_400_000).toISOString().slice(0, 10);

@@ -125,8 +125,10 @@ function conflict(t:string) {
     cover=>cover.replace(/\d+\.\d+% (?:Senior )?Notes due (?:[A-Za-z]+ )?\d{4}\s*[A-Z0-9]+\s*(?:The NASDAQ Stock Market LLC|New York Stock Exchange)/gi," "));
   // Any note, debenture or term loan outside the cover, footnote markers
   // included ("Senior Notes1"), money raised and any form of "borrow" hold.
-  return material(t) || /\b(?:senior|secured|unsecured|subordinated|convertible|exchangeable|guaranteed) notes?(?![a-z])|\bnotes? (?:due|maturing)\b|debentures?(?![a-z])|term[- ]loan|\braised\b/i.test(notes) || /offering|issuance|issuing|\bissued (?!a (?:press|news) release)|issue (?:new |additional )?(?:shares|stock|notes|debt)|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement|capital raise|borrow|sale of securities|debt securities/i.test(t) ||
-    /offering|issuance|issuedshares|dividend|borrow|buyback|capitalupdate|guidance|repurchase|divestiture/i.test(t.replace(/\s/g,""));
+  // So does "issued" before any punctuation ("shares were issued."), unless
+  // it issued a press or news release.
+  return material(t) || /\b(?:senior|secured|unsecured|subordinated|convertible|exchangeable|guaranteed) notes?(?![a-z])|\bnotes? (?:due|maturing)\b|debentures?(?![a-z])|term[- ]loan|\braised\b/i.test(notes) || /offering|issuance|issuing|\bissued\b(?! a (?:press|news) release)|\bissues?\b[^.;]{0,60}?\b(?:shares|stock|notes|debt|securities)\b|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement|capital raise|borrow|sale of securities|debt securities/i.test(t) ||
+    /offering|issuance|issued(?!a(?:press|news)release)|dividend|borrow|buyback|capitalupdate|guidance|repurchase|divestiture/i.test(t.replace(/\s/g,""));
 }
 
 function missingAttachment(t:string,event:EventTarget) {

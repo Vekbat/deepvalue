@@ -162,4 +162,11 @@ it("distinguishes existing exchange listings and historical agreements from new 
     cover.replace("2031 EX31","<span>2031</span><span>EX31</span>"),
     cover+' <ix:header><ix:hidden>Secured notes</ix:hidden></ix:header >'])
     expect((await listing(text)).result.reviews[0].disposition,text).toBe("governance");
+  // With the listing exempt, the appointment's own text must still hold a share issue, whatever the punctuation.
+  const adjacent=cover.replace("2031 EX31","<span>2031</span><span>EX31</span>");
+  for(const issue of [" In connection with the appointment, 2,000,000 shares of common stock were issued.",
+    " The Company is<span>sued</span>, as a signing bonus, 2,000,000 shares of common stock to the director.",
+    " The Company issues 2,000,000 shares to the director."," 2,000,000 shares were issued; the director joins the board."])
+    for(const text of [adjacent,cover])
+      expect((await listing(text+issue)).result.holds,issue).toHaveLength(1);
 });
