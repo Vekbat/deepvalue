@@ -144,14 +144,20 @@ it.each(["7.01","8.01"])("pairs 2.02 + %s only to a sole original same-day perio
 it("holds an earnings release that carries any capital or forward-looking signal, captions included",async()=>{
   // Stripping statement captions from the screen was tried and rejected: the
   // same words carry guidance, borrowing and issuance. These must all hold,
-  // including three the screen used to clear: unsecured notes, "borrow" and
-  // a word split by an inline tag.
+  // including signals the screen used to clear: unsecured or secured notes,
+  // "borrow", a term loan, money raised and words split by inline tags.
   const body=current("Item 2.02 Quarterly financial results.");
   const press=(extra:string)=>collect("8-K",body,["2.02","9.01"],"Fourth quarter financial results for the fiscal year."+extra);
   for(const signal of [" We expect diluted EPS of $5.10 to $5.20 next fiscal year.",
     " We raised $500 million through new unsecured notes due 2033."," We will borrow $100 million tomorrow.",
     " Quarterly divi<span>dend</span> of $1.00."," We have 2 million additional shares issued and outstanding effective today.",
-    " Net income was $2,514 million, $5.66 per diluted share."," Net cash used in financing activities (2,150)."])
+    " Net income was $2,514 million, $5.66 per diluted share."," Net cash used in financing activities (2,150).",
+    // Found on re-review: a singular or secured note, and words split by inline tags.
+    " We raised $500 million through a new unsecured note due 2033."," We raised $500 million through new secured notes maturing in 2033.",
+    " We expect dilu<span>ted</span> EPS of $5.10 to $5.20 next fiscal year.",
+    " We have 2 million additional shares is<span>sued</span> and outstanding effective today.",
+    " We entered into a $300 million term loan."," We raised $250 million in a private sale.",
+    " Board declared a quarterly <b>div</b>idend."," Re<span>purchased</span> 3 million shares."," Updated full-year <i>out</i>look."])
     expect((await press(signal)).result.holds,signal).toHaveLength(1);
   // A listed note on the 8-K cover is not a new issue.
   const listed=current("Item 2.02 Quarterly financial results. Securities registered pursuant to Section 12(b) of the Act. "+
