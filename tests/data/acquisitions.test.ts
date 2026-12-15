@@ -144,6 +144,9 @@ describe("an acquisition since the year end", () => {
       const cited = acquisitionSinceYearEnd(copartWith(), both)!.message;
       expect(cited).toContain("an acquisition completed on 2026-10-16 (8-K filed 2026-10-16, placeholder-8-k");
       expect(cited).not.toContain("later-8-k");
+      // Nor does one filed inside the period: its filing date does not date the deal.
+      const inside = { ...both, filingDate: ["2026-12-09", "2026-10-20", "2026-10-16", "2026-09-29"] };
+      expect(acquisitionSinceYearEnd(copartWith(), inside)!.message).toContain("completed on 2026-10-16 (8-K filed 2026-10-16, placeholder-8-k");
     });
 
     it("skips an Item 2.01 8-K that describes only a disposal", () => {
@@ -153,6 +156,10 @@ describe("an acquisition since the year end", () => {
         "European business sale completed", "Completion of the spin-off of Copart Europe", "Sold the UK business"])
         expect(described(sale), sale).toBeNull();
       expect(described("Completion of Acquisition or Disposition of Assets; sale of a subsidiary")).toBeNull();
+      // "Sales" in a name or a division is not a sale.
+      for (const bought of ["Completion of acquisition of ABC Sales, Inc.", "Acquisition of the sales division of ABC",
+        "Completion of acquisition from the selling stockholders"])
+        expect(described(bought)!.message, bought).toContain("after " + bought);
       expect(described("Completion of Acquisition or Disposition of Assets")!.message).toContain("after Completion of Acquisition or Disposition of Assets");
       expect(described("Completion of the acquisition of ACV Auctions")!.message).toContain("after Completion of the acquisition of ACV Auctions");
     });

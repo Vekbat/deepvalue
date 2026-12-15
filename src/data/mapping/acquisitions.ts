@@ -48,10 +48,11 @@ const PURCHASE = 0.05;
 const CASH_FUNDED = 0.5;
 /** Descriptions that name the form, not the deal. */
 const GENERIC = /^\s*(current report|form\s*8-k|8-k(\/a)?|8k|report|press release)?\s*$/i;
-/** Item 2.01 also reports disposals. Apart from the item's own title, a description that mentions one is not
- * attributed: "Sale of previously acquired European subsidiary" describes a sale. */
+/** Item 2.01 also reports disposals. Apart from the item's own title, a description that names one is not
+ * attributed: "Sale of previously acquired European subsidiary" describes a sale. "Sales" alone is a name or a
+ * division ("ABC Sales, Inc.", "the sales division"), not a sale. */
 const ITEM_TITLE = /completion of acquisition or disposition of assets/gi;
-const DISPOSAL = /dispos|divest|\bsales?\b|\bsold\b|\bselling\b|spin[- ]?off|split[- ]?off|separation|carve[- ]?out|transfer of/i;
+const DISPOSAL = /dispos|divest|\bsale\b|\bsold\b|spin[- ]?off|split[- ]?off|separation|carve[- ]?out|transfer of/i;
 /** Calendar days an Item 2.01 8-K may follow its event: four business days, with weekends and holidays. */
 const FILING_LAG_DAYS = 10;
 const plusDays = (date: string, days: number): string => new Date(Date.parse(date + "T00:00:00Z") + days * 86_400_000).toISOString().slice(0, 10);
@@ -103,8 +104,9 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
   const cash = !debtJump && !sharesJump ? cashPurchase(yearEnd, latest) : null;
   if (!debtJump && !sharesJump && !cash) return null;
 
-  // The deal the latest balance sheet reflects: the last completed before it.
-  const deal = deals.at(-1)!;
+  // The deal the latest balance sheet reflects: the last completed before it. A filing date only bounds an undated
+  // deal's completion, so a dated deal is cited whenever there is one.
+  const deal = deals.filter((d) => d.dated).at(-1) ?? deals.at(-1)!;
   const what = deal.description && !GENERIC.test(deal.description) ? deal.description.trim()
     : deal.dated ? `an acquisition completed on ${deal.event}` : `an acquisition reported on ${deal.filed}`;
   const moves = [
