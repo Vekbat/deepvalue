@@ -23,7 +23,12 @@ const directory = (event: EventTarget) =>
 
 function candidate(event: EventTarget) {
   const items=event.items.filter(x=>x!=="9.01").join(",");
-  if(event.classification==="results") return event.form==="8-K" && ["2.02","2.02,7.01","2.02,8.01"].includes(items);
+  // An earnings release is never cleared automatically, so none is fetched.
+  // Three reviews found guidance, issuance and debt that no word list caught:
+  // footnote markers, split words, synonyms. A reviewer records "filed-basis"
+  // or "reconciled" in the archive. On Dec 8-11 all eight releases were held
+  // anyway.
+  if(event.classification==="results") return false;
   if (event.classification !== "other") return false;
   if (event.form === "424B3") return event.cik === "0000019617";
   if (["DEF 14A","DEFA14A","S-8","S-8 POS","EFFECT"].includes(event.form)) return true;
@@ -41,7 +46,7 @@ function releaseName(body: string) {
 
 function text(page: Page) {
   return page.body.replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(style|script|ix:header)\b[^>]*>[\s\S]*?<\/\1>/ig, " ")
+    .replace(/<(style|script|ix:header)\b[^>]*>[\s\S]*?<\/\1\s*>/ig, " ")
     .replace(/<[^>]*>/g, " ")
     .replace(/&#(x[0-9a-f]+|\d+);/ig, (_, n: string) => {
       const value = /^x/i.test(n) ? parseInt(n.slice(1),16) : Number(n);
@@ -50,11 +55,12 @@ function text(page: Page) {
     .replace(/\s+/g, " ").trim();
 }
 
-// Inline formatting can split a word: "divi<span>dend</span>", "dilu<span>ted</span>".
-// The signal screen also reads each document with those tags removed outright,
-// as a browser renders it. The hidden XBRL header is still dropped whole.
+// Inline formatting or a comment can split a word: "divi<span>dend</span>",
+// "dilu<!-- -->ted". The signal screen also reads each document with those
+// removed outright, as a browser renders it. The hidden XBRL header is still
+// dropped whole.
 const INLINE = /<\/?(?:span|font|b|i|u|em|strong|sup|sub|small|a|ix:(?!header\b)[a-z]+)\b[^>]*>/gi;
-const rendered = (page: Page) => text({ ...page, body: page.body.replace(INLINE, "") });
+const rendered = (page: Page) => text({ ...page, body: page.body.replace(/<!--[\s\S]*?-->/g, "").replace(INLINE, "") });
 
 function wrapped(page: Page, type: string) {
   const header = page.body.match(/^\s*<DOCUMENT>\s*<TYPE>([^\r\n<]+?)\s+<SEQUENCE>(\d+)\s+<FILENAME>(\S+)\s/i);
@@ -116,10 +122,10 @@ function conflict(t:string) {
   // the full unmodified text for the competing and issuance checks.
   // Callers also pass the rendered text (see INLINE).
   const notes=t.replace(/(Securities registered pursuant to Section 12\(b\).{1,3000}?)(?=Indicate by check mark)/i,
-    cover=>cover.replace(/\d+\.\d+% (?:Senior )?Notes due (?:[A-Za-z]+ )?\d{4} [A-Z0-9]+ (?:The NASDAQ Stock Market LLC|New York Stock Exchange)/gi," "));
-  // Any note, debenture or term loan outside the cover, money raised, and
-  // any form of "borrow" all hold.
-  return material(t) || /\b(?:senior|secured|unsecured|subordinated|convertible|exchangeable|guaranteed) notes?\b|\bnotes? (?:due|maturing)\b|debentures?\b|term loan|\braised \$/i.test(notes) || /offering|issuance|issuing|\bissued (?!a (?:press|news) release)|issue (?:new |additional )?(?:shares|stock|notes|debt)|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement|capital raise|borrow|sale of securities|debt securities/i.test(t) ||
+    cover=>cover.replace(/\d+\.\d+% (?:Senior )?Notes due (?:[A-Za-z]+ )?\d{4}\s*[A-Z0-9]+\s*(?:The NASDAQ Stock Market LLC|New York Stock Exchange)/gi," "));
+  // Any note, debenture or term loan outside the cover, footnote markers
+  // included ("Senior Notes1"), money raised and any form of "borrow" hold.
+  return material(t) || /\b(?:senior|secured|unsecured|subordinated|convertible|exchangeable|guaranteed) notes?(?![a-z])|\bnotes? (?:due|maturing)\b|debentures?(?![a-z])|term[- ]loan|\braised\b/i.test(notes) || /offering|issuance|issuing|\bissued (?!a (?:press|news) release)|issue (?:new |additional )?(?:shares|stock|notes|debt)|dividend|transfer of|aggregate principal|credit line|capital update|share authorization|equity awards?|restricted stock|stock options?|convertible|dilut|takeover|sale agreement|capital raise|borrow|sale of securities|debt securities/i.test(t) ||
     /offering|issuance|issuedshares|dividend|borrow|buyback|capitalupdate|guidance|repurchase|divestiture/i.test(t.replace(/\s/g,""));
 }
 
@@ -175,14 +181,8 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
   if(/undeclared automated tool|rate threshold exceeded/i.test(release)) return;
   const full=t+" "+release;
   const fullShown=shown+" "+(exhibit?rendered(exhibit):"");
-  if(event.classification==="results") {
-    // Only the subject of this form is allowed. All the other competing
-    // signals, including guidance, remain disqualifying in either document.
-    if (exhibit && release.length<=60000 && /(?:financial results|earnings)/i.test(release) &&
-      /(?:quarter|fiscal year)/i.test(release) &&
-      ![full,fullShown].some(text=>conflict(text.replace(/financial results|earnings/ig," ")))) return "results";
-    return;
-  }
+  // Unreachable while candidate() refuses earnings releases.
+  if(event.classification==="results") return;
   if (material(t) || material(release) || release.length>12000) return;
   if (event.items.includes("5.02")) {
     if(conflict(full) || conflict(fullShown)) return;

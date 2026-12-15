@@ -118,52 +118,27 @@ it.each(["8-K","8-K/A"])("screens the entire %s officer notice, including the ex
     expect((await inspect(extra)).result.holds).toHaveLength(1);
 });
 
-it.each(["7.01","8.01"])("pairs 2.02 + %s only to a sole original same-day periodic filing",async item=>{
-  const body=current("Item 2.02 Quarterly financial results. Item "+item+" Release.");
-  const press="Quarterly financial results for the fiscal year.";
-  const get=(extra:string)=>collect("8-K",body,["2.02",item,"9.01"],press+extra);
-  const {activity,documents,result}=await get("");
+it.each([[],["7.01"],["8.01"]])("never clears an Item 2.02 earnings release automatically (%j)",async(...extra)=>{
+  // Word lists could not catch every guidance, issuance or debt disclosure in
+  // a release (footnote markers, split words, synonyms), so every release
+  // goes to a reviewer, who records "filed-basis" or "reconciled".
+  const items=["2.02",...extra.flat(),"9.01"];
+  const body=current("Item 2.02 Quarterly financial results."+extra.flat().map(item=>" Item "+item+" Release.").join(""));
+  const press=(text:string)=>collect("8-K",body,items,"Fourth quarter financial results for the fiscal year."+text);
+  const {activity,documents,urls,result}=await press("");
   expect(result.holds).toHaveLength(1);
+  // Nothing is fetched or kept for an automatic decision.
+  expect(urls).toEqual([]);
+  expect(documents).toEqual([]);
+  // Paired with a sole same-day 10-Q, it still holds.
   const target={cik,accession:"0000019617-26-654322",form:"10-Q",filed:day,accepted,period:"2026-10-31"};
-  const row=activity.changes[0];
-  row.reports=[{target,review:"not-requested"}];
-  row.periodic={count:1,example:target.accession};
-  expect(reviewTransactions(activity,documents).reviews[0]).toMatchObject({disposition:"reconciled",periodicAccession:target.accession});
-  for(const conflict of [" Merger"," Offering"," Special dividend"," Buyback"," Outlook"," Issued debt"," Guidance"]) {
-    expect(reviewTransactions(activity,(await get(conflict)).documents).holds).toHaveLength(1);
-  }
-  for(const change of [{form:"10-Q/A"},{period:"2026-06-30"},{accepted:"2026-12-16T11:00:00.000Z"}]) {
-    row.reports[0].target={...target,...change};
-    expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
-  }
-  row.reports=[{target,review:"not-requested"},{target:{...target,accession:"0000019617-26-654323"},review:"not-requested"}];
-  row.periodic.count=2;
+  activity.changes[0].reports=[{target,review:"not-requested"}];
+  activity.changes[0].periodic={count:1,example:target.accession};
   expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
-});
-
-it("holds an earnings release that carries any capital or forward-looking signal, captions included",async()=>{
-  // Stripping statement captions from the screen was tried and rejected: the
-  // same words carry guidance, borrowing and issuance. These must all hold,
-  // including signals the screen used to clear: unsecured or secured notes,
-  // "borrow", a term loan, money raised and words split by inline tags.
-  const body=current("Item 2.02 Quarterly financial results.");
-  const press=(extra:string)=>collect("8-K",body,["2.02","9.01"],"Fourth quarter financial results for the fiscal year."+extra);
   for(const signal of [" We expect diluted EPS of $5.10 to $5.20 next fiscal year.",
-    " We raised $500 million through new unsecured notes due 2033."," We will borrow $100 million tomorrow.",
-    " Quarterly divi<span>dend</span> of $1.00."," We have 2 million additional shares issued and outstanding effective today.",
-    " Net income was $2,514 million, $5.66 per diluted share."," Net cash used in financing activities (2,150).",
-    // Found on re-review: a singular or secured note, and words split by inline tags.
-    " We raised $500 million through a new unsecured note due 2033."," We raised $500 million through new secured notes maturing in 2033.",
-    " We expect dilu<span>ted</span> EPS of $5.10 to $5.20 next fiscal year.",
-    " We have 2 million additional shares is<span>sued</span> and outstanding effective today.",
-    " We entered into a $300 million term loan."," We raised $250 million in a private sale.",
-    " Board declared a quarterly <b>div</b>idend."," Re<span>purchased</span> 3 million shares."," Updated full-year <i>out</i>look."])
+    " We placed $500 million of Senior Notes1 with institutional investors."," We closed a $300 million term-loan facility.",
+    " We raised US$500 million in a private sale."," We expect dilu<!-- break -->ted EPS of $5.10."])
     expect((await press(signal)).result.holds,signal).toHaveLength(1);
-  // A listed note on the 8-K cover is not a new issue.
-  const listed=current("Item 2.02 Quarterly financial results. Securities registered pursuant to Section 12(b) of the Act. "+
-    "1.000% Notes due 2028 EX28 New York Stock Exchange Indicate by check mark");
-  const quiet=await collect("8-K",listed,["2.02","9.01"],"Fourth quarter financial results for the fiscal year.");
-  expect(quiet.result.reviews[0]).toMatchObject({disposition:"filed-basis"});
 });
 
 it("distinguishes existing exchange listings and historical agreements from new debt and attachments",async()=>{
@@ -173,6 +148,18 @@ it("distinguishes existing exchange listings and historical agreements from new 
     .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
   expect((await inspect(old)).result.reviews[0].disposition).toBe("governance");
   for(const conflict of ["New senior notes",old.replace("2025","2026"),old+" Exhibit 10.3","Issued debt",
-    old+" Merger",old+' <a href="press.htm">Agreement</a>'])
-    expect((await inspect(conflict)).result.holds).toHaveLength(1);
+    old+" Merger",old+' <a href="press.htm">Agreement</a>',
+    // Signals the screen used to miss, in the text or as rendered.
+    "We placed $500 million of Senior Notes1.","We placed a new unsecured note due 2033.","We closed a $300 million term-loan facility.",
+    "We raised US$500 million.","We will borrow $100 million.","Shares is<span>sued</span> to the director.",
+    "Shares is<!-- -->sued to the director.","A quarterly divi<b>dend</b>."])
+    expect((await inspect(conflict)).result.holds,conflict).toHaveLength(1);
+  // A listed note on the cover is not a new issue: senior or not, with its
+  // ticker in an adjacent span, and with hidden XBRL whose closing tag has a space.
+  const listing=(text:string)=>collect("8-K",current(text+" Item 5.02 The board appointed a director. "+old)
+    .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
+  for(const text of [cover.replace("Senior Notes","Notes"),
+    cover.replace("2031 EX31","<span>2031</span><span>EX31</span>"),
+    cover+' <ix:header><ix:hidden>Secured notes</ix:hidden></ix:header >'])
+    expect((await listing(text)).result.reviews[0].disposition,text).toBe("governance");
 });
