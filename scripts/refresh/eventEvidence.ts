@@ -131,6 +131,16 @@ function conflict(t:string) {
     /offering|issuance|issued(?!a(?:press|news)release)|dividend|borrow|buyback|capitalupdate|guidance|repurchase|divestiture/i.test(t.replace(/\s/g,""));
 }
 
+// An officer 8-K that counts shares or equity awards, or grants, awards,
+// issues, allots or sells them, changes what holders own. Read from the first
+// item heading on, so the cover's listed classes do not count. On Dec 8-11
+// every officer 8-K this matches (APO, EIX, HII, HPQ, PANW, T) was held for
+// other reasons; none of the six cleared ones matches.
+const SHARE_COUNT = /\b\d[\d,.]*\s*(?:million\s+|thousand\s+)?(?:(?:class [a-z] )?(?:common |ordinary )?shares?|(?:restricted |performance )?stock(?: units?)?|units?|options?|warrants?|RSUs?|PSUs?)\b/i;
+const EQUITY = String.raw`(?:shares?|stock(?! exchange| market)(?: units?)?|RSUs?|PSUs?|options?|warrants?)`;
+const SHARE_GRANT = new RegExp(String.raw`\b(?:grant|award|issu|allot|sold|sell)\w*\b[^.;]{0,80}\b${EQUITY}\b|\b${EQUITY}\b[^.;]{0,80}\b(?:grant|award|issu|allot|sold)\w*`, "i");
+const items = (t: string) => t.slice(Math.max(t.search(/\bitem \d\.\d\d\b/i), 0));
+
 function missingAttachment(t:string,event:EventTarget) {
   // A prior employment agreement cited by filing date does not imply a new
   // attachment. Do not excuse undated citations, links or a current exhibit list.
@@ -182,12 +192,15 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
   const release=exhibit?text(exhibit):"";
   if(/undeclared automated tool|rate threshold exceeded/i.test(release)) return;
   const full=t+" "+release;
-  const fullShown=shown+" "+(exhibit?rendered(exhibit):"");
+  const releaseShown=exhibit?rendered(exhibit):"";
+  const fullShown=shown+" "+releaseShown;
   // Unreachable while candidate() refuses earnings releases.
   if(event.classification==="results") return;
   if (material(t) || material(release) || release.length>12000) return;
   if (event.items.includes("5.02")) {
     if(conflict(full) || conflict(fullShown)) return;
+    if([items(t)+" "+release,items(shown)+" "+releaseShown]
+      .some(x=>SHARE_COUNT.test(x) || SHARE_GRANT.test(x))) return;
     const role=/appoint|retir|elect|resign|leadership|officer transition|succeed|step down/i;
     if(!/director|officer|president|chair|chief|board/i.test(t)) return;
     if(event.items.includes("7.01")) {

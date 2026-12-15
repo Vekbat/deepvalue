@@ -158,6 +158,9 @@ it("distinguishes existing exchange listings and historical agreements from new 
   // ticker in an adjacent span, and with hidden XBRL whose closing tag has a space.
   const listing=(text:string)=>collect("8-K",current(text+" Item 5.02 The board appointed a director. "+old)
     .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
+  // A biography that names a stock exchange or an equity desk is not a share grant.
+  expect((await listing(cover+" He co-led the equity research department of a bank listed on the New York Stock Exchange."))
+    .result.reviews[0].disposition).toBe("governance");
   for(const text of [cover.replace("Senior Notes","Notes"),
     cover.replace("2031 EX31","<span>2031</span><span>EX31</span>"),
     cover+' <ix:header><ix:hidden>Secured notes</ix:hidden></ix:header >'])
@@ -169,4 +172,19 @@ it("distinguishes existing exchange listings and historical agreements from new 
     " The Company issues 2,000,000 shares to the director."," 2,000,000 shares were issued; the director joins the board."])
     for(const text of [adjacent,cover])
       expect((await listing(text+issue)).result.holds,issue).toHaveLength(1);
+  // Any share count or equity grant in the items holds, whatever the verb or markup.
+  const appointment=(text:string,grant:string)=>collect("8-K",current(text+" Item 5.02 The board appointed a director."+grant+" "+old)
+    .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
+  for(const grant of [" The director was granted 2,000,000 shares of common stock."," She will receive 50,000 restricted stock units.",
+    " Two million shares were allotted to him."," He received 1.5 million options."," Shares awarded to the director vest in 2027.",
+    " He will receive an initial grant of restricted stock units."," She was awarded options to purchase common stock.",
+    " He receives 2,0<span>00,000</span> shares."," The director was gr<b>anted</b> stock options."])
+    for(const text of [adjacent,cover])
+      expect((await appointment(text,grant)).result.holds,grant).toHaveLength(1);
+  // A salary, a biography or a share count on the cover alone stays governance.
+  for(const text of [" He will receive an annual base salary."," He served 12 years in the equity research department.",
+    " She was awarded an MBA in 2019 and later joined the New York Stock Exchange."])
+    expect((await appointment(cover,text)).result.reviews[0].disposition,text).toBe("governance");
+  expect((await appointment(cover.replace("Indicate","Common Stock 1,000 shares outstanding. Indicate"),""))
+    .result.reviews[0].disposition).toBe("governance");
 });
