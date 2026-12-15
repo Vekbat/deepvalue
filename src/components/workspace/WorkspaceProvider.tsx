@@ -50,6 +50,7 @@ export interface DataSourceInfo {
 
 export interface WorkspaceData {
   reviewedAsOf?: string;
+  savedMemo?: import("@/workspace/brief").SavedMemo;
   company: CompanyFinancials;
   quote: MarketQuote | null;
   reference: CostOfCapitalReference;

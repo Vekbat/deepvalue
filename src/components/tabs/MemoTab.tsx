@@ -3,7 +3,7 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import type { Memo } from "@/ai/memo";
 import { memoSegments, memoText, type MemoCheck } from "@/ai/memoText";
-import { modelBrief, unsupportedDates, validBriefQuote } from "@/workspace/brief";
+import { matchingMemo, memoByline, modelBrief, unsupportedDates, validBriefQuote } from "@/workspace/brief";
 import { MemoEvidence } from "./MemoEvidence";
 import { MemoArticle, renderMemoProse } from "./MemoArticle";
 import { ResearchLink } from "./SavedBrief";
@@ -132,9 +132,9 @@ function Prose({ id, text, reading }: { id: string; text: string; reading: Readi
 
 const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many);
 
-/** Current model interpretation and optional custom AI prose. */
+/** The reviewed memo while the model still matches its evidence, else the current model interpretation; optional custom AI prose after edits. */
 export function MemoTab() {
-  const { company, subject, quote, results, comps, precedents, notes, store, lens, edited, reviewedAsOf } = useWorkspace();
+  const { company, subject, quote, results, comps, precedents, notes, store, lens, edited, reviewedAsOf, savedMemo } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const status = useAiStatus();
   const name = company.identity.name;
@@ -144,6 +144,16 @@ export function MemoTab() {
   const invalidQuote = quote !== null && !validBriefQuote(ticker, quote);
   const facts = useMemo(() => invalidQuote ? [] : memoFacts(evidence), [evidence, invalidQuote]);
   const local = useMemo(() => modelBrief(evidence), [evidence]);
+  // Exactly the evidence the reviewed memo was written from, before any edit. Every figure must still be found
+  // among the facts and every date supported; otherwise the model brief stands in, never a partly struck memo.
+  const saved = useMemo(() => {
+    const candidate = edited || invalidQuote ? undefined : matchingMemo(savedMemo, ticker, facts);
+    if (!candidate) return undefined;
+    const request = { company: name, asOf: quote?.asOf ?? "", facts };
+    const text = memoText(candidate.memo);
+    return memoSegments(text, request).some((s) => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length
+      ? undefined : candidate;
+  }, [edited, invalidQuote, savedMemo, ticker, facts, name, quote]);
   const sentKey = useMemo(() => JSON.stringify(asSent(facts)), [facts]);
 
   // Kept by the workspace, not by this view: the memo has to be here still after a visit to another tab,
@@ -175,7 +185,7 @@ export function MemoTab() {
 
   const custom = edited ? written : null;
   const shown: Written = custom ?? {
-    memo: local,
+    memo: saved?.memo ?? local,
     asOf: quote?.asOf ?? "",
     facts: null,
     check: { figures: 0, unsupported: [] },
@@ -240,10 +250,12 @@ export function MemoTab() {
     );
   };
 
-  const byline = custom ? "Custom AI memo" : "Current model brief";
+  const byline = custom ? "Custom AI memo" : saved ? memoByline(saved) : "Current model brief";
   const sourceLine = edited
     ? "The model brief follows your edits. Requesting a custom memo sends the full model evidence to the AI provider."
-    : "Saved assumptions and filings. Edit the model to test a different case. For educational use only.";
+    : saved
+      ? "Written from the saved assumptions and filings, and checked against them. Edit the model to test a different case. For educational use only."
+      : "Saved assumptions and filings. Edit the model to test a different case. For educational use only.";
 
   const research = <ResearchLink ticker={ticker} asOf={reviewedAsOf} />;
   if (invalidQuote || (!custom && struck.length) || unsupportedDates(memoText(shown.memo), reading).length) return (

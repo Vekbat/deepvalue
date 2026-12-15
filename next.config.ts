@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
       route.startsWith("/api/terminal")
         ? [".generated/terminal.json", "src/data/demo/*.json", "src/data/reference/*.json", "src/data/universe/*.json",
            "src/data/sector/text/*.json", "src/data/precedents/*.json", "src/data/precedents/kinds/*.json"]
-        : ["src/data/demo/*.json"],
+        : route === "/company/[ticker]" ? ["src/data/demo/*.json", "src/ai/saved/memos-2026-12-11.json"] : ["src/data/demo/*.json"],
     ])),
   },
   async headers() {

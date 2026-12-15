@@ -55,7 +55,7 @@ export default async function ResearchPage({ params }: { params: Promise<{ ticke
         <div className="flex flex-wrap items-center justify-between gap-x-4 py-2 font-semibold text-claret">
           <span>Reviewed research · {row.company} ({ticker})</span>
           {universeEntry(ticker)?.cik === row.cik && (
-            <a className={link} href={`/company/${ticker}?view=memo`}>Current model brief</a>
+            <a className={link} href={`/company/${ticker}?view=memo`}>Current memo</a>
           )}
         </div>
         <h1 className="text-title font-semibold leading-tight">{prose(memo.headline)}</h1>

@@ -9,6 +9,7 @@ import type { KindContext, KindDefaults, KindPeerFigures } from "./types";
 
 export interface KindWorkspaceData {
   reviewedAsOf?: string;
+  savedMemo?: import("@/workspace/brief").SavedMemo;
   kind: SectorKind;
   company: CompanyFinancials;
   quote: MarketQuote | null;

@@ -1,4 +1,5 @@
 import { reviewedAsOf } from "@/workspace/researchIndex";
+import { savedMemoFor } from "@/workspace/savedMemos";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CoverageProvider, type CompanyCoverage } from "@/components/shell/Coverage";
@@ -130,10 +131,13 @@ export default async function CompanyPage({ params, searchParams }: PageProps) {
     if (entry && (entry.state === "not-covered" || entry.state === "pending")) return <CompanyNotOpen entry={entry} />;
     return <CompanyUnavailable failure={result.failure} />;
   }
-  // Current analysis always follows the model. Only the date of a separate
-  // historical note crosses the workspace boundary.
+  // Send only this issuer's reviewed memo, with the evidence it was written
+  // from. The Memo tab shows it only while the model on screen still produces
+  // that evidence, and otherwise the current model brief. A separate dated
+  // historical note crosses the boundary by its date alone.
   const { ticker: symbol, cik } = result.data.company.identity;
   result.data.reviewedAsOf = reviewedAsOf(symbol, cik);
+  result.data.savedMemo = await savedMemoFor(symbol).catch(() => undefined);
   // A saved company valued on a different lens says so in the company bar, with why.
   const entry = universeEntry(decodeTicker(ticker));
   const note = entry ? lensNote(entry) : null;
