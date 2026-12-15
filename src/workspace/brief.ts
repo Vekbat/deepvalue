@@ -107,7 +107,8 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
   const withheld = caseValuationNotice(company, lens, subject.ebitda, base, comps.result.implied);
   if (withheld && !lens?.withheld) {
     return { headline: `Resolve the review before valuing ${name}`,
-      summary: "The figures are under review and the peer valuation the headline depends on is unavailable. Resolve the review before drawing a conclusion from the price.",
+      // The release gate admits a memo without sections only under this opening.
+      summary: "The model cannot support a base case while the figures are under review: the peer valuation the headline depends on is unavailable. Resolve the review before drawing a conclusion from the price.",
       sections, caveats: ["Valuation withheld. See the withholding notice in the evidence below."] };
   }
   if (withheld || !first || !last || base.errors.length) {
