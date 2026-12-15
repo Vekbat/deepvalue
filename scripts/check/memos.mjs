@@ -68,10 +68,12 @@ for (const [driver, width, height, ticker] of [
     const byline = page.getByText((reviewed ? "Saved AI memo · Reviewed by AI" : "Current model brief") + " · Price on " + date(current.asOf), { exact: true });
     await byline.waitFor();
     await page.getByRole("button", { name: "Memo", exact: true }).first().waitFor();
-    if (reviewed) assert.equal(await page.locator("article section").count(), 5);
-    else assert.doesNotMatch(await page.locator("body").innerText(), /Reviewed by AI/);
-    assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
+    // An operating company's tab remounts once during hydration, so wait for the article rather than count it at once.
     await page.locator("article section").first().waitFor({state:"visible"});
+    if (reviewed) await page.waitForFunction(() => document.querySelectorAll("article section").length === 5);
+    else assert.doesNotMatch(await page.locator("body").innerText(), /Reviewed by AI/);
+    await byline.waitFor();
+    assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
     assert.equal(await page.locator(".memo-unsupported").count(), 0);
     const panel = page.locator("[data-memo-evidence]");
     const cited = panel.getByRole("button", { name: /Cited figures/ });
