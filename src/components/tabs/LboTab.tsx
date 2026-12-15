@@ -21,7 +21,7 @@ import {
   sourcesAndUsesRows,
   trancheRows,
 } from "@/workspace/tables/lbo";
-import { DIAGNOSTIC_LBO } from "@/workspace/valuationNotice";
+import { DIAGNOSTIC_LBO, LBO_WITHHELD_NOTE } from "@/workspace/valuationNotice";
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
 import { useValuationLead } from "./useFootballField";
 
@@ -154,7 +154,7 @@ export function LboTab() {
       <Exhibit lead title={summaryTitle} notes={marked.summary.notes} source="Source: model output for each case. The downside and upside also move the exit multiple one turn.">
         {withheld && (
           <div className="mb-3">
-            <Notice tone="warning">{withheld} The buyout returns are diagnostics; no price a sponsor could pay is shown.</Notice>
+            <Notice tone="warning">{withheld} {LBO_WITHHELD_NOTE}</Notice>
           </div>
         )}
         {!result.ok && (

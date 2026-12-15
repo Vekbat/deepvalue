@@ -21,7 +21,7 @@ import { memoFacts } from "@/workspace/memoFacts";
 import { evaluate } from "@/workspace/model";
 import { peerFigures } from "@/workspace/peers";
 import { compsFor, precedentsFor } from "@/workspace/relative";
-import { DIAGNOSTIC_COMPS, DIAGNOSTIC_LBO, DIAGNOSTIC_PRECEDENTS } from "@/workspace/valuationNotice";
+import { DIAGNOSTIC_COMPS, DIAGNOSTIC_LBO, DIAGNOSTIC_PRECEDENTS, LBO_WITHHELD_NOTE } from "@/workspace/valuationNotice";
 
 vi.mock("server-only", () => ({}));
 const source = resolveDataSources({ DATA_MODE: "demo" });
@@ -78,6 +78,9 @@ describe("withheld valuations, found from the saved data", async () => {
     expect(html.lbo).toContain(DIAGNOSTIC_LBO);
     expect(html.lbo).toContain(accession);
     expect(html.lbo).not.toMatch(/payAt(Minimum|Demanding)|What a sponsor could pay/);
+    // The offer price per share is an assumption, and the notice says so.
+    expect(html.lbo).toContain(LBO_WITHHELD_NOTE);
+    if (html.lbo.includes("Offer price per share")) expect(LBO_WITHHELD_NOTE).toMatch(/share price plus the premium entered/);
     expect(html.precedents).not.toMatch(/precedents-implied|Value implied by the deals|puts .* a share/);
     if (defaults.deals.length > 0) {
       expect(html.precedents).toContain(DIAGNOSTIC_PRECEDENTS);
@@ -100,6 +103,7 @@ describe("withheld valuations, found from the saved data", async () => {
     expect(labels(book, SHEET.comps).filter((text) => /Value per share|Per share at the median|Headline per share|Value implied/.test(text))).toEqual([]);
     const lboSheet = findSheet(book, SHEET.lbo);
     expect(lboSheet.cells.get("A3")?.value).toBe(DIAGNOSTIC_LBO);
+    expect(String(lboSheet.cells.get("A4")?.value)).toContain(LBO_WITHHELD_NOTE);
     expect(labels(book, SHEET.lbo).filter((text) => /could pay/.test(text))).toEqual([]);
     const dealsSheet = findSheet(book, SHEET.precedents);
     expect(dealsSheet.cells.get("A3")?.value).toBe(DIAGNOSTIC_PRECEDENTS);

@@ -13,7 +13,7 @@
 // calculation switched on.
 // =============================================================================
 
-import { DIAGNOSTIC_COMPS, DIAGNOSTIC_DCF, DIAGNOSTIC_LBO, DIAGNOSTIC_PRECEDENTS, valuationNotice } from "@/workspace/valuationNotice";
+import { DIAGNOSTIC_COMPS, DIAGNOSTIC_DCF, DIAGNOSTIC_LBO, DIAGNOSTIC_PRECEDENTS, LBO_WITHHELD_NOTE, valuationNotice } from "@/workspace/valuationNotice";
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
@@ -704,9 +704,12 @@ function buildLbo(input: WorkbookInput, withheld?: string): SheetModel {
     `${moneyUnit()}. Values as the app computed them for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case; this sheet does not recalculate, except the returns check at its foot.`,
   );
   // Withheld as on the Cover: the returns stay as diagnostics, what a sponsor could pay per share does not.
-  if (withheld) setValue(sheet, "A3", DIAGNOSTIC_LBO, { role: "header", wrap: true, span: widest + 1 });
-
   let row = 4;
+  if (withheld) {
+    setValue(sheet, "A3", DIAGNOSTIC_LBO, { role: "header", wrap: true, span: widest + 1 });
+    setValue(sheet, `A${row}`, "Valuation withheld. " + withheld + " " + LBO_WITHHELD_NOTE, { role: "note", wrap: true, span: widest + 1 });
+    row += 2;
+  }
   row = writeTable(sheet, row, "Returns by case", `${moneyUnit()}`, lboSummaryRows(results, { withheld: !!withheld }));
   row = writeTable(sheet, row, "Deal terms", `${moneyUnit()}`, dealRows(inputs, defaults, entry, results.transaction, noEdit));
   row = writeTable(sheet, row, "Sources and uses of funds", "", sourcesAndUsesRows(results.transaction));
@@ -1203,7 +1206,7 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
   const sheets: [string, string][] = [
     [SHEET.assumptions, "Operating assumptions for every model, and the case. Inputs."],
     [SHEET.dcf, "The discounted cash flow, in formulas. Recalculates."],
-    [SHEET.lbo, `The leveraged buyout as the app computed it for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case. Values.${withheld ? " Returns only, as diagnostics." : ""}`],
+    [SHEET.lbo, `The leveraged buyout as the app computed it for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case. Values.${withheld ? " Returns as diagnostics at an assumed entry price; no target-return price." : ""}`],
     [SHEET.comps, withheld
       ? "Trading comparables: the peers and their multiples, for reference. Nothing is applied to this company."
       : input.comps.peers.length ? "Peer prices, trading multiples and implied values recalculate. See the reconciliation below the inputs." : "Trading comparables: the peers, their multiples and what they imply. Values."],

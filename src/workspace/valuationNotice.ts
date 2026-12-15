@@ -7,6 +7,11 @@ export const DIAGNOSTIC_DCF = "Valuation withheld · diagnostic cash flows only"
 export const DIAGNOSTIC_LBO = "Valuation withheld · diagnostic buyout returns only";
 export const DIAGNOSTIC_COMPS = "Valuation withheld · peer multiples only";
 export const DIAGNOSTIC_PRECEDENTS = "Valuation withheld · deal terms only";
+/** The deal terms stay: an offer price per share is an assumption (the share
+ * price plus the premium entered), not a value. Only the price solved for a
+ * sponsor's target return is a valuation, and it is not shown. */
+export const LBO_WITHHELD_NOTE =
+  "The buyout returns are diagnostics at an assumed entry price: the share price plus the premium entered, or the entry multiple. No price is solved from a target return for the sponsor.";
 
 /** A filing-basis hold is unconditional. A reviewed company that depends on
  * peers also has no publishable value while its selected median is missing.
