@@ -48,6 +48,11 @@ const PURCHASE = 0.05;
 const CASH_FUNDED = 0.5;
 /** Descriptions that name the form, not the deal. */
 const GENERIC = /^\s*(current report|form\s*8-k|8-k(\/a)?|8k|report|press release)?\s*$/i;
+/** Item 2.01 also reports disposals. A description naming only a disposal is not an acquisition. */
+const DISPOSAL = /dispos|divest|\bsale of\b|\bsold\b|spin[- ]?off|separation/i;
+const ACQUIRED = /acqui|purchase|merger|combination/i;
+/** Days an 8-K may follow its event (four business days), used only when the filing gives no event date. */
+const FILING_LAG_DAYS = 6;
 
 const millions = (value: number): string => `${Math.round(value / 1e6).toLocaleString("en-US")}m`;
 const sharesText = (value: number): string => `${(value / 1e6).toFixed(1)}m`;
@@ -58,17 +63,22 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
   const latest = financials.ltm.balanceSheet;
   if (!yearEnd || !latest || latest.date <= yearEnd.date || !recent?.form) return null;
 
-  // The completed deals reported since the year end: 8-Ks (not amendments' repeats of the same event) with Item 2.01.
+  // The completed acquisitions between the two balance sheets: original 8-Ks (not amendments' repeats of the same
+  // event) with Item 2.01, dated after the year end and on or before the latest balance sheet. A deal completed after
+  // the latest balance sheet cannot explain it. Without an event date the filing date stands in, allowing its lag.
+  const lagged = new Date(Date.parse(latest.date + "T00:00:00Z") + FILING_LAG_DAYS * 86_400_000).toISOString().slice(0, 10);
   const deals = recent.form
     .map((form, i) => ({
       form,
       filed: recent.filingDate?.[i] ?? "",
+      dated: Boolean(recent.reportDate?.[i]),
       event: recent.reportDate?.[i] || recent.filingDate?.[i] || "",
       accession: recent.accessionNumber?.[i] ?? "",
       items: (recent.items?.[i] ?? "").split(",").map((item) => item.trim()),
       description: recent.primaryDocDescription?.[i] ?? "",
     }))
-    .filter((filing) => /^8-K/.test(filing.form) && filing.items.includes("2.01") && filing.event > yearEnd.date)
+    .filter((filing) => filing.form === "8-K" && filing.items.includes("2.01") && filing.event > yearEnd.date &&
+      filing.event <= (filing.dated ? latest.date : lagged) && !(DISPOSAL.test(filing.description) && !ACQUIRED.test(filing.description)))
     .sort((a, b) => a.event.localeCompare(b.event));
   if (deals.length === 0) return null;
 
@@ -88,13 +98,13 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
   const cash = !debtJump && !sharesJump ? cashPurchase(yearEnd, latest) : null;
   if (!debtJump && !sharesJump && !cash) return null;
 
-  // The deal the latest balance sheet reflects: the last completed on or before its date, else the last.
-  const deal = [...deals].reverse().find((d) => d.event <= latest.date) ?? deals.at(-1)!;
+  // The deal the latest balance sheet reflects: the last completed before it.
+  const deal = deals.at(-1)!;
   const what = deal.description && !GENERIC.test(deal.description) ? deal.description.trim() : `an acquisition completed on ${deal.event}`;
   const moves = [
     debtJump ? `debt rose from ${millions(debtBefore!)} to ${millions(debtAfter!)}` : null,
     sharesJump ? `shares outstanding rose from ${sharesText(sharesBefore!)} to ${sharesText(sharesAfter!)}` : null,
-    cash ? `goodwill and intangible assets rose from ${millions(cash.purchasedBefore)} to ${millions(cash.purchasedAfter)} while cash and short-term investments fell from ${millions(cash.cashBefore)} to ${millions(cash.cashAfter)}` : null,
+    cash ? `${cash.purchasedLines} rose from ${millions(cash.purchasedBefore)} to ${millions(cash.purchasedAfter)} while ${cash.cashLines} fell from ${millions(cash.cashBefore)} to ${millions(cash.cashAfter)}` : null,
   ].filter(Boolean);
   const paidWith = cash ? "the cash that paid for it" : "the debt and shares that paid for it";
   return {
@@ -107,8 +117,17 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
 
 type Sheet = NonNullable<CompanyFinancials["ltm"]["balanceSheet"]>;
 
+interface CashPurchase {
+  purchasedLines: string;
+  purchasedBefore: number;
+  purchasedAfter: number;
+  cashLines: string;
+  cashBefore: number;
+  cashAfter: number;
+}
+
 /** Goodwill and intangibles bought with cash between two balance sheets, or null when the sheets do not show it. */
-function cashPurchase(before: Sheet, after: Sheet): { purchasedBefore: number; purchasedAfter: number; cashBefore: number; cashAfter: number } | null {
+function cashPurchase(before: Sheet, after: Sheet): CashPurchase | null {
   const amount = (sheet: Sheet, key: "goodwill" | "intangibleAssets" | "cashAndCashEquivalents" | "shortTermInvestments") => sheet[key]?.value ?? null;
   const goodwillBefore = amount(before, "goodwill");
   const goodwillAfter = amount(after, "goodwill");
@@ -117,21 +136,30 @@ function cashPurchase(before: Sheet, after: Sheet): { purchasedBefore: number; p
   const assets = before.totalAssets?.value ?? null;
   // Missing goodwill, cash or assets is no evidence of a cash deal: the move cannot be measured, so nothing is said.
   if (goodwillBefore === null || goodwillAfter === null || cashBefore === null || cashAfter === null || assets === null || assets <= 0) return null;
-  // Intangibles and short-term investments count where both sheets state them, as none where neither does. Stated on one
-  // sheet only, a line was mapped or presented differently, and the move it would make is not a measurement.
-  const both = (key: "intangibleAssets" | "shortTermInvestments"): [number, number] | null => {
-    const pair = [amount(before, key), amount(after, key)];
-    return pair[0] === null && pair[1] === null ? [0, 0] : pair[0] !== null && pair[1] !== null ? [pair[0], pair[1]] : null;
+  // Intangibles and short-term investments are measured where both sheets state them and left out, and unnamed in the
+  // warning, where neither does: nothing is counted as zero. Stated on one sheet only, a line was mapped or presented
+  // differently, and the move it would make is not a measurement.
+  const both = (key: "intangibleAssets" | "shortTermInvestments"): [number, number] | "absent" | null => {
+    const [b, a] = [amount(before, key), amount(after, key)];
+    return b === null && a === null ? "absent" : b !== null && a !== null ? [b, a] : null;
   };
   const intangibles = both("intangibleAssets");
   const investments = both("shortTermInvestments");
   if (!intangibles || !investments) return null;
-  const purchasedBefore = goodwillBefore + intangibles[0];
-  const purchasedAfter = goodwillAfter + intangibles[1];
-  const liquidBefore = cashBefore + investments[0];
-  const liquidAfter = cashAfter + investments[1];
+  const purchasedBefore = goodwillBefore + (intangibles === "absent" ? 0 : intangibles[0]);
+  const purchasedAfter = goodwillAfter + (intangibles === "absent" ? 0 : intangibles[1]);
+  const liquidBefore = cashBefore + (investments === "absent" ? 0 : investments[0]);
+  const liquidAfter = cashAfter + (investments === "absent" ? 0 : investments[1]);
   const rise = purchasedAfter - purchasedBefore;
   const purchased = rise > JUMP * Math.max(purchasedBefore, 0) && rise > PURCHASE * assets;
   const paidInCash = liquidBefore - liquidAfter >= CASH_FUNDED * rise;
-  return purchased && paidInCash ? { purchasedBefore, purchasedAfter, cashBefore: liquidBefore, cashAfter: liquidAfter } : null;
+  if (!purchased || !paidInCash) return null;
+  return {
+    purchasedLines: intangibles === "absent" ? "goodwill" : "goodwill and intangible assets",
+    purchasedBefore,
+    purchasedAfter,
+    cashLines: investments === "absent" ? "cash" : "cash and short-term investments",
+    cashBefore: liquidBefore,
+    cashAfter: liquidAfter,
+  };
 }

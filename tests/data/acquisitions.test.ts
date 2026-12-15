@@ -104,6 +104,42 @@ describe("an acquisition since the year end", () => {
       expect(acquisitionSinceYearEnd(copartWith((sheet) => ({ ...sheet, goodwill: null })), acv)).toBeNull();
     });
 
+    it("measures only the lines both sheets state, and names only those", () => {
+      const noIntangibles = copartWith((sheet) => ({ ...sheet, intangibleAssets: null }));
+      const bare = { annual: { balanceSheets: [{ ...yearEnd, intangibleAssets: null }] }, ltm: noIntangibles.ltm } as unknown as CompanyFinancials;
+      const message = acquisitionSinceYearEnd(bare, acv)!.message;
+      expect(message).toContain("goodwill rose from 511m to 1,629m while cash and short-term investments fell from 4,490m to 2,252m");
+      expect(message).not.toContain("intangible");
+      // Without short-term investments on either sheet, cash alone is measured: 1,908m to 1,478m does not fund 1,899m.
+      const cashOnly = (cashAfter: number) => ({
+        annual: { balanceSheets: [{ ...yearEnd, shortTermInvestments: null }] },
+        ltm: { balanceSheet: { ...structuredClone(latest), shortTermInvestments: null, cashAndCashEquivalents: amount(cashAfter) } },
+      }) as unknown as CompanyFinancials;
+      expect(acquisitionSinceYearEnd(cashOnly(latest.cashAndCashEquivalents!.value), acv)).toBeNull();
+      const funded = acquisitionSinceYearEnd(cashOnly(500e6), acv)!.message;
+      expect(funded).toContain("goodwill and intangible assets rose from 562m to 2,461m while cash fell from 1,908m to 500m");
+      expect(funded).not.toContain("short-term");
+    });
+
+    it("attributes only an original 8-K completed between the two balance sheets", () => {
+      const filing = (change: Partial<Record<keyof typeof acv, string[]>>) => acquisitionSinceYearEnd(copartWith(), { ...acv, ...change });
+      // Completed after the latest balance sheet: it cannot explain it.
+      expect(filing({ reportDate: ["2026-10-31", "2026-11-05", "2026-07-31"], filingDate: ["2026-12-09", "2026-11-06", "2026-09-29"] })).toBeNull();
+      expect(filing({ form: ["10-Q", "8-K/A", "10-K"] })).toBeNull();
+      // Without an event date, a filing within four business days of the balance sheet counts; a later one does not.
+      expect(filing({ reportDate: ["2026-10-31", "", "2026-07-31"], filingDate: ["2026-12-09", "2026-11-06", "2026-09-29"] })!.message)
+        .toContain("an acquisition completed on 2026-11-06");
+      expect(filing({ reportDate: ["2026-10-31", "", "2026-07-31"], filingDate: ["2026-12-09", "2026-11-09", "2026-09-29"] })).toBeNull();
+    });
+
+    it("skips an Item 2.01 8-K that describes only a disposal", () => {
+      const described = (text: string) => acquisitionSinceYearEnd(copartWith(), { ...acv, primaryDocDescription: ["10-Q", text, "10-K"] });
+      expect(described("Completion of sale of the European salvage business")).toBeNull();
+      expect(described("Divestiture of National Powersport Auctions")).toBeNull();
+      expect(described("Completion of Acquisition or Disposition of Assets")!.message).toContain("after Completion of Acquisition or Disposition of Assets");
+      expect(described("Completion of the acquisition of ACV Auctions")!.message).toContain("after Completion of the acquisition of ACV Auctions");
+    });
+
     it("keeps naming debt and shares where they paid: the cash test runs only when neither jumped", () => {
       const levered = copartWith((sheet) => ({ ...sheet, totalDebt: amount(1_500e6) }));
       const message = acquisitionSinceYearEnd(levered, acv)!.message;
