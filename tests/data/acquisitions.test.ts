@@ -126,16 +126,33 @@ describe("an acquisition since the year end", () => {
       // Completed after the latest balance sheet: it cannot explain it.
       expect(filing({ reportDate: ["2026-10-31", "2026-11-05", "2026-07-31"], filingDate: ["2026-12-09", "2026-11-06", "2026-09-29"] })).toBeNull();
       expect(filing({ form: ["10-Q", "8-K/A", "10-K"] })).toBeNull();
-      // Without an event date, a filing within four business days of the balance sheet counts; a later one does not.
-      expect(filing({ reportDate: ["2026-10-31", "", "2026-07-31"], filingDate: ["2026-12-09", "2026-11-06", "2026-09-29"] })!.message)
-        .toContain("an acquisition completed on 2026-11-06");
-      expect(filing({ reportDate: ["2026-10-31", "", "2026-07-31"], filingDate: ["2026-12-09", "2026-11-09", "2026-09-29"] })).toBeNull();
+      // Without an event date only the filing date is known. A filing after the balance sheet cannot place the deal
+      // before it, and one filed within the lag after the year end cannot place it after the year end.
+      expect(filing({ reportDate: ["2026-10-31", "", "2026-07-31"], filingDate: ["2026-12-09", "2026-11-06", "2026-09-29"] })).toBeNull();
+      expect(filing({ reportDate: ["2026-10-31", "", "2026-07-31"], filingDate: ["2026-12-09", "2026-08-05", "2026-09-29"] })).toBeNull();
+      expect(filing({ reportDate: ["2026-10-31", "", "2026-07-31"], filingDate: ["2026-12-09", "2026-10-20", "2026-09-29"] })!.message)
+        .toContain("an acquisition reported on 2026-10-20 (8-K filed 2026-10-20");
+      // An undated later filing never displaces a dated deal inside the period.
+      const both = {
+        form: ["10-Q", "8-K", "8-K", "10-K"],
+        accessionNumber: ["0001193125-26-492197", "later-8-k", "placeholder-8-k", "0001193125-26-405731"],
+        filingDate: ["2026-12-09", "2026-11-06", "2026-10-16", "2026-09-29"],
+        reportDate: ["2026-10-31", "", "2026-10-16", "2026-07-31"],
+        items: ["", "2.01,9.01", "2.01,7.01,9.01", ""],
+        primaryDocDescription: ["10-Q", "8-K", "8-K", "10-K"],
+      };
+      const cited = acquisitionSinceYearEnd(copartWith(), both)!.message;
+      expect(cited).toContain("an acquisition completed on 2026-10-16 (8-K filed 2026-10-16, placeholder-8-k");
+      expect(cited).not.toContain("later-8-k");
     });
 
     it("skips an Item 2.01 8-K that describes only a disposal", () => {
       const described = (text: string) => acquisitionSinceYearEnd(copartWith(), { ...acv, primaryDocDescription: ["10-Q", text, "10-K"] });
-      expect(described("Completion of sale of the European salvage business")).toBeNull();
-      expect(described("Divestiture of National Powersport Auctions")).toBeNull();
+      for (const sale of ["Completion of sale of the European salvage business", "Divestiture of National Powersport Auctions",
+        "Sale of previously acquired European subsidiary", "Completion of sale of division under asset purchase agreement",
+        "European business sale completed", "Completion of the spin-off of Copart Europe", "Sold the UK business"])
+        expect(described(sale), sale).toBeNull();
+      expect(described("Completion of Acquisition or Disposition of Assets; sale of a subsidiary")).toBeNull();
       expect(described("Completion of Acquisition or Disposition of Assets")!.message).toContain("after Completion of Acquisition or Disposition of Assets");
       expect(described("Completion of the acquisition of ACV Auctions")!.message).toContain("after Completion of the acquisition of ACV Auctions");
     });

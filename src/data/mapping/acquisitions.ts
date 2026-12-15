@@ -48,11 +48,13 @@ const PURCHASE = 0.05;
 const CASH_FUNDED = 0.5;
 /** Descriptions that name the form, not the deal. */
 const GENERIC = /^\s*(current report|form\s*8-k|8-k(\/a)?|8k|report|press release)?\s*$/i;
-/** Item 2.01 also reports disposals. A description naming only a disposal is not an acquisition. */
-const DISPOSAL = /dispos|divest|\bsale of\b|\bsold\b|spin[- ]?off|separation/i;
-const ACQUIRED = /acqui|purchase|merger|combination/i;
-/** Days an 8-K may follow its event (four business days), used only when the filing gives no event date. */
-const FILING_LAG_DAYS = 6;
+/** Item 2.01 also reports disposals. Apart from the item's own title, a description that mentions one is not
+ * attributed: "Sale of previously acquired European subsidiary" describes a sale. */
+const ITEM_TITLE = /completion of acquisition or disposition of assets/gi;
+const DISPOSAL = /dispos|divest|\bsales?\b|\bsold\b|\bselling\b|spin[- ]?off|split[- ]?off|separation|carve[- ]?out|transfer of/i;
+/** Calendar days an Item 2.01 8-K may follow its event: four business days, with weekends and holidays. */
+const FILING_LAG_DAYS = 10;
+const plusDays = (date: string, days: number): string => new Date(Date.parse(date + "T00:00:00Z") + days * 86_400_000).toISOString().slice(0, 10);
 
 const millions = (value: number): string => `${Math.round(value / 1e6).toLocaleString("en-US")}m`;
 const sharesText = (value: number): string => `${(value / 1e6).toFixed(1)}m`;
@@ -64,9 +66,12 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
   if (!yearEnd || !latest || latest.date <= yearEnd.date || !recent?.form) return null;
 
   // The completed acquisitions between the two balance sheets: original 8-Ks (not amendments' repeats of the same
-  // event) with Item 2.01, dated after the year end and on or before the latest balance sheet. A deal completed after
-  // the latest balance sheet cannot explain it. Without an event date the filing date stands in, allowing its lag.
-  const lagged = new Date(Date.parse(latest.date + "T00:00:00Z") + FILING_LAG_DAYS * 86_400_000).toISOString().slice(0, 10);
+  // event) with Item 2.01 whose event falls after the year end and on or before the latest balance sheet. A deal
+  // completed after the latest balance sheet cannot explain it. Without an event date only the filing date is known,
+  // and the event precedes it by up to the filing lag: such a filing counts only when both ends fall inside.
+  const inside = (filing: { dated: boolean; event: string; filed: string }) =>
+    filing.dated ? filing.event > yearEnd.date && filing.event <= latest.date
+      : filing.filed > plusDays(yearEnd.date, FILING_LAG_DAYS) && filing.filed <= latest.date;
   const deals = recent.form
     .map((form, i) => ({
       form,
@@ -77,8 +82,8 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
       items: (recent.items?.[i] ?? "").split(",").map((item) => item.trim()),
       description: recent.primaryDocDescription?.[i] ?? "",
     }))
-    .filter((filing) => filing.form === "8-K" && filing.items.includes("2.01") && filing.event > yearEnd.date &&
-      filing.event <= (filing.dated ? latest.date : lagged) && !(DISPOSAL.test(filing.description) && !ACQUIRED.test(filing.description)))
+    .filter((filing) => filing.form === "8-K" && filing.items.includes("2.01") && inside(filing) &&
+      !DISPOSAL.test(filing.description.replace(ITEM_TITLE, " ")))
     .sort((a, b) => a.event.localeCompare(b.event));
   if (deals.length === 0) return null;
 
@@ -100,7 +105,8 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
 
   // The deal the latest balance sheet reflects: the last completed before it.
   const deal = deals.at(-1)!;
-  const what = deal.description && !GENERIC.test(deal.description) ? deal.description.trim() : `an acquisition completed on ${deal.event}`;
+  const what = deal.description && !GENERIC.test(deal.description) ? deal.description.trim()
+    : deal.dated ? `an acquisition completed on ${deal.event}` : `an acquisition reported on ${deal.filed}`;
   const moves = [
     debtJump ? `debt rose from ${millions(debtBefore!)} to ${millions(debtAfter!)}` : null,
     sharesJump ? `shares outstanding rose from ${sharesText(sharesBefore!)} to ${sharesText(sharesAfter!)}` : null,
