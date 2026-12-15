@@ -24,8 +24,10 @@ describe("default memo publication", () => {
       const note = await resolveBrief(ticker, entry, current[ticker]);
       expect(note, ticker).toBeDefined();
       if (note?.model) {
-        expect(note.model).toBe("Claude Sonnet 5.5");
-        expect(note.reviewedBy).toBe("Claude Opus 5.5");
+        expect(note.model.trim(), ticker).not.toBe("");
+        expect(note.reviewedBy?.trim(), ticker).toBeTruthy();
+        expect(note.model, ticker).toBe(current[ticker]!.model);
+        expect(note.reviewedBy, ticker).toBe(current[ticker]!.reviewedBy);
         // The memo binds the exact evidence it was written from.
         expect(createHash("sha256").update(current[ticker]!.evidence).digest("hex"), ticker).toBe(note.digest);
         const key: string = JSON.parse(current[ticker]!.evidence)[0];

@@ -84,7 +84,13 @@ for (const [driver, width, height, ticker] of [
     await press(cited);
     assert.equal(await cited.getAttribute("aria-expanded"), "true");
     const count = await cells.count();
-    assert(count > 0);
+    // A withheld local valuation can have only a warning and no figures.
+    const figure = page.locator('article [data-cell-id^="memo/"]').first();
+    if (!count) {
+      assert(!reviewed && briefs[ticker].model === null);
+      assert.equal(await figure.count(), 0);
+      await panel.getByText("No figures in this memo match the current model.").waitFor();
+    }
     const citedLabels = [...new Set((await cells.locator("span:first-child").allTextContents()).map(label => label.replace(/\s+/g, " ").trim()))];
     assert.equal(await panel.locator("table:visible").count(), 0);
     const prose = (await page.locator("article").textContent()).replace(/\s+/g, " ");
@@ -105,9 +111,10 @@ for (const [driver, width, height, ticker] of [
     await fits();
     await press(all);
     assert.equal(await cells.count(), 0);
-    const figure = page.locator('article [data-cell-id^="memo/"]').first();
-    await press(figure);
-    assert.equal(await figure.getAttribute("aria-pressed"), "true");
+    if (count) {
+      await press(figure);
+      assert.equal(await figure.getAttribute("aria-pressed"), "true");
+    }
     await press(page.getByRole("link", { name: "Reviewed research · " + date(row.asOf) }));
     await page.getByText(/Saved AI memo · Reviewed by AI/).waitFor();
     assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);

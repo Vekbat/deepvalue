@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 import archive from "@/data/briefs.json";
 import { resolveDataSources } from "@/data/sources";
 import { MemoTab } from "@/components/tabs/MemoTab";
-import { WorkspaceProvider } from "@/components/workspace/WorkspaceProvider";
-import { matchingMemo, type PublishedBrief, type SavedBrief, type SavedMemo } from "@/workspace/brief";
+import { useWorkspace, WorkspaceProvider } from "@/components/workspace/WorkspaceProvider";
+import { evidenceKey, matchingMemo, type PublishedBrief, type SavedBrief, type SavedMemo } from "@/workspace/brief";
+import { memoFacts } from "@/workspace/memoFacts";
 import { loadWorkspace } from "@/workspace/load";
 import { savedMemoFor } from "@/workspace/savedMemos";
 
@@ -14,38 +15,64 @@ vi.mock("server-only", () => ({}));
 type Draft = SavedBrief & { evidence: string };
 const index = archive as Record<string, PublishedBrief>;
 const drafts: Record<string, Draft> = JSON.parse(readFileSync("src/ai/saved/memos-2026-12-11.json", "utf8"));
-const pinned = Object.keys(index).filter(t => "reviewDigest" in index[t]!);
+// Keep a real reviewed fixture even when a later close replaces every pin.
+const draft = drafts.APD!;
+const pin = { digest: draft.digest, reviewDigest: draft.reviewDigest! };
+const local = { digest: "a".repeat(64), savedOn: "2026-12-18", model: null, memo: draft.memo };
 const source = resolveDataSources({ DATA_MODE: "demo" });
 
 /** The text a reader sees: tags removed and entities decoded. */
 const visible = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"')
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
-async function memoHtml(ticker: string, savedMemo: SavedMemo | undefined) {
+function CurrentEvidence() {
+  const workspace = useWorkspace();
+  return evidenceKey(workspace.company.identity.ticker, memoFacts({ ...workspace, inputs: workspace.defaults }));
+}
+
+async function memoHtml(ticker: string, savedMemo?: SavedMemo, child: () => React.ReactNode = MemoTab) {
   const loaded = await loadWorkspace(ticker, source);
   if (!loaded.ok) throw new Error(ticker);
-  const props = { data: { ...loaded.data, savedMemo }, children: createElement(MemoTab) };
+  const props = { data: { ...loaded.data, savedMemo }, children: createElement(child) };
   return renderToStaticMarkup(createElement(WorkspaceProvider, props));
 }
 
 describe("reviewed memos for the current snapshot", () => {
-  it("pins a reviewed memo for every published issuer", () => {
-    expect(pinned.length).toBe(Object.keys(index).length);
-    expect(Object.keys(drafts).sort()).toEqual(Object.keys(index).sort());
+  it("serves every published pin and no local brief as a saved memo", async () => {
+    for (const [ticker, entry] of Object.entries(index)) {
+      const served = await savedMemoFor(ticker);
+      if ("memo" in entry) {
+        expect(entry.model, ticker).toBeNull();
+        expect(served, ticker).toBeUndefined();
+      } else {
+        expect(served, ticker).toMatchObject({ model: "AI", reviewedBy: "AI", digest: entry.digest, evidence: drafts[ticker]!.evidence });
+      }
+    }
   });
 
   it("serves only a memo whose evidence, text, issuer and pin all agree", async () => {
     const ticker = "APD";
-    const served = await savedMemoFor(ticker);
-    expect(served).toMatchObject({ model: "AI", reviewedBy: "AI", digest: drafts[ticker]!.digest, evidence: drafts[ticker]!.evidence });
-    const draft = drafts[ticker]!;
-    const tampered = (change: Partial<Draft>) => savedMemoFor(ticker, index, { [ticker]: { ...draft, ...change } });
+    const pinned = { APD: pin };
+    const served = await savedMemoFor(ticker, pinned, drafts);
+    expect(served).toMatchObject({ model: "AI", reviewedBy: "AI", digest: draft.digest, evidence: draft.evidence });
+    const tampered = (change: Partial<Draft>) => savedMemoFor(ticker, pinned, { [ticker]: { ...draft, ...change } });
     expect(await tampered({ evidence: draft.evidence + " " })).toBeUndefined();
     expect(await tampered({ memo: { ...draft.memo, summary: draft.memo.summary + " Revised." } })).toBeUndefined();
     expect(await tampered({ reviewedBy: "another reviewer" })).toBeUndefined();
-    expect(await savedMemoFor("LIN", index, { LIN: draft })).toBeUndefined();
+    expect(await savedMemoFor("LIN", { LIN: pin }, { LIN: draft })).toBeUndefined();
     expect(await savedMemoFor(ticker, { [ticker]: { ...draft, model: null } as PublishedBrief }, drafts)).toBeUndefined();
-    expect(await savedMemoFor(ticker, index, {})).toBeUndefined();
+    expect(await savedMemoFor(ticker, pinned, {})).toBeUndefined();
+  });
+
+  it("allows an archived draft to outlive its pin and renders the current brief", async () => {
+    expect(await savedMemoFor("APD", {}, drafts)).toBeUndefined();
+    expect(await savedMemoFor("APD", { APD: { ...pin, digest: local.digest } }, drafts)).toBeUndefined();
+    const saved = await savedMemoFor("APD", { APD: local }, drafts);
+    expect(saved).toBeUndefined();
+    const html = await memoHtml("APD", saved);
+    expect(html).toContain("Current model brief");
+    expect(html).not.toContain("Reviewed by AI");
+    expect(html).not.toContain("memo-unsupported");
   });
 
   it("matches the evidence key exactly, never a near miss", () => {
@@ -58,18 +85,24 @@ describe("reviewed memos for the current snapshot", () => {
 
   it("opens on the reviewed memo while the model matches its evidence, and on the model brief otherwise", async () => {
     for (const ticker of ["APD", "HCA", "TSLA"]) {
-      const saved = await savedMemoFor(ticker);
-      expect(saved, ticker).toBeDefined();
+      // Exercise the matching and tamper paths even after a quote roll.
+      // A fixture with no numeric claims can use the new model evidence.
+      const saved = await savedMemoFor(ticker) ?? {
+        model: "AI", reviewedBy: "AI", digest: local.digest, savedOn: local.savedOn,
+        evidence: visible(await memoHtml(ticker, undefined, CurrentEvidence)),
+        memo: { headline: "Review", summary: "Check the assumptions.", caveats: [],
+          sections: [{ heading: "Operating assumptions", paragraphs: ["Check margins."] }] },
+      };
       const html = await memoHtml(ticker, saved);
       expect(html, ticker).toContain("Saved AI memo · Reviewed by AI");
-      expect(visible(html), ticker).toContain(saved!.memo.sections[0]!.heading);
+      expect(visible(html), ticker).toContain(saved.memo.sections[0]!.heading);
       expect(html, ticker).not.toContain("memo-unsupported");
       // Changed evidence: the model brief stands in.
-      const moved = await memoHtml(ticker, { ...saved!, evidence: saved!.evidence.replace(/\]\]$/, "],[\"x\",\"y\"]]") });
+      const moved = await memoHtml(ticker, { ...saved, evidence: saved.evidence.replace(/\]\]$/, "],[\"x\",\"y\"]]") });
       expect(moved, ticker).toContain("Current model brief");
       expect(moved, ticker).not.toContain("Reviewed by AI");
       // A figure the evidence does not hold: never a partly struck memo, the model brief instead.
-      const invented = { ...saved!, memo: { ...saved!.memo, summary: saved!.memo.summary + " It trades at 99.9x." } };
+      const invented = { ...saved, memo: { ...saved.memo, summary: saved.memo.summary + " It trades at 99.9x." } };
       const refused = await memoHtml(ticker, invented);
       expect(refused, ticker).toContain("Current model brief");
       expect(refused, ticker).not.toContain("99.9x");

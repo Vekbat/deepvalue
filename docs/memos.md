@@ -1,6 +1,6 @@
 # Valuation memos
 
-Each of the 500 companies has a written memo for the current snapshot (prices on Dec 11, 2026). One AI model drafted each memo from the company's DeepValue evidence, using the same instructions and figure rules as the in-app memo writer (`src/ai/memo.ts`). A second AI model reviewed each draft against that evidence. Code checked every figure and date against the evidence and flagged comparisons with the quote for attention. The reviewer read each memo's argument against the evidence and corrected what did not hold. The memos explain a valuation question and what to check in the next filing. The review did not include independent verification of the underlying filings or management interviews.
+The Dec 11, 2026 snapshot had a reviewed memo for each of its 500 companies. One AI model drafted each memo from the company's DeepValue evidence, using the same instructions and figure rules as the in-app memo writer (`src/ai/memo.ts`). A second AI model reviewed each draft against that evidence. Code checked every figure and date against the evidence and flagged comparisons with the quote for attention. The reviewer read each memo's argument against the evidence and corrected what did not hold. The memos explain a valuation question and what to check in the next filing. The review did not include independent verification of the underlying filings or management interviews.
 
 The first set of memos, drafted on Dec 12, 2026 from Dec 8 prices, is kept unchanged as historical research.
 
@@ -14,9 +14,9 @@ After an edit, an operating company can also use a custom AI memo if a provider 
 
 ## Current memos
 
-`src/ai/saved/memos-2026-12-11.json` holds one reviewed memo per issuer. Each record has its evidence key (`evidence`), the SHA-256 digest of that key (`digest`), the drafting and review attribution, and a review digest over the issuer, evidence digest, date, attribution and exact text. `src/data/briefs.json` pins each one by `digest` and `reviewDigest`. The company page reads the file from disk and serves an issuer's memo only if the evidence matches its digest and the pin and review digest verify. The browser then compares the evidence key with the open model before showing it. The public page labels both the writer and the reviewer as AI.
+`src/ai/saved/memos-2026-12-11.json` holds the reviewed drafts for that snapshot. Each record has its evidence key (`evidence`), the SHA-256 digest of that key (`digest`), the drafting and review attribution, and a review digest over the issuer, evidence digest, date, attribution and exact text. `src/data/briefs.json` pins matching drafts by `digest` and `reviewDigest`. The company page reads the file from disk and serves an issuer's memo only if the evidence matches its digest and the pin and review digest verify. The browser then compares the evidence key with the open model before showing it. The public page labels both the writer and the reviewer as AI.
 
-A refresh that changes an issuer's evidence unpins its memo: `memos:refresh` records the dated local brief with its `reviewReasons`, and the Memo tab falls back to the current model brief until a memo is written and reviewed on the new evidence.
+A refresh can leave all, some or none of the drafts pinned. Even a new price date changes the evidence key. For each changed issuer, `memos:refresh` stores a dated local brief and any applicable `reviewReasons`. The reviewed draft stays in its archive. The Memo tab shows the current model brief until a review matches the new evidence.
 
 ## Publication and refresh
 

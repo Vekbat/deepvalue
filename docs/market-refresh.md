@@ -66,6 +66,8 @@ On a scheduled run or live dry run, `DATA_MODE=demo` selects the saved compariso
 
 The temporary market index records hashes and retrieval times. A partial capture writes only a partial index. These files expire with the runner and supply no release authority. They cover only the market step. A complete frozen candidate also requires membership, accepted filings, rate evidence, dated minority interests, reference data and transaction review.
 
+A new price date can invalidate every saved memo pin. The [memo check](memos.md) accepts a dated local brief for each issuer whose reviewed evidence no longer matches. It still checks full issuer coverage and every active claim.
+
 A shared filing counts once by accession and once for each issuer that needs review. One transaction announcement can affect several companies. The job retains every issuer in the queue. The collector rechecks eligible routine notices against their original SEC documents. An ambiguous event, unverified change in subsidiary shares, membership change or unexplained loss of coverage stops publication. The Thursday evidence contains the observation time, which is distinct from the issuer’s publication date.
 
 The weekly job uses the source and release checks in [liveMarket.ts](../scripts/refresh/liveMarket.ts), [liveStage.ts](../scripts/refresh/liveStage.ts) and [verifyProposal.ts](../scripts/refresh/verifyProposal.ts). Set any of the repository variables `DEEPVALUE_COLLECT_MARKET`, `DEEPVALUE_COLLECT_SEC`, `DEEPVALUE_COLLECT_TREASURY` or `DEEPVALUE_COLLECT_RATES` to `false` to prevent a full new collection. Diagnostic modes cannot publish.
