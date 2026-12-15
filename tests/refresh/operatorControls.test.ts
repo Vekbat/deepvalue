@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { latestCheck, operatorGuard } from "../../scripts/refresh/publishControls.mjs";
 import { ReviewHold, recordHold } from "../../scripts/refresh/holds";
+import { settle } from "../../scripts/refresh/verifyProposal";
+import type { Verdict } from "../../scripts/refresh/contract";
 
 const allowed={ALLOW:"true",STOP:"false"};
 const workflow="actions/workflows/refresh.yml";
@@ -76,6 +78,19 @@ it("uses only the newest Actions check on this exact head, even when pending",()
     {...run,id:9,name:"other"},{...run,id:4,conclusion:null}];
   expect(latestCheck(runs,"abc").id).toBe(4);
   expect(latestCheck([...runs,{...run,id:5,conclusion:"failure"}],"abc").conclusion).toBe("failure");
+});
+
+it("records a proposal review hold as final for the week, leaving other publish failures retryable",()=>{
+  const file=join(mkdtempSync(join(tmpdir(),"hold-")),"output");
+  const run=(decision:Verdict)=>{ try { settle(decision); } catch(error) { recordHold(error,file); throw error; } };
+  expect(()=>run({decision:"hold",reasons:["moves hold RTX peerBetaMedian"]})).toThrow(ReviewHold);
+  expect(readFileSync(file,"utf8")).toBe("result=hold\n");
+  for(const decision of ["retry","no-change"] as const) expect(()=>run({decision,reasons:[]})).toThrow();
+  expect(readFileSync(file,"utf8")).toBe("result=hold\n");
+  expect(()=>run({decision:"ready",reasons:[]})).not.toThrow();
+  const publish=readFileSync(".github/workflows/refresh.yml","utf8").split("\n  publish:")[1].split("\n  receipt:")[0];
+  expect(publish).toMatch(/id: verify\n[^]*verifyProposal\.ts\n {6}- name: Record non-retryable hold\n {8}if: failure\(\) && steps\.verify\.outputs\.result == 'hold'/);
+  expect(readFileSync("scripts/refresh/verifyProposal.ts","utf8")).toContain("void main().catch(error=>{recordHold(error); throw error;})");
 });
 
 it("marks only adjudicated scheduled holds, leaving outages retryable",()=>{

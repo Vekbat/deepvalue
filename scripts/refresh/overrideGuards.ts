@@ -7,6 +7,12 @@ export const pinnedPeriods = {
   AMZN: ["2026-09-30", "private equity and convertible notes"],
   SMCI: ["2026-09-30", "mandatory convertible preferred"],
   APD: ["2026-09-30", "adjusted tax and capitalized interest"],
+  // Mapping rules that stop applying after these periods (src/data/mapping).
+  CPRT: ["2026-10-31", "current Treasury bills at amortized cost or fair value (build.ts)"],
+  CIEN: ["2026-10-31", "4.044m unvested RSUs from 10-K 0001628280-26-078523"],
+  URI: ["2026-09-30", "rental equipment reclassified to net PP&E"],
+  DUK: ["2026-09-30", "net PP&E reclassified from other assets"],
+  DELL: ["2026-10-30", "cover-page class share count (623,532,152)"],
 } as const;
 
 export function overrideHolds(periods: Record<string, string | undefined>) {

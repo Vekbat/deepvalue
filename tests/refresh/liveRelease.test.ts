@@ -1,7 +1,11 @@
 import { expect,it } from "vitest";
 import { readFileSync } from "node:fs";
 import { ciReceipts,computationReceipts } from "../../scripts/refresh/checkReceipts";
-import { explainChanges,priorClose } from "../../scripts/refresh/liveStage";
+import { explainChanges,priorClose,slopeNoise } from "../../scripts/refresh/liveStage";
+import { compareCoverage } from "../../scripts/refresh/moves";
+import { proposalReview } from "../../scripts/refresh/proposalReview";
+import { pinnedPeriods } from "../../scripts/refresh/overrideGuards";
+import { RiskReview,reviewsFor,riskReviews } from "../../scripts/refresh/riskReviews";
 import { observation } from "../../scripts/refresh/liveInputs";
 import { citedNote,limitations } from "../../src/data/universe/transactionNotes";
 import type { MarketHistory } from "../../scripts/refresh/marketData";
@@ -96,28 +100,81 @@ it("rejects FX after the cutoff, a wrong currency and corporate actions",()=>{
   expect(inspect).toThrow();
 });
 
-it("marks material beta drift for review even with complete attribution",()=>{
+it("holds a material beta contribution but not the single slope that caused it",()=>{
   const move={ticker:"TEST",before:100,after:112,change:0.12,quote:0,reasons:[],
     contributions:{"quotes, actions and filings":0,rates:0,betas:12,"minority claims":0,residual:0}};
   const coverage={ticker:"TEST",field:"weekly.raw",before:1,after:1.25,reason:"beta move over 10%",blocking:true};
   expect(explainChanges({moves:[move],coverageChanges:[coverage]},[]))
-    .toEqual(["TEST beta contribution over 10%","TEST weekly.raw beta move over 10%"]);
+    .toEqual(["TEST beta contribution over 10% (100 -> 112)"]);
+  const quiet={...move,after:101,contributions:{...move.contributions,betas:1}};
+  for(const field of ["weekly.raw","weekly.unlevered","monthly.raw","monthly.unlevered"])
+    for(const reason of ["beta move over 10%","sign reversal","zero baseline"])
+      expect(explainChanges({moves:[quiet],coverageChanges:[{...coverage,field,reason}]},[])).toEqual([]);
+  // Regression windows that shrink or go backwards, and lost coverage, still hold.
+  for(const [field,reason] of [["weekly","window regressed"],["monthly","short regression window"],["weekly","coverage changed"]])
+    expect(explainChanges({moves:[quiet],coverageChanges:[{...coverage,field,reason,after:null}]},[])).toHaveLength(1);
 });
 
 it("holds peer risk jumps and beta-driven headlines even when individual OLS checks pass", () => {
   const move={ticker:"RTX",before:114.45,after:136.54,change:.193,quote:0,reasons:["headline move over 10%"],
     contributions:{"quotes, actions and filings":0,rates:0,betas:22.09,"minority claims":0,residual:0}};
   const issue={ticker:"RTX",field:"peerBetaMedian",before:.7515,after:.4035,reason:"beta move over 10%",blocking:true};
-  const review=(field:string,betas:number)=>explainChanges({moves:[{...move,contributions:{
-    ...move.contributions,betas,"quotes, actions and filings":22.09-betas}}],coverageChanges:[{...issue,field}]},[]);
-  expect(review("peerBetaMedian",0)).toEqual(["RTX headline move over 10%","RTX peerBetaMedian beta move over 10%"]);
-  expect(review("startingBeta",0)).toContain("RTX startingBeta beta move over 10%");
-  // Individual beta jumps now also trigger the independent Release 2 review.
-  expect(review("weekly.raw",22.09)).toEqual(["RTX beta contribution over 10%","RTX headline move over 10%","RTX weekly.raw beta move over 10%"]);
-  expect(review("weekly.raw",0)).toEqual(["RTX weekly.raw beta move over 10%"]);
+  const review=(field:string,betas:number,reason=issue.reason)=>explainChanges({moves:[{...move,contributions:{
+    ...move.contributions,betas,"quotes, actions and filings":22.09-betas}}],coverageChanges:[{...issue,field,reason}]},[]);
+  expect(review("peerBetaMedian",0)).toEqual(["RTX headline move over 10% (114.45 -> 136.54)",
+    "RTX peerBetaMedian beta move over 10% (0.7515 -> 0.4035)"]);
+  expect(review("startingBeta",0)).toContain("RTX startingBeta beta move over 10% (0.7515 -> 0.4035)");
+  expect(review("startingBeta",0,"sign reversal")).toContain("RTX startingBeta sign reversal (0.7515 -> 0.4035)");
+  // A single slope does not hold. The beta step it drives still does.
+  expect(review("weekly.raw",22.09)).toEqual(["RTX beta contribution over 10% (114.45 -> 136.54)","RTX headline move over 10% (114.45 -> 136.54)"]);
+  expect(review("weekly.raw",0)).toEqual([]);
   const headline=(betas:number)=>explainChanges({moves:[{...move,contributions:{
     ...move.contributions,betas,"quotes, actions and filings":22.09-betas}}],coverageChanges:[]},[]);
   expect(headline(0)).toEqual([]);
-  expect(headline(11.1)).toEqual(["RTX headline move over 10%"]);
-  expect(headline(22.09)).toEqual(["RTX beta contribution over 10%","RTX headline move over 10%"]);
+  expect(headline(11.1)).toEqual(["RTX headline move over 10% (114.45 -> 136.54)"]);
+  expect(headline(22.09)).toEqual(["RTX beta contribution over 10% (114.45 -> 136.54)","RTX headline move over 10% (114.45 -> 136.54)"]);
+  const pool=compareCoverage([{ticker:"RTX",warnings:[],unavailable:[],calculations:{},peerRiskPool:["GD","LMT","NOC"]}],
+    [{ticker:"RTX",warnings:[],unavailable:[],calculations:{},peerRiskPool:["BA","GD","LMT","NOC"]}],{},{});
+  expect(explainChanges({moves:[],coverageChanges:pool},[])).toEqual(["RTX peerRiskPool peer membership changed (GD,LMT,NOC -> BA,GD,LMT,NOC)"]);
+});
+
+it("clears a reviewed beta hold only at the exact session, ticker, field and values", () => {
+  const move={ticker:"RTX",before:114.45,after:136.54,change:.193,quote:0,reasons:["headline move over 10%"],
+    contributions:{"quotes, actions and filings":0,rates:0,betas:22.09,"minority claims":0,residual:0}};
+  const issue={ticker:"RTX",field:"peerBetaMedian",before:.7515,after:.4035,reason:"beta move over 10%",blocking:true};
+  const stage={moves:[move],coverageChanges:[issue]};
+  const base={session:"2026-12-18",ticker:"RTX",reviewer:"lead",evidence:"Peer median reviewed against the filed peer list"};
+  const risk=RiskReview.parse({...base,field:"peerBetaMedian",before:.7515,after:.4035});
+  const value=RiskReview.parse({...base,field:"valuation",before:114.45,after:136.54});
+  expect(explainChanges(stage,[],reviewsFor("2026-12-18",[risk,value]))).toEqual([]);
+  // Each hold needs its own review.
+  expect(explainChanges(stage,[],[risk])).toEqual(["RTX beta contribution over 10% (114.45 -> 136.54)",
+    "RTX headline move over 10% (114.45 -> 136.54)"]);
+  expect(explainChanges(stage,[],[value])).toEqual(["RTX headline move over 10% (114.45 -> 136.54)",
+    "RTX peerBetaMedian beta move over 10% (0.7515 -> 0.4035)"]);
+  // A different value, ticker, field or week does not clear anything.
+  for(const other of [{...risk,after:.4036},{...risk,ticker:"GD"},{...risk,field:"startingBeta" as const}])
+    expect(explainChanges(stage,[],[other,value])).toContain("RTX peerBetaMedian beta move over 10% (0.7515 -> 0.4035)");
+  expect(explainChanges(stage,[],reviewsFor("2026-12-25",[risk,value]))).toHaveLength(3);
+  // Never a non-beta hold, even for the same ticker and values.
+  const lost={moves:[{...move,reasons:["availability"]}],coverageChanges:[{...issue,field:"currentShares",reason:"availability or reason changed"}]};
+  expect(explainChanges(lost,[],[risk,value])).toEqual(["RTX availability","RTX currentShares availability or reason changed"]);
+  expect(()=>RiskReview.parse({...base,field:"currentShares",before:1,after:2})).toThrow();
+  expect(riskReviews).toEqual([]);
+});
+
+it("replays the real December beta week with no holds from single-security slopes", () => {
+  const week=JSON.parse(readFileSync("tests/refresh/fixtures/betaWeek-2026-12.json","utf8"));
+  const rows=[{ticker:"AAPL",warnings:[],unavailable:[],calculations:{}}];
+  const coverageChanges=compareCoverage(rows,rows,week.before,week.after);
+  // 272 slope moves across 127 securities, each held by the previous release.
+  expect(coverageChanges).toHaveLength(272);
+  expect(new Set(coverageChanges.map(c=>c.ticker)).size).toBe(127);
+  expect(coverageChanges.every(slopeNoise)).toBe(true);
+  expect(explainChanges({moves:[],coverageChanges},[])).toEqual([]);
+  const review=proposalReview({rows:[],coverageChanges,withheld:[],holds:[]},
+    Object.fromEntries(Object.entries(pinnedPeriods).map(([t,[period]])=>[t,period])),"id",[]);
+  expect(review.review!.gaps).toEqual([]);
+  expect(review.findings).toHaveLength(272);
+  expect(review.findings.every(f=>f.severity==="info" && f.step==="betas")).toBe(true);
 });

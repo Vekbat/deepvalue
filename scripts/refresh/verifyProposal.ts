@@ -1,16 +1,26 @@
 import { strict as assert } from "node:assert";
 import { readFileSync,writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { sha,digest } from "../../src/data/contentDigest";
 import { MarketManifest } from "../../src/data/marketStatus";
-import { checks,commit,Run,verdict } from "./contract";
+import { checks,commit,Run,verdict,type Verdict } from "./contract";
 import { verifyTree } from "./tree";
 import { weeklyPolicy } from "./policy";
 import { ciReceipts,computationReceipts } from "./checkReceipts";
 import { proposalReview } from "./proposalReview";
 import { pinnedPeriods } from "./overrideGuards";
+import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
+import { ReviewHold,recordHold } from "./holds";
+
+// A review verdict is final for this Friday: record it so the catch-up crons
+// skip the week. Integrity, CI and retry outcomes stay retryable.
+export function settle(decision: Verdict) {
+  if(decision.decision==="hold") throw new ReviewHold("Proposal review: "+decision.reasons.join(", "));
+  assert.equal(decision.decision,"ready");
+}
 
 // Runs on the unmodified trusted main checkout, without a write token.
 // The upstream job binds the evidence and the complete patch independently.
@@ -74,12 +84,13 @@ async function main() {
   const requiredProviders=[...weeklyPolicy.required];
   const decision=verdict({run,snapshot,previous,tree,pathsHash,origin:"live",partial:false,
     requiredProviders,approvedProviders:report.providers,reviewRequired:true,
-    ...proposalReview(report,periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence]),
+    ...proposalReview(report,periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
+      reviewsFor(snapshot.date)),
     checks:checks.map(step=>({step,snapshot:snapshot.id,tree,result:"passed",...receipts[step],
       attempts:step in checked?ci.run_attempt:1}))},weeklyPolicy);
   console.log(decision);
-  assert.equal(decision.decision,"ready");
+  settle(decision);
   writeFileSync(join(home,"ready.json"),JSON.stringify({decision,tree,base:run.base,head:ci.head_sha,
     snapshot:snapshot.id,evidence:env.EVIDENCE,ci:ci.id}),{flag:"wx"});
 }
-void main();
+if(process.argv[1]===fileURLToPath(import.meta.url))void main().catch(error=>{recordHold(error); throw error;});
