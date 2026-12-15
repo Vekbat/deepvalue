@@ -16,6 +16,8 @@ import { CONSIDERATION_LABEL, dealFromEntry, dealsFromCsv, dealsToCsv, SAMPLE_DE
 import { dollarsBeside, multiple, percent, perShare } from "@/workspace/format";
 import { addDeals, clearDeals, removeDeal } from "@/workspace/store";
 import { dealTable, precedentsImpliedTable } from "@/workspace/tables/relative";
+import { DIAGNOSTIC_PRECEDENTS } from "@/workspace/valuationNotice";
+import { useValuationLead } from "./useFootballField";
 
 const EMPTY_ENTRY: DealEntry = { target: "", acquirer: "", announced: "", enterpriseValue: "", revenue: "", ebitda: "", premium: "", consideration: "cash", source: "" };
 
@@ -54,6 +56,9 @@ export function PrecedentsTab() {
   const example = savedExtraction();
   const savedReading = example ? { checked: example.checked, savedOn: example.savedOn } : null;
   const deals = useWorkspaceState((state) => state.inputs.deals);
+  // Withheld exactly as on the Overview and the DCF: the deals stay, what they imply for this company does not.
+  const activeCase = useWorkspaceState((state) => state.inputs.activeCase);
+  const { withheld } = useValuationLead(activeCase);
   const edit = store.getState().edit;
   const name = subject.name;
 
@@ -124,7 +129,7 @@ export function PrecedentsTab() {
 
   const allSample = deals.some((deal) => deal.sample);
   const headline = precedents.implied.find((range) => range.method === "evEbitda") ?? precedents.implied[0];
-  const title =
+  const title = withheld && deals.length > 0 ? DIAGNOSTIC_PRECEDENTS :
     deals.length === 0
       ? `No precedent transactions are entered for ${name} yet`
       : headline
@@ -189,11 +194,11 @@ export function PrecedentsTab() {
         lead
         title={title}
         description={
-          tables.implied.rows.length > 0
+          !withheld && tables.implied.rows.length > 0
             ? "Offer terms applied to this company at the lower quartile, median and upper quartile. Library calculations use completed acquisitions only."
             : undefined
         }
-        source={`Source: the deals below, applied to ${name}'s last twelve months${quote ? ` and a share price of ${perShare(quote.price)}` : ""}.`}
+        source={withheld ? "Source: the deals below." : `Source: the deals below, applied to ${name}'s last twelve months${quote ? ` and a share price of ${perShare(quote.price)}` : ""}.`}
       >
         {allSample && (
           <div className="mb-3">
@@ -203,7 +208,11 @@ export function PrecedentsTab() {
             </Notice>
           </div>
         )}
-        {tables.implied.rows.length > 0 ? (
+        {withheld ? (
+          <div className="max-w-[78ch]">
+            <Notice tone="warning">{withheld} The deals below are for reference and are not applied to this company&apos;s figures.</Notice>
+          </div>
+        ) : tables.implied.rows.length > 0 ? (
           <Sheet id="precedents-implied" caption="Value implied by the deals" columns={tables.implied.columns} rows={tables.implied.rows} previousRows={before?.implied.rows} />
         ) : (
           <p className="max-w-[60ch] text-ink-2">
@@ -211,7 +220,7 @@ export function PrecedentsTab() {
             {deals.length === 0 && " Or load real deals from the library, or the sample deals to see the method work."}
           </p>
         )}
-        {precedents.notes.length > 0 && (
+        {!withheld && precedents.notes.length > 0 && (
           <ul className="mt-3 max-w-[78ch] space-y-1 text-ink-2">
             {precedents.notes.map((note) => (
               <li key={note}>{note}</li>

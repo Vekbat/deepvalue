@@ -12,7 +12,9 @@ import { dollarsBeside, multiple, perShare } from "@/workspace/format";
 import { startingPeers } from "@/workspace/peers";
 import { addPeer, removePeer } from "@/workspace/store";
 import { compsImpliedTable, peerFiguresTable, peerTable } from "@/workspace/tables/relative";
+import { DIAGNOSTIC_COMPS } from "@/workspace/valuationNotice";
 import { PeerField } from "./PeerField";
+import { useValuationLead } from "./useFootballField";
 
 const list = (items: string[]): string => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
@@ -27,6 +29,8 @@ export function CompsTab() {
   const edit = store.getState().edit;
   const price = quote?.price ?? null;
   const name = subject.name;
+  // Withheld exactly as on the Overview and the DCF: the peers and their multiples stay, what they imply does not.
+  const { withheld } = useValuationLead(inputs.activeCase);
 
   const [ticker, setTicker] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -80,7 +84,7 @@ export function CompsTab() {
 
   const headline = comps.result.implied.find((range) => range.kind === "evEbitda") ?? comps.result.implied[0];
   const median = headline ? comps.result.statistics[headline.kind]?.median : null;
-  const title =
+  const title = withheld ? DIAGNOSTIC_COMPS :
     chosen === 0
       ? `No peers are chosen for ${name} yet`
       : headline && headline.low.perShare !== null && headline.high.perShare !== null && typeof median === "number"
@@ -111,13 +115,17 @@ export function CompsTab() {
         lead
         title={title}
         description={
-          tables.implied.rows.length > 0
+          !withheld && tables.implied.rows.length > 0
             ? "Each multiple the peers trade at, applied to this company's own figures, at the lower quartile, median and upper quartile of the peers."
             : undefined
         }
-        source={`Source: the peer table below, applied to ${name}'s last twelve months. Value per share is equity value over diluted shares.`}
+        source={withheld ? "Source: the peer table below." : `Source: the peer table below, applied to ${name}'s last twelve months. Value per share is equity value over diluted shares.`}
       >
-        {tables.implied.rows.length > 0 ? (
+        {withheld ? (
+          <div className="max-w-[78ch]">
+            <Notice tone="warning">{withheld} The peers&apos; multiples below are for reference and are not applied to this company&apos;s figures.</Notice>
+          </div>
+        ) : tables.implied.rows.length > 0 ? (
           <Sheet id="comps-implied" caption="Value implied by the peers' multiples" columns={tables.implied.columns} rows={tables.implied.rows} previousRows={before?.implied.rows} />
         ) : (
           <p className="max-w-[60ch] text-ink-2">
@@ -126,7 +134,7 @@ export function CompsTab() {
               : `Multiples need a share price for each peer.${priceNote} Enter prices in the blue cells below; the range appears once ${MINIMUM_PEERS} peers have one.`}
           </p>
         )}
-        {tables.implied.rows.length > 0 && comps.result.notes.length > 0 && (
+        {!withheld && tables.implied.rows.length > 0 && comps.result.notes.length > 0 && (
           <ul className="mt-3 max-w-[78ch] space-y-1 text-ink-2">
             {comps.result.notes.map((note) => (
               <li key={note}>{note}</li>

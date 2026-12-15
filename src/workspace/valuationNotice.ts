@@ -1,7 +1,12 @@
 import type { CompanyFinancials } from "@/data/model";
-import type { CompanyLens, HeadlineLens } from "./lens";
+import type { DCFOutput } from "@/engines/dcf/types";
+import type { MultipleKind } from "@/engines/comps/engine";
+import { headlineWithComps, type CompanyLens, type HeadlineLens } from "./lens";
 
 export const DIAGNOSTIC_DCF = "Valuation withheld · diagnostic cash flows only";
+export const DIAGNOSTIC_LBO = "Valuation withheld · diagnostic buyout returns only";
+export const DIAGNOSTIC_COMPS = "Valuation withheld · peer multiples only";
+export const DIAGNOSTIC_PRECEDENTS = "Valuation withheld · deal terms only";
 
 /** A filing-basis hold is unconditional. A reviewed company that depends on
  * peers also has no publishable value while its selected median is missing.
@@ -21,4 +26,23 @@ export function valuationNotice(
   const source = company.ltm.balanceSheet?.totalAssets?.source;
   const filing = source?.kind === "reported" && company.filings[source.filing];
   return filing ? reason + " (" + filing.form + ", SEC " + filing.accession + ")." : reason;
+}
+
+/** The notice for a reader of one case's DCF, with the lead chosen exactly as
+ * the Overview, the Terminal and the workbook's Cover choose it (headlineOn). */
+export function caseValuationNotice(
+  company: CompanyFinancials,
+  lens: CompanyLens | undefined,
+  ltmEbitda: number | null,
+  dcf: Pick<DCFOutput, "impliedSharePrice" | "terminalValue">,
+  implied: readonly { kind: MultipleKind; mid: { perShare: number | null } }[],
+): string | undefined {
+  const share = dcf.terminalValue.tvAsPctOfEV;
+  const value = dcf.impliedSharePrice;
+  const lead = headlineWithComps(lens, {
+    ltmEbitda: ltmEbitda !== null && Number.isFinite(ltmEbitda) ? ltmEbitda : null,
+    terminalShare: Number.isFinite(share) ? share : null,
+    dcfValue: Number.isFinite(value) ? value : null,
+  }, implied);
+  return valuationNotice(company, lens, lead.lead, implied.find((range) => range.kind === lead.multiple)?.mid.perShare);
 }

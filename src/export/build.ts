@@ -13,7 +13,7 @@
 // calculation switched on.
 // =============================================================================
 
-import { DIAGNOSTIC_DCF, valuationNotice } from "@/workspace/valuationNotice";
+import { DIAGNOSTIC_COMPS, DIAGNOSTIC_DCF, DIAGNOSTIC_LBO, DIAGNOSTIC_PRECEDENTS, valuationNotice } from "@/workspace/valuationNotice";
 import type { SheetCell, SheetColumn, SheetRow } from "@/components/ui/Sheet";
 import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
@@ -687,7 +687,7 @@ export function writeTable(sheet: SheetModel, top: number, heading: string, unit
 
 const noEdit = (): void => undefined;
 
-function buildLbo(input: WorkbookInput): SheetModel {
+function buildLbo(input: WorkbookInput, withheld?: string): SheetModel {
   const { inputs, defaults, results, company } = input;
   const financials = adjustedFinancials(toHistoricalFinancials(company), inputs.ebitdaAdjustments);
   const entry = entryFigures(financials, entryOptions(inputs, offerPrice(inputs.deal)));
@@ -703,9 +703,11 @@ function buildLbo(input: WorkbookInput): SheetModel {
     `Leveraged buyout: ${company.identity.name}`,
     `${moneyUnit()}. Values as the app computed them for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case; this sheet does not recalculate, except the returns check at its foot.`,
   );
+  // Withheld as on the Cover: the returns stay as diagnostics, what a sponsor could pay per share does not.
+  if (withheld) setValue(sheet, "A3", DIAGNOSTIC_LBO, { role: "header", wrap: true, span: widest + 1 });
 
   let row = 4;
-  row = writeTable(sheet, row, "Returns by case", `${moneyUnit()}`, lboSummaryRows(results));
+  row = writeTable(sheet, row, "Returns by case", `${moneyUnit()}`, lboSummaryRows(results, { withheld: !!withheld }));
   row = writeTable(sheet, row, "Deal terms", `${moneyUnit()}`, dealRows(inputs, defaults, entry, results.transaction, noEdit));
   row = writeTable(sheet, row, "Sources and uses of funds", "", sourcesAndUsesRows(results.transaction));
   row = writeTable(sheet, row, "Debt package", "", trancheRows(inputs, defaults, results.transaction, noEdit));
@@ -751,20 +753,20 @@ function buildLbo(input: WorkbookInput): SheetModel {
   }
 
   const sponsor = results.sponsorPrice[inputs.activeCase];
-  if (sponsor.reason === null) {
+  if (!withheld && sponsor.reason === null) {
     label(sheet, row, `What a sponsor could pay per share for a ${SPONSOR_RETURN_BAND.minimum * 100}% yearly return`);
     setValue(sheet, `B${row}`, sponsor.atMinimumReturn, { role: "model", numFmt: FORMAT.perShare() });
     row += 1;
     label(sheet, row, `What a sponsor could pay per share for a ${SPONSOR_RETURN_BAND.demanding * 100}% yearly return`);
     setValue(sheet, `B${row}`, sponsor.atDemandingReturn ?? "N/M", { role: sponsor.atDemandingReturn === null ? "missing" : "model", numFmt: FORMAT.perShare() });
   }
-  for (const note of [sponsor.reason, sponsor.demandingReason, sponsor.tooLarge, ...(active.ok ? active.output.diagnostics.warnings : [])]) {
+  for (const note of [...(withheld ? [] : [sponsor.reason, sponsor.demandingReason, sponsor.tooLarge]), ...(active.ok ? active.output.diagnostics.warnings : [])]) {
     if (note) setValue(sheet, `A${++row}`, note, { role: "note", wrap: true });
   }
   return sheet;
 }
 
-function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
+function buildComps(input: WorkbookInput, headline: Headline, withheld?: string): SheetModel {
   const { comps, subject, inputs, quote } = input;
   const linked = comps.peers.length > 0;
   const sheet = createSheet(SHEET.comps, linked ? [46, 18, 18, 21, 18, 27, 20, 17] : [46, 13, 13, 15, 13, 13, 13, 13]);
@@ -775,13 +777,18 @@ function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
 
   let row = 4;
   const implied = compsImpliedTable(comps.result, comps.subject);
-  if (implied.rows.length > 0) {
+  // Withheld as on the Cover: the peers, their multiples and statistics stay live; nothing applies them to this company.
+  if (withheld) {
+    setValue(sheet, "A3", DIAGNOSTIC_COMPS, { role: "header", wrap: true, span: 8 });
+    setValue(sheet, `A${row}`, "Valuation withheld. " + withheld + " The peers' multiples are for reference and are not applied to this company's figures.", { role: "note", wrap: true, span: 8 });
+    row += 2;
+  } else if (implied.rows.length > 0) {
     row = writeTable(sheet, row, "Value implied by the peers' multiples", "Valuation bridge", implied);
   } else {
     setValue(sheet, `A${row}`, comps.peers.length === 0 ? "No peers were chosen when this was exported." : "No applicable valuation at export. See the eligibility notes below.", { role: "note" });
     row += 2;
   }
-  for (const note of comps.result.notes) {
+  for (const note of withheld ? [] : comps.result.notes) {
     setValue(sheet, `A${row}`, linked ? `At export — ${note}` : note, { role: "note", wrap: true });
     row += 1;
   }
@@ -843,7 +850,7 @@ function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
     setValue(sheet, ref, sheet.cells.get(ref)?.value ?? "—", { role: "input", numFmt: '"$"#,##0.0000', align: "right" });
     linkIssuer(firstPeer + i, firstFigure + i, peer);
   }
-  const priceRef = onSheet(SHEET.cover, headline.lead === "dcf" ? "B13" : "B14");
+  const priceRef = onSheet(SHEET.cover, coverPriceCell(headline, withheld));
   formula(`B${peerRow("subject")}`, `IF(COUNT(${priceRef})=1,${priceRef},"N/M")`, FORMAT.perShare());
   linkIssuer(peerRow("subject"), own, comps.subject);
 
@@ -859,6 +866,7 @@ function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
     stats.forEach((key, i) => formula(col + peerRow("stat-" + key), `IF(${count}>0,${expressions[i]},"N/M")`, multiple));
   }
 
+  if (withheld) return sourceInputs(sheet, row, comps, firstPeer);
   section(sheet, ++row, "Reconciliation with the app at export", 4);
   ["Per share at the median", "App at export", "Current", "Difference"].forEach((name, i) =>
     setValue(sheet, address(i + 1, row + 1), name, { role: "header", align: i ? "right" : "left" }));
@@ -893,6 +901,11 @@ function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
     label(sheet, 3, "Headline per share at the peer median", { bold: true });
     formula("B3", "C" + valueRow(headline.multiple + "-perShare"), FORMAT.perShare());
   }
+  return sourceInputs(sheet, row, comps, firstPeer);
+}
+
+/** The original peer prices beside the editable ones, and how to read the sheet. */
+function sourceInputs(sheet: SheetModel, row: number, comps: WorkbookInput["comps"], firstPeer: number): SheetModel {
   section(sheet, ++row, "Source inputs at export", 5);
   row++;
   ["Peer", "Period", "Original price", "Quote date", "Source"].forEach((name, i) =>
@@ -912,7 +925,7 @@ function buildComps(input: WorkbookInput, headline: Headline): SheetModel {
   return sheet;
 }
 
-function buildPrecedents(input: WorkbookInput): SheetModel {
+function buildPrecedents(input: WorkbookInput, withheld?: string): SheetModel {
   const { precedents, subject, inputs } = input;
   const sheet = createSheet(SHEET.precedents, [48, 16, 28, 16, 16, 14, 16, 16, 14, 18, 20, 48, 48]);
   sheet.frozen = { rows: 0, columns: 1 };
@@ -927,13 +940,18 @@ function buildPrecedents(input: WorkbookInput): SheetModel {
 
   let row = 4;
   const implied = precedentsImpliedTable(precedents);
-  if (implied.rows.length > 0) {
+  // Withheld as on the Cover: the deals stay, what they imply for this company does not.
+  if (withheld) {
+    setValue(sheet, "A3", DIAGNOSTIC_PRECEDENTS, { role: "header", wrap: true, span: 6 });
+    setValue(sheet, `A${row}`, "Valuation withheld. " + withheld + " The deals are for reference and are not applied to this company's figures.", { role: "note", wrap: true, span: 6 });
+    row += 2;
+  } else if (implied.rows.length > 0) {
     row = writeTable(sheet, row, "Value implied by the deals", "", implied);
   } else {
     setValue(sheet, `A${row}`, inputs.deals.length === 0 ? "No deals were entered when this was exported." : "Too few deals state the figures a method needs.", { role: "note" });
     row += 2;
   }
-  for (const note of precedents.notes) {
+  for (const note of withheld ? [] : precedents.notes) {
     setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
     row += 1;
   }
@@ -1099,6 +1117,11 @@ export function buildStatementsSheet(company: WorkbookInput["company"], name: st
 
 // ── Cover and notes ─────────────────────────────────────────────────────────
 
+/** The Cover cell holding the share price. A headline row from the comparables sits above it only when a value is shown. */
+function coverPriceCell(headline: Headline, withheld?: string): string {
+  return withheld || headline.lead === "dcf" ? "B13" : "B14";
+}
+
 function buildCover(input: WorkbookInput, headline: Headline, withheld?: string): SheetModel {
   const { company, inputs, results, quote } = input;
   const sheet = createSheet(SHEET.cover, [52, 16, 16, 16]);
@@ -1153,6 +1176,7 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
   if (withheld) setValue(sheet, `B${row}`, "Withheld", { role: "missing", bold: true, align: "right" });
   else setFormula(sheet, `B${row}`, onSheet(SHEET.dcf, `${C}${DCF_ROW.perShare}`), { role: "model", numFmt: FORMAT.perShare(), bold: true });
   row += 1;
+  if (`B${row}` !== coverPriceCell(headline, withheld)) throw new Error(`The Cover share price moved to B${row}`);
   label(sheet, row, quote?.manual ? "Share price (entered by hand)" : "Share price");
   setValue(sheet, `B${row}`, quote?.price ?? "—", { role: quote ? "input" : "missing", numFmt: FORMAT.perShare(), align: "right" });
   row += 2;
@@ -1179,9 +1203,11 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
   const sheets: [string, string][] = [
     [SHEET.assumptions, "Operating assumptions for every model, and the case. Inputs."],
     [SHEET.dcf, "The discounted cash flow, in formulas. Recalculates."],
-    [SHEET.lbo, `The leveraged buyout as the app computed it for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case. Values.`],
-    [SHEET.comps, input.comps.peers.length ? "Peer prices, trading multiples and implied values recalculate. See the reconciliation below the inputs." : "Trading comparables: the peers, their multiples and what they imply. Values."],
-    [SHEET.precedents, "Precedent transactions: the deals entered and what they imply. Values."],
+    [SHEET.lbo, `The leveraged buyout as the app computed it for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case. Values.${withheld ? " Returns only, as diagnostics." : ""}`],
+    [SHEET.comps, withheld
+      ? "Trading comparables: the peers and their multiples, for reference. Nothing is applied to this company."
+      : input.comps.peers.length ? "Peer prices, trading multiples and implied values recalculate. See the reconciliation below the inputs." : "Trading comparables: the peers, their multiples and what they imply. Values."],
+    [SHEET.precedents, withheld ? "Precedent transactions: the deals entered, for reference. Nothing is applied to this company." : "Precedent transactions: the deals entered and what they imply. Values."],
     [SHEET.financials, company.report ? "The fiscal years in the uploaded report. Values." : "Five fiscal years and the last twelve months, from SEC filings. Values."],
     [SHEET.notes, "Sources, and what to know about this company's data."],
   ];
@@ -1284,9 +1310,9 @@ export function buildWorkbook(input: WorkbookInput): WorkbookModel {
       buildCover(input, headline, withheld),
       buildAssumptions(input, years, yearLabels, baseRevenue),
       buildDcf(input, years, yearLabels, withheld),
-      buildLbo(input),
-      buildComps(input, headline),
-      buildPrecedents(input),
+      buildLbo(input, withheld),
+      buildComps(input, headline, withheld),
+      buildPrecedents(input, withheld),
       buildFinancials(input),
       buildNotes(input),
     ],

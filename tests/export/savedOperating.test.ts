@@ -128,8 +128,9 @@ describe("operating exports with the actual saved company, prices, peer set and 
         // valuation the company leads with, including negative equity values.
         const cells = findSheet(book, SHEET.comps).cells;
         const rows = [...cells].filter(([, c]) => c.value === "Value per share");
-        expect(rows).toHaveLength(comps.result.implied.length);
-        comps.result.implied.forEach(({ low, mid, high }, i) => {
+        // A withheld company's peers stay on the sheet, but nothing applies them to it (withheldSurfaces.test.ts).
+        expect(rows).toHaveLength(withheld ? 0 : comps.result.implied.length);
+        (withheld ? [] : comps.result.implied).forEach(({ low, mid, high }, i) => {
           const row = rows[i][0].slice(1);
           [low, mid, high].forEach(({ perShare }, j) => {
             const result = shown(cells.get("BCD"[j] + row));
