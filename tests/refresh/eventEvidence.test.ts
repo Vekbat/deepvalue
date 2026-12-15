@@ -141,6 +141,27 @@ it.each(["7.01","8.01"])("pairs 2.02 + %s only to a sole original same-day perio
   expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
 });
 
+it("allows statement captions, never signals, in an earnings release",async()=>{
+  // Captions recorded from the Dec 8-11 releases (ADBE, AVGO, CASY, CIEN, COST, LULU, SNPS).
+  const statements="Fourth quarter financial results for the fiscal year. Diluted EPS of $1.47. "+
+    "Non-GAAP diluted net income per share $1.89. Diluted net income per potential common share $1.47. "+
+    "Net income per share: Basic $ 1.50 $ 0.14 Diluted $ 1.47 $ 0.13. Net income was $2,514 million, $5.66 per diluted share. "+
+    "Weighted average dilutive potential common shares outstanding 145,579. Diluted weighted-average shares outstanding 110,100. "+
+    "Plus dilutive effect of share-based compensation 112,339. Anti-dilutive awards were excluded. Diluted share count of ~380 million. "+
+    "Cash flows from financing activities: Other financing activities, net 230. Net cash used in financing activities (2,150). "+
+    "Net cash provided by (used in) financing activities 793,209. Financing lease payments (32). "+
+    "141,908,273 shares issued and outstanding. 99.1 Press release issued on December 9, 2026.";
+  const body=current("Item 2.02 Quarterly financial results.");
+  const press=(extra="")=>collect("8-K",body,["2.02","9.01"],statements+extra);
+  expect((await press()).result.reviews[0]).toMatchObject({disposition:"filed-basis"});
+  for(const signal of [" Special dividend of $15 per share."," Quarterly dividend declared."," Cash dividend payments (653).",
+    " Repurchases of common stock (2,024)."," Share buyback."," We raised our guidance."," Outlook for fiscal 2027.",
+    " Public offering of notes."," Issuance of common stock 95."," Proceeds from issuance of convertible notes 2,875,000.",
+    " Divestiture of the segment."," Acquisition of XYZ."," Borrowings under the credit facility."," 4.5% Senior Notes due 2031.",
+    " Holders were diluted by 12%."," Dilution from new shares."," New financing arrangement."," Bridge financing costs."])
+    expect((await press(signal)).result.holds,signal).toHaveLength(1);
+});
+
 it("distinguishes existing exchange listings and historical agreements from new debt and attachments",async()=>{
   const cover="Securities registered pursuant to Section 12(b) of the Act. 4.500% Senior Notes due 2031 EX31 The NASDAQ Stock Market LLC Indicate by check mark";
   const old="The agreement was filed with the Securities and Exchange Commission as Exhibit 10.2 with the Company’s Form 8-K filed on December 23, 2025.";

@@ -114,6 +114,29 @@ function conflict(t:string) {
     /offering|issuance|issuedshares|specialdividend|buyback|capitalupdate|guidance|repurchase|divestiture/i.test(t.replace(/\s/g,""));
 }
 
+// Statement captions and exhibit-index wording that every earnings release
+// carries. They label accounting lines and announce nothing. Remove only
+// these phrases: repurchases, dividends, issuances, guidance, acquisitions,
+// borrowings, notes and every other signal still apply wherever they appear.
+const captions = new RegExp([
+  String.raw`\b(?:basic and )?diluted (?:net )?(?:earnings|income|loss|income \(loss\)) per (?:potential )?(?:common |ordinary )?share\b`,
+  String.raw`\bdiluted EPS\b`,
+  String.raw`\bper diluted (?:common )?share\b`,
+  String.raw`\bper (?:common )?share\s*[-–—:]\s*diluted\b`,
+  String.raw`\bweighted[- ]average (?:basic and )?dilut(?:ed|ive) (?:potential )?(?:common )?shares(?: outstanding)?\b`,
+  String.raw`\bdiluted weighted[- ]average (?:common )?shares(?: outstanding)?\b`,
+  String.raw`\bdiluted (?:share count|shares outstanding)\b`,
+  String.raw`\bdilutive effect of (?:share|stock)-based (?:compensation|awards)\b`,
+  // A statement row: "Basic $ 3.29 $ 2.75 Diluted" before its figures.
+  String.raw`\bbasic(?: \$? ?\(?[\d,]+(?:\.\d+)?\)?)+ diluted\b(?= \$? ?\(?\d)`,
+  String.raw`\banti-?dilutive\b`,
+  String.raw`\bfinanc(?:e|ing) lease (?:payments|obligations)\b`,
+  String.raw`\b(?:net cash|cash flows?) (?:(?:provided by|used in|used for|from) )?(?:\((?:provided by|used in|used for)\) )?financing activities\b`,
+  String.raw`\b(?:other|non-cash investing and) financing activities\b`,
+  String.raw`\bpress release issued (?:on|by)\b`,
+  String.raw`\bshares issued and outstanding\b`,
+].join("|"), "gi");
+
 function missingAttachment(t:string,event:EventTarget) {
   // A prior employment agreement cited by filing date does not imply a new
   // attachment. Do not excuse undated citations, links or a current exhibit list.
@@ -165,10 +188,12 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
   if(/undeclared automated tool|rate threshold exceeded/i.test(release)) return;
   const full=t+" "+release;
   if(event.classification==="results") {
-    // Only the subject of this form is allowed. All the other competing
-    // signals, including guidance, remain disqualifying in either document.
+    // Only the subject of this form and its statement captions are allowed.
+    // All the other competing signals, including guidance, remain
+    // disqualifying in either document.
     if (exhibit && release.length<=60000 && /(?:financial results|earnings)/i.test(release) &&
-      /(?:quarter|fiscal year)/i.test(release) && !conflict(full.replace(/financial results|earnings/ig," "))) return "results";
+      /(?:quarter|fiscal year)/i.test(release) &&
+      !conflict(full.replace(captions," ").replace(/financial results|earnings/ig," "))) return "results";
     return;
   }
   if (material(t) || material(release) || release.length>12000) return;
