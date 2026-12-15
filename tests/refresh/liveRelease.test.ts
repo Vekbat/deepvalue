@@ -231,7 +231,18 @@ it("replays the real December peer-median week: twelve 10% median moves, no mate
   expect(review.findings.filter(f=>f.step==="betas")).toHaveLength(12);
   expect(review.findings.every(f=>f.severity==="info")).toBe(true);
   // The same medians with a beta step past 2% of the prior headline hold.
+  // The headline moves by the same amount; only its attribution shifts to betas.
   const vrtx=week.moves.map((m:{ticker:string,contributions:Record<string,number>})=>m.ticker!=="VRTX"?m:
-    {...m,contributions:{...m.contributions,betas:-9.8,"quotes, actions and filings":-9.8+6.777950367000017}});
+    {...m,contributions:{...m.contributions,betas:-9.8,
+      "quotes, actions and filings":m.contributions["quotes, actions and filings"]+m.contributions.betas+9.8}});
   expect(explainChanges({...week,moves:vrtx},[])).toEqual(["VRTX peerBetaMedian beta move over 10% (0.255 -> 0.281)"]);
+  const held=proposalReview({rows:vrtx,coverageChanges:week.coverageChanges,withheld:[],holds:[]},
+    Object.fromEntries(Object.entries(pinnedPeriods).map(([t,[period]])=>[t,period])),"id",[]);
+  expect(held.review!.gaps).toEqual(["VRTX peerBetaMedian beta move over 10% (0.255 -> 0.281)","VRTX peerBetaMedian beta move over 10%"]);
+  // 2% of 489.85 is 9.797: a balanced step of 9.79 is recorded, 9.80 holds.
+  const at=(betas:number)=>explainChanges({...week,moves:week.moves.map((m:{ticker:string,contributions:Record<string,number>})=>
+    m.ticker!=="VRTX"?m:{...m,contributions:{...m.contributions,betas,
+      "quotes, actions and filings":m.contributions["quotes, actions and filings"]+m.contributions.betas-betas}})},[]);
+  expect(at(-9.79)).toEqual([]);
+  expect(at(-9.8)).toHaveLength(1);
 });
