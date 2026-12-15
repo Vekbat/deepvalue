@@ -10,7 +10,11 @@
 // Pure. Detected from the company's 8-Ks in the SEC's submissions data (Item
 // 2.01, completion of an acquisition or disposition of assets) together with a
 // jump of more than 20% in debt or shares between the year-end balance sheet
-// and the latest. Reported as a warning the model reads (code below).
+// and the latest, or, for a deal paid in cash, goodwill and intangibles rising
+// as cash and short-term investments fall (Copart: goodwill and intangibles
+// 562m at July 2026, 2,461m at October 2026, cash and short-term investments
+// 4,490m to 2,252m, after it paid 1,850m in cash for ACV on October 16, 2026).
+// Reported as a warning the model reads (code below).
 // =============================================================================
 
 import type { CompanyFinancials, DataWarning } from "../model";
@@ -29,6 +33,19 @@ export interface RecentFilings {
 
 /** A rise this large, as a share of the year-end figure, is a jump. */
 const JUMP = 0.2;
+/**
+ * A cash purchase: goodwill and intangibles up by a jump and by more than this share of year-end total assets. An Item
+ * 2.01 8-K already means a significant deal (Form 8-K requires one above 10% of total assets); the floor keeps out
+ * amortization, currency translation and bolt-ons too small to move the twelve months' earnings.
+ */
+const PURCHASE = 0.05;
+/**
+ * ...paid in cash: cash and short-term investments down by at least this share of that rise. Cash leaves for the price,
+ * which is at least the goodwill and intangibles bought when the net tangible assets are positive; half allows for the
+ * operating cash earned and the target's own cash acquired in between. Without it the rise may be paid in debt below
+ * a jump, or reflect a reclassification, and the move does not say what paid for the deal.
+ */
+const CASH_FUNDED = 0.5;
 /** Descriptions that name the form, not the deal. */
 const GENERIC = /^\s*(current report|form\s*8-k|8-k(\/a)?|8k|report|press release)?\s*$/i;
 
@@ -67,7 +84,9 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
   // A whole multiple (2, 3, 4…) is a stock split restated in the later filing, not shares issued for a deal.
   const splitLike = ratio >= 1.95 && Math.abs(ratio - Math.round(ratio)) <= 0.02 * ratio;
   const sharesJump = ratio > 1 + JUMP && !splitLike;
-  if (!debtJump && !sharesJump) return null;
+  // Only where neither jumped: a deal paid in debt or shares is named by what paid for it, above.
+  const cash = !debtJump && !sharesJump ? cashPurchase(yearEnd, latest) : null;
+  if (!debtJump && !sharesJump && !cash) return null;
 
   // The deal the latest balance sheet reflects: the last completed on or before its date, else the last.
   const deal = [...deals].reverse().find((d) => d.event <= latest.date) ?? deals.at(-1)!;
@@ -75,11 +94,44 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
   const moves = [
     debtJump ? `debt rose from ${millions(debtBefore!)} to ${millions(debtAfter!)}` : null,
     sharesJump ? `shares outstanding rose from ${sharesText(sharesBefore!)} to ${sharesText(sharesAfter!)}` : null,
+    cash ? `goodwill and intangible assets rose from ${millions(cash.purchasedBefore)} to ${millions(cash.purchasedAfter)} while cash and short-term investments fell from ${millions(cash.cashBefore)} to ${millions(cash.cashAfter)}` : null,
   ].filter(Boolean);
+  const paidWith = cash ? "the cash that paid for it" : "the debt and shares that paid for it";
   return {
     code: ACQUISITION_WARNING,
     severity: "warning",
-    message: `Between the ${yearEnd.date} and ${latest.date} balance sheets ${moves.join(" and ")}, after ${what} (8-K filed ${deal.filed}, ${deal.accession}, Item 2.01 completion of acquisition). The last twelve months' earnings include the acquired business only from the closing date, so EBITDA is not pro forma for the debt and shares that paid for it.`,
+    message: `Between the ${yearEnd.date} and ${latest.date} balance sheets ${moves.join(" and ")}, after ${what} (8-K filed ${deal.filed}, ${deal.accession}, Item 2.01 completion of acquisition). The last twelve months' earnings include the acquired business only from the closing date, so EBITDA is not pro forma for ${paidWith}.`,
     period: "LTM",
   };
+}
+
+type Sheet = NonNullable<CompanyFinancials["ltm"]["balanceSheet"]>;
+
+/** Goodwill and intangibles bought with cash between two balance sheets, or null when the sheets do not show it. */
+function cashPurchase(before: Sheet, after: Sheet): { purchasedBefore: number; purchasedAfter: number; cashBefore: number; cashAfter: number } | null {
+  const amount = (sheet: Sheet, key: "goodwill" | "intangibleAssets" | "cashAndCashEquivalents" | "shortTermInvestments") => sheet[key]?.value ?? null;
+  const goodwillBefore = amount(before, "goodwill");
+  const goodwillAfter = amount(after, "goodwill");
+  const cashBefore = amount(before, "cashAndCashEquivalents");
+  const cashAfter = amount(after, "cashAndCashEquivalents");
+  const assets = before.totalAssets?.value ?? null;
+  // Missing goodwill, cash or assets is no evidence of a cash deal: the move cannot be measured, so nothing is said.
+  if (goodwillBefore === null || goodwillAfter === null || cashBefore === null || cashAfter === null || assets === null || assets <= 0) return null;
+  // Intangibles and short-term investments count where both sheets state them, as none where neither does. Stated on one
+  // sheet only, a line was mapped or presented differently, and the move it would make is not a measurement.
+  const both = (key: "intangibleAssets" | "shortTermInvestments"): [number, number] | null => {
+    const pair = [amount(before, key), amount(after, key)];
+    return pair[0] === null && pair[1] === null ? [0, 0] : pair[0] !== null && pair[1] !== null ? [pair[0], pair[1]] : null;
+  };
+  const intangibles = both("intangibleAssets");
+  const investments = both("shortTermInvestments");
+  if (!intangibles || !investments) return null;
+  const purchasedBefore = goodwillBefore + intangibles[0];
+  const purchasedAfter = goodwillAfter + intangibles[1];
+  const liquidBefore = cashBefore + investments[0];
+  const liquidAfter = cashAfter + investments[1];
+  const rise = purchasedAfter - purchasedBefore;
+  const purchased = rise > JUMP * Math.max(purchasedBefore, 0) && rise > PURCHASE * assets;
+  const paidInCash = liquidBefore - liquidAfter >= CASH_FUNDED * rise;
+  return purchased && paidInCash ? { purchasedBefore, purchasedAfter, cashBefore: liquidBefore, cashAfter: liquidAfter } : null;
 }
