@@ -7,7 +7,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { MemoEvidence } from "./MemoEvidence";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { useKindWorkspace } from "@/components/workspace/KindProvider";
-import { specialistBrief, unsupportedDates, validBriefQuote } from "@/workspace/brief";
+import { matchingMemo, memoByline, specialistBrief, unsupportedDates, validBriefQuote } from "@/workspace/brief";
 import type { KindHeadline, KindMemoFact } from "@/workspace/kinds/types";
 import { longDate, perShare } from "@/workspace/format";
 
@@ -49,18 +49,25 @@ function SpecialistProse({ text, id, facts }: { text: string; id: string; facts:
 export function SpecialistBrief({ facts, head, children, source, warning }: {
   facts: KindMemoFact[]; head: KindHeadline; children: ReactNode; source: ReactNode; warning?: string | null;
 }) {
-  const { company, kind, quote, reviewedAsOf } = useKindWorkspace();
-  const memo = specialistBrief(kind, head, quote?.price ?? null, facts);
+  const { company, kind, quote, reviewedAsOf, savedMemo, settings, defaults } = useKindWorkspace();
+  const local = specialistBrief(kind, head, quote?.price ?? null, facts);
   const evidence = [...facts];
   const invalidQuote = quote && !validBriefQuote(company.identity.ticker, quote);
   if (quote && !invalidQuote) evidence.push({
     group: longDate(quote.asOf), label: "Share price", value: perShare(quote.price),
     source: { kind: "market", source: quote.source, asOf: quote.asOf },
   });
-  const prose = (text: string, id: string) => <SpecialistProse text={text} id={id} facts={evidence} />;
   const request = { company: company.identity.name, asOf: quote?.asOf ?? "", facts: evidence };
+  const verified = (text: string) => !memoSegments(text, request).some(s => s.kind === "figure" && s.fact === null) && !unsupportedDates(text, request).length;
+  // The reviewed memo stands only on the saved settings and exactly the evidence it was written from.
+  const original = JSON.stringify(settings) === JSON.stringify(defaults.settings);
+  const candidate = original && quote && !invalidQuote
+    ? matchingMemo(savedMemo, JSON.stringify([company.identity.ticker, quote.price, quote.asOf]), facts) : undefined;
+  const saved = candidate && verified(memoText(candidate.memo)) ? candidate : undefined;
+  const memo = saved?.memo ?? local;
+  const prose = (text: string, id: string) => <SpecialistProse text={text} id={id} facts={evidence} />;
   const segments = memoSegments(memoText(memo), request);
-  const invalid = segments.some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(memoText(memo), request).length > 0;
+  const invalid = !verified(memoText(memo));
   const research = <ResearchLink ticker={company.identity.ticker} asOf={reviewedAsOf} />;
   if (invalidQuote || invalid) return (
     <Exhibit lead title="Current model brief unavailable" actions={research} source={source}>
@@ -69,7 +76,7 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
   );
   return (
     <Exhibit lead title={prose(memo.headline, "title")} actions={research} source={source}>
-      <p className="mb-3 font-semibold text-claret">Current model brief{quote && " · Price on " + longDate(quote.asOf)}</p>
+      <p className="mb-3 font-semibold text-claret">{saved ? memoByline(saved) : "Current model brief"}{quote && " · Price on " + longDate(quote.asOf)}</p>
       {warning && <p className="mb-3 text-ink-2">{warning}</p>}
       <MemoArticle memo={memo} prose={prose} />
       <MemoEvidence segments={segments} facts={evidence}>{children}</MemoEvidence>

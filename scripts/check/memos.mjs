@@ -5,6 +5,8 @@ import { chromium, webkit } from "playwright-core";
 
 const origin = "http://127.0.0.1:" + (process.env.PORT || 3147);
 const errors = [];
+// An issuer with a memo reviewed on the current evidence opens on it; any other opens on the model brief.
+const briefs = JSON.parse(readFileSync("src/data/briefs.json", "utf8"));
 const archive = new Map(readFileSync("src/ai/saved/research-2026-12-08.jsonl", "utf8")
   .trimEnd().split("\n").map(line => { const row = JSON.parse(line); return [row.ticker, row]; }));
 // Apollo's owned-insurer cross-check uses the current life insurers' median
@@ -62,10 +64,12 @@ for (const [driver, width, height, ticker] of [
     assert.equal(response.status(), 200);
     const current = JSON.parse(readFileSync("src/data/demo/" + ticker + ".json", "utf8")).quote;
     const row = archive.get(ticker);
-    const byline = page.getByText("Current model brief · Price on " + date(current.asOf), { exact: true });
+    const reviewed = "reviewDigest" in briefs[ticker];
+    const byline = page.getByText((reviewed ? "Saved AI memo · Reviewed by AI" : "Current model brief") + " · Price on " + date(current.asOf), { exact: true });
     await byline.waitFor();
     await page.getByRole("button", { name: "Memo", exact: true }).first().waitFor();
-    assert.doesNotMatch(await page.locator("body").innerText(), /Reviewed by AI/);
+    if (reviewed) assert.equal(await page.locator("article section").count(), 5);
+    else assert.doesNotMatch(await page.locator("body").innerText(), /Reviewed by AI/);
     assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
     await page.locator("article section").first().waitFor({state:"visible"});
     assert.equal(await page.locator(".memo-unsupported").count(), 0);
@@ -79,6 +83,7 @@ for (const [driver, width, height, ticker] of [
     assert.equal(await cited.getAttribute("aria-expanded"), "true");
     const count = await cells.count();
     assert(count > 0);
+    const citedLabels = [...new Set((await cells.locator("span:first-child").allTextContents()).map(label => label.replace(/\s+/g, " ").trim()))];
     assert.equal(await panel.locator("table:visible").count(), 0);
     const prose = (await page.locator("article").textContent()).replace(/\s+/g, " ");
     for (const amount of await cells.locator(".figures").allTextContents()) {
@@ -87,8 +92,12 @@ for (const [driver, width, height, ticker] of [
     await fits();
     await press(all);
     assert.equal(await cited.getAttribute("aria-expanded"), "false");
-    assert(await cells.count() > count);
+    assert(await cells.count() > 0);
     const expanded = (await panel.innerText()).replace(/\s+/g, " ");
+    // A reviewed memo can cite more amounts than the model has facts (one fact can hold a range),
+    // so the full evidence must contain every cited fact rather than outnumber the citations.
+    // A specialist memo can also cite the dated quote, which the page header shows instead.
+    for (const label of citedLabels) if (label !== "Share price") assert(expanded.includes(label), ticker + " cites " + label + " outside the full evidence");
     if (ticker === "HIG") assert(expanded.includes("Combined ratio the 10-K states, Personal Insurance"));
     if (ticker === "APO") assert(expanded.includes(atheneCrossCheck(row, current.asOf)));
     await fits();
@@ -115,7 +124,7 @@ for (const [driver, width, height, ticker] of [
     assert.equal(await page.locator(id + " dt").textContent(), original.label);
     assert.equal(await page.locator(id + " dd").first().textContent(), original.value);
     await fits();
-    await press(page.getByRole("link", { name: "Current model brief", exact: true }));
+    await press(page.getByRole("link", { name: "Current memo", exact: true }));
     await byline.waitFor();
     console.log(ticker, width, count, "current and", row.citations.length, "archived citations verified");
   } finally {

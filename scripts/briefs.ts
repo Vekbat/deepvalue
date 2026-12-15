@@ -20,7 +20,12 @@ import { headlineOn } from "../src/workspace/headlineBand";
 import { transactionNote } from "../src/data/universe/transactionNotes";
 import { reviewChanges } from "./universe/briefReview";
 import { readArchive, verifyResearch } from "../src/workspace/research";
-import analyst from "../src/ai/saved/analyst.json";
+import { createHash } from "node:crypto";
+
+// Reviewed memos for the current snapshot (the Dec 8 drafts stay with the
+// historical research). Each binds the exact evidence key it was written from.
+const SAVED_MEMOS = "src/ai/saved/memos-2026-12-11.json";
+const current: Record<string, SavedBrief & { evidence?: string }> = JSON.parse(readFileSync(SAVED_MEMOS, "utf8"));
 
 async function run() {
   const research = readArchive();
@@ -30,11 +35,18 @@ async function run() {
     historicalCitations += row.citations.length;
   }
   const reviewQueue: Record<string, string[]> = {};
+  const errors: unknown[][] = [];
   const source = resolveDataSources({ DATA_MODE: "demo" });
   const archive: Record<string, PublishedBrief> = {};
-  const drafts: Record<string, SavedBrief> = analyst;
+  const drafts = current;
+  for (const [ticker, draft] of Object.entries(drafts)) {
+    if (typeof draft.evidence !== "string" || createHash("sha256").update(draft.evidence).digest("hex") !== draft.digest) {
+      errors.push([ticker, "Saved memo evidence does not match its digest"]);
+    }
+  }
+  const published = new Set(UNIVERSE.entries.filter(hasSnapshot).map(e => e.ticker));
+  for (const ticker of Object.keys(drafts)) if (!published.has(ticker)) errors.push([ticker, "Saved memo for an unpublished issuer"]);
   const file = "src/data/briefs.json";
-  const errors = [];
   const headlines = new Set<string>();
   const summaries = new Set<string>();
   let currentCitations = 0;
@@ -102,9 +114,11 @@ async function run() {
       if (prior.digest === digest && (prior.asOf !== asOf || prior.company !== req.company ||
           prior.currency !== company.currency || JSON.stringify(prior.facts) !== JSON.stringify(evidence.facts))) reasons.push("source");
     }
-    if (reasons.length) reviewQueue[ticker] = reasons;
-    const draft = reasons.length ? undefined : drafts[ticker];
-    const saved = draft?.digest === digest ? draft : {
+    // A memo reviewed on exactly this evidence settles the changes since the
+    // historical review. Otherwise the reasons queue a fresh review.
+    const draft = drafts[ticker]?.digest === digest ? drafts[ticker] : undefined;
+    if (!draft && reasons.length) reviewQueue[ticker] = reasons;
+    const saved = draft ?? {
       digest, savedOn: asOf, model: null, memo, ...(reasons.length ? { reviewReasons: reasons } : {}),
     };
     if (saved.model) {

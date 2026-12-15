@@ -31,7 +31,8 @@ it("checks the full transaction note and never attributes a queued local brief t
   expect(reviewChanges(prior,current)).toEqual(["transaction note"]);
   expect(reviewChanges(reviewed,current)).toEqual([]);
   expect(reviewChanges(reviewed,{...current,transaction:transaction + " Revised."})).toEqual(["transaction note"]);
-  if (briefs.COST.savedOn === "2026-12-11") {
+  // Only while the snapshot holds dated local briefs; a memo reviewed on the current evidence is pinned instead.
+  if ((briefs as Record<string, { savedOn?: string }>).COST?.savedOn === "2026-12-11") {
     expect(briefs.COST).toMatchObject({model:null,reviewReasons:expect.arrayContaining(["transaction note","headline unavailable"])});
     expect(briefs.FCX).toMatchObject({model:null,reviewReasons:expect.arrayContaining(["headline move over 10%"])});
     expect(briefs.APA).toMatchObject({model:null,reviewReasons:expect.arrayContaining(["price move over 10%"])});

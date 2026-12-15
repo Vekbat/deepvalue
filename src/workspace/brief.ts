@@ -46,6 +46,19 @@ export function publicBrief(brief?: SavedBrief): SavedBrief | undefined {
   };
 }
 
+/**
+ * A reviewed memo as the browser receives it: generic attribution, and the
+ * exact evidence key it was written from. The memo is shown only while the
+ * open model produces that same key, compared directly, so the first render
+ * never shows a memo the model has moved away from.
+ */
+export type SavedMemo = SavedBrief & { evidence: string };
+
+/** The saved memo, if the model on screen still produces the evidence it was written from. */
+export function matchingMemo(saved: SavedMemo | undefined, key: string, facts: Fact[]): SavedMemo | undefined {
+  return saved && saved.evidence === evidenceKey(key, facts) ? saved : undefined;
+}
+
 export function memoByline(brief?: SavedBrief) {
   if (!brief) return "Model brief";
   if (!brief.model) return "Saved model brief";

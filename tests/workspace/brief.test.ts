@@ -3,6 +3,11 @@ import { digestOf, evidenceKey, memoByline, publicBrief, resolveBrief, specialis
 import { checkMemo, MemoRequestSchema, memoSegments, type Memo } from "@/ai/memo";
 import archive from "@/data/briefs.json";
 import analyst from "@/ai/saved/analyst.json";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+// Memos reviewed on the current evidence. The Dec 8 drafts stay with the historical research.
+const current: Record<string, SavedBrief & { evidence: string }> = JSON.parse(readFileSync("src/ai/saved/memos-2026-12-11.json", "utf8"));
 
 const example = {
   company: "Example", ticker: "EX", asOf: "2026-12-08",
@@ -15,13 +20,16 @@ const example = {
 
 describe("default memo publication", () => {
   it("verifies each published note and distinguishes specialist and operating analysis from local fallback", async () => {
-    const drafts: Record<string, SavedBrief> = analyst;
     for (const [ticker, entry] of Object.entries(archive)) {
-      const note = await resolveBrief(ticker, entry, drafts[ticker]);
+      const note = await resolveBrief(ticker, entry, current[ticker]);
       expect(note, ticker).toBeDefined();
       if (note?.model) {
-        expect(note.model).toBe("GPT-6.2 Sol High");
-        expect(note.reviewedBy).toBe("GPT-6.3 Astra High");
+        expect(note.model).toBe("Claude Sonnet 5.5");
+        expect(note.reviewedBy).toBe("Claude Opus 5.5");
+        // The memo binds the exact evidence it was written from.
+        expect(createHash("sha256").update(current[ticker]!.evidence).digest("hex"), ticker).toBe(note.digest);
+        const key: string = JSON.parse(current[ticker]!.evidence)[0];
+        expect(key === ticker || JSON.parse(key)[0] === ticker, ticker).toBe(true);
         expect(memoByline(note)).toBe("Saved AI memo · Reviewed by AI");
         expect(publicBrief(note)).toEqual({
           digest: note.digest, savedOn: note.savedOn, memo: note.memo, model: "AI", reviewedBy: "AI",
