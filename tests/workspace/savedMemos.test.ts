@@ -21,6 +21,15 @@ const pin = { digest: draft.digest, reviewDigest: draft.reviewDigest! };
 const local = { digest: "a".repeat(64), savedOn: "2026-12-18", model: null, memo: draft.memo };
 const source = resolveDataSources({ DATA_MODE: "demo" });
 
+/** The model brief itself: its byline, an article and no unavailable-state alert. */
+function expectModelBrief(html: string, ticker = "") {
+  expect(html, ticker).toMatch(/<p class="[^"]*text-claret">Current model brief(?: · Price on [^<]+)?<\/p>/);
+  expect(html, ticker).toContain("<article");
+  expect(html, ticker).not.toContain("Current model brief unavailable");
+  expect(html, ticker).not.toContain('role="alert"');
+  expect(html, ticker).not.toContain("Reviewed by AI");
+}
+
 /** The text a reader sees: tags removed and entities decoded. */
 const visible = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"')
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -46,6 +55,7 @@ describe("reviewed memos for the current snapshot", () => {
         expect(served, ticker).toBeUndefined();
       } else {
         expect(served, ticker).toMatchObject({ model: "AI", reviewedBy: "AI", digest: entry.digest, evidence: drafts[ticker]!.evidence });
+        expect(served!.memo, ticker).toEqual(drafts[ticker]!.memo);
       }
     }
   });
@@ -55,6 +65,7 @@ describe("reviewed memos for the current snapshot", () => {
     const pinned = { APD: pin };
     const served = await savedMemoFor(ticker, pinned, drafts);
     expect(served).toMatchObject({ model: "AI", reviewedBy: "AI", digest: draft.digest, evidence: draft.evidence });
+    expect(served!.memo).toEqual(draft.memo);
     const tampered = (change: Partial<Draft>) => savedMemoFor(ticker, pinned, { [ticker]: { ...draft, ...change } });
     expect(await tampered({ evidence: draft.evidence + " " })).toBeUndefined();
     expect(await tampered({ memo: { ...draft.memo, summary: draft.memo.summary + " Revised." } })).toBeUndefined();
@@ -70,8 +81,7 @@ describe("reviewed memos for the current snapshot", () => {
     const saved = await savedMemoFor("APD", { APD: local }, drafts);
     expect(saved).toBeUndefined();
     const html = await memoHtml("APD", saved);
-    expect(html).toContain("Current model brief");
-    expect(html).not.toContain("Reviewed by AI");
+    expectModelBrief(html);
     expect(html).not.toContain("memo-unsupported");
   });
 
@@ -97,14 +107,17 @@ describe("reviewed memos for the current snapshot", () => {
       expect(html, ticker).toContain("Saved AI memo · Reviewed by AI");
       expect(visible(html), ticker).toContain(saved.memo.sections[0]!.heading);
       expect(html, ticker).not.toContain("memo-unsupported");
+      expect(html, ticker).not.toContain('role="alert"');
+      // Figures render as linked cells, so compare the words: this memo's summary, not another issuer's.
+      const words = (text: string) => text.replace(/[^A-Za-z]+/g, " ").trim();
+      expect(words(visible(html)), ticker).toContain(words(saved.memo.summary));
       // Changed evidence: the model brief stands in.
       const moved = await memoHtml(ticker, { ...saved, evidence: saved.evidence.replace(/\]\]$/, "],[\"x\",\"y\"]]") });
-      expect(moved, ticker).toContain("Current model brief");
-      expect(moved, ticker).not.toContain("Reviewed by AI");
+      expectModelBrief(moved, ticker);
       // A figure the evidence does not hold: never a partly struck memo, the model brief instead.
       const invented = { ...saved, memo: { ...saved.memo, summary: saved.memo.summary + " It trades at 99.9x." } };
       const refused = await memoHtml(ticker, invented);
-      expect(refused, ticker).toContain("Current model brief");
+      expectModelBrief(refused, ticker);
       expect(refused, ticker).not.toContain("99.9x");
     }
   });

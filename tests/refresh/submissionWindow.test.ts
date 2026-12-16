@@ -161,6 +161,19 @@ describe("read-only SEC submission window", () => {
     expect(inspect(fixture(row(8, form))).events).toEqual([id(8)]);
   });
 
+  it.each(["13F-HR", "11-K", "ARS", "ARS/A"])("keeps %s queued on corporate-action wording or incomplete XBRL metadata", form => {
+    const wording = ["Sale of substantially all assets", "Share repurchase program", "Special dividend",
+      "Debt offering", "Divestiture of segment", "Restated financial statements"];
+    const input = fixture(...wording.map((text, i) => ({ ...row(i + 1, form), primaryDocDescription: text })), row(7, form));
+    input.filings.recent.isXBRL = wording.map(() => 0).concat(0);
+    input.filings.recent.isInlineXBRL = wording.map(() => 0).concat(0);
+    expect(inspectFilingQueue(input, cik, previous, session).events.map(e => e.accession)).toEqual(wording.map((_, i) => id(i + 1)));
+    // A missing inline-XBRL column is not evidence that the filing is untagged.
+    const partial = fixture(row(1, form));
+    partial.filings.recent.isXBRL = [0];
+    expect(inspectFilingQueue(partial, cik, previous, session).events.map(e => e.accession)).toEqual([id(1)]);
+  });
+
   it("preserves the exact reviewed set for a replay of the December archive", () => {
     const accessionNumber = "0000909832-26-000178";
     const input = fixture({ ...row(1, "ARS", "2026-12-09"), accessionNumber });

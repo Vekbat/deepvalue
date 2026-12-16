@@ -61,6 +61,29 @@ describe("SEC acceptance at the exchange close", () => {
     expect(() => factsAtClose(original, selected)).toThrow(/Invalid SEC fact/);
   });
 
+  it("never maps figures tagged in a current report, even once its event is accepted", () => {
+    // A results-only 8-K accepted in an earlier week tags September cash that the
+    // 10-Q omits. The release must not supply the missing input.
+    const ids = ["0000123456-26-000021", "0000123456-26-000022"];
+    const filings = { filings: { recent: {
+      accessionNumber: ids, filingDate: ["2026-11-01", "2026-12-15"],
+      acceptanceDateTime: ["2026-11-01T19:00:00Z", "2026-12-15T21:00:00Z"],
+      form: ["10-Q", "8-K"], reportDate: ["2026-09-30", "2026-12-15"], items: ["", "2.02,9.01"],
+    } } };
+    const selected = filingsAtClose(filings, window);
+    expect([...selected.accepted.keys()]).toEqual([ids[1], ids[0]]);
+    const cash = (accn: string, form: string, filed: string, val: number) => ({ accn, form, filed, end: "2026-09-30", val });
+    const data = factsAtClose({ facts: { "us-gaap": {
+      CashAndCashEquivalentsAtCarryingValue: { units: { USD: [cash(ids[1], "8-K", "2026-12-15", 111)] } },
+      Assets: { units: { USD: [cash(ids[0], "10-Q", "2026-11-01", 500), cash(ids[1], "8-K", "2026-12-15", 999)] } },
+    } } }, selected);
+    expect(data.facts["us-gaap"].CashAndCashEquivalentsAtCarryingValue).toBeUndefined();
+    expect(data.facts["us-gaap"].Assets.units!.USD.map(r => [r.val, r.accn])).toEqual([[500, ids[0]]]);
+    // A mislabeled fact is still an error, not silently dropped.
+    expect(() => factsAtClose({ facts: { "us-gaap": { Assets: { units: { USD: [cash(ids[1], "10-Q", "2026-12-15", 1)] } } } } }, selected))
+      .toThrow(/Invalid SEC fact/);
+  });
+
   it("holds missing acceptance times, late facts, missing accession joins and incomplete source records", () => {
     const selected = filingsAtClose(input, window);
     expect(() => filingsAtClose({ filings: { recent: { ...recent, acceptanceDateTime: [] } } }, window)).toThrow(/acceptance/);

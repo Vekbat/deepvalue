@@ -43,6 +43,8 @@ const nonStatement = /^(13F-HR|11-K|ARS)(\/A)?$/;
 const archived = new Set(reviewedEvents.map(([, accession]) => accession));
 const untagged = (flag: unknown) => flag === 0 || flag === false;
 const transaction = /merger|acquisition|spin[ -]?off|tender offer|exchange offer|proxy|vote|equity offering|common stock/i;
+// Any corporate-action wording keeps a no-impact form queued for review.
+const corporateAction = /divest|disposition|sale of|asset sale|substantially all|repurchas|buy[ -]?(?:back|out)|dividend|offering|issu(?:ance|ed)|notes?\b|debt|credit|financing|restructur|reorgani[sz]|split|redemption|convertible|liquidat|bankrupt|restat|change (?:in|of) control|definitive agreement|combination|joint venture|settlement/i;
 
 // Unknown forms stay in the review queue. A 424B3 can be a merger prospectus,
 // so suppress only clearly labeled pricing supplements within that family.
@@ -160,8 +162,9 @@ export function inspectFilingQueue(input: unknown, cik: string, previousSession:
     }
     if (typeof period !== "string" || (period && !date.safeParse(period).success)) throw Error("Invalid SEC report period");
     if (routine(form, description)) continue;
+    // Both XBRL flags must be present and negative: missing metadata keeps the filing queued.
     if (nonStatement.test(form) && !archived.has(accession) && !transaction.test(description) &&
-        untagged(recent.isXBRL?.[i]) && (!recent.isInlineXBRL || untagged(recent.isInlineXBRL[i]))) continue;
+        !corporateAction.test(description) && untagged(recent.isXBRL?.[i]) && untagged(recent.isInlineXBRL?.[i])) continue;
     const entry = { cik, accession, filed, period, accepted: new Date(accepted).toISOString() };
     const deferred = accepted > end || filed > session;
     // Validate deferred records too. Proxies can have future meeting dates,
