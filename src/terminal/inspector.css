@@ -257,6 +257,21 @@
 .dv-terminal .dv-side .dv-issuer-warning > summary {
   font-size: 13px;
 }
+/* A held issuer's filings: each a link to its SEC index, with a target tall enough to tap. */
+.dv-terminal .dv-side .dv-held-filings {
+  margin: 0 0 6px;
+  padding-left: 16px;
+  list-style: disc;
+  color: var(--amber);
+  line-height: 1.45;
+}
+.dv-terminal .dv-side .dv-held-filings a {
+  display: inline-block;
+  min-height: 24px;
+  color: var(--amber);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 /* An earnings release routed to the filed statements: a note, not a warning, so neutral rather than amber. */
 .dv-terminal .dv-side .dv-release-note {
   margin: 0 0 10px;

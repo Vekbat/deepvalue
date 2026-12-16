@@ -9,7 +9,7 @@ import type { OpenEvidence, SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
 import { dollarsAsMillions, longDate, signedPercent } from "@/workspace/format";
 import { reviewSummary } from "./reviewSummary";
-import { filingLink, pendingReleases, releaseNote } from "@/data/universe/filingHolds";
+import { filingHold, filingLabel, filingLink, heldValuation, pendingReleases, releaseNote } from "@/data/universe/filingHolds";
 import {
   comparisonText,
   finite,
@@ -211,6 +211,7 @@ function SavedComparison({ row, explain }: { row: ScreenRow; explain: ShowEviden
   // The row's own filing facts are the statement basis (src/terminal/facts.ts), as on the company page.
   const basis = { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd };
   const releases = pendingReleases(row.ticker, basis);
+  const hold = filingHold(row.ticker);
   return (
     <section className="dv-saved-comparison" aria-label="Saved base case">
       {valuation && !withheld ? (
@@ -261,7 +262,24 @@ function SavedComparison({ row, explain }: { row: ScreenRow; explain: ShowEviden
       {warning && (
         <details className="dv-issuer-warning">
           <summary>{warning}</summary>
-          <p>{valuation?.review ?? row.note ?? "No further explanation is available."}</p>
+          {hold ? (
+            // Every filing the hold waits on, each a link to its SEC index, never a bare address in the text.
+            <>
+              <p>{heldValuation(hold.held)} Awaiting SEC review:</p>
+              <ul className="dv-held-filings">
+                {hold.events.map(({ symbol, event }) => (
+                  <li key={symbol + event.accession}>
+                    <a href={filingLink(event)} rel="noopener noreferrer" target="_blank">
+                      {filingLabel(event)} <ExternalLink aria-hidden="true" size={11} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p>No new valuation is published until a reviewer records a decision.</p>
+            </>
+          ) : (
+            <p>{valuation?.review ?? row.note ?? "No further explanation is available."}</p>
+          )}
         </details>
       )}
       {releases.map((release) => (

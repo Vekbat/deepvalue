@@ -6,6 +6,14 @@ import { downloadWorkbook, type FrozenWorkbook } from "./download";
 import { normalizeFilter, position, positionNames, type Filter, type Screen, type Sort } from "./filters";
 import { shareable } from "./preferences";
 import { reviewSummary } from "./reviewSummary";
+import { filingHold, filingLabel, filingLink, pendingReleases, type FilingCitation } from "@/data/universe/filingHolds";
+
+/** Each filing a row's figures wait on, cited with its link: what an operator checks before relying on the row. */
+const cited = (events: readonly { event: FilingCitation }[]) =>
+  events.length ? events.map(({ event }) => filingLabel(event) + " " + filingLink(event)).join("; ") : null;
+const heldFilings = (r: ScreenRow) => cited(filingHold(r.ticker)?.events ?? []);
+const releaseFilings = (r: ScreenRow) =>
+  cited(pendingReleases(r.ticker, { form: null, accession: r.accession, filed: r.latestFiled, period: r.periodEnd }));
 
 type Coverage = {
   data: Snapshot;
@@ -53,6 +61,8 @@ export function coverageWorkbook(
   const fields = Array.from(new Set<Metric>([...columns, "price", "value", "gap", "dispersion", "evEbitda"]));
   const [header, ...values] = coverageRows(rows, fields, origin);
   const eligible = screen?.eligible ?? rows.filter((r) => position(r) !== null).length;
+  // Withheld issuers and earnings releases on the filed statements, by accession, whenever any exported row has one.
+  const sec = rows.some((r) => heldFilings(r) || releaseFilings(r));
   const crossings = screen?.groups.split ?? rows.filter((r) => position(r) === "split");
   const format: Record<string, string> = {
     "%": '0.00"%"',
@@ -79,6 +89,7 @@ export function coverageWorkbook(
       "Accession",
       "Latest SEC filing",
       ...(fields.includes("priceToFfo") ? ["FFO annual filing"] : []),
+      ...(sec ? ["Withheld pending SEC review", "Earnings release not yet reflected"] : []),
       "Snapshot",
     ],
     ...rows.map((r, i) => [
@@ -99,6 +110,7 @@ export function coverageWorkbook(
       r.accession,
       r.cik && r.accession ? filingUrl(r.cik, r.accession) : null,
       ...(fields.includes("priceToFfo") ? [r.ffoFiling?.url ?? null] : []),
+      ...(sec ? [heldFilings(r), releaseFilings(r)] : []),
       data.key,
     ]),
   ];
