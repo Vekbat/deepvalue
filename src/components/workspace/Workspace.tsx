@@ -14,6 +14,9 @@ import { OverviewTab } from "@/components/tabs/OverviewTab";
 import { CaseComparison } from "./CaseComparison";
 import { workspaceSessionKey, type PreviousCase } from "@/workspace/session";
 import { Notice, TextButton } from "@/components/ui/Notice";
+import { FilingHoldNotice } from "@/components/ui/FilingHoldNotice";
+import { FiledReleaseNotice } from "@/components/ui/FiledReleaseNotice";
+import { statementBasis } from "@/data/universe/filingHolds";
 import { useValuationLead, valuationCell } from "@/components/tabs/useFootballField";
 import { ValuationAnalysis } from "@/components/tabs/ValuationAnalysis";
 import { WorkspaceProvider, useWorkspace, useWorkspaceState, type WorkspaceData } from "./WorkspaceProvider";
@@ -51,7 +54,7 @@ function viewFromLocation(): string {
 }
 
 function Frame({ initialView }: { initialView: string }) {
-  const { company, quote, sources, store, kept } = useWorkspace();
+  const { company, quote, sources, store, kept, lens } = useWorkspace();
   const previousCases = useStore(kept, (state) => state["session/previous"] as PreviousCase[] | undefined);
   const activeCase = useWorkspaceState((state) => state.inputs.activeCase);
   const lead = useValuationLead(activeCase);
@@ -198,6 +201,9 @@ function Frame({ initialView }: { initialView: string }) {
         <main id="work" ref={scrollRef} className="px-6 pt-5 pb-10 max-[73.75rem]:pb-[calc(max(var(--sheet-h,0px),2.5rem)+1.5rem)] max-[47.5rem]:px-4 max-[47.5rem]:pt-3">
           <RestoredNote />
           {previousCases && <CaseComparison previous={previousCases} current={inputs} />}
+          {/* The Overview states the hold with its diagnostic action; every other view repeats the cited notice. */}
+          {lens?.filingHold && view !== "overview" && <FilingHoldNotice hold={lens.filingHold} id="filing-hold-heading" />}
+          {lens?.filedReleases && <FiledReleaseNotice releases={lens.filedReleases} basis={statementBasis(company)} />}
           {view === "overview" && <OverviewTab onOpen={selectView} />}
           {view === "financials" && <FinancialsTab />}
           {view === "comps" && <CompsTab />}

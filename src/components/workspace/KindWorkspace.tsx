@@ -21,6 +21,9 @@ import { kindTabs } from "@/workspace/kinds";
 import { CaseComparison } from "./CaseComparison";
 import { workspaceSessionKey } from "@/workspace/session";
 import { Notice, TextButton } from "@/components/ui/Notice";
+import { FilingHoldNotice } from "@/components/ui/FilingHoldNotice";
+import { FiledReleaseNotice } from "@/components/ui/FiledReleaseNotice";
+import { statementBasis } from "@/data/universe/filingHolds";
 import { KindProvider, useKindState, useKindWorkspace } from "./KindProvider";
 
 const VIEW_IDS: ViewId[] = ["overview", "financials", "comps", "precedents", "dcf", "lbo", "memo"];
@@ -148,6 +151,8 @@ function Frame({ initialView }: { initialView: ViewId }) {
               </Notice>
             </div>
           )}
+          {data.filingHold && <FilingHoldNotice hold={data.filingHold} id="filing-hold-heading" />}
+          {data.filedReleases && <FiledReleaseNotice releases={data.filedReleases} basis={statementBasis(company)} />}
           {view === "overview" && <Overview onOpen={selectView} />}
           {view === "financials" && <Financials />}
           {view === "comps" && <Comps />}

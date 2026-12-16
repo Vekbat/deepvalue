@@ -7,6 +7,7 @@ import { ValuationAnalysis, ValuationHero } from "./ValuationAnalysis";
 import { useFootballField } from "./useFootballField";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { Notice, TextButton } from "@/components/ui/Notice";
+import { FilingHoldNotice } from "@/components/ui/FilingHoldNotice";
 import { RangeChart, type RangeRow } from "@/components/ui/RangeChart";
 import { Sheet, type SheetCell, type SheetRow } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
@@ -274,7 +275,13 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   return (
     <>
       <ProFormaNotice />
-      {withheld ? (
+      {withheld && companyLens?.filingHold ? (
+        <FilingHoldNotice hold={companyLens.filingHold} id="withheld-heading" action={
+          <button type="button" className="min-h-11 justify-self-start font-semibold text-claret underline underline-offset-2" onClick={() => onOpen("dcf")}>
+            Open diagnostic DCF →
+          </button>
+        } />
+      ) : withheld ? (
         <section className="mb-6" aria-labelledby="withheld-heading">
           <Notice tone="warning">
             <div className="grid items-start gap-x-5 sm:grid-cols-[1fr_auto]">

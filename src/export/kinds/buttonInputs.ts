@@ -35,6 +35,10 @@ export interface KindPage<Results> {
   defaults: { fieldNotes?: Record<string, string> };
   referenceNotes: ReferenceLine[];
   sources: CompanySources;
+  /** Held for an unresolved SEC filing (src/data/universe/pending-filings.json). */
+  filingHold?: import("@/data/universe/filingHolds").FilingHold;
+  /** Earnings releases on the filed statements, not yet reflected (the same register). */
+  filedReleases?: import("@/data/universe/filingHolds").FiledRelease[];
 }
 
 /** The page's own words and reference rates, which every kind's workbook writes beside its inputs and in its notes. */
@@ -44,6 +48,8 @@ const pageSources = (page: KindPage<unknown>) => ({
   referenceNotes: page.referenceNotes,
   savedData: page.sources.demoFinancials,
   marketSources: companySources(page.sources, page.company, page.quote, Object.values(page.context.reference.peerFigures)),
+  ...(page.filingHold ? { filingHold: page.filingHold } : {}),
+  ...(page.filedReleases ? { filedReleases: page.filedReleases } : {}),
 });
 
 export const bankExportInput = (page: KindPage<BankResults>, generatedOn: string): BankWorkbookInput => ({

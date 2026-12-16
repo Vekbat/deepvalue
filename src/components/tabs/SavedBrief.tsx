@@ -49,8 +49,8 @@ function SpecialistProse({ text, id, facts }: { text: string; id: string; facts:
 export function SpecialistBrief({ facts, head, children, source, warning }: {
   facts: KindMemoFact[]; head: KindHeadline; children: ReactNode; source: ReactNode; warning?: string | null;
 }) {
-  const { company, kind, quote, reviewedAsOf, savedMemo, settings, defaults } = useKindWorkspace();
-  const local = specialistBrief(kind, head, quote?.price ?? null, facts);
+  const { company, kind, quote, reviewedAsOf, savedMemo, settings, defaults, filingHold } = useKindWorkspace();
+  const local = specialistBrief(kind, head, quote?.price ?? null, facts, Boolean(filingHold));
   const evidence = [...facts];
   const invalidQuote = quote && !validBriefQuote(company.identity.ticker, quote);
   if (quote && !invalidQuote) evidence.push({
@@ -61,7 +61,8 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
   const verified = (text: string) => !memoSegments(text, request).some(s => s.kind === "figure" && s.fact === null) && !unsupportedDates(text, request).length;
   // The reviewed memo stands only on the saved settings and exactly the evidence it was written from.
   const original = JSON.stringify(settings) === JSON.stringify(defaults.settings);
-  const candidate = original && quote && !invalidQuote
+  // A held issuer's reviewed memo described a valuation that is no longer published.
+  const candidate = original && quote && !invalidQuote && !filingHold
     ? matchingMemo(savedMemo, JSON.stringify([company.identity.ticker, quote.price, quote.asOf]), facts) : undefined;
   const saved = candidate && verified(memoText(candidate.memo)) ? candidate : undefined;
   const memo = saved?.memo ?? local;

@@ -193,7 +193,11 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
   return { headline, summary, sections, caveats };
 }
 
-export function specialistBrief(kind: SectorKind, head: KindHeadline, price: number | null, facts: Fact[]): Memo {
+/**
+ * The local brief for a specialist. withheld: the issuer is held for an unresolved SEC filing, so the brief states no
+ * value and no comparison with the price; the page's filing notice carries the last published value and the citations.
+ */
+export function specialistBrief(kind: SectorKind, head: KindHeadline, price: number | null, facts: Fact[], withheld = false): Memo {
   const has = (pattern: RegExp) => facts.some(f => pattern.test(f.label));
   const [headline, test] = {
     bank: ["What return can the bank earn after retaining capital?", has(/ROTCE the price implies/) ? "Compare the return on tangible equity implied by the price with the terminal return on equity held at the same capital target. Using the reported return on all equity would mix operating performance with the size of the capital buffer. Stress credit losses before counting on buybacks." : "Check the earnings left after rebuilding required capital. A larger balance sheet adds value only if the incremental return covers the cost of equity."],
@@ -201,7 +205,8 @@ export function specialistBrief(kind: SectorKind, head: KindHeadline, price: num
     reit: ["What would support the implied property yield?", has(/outside NOI/) ? "The property valuation omits revenue outside rental income. Estimate the recurring earnings behind those fees before attributing the full difference to property cap rates." : "Compare the cap rate implied by the price with yields on similar properties after adjusting for lease terms. Deduct recurring leasing costs and maintenance spending before treating funds from operations as distributable cash."],
     parts: ["Which parts can support the group valuation?", has(/performance fees/i) ? "Separate fee-related earnings from carried interest. Test the effect of slower fundraising on recurring fees before giving any credit for future realizations." : "Reconcile segment values with corporate costs, holding company debt and minority interests. Check whether distributions from the largest businesses can actually reach the parent before applying a group discount."],
   }[kind] as [string, string];
-  const summary = head.perShare == null || price == null ? "A direct price comparison is unavailable. Resolve the missing inputs before interpreting any discount."
+  const summary = withheld ? "The valuation is withheld pending SEC review of a recent filing. Treat the figures below as diagnostics until a reviewer records a decision."
+    : head.perShare == null || price == null ? "A direct price comparison is unavailable. Resolve the missing inputs before interpreting any discount."
     : `At ${perShare(price)}, the shares trade ` + (head.low != null && head.high != null && price >= head.low && price <= head.high
       ? "inside the modeled range. The midpoint alone offers little evidence of mispricing."
       : `${price > head.perShare ? "above" : price < head.perShare ? "below" : "at"} the central estimate. Stress the economics behind that estimate before relying on the gap.`);

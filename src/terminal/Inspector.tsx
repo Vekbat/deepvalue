@@ -9,6 +9,7 @@ import type { OpenEvidence, SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
 import { dollarsAsMillions, longDate, signedPercent } from "@/workspace/format";
 import { reviewSummary } from "./reviewSummary";
+import { filingLink, pendingReleases, releaseNote } from "@/data/universe/filingHolds";
 import {
   comparisonText,
   finite,
@@ -207,6 +208,9 @@ function SavedComparison({ row, explain }: { row: ScreenRow; explain: ShowEviden
   const withheld = row.note?.startsWith("Valuation withheld");
   const warning = reviewSummary(row);
   const close = positive(row.price) ? usd(row.price) : "Unavailable";
+  // The row's own filing facts are the statement basis (src/terminal/facts.ts), as on the company page.
+  const basis = { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd };
+  const releases = pendingReleases(row.ticker, basis);
   return (
     <section className="dv-saved-comparison" aria-label="Saved base case">
       {valuation && !withheld ? (
@@ -260,6 +264,14 @@ function SavedComparison({ row, explain }: { row: ScreenRow; explain: ShowEviden
           <p>{valuation?.review ?? row.note ?? "No further explanation is available."}</p>
         </details>
       )}
+      {releases.map((release) => (
+        <p className="dv-release-note" key={release.symbol + release.event.accession} data-filed-release={row.ticker}>
+          {releaseNote(release, basis)}{" "}
+          <a href={filingLink(release.event)} rel="noopener noreferrer" target="_blank">
+            SEC filing <ExternalLink aria-hidden="true" size={11} />
+          </a>
+        </p>
+      ))}
     </section>
   );
 }

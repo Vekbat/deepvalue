@@ -588,6 +588,8 @@ export function buildPartsWorkbook(input: PartsWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
   const layout = partsLayout(input.results);
   const cover = buildKindCover({
+    filingHold: input.filingHold,
+    filedReleases: input.filedReleases,
     company: input.company,
     quote: input.quote,
     price: input.results.price,

@@ -18,6 +18,7 @@ import { longDate, perShare, setDisplayCurrency } from "../src/workspace/format"
 import { digestOf, evidenceKey, unsupportedDates, validBriefQuote, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
 import { headlineOn } from "../src/workspace/headlineBand";
 import { transactionNote } from "../src/data/universe/transactionNotes";
+import { filingHold } from "../src/data/universe/filingHolds";
 import { reviewChanges } from "./universe/briefReview";
 import { readArchive, verifyResearch } from "../src/workspace/research";
 import { createHash } from "node:crypto";
@@ -90,8 +91,9 @@ async function run() {
       if (w.kind === "reit") facts = facts.filter(f => f.label !== "Method");
       const choice = spec.headline(result);
       method = choice.method;
-      headline = choice.perShare;
-      memo = specialistBrief(w.kind, choice, quote.price, facts);
+      // A held specialist states no current value (the operating lens is withheld by loadCompany already).
+      headline = w.data.filingHold ? null : choice.perShare;
+      memo = specialistBrief(w.kind, choice, quote.price, facts, Boolean(w.data.filingHold));
     }
     const key = w.kind === "operating" ? ticker : JSON.stringify([ticker, quote.price, quote.asOf]);
     const digest = await digestOf(evidenceKey(key, facts));
@@ -116,7 +118,11 @@ async function run() {
     }
     // A memo reviewed on exactly this evidence settles the changes since the
     // historical review. Otherwise the reasons queue a fresh review.
-    const draft = drafts[ticker]?.digest === digest ? drafts[ticker] : undefined;
+    // An issuer held for an unresolved SEC filing never keeps a reviewed memo: it described a valuation that is
+    // not published while the hold stands (src/data/universe/pending-filings.json).
+    const held = filingHold(ticker) !== undefined;
+    const draft = !held && drafts[ticker]?.digest === digest ? drafts[ticker] : undefined;
+    if (held) reasons.push("filing hold");
     if (!draft && reasons.length) reviewQueue[ticker] = reasons;
     const saved = draft ?? {
       digest, savedOn: asOf, model: null, memo, ...(reasons.length ? { reviewReasons: reasons } : {}),

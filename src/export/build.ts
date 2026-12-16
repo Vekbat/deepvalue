@@ -39,6 +39,7 @@ import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { PeerFigures } from "@/workspace/peers";
 import { headlineOn, type Headline } from "@/workspace/headlineBand";
 import type { CompanyLens } from "@/workspace/lens";
+import { filingLink, releaseNote, statementBasis } from "@/data/universe/filingHolds";
 import type { CompsFigures, CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
 import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
@@ -1183,6 +1184,13 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
   label(sheet, row, quote?.manual ? "Share price (entered by hand)" : "Share price");
   setValue(sheet, `B${row}`, quote?.price ?? "—", { role: quote ? "input" : "missing", numFmt: FORMAT.perShare(), align: "right" });
   row += 2;
+  // An earnings release routed to the filed statements: cited, as on the page, below the figures it does not change.
+  const releases = input.lens?.filedReleases ?? [];
+  for (const release of releases) {
+    setValue(sheet, `A${row}`, releaseNote(release, statementBasis(company)) + " " + filingLink(release.event), { role: "note", wrap: true, span: 4 });
+    row += 1;
+  }
+  if (releases.length) row += 1;
 
   section(sheet, row, "How figures are marked", 4);
   row += 1;

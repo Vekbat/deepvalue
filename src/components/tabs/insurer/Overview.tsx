@@ -14,6 +14,7 @@ import type { ViewId } from "../kinds";
 import { BASIS_WORDS, capitalize, INSURER_TERMS, latestReturn, modelCell, plainMethod, plainRangeLabel, possessive, valueTitle, withArticle } from "./cells";
 import { keyFigureRows, peRestsOn } from "./tables";
 import { filingsLine, priceLine, useInsurer } from "./useInsurer";
+import { heldTitle } from "@/data/universe/filingHolds";
 
 const COLUMNS: SheetColumn[] = [
   { key: "low", label: "Low" },
@@ -68,7 +69,7 @@ const select = (id: string) => (): void => {
 };
 
 export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
-  const { company, quote, results, spec, context, notes, coverage, sources, warnings: split } = useInsurer();
+  const { company, quote, results, spec, context, notes, coverage, sources, warnings: split, filingHold } = useInsurer();
   const name = company.identity.name;
   // Ameriprise's peers' P/B ex-AOCI bar is left off (a fee business earning 50% on its book, against life insurers'
   // books), and so are the deals' bars: they are insurers' deals, and Ameriprise is not an insurer.
@@ -125,7 +126,7 @@ export function InsurerOverview({ onOpen }: { onOpen: (view: ViewId) => void }) 
     <>
       <Exhibit
         lead
-        title={valueTitle(results, name, quote)}
+        title={filingHold ? heldTitle(name) : valueTitle(results, name, quote)}
         descriptionSummary="What this shows, and what ROE, P/B, AOCI and the combined ratio are"
         description={`${chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers or deals. Select a bar to see how its figure is reached. " : ""}${chartRows.some((row) => row.sample) ? "A hatched bar is indicative, and its basis says why. " : ""}${INSURER_TERMS}`}
         actions={

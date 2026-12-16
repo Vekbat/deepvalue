@@ -520,6 +520,8 @@ export function buildReitWorkbook(input: ReitWorkbookInput): WorkbookModel {
   const nav = buildNavSheet(input);
   writeReitHeadlineCheck(nav, input, comps.cells);
   const cover = buildKindCover({
+    filingHold: input.filingHold,
+    filedReleases: input.filedReleases,
     company: input.company,
     quote: input.quote,
     price: input.results.price,

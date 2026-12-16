@@ -257,6 +257,18 @@
 .dv-terminal .dv-side .dv-issuer-warning > summary {
   font-size: 13px;
 }
+/* An earnings release routed to the filed statements: a note, not a warning, so neutral rather than amber. */
+.dv-terminal .dv-side .dv-release-note {
+  margin: 0 0 10px;
+  border-left: 2px solid var(--issuer-rule);
+  padding-inline: 10px;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.dv-terminal .dv-side .dv-release-note a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .dv-side .dv-peer-test {
   border-top: 1px solid var(--issuer-rule);
   padding: 9px 0 0;

@@ -483,6 +483,8 @@ export function buildBankWorkbook(input: BankWorkbookInput): WorkbookModel {
   const value = buildExcessReturn(input, comps.cells);
   const live = onSheet(BANK_SHEET.value, `B${ER_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.live}`);
   const cover = buildKindCover({
+    filingHold: input.filingHold,
+    filedReleases: input.filedReleases,
     company: input.company,
     quote: input.quote,
     price: input.results.price,

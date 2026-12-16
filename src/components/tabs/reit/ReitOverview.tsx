@@ -12,6 +12,7 @@ import type { ViewId } from "../kinds";
 import { isOmittedLineWarning } from "./lines";
 import { keyFigureRows, mergeRepeatedNotes, METHOD_COLUMNS, methodRows, plainLabel, REIT_TERMS } from "./overviewTables";
 import { useReit } from "./useReit";
+import { heldTitle } from "@/data/universe/filingHolds";
 
 /** The REIT's methods by the football field's groups, named for a REIT. */
 const METHOD_NAME: Record<ValuationMethod, string> = {
@@ -30,7 +31,7 @@ const selectCell = (id: string) => (): void => {
 };
 
 export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
-  const { company, quote, results, previousResults, peerContext, spec, notes, coverage } = useReit();
+  const { company, quote, results, previousResults, peerContext, spec, notes, coverage, filingHold } = useReit();
   const name = company.identity.name;
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);
 
@@ -61,8 +62,9 @@ export function ReitOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
   // The method's own aside ("relative value, not a private-market appraisal") goes to the description, not the title.
   const aside = /^(.*?) \((.+)\)$/.exec(head.method);
   const method = aside ? aside[1]! : head.method;
-  const title =
-    head.perShare === null
+  const title = filingHold
+    ? heldTitle(name)
+    : head.perShare === null
       ? `No method gives ${name} a value per share on the figures filed`
       : price !== null && price > 0
         ? `${method} puts ${name} at ${perShare(head.perShare)} a share, ${percent(Math.abs(head.perShare / price - 1), 0)} ${head.perShare >= price ? "above" : "below"} the ${perShare(price)} ${priceName(quote!)}`

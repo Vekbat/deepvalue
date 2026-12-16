@@ -477,6 +477,8 @@ export function buildInsurerWorkbook(input: InsurerWorkbookInput): WorkbookModel
   const comps = buildComps(input);
   const value = buildExcessReturn(input, comps.cells);
   const cover = buildKindCover({
+    filingHold: input.filingHold,
+    filedReleases: input.filedReleases,
     company: input.company,
     quote: input.quote,
     price: input.results.price,
