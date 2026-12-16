@@ -1,4 +1,6 @@
 import { validateMinorities } from "./minorities";
+import { PendingFilings, pendingPath } from "./pendingFilings";
+import { holdNote, holdReason } from "../../src/data/universe/filingHolds";
 import { validateDisclosures } from "./disclosures";
 import { digest, economicHash, sha } from "../../src/data/contentDigest";
 export { canonical, digest, economicHash, sha } from "../../src/data/contentDigest";
@@ -56,6 +58,10 @@ export function marketManifest(screen: Snapshot) {
   assert(date && date === SHARE_DATE && screen.pointInTime === false && !screen.lateBetas, "Inconsistent source dates");
   validateMinorities(read("reference/listedMinorities"),date);
   validateDisclosures();
+  // The filing register belongs to this release. A withheld issuer's row shows
+  // its cited hold note and no current valuation, never a model figure.
+  const register = PendingFilings.parse(read(pendingPath));
+  assert.equal(register.asOf,date,"Filing register is from another release");
   const universe = read<{entries:{ticker:string;cik:string}[]}>("universe/manifest").entries;
   const tickers = universe.map(e => e.ticker).sort();
   const byId = new Map(screen.rows.map(r => [r.ticker,r]));
@@ -77,7 +83,14 @@ export function marketManifest(screen: Snapshot) {
     assert.equal(financials.currency,"USD",ticker + " unsupported saved currency");
     assert.equal(checkQuote(quote,ticker,date).price,row.price,ticker + " Terminal price");
     if (ticker === "HCA") assert.equal(Math.round(row.valuation!.dcf! * 100)/100,SHARE_COMPUTED,"Image differs from DCF");
+    const hold = register.issuers.find(i => i.ticker === ticker);
+    if (hold) assert(row.state === "review" && row.note === holdNote(hold) && row.value === null && row.gap === null &&
+      row.method === null && (row.kind !== "operating" || (row.valuation?.dcf === null && row.valuation.evEbitda === null &&
+        row.valuation.priceEarnings === null && row.valuation.review === holdReason(hold))), ticker + " exposed a withheld valuation");
+    else assert(!row.note?.startsWith("Valuation withheld. Pending SEC review"), ticker + " carries a stale hold note");
   }
+  for (const { ticker, held } of register.issuers)
+    assert(held ? byId.has(ticker) : required.includes(ticker), ticker + " withheld issuer outside the release");
   for (const t of [...tickers,...required]) {
     const p = operating.companies[t] ?? others.companies[t];
     const q: { price: number | null } = peers[t] ? checkQuote(peers[t].quote,t,date) : byId.get(t)!;

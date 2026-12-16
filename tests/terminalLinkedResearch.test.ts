@@ -10,20 +10,22 @@ import { ResearchDesk } from "@/terminal/ResearchDesk";
 import { ResearchEvidence, type Study } from "@/terminal/ResearchEvidence";
 import { loadCompanies, researchSymbols, reviewReplacement, type Company } from "@/terminal/linkedResearch";
 import { validatePlan } from "@/ai/researchPlan";
-import { research, snapshot } from "@/terminal/data";
+import { research } from "@/terminal/data";
+import { modelResearch, modelSnapshot } from "./helpers/modelData";
 import { staleSnapshot } from "@/terminal/inspectorView";
 
 vi.mock("server-only", () => ({}));
 afterEach(() => vi.unstubAllGlobals());
 
 const checked = ["ALB", "CF", "DD", "DOW"];
+// The saved models, whatever the published release withholds (tests/helpers/modelData.ts).
 async function scope(symbols: string[]) {
-  const { rows, key, date } = await snapshot();
+  const { rows, key, date } = await modelSnapshot();
   return { rows, version: key, date, symbols };
 }
 async function company(ticker: string): Promise<Company> {
-  const { rows } = await snapshot();
-  return { ...rows.find((row) => row.ticker === ticker)!, detail: (await research(ticker))! };
+  const { rows } = await modelSnapshot();
+  return { ...rows.find((row) => row.ticker === ticker)!, detail: (await modelResearch(ticker))! };
 }
 
 describe("Linked Charts and Research", () => {

@@ -79,6 +79,10 @@ export const MANAGED_CARE_NOTE =
 export interface CompanyLens {
   /** An invalid reporting basis prevents ranking on either method. */
   withheld?: string;
+  /** An unresolved SEC filing: the valuation last published and the filings awaiting review. Sets `withheld` too. */
+  filingHold?: import("@/data/universe/filingHolds").FilingHold;
+  /** Earnings releases routed to the filed statements and not yet reflected in them: a cited note, not a hold. */
+  filedReleases?: import("@/data/universe/filingHolds").FiledRelease[];
   utility: boolean;
   managedCare: boolean;
   /** For a company whose default figures failed an output check: the reason, in one plain line. */

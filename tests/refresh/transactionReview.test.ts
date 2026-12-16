@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import type { CompanyFinancials } from "@/data/model";
 import { basisIssue } from "@/data/universe/eligibility";
-import { limitations, transactionNote } from "@/data/universe/transactionNotes";
+import { limitations, noteCovers, reviewClose, transactionNote } from "@/data/universe/transactionNotes";
+import { workspaceSymbol } from "@/data/universe/symbols";
 import directory from "../../scripts/refresh/issuer-baseline.json";
-import { reviewedEvents } from "../../scripts/refresh/reviewedEvents";
+import { decemberReviews, reviewedEvents, type ReviewedEvent } from "../../scripts/refresh/reviewedEvents";
 import { Activity } from "../../scripts/refresh/secActivity";
 import { reviewTransactions } from "../../scripts/refresh/transactionReview";
 import { inspectFilingQueue, type EventTarget } from "../../scripts/refresh/submissionWindow";
@@ -25,11 +26,13 @@ function activity(event: EventTarget, previous = "2026-12-08", session = "2026-1
   });
 }
 
-it("binds 138 decisions to the correct issuer, SEC accession and captured primary and exhibit hashes", () => {
-  expect(reviewedEvents).toHaveLength(138);
-  expect(new Set(reviewedEvents.map(([s,a]) => s + a)).size).toBe(138);
-  expect(new Set(reviewedEvents.map(([,a]) => a)).size).toBe(135);
-  for (const [symbol, accession, disposition, hash, sources] of reviewedEvents) {
+// Every decision, December's and any appended later: bound to its issuer, its SEC accession and the filing's own
+// documents on sec.gov. A withhold or filed-basis decision needs the note written for exactly that accession, looked up
+// under the workspace ticker (NWS files as News Corp, whose note is NWSA's), agreeing with it on withholding; every note
+// belongs to a decision in the log that it covers, December's or a later one.
+function checkDecisions(rows: readonly ReviewedEvent[], notes: typeof limitations = limitations) {
+  expect(new Set(rows.map(([s, a]) => s + "/" + a)).size).toBe(rows.length);
+  for (const [symbol, accession, disposition, hash, sources] of rows) {
     expect(hash).toMatch(/^[a-f0-9]{64}$/);
     expect(sources.length).toBeGreaterThan(0);
     for (const [url, sourceHash] of sources) {
@@ -37,12 +40,60 @@ it("binds 138 decisions to the correct issuer, SEC accession and captured primar
       expect(url).toContain("/" + accession.replaceAll("-", "") + "/");
       expect(sourceHash).toMatch(/^[a-f0-9]{64}$/);
     }
-    if (disposition === "withhold") expect(limitations[symbol]).toMatchObject({ accession, withhold: true });
+    if (disposition === "withhold" || disposition === "filed-basis") {
+      const note = notes[workspaceSymbol(symbol)];
+      expect(noteCovers(note, accession), symbol + " " + accession).toBe(true);
+      expect(!!note.withhold, symbol + " " + accession).toBe(disposition === "withhold");
+    }
   }
-  for (const [ticker, entry] of Object.entries(limitations)) {
-    expect(reviewedEvents.some(([symbol, accession]) =>
-      symbol === (ticker === "NWSA" ? "NWS" : ticker) && accession === entry.accession)).toBe(true);
+  for (const [ticker, note] of Object.entries(notes)) {
+    expect(rows.some(([symbol, accession]) => workspaceSymbol(symbol) === ticker && noteCovers(note, accession)), ticker).toBe(true);
   }
+}
+
+it("binds the 138 December decisions to the correct issuer, SEC accession and captured primary and exhibit hashes", () => {
+  // The fixed archive is December's. Later decisions are appended after it and never change these counts.
+  expect(decemberReviews).toHaveLength(138);
+  expect(new Set(decemberReviews.map(([s,a]) => s + a)).size).toBe(138);
+  expect(new Set(decemberReviews.map(([,a]) => a)).size).toBe(135);
+  expect(reviewedEvents.slice(0, decemberReviews.length)).toEqual(decemberReviews);
+  checkDecisions(reviewedEvents);
+  // Each December note is bound to a December decision.
+  const december = Object.entries(limitations).filter(([, note]) => note.through <= reviewClose);
+  for (const [ticker, note] of december)
+    expect(decemberReviews.some(([symbol, accession]) => workspaceSymbol(symbol) === ticker && noteCovers(note, accession)), ticker).toBe(true);
+});
+
+it("accepts the first decision appended after the December archive", () => {
+  // Regression: the count test pinned the whole log at 138, so the first real decision failed CI.
+  const later: ReviewedEvent = ["STE", "0001757898-26-700001", "no-impact", "b".repeat(64),
+    [["https://www.sec.gov/Archives/edgar/data/1757898/000175789826700001/ste-20261218.htm", "c".repeat(64)]]];
+  const log = [...decemberReviews, later];
+  checkDecisions(log);
+  expect(log.slice(0, decemberReviews.length)).toEqual(decemberReviews);
+  expect(log).toHaveLength(139);
+});
+
+it("accepts a later decision with its own exact-accession note, and a grouped symbol's note under its workspace ticker", () => {
+  // Regression: every note had to be one of December's, so a new ITW filed-basis decision and its note failed CI.
+  const accession = "0000049826-26-000201";
+  const itw: ReviewedEvent = ["ITW", accession, "filed-basis", "b".repeat(64),
+    [["https://www.sec.gov/Archives/edgar/data/49826/000004982626000201/itw-20261218.htm", "c".repeat(64)]]];
+  const note = { through: "2026-12-17", accession, text: "Illinois Tool Works released results through December 17." };
+  checkDecisions([...decemberReviews, itw], { ...limitations, ITW: note });
+  // Its note without the decision, or the decision without its note, still fails.
+  expect(() => checkDecisions(decemberReviews, { ...limitations, ITW: note })).toThrow();
+  expect(() => checkDecisions([...decemberReviews, itw])).toThrow();
+  // News Corp's December decisions are filed under NWS; the note covering all three is NWSA's.
+  const nws = decemberReviews.filter(([symbol]) => symbol === "NWS");
+  expect(nws.map(([, accession]) => noteCovers(limitations.NWSA, accession))).toEqual([true, true, true]);
+  // A later decision filed under another class's symbol (FOX) withholds the company saved as FOXA, under whose ticker
+  // its note is found; under the symbol it would be missed.
+  const fox: ReviewedEvent = ["FOX", "0001754301-26-000301", "withhold", "b".repeat(64),
+    [["https://www.sec.gov/Archives/edgar/data/1754301/000175430126000301/fox-20261218.htm", "c".repeat(64)]]];
+  const foxa = { through: "2026-12-17", accession: "0001754301-26-000301", withhold: true as const, text: "Fox agreed a sale." };
+  checkDecisions([...decemberReviews, fox], { ...limitations, FOXA: foxa });
+  expect(() => checkDecisions([...decemberReviews, fox], { ...limitations, FOX: foxa })).toThrow();
 });
 
 it("withholds a reviewed acquisition, detects missing rows and rejects changed item codes on the same accession", () => {
@@ -92,7 +143,7 @@ it.each(["10-Q", "10-K", "10-Q/A"])("retains filed statements only without a per
   const results = activity(release, "2026-12-11", "2026-12-18");
   expect(reviewTransactions(results)).toMatchObject({ holds: [], reviews: [{
     disposition: "filed-basis", periodicAccession: null,
-    note: "Results announcement only. Retain filed statements until reconciled.",
+    note: "Results announcement only (8-K items 2.02 filed Dec 15, 2026 (SEC 0001757898-26-654321)). Retain filed statements until reconciled.",
   }] });
   const target = { cik: steris.cik, accession: "0001757898-26-654322", form,
     filed: "2026-12-17", accepted: "2026-12-17T17:00:00.000Z", period: "2026-10-31" };

@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "asOf": "2026-12-11",
+  "issuers": [
+    {
+      "ticker": "ACHC",
+      "held": null,
+      "events": [
+        {
+          "symbol": "ACHC",
+          "event": {
+            "cik": "0001520697",
+            "accession": "0001520697-26-900301",
+            "filed": "2026-12-09",
+            "accepted": "2026-12-09T21:05:00.000Z",
+            "form": "8-K",
+            "period": "2026-12-09",
+            "classification": "transaction",
+            "items": [
+              "2.01",
+              "9.01"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "releases": []
+}

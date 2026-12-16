@@ -8,6 +8,7 @@ import { parseArgs } from "node:util";
 import { chromium, webkit } from "playwright-core";
 import Excel from "exceljs";
 import parity from "./parity.cjs";
+import { checkHeld } from "./journeySubjects.cjs";
 import { leavingWindow } from "./interruptedPrefetch.mjs";
 
 const { values: flags } = parseArgs({ options: { public: { type: "boolean" }, receipt: { type: "string" } } });
@@ -76,6 +77,9 @@ for (const [ticker, { quote, figures }] of Object.entries(peers)) {
   assert.deepEqual(peer, { ...figures, price: quote.price, priceSource: quote.source, priceAsOf: quote.asOf }, "Peer mismatch at " + ticker);
   assert.equal(peer.priceAsOf, expected.date);
 }
+// Withheld issuers as served: a member's row masked and citing its filing, an outside peer served above as a peer at
+// this close and never as a row of its own.
+assert.deepEqual(checkHeld(read("src/data/universe/pending-filings.json"), results, expected.date), []);
 for (const ticker of ["HCA", "APD", "JPM", "HST"]) {
   const co = await request("company/" + ticker + "?snapshot=" + expected.id);
   assert.equal(co.sources.marketID, expected.id);

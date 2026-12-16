@@ -7,7 +7,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { MemoEvidence } from "./MemoEvidence";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { useKindWorkspace } from "@/components/workspace/KindProvider";
-import { matchingMemo, memoByline, specialistBrief, unsupportedDates, validBriefQuote } from "@/workspace/brief";
+import { matchingMemo, memoByline, specialistBrief, specialistEvidence, unsupportedDates, validBriefQuote } from "@/workspace/brief";
 import type { KindHeadline, KindMemoFact } from "@/workspace/kinds/types";
 import { longDate, perShare } from "@/workspace/format";
 
@@ -49,11 +49,14 @@ function SpecialistProse({ text, id, facts }: { text: string; id: string; facts:
 export function SpecialistBrief({ facts, head, children, source, warning }: {
   facts: KindMemoFact[]; head: KindHeadline; children: ReactNode; source: ReactNode; warning?: string | null;
 }) {
-  const { company, kind, quote, reviewedAsOf, savedMemo, settings, defaults } = useKindWorkspace();
-  const local = specialistBrief(kind, head, quote?.price ?? null, facts);
-  const evidence = [...facts];
+  const { company, kind, quote, reviewedAsOf, savedMemo, settings, defaults, filingHold } = useKindWorkspace();
+  // Written from the same evidence as the saved brief (scripts/briefs.ts): a held issuer's is the hold.
+  const local = specialistBrief(kind, head, quote?.price ?? null, specialistEvidence(facts, filingHold), Boolean(filingHold));
+  // A held issuer's model evidence values it on current inputs: none of it is shown while the hold stands. The brief
+  // states no figure, and the filing notice above it gives the value last published.
+  const evidence = filingHold ? [] : [...facts];
   const invalidQuote = quote && !validBriefQuote(company.identity.ticker, quote);
-  if (quote && !invalidQuote) evidence.push({
+  if (quote && !invalidQuote && !filingHold) evidence.push({
     group: longDate(quote.asOf), label: "Share price", value: perShare(quote.price),
     source: { kind: "market", source: quote.source, asOf: quote.asOf },
   });
@@ -61,7 +64,8 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
   const verified = (text: string) => !memoSegments(text, request).some(s => s.kind === "figure" && s.fact === null) && !unsupportedDates(text, request).length;
   // The reviewed memo stands only on the saved settings and exactly the evidence it was written from.
   const original = JSON.stringify(settings) === JSON.stringify(defaults.settings);
-  const candidate = original && quote && !invalidQuote
+  // A held issuer's reviewed memo described a valuation that is no longer published.
+  const candidate = original && quote && !invalidQuote && !filingHold
     ? matchingMemo(savedMemo, JSON.stringify([company.identity.ticker, quote.price, quote.asOf]), facts) : undefined;
   const saved = candidate && verified(memoText(candidate.memo)) ? candidate : undefined;
   const memo = saved?.memo ?? local;
@@ -77,9 +81,9 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
   return (
     <Exhibit lead title={prose(memo.headline, "title")} actions={research} source={source}>
       <p className="mb-3 font-semibold text-claret">{saved ? memoByline(saved) : "Current model brief"}{quote && " · Price on " + longDate(quote.asOf)}</p>
-      {warning && <p className="mb-3 text-ink-2">{warning}</p>}
+      {warning && !filingHold && <p className="mb-3 text-ink-2">{warning}</p>}
       <MemoArticle memo={memo} prose={prose} />
-      <MemoEvidence segments={segments} facts={evidence}>{children}</MemoEvidence>
+      {!filingHold && <MemoEvidence segments={segments} facts={evidence}>{children}</MemoEvidence>}
     </Exhibit>
   );
 }

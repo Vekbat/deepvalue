@@ -1,6 +1,6 @@
 import { comparisonGroups, historicalRows } from "./helpers/comparisons";
 import { describe, expect, it, vi } from "vitest";
-import { snapshot } from "@/terminal/data";
+import { modelSnapshot } from "./helpers/modelData";
 import { initial, normalizeFilter, position, requestFilter, screenReason, screenRows } from "@/terminal/filters";
 import {
   checkpointChanges,
@@ -32,7 +32,8 @@ describe("Monitor and comparison", () => {
   });
 
   it("computes the denominator within the same coverage, text and rules", async () => {
-    const { rows } = await snapshot();
+    // The saved models, whatever the published release withholds (tests/helpers/modelData.ts).
+    const { rows } = await modelSnapshot();
     const expected = comparisonGroups(rows);
     const universe = screenRows(rows, fresh.filter, {}, fresh.sort, fresh.desc);
     const symbols = (items: ScreenRow[]) => items.map(r => r.ticker).sort();

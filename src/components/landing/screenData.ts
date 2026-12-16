@@ -1,4 +1,5 @@
 import "server-only";
+import { filingHold, publishedRow } from "@/data/universe/filingHolds";
 import { screenModelPrice } from "@/terminal/modelPrice";
 import { companyKind } from "@/data/kinds";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
@@ -86,7 +87,8 @@ async function build(): Promise<ScreenRow[]> {
       rows.push(closed(entry));
       continue;
     }
-    const loaded = await loadCompany(entry.ticker, saved);
+    // The model on its own inputs. A filing hold is applied to the published rows (screenRows), never to the model.
+    const loaded = await loadCompany(entry.ticker, saved, { holds: false });
     if (!loaded.ok) {
       rows.push(closed(entry));
       continue;
@@ -185,11 +187,28 @@ export async function screenPriceDate(): Promise<string | null> {
 
 let screen: Promise<ScreenRow[]> | null = null;
 
-/** Every company's row, valued once per server process (once per build where the page is static). */
-export function screenRows(): Promise<ScreenRow[]> {
+/**
+ * Every company's row as its model values it, before any filing hold, valued once per server process. Only the
+ * refresh's offline reconciliation and attribution read these: a withheld issuer's model values are never published.
+ */
+export function modelRows(): Promise<ScreenRow[]> {
   screen ??= build().catch((error: unknown) => {
     screen = null;
     throw error;
   });
   return screen;
+}
+
+/**
+ * Every company's published row (once per build where the page is static). An issuer with an unresolved SEC filing
+ * shows no current valuation: its row carries the cited hold note with the values last published
+ * (src/data/universe/filingHolds.ts).
+ */
+let published: Promise<ScreenRow[]> | null = null;
+export function screenRows(): Promise<ScreenRow[]> {
+  published ??= modelRows().then((rows) => rows.map((row) => publishedRow(row, filingHold(row.ticker)))).catch((error: unknown) => {
+    published = null;
+    throw error;
+  });
+  return published;
 }

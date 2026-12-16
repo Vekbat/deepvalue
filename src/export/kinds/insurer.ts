@@ -37,6 +37,7 @@ import { money, moneyMillions, moneyUnit, setDisplayCurrency } from "@/workspace
 import { buildStatementsSheet, FORMAT, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
 import {
+  buildHeldKindWorkbook,
   buildKindCover,
   HEADLINE_CHECK_OFFSET,
   savedPriceWords,
@@ -474,9 +475,16 @@ function buildNotes(input: InsurerWorkbookInput): SheetModel {
 /** The insurer's workbook, with every formula evaluated: the sheets in the order of the operating workbook, cover first. */
 export function buildInsurerWorkbook(input: InsurerWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
+  // Held for an unresolved SEC filing: the cover, the filed sheets and the sources; no sheet values the company.
+  if (input.filingHold) return buildHeldKindWorkbook({ ...input, filingHold: input.filingHold, price: input.results.price, headline: input.results.headline }, [
+    [buildLines(input), "The insurer lines by fiscal year, from SEC filings. Values."],
+    [buildStatementsSheet(input.company, INSURER_SHEET.financials, INSURER_STATEMENT_LINES, `${NOT_AN_INSURER_STATEMENT_WORDS}, as an insurer does not carry them`), "The three statements, from SEC filings. Values."],
+  ], INSURER_SHEET.notes);
   const comps = buildComps(input);
   const value = buildExcessReturn(input, comps.cells);
   const cover = buildKindCover({
+    filingHold: input.filingHold,
+    filedReleases: input.filedReleases,
     company: input.company,
     quote: input.quote,
     price: input.results.price,

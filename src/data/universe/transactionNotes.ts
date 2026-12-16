@@ -7,6 +7,8 @@ export const reviewClose = "2026-12-11";
 interface Limitation {
   through: string;
   accession: string;
+  /** Earlier filings of the same kind this note also covers, by accession. A note covers nothing else. */
+  covers?: readonly string[];
   withhold?: true;
   text: string;
 }
@@ -29,6 +31,8 @@ export const limitations: Readonly<Record<string, Limitation>> = {
   },
   NWSA: {
     through: "2026-12-10", accession: "0001564708-26-000280",
+    // The three daily buyback reports of December 8, 9 and 10, reviewed as one.
+    covers: ["0001564708-26-000278", "0001564708-26-000279"],
     text: "News Corp reported purchases of 84,051 Class A and 36,585 Class B shares on December 8–10. Class B includes depositary interests. The October Class A records differ by 180,704 shares across dates. The model retains filed dilution because purchases alone do not establish cancellations.",
   },
   CRL: {
@@ -70,6 +74,11 @@ export const limitations: Readonly<Record<string, Limitation>> = {
     text: "Synopsys released results through October 31. The model retains the earlier filed statements. The annual release includes a $380.527m divestiture gain that should be separated from recurring operating earnings.",
   },
 };
+
+/** Whether a note was written for this exact filing: its own accession, or one it names in `covers`. */
+export function noteCovers(entry: Limitation | undefined, accession: string): entry is Limitation {
+  return !!entry && (entry.accession === accession || !!entry.covers?.includes(accession));
+}
 
 export function citedNote(entry: Limitation) {
   return entry.text.replace(/\.$/, "") + " (SEC " + entry.accession + ").";

@@ -4,13 +4,17 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { MarketManifest } from "../../src/data/marketStatus";
 import type { Snapshot } from "../../src/terminal/data";
-import { type calculateSecurities, write } from "./construct";
+import { type calculateSecurities, read, write } from "./construct";
 import { compare, compareCoverage } from "./moves";
+import { carriedReview, nextRegister, PendingFilings, pendingPath, type FilingReview } from "./pendingFilings";
 
 // Re-evaluate every input group in a separate process so module caches cannot
 // carry a prior quote, share count, discount rate or multiple into the next run.
+// `review` is this week's SEC filing review (liveFilings): unresolved filings,
+// automatic filed-basis earnings releases and each issuer's latest filing. A
+// rehearsal supplies none and carries the published register forward.
 export function stageData(home:string, result:ReturnType<typeof calculateSecurities> & {rates:unknown},
-  beforeManifest:ReturnType<typeof MarketManifest.parse>,session:string, outside?:unknown) {
+  beforeManifest:ReturnType<typeof MarketManifest.parse>,session:string, outside?:unknown, review?:FilingReview) {
   assert(process.env.DATA_MODE==="demo" && process.env.NODE_OPTIONS?.includes("offline.cjs"));
   const steps:Record<string,number> = {};
   const completed:{script:string;ms:number}[]=[];
@@ -29,6 +33,13 @@ export function stageData(home:string, result:ReturnType<typeof calculateSecurit
   run("refresh/reconcile","--out",join(home,"prior-financials.json"));
   const previous=JSON.parse(readFileSync(join(home,"prior-financials.json"),"utf8"));
   assert(previous.ok && previous.snapshot===before.key && previous.counts.companies===before.rows.length);
+  // Withheld issuers keep the headline the live release published for them.
+  // The register is written first: models are measured unmasked throughout.
+  const prior=PendingFilings.parse(read(pendingPath));
+  assert(prior.asOf===beforeManifest.date && before.date===beforeManifest.date,"Register is not from the published release");
+  assert(review || process.env.DEEP_REHEARSAL,"Missing SEC filing review");
+  const register=nextRegister(session,review ?? carriedReview(prior),prior,{date:beforeManifest.date,rows:before.rows});
+  write(pendingPath,register,2);
   if (outside) write("reference/outside-filings",outside);
   const measurements:{group:string;rows:Snapshot["rows"]}[] = [];
   // Use cumulative observations. A future beta loaded against an old quote is
@@ -58,13 +69,18 @@ export function stageData(home:string, result:ReturnType<typeof calculateSecurit
   run("buildTerminal");
   run("refresh/reconcile","--out",join(home,"financials.json"));
   const after = screen();
-  const moves = compare(before.rows,after.rows,measurements);
+  const financials=JSON.parse(readFileSync(join(home,"financials.json"),"utf8"));
+  // Compare model headlines, before any hold is applied, on both sides.
+  const moves = compare(previous.headlines,financials.headlines,measurements);
   const oldBetas = before.betaCount, measured = after.betaCount;
   const findings = moves.filter(m=>m.reasons.length);
   const afterManifest=MarketManifest.parse(JSON.parse(readFileSync(".generated/market.json","utf8")));
-  const financials=JSON.parse(readFileSync(join(home,"financials.json"),"utf8"));
   assert(financials.ok && financials.snapshot===after.key && financials.counts.companies===after.rows.length,"Financial reconciliation failed");
   assert(afterManifest.id!==beforeManifest.id && after.key!==before.key && afterManifest.date===session);
   const coverageChanges=compareCoverage(previous.companies,financials.companies,priorBetas,result.betas.betas);
-  return {coverageChanges,after,before,afterManifest,measurements,financials,steps,completed,findings,moves,oldBetas,measured};
+  // The prior release as reconcile audited it: what an independent check rebuilds each held value from (verifyRegister).
+  const priorHeadlines=(previous.headlines as {ticker:string;value:number|null;method:string|null;price:number|null;gap:number|null}[])
+    .map(({ticker,value,method,price,gap})=>({ticker,value,method,price,gap}));
+  return {coverageChanges,after,before,afterManifest,measurements,financials,steps,completed,findings,moves,oldBetas,measured,register,
+    priorRegister:prior,priorHeadlines};
 }

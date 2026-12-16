@@ -39,6 +39,7 @@ import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { PeerFigures } from "@/workspace/peers";
 import { headlineOn, type Headline } from "@/workspace/headlineBand";
 import type { CompanyLens } from "@/workspace/lens";
+import { filingLabel, filingLink, heldValuation, releaseNote, statementBasis } from "@/data/universe/filingHolds";
 import type { CompsFigures, CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
 import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
@@ -1183,6 +1184,13 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
   label(sheet, row, quote?.manual ? "Share price (entered by hand)" : "Share price");
   setValue(sheet, `B${row}`, quote?.price ?? "—", { role: quote ? "input" : "missing", numFmt: FORMAT.perShare(), align: "right" });
   row += 2;
+  // An earnings release routed to the filed statements: cited, as on the page, below the figures it does not change.
+  const releases = input.lens?.filedReleases ?? [];
+  for (const release of releases) {
+    setValue(sheet, `A${row}`, releaseNote(release, statementBasis(company)) + " " + filingLink(release.event), { role: "note", wrap: true, span: 4 });
+    row += 1;
+  }
+  if (releases.length) row += 1;
 
   section(sheet, row, "How figures are marked", 4);
   row += 1;
@@ -1203,7 +1211,12 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
 
   section(sheet, row, "Sheets", 4);
   row += 1;
-  const sheets: [string, string][] = [
+  const held = Boolean(input.lens?.filingHold);
+  const sheets: [string, string][] = held ? [
+    [SHEET.assumptions, "Operating assumptions for every model, and the case. Inputs."],
+    [SHEET.financials, "Five fiscal years and the last twelve months, from SEC filings. Values."],
+    [SHEET.notes, "Sources, the filing awaiting review, and what to know about this company's data."],
+  ] : [
     [SHEET.assumptions, "Operating assumptions for every model, and the case. Inputs."],
     [SHEET.dcf, "The discounted cash flow, in formulas. Recalculates."],
     [SHEET.lbo, `The leveraged buyout as the app computed it for the ${CASE_NAME[inputs.activeCase].toLowerCase()} case. Values.${withheld ? " Returns as diagnostics at an assumed entry price; no target-return price." : ""}`],
@@ -1218,10 +1231,18 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
     setValue(sheet, `A${row}`, `${name}: ${purpose}`, { role: "label" });
     row += 1;
   }
+  if (held) {
+    setValue(sheet, `A${row}`, HELD_SHEETS_NOTE, { role: "note", wrap: true, span: 4 });
+    row += 1;
+  }
   row += 1;
   setValue(sheet, `A${row}`, "Educational tool. Not investment advice.", { role: "note", bold: true });
   return sheet;
 }
+
+/** Why a held issuer's workbook has no valuation sheets: the words on its cover and in its notes. */
+export const HELD_SHEETS_NOTE =
+  "The valuation sheets are left out while the valuation is withheld pending SEC review: no current value per share, range or implied price is exported until a reviewer records a decision.";
 
 function buildNotes(input: WorkbookInput): SheetModel {
   const { company, quote } = input;
@@ -1274,9 +1295,26 @@ function buildNotes(input: WorkbookInput): SheetModel {
   }
   row += 1;
 
+  const hold = input.lens?.filingHold;
+  if (hold) {
+    section(sheet, row, "Valuation withheld pending SEC review", 4);
+    row += 1;
+    setValue(sheet, `A${row}`, heldValuation(hold.held), { role: "note", wrap: true, span: 4 });
+    row += 1;
+    for (const { event } of hold.events) {
+      setValue(sheet, `A${row}`, "Awaiting review: " + filingLabel(event) + " " + filingLink(event), { role: "note", wrap: true, span: 4 });
+      row += 1;
+    }
+    setValue(sheet, `A${row}`, HELD_SHEETS_NOTE, { role: "note", wrap: true, span: 4 });
+    row += 2;
+  }
+
   section(sheet, row, "Method", 4);
   row += 1;
-  const method = [
+  const method = hold ? [
+    "The Assumptions sheet holds the starting inputs and the Financials sheet the filed statements, as values.",
+    "Educational tool. Not investment advice.",
+  ] : [
     "The DCF sheet is written in formulas that mirror the app's model. The Check block at its foot compares it with the app's own result at export.",
     "The LBO sheet holds values. Its debt schedule solves interest and early repayment together, which a spreadsheet can only do with iterative calculation on.",
     "A side case moves revenue growth by the step on the Assumptions sheet, and the EBITDA margin by the margin step through the largest cost line. The LBO's side cases also move the exit multiple one turn.",
@@ -1307,6 +1345,12 @@ export function buildWorkbook(input: WorkbookInput): WorkbookModel {
     price: input.quote?.price ?? null, investmentsAsCash: input.inputs.investmentsAsCash,
   });
   const withheld = valuationNotice(input.company, input.lens, headline.lead, headline.value);
+  // Held for an unresolved SEC filing: the cover, the inputs, the filed statements and the notes. No sheet computes a
+  // value per share, so none can appear as a value, a formula or a cached result.
+  if (input.lens?.filingHold) return evaluateWorkbook({
+    title: `${input.company.identity.name} valuation`,
+    sheets: [buildCover(input, headline, withheld), buildAssumptions(input, years, yearLabels, baseRevenue), buildFinancials(input), buildNotes(input)],
+  });
   return evaluateWorkbook({
     title: `${input.company.identity.name} valuation`,
     sheets: [

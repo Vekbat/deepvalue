@@ -9,7 +9,7 @@ import { digest, sha } from "../../src/data/contentDigest";
 import { commit } from "./contract";
 
 const generated = [
-  "demo/peers","reference/outside-filings","universe/manifest","universe/companies","reference/yields",
+  "universe/pending-filings","demo/peers","reference/outside-filings","universe/manifest","universe/companies","reference/yields",
   "reference/peer-multiples","reference/kind-peer-figures","reference/listedMinorities","reference/lens-figures",
   "reference/betas","briefs","share-figures",
 ].map(name => "src/data/" + name + ".json");

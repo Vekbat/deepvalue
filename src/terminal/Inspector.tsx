@@ -9,6 +9,7 @@ import type { OpenEvidence, SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
 import { dollarsAsMillions, longDate, signedPercent } from "@/workspace/format";
 import { reviewSummary } from "./reviewSummary";
+import { filingLabel, filingLink, heldValuation, HOLD_REASON, pendingReleases, releaseNote, rowHold, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
 import {
   comparisonText,
   finite,
@@ -202,11 +203,35 @@ function Estimate({
   );
 }
 
-function SavedComparison({ row, explain }: { row: ScreenRow; explain: ShowEvidence }) {
+/** Every filing a hold waits on, each a link to its SEC index: the note's bare addresses are never shown as text. */
+function HeldFilings({ hold }: { hold: FilingHold }) {
+  return (
+    <>
+      <p>{heldValuation(hold.held)} Awaiting SEC review:</p>
+      <ul className="dv-held-filings">
+        {hold.events.map(({ symbol, event }) => (
+          <li key={symbol + event.accession}>
+            <a href={filingLink(event)} rel="noopener noreferrer" target="_blank">
+              {filingLabel(event)} <ExternalLink aria-hidden="true" size={11} />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p>No new valuation is published until a reviewer records a decision.</p>
+    </>
+  );
+}
+
+function SavedComparison({ row, explain, register }: { row: ScreenRow; explain: ShowEvidence; register?: FilingRegister }) {
   const valuation = row.valuation;
   const withheld = row.note?.startsWith("Valuation withheld");
-  const warning = reviewSummary(row);
+  const warning = reviewSummary(row, register);
   const close = positive(row.price) ? usd(row.price) : "Unavailable";
+  // The row's own filing facts are the statement basis (src/terminal/facts.ts), as on the company page.
+  const basis = { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd };
+  const releases = pendingReleases(row.ticker, basis, register);
+  // Only a row the release masked shows a hold, and only the one its note cites (rowHold).
+  const hold = rowHold(row, register);
   return (
     <section className="dv-saved-comparison" aria-label="Saved base case">
       {valuation && !withheld ? (
@@ -257,9 +282,21 @@ function SavedComparison({ row, explain }: { row: ScreenRow; explain: ShowEviden
       {warning && (
         <details className="dv-issuer-warning">
           <summary>{warning}</summary>
-          <p>{valuation?.review ?? row.note ?? "No further explanation is available."}</p>
+          {hold ? (
+            <HeldFilings hold={hold} />
+          ) : (
+            <p>{valuation?.review ?? row.note ?? "No further explanation is available."}</p>
+          )}
         </details>
       )}
+      {releases.map((release) => (
+        <p className="dv-release-note" key={release.symbol + release.event.accession} data-filed-release={row.ticker}>
+          {releaseNote(release, basis)}{" "}
+          <a href={filingLink(release.event)} rel="noopener noreferrer" target="_blank">
+            SEC filing <ExternalLink aria-hidden="true" size={11} />
+          </a>
+        </p>
+      ))}
     </section>
   );
 }
@@ -484,6 +521,7 @@ function Evidence({
   version,
   figure,
   selected,
+  register,
 }: {
   row: ScreenRow;
   field: Metric;
@@ -493,6 +531,7 @@ function Evidence({
   version: string;
   figure: Figure;
   selected?: PeerSet;
+  register?: FilingRegister;
 }) {
   const base = detail?.peers?.sets.find((set) => set.excluded === null);
   const metric = metrics.find((m) => m.field === field);
@@ -502,6 +541,7 @@ function Evidence({
   const end = metricPeriodEnd(row, field, date);
   const valuation = row.valuation;
   const supported = valuation && !row.note?.startsWith("Valuation withheld");
+  const hold = rowHold(row, register);
   return (
     <>
       <p className={figure === "price" ? "dv-evidence-focus" : undefined}>
@@ -568,7 +608,15 @@ function Evidence({
           </>
         )}
       </div>
-      {row.state === "review" && <p className="dv-warn">{valuation?.review ?? row.note}</p>}
+      {row.state === "review" &&
+        (hold ? (
+          <div className="dv-warn">
+            <p>Valuation withheld. {HOLD_REASON}</p>
+            <HeldFilings hold={hold} />
+          </div>
+        ) : (
+          <p className="dv-warn">{valuation?.review ?? row.note}</p>
+        ))}
       <p>
         DeepValue · Saved model inputs · {version}. SEC filings · {row.periodEnd ?? "Period unavailable"} · CIK{" "}
         {detail?.cik || row.cik || "unavailable"}
@@ -597,6 +645,8 @@ type InspectorProps = {
   restoredPeer?: string;
   date: string | null;
   names: Record<string, string>;
+  /** The register the row was published with, when not the saved release's (an offline check of another register). */
+  register?: FilingRegister;
 };
 
 export function Inspector(props: InspectorProps) {
@@ -618,6 +668,7 @@ function Issuer({
   restoredPeer,
   date,
   names,
+  register,
 }: InspectorProps) {
   const isFigure =
     requested === "dcf" || requested === "peers" || requested === "headline" || requested === "peerTest";
@@ -772,7 +823,7 @@ function Issuer({
         </button>
       </div>
       <div className="dv-inspector-main">
-        <SavedComparison row={row} explain={explain} />
+        <SavedComparison row={row} explain={explain} register={register} />
         <div>
           {!detail &&
             row.state !== "closed" &&
@@ -841,6 +892,7 @@ function Issuer({
               version={version}
               figure={figure}
               selected={selected}
+              register={register}
             />
           </details>
           {row.state !== "closed" && (

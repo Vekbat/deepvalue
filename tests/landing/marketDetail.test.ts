@@ -1,13 +1,15 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { screenRows } from "@/components/landing/screenData";
+import { modelRows, screenRows } from "@/components/landing/screenData";
 import { MarketDetail } from "@/components/landing/MarketDetail";
 import { ValuationHero, ValuationAnalysis } from "@/components/tabs/ValuationAnalysis";
 import { WorkspaceProvider } from "@/components/workspace/WorkspaceProvider";
 import { resolveDataSources } from "@/data/sources";
+import { filingHold } from "@/data/universe/filingHolds";
 import { loadWorkspace } from "@/workspace/load";
 import { perShare, signedPercent } from "@/workspace/format";
+import { expectHeldDetail } from "./heldDetail";
 
 vi.mock("server-only", () => ({}));
 
@@ -39,6 +41,14 @@ describe("market map to valuation", () => {
       const hero = render(createElement(ValuationHero, { selectCell: vi.fn() }));
       const math = render(createElement(ValuationAnalysis, { onOpen: vi.fn() }));
       expect(detail).toContain(`/company/${ticker}`);
+      const hold = filingHold(ticker);
+      if (hold) {
+        // Withheld pending SEC review this release (src/data/universe/pending-filings.json): the map shows no current
+        // value. Its page shows the hold notice in place of the hero; tests/workspace/heldValuationScan.test.ts scans it.
+        const model = (await modelRows()).find((entry) => entry.ticker === ticker)!;
+        expectHeldDetail(detail, row, model, hold);
+        return;
+      }
       if (ticker === "MRNA") {
         expect(row.value).toBeNull();
         expect(row.gap).toBeNull();

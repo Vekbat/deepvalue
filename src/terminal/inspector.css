@@ -257,6 +257,34 @@
 .dv-terminal .dv-side .dv-issuer-warning > summary {
   font-size: 13px;
 }
+/* A held issuer's filings: each a link to its SEC index, with a target tall enough to tap. */
+.dv-terminal .dv-side .dv-held-filings {
+  margin: 0 0 6px;
+  padding-left: 16px;
+  list-style: disc;
+  color: var(--amber);
+  line-height: 1.45;
+}
+.dv-terminal .dv-side .dv-held-filings a {
+  /* A block keeps the list marker on the first line when the citation wraps. */
+  display: block;
+  min-height: 24px;
+  color: var(--amber);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* An earnings release routed to the filed statements: a note, not a warning, so neutral rather than amber. */
+.dv-terminal .dv-side .dv-release-note {
+  margin: 0 0 10px;
+  border-left: 2px solid var(--issuer-rule);
+  padding-inline: 10px;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.dv-terminal .dv-side .dv-release-note a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .dv-side .dv-peer-test {
   border-top: 1px solid var(--issuer-rule);
   padding: 9px 0 0;
@@ -470,4 +498,12 @@
   .dv-terminal .dv-side .dv-peer-total {
     margin-top: 0;
   }
+}
+/* The expanded evidence lists the same filings inside the review warning, in its colour. */
+.dv-terminal .dv-side .dv-warn .dv-held-filings,
+.dv-terminal .dv-side .dv-warn .dv-held-filings a {
+  color: inherit;
+}
+.dv-terminal .dv-side .dv-warn > * + * {
+  margin-top: 6px;
 }

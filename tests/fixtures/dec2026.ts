@@ -168,6 +168,14 @@ export function appleScenarios(close?: string) {
   return { base: value(), exit: value("exit"), growth: value("growth") };
 }
 
+// Browser edits on any other case at a current close (the stand-in when Apple is withheld pending SEC review): the
+// base, and year-two sales growth at 15%. Apple's exit multiple is its own, so only appleScenarios prices that edit.
+export function editScenarios(ticker: Exclude<Case, "NEMAlternative">, close: string) {
+  const market = marketFor(ticker, assumptions[ticker].tax);
+  const bridge = ticker === "DIS" ? disneyBridge(disney.quote.price) : assumptions[ticker];
+  return { base: calculate(ticker, close, market, bridge).value, growth: calculate(ticker, close, market, bridge, "growth").value };
+}
+
 // Independent five-year midyear DCF. No application model, spreadsheet or formatter imports.
 function calculate(ticker: Case, close: string, market: ReturnType<typeof marketFor>,
   bridge: { price: number; shares: number; claims: number } = assumptions[ticker], edit?: "exit" | "growth") {

@@ -6,7 +6,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import prices from "@/data/reference/peer-multiples.json";
-import { research, snapshot, terminalRows } from "@/terminal/data";
+import { research, terminalRows } from "@/terminal/data";
+import { modelResearch, modelSnapshot } from "./helpers/modelData";
 import { MetricSources } from "@/terminal/MetricSources";
 import { Inspector } from "@/terminal/Inspector";
 import {
@@ -24,7 +25,8 @@ import { displayCurrency, setDisplayCurrency } from "@/workspace/format";
 vi.mock("server-only", () => ({}));
 afterEach(() => vi.unstubAllGlobals());
 
-const issuer = async (ticker: string) => (await snapshot()).rows.find((row) => row.ticker === ticker)!;
+// The saved models, whatever the published release withholds (tests/helpers/modelData.ts).
+const issuer = async (ticker: string) => (await modelSnapshot()).rows.find((row) => row.ticker === ticker)!;
 const render = (row: ScreenRow, field: "marketCap" | "price" = "price", date = prices.priceDate) =>
   renderToStaticMarkup(
     createElement(Inspector, {
@@ -66,7 +68,7 @@ describe("Terminal company inspector", () => {
   }, 30000);
 
   it("explains specialist reviews and negative cash flows without implying an earnings loss", async () => {
-    const rows = terminalRows((await snapshot()).rows);
+    const rows = terminalRows((await modelSnapshot()).rows);
     const get = (t: string) => rows.find((r) => r.ticker === t)!;
     expect(get("VMRK").note).toContain("45 days");
     expect(reviewSummary(get("VMRK"))).toContain("reporting period");
@@ -76,7 +78,7 @@ describe("Terminal company inspector", () => {
   }, 30000);
 
   it("links the actual denominator filing and distinguishes adjusted and derived REIT figures", async () => {
-    const rows = terminalRows((await snapshot()).rows);
+    const rows = terminalRows((await modelSnapshot()).rows);
     const evidence = (ticker: string) =>
       renderToStaticMarkup(
         createElement(MetricSources, { row: rows.find((x) => x.ticker === ticker)!, field: "priceToFfo" }),
@@ -94,7 +96,7 @@ describe("Terminal company inspector", () => {
     expect(evidence("DIS")).toBe("");
     const apd = rows.find((x) => x.ticker === "APD")!;
     const annual = renderToStaticMarkup(
-      createElement(MetricSources, { row: apd, field: "ebitdaGrowth", detail: await research("APD") }),
+      createElement(MetricSources, { row: apd, field: "ebitdaGrowth", detail: await modelResearch("APD") }),
     );
     expect(annual).toContain("000000296926000050");
     expect(annual).toContain("1,545.2m USD");
@@ -124,7 +126,7 @@ describe("Terminal company inspector", () => {
 
   it("preserves Disney's base and reconciles every omission to the saved inputs", async () => {
     const row = await issuer("DIS");
-    const group = (await research("DIS"))!.peers!;
+    const group = (await modelResearch("DIS"))!.peers!;
     const { DIS } = prices.companies;
     const symbols = ["CMCSA", "NFLX", "FOXA", "LYV", "TKO"] as const;
     const original = structuredClone(group);
@@ -175,7 +177,7 @@ describe("Terminal company inspector", () => {
 
   it("explains an APD omission that still straddles the close and keeps technical detail in evidence", async () => {
     const row = await issuer("APD");
-    const group = (await research("APD"))!.peers!;
+    const group = (await modelResearch("APD"))!.peers!;
     const test = group.sets.find((s) => s.excluded === "LIN")!;
     expect(suggestedOmission(row, group)).toBe("LIN");
     expect([group.sets[0].n, usd(group.sets[0].price), test.n, usd(test.price)]).toEqual([
@@ -198,11 +200,11 @@ describe("Terminal company inspector", () => {
     expect(comparisonText(row, NaN)).toContain("unavailable");
     expect(comparisonText(row, -5)).toContain("shortfall");
     expect(comparisonText({ ...row, price: 0 }, 12)).toContain("positive saved close");
-    const group = (await research("TSLA"))!.peers!;
+    const group = (await modelResearch("TSLA"))!.peers!;
     expect(peerIssue(group.sets[0], group.bridge)).toMatch(/Only 2 eligible peers remain/);
     expect(peerIssue(group.sets[1], group.bridge)).toMatch(/Only 1 eligible peer remains/);
     expect(peerIssue(undefined, group.bridge)).toMatch(/unavailable/);
-    const missing = (await research("MRNA"))!.peers!;
+    const missing = (await modelResearch("MRNA"))!.peers!;
     expect(peerIssue(missing.sets[0], missing.bridge)).toMatch(/positive adjusted EBITDA/);
     expect(usd(null)).toBe("—");
     expect(usd(NaN)).toBe("—");
@@ -220,7 +222,7 @@ describe("Terminal company inspector", () => {
   }, 30000);
 
   it("rejects snapshot drift, mismatched issuers and missing details before a retry", async () => {
-    const detail = await research("DIS");
+    const detail = await modelResearch("DIS");
     const ask = () => loadDetails("DIS", "expected", new AbortController().signal);
     const request = vi
       .fn()

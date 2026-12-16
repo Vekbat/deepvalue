@@ -8,6 +8,10 @@ import type { SectorKind } from "@/data/sector";
 import type { KindContext, KindDefaults, KindPeerFigures } from "./types";
 
 export interface KindWorkspaceData {
+  /** An unresolved SEC filing: the valuation last published and the filings awaiting review. No current value is shown. */
+  filingHold?: import("@/data/universe/filingHolds").FilingHold;
+  /** Earnings releases routed to the filed statements and not yet reflected in them: a cited note, not a hold. */
+  filedReleases?: import("@/data/universe/filingHolds").FiledRelease[];
   reviewedAsOf?: string;
   savedMemo?: import("@/workspace/brief").SavedMemo;
   kind: SectorKind;

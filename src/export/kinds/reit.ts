@@ -16,6 +16,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import { FORMAT as BUILD_FORMAT, label, section, title, writeStatement, writeTable } from "@/export/build";
 import { evaluateWorkbook } from "@/export/formulas";
 import {
+  buildHeldKindWorkbook,
   buildKindCover,
   HEADLINE_CHECK_OFFSET,
   savedPriceWords,
@@ -516,10 +517,17 @@ function buildStatements(company: CompanyFinancials): SheetModel {
 /** The REIT's workbook, every formula evaluated: the sheets in the order of the operating workbook, cover first. */
 export function buildReitWorkbook(input: ReitWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
+  // Held for an unresolved SEC filing: the cover, the filed sheets and the sources; no sheet values the company.
+  if (input.filingHold) return buildHeldKindWorkbook({ ...input, filingHold: input.filingHold, price: input.results.price, headline: input.results.headline }, [
+    [buildLinesSheet(input), "NOI, the FFO and AFFO bridges, dividends and shares, by period, from SEC filings. Values."],
+    [buildStatements(input.company), "The three statements from SEC filings, without the lines a REIT does not carry. Values."],
+  ], REIT_SHEET.notes);
   const comps = buildComps(input);
   const nav = buildNavSheet(input);
   writeReitHeadlineCheck(nav, input, comps.cells);
   const cover = buildKindCover({
+    filingHold: input.filingHold,
+    filedReleases: input.filedReleases,
     company: input.company,
     quote: input.quote,
     price: input.results.price,

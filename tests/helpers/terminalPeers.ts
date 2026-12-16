@@ -56,9 +56,10 @@ export function peerEstimate(ticker: Subject, excluded: string | null = null, qu
 
 // Replay the December 8 peer inputs through the actual Terminal calculation.
 // The underlying APD and DIS filings are unchanged. Only the input loader is
-// scoped to this one call, leaving the shared current snapshot untouched.
+// scoped to this one call, leaving the shared current snapshot untouched. The replay is of the model on December 8,
+// so a filing hold in the current published release (src/data/universe/pending-filings.json) does not apply to it.
 export async function withDec8Peers<T>(ticker: Subject, run: (ticker: Subject) => Promise<T>) {
-  const loaded = await workspace.loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }));
+  const loaded = await workspace.loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }), { holds: false });
   if (!loaded.ok || loaded.kind !== "operating" || !loaded.data.quote) throw new Error(ticker);
   const { data } = loaded;
   const peerSeed = { ...data.peerSeed };

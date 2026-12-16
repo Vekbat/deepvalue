@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { require: load } = require("tsx/cjs/api");
-const { appleScenarios, historicalDcf, rollingDcf, quoteDay } = load("../../tests/fixtures/dec2026.ts", __filename);
+const { appleScenarios, editScenarios, historicalDcf, rollingDcf, quoteDay } = load("../../tests/fixtures/dec2026.ts", __filename);
 const { RISK_FREE_RATE_SNAPSHOT, EQUITY_RISK_PREMIUM } = load("../../src/data/reference/index.ts", __filename);
 const { historicalRows, comparisonGroups } = load("../../tests/helpers/comparisons.ts", __filename);
 const { rows, date, key } = require("../../.generated/terminal.json");
@@ -12,7 +12,15 @@ const market = require("../../.generated/market.json");
 const { entries } = require("../../src/data/universe/companies.json");
 const { companies, priceDate } = require("../../src/data/reference/peer-multiples.json");
 const { betas } = require("../../src/data/reference/betas.json");
-const { APD, JPM } = require("../../src/data/universe/peers.json");
+const peerGroups = require("../../src/data/universe/peers.json");
+const { APD } = peerGroups;
+// Issuers this release withholds pending SEC review. Their published rows carry no current value, so the journeys
+// check their held presentation and run their valuation steps on a published issuer instead (journeySubjects.cjs);
+// npm test and market:reconcile still check the models behind them, unpublished.
+const register = require("../../src/data/universe/pending-filings.json");
+const { journeySubjects, checkHeld } = require("./journeySubjects.cjs");
+const subjects = journeySubjects(register, rows);
+const { held } = subjects;
 // Avoid retaining a full copy of every filing in each browser check process.
 const quoteFor = ticker => JSON.parse(readFileSync(join(__dirname, "../../src/data/demo", ticker + ".json"), "utf8")).quote;
 const usd = value => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -77,8 +85,11 @@ const specialty = rows.filter(r => r.country === "US" && r.group === "Specialty 
   r.evEbitda < 15 && r.growth > 0 && r.margin > 0.15 && r.leverage < 3);
 const holdings = basket.map(ticker => ({
   ticker, price: quoteFor(ticker).price,
-  state: entries.find(e => e.ticker === ticker).state === "covered-with-review" ? "review" : "open",
+  state: held.has(ticker) || entries.find(e => e.ticker === ticker).state === "covered-with-review" ? "review" : "open",
 }));
+// Every withheld member is published masked, citing its first filing; its close is still the dated quote (checked
+// with every row above). A withheld outside peer has no row: it stays a saved peer quoted at this close.
+assert.deepEqual(checkHeld(register, rows, date), []);
 
 // A peer's enterprise value uses the unrounded share count and net claims.
 // For Apple's before-SBC comparison both issuer and peers add back SBC.
@@ -130,6 +141,8 @@ assert.deepEqual([Math.round(priorApple.enterprise), usd(priorApple.price)], [24
 
 function estimate(ticker, peers, omit) {
   const row = rows.find(r => r.ticker === ticker);
+  if (held.has(ticker)) return { held: true, price: quoteFor(ticker).price };
+  assert.ok(row && row.kind === "operating", ticker);
   const dcf = rollingDcf(ticker, date).value;
   const peer = implied(ticker, peers).price;
   const without = implied(ticker, peers, omit).price;
@@ -142,20 +155,40 @@ function estimate(ticker, peers, omit) {
     Math.min(dcf, without) > price ? "both estimates sit above the close" :
     Math.max(dcf, without) < price ? "both estimates sit below the close" :
     "the estimates sit on opposite sides of the close";
-  return { price, peer, dcf: usd(dcf), without: usd(without), message };
+  return { price, peer, dcf: usd(dcf), dcfValue: dcf, without: usd(without), message };
 }
-const apple = appleScenarios(date);
-const rawBeta = median(JPM.tickers.map(t => betas[t]).map(b => (b.raw + (b.monthly?.raw ?? b.raw)) / 2));
-function jpmCost(raw, riskFree, premium) {
+const apple = { ...appleScenarios(date), held: held.has("AAPL") };
+// Each published issuer that can stand in for the Terminal's peer test is priced here, so a stand-in is checked every
+// week, not only in the week a hold needs it.
+const rolling = Object.fromEntries(subjects.ROLLING.filter(t => !held.has(t)).map(t => {
+  const { peers, omit } = subjects.peerTest(t);
+  return [t, estimate(t, peers, omit)];
+}));
+function peerSubject(preferred) {
+  const subject = subjects.peerSubject(preferred);
+  return { ...subject, search: subject.name, ...rolling[subject.ticker] };
+}
+// Desktop DCF editing and both workbooks run on Apple, or on the first published issuer whose edits the fixture prices.
+const dcfTicker = subjects.dcf();
+const desktop = dcfTicker === "AAPL" ? { ticker: "AAPL", ...apple } : { ticker: dcfTicker, ...editScenarios(dcfTicker, date) };
+assert.equal(usd(desktop.base), usd(dcfTicker === "AAPL" ? rollingDcf("AAPL", date).value : rolling[dcfTicker].dcfValue));
+// The bank editing journey runs on JPM, or if this release withholds it, on the next published bank.
+const bankTicker = subjects.bank();
+const rawBeta = ticker => median(peerGroups[ticker].tickers.map(t => betas[t]).map(b => (b.raw + (b.monthly?.raw ?? b.raw)) / 2));
+function bankCost(raw, riskFree, premium) {
   const beta = Math.round((0.33 + 0.67 * raw) * 1000) / 1000;
   const cost = Math.min(0.14, Math.max(0.095, riskFree + beta * premium));
   return (100 * cost).toFixed(2) + "%";
 }
-assert.equal(jpmCost((1.18 + 1.3255) / 2, 0.0501, 0.0423), "9.95%");
+assert.equal(bankCost((1.18 + 1.3255) / 2, 0.0501, 0.0423), "9.95%");
 
 module.exports = {
   usd, date, day: quoteDay(date), ordered, prices: ordered.map(t => usd(quoteFor(t).price)),
   count: entries.length, universe, chemical, chemicalCount: chemicalRows.length, specialty: symbols(specialty).sort(),
   exposure: exposure(holdings), apd: estimate("APD", APD.tickers, "LIN"), dis: estimate("DIS", disneyPeers, "LYV"),
-  apple, comps: implied("AAPL", applePeers), jpmCost: jpmCost(rawBeta, RISK_FREE_RATE_SNAPSHOT.value, EQUITY_RISK_PREMIUM.value),
+  apple, comps: implied("AAPL", applePeers), desktop, held,
+  // The Terminal journey leads with Air Products and the acceptance flows with Disney, each the other's stand-in first.
+  terminalSubject: peerSubject("APD"), flowsSubject: peerSubject("DIS"), touch: subjects.touch(),
+  heldFilings: Object.fromEntries(register.issuers.map(i => [i.ticker, i.events.map(e => e.event.accession)])),
+  bank: { ticker: bankTicker, cost: bankCost(rawBeta(bankTicker), RISK_FREE_RATE_SNAPSHOT.value, EQUITY_RISK_PREMIUM.value) },
 };

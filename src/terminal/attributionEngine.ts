@@ -97,8 +97,9 @@ export function attributionBridge(results: WorkspaceResults, side: "upside" | "d
   };
 }
 
-export async function attribution(ticker: string, stress?: Stress) {
-  const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }));
+/** `holds: false` measures a withheld issuer's model unpublished, for offline checks; the API always publishes. */
+export async function attribution(ticker: string, stress?: Stress, { holds = true }: { holds?: boolean } = {}) {
+  const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }), { holds });
   if (!loaded.ok || loaded.kind !== "operating" || loaded.data.lens?.withheld || loaded.data.company.currency !== "USD") return null;
   const { company, defaults, quote, peerSeed } = loaded.data;
   const financials = adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments);

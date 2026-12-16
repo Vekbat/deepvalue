@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 
 import { operatorGuard, latestCheck } from "./publishControls.mjs";
+import { registerLines } from "./registerNote.mjs";
 
 const env=process.env;
 const [command]=process.argv.slice(2);
@@ -50,6 +51,14 @@ async function guard() {
     assert(policy.required_status_checks.some(c=>c.context===context && c.integration_id===integration),"Protection changed");
   controls(); // The intervening network reads may have outlived an operator stop.
 }
+// Issuers this proposal withholds pending SEC review, at their held figures and with the exact row that clears each
+// filing, and earnings releases it publishes on the filed statements with a note, from the hash-bound evidence.
+function register() {
+  const bytes=readFileSync(join(home,"proposal","evidence.json"));
+  assert.equal(createHash("sha256").update(bytes).digest("hex"),env.EVIDENCE);
+  return registerLines(JSON.parse(bytes).register);
+}
+const registerNote=lines=>lines.join("\n");
 const refs=()=>api("git/matching-refs/heads/"+branch).find(x=>x.ref==="refs/heads/"+branch)?.object.sha;
 function checkHead(head) {
   assert.match(head,/^[a-f0-9]{40}$/);
@@ -123,7 +132,7 @@ if(command==="propose") {
   assert.equal(git("write-tree"),tree);
   const paths=git("diff","--cached","--name-only","--diff-filter=M").split("\n");
   assert.deepEqual(git("diff","--cached","--name-only").split("\n"),paths);
-  const approved=new Set(["demo/peers","universe/manifest","universe/companies","reference/yields","reference/outside-filings",
+  const approved=new Set(["universe/pending-filings","demo/peers","universe/manifest","universe/companies","reference/yields","reference/outside-filings",
     "reference/peer-multiples","reference/kind-peer-figures","reference/listedMinorities","reference/lens-figures",
     "reference/betas","briefs","share-figures"].map(p=>"src/data/"+p+".json"));
   const members=JSON.parse(readFileSync("src/data/universe/manifest.json")).entries;
@@ -141,6 +150,7 @@ if(command==="propose") {
     git("-c","credential.helper=","-c","credential.helper=!gh auth git-credential","push","origin",head+":refs/heads/"+branch);
   }
   checkHead(head);
+  note(registerNote(register()));
   const ci=await test(branch,head);
   const {jobs}=api("actions/runs/"+ci.id+"/attempts/"+ci.run_attempt+"/jobs");
   writeFileSync(join(home,"checked.json"),JSON.stringify({...ci,jobs}),{flag:"wx"});
@@ -157,7 +167,8 @@ if(command==="propose") {
   assert(existing.length<=1 && (!existing.length || existing[0].state==="open"),"Proposal no longer open");
   if(!existing.length) await guard();
   const pr=existing[0]??api("pulls",{head:branch,base:"main",title:"Refresh DeepValue for "+session,
-    body:"Data only. Snapshot "+id+". Automated CI https://github.com/"+repo+"/actions/runs/"+ready.ci+".\n\nEvidence SHA-256 "+env.EVIDENCE});
+    body:"Data only. Snapshot "+id+". Automated CI https://github.com/"+repo+"/actions/runs/"+ready.ci+".\n\n"+
+      registerNote(register())+"\n\nEvidence SHA-256 "+env.EVIDENCE});
   note("Proposal "+pr.html_url);
   let clean=false;
   for(let n=0;n<40;n++) {

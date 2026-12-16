@@ -14,7 +14,7 @@ import { dateFormat, IconButton, RangeBar } from "./CompanyBar";
 const lowerFirst = (text: string): string => (/^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text);
 
 export function KindCompanyBar() {
-  const { company, quote, sources, store, spec, coverage, results } = useKindWorkspace();
+  const { company, quote, sources, store, spec, coverage, results, filingHold } = useKindWorkspace();
   const unsaved = useKindState(state => state.session === "failed");
   const canUndo = useKindState((state) => state.past.length > 0);
   const canRedo = useKindState((state) => state.future.length > 0);
@@ -47,7 +47,11 @@ export function KindCompanyBar() {
           {identity.sicDescription ? ` · ${industryName(identity.sicDescription)}` : ""}
         </p>
         <p className="text-note leading-snug text-shell-ink-2 max-[47.5rem]:hidden">
-          <span className="font-semibold text-shell-ink">Valued on:</span> {lowerFirst(spec.headline(results).method)}
+          {filingHold ? (
+            <span className="font-semibold text-shell-ink">Valuation withheld pending SEC review</span>
+          ) : (
+            <><span className="font-semibold text-shell-ink">Valued on:</span> {lowerFirst(spec.headline(results).method)}</>
+          )}
           {coverage?.state === "covered-with-review" && coverage.review ? <span className="sr-only">. Under review: {coverage.review}</span> : null}
         </p>
       </div>

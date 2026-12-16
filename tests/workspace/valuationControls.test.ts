@@ -20,8 +20,9 @@ import { snapshot } from "@/terminal/data";
 import { attribution } from "@/terminal/attributionEngine";
 
 vi.mock("server-only", () => ({}));
+// The saved model, whatever the published release withholds (src/data/universe/pending-filings.json).
 async function model(ticker: string) {
-  const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }));
+  const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }), { holds: false });
   if (!loaded.ok || loaded.kind !== "operating") throw Error(ticker);
   const { company, quote, defaults } = loaded.data;
   const f = adjustedFinancials(toHistoricalFinancials(company), defaults.ebitdaAdjustments);
@@ -90,7 +91,7 @@ describe("dated inputs and valuation method independence", () => {
       const r = s.rows.find(row => row.ticker === ticker)!;
       expect(r).toMatchObject({ value: null, gap: null, evEbitda: null, evSales: null, ebitda: null, leverage: null });
       expect(r.valuation).toMatchObject({ dcf: null, evEbitda: null, priceEarnings: null });
-      expect(await attribution(ticker)).toBeNull();
+      expect(await attribution(ticker, undefined, { holds: false })).toBeNull();
     }
     expect((await model("APD")).defaults.peers).not.toContain("IFF");
     expect(s.rows.find(row => row.ticker === "KKR")).toMatchObject({ value: null, gap: null });

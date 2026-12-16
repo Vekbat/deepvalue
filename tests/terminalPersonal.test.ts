@@ -9,7 +9,8 @@ import { dec8, historicalDcf, quoteDay, rollingDcf } from "./fixtures/dec2026";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { snapshot, type Snapshot } from "@/terminal/data";
+import { type Snapshot } from "@/terminal/data";
+import { modelSnapshot } from "./helpers/modelData";
 import { analyze, examplePositions, importHoldings, parseHolding, shareText } from "@/terminal/holdings";
 import { ExampleBasket } from "@/terminal/Portfolio";
 import { crossings } from "@/terminal/Controls";
@@ -19,8 +20,9 @@ import { fresh, prefs, type Prefs } from "@/terminal/preferences";
 
 vi.mock("server-only", () => ({}));
 let data: Snapshot;
+// The saved models, whatever the published release withholds (tests/helpers/modelData.ts).
 beforeAll(async () => {
-  const saved = await snapshot();
+  const saved = await modelSnapshot();
   data = { ...saved, rows: saved.rows.filter((r) => ["APD", "DIS", "IFF", "LIN", "PPG"].includes(r.ticker)) };
 }, 30_000);
 const shock = { shockTicker: "LIN", shock: -0.1, targetTicker: "", target: 0 };

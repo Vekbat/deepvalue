@@ -139,6 +139,9 @@ export function MemoTab() {
   const status = useAiStatus();
   const name = company.identity.name;
   const ticker = company.identity.ticker;
+  // Held for an unresolved SEC filing: no reviewed memo and no custom AI memo, since either would describe a valuation
+  // that is not published. The server refuses one too (src/app/api/ai/memo/route.ts).
+  const held = Boolean(lens?.filingHold);
 
   const evidence = useMemo(() => ({ company, subject, quote, inputs, results, comps, precedents, notes, lens }), [company, subject, quote, inputs, results, comps, precedents, notes, lens]);
   const invalidQuote = quote !== null && !validBriefQuote(ticker, quote);
@@ -147,13 +150,13 @@ export function MemoTab() {
   // Exactly the evidence the reviewed memo was written from, before any edit. Every figure must still be found
   // among the facts and every date supported; otherwise the model brief stands in, never a partly struck memo.
   const saved = useMemo(() => {
-    const candidate = edited || invalidQuote ? undefined : matchingMemo(savedMemo, ticker, facts);
+    const candidate = edited || invalidQuote || held ? undefined : matchingMemo(savedMemo, ticker, facts);
     if (!candidate) return undefined;
     const request = { company: name, asOf: quote?.asOf ?? "", facts };
     const text = memoText(candidate.memo);
     return memoSegments(text, request).some((s) => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length
       ? undefined : candidate;
-  }, [edited, invalidQuote, savedMemo, ticker, facts, name, quote]);
+  }, [edited, invalidQuote, held, savedMemo, ticker, facts, name, quote]);
   const sentKey = useMemo(() => JSON.stringify(asSent(facts)), [facts]);
 
   // Kept by the workspace, not by this view: the memo has to be here still after a visit to another tab,
@@ -163,7 +166,7 @@ export function MemoTab() {
   const [problem, setProblem] = useKept<string | null>("memo/problem", null);
 
   const write = async (): Promise<void> => {
-    if (working || !edited || !status.configured) return;
+    if (working || !edited || held || !status.configured) return;
     setWorking(true);
     setProblem(null);
     const asOf = new Date().toISOString().slice(0, 10);
@@ -183,7 +186,7 @@ export function MemoTab() {
     }
   };
 
-  const custom = edited ? written : null;
+  const custom = edited && !held ? written : null;
   const shown: Written = custom ?? {
     memo: saved?.memo ?? local,
     asOf: quote?.asOf ?? "",
@@ -251,7 +254,9 @@ export function MemoTab() {
   };
 
   const byline = custom ? "Custom AI memo" : saved ? memoByline(saved) : "Current model brief";
-  const sourceLine = edited
+  const sourceLine = held
+    ? "No custom memo is written while the valuation is withheld pending SEC review. For educational use only."
+    : edited
     ? "The model brief follows your edits. Requesting a custom memo sends the full model evidence to the AI provider."
     : saved
       ? "Written from the saved assumptions and filings, and checked against them. Edit the model to test a different case. For educational use only."
@@ -275,7 +280,7 @@ export function MemoTab() {
     <Exhibit
       lead
       title={title}
-      actions={<>{research}{edited && status.configured ? (
+      actions={<>{research}{edited && !held && status.configured ? (
         <TextButton onClick={write} disabled={working}>
           {working ? "Writing the memo" : custom ? "Rewrite with AI" : "Write with AI"}
         </TextButton>

@@ -12,8 +12,12 @@ const output = process.env.TERMINAL_CHECK_DIR || mkdtempSync(join(tmpdir(), "dee
 mkdirSync(output, { recursive: true });
 const storage = "deepvalue:terminal:v1";
 const basket = "deepvalue:holdings:tab:v1";
-const { usd, day, date, universe, count, chemicalCount, chemical, dis, apd, prices, ordered, exposure } = expected;
-const withoutDisneyPeer = new RegExp("Without LYV.*" + RegExp.escape(dis.without), "s");
+const { usd, day, date, universe, count, chemicalCount, chemical, dis, apd, prices, ordered, exposure, heldFilings,
+  flowsSubject: subject } = expected;
+// Disney carries the peer test and Air Products the estimate steps. This release may withhold either pending SEC review
+// (src/data/universe/pending-filings.json): a withheld subject's steps check its held inspector instead, and the peer
+// test runs on the next published issuer whose estimates the check prices on its own (journeySubjects.cjs).
+const withoutPeer = new RegExp("Without " + subject.omit + ".*" + RegExp.escape(subject.without), "s");
 const button = (root, name) => root.getByRole("button", { name, exact: true });
 const grid = ".dv-coverage";
 
@@ -104,6 +108,19 @@ async function profile(browser, width, height, mobile) {
   };
   const checked = (t) => page.getByLabel("Compare " + t, { exact: true });
   const omit = page.getByLabel("Omit one peer");
+  // A withheld issuer's inspector: each filing it waits on, linked and reachable, and no peer test or estimate.
+  const heldInspector = async (ticker) => {
+    await inspect(ticker);
+    const warning = page.locator(".dv-inspector .dv-issuer-warning");
+    await act(warning.locator("summary"));
+    const links = warning.locator(".dv-held-filings a");
+    await links.first().waitFor();
+    const hrefs = await links.evaluateAll((a) => a.map((el) => el.getAttribute("href")));
+    assert.equal(hrefs.length, heldFilings[ticker].length, ticker);
+    heldFilings[ticker].forEach((accession, i) => assert.ok(hrefs[i].includes(accession.replaceAll("-", "")), ticker));
+    assert.equal(await omit.count(), 0);
+    assert.equal(await page.locator(".dv-inspector .dv-base-chart").count(), 0);
+  };
   const checkNames = async (expected) =>
     assert.deepEqual(
       await page
@@ -158,9 +175,9 @@ async function profile(browser, width, height, mobile) {
     assert.ok(dimensions.chart < 2 && dimensions.cut < 2, JSON.stringify(dimensions));
     // A price roll may move Disney off the disagreement screen. Exercise
     // keyboard navigation, peer comparison and restoration on a visible row.
-    if (!universe.tickers.includes("DIS")) {
+    if (!universe.tickers.includes(subject.ticker)) {
       await command("All companies");
-      await page.locator('tr[data-ticker="DIS"]').waitFor();
+      await page.locator(`tr[data-ticker="${subject.ticker}"]`).waitFor();
     }
     if (mobile) {
       assert.ok(dimensions.minTap >= 44);
@@ -178,16 +195,16 @@ async function profile(browser, width, height, mobile) {
       assert.ok((await rowCount()) >= 10);
       await shot("compact");
       await press("Expand valuation overview");
-      await command("DIS");
-      await page.locator('tr[data-ticker="DIS"]:focus').waitFor();
+      await command(subject.ticker);
+      await page.locator(`tr[data-ticker="${subject.ticker}"]:focus`).waitFor();
       await visible();
       await page.keyboard.press("Space");
-      assert.ok(await checked("DIS").isChecked());
+      assert.ok(await checked(subject.ticker).isChecked());
       await page.keyboard.press("Space");
       await page.keyboard.press("ArrowDown");
-      assert.notEqual(await page.locator(".dv-coverage tr:focus").getAttribute("data-ticker"), "DIS");
+      assert.notEqual(await page.locator(".dv-coverage tr:focus").getAttribute("data-ticker"), subject.ticker);
       await page.keyboard.press("ArrowUp");
-      await page.locator('tr[data-ticker="DIS"]:focus').waitFor();
+      await page.locator(`tr[data-ticker="${subject.ticker}"]:focus`).waitFor();
       await close();
     }
 
@@ -195,22 +212,22 @@ async function profile(browser, width, height, mobile) {
     await act(field);
     await field.fill("zzzzzzzzz");
     assert.equal(await field.getAttribute("aria-controls"), null);
-    await field.fill("Disney");
-    await act(page.getByRole("option", { name: /DIS.*Walt Disney/ }));
-    await page.locator(".dv-side h2").getByText("Walt Disney").waitFor();
-    await omit.selectOption("LYV");
+    await field.fill(subject.search);
+    await act(page.getByRole("option", { name: new RegExp(subject.ticker + ".*" + subject.name) }));
+    await page.locator(".dv-side h2").getByText(subject.name).waitFor();
+    await omit.selectOption(subject.omit);
     const test = page.locator(".dv-peer-result");
-    await test.getByText(dis.without, { exact: true }).waitFor();
-    assert.ok((await test.innerText()).includes(dis.message));
+    await test.getByText(subject.without, { exact: true }).waitFor();
+    assert.ok((await test.innerText()).includes(subject.message));
     const comparison = page.locator(".dv-saved-comparison");
-    for (const price of [usd(dis.price), dis.dcf, usd(dis.peer)])
+    for (const price of [usd(subject.price), subject.dcf, usd(subject.peer)])
       assert.ok((await comparison.innerText()).includes(price));
     await shot("disney");
     await act(page.locator(".dv-method-peers"));
     const source = page.locator(".dv-issuer-evidence");
-    assert.match(await source.locator(".dv-evidence-focus").innerText(), new RegExp(RegExp.escape(usd(dis.peer) + " per share")));
+    assert.match(await source.locator(".dv-evidence-focus").innerText(), new RegExp(RegExp.escape(usd(subject.peer) + " per share")));
     await act(page.locator(".dv-peer-total"));
-    assert.match(await source.locator(".dv-evidence-focus").innerText(), new RegExp(withoutDisneyPeer.source + " per share", "s"));
+    assert.match(await source.locator(".dv-evidence-focus").innerText(), new RegExp(withoutPeer.source + " per share", "s"));
     await shot("peer-evidence");
     await act(source.locator(":scope > summary"));
     await press("Peers");
@@ -219,7 +236,7 @@ async function profile(browser, width, height, mobile) {
       await page.setViewportSize(width > height ? { width: 390, height: 844 } : { width: 844, height: 390 });
       await page
         .locator(".dv-case-line")
-        .getByText(withoutDisneyPeer)
+        .getByText(withoutPeer)
         .waitFor();
       await page.waitForFunction(() => {
         const heading = document.querySelector(".dv-peer-table thead")?.getBoundingClientRect();
@@ -237,32 +254,36 @@ async function profile(browser, width, height, mobile) {
         );
       });
       await shot("rotation");
-      assert.equal(await omit.inputValue(), "LYV");
+      assert.equal(await omit.inputValue(), subject.omit);
     }
     await press("Reset peer test");
-    await test.getByText(usd(dis.peer), { exact: true }).waitFor();
+    await test.getByText(usd(subject.peer), { exact: true }).waitFor();
     await close();
     await visible();
     if (mobile) await page.setViewportSize({ width, height });
     if (!mobile) {
-      await command("DIS filings");
+      await command(subject.ticker + " filings");
       const selectedTab = (name) => page.locator(".dv-issuer-tabs button[aria-pressed=true]").getByText(name);
       await selectedTab("Filings").waitFor();
       await press("Overview", page.locator(".dv-issuer-tabs"));
-      await omit.selectOption("LYV");
-      await act(page.getByRole("button", { name: /^DIS Market value,/ }));
+      await omit.selectOption(subject.omit);
+      await act(page.getByRole("button", { name: new RegExp("^" + subject.ticker + " Market value,") }));
       await page
         .locator(".dv-issuer-evidence[open] .dv-evidence-focus")
         .getByText(/Market value/)
         .waitFor();
-      await test.getByText(dis.without, { exact: true }).waitFor();
-      await command("DIS filings");
+      await test.getByText(subject.without, { exact: true }).waitFor();
+      await command(subject.ticker + " filings");
       await selectedTab("Filings").waitFor();
       await close();
-      assert.equal(await omit.inputValue(), "LYV");
+      assert.equal(await omit.inputValue(), subject.omit);
       await press("Reset peer test");
       await page.keyboard.press("Escape");
-      await page.locator("tr[data-ticker=DIS]").focus();
+      await page.locator(`tr[data-ticker=${subject.ticker}]`).focus();
+    }
+    if (dis.held) {
+      await heldInspector("DIS");
+      await close();
     }
     for (const [ticker, check] of [
       ["JPM", "Excess return"],
@@ -276,29 +297,29 @@ async function profile(browser, width, height, mobile) {
     // Restoring a valid public screen should reveal its selected issuer even below the fold.
     await command("Chemicals");
     await page.getByRole("button", { name: "Coverage list, Chemicals" }).waitFor();
-    const shared = url + "?screen=" + encodeURIComponent(JSON.stringify({ selected: "DIS" }));
+    const shared = url + "?screen=" + encodeURIComponent(JSON.stringify({ selected: subject.ticker }));
     const openShared = async () => {
       await page.goto(shared);
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
-      await page.locator(".dv-coverage tr[data-ticker=DIS][aria-selected=true]").waitFor();
+      await page.locator(`.dv-coverage tr[data-ticker=${subject.ticker}][aria-selected=true]`).waitFor();
       await visible();
       assert.equal((await read()).filter.scope, "Chemicals");
     };
     await openShared();
     if (width === 1280 || width === 390) {
       // Changing a figure inside the inspector must supersede the original table cell.
-      await act(page.getByRole("button", { name: /^DIS saved close/ }));
-      await omit.selectOption("LYV");
+      await act(page.getByRole("button", { name: new RegExp("^" + subject.ticker + " saved close") }));
+      await omit.selectOption(subject.omit);
       await act(page.locator(".dv-peer-total"));
       await act(page.getByRole("link", { name: /Trace statement lines/ }));
-      await returnFromCompany("DIS", "Walt Disney");
+      await returnFromCompany(subject.ticker, subject.name);
       await page.locator(".dv-issuer-evidence[open] summary:focus").waitFor();
       await page
         .locator(".dv-evidence-focus")
-        .getByText(withoutDisneyPeer)
+        .getByText(withoutPeer)
         .first()
         .waitFor();
-      assert.equal(await omit.inputValue(), "LYV");
+      assert.equal(await omit.inputValue(), subject.omit);
       assert.equal((await read()).filter.scope, "Chemicals");
       await close();
     }
@@ -306,12 +327,15 @@ async function profile(browser, width, height, mobile) {
     await page.getByRole("button", { name: "Coverage list, Chemicals" }).waitFor();
     await openShared();
     await press("Keep this view");
-    await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key)).selected === "DIS", storage);
+    await page.waitForFunction(([key, ticker]) => JSON.parse(localStorage.getItem(key)).selected === ticker, [storage, subject.ticker]);
     await act(page.getByRole("button", { name: /^Coverage list/ }));
     await act(dialog.locator(".dv-lists button").filter({ hasText: /^Chemicals/ }));
-    await inspect("APD");
-    await omit.selectOption("LIN");
-    await test.getByText(apd.without, { exact: true }).waitFor();
+    if (apd.held) await heldInspector("APD");
+    else {
+      await inspect("APD");
+      await omit.selectOption("LIN");
+      await test.getByText(apd.without, { exact: true }).waitFor();
+    }
     await shot("apd");
     await close();
     assert.equal(await page.locator("tr[aria-selected=true]").getAttribute("data-ticker"), "APD");
@@ -499,12 +523,16 @@ async function profile(browser, width, height, mobile) {
     await nav("Monitor");
     await command("Compare PLD APD");
     await page.locator(".dv-comparison-grid").waitFor();
+    // A withheld issuer compares on its filed figures; it has no value gap or cash flow estimate to open.
+    if (apd.held)
+      for (const name of [/^APD Value gap .*\d/, /^APD Cash flows .*\d/])
+        assert.equal(await page.getByRole("button", { name }).count(), 0);
     for (const [match, unit] of [
-      [/^APD Value gap /, /^[+−(\-]?[\d.,]+%\)?$/],
+      ...(apd.held ? [] : [[/^APD Value gap /, /^[+−(\-]?[\d.,]+%\)?$/]]),
       [/^APD EV \/ EBITDA /, /^[\d.]+x$/],
       [/^APD Market cap /, /^\$[\d.,]+bn$/],
       [/^APD EBITDA \$m /, /^[\d.,]+\s*USD m$/],
-      [/^APD Cash flows /, new RegExp("^" + RegExp.escape(apd.dcf) + "\\s*USD/share$")],
+      ...(apd.held ? [] : [[/^APD Cash flows /, new RegExp("^" + RegExp.escape(apd.dcf) + "\\s*USD/share$")]]),
     ]) {
       await act(page.getByRole("button", { name: match }));
       assert.match((await dialog.locator(".dv-figure").innerText()).trim(), unit);
@@ -527,15 +555,18 @@ async function profile(browser, width, height, mobile) {
     await press("Show full table", dialog);
     const credit = ["price", "leverage", "coverage", "workingCapital", "ebitda", "fcfYield"];
     assert.deepEqual((await read()).columns, credit);
-    const apdEstimate = page.getByRole("button", { name: "APD DCF estimate " + apd.dcf });
-    // Scroll inside the table explicitly so the frozen ticker stays visible.
-    await apdEstimate.evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "end" }));
-    await act(apdEstimate);
-    await page
-      .locator(".dv-issuer-evidence .dv-evidence-focus")
-      .getByText(apd.dcf + " per share")
-      .waitFor();
-    await close();
+    if (apd.held) assert.equal(await page.getByRole("button", { name: /^APD DCF estimate .*\d/ }).count(), 0);
+    else {
+      const apdEstimate = page.getByRole("button", { name: "APD DCF estimate " + apd.dcf });
+      // Scroll inside the table explicitly so the frozen ticker stays visible.
+      await apdEstimate.evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "end" }));
+      await act(apdEstimate);
+      await page
+        .locator(".dv-issuer-evidence .dv-evidence-focus")
+        .getByText(apd.dcf + " per share")
+        .waitFor();
+      await close();
+    }
     if (mobile) await press("Summary");
     if (mobile) await nav("Saved");
     else await press("Save screen");
@@ -561,7 +592,12 @@ async function profile(browser, width, height, mobile) {
     assert.deepEqual(coverage.getColumn(1).values.slice(2), visibleRows);
     const exported = coverage.getRow(2 + visibleRows.indexOf("APD"));
     assert.equal(exported.getCell(headers.indexOf("Price (USD/share)")).value, apd.price);
-    assert.equal(exported.getCell(headers.indexOf("Peer EV / EBITDA USD/share")).value.toFixed(2), apd.peer.toFixed(2));
+    if (apd.held) {
+      assert.equal(exported.getCell(headers.indexOf("Peer EV / EBITDA USD/share")).value, null);
+      const cited = exported.getCell(headers.indexOf("Withheld pending SEC review")).text;
+      for (const accession of heldFilings.APD.slice(0, 1)) assert.ok(cited.includes(accession), cited);
+    } else
+      assert.equal(exported.getCell(headers.indexOf("Peer EV / EBITDA USD/share")).value.toFixed(2), apd.peer.toFixed(2));
     assert.equal(exported.getCell(headers.indexOf("Close date")).value, date);
     assert.ok(book.getWorksheet("Sources").getColumn(1).values.join(" ").includes(
       " · " + chemical.tickers.length + " crossings of " + chemical.eligible + " eligible · ",
@@ -677,19 +713,26 @@ async function profile(browser, width, height, mobile) {
       await press("Dismiss");
       await page.route("**/api/terminal?**", async (route) => {
         const params = new URL(route.request().url()).searchParams;
-        if (params.get("symbols") === "DIS") return route.fulfill({ status: 503, json: { error: "unavailable" } });
+        if (params.get("symbols") === subject.ticker) return route.fulfill({ status: 503, json: { error: "unavailable" } });
         return route.continue();
       });
-      await inspect("DIS");
+      // The selected issuer's details are already loaded (Air Products when it stands in for Disney): reload so the
+      // request that fails is this one. The screen, selection and checks are restored from storage.
+      const selected = page.locator(`.dv-coverage tr[data-ticker=${subject.ticker}][aria-selected=true]`);
+      if (await selected.count()) {
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await selected.waitFor();
+      }
+      await inspect(subject.ticker);
       await page
         .locator(".dv-inspector")
-        .getByText(/Could not load verified details for DIS/)
+        .getByText(new RegExp("Could not load verified details for " + subject.ticker))
         .waitFor();
       assert.equal(await page.locator(".dv-peer-result").count(), 0);
       await page.unroute("**/api/terminal?**");
       await press("Retry");
-      await omit.selectOption("LYV");
-      await test.getByText(dis.without, { exact: true }).waitFor();
+      await omit.selectOption(subject.omit);
+      await test.getByText(subject.without, { exact: true }).waitFor();
       await close();
       // Malformed storage must survive reload unchanged, even after switching a screen.
       await page.evaluate((key) => localStorage.setItem(key, "{broken"), storage);

@@ -1,6 +1,9 @@
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
+import { modelRows } from "@/components/landing/screenData";
+import { filingHold, publishedRow } from "@/data/universe/filingHolds";
+import { enrich } from "@/terminal/facts";
 import { resolveDataSources } from "@/data/sources";
 import { SAVED_TICKERS, universeEntry } from "@/data/universe";
 import { buildSnapshot, type Snapshot } from "@/terminal/data";
@@ -14,21 +17,33 @@ export async function reconcile(screen: Snapshot) {
   const rows = new Map(screen.rows.map(row => [row.ticker,row]));
   const issues: Audit["issues"] = [], limitations: Audit["limitations"] = [];
   const companies = [];
+  // Every issuer's model is audited, a withheld one's too, so the attribution
+  // and coverage comparison stay continuous on entry to and exit from a hold.
+  const models = new Map((await modelRows()).map(row => [row.ticker,row]));
+  const headlines: {ticker:string;value:number|null;method:string|null;price:number|null;state:string;gap:number|null}[] = [];
   const counts: Record<string,number> = {companies:0,dcf:0,lbo:0};
   if (!screen.date || !screen.key || !SAVED_TICKERS.length || new Set(SAVED_TICKERS).size !== SAVED_TICKERS.length ||
       rows.size !== screen.rows.length) throw Error("Empty or duplicate Terminal or universe data");
   for (const ticker of SAVED_TICKERS) {
-    const row = rows.get(ticker);
+    let row = rows.get(ticker);
     const a = new Audit(ticker,row?.periodEnd ?? screen.date);
     let warnings: string[] = [];
     try {
-      const loaded = await loadCompany(ticker,saved);
+      const loaded = await loadCompany(ticker,saved,{holds:false});
       if (!loaded.ok || !row || row.state === "closed") throw Error("Missing covered company or Terminal row");
       const {company:c,quote:q} = loaded.data;
       if (c.identity.cik !== universeEntry(ticker)?.cik || c.identity.ticker !== ticker || row.cik !== c.identity.cik ||
           row.kind !== loaded.kind || row.periodEnd !== c.ltm.incomeStatement?.date) a.fail("identity","Issuer, kind or reporting period differs");
       if (!q || q.ticker !== ticker || q.asOf !== screen.date || q.price !== row.price || !(q.price > 0) ||
           !Number.isFinite(q.price) || !q.source?.trim() || q.manual) throw Error("Missing, stale or inconsistent quote");
+      const model = models.get(ticker);
+      if (!model) throw Error("Missing model row");
+      const hold = filingHold(ticker);
+      // The published row is the model's, or for a withheld issuer exactly its
+      // masked form. The audit below then reads the model's own values.
+      if (!isDeepStrictEqual(row,enrich(publishedRow(model,hold),c,c.identity.cik))) a.fail("filing hold","Published row differs from the model");
+      if (hold) row = enrich(model,c,c.identity.cik);
+      headlines.push({ticker,value:row.value,method:row.method,price:row.price,state:row.state,gap:row.gap});
       a.compare("gap",row.gap,row.value == null ? null : row.value/q.price-1);
       statements(a,c);
       warnings = loaded.kind === "operating" ? operating(a,loaded.data,row) : specialist(a,loaded.data,row);
@@ -44,7 +59,7 @@ export async function reconcile(screen: Snapshot) {
     companies.push({ticker,kind:row?.kind,period:a.period,peerRiskPool:a.peerRiskPool,calculations:a.calculations,unavailable:a.unavailable,warnings});
   }
   return {schema:1,ok:issues.length===0 && counts.companies===SAVED_TICKERS.length,snapshot:screen.key,date:screen.date,
-    counts,issues,limitations,companies};
+    counts,issues,limitations,companies,headlines};
 }
 
 async function main() {

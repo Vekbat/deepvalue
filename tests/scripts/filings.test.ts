@@ -6,6 +6,7 @@ import type { CompanyFinancials } from "@/data/model";
 import type { CompanyFactsJson } from "@/data/mapping/build";
 import { EdgarProvider, filingsToRead } from "@/data/providers/edgar/provider";
 import { EdgarClient, RefreshEdgarClient } from "@/data/providers/edgar/client";
+import { itemSet } from "@/data/providers/edgar/eligibility";
 import { assertFilingBasis, factsAtClose, filingsAtClose, priorListings, reconcileMembership, type MembershipAction } from "../../scripts/refresh/filings";
 import { readManifest } from "../../scripts/universe/manifest";
 import { collectPeers, repricePeers, requiredOutsidePeers } from "../../scripts/capture-peers";
@@ -102,6 +103,29 @@ describe("SEC acceptance at the exchange close", () => {
     const review = { accession: accns[1], items: "2.01,9.01", evidence: "a".repeat(64), disposition: "reconciled" as const };
     expect(() => filingsAtClose(events, { ...window, reviewedEvents: [{ ...review, items: "9.01" }] })).toThrow(/Unreviewed/);
     expect(filingsAtClose(events, { ...window, reviewedEvents: [review] }).deferred[0].accession).toEqual(accns[2]);
+  });
+
+  it("matches a decision's item codes as a set, however SEC or the reviewer formatted or ordered them", () => {
+    // Regression: "2.02, 7.01, 9.01" or a reordered list failed the exact string comparison.
+    const events = { filings: { recent: { ...recent, form: ["10-Q", "8-K", "8-K"], items: ["", "9.01, 2.02,7.01", "4.02"] } } };
+    const review = { accession: accns[1], items: "2.02,7.01,9.01", evidence: "a".repeat(64), disposition: "no-impact" as const };
+    expect(filingsAtClose(events, { ...window, reviewedEvents: [review] }).deferred[0].accession).toEqual(accns[2]);
+    expect(filingsAtClose(events, { ...window, reviewedEvents: [{ ...review, items: "2.02, 7.01, 9.01" }] }).changes.length).toBeGreaterThan(0);
+    // A different set is still a different filing.
+    expect(() => filingsAtClose(events, { ...window, reviewedEvents: [{ ...review, items: "2.02,9.01" }] })).toThrow(/Unreviewed/);
+    expect(itemSet(" 9.01;2.02 ,2.02")).toBe("2.02,9.01");
+  });
+
+  it("maps the periodic report of an issuer withheld for an unresolved event only for that exact filing", () => {
+    // The event stays unresolved: the issuer's valuation is withheld (pending-filings.json), its statements still map.
+    const events = { cik: "123456", filings: { recent: { ...recent, form: ["10-Q", "8-K", "8-K"], items: ["", "2.02,7.01,9.01", "4.02"] } } };
+    const held = { accession: accns[1], items: "2.02,7.01,9.01", evidence: "a".repeat(64), disposition: "withheld" as const,
+      cik: "0000123456", form: "8-K", filed: window.session, accepted: new Date(recent.acceptanceDateTime[1]).toISOString(), period: "2026-09-30" };
+    expect(filingsAtClose(events, { ...window, reviewedEvents: [held] }).changes.map(f => f.accession)).toEqual([accns[1]]);
+    for (const change of [{ cik: "0000654321" }, { form: "8-K/A" }, { filed: "2026-12-23" }, { accepted: "2026-12-24T17:59:00.000Z" },
+      { period: "2026-12-24" }, { items: "2.02,9.01" }])
+      expect(() => filingsAtClose(events, { ...window, reviewedEvents: [{ ...held, ...change }] }), JSON.stringify(change)).toThrow(/Unreviewed SEC event/);
+    expect(() => filingsAtClose({ filings: events.filings }, { ...window, reviewedEvents: [held] })).toThrow(/Unreviewed SEC event/);
   });
 
   it("rejects same-day mapped references without proof of timely acceptance", () => {

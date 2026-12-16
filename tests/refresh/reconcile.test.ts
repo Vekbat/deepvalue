@@ -3,6 +3,7 @@ import { loadSnapshot } from "@/data/providers/demo";
 import { resolveDataSources } from "@/data/sources";
 import { toHistoricalFinancials } from "@/data/model";
 import { SAVED_TICKERS } from "@/data/universe";
+import { filingHold } from "@/data/universe/filingHolds";
 import { buildSnapshot } from "@/terminal/data";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { loadCompany } from "@/workspace/load";
@@ -40,9 +41,15 @@ describe("Refresh financial reconciliation", () => {
     bad.rows = bad.rows.filter(r => r.ticker !== "MSFT");
     const failed = await reconcile(bad);
     expect(failed.ok).toBe(false);
+    // A withheld issuer's published row must be exactly its masked model row, so any change to it fails that gate
+    // first (src/data/universe/pending-filings.json may hold any of these in a given week). A quote or a missing row
+    // fails the company gate before it.
+    const gate = (ticker: string, name: string) =>
+      ticker + "/" + (name !== "company" && filingHold(ticker) ? "filing hold" : name);
     expect(failed.issues.map(i => i.ticker + "/" + i.gate)).toEqual(expect.arrayContaining([
-      "APD/company","GM/enterprise","HCA/marketCap","NVDA/dcf","LVS/evEbitda","JPM/earnings.multiple",
-      "HIG/headline","HST/ffo.multiple","APO/headline","MSFT/company",
+      gate("APD","company"),gate("GM","enterprise"),gate("HCA","marketCap"),gate("NVDA","dcf"),gate("LVS","evEbitda"),
+      gate("JPM","earnings.multiple"),gate("HIG","headline"),gate("HST","ffo.multiple"),gate("APO","headline"),
+      gate("MSFT","company"),
     ]));
   }, 120_000);
 

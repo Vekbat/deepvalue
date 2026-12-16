@@ -14,9 +14,11 @@ import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SourceLine } from "../market";
 import type { RateRisk } from "@/workspace/kinds/rateRisk";
+import { filingLabel, filingLink, heldValuation, holdReason, releaseNote, statementBasis, type FiledRelease, type FilingHold } from "@/data/universe/filingHolds";
 import { moneyUnit } from "@/workspace/format";
-import { FORMAT, label, section, title, type ReferenceLine } from "../build";
-import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type SheetModel } from "../model";
+import { FORMAT, HELD_SHEETS_NOTE, label, section, title, type ReferenceLine } from "../build";
+import { evaluateWorkbook } from "../formulas";
+import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "../model";
 
 /** What the page hands a kind's workbook beyond its results, where the page has it: each setting's basis and the reference rates. */
 export interface KindExportSources {
@@ -27,6 +29,10 @@ export interface KindExportSources {
   fieldNotes?: Record<string, string>;
   /** The reference figures the cost of equity rests on (the workspace's referenceNotes): the risk-free rate, the premium. */
   referenceNotes?: ReferenceLine[];
+  /** An unresolved SEC filing: the cover withholds the value and cites the filings and the last published value. */
+  filingHold?: FilingHold;
+  /** Earnings releases on the filed statements, not yet reflected: cited on the cover. */
+  filedReleases?: FiledRelease[];
 }
 
 /** The headline as the app gives it, with why its method fell back and what to know about it. */
@@ -63,34 +69,47 @@ export interface CoverInput {
   /** Each sheet after the cover, with what it holds, in order. */
   sheets: [string, string][];
   generatedOn: string;
+  /** Held for an unresolved SEC filing: no value per share is stated, current or recalculated. */
+  filingHold?: FilingHold;
+  /** Earnings releases on the filed statements, not yet reflected: a cited note, not a hold. */
+  filedReleases?: FiledRelease[];
 }
 
 /** The cover: the headline as exported (low, central, high), the same figure recalculated, the key, the sheets. */
 export function buildKindCover(input: CoverInput): SheetModel {
-  const { company, quote, headline, price } = input;
+  const { company, quote, headline, price, filingHold: hold } = input;
   const sheet = createSheet("Cover", [60, 16, 16, 16]);
   const R = COVER_ROW;
   title(sheet, `${company.identity.name} (${company.identity.ticker})`, `DeepValue · exported ${input.generatedOn} · ${moneyUnit()} unless stated`);
+  // The same words as the page's filing notice: the last published value, dated, and each filing with its link.
+  if (hold) setValue(sheet, "A3", "Valuation withheld. " + holdReason(hold), { role: "header", wrap: true, span: 4 });
 
   section(sheet, R.valueSection, "Value per share", 4);
   ["Low", "Central", "High"].forEach((text, i) => setValue(sheet, address(i + 2, R.valueSection), text, { role: "section", align: "right" }));
   label(sheet, R.asExported, `${capitalise(headline.method)}, as exported`, { bold: true });
   [headline.low ?? null, headline.perShare, headline.high ?? null].forEach((amount, i) =>
-    setValue(sheet, address(i + 2, R.asExported), amount ?? "—", { role: amount === null ? "missing" : "model", numFmt: FORMAT.perShare(), bold: i === 1, align: "right" }),
+    hold
+      ? setValue(sheet, address(i + 2, R.asExported), "Withheld", { role: "missing", bold: i === 1, align: "right" })
+      : setValue(sheet, address(i + 2, R.asExported), amount ?? "—", { role: amount === null ? "missing" : "model", numFmt: FORMAT.perShare(), bold: i === 1, align: "right" }),
   );
 
   section(sheet, R.liveSection, "Live in this workbook", 4);
   label(sheet, R.live, `${capitalise(headline.method)}, recalculated`, { bold: true });
-  if (input.liveHeadline === null) setValue(sheet, `B${R.live}`, "—", { role: "missing", align: "right" });
+  if (hold) setValue(sheet, `B${R.live}`, "Withheld", { role: "missing", bold: true, align: "right" });
+  else if (input.liveHeadline === null) setValue(sheet, `B${R.live}`, "—", { role: "missing", align: "right" });
   else setFormula(sheet, `B${R.live}`, input.liveHeadline, { role: "model", numFmt: FORMAT.perShare(), bold: true });
   label(sheet, R.price, quote?.manual ? "Share price (entered by hand)" : "Share price");
   setValue(sheet, `B${R.price}`, price ?? "—", { role: price === null ? "missing" : quote?.manual ? "input" : "reported", numFmt: FORMAT.perShare(), align: "right" });
   label(sheet, R.againstPrice, "Value against the price");
-  if (price !== null && input.liveHeadline !== null) setFormula(sheet, `B${R.againstPrice}`, `IF(B${R.live}="N/M","N/M",IF(AND(B${R.price}>0,B${R.live}<>"—"),B${R.live}/B${R.price}-1,"—"))`, { role: "model", numFmt: FORMAT.percent(1), align: "right" });
+  if (price !== null && input.liveHeadline !== null && !hold) setFormula(sheet, `B${R.againstPrice}`, `IF(B${R.live}="N/M","N/M",IF(AND(B${R.price}>0,B${R.live}<>"—"),B${R.live}/B${R.price}-1,"—"))`, { role: "model", numFmt: FORMAT.percent(1), align: "right" });
   else setValue(sheet, `B${R.againstPrice}`, "—", { role: "missing", align: "right" });
 
   let row = R.notes;
-  for (const note of [headline.fellBack, headline.caveat].filter((text): text is string => Boolean(text))) {
+  // Held: the value last published, dated, and why no sheet values the company. The headline's fallback and caveat
+  // describe this week's value, so they are left out with it.
+  const held = hold ? [heldValuation(hold.held), HELD_SHEETS_NOTE] : [];
+  const releases = (input.filedReleases ?? []).map(release => releaseNote(release, statementBasis(company)) + " " + filingLink(release.event));
+  for (const note of [...held, ...releases, ...(hold ? [] : [headline.fellBack, headline.caveat])].filter((text): text is string => Boolean(text))) {
     setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
     row += 1;
   }
@@ -122,6 +141,41 @@ export function buildKindCover(input: CoverInput): SheetModel {
   row += 1;
   setValue(sheet, `A${row}`, "Educational tool. Not investment advice.", { role: "note", bold: true });
   return sheet;
+}
+
+/** What a held specialist's workbook is built from: the cover's figures and the sources. */
+export interface HeldKindInput extends KindExportSources {
+  company: CompanyFinancials;
+  quote: MarketQuote | null;
+  price: number | null;
+  headline: ExportHeadline;
+  generatedOn: string;
+  savedData?: boolean;
+  filingHold: FilingHold;
+}
+
+/**
+ * A specialist held for an unresolved SEC filing: the cover (the value last published, dated, and the filings), the
+ * filed sheets its page keeps, and the sources. No sheet computes a value per share, so none can appear as a value, a
+ * formula or a cached result until a reviewer records a decision.
+ */
+export function buildHeldKindWorkbook(input: HeldKindInput, filed: [sheet: SheetModel, purpose: string][], notesName: string): WorkbookModel {
+  const { company, filingHold: hold } = input;
+  const notes = createSheet(notesName, [44, 110]);
+  title(notes, "Sources and notes", `${company.identity.name} (${company.identity.ticker})`);
+  let row = writeSources(notes, 4, { company, quote: input.quote, savedData: input.savedData ?? true, marketSources: input.marketSources, referenceNotes: input.referenceNotes }, 2);
+  section(notes, row, "Valuation withheld pending SEC review", 2);
+  row += 1;
+  const lines = [heldValuation(hold.held), ...hold.events.map(({ event }) => "Awaiting review: " + filingLabel(event) + " " + filingLink(event)), HELD_SHEETS_NOTE, "Educational tool. Not investment advice."];
+  for (const line of lines) {
+    setValue(notes, `A${row}`, line, { role: "note", wrap: true });
+    row += 1;
+  }
+  const cover = buildKindCover({
+    ...input, liveHeadline: null,
+    sheets: [...filed.map(([sheet, purpose]): [string, string] => [sheet.name, purpose]), [notesName, "Sources and the filings awaiting review."]],
+  });
+  return evaluateWorkbook({ title: `${company.identity.name} valuation`, sheets: [cover, ...filed.map(([sheet]) => sheet), notes] });
 }
 
 /**

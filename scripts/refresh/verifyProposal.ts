@@ -14,12 +14,28 @@ import { pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
+import { PendingFilings, publishedHeadlines, verifyRegister } from "./pendingFilings";
+import { verifyCleared } from "./transactionReview";
+import { statementBasis } from "../../src/data/universe/filingHolds";
 
 // A review verdict is final for this Friday: record it so the catch-up crons
 // skip the week. Integrity, CI and retry outcomes stay retryable.
 export function settle(decision: Verdict) {
   if(decision.decision==="hold") throw new ReviewHold("Proposal review: "+decision.reasons.join(", "));
   assert.equal(decision.decision,"ready");
+}
+
+/**
+ * The register against the release this checkout publishes (main, whose saved data and register are on disk; the
+ * candidate is only in the index): every held value is rebuilt from main's own published Terminal rows, never from
+ * values the proposal supplies, and every filing or release note leaving the register must have been cleared
+ * (`latestFiled`: the issuer's latest periodic report in the candidate's saved statements). The release is loaded only
+ * here, so the rest of this module stays importable without the server workspace.
+ */
+export async function verifyHeld(register:PendingFilings,priorRegister:PendingFilings,latestFiled:(ticker:string)=>string|null) {
+  const { screenRows } = await import("../../src/components/landing/screenData");
+  verifyRegister(register,priorRegister,publishedHeadlines(await screenRows()));
+  verifyCleared(register,priorRegister,latestFiled);
 }
 
 // Runs on the unmodified trusted main checkout, without a write token.
@@ -61,6 +77,17 @@ async function main() {
   assert.equal(report.details.counts.tied,report.counts.periodic);
   assert.equal(report.rows.length,snapshot.companies);
   assert.deepEqual(report.rows.map((r:{ticker:string})=>r.ticker).sort(),members.sort());
+  // The withheld issuers in the evidence must be exactly the register the candidate publishes.
+  const register=PendingFilings.parse(JSON.parse(execFileSync("git",["show",tree+":src/data/universe/pending-filings.json"],
+    {encoding:"utf8",maxBuffer:4*1024*1024})));
+  assert.deepEqual(register,PendingFilings.parse(report.register),"Withheld issuers differ from the evidence");
+  assert.equal(register.asOf,snapshot.date);
+  const priorRegister=PendingFilings.parse(JSON.parse(readFileSync("src/data/universe/pending-filings.json","utf8")));
+  assert.equal(priorRegister.asOf,previous.date,"Published register is from another release");
+  await verifyHeld(register,priorRegister,ticker=>{
+    const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],{encoding:"utf8",maxBuffer:4*1024*1024}));
+    return statementBasis(company.financials).filed;
+  });
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
     const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],
@@ -69,7 +96,7 @@ async function main() {
   }));
   const records={
     lineage:[run.base,previous.id,snapshot.id],rights:report.providers,calendar:[run.session,run.close,run.cutoff],
-    membership:[report.membership,report.issuers],filings:[report.sec,report.events,report.filings,report.counts],
+    membership:[report.membership,report.issuers],filings:[report.sec,report.events,report.filings,report.counts,register],
     text:[processes,report.references],prices:[report.market,report.quotes],actions:[report.splits,report.market],
     peers:[processes,snapshot.outsidePeers],minorities:[report.fx,report.minorityClaims,report.inputs],rates:report.rates,
     betas:[report.regression,report.fallback],multiples:[processes,report.steps["universe/peer-multiples"]],
@@ -84,7 +111,7 @@ async function main() {
   const requiredProviders=[...weeklyPolicy.required];
   const decision=verdict({run,snapshot,previous,tree,pathsHash,origin:"live",partial:false,
     requiredProviders,approvedProviders:report.providers,reviewRequired:true,
-    ...proposalReview(report,periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
+    ...proposalReview({...report,priorRegister},periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
       reviewsFor(snapshot.date)),
     checks:checks.map(step=>({step,snapshot:snapshot.id,tree,result:"passed",...receipts[step],
       attempts:step in checked?ci.run_attempt:1}))},weeklyPolicy);
