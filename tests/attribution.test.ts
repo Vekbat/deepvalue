@@ -113,8 +113,9 @@ describe("saved DCF attribution", () => {
   });
 
   it("keeps peer quartiles independent of DCF adjustments", async () => {
-    const current = (await attribution("APD", stress))!;
-    expect(current.peer).toEqual((await attribution("APD"))!.peer);
+    // The saved model, whatever the published release withholds: the API itself publishes (holds applied).
+    const current = (await attribution("APD", stress, { holds: false }))!;
+    expect(current.peer).toEqual((await attribution("APD", undefined, { holds: false }))!.peer);
     expect(current.peer!.count).toBe(4);
     for (const [key, q] of [["low", 0.25], ["mid", 0.5], ["high", 0.75]] as const) {
       expect(current.peer![key].perShare).toBeCloseTo(peerEstimate("APD", null, q).price, 7);

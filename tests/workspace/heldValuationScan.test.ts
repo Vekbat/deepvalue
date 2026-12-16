@@ -32,7 +32,8 @@ import { specFor } from "@/workspace/kinds";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
 import { perShare } from "@/workspace/format";
 import { Inspector } from "@/terminal/Inspector";
-import { snapshot, terminalRows } from "@/terminal/data";
+import { research, snapshot, terminalRows } from "@/terminal/data";
+import { attribution } from "@/terminal/attributionEngine";
 import { coverageWorkbook } from "@/terminal/coverageExport";
 import { initial } from "@/terminal/filters";
 import type { ScreenRow } from "@/terminal/catalog";
@@ -263,6 +264,17 @@ describe("the Terminal on a populated register", () => {
         const values = [model.value, model.valuation?.dcf, model.valuation?.evEbitda].filter((v): v is number => typeof v === "number");
         expect(record.filter((cell) => typeof cell === "number" && values.some((v) => Math.abs(v - cell) < 0.005)), ticker).toEqual([]);
       }
+    }
+  });
+
+  it("publishes no peer test or attribution for a held issuer, and still measures its model offline", { timeout: 60_000 }, async () => {
+    for (const ticker of ["APD", "ITW"]) {
+      expect((await research(ticker))?.peers, ticker).toBeNull();
+      expect(await attribution(ticker), ticker).toBeNull();
+      expect((await research(ticker, { holds: false }))?.peers?.sets.length, ticker).toBeGreaterThan(0);
+      const model = await attribution(ticker, undefined, { holds: false });
+      expect(model?.downside, ticker).toBeTruthy();
+      expect(model?.upside, ticker).toBeTruthy();
     }
   });
 });

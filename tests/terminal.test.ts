@@ -5,6 +5,7 @@ import * as terminal from '@/terminal/data'
 import apd from '@/data/demo/APD.json'
 import {dec8} from './fixtures/dec2026'
 import {dec8Price,peerEstimate,withDec8Peers} from './helpers/terminalPeers'
+import {modelResearch} from './helpers/modelData'
 import {GET} from '@/app/api/terminal/route'
 import {specialty,findRows,screenReason,split,requestFilter} from '@/terminal/filters'
 import {PRECEDENT_LIBRARY} from '@/data/precedents/library'
@@ -32,7 +33,7 @@ expect(changes(s.rows,{key:s.key,date:s.date,rows:s.rows})).toEqual([])
 expect(restore('bad',new URLSearchParams())).toEqual(fresh)
 },30000)
 it('reconciles Air Products with the stored business inputs and filing provenance',async()=>{
-const d=await research('APD')
+const d=await modelResearch('APD')
 expect(d?.peers?.sets[0].price).toBeCloseTo(peerEstimate('APD').price,6)
 expect(d?.peers?.sets.find(r=>r.excluded==='LIN')?.price).toBeCloseTo(peerEstimate('APD','LIN').price,2)
 const set=(await withDec8Peers('APD',research))?.peers?.sets

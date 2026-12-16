@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import prices from "@/data/reference/peer-multiples.json";
 import savedPeers from "@/data/universe/peers.json";
 import { dec8Inputs, peerEstimate, withDec8Peers } from "./helpers/terminalPeers";
+import { modelResearch } from "./helpers/modelData";
 import apd from "@/data/demo/APD.json";
 import ppg from "@/data/demo/PPG.json";
 import { screenRows } from "@/components/landing/screenData";
@@ -37,7 +38,7 @@ describe("December 2026 saved financial audit", () => {
     expect(APD.ebitda / 1e6).toBe(4697.1);
     expect(APD.netDebtAndOtherClaims / 1e6).toBeCloseTo(13841.90, 2);
     expect(APD.dilutedShares / 1e6).toBe(222.693409);
-    const result = (await research("APD"))?.peers;
+    const result = (await modelResearch("APD"))?.peers;
     const historical = (await withDec8Peers("APD", research))?.peers;
     expect(historical?.sets).toHaveLength(5);
     expect(peers).toHaveLength(4);

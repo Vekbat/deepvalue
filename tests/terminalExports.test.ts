@@ -6,7 +6,8 @@ import { dec8, disneyBridge, historicalDcf, rollingDcf } from "./fixtures/dec202
 import { Workbook, type Worksheet } from "exceljs";
 import { describe, expect, it, vi } from "vitest";
 import { PRECEDENT_LIBRARY } from "@/data/precedents/library";
-import { snapshot, terminalRows } from "@/terminal/data";
+import { terminalRows } from "@/terminal/data";
+import { modelSnapshot } from "./helpers/modelData";
 import { coverageWorkbook } from "@/terminal/coverageExport";
 import { cohort, dealWorkbook, defaultDealFilter, matchDeals } from "@/terminal/dealBook";
 import { frozenWorkbook, type FrozenWorkbook } from "@/terminal/download";
@@ -108,7 +109,7 @@ describe("Frozen Terminal workbooks", () => {
   });
 
   it("preserves the December 8 Disney export down to the dispersion denominator", async () => {
-    const data = await snapshot();
+    const data = await modelSnapshot();
     const dis = data.rows.find((r) => r.ticker === "DIS")!;
     const value = historicalDcf("DIS").value;
     const row = enrich({
@@ -133,7 +134,7 @@ describe("Frozen Terminal workbooks", () => {
   }, 30000);
 
   it("keeps base per-share estimates, trading multiples, precision, reviews, periods and withheld blanks", async () => {
-    const data = await snapshot();
+    const data = await modelSnapshot();
     const names = ["DIS", "APD", "JPM", "PLD", "IFF", "KKR", "MRNA", "TSLA"];
     const rows = terminalRows(names.map((ticker) => data.rows.find((r) => r.ticker === ticker)!));
     const file = coverageWorkbook(
@@ -198,7 +199,7 @@ describe("Frozen Terminal workbooks", () => {
   }, 30000);
 
   it("preserves the pre-comparison denominator and visible order without exporting private state", async () => {
-    const data = await snapshot();
+    const data = await modelSnapshot();
     const filter = { ...initial, position: "split" as const };
     const screen = screenRows(data.rows, filter, {}, "marketCap", true);
     const input = {

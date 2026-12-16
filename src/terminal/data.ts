@@ -85,8 +85,9 @@ export function terminalRows(rows: Snapshot["rows"]): Snapshot["rows"] {
   });
 }
 
-export async function research(ticker: string) {
-  const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }));
+/** `holds: false` reads a withheld issuer's model unpublished, for offline checks; the API always publishes. */
+export async function research(ticker: string, { holds = true }: { holds?: boolean } = {}) {
+  const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }), { holds });
   if (!loaded.ok) return null;
   const { company, quote } = loaded.data;
   const { identity, currency, filings, annual } = company;
