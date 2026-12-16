@@ -14,7 +14,7 @@ import { pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
-import { PendingFilings } from "./pendingFilings";
+import { PendingFilings, verifyRegister } from "./pendingFilings";
 
 // A review verdict is final for this Friday: record it so the catch-up crons
 // skip the week. Integrity, CI and retry outcomes stay retryable.
@@ -67,6 +67,11 @@ async function main() {
     {encoding:"utf8",maxBuffer:4*1024*1024})));
   assert.deepEqual(register,PendingFilings.parse(report.register),"Withheld issuers differ from the evidence");
   assert.equal(register.asOf,snapshot.date);
+  // Rebuild every held value from the release main publishes (this checkout) and that release's audited
+  // headlines: a carried hold keeps its values, a new one takes exactly what was published.
+  const priorRegister=PendingFilings.parse(JSON.parse(readFileSync("src/data/universe/pending-filings.json","utf8")));
+  assert.equal(priorRegister.asOf,previous.date,"Published register is from another release");
+  verifyRegister(register,priorRegister,report.priorHeadlines);
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
     const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],
@@ -90,7 +95,7 @@ async function main() {
   const requiredProviders=[...weeklyPolicy.required];
   const decision=verdict({run,snapshot,previous,tree,pathsHash,origin:"live",partial:false,
     requiredProviders,approvedProviders:report.providers,reviewRequired:true,
-    ...proposalReview(report,periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
+    ...proposalReview({...report,priorRegister},periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
       reviewsFor(snapshot.date)),
     checks:checks.map(step=>({step,snapshot:snapshot.id,tree,result:"passed",...receipts[step],
       attempts:step in checked?ci.run_attempt:1}))},weeklyPolicy);

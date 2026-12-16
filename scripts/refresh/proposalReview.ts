@@ -3,8 +3,8 @@ import type { compare, compareCoverage } from "./moves";
 import { overrideHolds } from "./overrideGuards";
 import { explainChanges, isRiskField, riskNoise, slopeNoise } from "./liveStage";
 import { type RiskReview, reviewed } from "./riskReviews";
-import { PendingFilings } from "./pendingFilings";
-import { filingLabel } from "../../src/data/universe/filingHolds";
+import { PendingFilings, withheldAnomaly } from "./pendingFilings";
+import { filingLabel, filingLink, heldValuation } from "../../src/data/universe/filingHolds";
 
 export type ReviewInput = {
   rows: ReturnType<typeof compare>;
@@ -13,6 +13,8 @@ export type ReviewInput = {
   holds: string[];
   /** Issuers withheld pending SEC review. Their model rows above are still checked. */
   register?: unknown;
+  /** The register the published release carries, for the week-over-week anomaly line. */
+  priorRegister?: unknown;
 };
 
 /** `reviews` must already be limited to this snapshot's session (reviewsFor). */
@@ -27,15 +29,25 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
   for(const reason of new Set([...report.holds,...explainChanges({moves:rows,coverageChanges},withheld,reviews)]))
     add("moves",reason);
   for(const reason of overrideHolds(periods)) add("financials",reason);
-  // Name every withheld issuer, the value it is held at and the filings that
-  // hold it, so the verdict shows what this release leaves unpublished.
+  // Name every withheld issuer, the value it is held at and each filing that
+  // holds it, one finding per filing so no citation is cut, with the SEC symbol
+  // its clearing row in reviewedEvents.ts uses (NWS for News Corp's NWSA page).
   const register=report.register===undefined ? undefined : PendingFilings.parse(report.register);
-  for(const {ticker,held,events} of register?.issuers ?? [])
-    add("filings","withheld pending SEC review: "+events.map(e=>filingLabel(e.event)).join("; "),ticker,
-      held?.value ?? null,null,"info");
+  for(const {ticker,held,events} of register?.issuers ?? []) {
+    add("filings","withheld pending SEC review. "+heldValuation(held),ticker,held?.value ?? null,null,"info");
+    for(const {symbol,event} of events) {
+      const clear="; clear with a "+symbol+" row";
+      const full="pending SEC review: "+filingLabel(event)+" "+filingLink(event)+clear;
+      // A long item list gives way before the accession and its link do.
+      add("filings",full.length<=300 ? full : "pending SEC review: "+filingLabel({...event,items:[]})+" "+filingLink(event)+clear,
+        ticker,null,null,"info");
+    }
+  }
   // Published normally, with a cited note until a periodic report reflects the release.
   for(const {ticker,event} of register?.releases ?? [])
-    add("filings","earnings release on the filed statements: "+filingLabel(event),ticker,null,null,"info");
+    add("filings","earnings release on the filed statements: "+filingLabel(event)+" "+filingLink(event),ticker,null,null,"info");
+  const anomaly=register && report.priorRegister!==undefined ? withheldAnomaly(register,PendingFilings.parse(report.priorRegister)) : null;
+  if(anomaly) add("filings",anomaly,null,null,null,"info");
   for(const row of rows) {
     const {ticker,before,after,contributions:c}=row;
     if(before!==null && after!==null) {

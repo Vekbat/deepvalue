@@ -1,5 +1,5 @@
 import { digest } from "../../src/data/contentDigest";
-import { limitations, reviewClose } from "../../src/data/universe/transactionNotes";
+import { limitations, noteCovers, reviewClose } from "../../src/data/universe/transactionNotes";
 import { decemberReviews, reviewedEvents, type Disposition, type Evidence, type ReviewedEvent } from "./reviewedEvents";
 import { EventEvidence, reviewEventEvidence } from "./eventEvidence";
 import { Activity } from "./secActivity";
@@ -28,7 +28,8 @@ type EventReview = EventTarget & {
 // and a Schedule 13D may disclose an asset sale. Never infer a closing from a
 // registration or merger communication. An amendment gets its own review.
 function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=false) {
-  if (event.form === "SCHEDULE 13G" || event.form === "SCHEDULE 13G/A") return "historical";
+  // An amendment gets its own review, a passive holder's included: only the original Schedule 13G is routine.
+  if (event.form === "SCHEDULE 13G") return "historical";
   if (event.form !== "8-K") return "unresolved";
   const items = event.items.filter(x => x !== "9.01");
   if (items.length && items.every(x => ["5.04", "5.07", "5.08"].includes(x))) return "governance";
@@ -104,25 +105,40 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
       const ticker = workspaceTicker(symbol, event.cik);
       const recorded = archive.get(id);
       const row: EventReview = { ...event, symbol, disposition: "unresolved", sources: [], note: null, periodicAccession: null };
+      // Why a decision on record cannot stand. Each is a data integrity failure that holds the release.
+      let rejected: string | null = null;
       if (recorded) {
         missing.delete(id);
         if (digest(event) === recorded[3] && a.session >= reviewClose && validSources(event.accession, recorded[4])) {
           row.disposition = recorded[2];
           row.sources = recorded[4];
           if (row.disposition === "withhold" || row.disposition === "filed-basis") {
+            // The note must be written for exactly this filing. A note for an earlier filing of the same issuer
+            // describes that filing, never this one (NWSA's note names the three reports it covers).
             const limitation = limitations[ticker];
-            if (!limitation || (limitation.withhold && limitation.accession !== event.accession) ||
-                !!limitation.withhold !== (row.disposition === "withhold")) {
+            if (!noteCovers(limitation, event.accession)) {
               row.disposition = "unresolved";
+              rejected = "the decision has no transaction note for this accession";
+            } else if (!!limitation.withhold !== (row.disposition === "withhold")) {
+              row.disposition = "unresolved";
+              rejected = "the decision and its transaction note disagree on withholding";
             } else {
               row.note = limitation.text;
               if (limitation.withhold) withheld.push(ticker);
             }
           }
           if (event.classification === "results" && row.disposition === "reconciled") {
-            const match = reports.find(t => t.accession === paired[symbol]?.[0] && t.period === paired[symbol]?.[1]);
+            // A results announcement reconciles only against its paired periodic report in the same window (the
+            // December pairings). A carried filing has no report in the window: record filed-basis or no-impact.
+            const pair = paired[symbol];
+            const match = !carried && pair && reports.find(t => t.accession === pair[0] && t.period === pair[1]);
             if (match) row.periodicAccession = match.accession;
-            else row.disposition = "unresolved";
+            else {
+              row.disposition = "unresolved";
+              rejected = carried
+                ? "a reconciled decision cannot clear a carried filing: record filed-basis or no-impact"
+                : "a reconciled decision has no paired periodic report in this window";
+            }
           }
         }
       } else if (!carried && (!archive.size || a.previous !== previousClose || a.session !== reviewClose)) {
@@ -145,7 +161,7 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
       }
       if (row.disposition === "unresolved") {
         // A review on record that no longer matches the filing is a data integrity failure, never an issuer hold.
-        const level = recorded ? "review no longer matches the filing" : siteLevel(event, ticker, coversArchive);
+        const level = rejected ?? (recorded ? "review no longer matches the filing" : siteLevel(event, ticker, coversArchive));
         if (level) site.push(unresolved(id, event) + level);
         else pending.push({ symbol, ticker, event });
       }

@@ -4,7 +4,7 @@ import type { CompanyFinancials } from "@/data/model";
 import { basisIssue } from "@/data/universe/eligibility";
 import { limitations, transactionNote } from "@/data/universe/transactionNotes";
 import directory from "../../scripts/refresh/issuer-baseline.json";
-import { reviewedEvents } from "../../scripts/refresh/reviewedEvents";
+import { decemberReviews, reviewedEvents, type ReviewedEvent } from "../../scripts/refresh/reviewedEvents";
 import { Activity } from "../../scripts/refresh/secActivity";
 import { reviewTransactions } from "../../scripts/refresh/transactionReview";
 import { inspectFilingQueue, type EventTarget } from "../../scripts/refresh/submissionWindow";
@@ -25,11 +25,11 @@ function activity(event: EventTarget, previous = "2026-12-08", session = "2026-1
   });
 }
 
-it("binds 138 decisions to the correct issuer, SEC accession and captured primary and exhibit hashes", () => {
-  expect(reviewedEvents).toHaveLength(138);
-  expect(new Set(reviewedEvents.map(([s,a]) => s + a)).size).toBe(138);
-  expect(new Set(reviewedEvents.map(([,a]) => a)).size).toBe(135);
-  for (const [symbol, accession, disposition, hash, sources] of reviewedEvents) {
+// Every decision, December's and any appended later: bound to its issuer, its SEC accession and the filing's own
+// documents on sec.gov, and a withholding decision to the note for exactly that accession.
+function checkDecisions(rows: readonly ReviewedEvent[]) {
+  expect(new Set(rows.map(([s, a]) => s + "/" + a)).size).toBe(rows.length);
+  for (const [symbol, accession, disposition, hash, sources] of rows) {
     expect(hash).toMatch(/^[a-f0-9]{64}$/);
     expect(sources.length).toBeGreaterThan(0);
     for (const [url, sourceHash] of sources) {
@@ -39,10 +39,29 @@ it("binds 138 decisions to the correct issuer, SEC accession and captured primar
     }
     if (disposition === "withhold") expect(limitations[symbol]).toMatchObject({ accession, withhold: true });
   }
+}
+
+it("binds the 138 December decisions to the correct issuer, SEC accession and captured primary and exhibit hashes", () => {
+  // The fixed archive is December's. Later decisions are appended after it and never change these counts.
+  expect(decemberReviews).toHaveLength(138);
+  expect(new Set(decemberReviews.map(([s,a]) => s + a)).size).toBe(138);
+  expect(new Set(decemberReviews.map(([,a]) => a)).size).toBe(135);
+  expect(reviewedEvents.slice(0, decemberReviews.length)).toEqual(decemberReviews);
+  checkDecisions(reviewedEvents);
   for (const [ticker, entry] of Object.entries(limitations)) {
-    expect(reviewedEvents.some(([symbol, accession]) =>
+    expect(decemberReviews.some(([symbol, accession]) =>
       symbol === (ticker === "NWSA" ? "NWS" : ticker) && accession === entry.accession)).toBe(true);
   }
+});
+
+it("accepts the first decision appended after the December archive", () => {
+  // Regression: the count test pinned the whole log at 138, so the first real decision failed CI.
+  const later: ReviewedEvent = ["STE", "0001757898-26-700001", "no-impact", "b".repeat(64),
+    [["https://www.sec.gov/Archives/edgar/data/1757898/000175789826700001/ste-20261218.htm", "c".repeat(64)]]];
+  const log = [...decemberReviews, later];
+  checkDecisions(log);
+  expect(log.slice(0, decemberReviews.length)).toEqual(decemberReviews);
+  expect(log).toHaveLength(139);
 });
 
 it("withholds a reviewed acquisition, detects missing rows and rejects changed item codes on the same accession", () => {

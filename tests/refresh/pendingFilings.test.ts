@@ -14,7 +14,7 @@ import directory from "../../scripts/refresh/issuer-baseline.json";
 import { ReviewHold } from "../../scripts/refresh/holds";
 import { checkActivity } from "../../scripts/refresh/liveFilings";
 import { explainChanges } from "../../scripts/refresh/liveStage";
-import { carriedReview, nextRegister, PendingFilings, registerSummary, type FilingReview, type PendingEvent } from "../../scripts/refresh/pendingFilings";
+import { carriedReview, clearanceRow, nextRegister, PendingFilings, registerSummary, type FilingReview, type PendingEvent } from "../../scripts/refresh/pendingFilings";
 import type { ReviewedEvent } from "../../scripts/refresh/reviewedEvents";
 import { Activity } from "../../scripts/refresh/secActivity";
 import type { EventTarget } from "../../scripts/refresh/submissionWindow";
@@ -68,7 +68,7 @@ it("withholds only the issuer of an unresolved results 8-K, publishes the rest a
   const text = readFileSync(summary, "utf8");
   expect(text).toContain("### Withheld issuers · 1\n");
   expect(text).toContain(filingLink(release));
-  expect(text).toContain("clear with a `STE` row for `" + release.accession + "`");
+  expect(text).toContain("clear with `" + clearanceRow("STE", release) + "`");
   expect(text).not.toContain("SEC review required before publication");
 
   const register = nextRegister("2026-12-18", review(events), empty("2026-12-11"),
@@ -89,9 +89,9 @@ it("withholds only the issuer of an unresolved results 8-K, publishes the rest a
   expect(shown.note).toContain("8-K items 2.02, 7.01, 9.01 filed Dec 15, 2026 (SEC " + release.accession + ")");
   expect(shown.note).toContain(filingLink(release));
   expect(shown.note).not.toContain("262.1");
-  // Any other issuer publishes this week's row unchanged.
+  // Any other issuer publishes this week's row unchanged: explicitly unheld, whatever the saved register says.
   const other = { ...row, ticker: "ITW" };
-  expect(publishedRow(other, undefined)).toBe(other);
+  expect(publishedRow(other, null)).toBe(other);
 });
 
 it("holds the whole release for an unreconciled periodic report, with or without withheld issuers", () => {

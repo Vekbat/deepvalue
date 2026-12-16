@@ -93,7 +93,7 @@ export const PeriodicEntry = z.strictObject({
   ...fields, form: z.string().regex(periodic), period: date,
 }).refine(ended);
 export const EventEntry = z.strictObject({
-  ...fields, form: z.string().refine(form => form === "OTHER" || eventForms.has(baseForm(form))),
+  ...fields, form: z.string().refine(form => baseForm(form) === "OTHER" || eventForms.has(baseForm(form))),
   period: z.union([date, z.literal("")]),
   classification: z.enum(["transaction", "results", "financing", "other"]),
   items: z.array(itemCode).max(64).refine(items => items.every((code, i) => !i || code > items[i - 1])),
@@ -174,7 +174,8 @@ export function inspectFilingQueue(input: unknown, cik: string, previousSession:
       if (!target.success) throw Error("Invalid SEC report period");
       if (!deferred) changes.periodic.push(target.data);
     } else {
-      const label = eventForms.has(baseForm(form)) ? form : "OTHER";
+      // An unfamiliar form keeps whether it amends something: "OTHER/A" holds the release like any amendment.
+      const label = eventForms.has(baseForm(form)) ? form : form.endsWith("/A") ? "OTHER/A" : "OTHER";
       const items = normalizedItems(label, rawItems);
       const target = EventEntry.safeParse({ ...entry, form: label, items, classification: classify(label, items) });
       if (!target.success) throw Error("Invalid SEC event metadata");

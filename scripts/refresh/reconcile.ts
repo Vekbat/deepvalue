@@ -20,7 +20,7 @@ export async function reconcile(screen: Snapshot) {
   // Every issuer's model is audited, a withheld one's too, so the attribution
   // and coverage comparison stay continuous on entry to and exit from a hold.
   const models = new Map((await modelRows()).map(row => [row.ticker,row]));
-  const headlines: {ticker:string;value:number|null;method:string|null;price:number|null;state:string}[] = [];
+  const headlines: {ticker:string;value:number|null;method:string|null;price:number|null;state:string;gap:number|null}[] = [];
   const counts: Record<string,number> = {companies:0,dcf:0,lbo:0};
   if (!screen.date || !screen.key || !SAVED_TICKERS.length || new Set(SAVED_TICKERS).size !== SAVED_TICKERS.length ||
       rows.size !== screen.rows.length) throw Error("Empty or duplicate Terminal or universe data");
@@ -43,7 +43,7 @@ export async function reconcile(screen: Snapshot) {
       // masked form. The audit below then reads the model's own values.
       if (!isDeepStrictEqual(row,enrich(publishedRow(model,hold),c,c.identity.cik))) a.fail("filing hold","Published row differs from the model");
       if (hold) row = enrich(model,c,c.identity.cik);
-      headlines.push({ticker,value:row.value,method:row.method,price:row.price,state:row.state});
+      headlines.push({ticker,value:row.value,method:row.method,price:row.price,state:row.state,gap:row.gap});
       a.compare("gap",row.gap,row.value == null ? null : row.value/q.price-1);
       statements(a,c);
       warnings = loaded.kind === "operating" ? operating(a,loaded.data,row) : specialist(a,loaded.data,row);

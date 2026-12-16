@@ -78,5 +78,9 @@ export function stageData(home:string, result:ReturnType<typeof calculateSecurit
   assert(financials.ok && financials.snapshot===after.key && financials.counts.companies===after.rows.length,"Financial reconciliation failed");
   assert(afterManifest.id!==beforeManifest.id && after.key!==before.key && afterManifest.date===session);
   const coverageChanges=compareCoverage(previous.companies,financials.companies,priorBetas,result.betas.betas);
-  return {coverageChanges,after,before,afterManifest,measurements,financials,steps,completed,findings,moves,oldBetas,measured,register};
+  // The prior release as reconcile audited it: what an independent check rebuilds each held value from (verifyRegister).
+  const priorHeadlines=(previous.headlines as {ticker:string;value:number|null;method:string|null;price:number|null;gap:number|null}[])
+    .map(({ticker,value,method,price,gap})=>({ticker,value,method,price,gap}));
+  return {coverageChanges,after,before,afterManifest,measurements,financials,steps,completed,findings,moves,oldBetas,measured,register,
+    priorRegister:prior,priorHeadlines};
 }

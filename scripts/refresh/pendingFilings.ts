@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
+import { digest } from "../../src/data/contentDigest";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
 import { filingLabel, filingLink, heldValuation, releaseReflected, type FilingRegister } from "../../src/data/universe/filingHolds";
 import { EventEntry, type EventTarget } from "./submissionWindow";
@@ -64,6 +65,10 @@ export const PendingFilings = z.strictObject({
       if (workspaceTicker(symbol, event.cik) !== ticker) fail(ticker + " issuer mismatch");
     }
   }
+  // A filing is either pending review or an earnings release on the filed statements, never both.
+  const pendingAccessions = new Set(issuers.flatMap(i => i.events.map(e => e.event.accession)));
+  for (const { ticker, event } of releases)
+    if (pendingAccessions.has(event.accession)) fail(ticker + " " + event.accession + " is both pending review and a filed-basis release");
   const listed = releases.map(r => r.symbol + "/" + r.event.accession);
   if (new Set(listed).size !== listed.length) fail("Duplicate filed-basis release");
   if (listed.join() !== [...listed].sort((a, b) => a.localeCompare(b, "en-US")).join()) fail("Unsorted filed-basis releases");
@@ -89,7 +94,7 @@ export type FilingReview = {
   pending: readonly PendingEvent[];
   /** This week's earnings releases routed automatically to the filed statements (reviewTransactions' `filedBasis`). */
   releases: readonly PendingEvent[];
-  /** Each issuer's most recent filing date in this week's saved statements: a release filed on or before it is reflected. */
+  /** Each issuer's most recent periodic report in this week's saved statements: a release filed on or before it is reflected. */
   latestFiled: Readonly<Record<string, string | null>>;
 };
 /** A rehearsal reviews no filings: the published register is carried forward exactly. */
@@ -130,24 +135,73 @@ export function nextRegister(session: string, review: FilingReview, prior: Pendi
   return PendingFilings.parse({ schema: 1, asOf: session, issuers, releases });
 }
 
+/** The prior release's headline for an issuer, as reconcile audited it against the published Terminal row. */
+export type PublishedHeadline = { ticker: string; value: number | null; method: string | null; price: number | null; gap: number | null };
+/**
+ * Rebuild every held valuation independently of the stage that wrote the register: a carried hold keeps exactly the
+ * prior register's values; a new hold takes exactly the headline the prior release published (`headlines`, from
+ * reconcile's audit of that release). An outside peer holds nothing. Throws on the first difference.
+ */
+export function verifyRegister(register: PendingFilings, prior: PendingFilings, headlines: readonly PublishedHeadline[]) {
+  PendingFilings.parse(register);
+  PendingFilings.parse(prior);
+  assert(register.asOf > prior.asOf, "Register does not follow the published one");
+  const byTicker = new Map(headlines.map(h => [h.ticker, h]));
+  assert.equal(byTicker.size, headlines.length, "Duplicate published headline");
+  for (const { ticker, held } of register.issuers) {
+    const carried = prior.issuers.find(i => i.ticker === ticker);
+    if (carried) {
+      assert.deepEqual(held, carried.held, ticker + " held values changed while withheld");
+      continue;
+    }
+    if (!isMember(ticker)) {
+      assert.equal(held, null, ticker + " outside peer carries a held value");
+      continue;
+    }
+    const published = byTicker.get(ticker);
+    assert(published, ticker + " missing from the prior release");
+    assert.deepEqual(held, { asOf: prior.asOf, price: published.price, value: published.value, method: published.method, gap: published.gap },
+      ticker + " held values differ from the prior release");
+  }
+}
+
+/**
+ * An unusual number of withheld issuers, for the operator's attention only: the owner set no limit (Dec 16, 2026), so
+ * this never holds the release. Fires at 20% of members, or when the count at least doubles and rises by 10 or more.
+ */
+type Named = { issuers: readonly { ticker: string }[] };
+export function withheldAnomaly(register: Named, prior: Named): string | null {
+  const count = (r: Named) => r.issuers.filter(i => isMember(i.ticker)).length;
+  const now = count(register), before = count(prior), total = members.entries.length;
+  const share = now / total;
+  if (share < 0.2 && !(now >= 2 * before && now - before >= 10)) return null;
+  return "Anomaly (informational, does not hold the release): " + now + " of " + total + " members withheld (" +
+    Math.round(share * 100) + "%), against " + before + " at the published release. Check the SEC review for a systematic cause.";
+}
+
+/** The reviewedEvents row that clears a pending filing: the reviewer adds the disposition and the sec.gov sources. */
+export const clearanceRow = (symbol: string, event: EventTarget) =>
+  '["' + symbol + '", "' + event.accession + '", <disposition>, "' + digest(event) + '", <sec.gov sources>]';
+
 /** Flatten a register back into issuer-accession rows for the next week's review. */
 export const pendingEvents = (register: PendingFilings): PendingEvent[] =>
   register.issuers.flatMap(({ ticker, events }) => events.map(({ symbol, event }) => ({ symbol, ticker, event })));
 
 const clean = (text: string) => text.replace(/[^a-zA-Z0-9 $/.,:;()_+&%'-]/g, " ");
 /** Markdown for the GitHub step summary: who is withheld, at what, why, and how to clear each one. */
-type Listed = Omit<FilingRegister["issuers"][number], "held"> & { held?: FilingRegister["issuers"][number]["held"] };
+type Listed = { ticker: string; held?: FilingRegister["issuers"][number]["held"]; events: readonly { symbol: string; event: EventTarget }[] };
 export function registerSummary(register: { issuers: readonly Listed[]; releases?: FilingRegister["releases"] },
-  released: readonly string[] = []) {
+  released: readonly string[] = [], anomaly: string | null = null) {
   const count = register.issuers.length;
   const lines = ["### Withheld issuers · " + count, ""];
+  if (anomaly) lines.push("**" + clean(anomaly) + "**", "");
   if (!count) lines.push("None. Every issuer publishes this week's valuation.", "");
   for (const { ticker, held, events } of register.issuers) {
     // Before staging, a new hold's values are not yet read from the published release.
     lines.push("- **" + ticker + "** · " + clean(held === undefined ? "Newly withheld. Keeps its last published valuation." : heldValuation(held)));
     for (const { symbol, event } of events)
       lines.push("  - [" + clean(filingLabel(event)) + "](" + filingLink(event) + ") · " + event.classification +
-        " · clear with a `" + symbol + "` row for `" + event.accession + "` in scripts/refresh/reviewedEvents.ts");
+        " · clear with `" + clearanceRow(symbol, event) + "` in scripts/refresh/reviewedEvents.ts");
   }
   if (count) lines.push("", "Unresolved SEC filing: the refresh could not route it automatically. The issuer keeps its last " +
     "published valuation, marked as held. See docs/market-refresh.md, Withheld issuers.", "");

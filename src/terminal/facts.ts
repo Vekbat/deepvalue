@@ -3,6 +3,7 @@ import type { ScreenRow as Base } from "@/components/landing/screen";
 import type { ScreenRow } from "./catalog";
 import { savedMultiples } from "@/data/reference/peerMultiples";
 import countries from "@/data/reference/countries.json";
+import { latestPeriodic } from "@/data/universe/filingHolds";
 const ratio = (a?: number | null, b?: number | null) => (a != null && b != null && b > 0 ? a / b : null);
 const sum = (a?: number | null, b?: number | null) => (a != null && b != null ? a + b : null);
 const diff = (a?: number | null, b?: number | null) => (a != null && b != null ? a - b : null);
@@ -21,7 +22,8 @@ export function enrich(row: Base, company: CompanyFinancials | null, cik: string
     tax != null && tax >= 0 && tax <= 1 && inc?.operatingIncome ? inc.operatingIncome.value * (1 - tax) : null;
   const market =
     m?.dilutedShares != null && m.dilutedShares > 0 && row.price != null ? m.dilutedShares * row.price : null;
-  const latest = company?.filings.toSorted((a, b) => b.filed.localeCompare(a.filed))[0];
+  // The statements' own filing: the latest 10-Q or 10-K, never an 8-K the statements also cite.
+  const latest = company ? latestPeriodic(company.filings) : undefined;
   const spread = diff(row.valuation?.dcf, row.valuation?.evEbitda);
   return {
     ...row,

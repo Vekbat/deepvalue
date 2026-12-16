@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 
 import { operatorGuard, latestCheck } from "./publishControls.mjs";
+import { registerLines } from "./registerNote.mjs";
 
 const env=process.env;
 const [command]=process.argv.slice(2);
@@ -50,26 +51,14 @@ async function guard() {
     assert(policy.required_status_checks.some(c=>c.context===context && c.integration_id===integration),"Protection changed");
   controls(); // The intervening network reads may have outlived an operator stop.
 }
-// Issuers this proposal withholds pending SEC review, and earnings releases it
-// publishes on the filed statements with a note, from the hash-bound evidence.
+// Issuers this proposal withholds pending SEC review, at their held figures and with the exact row that clears each
+// filing, and earnings releases it publishes on the filed statements with a note, from the hash-bound evidence.
 function register() {
   const bytes=readFileSync(join(home,"proposal","evidence.json"));
   assert.equal(createHash("sha256").update(bytes).digest("hex"),env.EVIDENCE);
-  const {issuers,releases}=JSON.parse(bytes).register??{};
-  assert(Array.isArray(issuers) && Array.isArray(releases),"Missing withheld issuer register");
-  const filing=({form,accession})=>{
-    assert.match(form,/^[A-Z0-9][A-Z0-9 /-]{0,19}$/);
-    assert.match(accession,/^\d{10}-\d\d-\d{6}$/);
-    return form+" "+accession;
-  };
-  const named=ticker=>(assert.match(ticker,/^[A-Z][A-Z0-9-]{0,9}$/),ticker);
-  return {
-    withheld:issuers.map(({ticker,events})=>named(ticker)+" ("+events.map(e=>filing(e.event)).join(", ")+")"),
-    noted:releases.map(({ticker,event})=>named(ticker)+" ("+filing(event)+")"),
-  };
+  return registerLines(JSON.parse(bytes).register);
 }
-const registerNote=({withheld,noted})=>"Withheld pending SEC review, at last published values: "+(withheld.length?withheld.join("; "):"none")+". "+
-  "Earnings releases published on the filed statements, with a cited note: "+(noted.length?noted.join("; "):"none")+".";
+const registerNote=lines=>lines.join("\n");
 const refs=()=>api("git/matching-refs/heads/"+branch).find(x=>x.ref==="refs/heads/"+branch)?.object.sha;
 function checkHead(head) {
   assert.match(head,/^[a-f0-9]{40}$/);

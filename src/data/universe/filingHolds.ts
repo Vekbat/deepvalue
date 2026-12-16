@@ -49,16 +49,22 @@ export function filingHold(ticker: string, from: FilingRegister = saved): Filing
 }
 export const heldTickers = (from: FilingRegister = saved): string[] => from.issuers.map(row => row.ticker);
 
-/** The statements a company's values rest on: its latest SEC filing and the period of its last twelve months. */
+/** The statements a company's values rest on: its latest periodic report and the period of its last twelve months. */
 export type StatementBasis = { form: string | null; accession: string | null; filed: string | null; period: string | null };
 type Filed = { form: string; accession: string; filed: string };
-/** The same basis the Terminal row carries (src/terminal/facts.ts): the most recently filed report, and the LTM end. */
+/** A 10-Q or 10-K, a transition report or an amendment of one: the only filings that can reflect an earnings release. */
+export const PERIODIC_REPORT = /^10-[KQ]T?(\/A)?$/;
+/** The most recently filed periodic report: an 8-K the statements cite is never the basis. */
+export function latestPeriodic<T extends Filed>(filings: readonly T[]): T | undefined {
+  return filings.filter(f => PERIODIC_REPORT.test(f.form)).toSorted((a, b) => b.filed.localeCompare(a.filed))[0];
+}
+/** The same basis the Terminal row carries (src/terminal/facts.ts): the most recent periodic report, and the LTM end. */
 export function statementBasis(company: { filings: readonly Filed[]; ltm: { incomeStatement?: { date: string } | null } }): StatementBasis {
-  const latest = company.filings.toSorted((a, b) => b.filed.localeCompare(a.filed))[0];
+  const latest = latestPeriodic(company.filings);
   return { form: latest?.form ?? null, accession: latest?.accession ?? null, filed: latest?.filed ?? null,
     period: company.ltm.incomeStatement?.date ?? null };
 }
-/** A release is reflected once a report filed on or after it is in the saved statements. */
+/** A release is reflected once a periodic report filed on or after it is in the saved statements (`filed`: that report's date). */
 export const releaseReflected = (release: FiledRelease, filed: string | null): boolean => filed !== null && filed >= release.event.filed;
 /** The listed earnings releases the company's saved statements do not yet reflect. */
 export function pendingReleases(ticker: string, basis: StatementBasis, from: FilingRegister = saved): FiledRelease[] {
@@ -75,11 +81,14 @@ const day = (iso: string) =>
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
 
 /** "8-K items 2.01, 9.01 filed Dec 15, 2026 (SEC 0001234567-26-000123)": form, date and accession, as filed. */
+/** The form as readers see it. The queue labels a form it has no rule for "OTHER" (or "OTHER/A" for an amendment). */
+export function formName(form: string): string {
+  return form === "OTHER" ? "SEC filing" : form === "OTHER/A" ? "SEC filing amendment" : form;
+}
+
 export function filingLabel(event: FilingCitation): string {
   const items = event.items.length ? " items " + event.items.join(", ") : "";
-  // The queue labels a form it has no rule for "OTHER"; readers see a plain name and the accession link.
-  const form = event.form === "OTHER" ? "SEC filing" : event.form;
-  return form + items + " filed " + day(event.filed) + " (SEC " + event.accession + ")";
+  return formName(event.form) + items + " filed " + day(event.filed) + " (SEC " + event.accession + ")";
 }
 
 /** What was last published, in words, with its date and the close it was measured against. Never a current value. */
@@ -92,17 +101,23 @@ export function heldValuation(held: HeldValuation | null): string {
   return "Last published " + at + ": " + usd(held.value) + " per share" + method + close + ".";
 }
 
+/** Filings a hold's reason cites by name. The company page and the register list every one. */
+export const CITED_FILINGS = 3;
 /**
- * The full cited reason: what is held, at which values, and every filing awaiting review with its link. The company
- * lens carries it as the withholding reason, which every surface prefixes with "Valuation withheld."
+ * The cited reason: what is held, at which values, and the filings awaiting review with their links. The company
+ * lens carries it as the withholding reason, which every surface prefixes with "Valuation withheld.", and the memo
+ * evidence and the Terminal note quote it, so its length is bounded however many filings are pending: the first
+ * CITED_FILINGS by name, then a count.
  */
 export function holdReason(hold: FilingHold): string {
-  const filings = hold.events.map(({ event }) => filingLabel(event) + " " + filingLink(event));
+  const filings = hold.events.slice(0, CITED_FILINGS).map(({ event }) => filingLabel(event) + " " + filingLink(event));
+  const more = hold.events.length - filings.length;
   return [
     HOLD_REASON,
     heldValuation(hold.held),
-    "Awaiting review: " + filings.join("; ") + ".",
-    "The refresh could not route " + (filings.length > 1 ? "these filings" : "this filing") +
+    "Awaiting review: " + filings.join("; ") + (more ? "; and " + more + " more SEC " + (more > 1 ? "filings" : "filing") +
+      ", each listed on the company page" : "") + ".",
+    "The refresh could not route " + (hold.events.length > 1 ? "these filings" : "this filing") +
       " automatically, so no new valuation is published until a reviewer records a decision.",
   ].join(" ");
 }
@@ -134,7 +149,8 @@ export function holdSummary(hold: FilingHold): string {
     ? "Held at the " + day(held.asOf) + " published " + usd(held.value) + (held.method ? " (" + held.method + ")" : "")
     : "Valuation withheld";
   const count = hold.events.length;
-  return value + " pending review of " + (count > 1 ? count + " SEC filings" : "an SEC " + hold.events[0]?.event.form + " filing") + ".";
+  const form = hold.events[0] ? formName(hold.events[0].event.form) : "SEC filing";
+  return value + " pending review of " + (count > 1 ? count + " SEC filings" : form === "SEC filing" ? "an SEC filing" : "an SEC " + form + " filing") + ".";
 }
 
 /**
@@ -145,7 +161,7 @@ export function holdSummary(hold: FilingHold): string {
 export function publishedRow<T extends {
   ticker: string; state: string; note: string | null; value: number | null; method: string | null; gap: number | null;
   valuation?: { dcf: number | null; evEbitda: number | null; priceEarnings: number | null; review: string | null };
-}>(row: T, hold: FilingHold | undefined = filingHold(row.ticker)): T {
+}>(row: T, hold: FilingHold | null | undefined = filingHold(row.ticker)): T {
   if (!hold || row.state === "closed") return row;
   return {
     ...row, state: "review", note: holdNote(hold), value: null, method: null, gap: null,

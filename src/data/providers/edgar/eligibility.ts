@@ -53,6 +53,9 @@ export function assertFilingBasis(financials: Pick<CompanyFinancials, "identity"
   }
 }
 
+/** An 8-K's item codes as a set, however SEC or a reviewer wrote them: "9.01, 2.02" and "2.02,9.01" are the same. */
+export const itemSet = (items: string): string => [...new Set(items.split(/[\s,;]+/).filter(Boolean))].sort().join(",");
+
 export function filingsAtClose(input: SubmissionsJson, window: FilingWindow) {
   const end = closeInstant(window.session);
   const start = closeInstant(window.previousSession);
@@ -84,7 +87,7 @@ export function filingsAtClose(input: SubmissionsJson, window: FilingWindow) {
         const held = review?.disposition === "withheld" && review.form === form && review.filed === filed &&
           review.period === period && review.accepted === time &&
           review.cik === String((input as {cik?: string}).cik).padStart(10, "0");
-        if (reviews.length !== 1 || review.items !== items || !/^[a-f0-9]{64}$/.test(review.evidence)
+        if (reviews.length !== 1 || itemSet(review.items) !== itemSet(items) || !/^[a-f0-9]{64}$/.test(review.evidence)
           || !(held || ["no-impact", "reconciled"].includes(review.disposition))) {
           throw Error("Unreviewed SEC event " + form + " " + accession);
         }

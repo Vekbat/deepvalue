@@ -16,7 +16,7 @@ import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
-import { PendingFilings, registerSummary } from "./pendingFilings";
+import { PendingFilings, registerSummary, withheldAnomaly } from "./pendingFilings";
 import savedRegister from "../../src/data/universe/pending-filings.json";
 import filingBasis from "./filingBasis.json";
 
@@ -32,10 +32,12 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
   const details=reviewCounts(a);
   assert.equal(counts.periodic,details.counts.tied,"Unreconciled periodic reports");
   const events=reviewTransactions(a,documents,prior);
-  if(summary) appendFileSync(summary,registerSummary({issuers:[...new Set(events.pending.map(p=>p.ticker))].map(ticker=>({
+  const listed=[...new Set(events.pending.map(p=>p.ticker))].map(ticker=>({
     ticker,held:prior.issuers.find(i=>i.ticker===ticker)?.held,
-    events:events.pending.filter(p=>p.ticker===ticker).map(({symbol,event})=>({symbol,event}))})),
-    releases:events.filedBasis.map(({ticker,symbol,event})=>({ticker,symbol,event}))},events.released)+"\n");
+    events:events.pending.filter(p=>p.ticker===ticker).map(({symbol,event})=>({symbol,event}))}));
+  if(summary) appendFileSync(summary,registerSummary({issuers:listed,
+    releases:events.filedBasis.map(({ticker,symbol,event})=>({ticker,symbol,event}))},events.released,
+    withheldAnomaly({issuers:listed},prior))+"\n");
   // Only a site-level condition holds the release; an issuer's own unresolved filing withholds that issuer (pending).
   if(summary && events.site.length) {
     const rows=events.site.map(s=>"    "+s.replace(/[^a-zA-Z0-9 /.,():_-]/g," ").slice(0,220));

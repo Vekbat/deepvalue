@@ -23,7 +23,7 @@ import { ReviewHold,recordHold } from "./holds";
 import { overrideHolds } from "./overrideGuards";
 import { weeklyPolicy } from "./policy";
 import { RISK_FIELDS,type RiskReview,reviewed,reviewsFor,shown } from "./riskReviews";
-import { registerSummary } from "./pendingFilings";
+import { registerSummary, verifyRegister, withheldAnomaly } from "./pendingFilings";
 import { statementBasis } from "../../src/data/universe/filingHolds";
 
 type Staged=ReturnType<typeof stageData>;
@@ -172,6 +172,9 @@ async function main() {
   const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>r.symbol in filingData)?filingData:undefined,
     {pending:events.pending,releases:events.filedBasis,latestFiled});
   const {afterManifest:snapshot,financials,findings,coverageChanges,steps}=staged;
+  // Every held value is the prior register's or the prior release's own headline (rebuilt again in verifyProposal).
+  verifyRegister(staged.register,staged.priorRegister,staged.priorHeadlines);
+  const anomaly=withheldAnomaly(staged.register,staged.priorRegister);
   // Withheld issuers' models are compared too (stageData), so every valuation
   // hold below still applies to them. Only reviewed transaction withholds blank.
   const holds=explainChanges(staged,events.withheld,reviewsFor(session));
@@ -185,7 +188,7 @@ async function main() {
     splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),
     providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
     financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds,
-    register:staged.register,released:events.released};
+    register:staged.register,released:events.released,priorHeadlines:staged.priorHeadlines};
   writeFileSync(join(home,"evidence.json"),JSON.stringify(evidence,null,2));
   const patch=execFileSync("git",["diff","--binary","--full-index","--no-ext-diff",base,tree.tree],{maxBuffer:350*1024*1024});
   writeFileSync(join(home,"data.patch"),patch,{flag:"wx"});
@@ -201,7 +204,7 @@ async function main() {
     financials.counts.companies+" reconciled companies, "+financials.limitations.length+" known limitations.",
     snapshot.reviewed+" reviewed briefs, "+snapshot.local+" rule-based updates. "+findings.length+" explained moves.",
     "Prepared "+snapshot.id+" for CI. Publication still pending.","",
-    registerSummary(staged.register,events.released),
+    registerSummary(staged.register,events.released,anomaly),
   ].join("\n"));
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))void main().catch(error=>{recordHold(error); throw error;});
