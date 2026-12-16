@@ -5,15 +5,12 @@ import { existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync } from "
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { strict as assert } from "node:assert";
-const { universe, chemicalCount, count, apd, dis, specialty } = expected;
-// Air Products demonstrates the peer and stress tools, or Disney if this release withholds Air Products pending SEC
-// review (src/data/universe/pending-filings.json). A withheld subject is checked for its held presentation instead.
-const subjects = [
-  { ticker: "APD", name: "Air Products", omit: "LIN", scope: /^Chemicals/, ...apd },
-  { ticker: "DIS", name: "Walt Disney", omit: "LYV", scope: /^All companies/, ...dis },
-];
-const lead = subjects.find((s) => !s.held);
-if (!lead) throw new Error("Both journey subjects are withheld pending SEC review: choose another");
+const { universe, chemicalCount, count, apd, dis, specialty, terminalSubject } = expected;
+// Air Products demonstrates the peer and stress tools. If this release withholds it pending SEC review
+// (src/data/universe/pending-filings.json), the next published issuer whose estimates the check prices on its own does
+// (journeySubjects.cjs), and a withheld Air Products or Disney is checked for its held presentation instead.
+const lead = { ...terminalSubject, scope: terminalSubject.ticker === "APD" ? /^Chemicals/ : /^All companies/ };
+const heldSubjects = Object.entries({ APD: apd, DIS: dis }).filter(([, e]) => e.held).map(([ticker]) => ticker);
 const disagreements = universe.tickers.length + " of " + universe.eligible + " eligible companies";
 const root = join(process.env.HOME, "Library/Caches/ms-playwright");
 const install =
@@ -126,8 +123,8 @@ try {
   await button("Clear search", page.locator(".dv-empty")).click();
   assert.equal(await page.locator(".dv-ticker").count(), count);
   // A withheld subject's inspector cites each filing it waits on, reachable from the keyboard, and tests no peers.
-  for (const subject of subjects.filter((s) => s.held)) {
-    await command(subject.ticker);
+  for (const ticker of heldSubjects) {
+    await command(ticker);
     const warning = page.locator(".dv-issuer-warning");
     await warning.locator("summary").focus();
     await page.keyboard.press("Enter");
@@ -138,7 +135,7 @@ try {
     assert(await filing.evaluate((el) => el === document.activeElement));
     assert.equal(await page.getByLabel("Omit one peer").count(), 0);
     assert.equal(await page.locator(".dv-base-chart").count(), 0);
-    await shot("held-" + subject.ticker.toLowerCase());
+    await shot("held-" + ticker.toLowerCase());
     await page.keyboard.press("Escape");
   }
   await list(lead.scope);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, webkit } from "playwright-core";
-import heldIssuers from "./heldIssuers.cjs";
+import { journeySubjects, read } from "./journeySubjects.cjs";
 
 const origin = "http://127.0.0.1:" + Number(process.env.PORT || 3917);
 const endpoint = origin + "/api/market-status";
@@ -17,8 +17,9 @@ const date = iso => new Date(iso).toLocaleDateString("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
 });
 const button = (parent, name) => parent.getByRole("button", { name, exact: true });
-// Saved cases run on Apple unless this release withholds it pending SEC review (src/data/universe/pending-filings.json).
-const subject = heldIssuers.published("AAPL", "V", "QCOM");
+// Saved cases run on Apple unless this release withholds it pending SEC review (src/data/universe/pending-filings.json),
+// then on the next published issuer with the same saved data (journeySubjects.cjs).
+const subject = journeySubjects(read("src/data/universe/pending-filings.json"), read(".generated/terminal.json").rows).touch();
 const key = "deepvalue:session:" + subject;
 
 async function check(browser, touch, width, height) {

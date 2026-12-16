@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "asOf": "2026-12-11",
+  "issuers": [
+    {
+      "ticker": "AAPL",
+      "held": {
+        "asOf": "2026-12-04",
+        "price": 328.49,
+        "value": 134.93,
+        "method": "DCF",
+        "gap": -0.5892416816341441
+      },
+      "events": [
+        {
+          "symbol": "AAPL",
+          "event": {
+            "cik": "0000320193",
+            "accession": "0000320193-26-900305",
+            "filed": "2026-12-09",
+            "accepted": "2026-12-09T21:05:00.000Z",
+            "form": "8-K",
+            "period": "2026-12-09",
+            "classification": "other",
+            "items": [
+              "8.01"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ticker": "QCOM",
+      "held": {
+        "asOf": "2026-12-04",
+        "price": 150.98,
+        "value": 89.03,
+        "method": "DCF",
+        "gap": -0.4103192475824612
+      },
+      "events": [
+        {
+          "symbol": "QCOM",
+          "event": {
+            "cik": "0000804328",
+            "accession": "0000804328-26-900306",
+            "filed": "2026-12-09",
+            "accepted": "2026-12-09T21:05:00.000Z",
+            "form": "8-K",
+            "period": "2026-12-09",
+            "classification": "transaction",
+            "items": [
+              "2.01",
+              "9.01"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ticker": "V",
+      "held": {
+        "asOf": "2026-12-04",
+        "price": 416.52,
+        "value": 299.11,
+        "method": "DCF",
+        "gap": -0.2818832228944588
+      },
+      "events": [
+        {
+          "symbol": "V",
+          "event": {
+            "cik": "0001403161",
+            "accession": "0001403161-26-900307",
+            "filed": "2026-12-09",
+            "accepted": "2026-12-09T21:05:00.000Z",
+            "form": "8-K",
+            "period": "2026-12-09",
+            "classification": "other",
+            "items": [
+              "1.01"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "releases": []
+}

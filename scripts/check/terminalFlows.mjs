@@ -12,17 +12,11 @@ const output = process.env.TERMINAL_CHECK_DIR || mkdtempSync(join(tmpdir(), "dee
 mkdirSync(output, { recursive: true });
 const storage = "deepvalue:terminal:v1";
 const basket = "deepvalue:holdings:tab:v1";
-const { usd, day, date, universe, count, chemicalCount, chemical, dis, apd, prices, ordered, exposure, heldFilings } =
-  expected;
+const { usd, day, date, universe, count, chemicalCount, chemical, dis, apd, prices, ordered, exposure, heldFilings,
+  flowsSubject: subject } = expected;
 // Disney carries the peer test and Air Products the estimate steps. This release may withhold either pending SEC review
-// (src/data/universe/pending-filings.json): a withheld subject's steps check its held inspector instead, and Air
-// Products carries the peer test if Disney is withheld.
-const subject = !dis.held
-  ? { ticker: "DIS", name: "Walt Disney", search: "Disney", omit: "LYV", ...dis }
-  : !apd.held
-    ? { ticker: "APD", name: "Air Products", search: "Air Products", omit: "LIN", ...apd }
-    : null;
-if (!subject) throw new Error("Disney and Air Products are both withheld pending SEC review: name another peer subject");
+// (src/data/universe/pending-filings.json): a withheld subject's steps check its held inspector instead, and the peer
+// test runs on the next published issuer whose estimates the check prices on its own (journeySubjects.cjs).
 const withoutPeer = new RegExp("Without " + subject.omit + ".*" + RegExp.escape(subject.without), "s");
 const button = (root, name) => root.getByRole("button", { name, exact: true });
 const grid = ".dv-coverage";

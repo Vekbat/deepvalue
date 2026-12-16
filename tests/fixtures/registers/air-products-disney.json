@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "asOf": "2026-12-11",
+  "issuers": [
+    {
+      "ticker": "APD",
+      "held": {
+        "asOf": "2026-12-04",
+        "price": 285.49,
+        "value": 83.64,
+        "method": "DCF",
+        "gap": -0.7070300185645733
+      },
+      "events": [
+        {
+          "symbol": "APD",
+          "event": {
+            "cik": "0000002969",
+            "accession": "0000002969-26-900302",
+            "filed": "2026-12-09",
+            "accepted": "2026-12-09T21:05:00.000Z",
+            "form": "8-K",
+            "period": "2026-12-09",
+            "classification": "other",
+            "items": [
+              "1.01",
+              "9.01"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ticker": "DIS",
+      "held": {
+        "asOf": "2026-12-04",
+        "price": 127.75,
+        "value": 105.59,
+        "method": "DCF",
+        "gap": -0.1734637964774951
+      },
+      "events": [
+        {
+          "symbol": "DIS",
+          "event": {
+            "cik": "0001744489",
+            "accession": "0001744489-26-900303",
+            "filed": "2026-12-09",
+            "accepted": "2026-12-09T21:05:00.000Z",
+            "form": "8-K",
+            "period": "2026-12-09",
+            "classification": "other",
+            "items": [
+              "8.01"
+            ]
+          }
+        },
+        {
+          "symbol": "DIS",
+          "event": {
+            "cik": "0001744489",
+            "accession": "0001744489-26-900304",
+            "filed": "2026-12-09",
+            "accepted": "2026-12-09T21:05:00.000Z",
+            "form": "OTHER",
+            "period": "",
+            "classification": "other",
+            "items": []
+          }
+        }
+      ]
+    }
+  ],
+  "releases": []
+}

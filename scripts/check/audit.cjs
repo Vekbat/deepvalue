@@ -4,8 +4,9 @@ const { chromium, webkit } = require("playwright-core");
 const Excel = require("exceljs");
 const base = new URL(process.argv[2] || "http://127.0.0.1:3917");
 assert.ok(["localhost", "127.0.0.1"].includes(base.hostname));
-const { apple, usd, comps, bank, count } = require("./terminalExpected.cjs");
-const { published } = require("./heldIssuers.cjs");
+// Each journey runs on its usual subject, or on the next published issuer that has what it needs when this release
+// withholds that subject pending SEC review (journeySubjects.cjs); a withheld usual subject is checked for its held view.
+const { apple, desktop: model, usd, comps, bank, count, touch } = require("./terminalExpected.cjs");
 const growth = "assumptions-dcf/revenueGrowth/y1";
 const cost = "bank-er-assumptions/costOfEquity/value";
 const cell = (p, id) => p.locator('[data-cell-id="' + id + '"]');
@@ -45,10 +46,12 @@ async function heldView(p, ticker, view) {
   assert.equal(await p.locator("[data-held-view]").count(), 0);
 }
 
-async function appleModel(p) {
-  await go(p, "/company/AAPL?view=dcf");
+// DCF editing and both workbooks: on Apple, with its Dec 8 exit multiple and its before-SBC comparables, or on the stand-in.
+async function dcfModel(p) {
+  const { ticker } = model;
+  await go(p, "/company/" + ticker + "?view=dcf");
   const price = cell(p, "dcf-summary/perShare/base");
-  assert.equal(await price.innerText(), usd(apple.base));
+  assert.equal(await price.innerText(), usd(model.base));
   // Force first-export interleaving. The method changes after click, before the import resolves.
   const gate = Promise.withResolvers();
   const started = p.waitForRequest(jsRequest => /\.js(\?|$)/.test(jsRequest.url()));
@@ -61,31 +64,34 @@ async function appleModel(p) {
     try {
       await started;
       await p.getByText("Exit multiple", { exact: true }).first().click();
-      assert.equal(await price.innerText(), usd(apple.exit));
+      // Only Apple's exit multiple is priced independently; any other issuer's value must still move off the base.
+      if (ticker === "AAPL") assert.equal(await price.innerText(), usd(model.exit));
+      else assert.notEqual(await price.innerText(), usd(model.base));
     } finally {
       gate.resolve();
     }
   });
   await p.unroute(js);
   for (const [sheet, address] of [["Cover", "C5"], ["Cover", "B12"], ["DCF", "C90"], ["DCF", "C95"]]) {
-    assert.equal(read(sheet, address).toFixed(2), apple.base.toFixed(2));
+    assert.equal(read(sheet, address).toFixed(2), model.base.toFixed(2));
   }
   assert.ok(Math.abs(read("DCF", "C96")) < 1e-6);
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle" });
   await edit(p, growth);
-  assert.equal(await price.innerText(), usd(apple.base));
+  assert.equal(await price.innerText(), usd(model.base));
   assert.equal(await p.locator('[data-override="true"]').count(), 0);
-  assert.equal(await p.evaluate(() => localStorage.getItem("deepvalue:session:AAPL")), null);
+  assert.equal(await p.evaluate(key => localStorage.getItem(key), "deepvalue:session:" + ticker), null);
   await button(p, "Financials").click();
   await edit(p, "assumptions-shared/revenueGrowth/y2", "15");
   await button(p, "DCF").click();
-  assert.equal(await price.innerText(), usd(apple.growth));
+  assert.equal(await price.innerText(), usd(model.growth));
   await edit(p, growth, "12");
   await p.reload({ waitUntil: "networkidle" });
   assert.equal(await cell(p, growth).innerText(), "12.0%");
   await button(p, "Start again").click();
-  assert.equal(await price.innerText(), usd(apple.base));
+  assert.equal(await price.innerText(), usd(model.base));
+  if (ticker !== "AAPL") return;
   await button(p, "Comps").click();
   await p.getByText(/EBITDA before stock-based compensation, for Apple/).first().click();
   await p.getByText(Math.round(comps.enterprise).toLocaleString("en-US"), { exact: true }).first().click();
@@ -121,10 +127,8 @@ async function bankModel(p, ticker, expected) {
 }
 
 async function desktop(p) {
-  if (apple.held) {
-    await heldView(p, "AAPL", "dcf");
-    console.log("AAPL is withheld pending SEC review: checked its held DCF view in place of its DCF editing and workbooks");
-  } else await appleModel(p);
+  if (apple.held) await heldView(p, "AAPL", "dcf");
+  await dcfModel(p);
   const input = p.getByRole("combobox").first();
   await input.focus();
   await p.getByRole("option").first().waitFor();
@@ -141,18 +145,16 @@ async function desktop(p) {
     await button(p, label).press("Enter");
     await p.waitForFunction(() => document.activeElement.matches("#work h2"));
   }
-  // The bank journey runs on JPM, or on the first peer this release publishes if it withholds JPM.
-  if (bank?.ticker !== "JPM") await heldView(p, "JPM", "dcf");
-  if (bank) await bankModel(p, bank.ticker, bank.cost);
-  else console.log("JPM and its peers are withheld pending SEC review: no bank editing journey");
-  console.log("Desktop " + (apple.held ? "held Apple views" : "editing, reload, validation, both Excel downloads") +
-    ", search and " + (bank ? bank.ticker + " editing" : "held bank views") + " passed");
+  if (bank.ticker !== "JPM") await heldView(p, "JPM", "dcf");
+  await bankModel(p, bank.ticker, bank.cost);
+  console.log("Desktop " + (apple.held ? "held Apple view, " + model.ticker : "Apple") +
+    " editing, reload, validation, both Excel downloads, search and " + bank.ticker + " editing passed");
 }
 
 async function phone(p) {
-  // Touch editing runs on Apple unless this release withholds it pending SEC review. Its stand-ins, like Apple, open on
-  // a figure reported in a 10-K (their latest period is a fiscal year), whose source links to the filing.
-  const subject = published("AAPL", "V", "QCOM");
+  // Touch editing runs on Apple unless this release withholds it pending SEC review. A stand-in, like Apple, opens on a
+  // figure reported in a 10-K (its latest period is a fiscal year), whose source links to the filing.
+  const subject = touch;
   await go(p, "/company/" + subject + "?view=financials");
   await p.getByRole("button", { name: /^Sources/ }).tap();
   await p.setViewportSize({ width: 812, height: 375 });
