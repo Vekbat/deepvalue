@@ -126,6 +126,11 @@ export function factsAtClose(input: CompanyFactsJson, selection: ReturnType<type
               !date.safeParse(row.end).success || (row.start !== undefined && (!date.safeParse(row.start).success || row.start > row.end))) {
             throw Error("Invalid SEC fact for " + filing.accession);
           }
+          // A current report (8-K, 6-K) is an announcement, not filed statements. Its
+          // tagged figures never reach the model, even after an automatic filed-basis
+          // route has accepted the event: a later periodic report missing a tag must
+          // leave that input unavailable rather than fall back to release figures.
+          if (currentReport.test(filing.form)) continue;
           if (taxonomy === "us-gaap" && row.end === filing.period) represented.add(row.accn);
           // Comparative facts from different reports remain available to the existing restatement checks.
           const context = [filing.form.replace(/\/A$/, ""), filing.period, row.start ?? "", row.end].join("|");

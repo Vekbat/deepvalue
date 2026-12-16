@@ -31,6 +31,12 @@ function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=fa
   if (event.form !== "8-K") return "unresolved";
   const items = event.items.filter(x => x !== "9.01");
   if (items.length && items.every(x => ["5.04", "5.07", "5.08"].includes(x))) return "governance";
+  // A plain results announcement (Item 2.02, optionally 9.01) leaves the model
+  // on the last filed statements; no figure from the release is used. With any
+  // periodic filing for this issuer in the window, reconciliation or review is
+  // still required. The release text is never read: only the items and the
+  // window decide, so exhibit wording can neither clear nor reconcile a release.
+  if (event.classification === "results" && items.join(",") === "2.02" && !reports.length) return "filed-basis";
   if (verifiedResults && items[0] === "2.02") {
     // Results are an announcement, never a substitute for tagged accounts.
     // Pair only a sole, contemporaneous original report. Mapping, period and
@@ -41,7 +47,6 @@ function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=fa
         report.period <= event.filed && Date.parse(event.filed) - Date.parse(report.period) <= 100 * 86400000) {
       return "reconciled";
     }
-    if(items.length===1) return "filed-basis";
   }
   return "unresolved";
 }

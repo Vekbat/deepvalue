@@ -13,20 +13,23 @@ it("admits the saved memo archive through the release gate", () => {
   expect(() => parseArtifact("briefs", briefs, members)).not.toThrow();
 });
 
+const pin = { digest: "a".repeat(64), reviewDigest: "b".repeat(64) };
+const local = {
+  digest: "c".repeat(64), savedOn: "2026-12-18", model: null, reviewReasons: ["filings"],
+  memo: { headline: "Model brief", summary: "Check margins.", caveats: ["Estimates."],
+    sections: [{ heading: "Forecast", paragraphs: ["Review the base case."] }] },
+};
+
+it("admits all, some or no pins while still requiring an entry for every issuer", () => {
+  const issuers = new Set(["APD", "HCA"]);
+  for (const rows of [{ APD: pin, HCA: pin }, { APD: local, HCA: pin }, { APD: local, HCA: local }])
+    expect(() => parseArtifact("briefs", rows, issuers)).not.toThrow();
+  expect(() => parseArtifact("briefs", { APD: local }, issuers)).toThrow();
+});
+
 it("admits a memo without sections only as a withheld valuation", () => {
-  // Built from whichever memo comes first, so the test does not depend on
-  // which companies are withheld this week.
-  type Memo = { summary: string; sections: unknown[]; caveats: string[] };
-  // When every issuer is pinned to a reviewed memo, build the dated local
-  // record a later refresh writes once evidence changes and unpins one.
-  const local = Object.entries(briefs).find(([, b]) => (b as { memo?: Memo }).memo) ?? (() => {
-    const [t, pinned] = Object.entries(briefs)[0] as [string, { digest: string }];
-    const saved = JSON.parse(readFileSync("src/ai/saved/memos-2026-12-11.json", "utf8"))[t];
-    return [t, { digest: pinned.digest, savedOn: "2026-12-11", model: null, memo: saved.memo }];
-  })();
-  const [ticker, brief] = local as [string, { memo: Memo }];
-  expect(() => parseArtifact("briefs", { ...briefs, [ticker]: brief }, members)).not.toThrow();
-  const memo = (changes: Partial<Memo>) => ({ ...briefs, [ticker]: { ...brief, memo: { ...brief.memo, ...changes } } });
+  type Memo = typeof local.memo;
+  const memo = (changes: Partial<Memo>) => ({ ...briefs, APD: { ...local, memo: { ...local.memo, ...changes } } });
   const held = "The model cannot support a base case while the figures are under review: the peer valuation the headline depends on is unavailable.";
   expect(() => parseArtifact("briefs", memo({ sections: [], summary: held, caveats: ["Valuation withheld."] }), members)).not.toThrow();
   expect(() => parseArtifact("briefs", memo({ sections: [], summary: "The figures are under review.", caveats: ["Valuation withheld."] }), members)).toThrow();
