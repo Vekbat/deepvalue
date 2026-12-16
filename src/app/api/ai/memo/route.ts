@@ -6,6 +6,7 @@ import { aiConfigured, type AiFailureKind } from "@/ai/client";
 import { MemoRequestSchema } from "@/ai/memo";
 import { writeMemo } from "@/ai/writeMemo";
 import { filingHold } from "@/data/universe/filingHolds";
+import { workspaceSymbol } from "@/data/universe/symbols";
 
 const STATUS: Record<AiFailureKind, number> = {
   "not-configured": 503,
@@ -30,8 +31,8 @@ export async function POST(request: Request) {
   }
 
   // An issuer held for an unresolved SEC filing publishes no valuation, so no memo is written about one, whatever the
-  // client sends. BRK.B and BRK-B are one issuer.
-  if (filingHold(parsed.data.ticker) ?? filingHold(parsed.data.ticker.replaceAll(".", "-"))) {
+  // client sends, under any of its listed symbols: NWS is NWSA, GOOG is GOOGL, FOX is FOXA and BRK.B is BRK-B.
+  if (filingHold(workspaceSymbol(parsed.data.ticker))) {
     return NextResponse.json({ error: "This company's valuation is withheld pending SEC review, so no memo is written for it.", kind: "withheld" }, { status: 409 });
   }
 
