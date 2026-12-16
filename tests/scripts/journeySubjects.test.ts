@@ -3,7 +3,7 @@
 // value invented); the rows are this build's models published through each register exactly as the build publishes them.
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
-import committed from "@/data/universe/pending-filings.json";
+import saved from "@/data/universe/pending-filings.json";
 import { filingHold, publishedRow, type FilingRegister } from "@/data/universe/filingHolds";
 import { PendingFilings } from "../../scripts/refresh/pendingFilings";
 import populated from "../fixtures/populated-register.json";
@@ -34,7 +34,7 @@ async function release(register: FilingRegister) {
 // What each journey runs on: the Terminal's lead, the acceptance flows' subject, touch editing and saved cases, bank
 // editing and desktop DCF editing.
 const cases: [string, unknown, string[]][] = [
-  ["the committed register", committed, ["APD", "DIS", "AAPL", "JPM", "AAPL"]],
+  ["an empty register", { schema: 1, asOf: "2026-12-11", issuers: [], releases: [] }, ["APD", "DIS", "AAPL", "JPM", "AAPL"]],
   ["the populated fixture", populated, ["DIS", "DIS", "AAPL", "BAC", "AAPL"]],
   ["an outside peer alone (ACHC)", outsidePeer, ["APD", "DIS", "AAPL", "JPM", "AAPL"]],
   ["Air Products and Disney", airProductsDisney, ["TRMB", "TRMB", "AAPL", "JPM", "AAPL"]],
@@ -42,19 +42,28 @@ const cases: [string, unknown, string[]][] = [
   ["eleven issuers with Apple", eleven, ["DIS", "DIS", "V", "BAC", "DIS"]],
 ];
 
+async function pick(input: unknown) {
+  const register = PendingFilings.parse(input) as FilingRegister;
+  const { rows, date } = await release(register);
+  expect(checkHeld(register, rows, date)).toEqual([]);
+  const subjects = journeySubjects(register, rows);
+  const picked = [subjects.peerSubject("APD").ticker, subjects.peerSubject("DIS").ticker, subjects.touch(),
+    subjects.bank(), subjects.dcf()];
+  for (const ticker of picked) {
+    expect(subjects.held.has(ticker), ticker).toBe(false);
+    expect(rows.find(row => row.ticker === ticker)?.value, ticker).not.toBeNull();
+  }
+  return picked;
+}
+
 describe("release journey subjects", () => {
   it.each(cases)("run on %s", { timeout: 120_000 }, async (_, input, expected) => {
-    const register = PendingFilings.parse(input) as FilingRegister;
-    const { rows, date } = await release(register);
-    expect(checkHeld(register, rows, date)).toEqual([]);
-    const subjects = journeySubjects(register, rows);
-    const picked = [subjects.peerSubject("APD").ticker, subjects.peerSubject("DIS").ticker, subjects.touch(),
-      subjects.bank(), subjects.dcf()];
-    expect(picked).toEqual(expected);
-    for (const ticker of picked) {
-      expect(subjects.held.has(ticker), ticker).toBe(false);
-      expect(rows.find(row => row.ticker === ticker)?.value, ticker).not.toBeNull();
-    }
+    expect(await pick(input)).toEqual(expected);
+  });
+
+  // Whatever the saved register holds (the release on disk, which a weekly run rewrites), every journey has a subject.
+  it("run on the saved register", { timeout: 120_000 }, async () => {
+    expect(await pick(saved)).toHaveLength(5);
   });
 
   it("checks an outside peer as a saved peer at the close, never as a Terminal row", { timeout: 120_000 }, async () => {

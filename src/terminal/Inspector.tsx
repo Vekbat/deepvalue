@@ -9,7 +9,7 @@ import type { OpenEvidence, SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
 import { dollarsAsMillions, longDate, signedPercent } from "@/workspace/format";
 import { reviewSummary } from "./reviewSummary";
-import { filingHold, filingLabel, filingLink, heldValuation, HOLD_REASON, pendingReleases, releaseNote, type FilingHold } from "@/data/universe/filingHolds";
+import { filingHold, filingLabel, filingLink, heldValuation, HOLD_PREFIX, HOLD_REASON, pendingReleases, releaseNote, type FilingHold } from "@/data/universe/filingHolds";
 import {
   comparisonText,
   finite,
@@ -203,6 +203,9 @@ function Estimate({
   );
 }
 
+/** The hold a row is published under: only a row the release masked (its note the hold's) shows one. */
+const heldFor = (row: ScreenRow) => (row.note?.startsWith(HOLD_PREFIX) ? filingHold(row.ticker) : undefined);
+
 /** Every filing a hold waits on, each a link to its SEC index: the note's bare addresses are never shown as text. */
 function HeldFilings({ hold }: { hold: FilingHold }) {
   return (
@@ -230,7 +233,7 @@ function SavedComparison({ row, explain }: { row: ScreenRow; explain: ShowEviden
   // The row's own filing facts are the statement basis (src/terminal/facts.ts), as on the company page.
   const basis = { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd };
   const releases = pendingReleases(row.ticker, basis);
-  const hold = filingHold(row.ticker);
+  const hold = heldFor(row);
   return (
     <section className="dv-saved-comparison" aria-label="Saved base case">
       {valuation && !withheld ? (
@@ -538,7 +541,7 @@ function Evidence({
   const end = metricPeriodEnd(row, field, date);
   const valuation = row.valuation;
   const supported = valuation && !row.note?.startsWith("Valuation withheld");
-  const hold = filingHold(row.ticker);
+  const hold = heldFor(row);
   return (
     <>
       <p className={figure === "price" ? "dv-evidence-focus" : undefined}>

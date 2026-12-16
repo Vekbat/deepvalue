@@ -157,12 +157,13 @@ export function holdSummary(hold: FilingHold): string {
 /**
  * The published Terminal row for a held issuer: the model's valuation fields blanked and the cited note in their
  * place. Quotes, filed figures and observed market ratios are unchanged. The same note reaches the company page,
- * the memo evidence and the workbook through the company lens (src/workspace/load.ts).
+ * the memo evidence and the workbook through the company lens (src/workspace/load.ts). `hold` is required: a caller
+ * with its own register passes that register's hold, and undefined means not held, never the saved register's.
  */
 export function publishedRow<T extends {
   ticker: string; state: string; note: string | null; value: number | null; method: string | null; gap: number | null;
   valuation?: { dcf: number | null; evEbitda: number | null; priceEarnings: number | null; review: string | null };
-}>(row: T, hold: FilingHold | null | undefined = filingHold(row.ticker)): T {
+}>(row: T, hold: FilingHold | null | undefined): T {
   if (!hold || row.state === "closed") return row;
   return {
     ...row, state: "review", note: holdNote(hold), value: null, method: null, gap: null,

@@ -1,5 +1,5 @@
 import "server-only";
-import { publishedRow } from "@/data/universe/filingHolds";
+import { filingHold, publishedRow } from "@/data/universe/filingHolds";
 import { screenModelPrice } from "@/terminal/modelPrice";
 import { companyKind } from "@/data/kinds";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
@@ -206,7 +206,7 @@ export function modelRows(): Promise<ScreenRow[]> {
  */
 let published: Promise<ScreenRow[]> | null = null;
 export function screenRows(): Promise<ScreenRow[]> {
-  published ??= modelRows().then((rows) => rows.map((row) => publishedRow(row))).catch((error: unknown) => {
+  published ??= modelRows().then((rows) => rows.map((row) => publishedRow(row, filingHold(row.ticker)))).catch((error: unknown) => {
     published = null;
     throw error;
   });
