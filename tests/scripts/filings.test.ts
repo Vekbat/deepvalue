@@ -104,6 +104,18 @@ describe("SEC acceptance at the exchange close", () => {
     expect(filingsAtClose(events, { ...window, reviewedEvents: [review] }).deferred[0].accession).toEqual(accns[2]);
   });
 
+  it("maps the periodic report of an issuer withheld for an unresolved event only for that exact filing", () => {
+    // The event stays unresolved: the issuer's valuation is withheld (pending-filings.json), its statements still map.
+    const events = { cik: "123456", filings: { recent: { ...recent, form: ["10-Q", "8-K", "8-K"], items: ["", "2.02,7.01,9.01", "4.02"] } } };
+    const held = { accession: accns[1], items: "2.02,7.01,9.01", evidence: "a".repeat(64), disposition: "withheld" as const,
+      cik: "0000123456", form: "8-K", filed: window.session, accepted: new Date(recent.acceptanceDateTime[1]).toISOString(), period: "2026-09-30" };
+    expect(filingsAtClose(events, { ...window, reviewedEvents: [held] }).changes.map(f => f.accession)).toEqual([accns[1]]);
+    for (const change of [{ cik: "0000654321" }, { form: "8-K/A" }, { filed: "2026-12-23" }, { accepted: "2026-12-24T17:59:00.000Z" },
+      { period: "2026-12-24" }, { items: "2.02,9.01" }])
+      expect(() => filingsAtClose(events, { ...window, reviewedEvents: [{ ...held, ...change }] }), JSON.stringify(change)).toThrow(/Unreviewed SEC event/);
+    expect(() => filingsAtClose({ filings: events.filings }, { ...window, reviewedEvents: [held] })).toThrow(/Unreviewed SEC event/);
+  });
+
   it("rejects same-day mapped references without proof of timely acceptance", () => {
     const ref = { accession: accns[1], filed: window.session, form: "10-Q/A" };
     const check = (accepted?: string) => assertFilingBasis({ identity: uhs.identity, filings: [{ ...ref, accepted }] }, window.session);

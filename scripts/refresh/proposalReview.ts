@@ -3,12 +3,16 @@ import type { compare, compareCoverage } from "./moves";
 import { overrideHolds } from "./overrideGuards";
 import { explainChanges, isRiskField, riskNoise, slopeNoise } from "./liveStage";
 import { type RiskReview, reviewed } from "./riskReviews";
+import { PendingFilings } from "./pendingFilings";
+import { filingLabel } from "../../src/data/universe/filingHolds";
 
 export type ReviewInput = {
   rows: ReturnType<typeof compare>;
   coverageChanges: ReturnType<typeof compareCoverage>;
   withheld: string[];
   holds: string[];
+  /** Issuers withheld pending SEC review. Their model rows above are still checked. */
+  register?: unknown;
 };
 
 /** `reviews` must already be limited to this snapshot's session (reviewsFor). */
@@ -23,6 +27,16 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
   for(const reason of new Set([...report.holds,...explainChanges({moves:rows,coverageChanges},withheld,reviews)]))
     add("moves",reason);
   for(const reason of overrideHolds(periods)) add("financials",reason);
+  // Name every withheld issuer, the value it is held at and the filings that
+  // hold it, so the verdict shows what this release leaves unpublished.
+  // The register's schema caps it at MAX_WITHHELD_ISSUERS: a longer list never parses.
+  const register=report.register===undefined ? undefined : PendingFilings.parse(report.register);
+  for(const {ticker,held,events} of register?.issuers ?? [])
+    add("filings","withheld pending SEC review: "+events.map(e=>filingLabel(e.event)).join("; "),ticker,
+      held?.value ?? null,null,"info");
+  // Published normally, with a cited note until a periodic report reflects the release.
+  for(const {ticker,event} of register?.releases ?? [])
+    add("filings","earnings release on the filed statements: "+filingLabel(event),ticker,null,null,"info");
   for(const row of rows) {
     const {ticker,before,after,contributions:c}=row;
     if(before!==null && after!==null) {

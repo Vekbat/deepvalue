@@ -9,7 +9,7 @@ export type Evidence = [url: string, sha256: string];
 export type ReviewedEvent = [symbol: string, accession: string, disposition: Disposition,
   eventDigest: string, sources: Evidence[]];
 
-export const reviewedEvents: ReviewedEvent[] = [
+export const decemberReviews: ReviewedEvent[] = [
   ["ADBE", "0000796343-26-000177", "filed-basis", "b74f766b199011a0a93f213e13ea6f456ef158e15028dc829d16471fbeb58b8c", [["https://www.sec.gov/Archives/edgar/data/796343/000079634326000177/adbe-20261209.htm", "0024b8b8276064d3d7f6a14d7b50f85d0e0a1e876db985f0a32a0f57fc2638eb"], ["https://www.sec.gov/Archives/edgar/data/796343/000079634326000177/adbeex991q426.htm", "ae32da7125714fa82ae0a27c44c4eaa2f72c8bfb9af48ae0ff37079555121c74"]]],
   ["AEP", "0000004904-26-000074", "governance", "6531f10ddb213651213289185bef6e3f865c72701a4626eb37e5a7f601808440", [["https://www.sec.gov/Archives/edgar/data/4904/000000490426000074/aep-20261208.htm", "522a6126f5bd1add41add4bd175f1de9ae6d20575028085ecad4954772618718"], ["https://www.sec.gov/Archives/edgar/data/4904/000000490426000074/ex991-aep8k12x2026.htm", "d4ce006ad57d77632182355320fbeb89add64df06e831312a0853829dc2ee217"]]],
   ["ALK", "0000766421-26-000052", "governance", "a615ae46be5d4c5285c72de4e2995a08400dbd9aa9083e8cbe88f88f3dde20f1", [["https://www.sec.gov/Archives/edgar/data/766421/000076642126000052/alk-20261210.htm", "b645ca9daa2dfe9e8c0ac52aad2b7899bebd4f0745d09d908b0b5a9d43cb3aad"], ["https://www.sec.gov/Archives/edgar/data/766421/000076642126000052/ex99112102026pressrelease.htm", "6cdcc0cc1063ec5ae06f8116bfb5f46dae0238c48a5e498d0a847a1e4918965c"]]],
@@ -148,4 +148,10 @@ export const reviewedEvents: ReviewedEvent[] = [
   ["V", "0001308179-26-000455", "historical", "327e96fd20926dfa63a655a47e964eef1049063eaf05b1692e2e600a3375cdaf", [["https://www.sec.gov/Archives/edgar/data/1403161/000130817926000455/v015762-ars.pdf", "99ce11900c560e97958791b2e55057f4fe910bfd91ac055a7f29ee35639f2cef"]]],
   ["VMC", "0001140361-26-047758", "governance", "6fc01519545d3c2f1c410c2e764c5d044b5ba85ceccc1a3d15629c268d8b7b09", [["https://www.sec.gov/Archives/edgar/data/1396009/000114036126047758/ef20087473_8k.htm", "ee2315fbd1be22e3ffe88dd25b3f4c9fb79349bd983dd821a5d837ceb45afae4"]]],
   ["ZTS", "0001555280-26-000052", "declared", "4fa909f882d0c6996bf8b80c0c0da776f174fc581661d7d00c53e950c797434e", [["https://www.sec.gov/Archives/edgar/data/1555280/000155528026000052/zts-20261210.htm", "51bce5477fbcaa5bfda5b7d49f1be2c2b88de68f1fc514c5ce1f13b298ea8d27"], ["https://www.sec.gov/Archives/edgar/data/1555280/000155528026000052/exhibit9911q2027dividendpr.htm", "c13a84cf7a62419cd1c79dcea72c57a89e9550d7a8ff86a5dfed1013b7be5fdd"]]],
+];
+
+// Append subsequent decisions here. Only the original window has a fixed
+// completeness check. Later rows can resolve carried issuer-accession pairs.
+export const reviewedEvents: ReviewedEvent[] = [
+  ...decemberReviews,
 ];

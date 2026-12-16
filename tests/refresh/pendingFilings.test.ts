@@ -1,0 +1,223 @@
+// Holding the company, not the site: an unresolved SEC filing withholds only its issuer, at the values last
+// published, until a reviewed decision clears it. Unreconciled periodic reports, amendments, unknown forms, the receipt
+// issuer, a stale review and a backlog over the cap still hold the whole release, and every valuation hold still
+// applies to a withheld issuer's model.
+
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { digest } from "@/data/contentDigest";
+import { HOLD_PREFIX, filingLink, holdNote, holdReason, publishedRow, releaseNote } from "@/data/universe/filingHolds";
+import members from "@/data/universe/manifest.json";
+import directory from "../../scripts/refresh/issuer-baseline.json";
+import { ReviewHold } from "../../scripts/refresh/holds";
+import { checkActivity } from "../../scripts/refresh/liveFilings";
+import { explainChanges } from "../../scripts/refresh/liveStage";
+import { carriedReview, MAX_WITHHELD_ISSUERS, nextRegister, PendingFilings, registerSummary, type FilingReview, type PendingEvent } from "../../scripts/refresh/pendingFilings";
+import type { ReviewedEvent } from "../../scripts/refresh/reviewedEvents";
+import { Activity } from "../../scripts/refresh/secActivity";
+import type { EventTarget } from "../../scripts/refresh/submissionWindow";
+import { reviewTransactions } from "../../scripts/refresh/transactionReview";
+
+const expected = new Set(directory.map(r => r.cik_str)).size;
+const none = { count: 0, example: null };
+const cikOf = (symbol: string) => String(directory.find(r => r.ticker === symbol)!.cik_str).padStart(10, "0");
+const empty = (asOf: string): PendingFilings => ({ schema: 1, asOf, issuers: [], releases: [] });
+
+/** A Dec 15 filing, after the Dec 11 release and before the Dec 18 close. */
+function filing(symbol: string, n: number, change: Partial<EventTarget> = {}): EventTarget {
+  const cik = cikOf(symbol);
+  return { cik, accession: cik + "-26-" + String(900000 + n), filed: "2026-12-15", accepted: "2026-12-15T20:00:00.000Z",
+    form: "8-K", period: "2026-12-15", classification: "results", items: ["2.02", "7.01", "9.01"], ...change } as EventTarget;
+}
+type Change = { symbol: string; queue: EventTarget[]; reports?: Activity["changes"][number]["reports"] };
+function week(changes: Change[], previous = "2026-12-11", session = "2026-12-18"): Activity {
+  return Activity.parse({
+    schema: 2, previous, session, sampled: session + "T23:00:00.000Z", digest: "a".repeat(64),
+    expected, checked: expected, interrupted: false, failures: [],
+    changes: changes.map(({ symbol, queue, reports = [] }) => ({
+      symbol, deferred: none, reports, queue,
+      periodic: { count: reports.length, example: reports[0]?.target.accession ?? null },
+      events: { count: queue.length, example: queue[0]?.accession ?? null },
+    })),
+  });
+}
+/** What the SEC probe hands the filing review: every issuer matched, with this activity. */
+const probe = (activity: Activity) => ({
+  schema: 1, success: true, invalid: false, retryable: false, retrieved: "2026-12-18T22:00:00.000Z",
+  digest: "b".repeat(64), expected: directory.length, matched: directory.length, blockers: [], error: null, activity,
+});
+const review = (result: ReturnType<typeof reviewTransactions>, latestFiled: FilingReview["latestFiled"] = {}): FilingReview =>
+  ({ pending: result.pending, releases: result.filedBasis, latestFiled });
+/** The Dec 11 release's Terminal row for an issuer: what a new hold keeps. */
+const published = (rows: { ticker: string; price: number | null; value: number | null; method: string | null; gap: number | null }[]) =>
+  ({ date: "2026-12-11", rows });
+const summaryFile = () => join(mkdtempSync(join(tmpdir(), "holds-")), "summary.md");
+
+it("withholds only the issuer of an unresolved results 8-K, publishes the rest and cites the filing", () => {
+  const release = filing("STE", 1);
+  const activity = week([{ symbol: "STE", queue: [release] }]);
+  const summary = summaryFile();
+  const { events } = checkActivity(probe(activity), "2026-12-11", "2026-12-18", [], summary, empty("2026-12-11"));
+  expect(events.site).toEqual([]);
+  expect(events.withheld).toEqual([]);
+  expect(events.pending).toEqual([{ symbol: "STE", ticker: "STE", event: release }]);
+  // Everything a reviewer must settle is still listed.
+  expect(events.holds).toEqual([expect.stringContaining(release.accession)]);
+  const text = readFileSync(summary, "utf8");
+  expect(text).toContain("Withheld issuers · 1 of at most " + MAX_WITHHELD_ISSUERS);
+  expect(text).toContain(filingLink(release));
+  expect(text).toContain("clear with a `STE` row for `" + release.accession + "`");
+  expect(text).not.toContain("SEC review required before publication");
+
+  const register = nextRegister("2026-12-18", review(events), empty("2026-12-11"),
+    published([{ ticker: "STE", price: 210.5, value: 250.25, method: "DCF", gap: 250.25 / 210.5 - 1 }]));
+  const hold = register.issuers[0];
+  expect(hold).toEqual({ ticker: "STE", held: { asOf: "2026-12-11", price: 210.5, value: 250.25, method: "DCF", gap: 250.25 / 210.5 - 1 },
+    events: [{ symbol: "STE", event: release }] });
+
+  // The published row: no current value, the cited note with the held value, the filing and its link.
+  const row = { ticker: "STE", state: "ok", note: null as string | null, value: 262.1, method: "DCF", gap: 0.18, price: 214,
+    valuation: { dcf: 262.1, evEbitda: 240, priceEarnings: 19, review: null } };
+  const shown = publishedRow(row, hold);
+  expect(shown).toMatchObject({ state: "review", value: null, method: null, gap: null, price: 214,
+    valuation: { dcf: null, evEbitda: null, priceEarnings: null, review: holdReason(hold) } });
+  expect(shown.note).toBe(holdNote(hold));
+  expect(shown.note!.startsWith(HOLD_PREFIX)).toBe(true);
+  expect(shown.note).toContain("Last published Dec 11, 2026: $250.25 per share (DCF) against a $210.50 close.");
+  expect(shown.note).toContain("8-K items 2.02, 7.01, 9.01 filed Dec 15, 2026 (SEC " + release.accession + ")");
+  expect(shown.note).toContain(filingLink(release));
+  expect(shown.note).not.toContain("262.1");
+  // Any other issuer publishes this week's row unchanged.
+  const other = { ...row, ticker: "ITW" };
+  expect(publishedRow(other, undefined)).toBe(other);
+});
+
+it("holds the whole release for an unreconciled periodic report, with or without withheld issuers", () => {
+  const target = { cik: cikOf("ITW"), accession: cikOf("ITW") + "-26-900100", form: "10-Q", filed: "2026-12-15",
+    accepted: "2026-12-15T21:00:00.000Z", period: "2026-09-30" };
+  const unreconciled = [{ symbol: "ITW", queue: [], reports: [{ target, review: "not-requested" as const }] }];
+  expect(() => checkActivity(probe(week(unreconciled)), "2026-12-11", "2026-12-18", [], undefined, empty("2026-12-11")))
+    .toThrow("Unreconciled periodic reports");
+  expect(() => checkActivity(probe(week([...unreconciled, { symbol: "STE", queue: [filing("STE", 1)] }])), "2026-12-11", "2026-12-18",
+    [], undefined, empty("2026-12-11"))).toThrow("Unreconciled periodic reports");
+});
+
+it("holds the whole release for amendments, unknown forms, the receipt issuer and a review that no longer matches", () => {
+  const cases: [Change, string][] = [
+    [{ symbol: "STE", queue: [filing("STE", 2, { form: "8-K/A", items: ["5.02"], classification: "other" })] }, "unreviewed amendment"],
+    [{ symbol: "STE", queue: [filing("STE", 3, { form: "OTHER", items: [], classification: "other" })] }, "unknown form"],
+    [{ symbol: "HCA", queue: [filing("HCA", 4)] }, "issuer anchors the public receipt"],
+  ];
+  for (const [change, reason] of cases) {
+    const result = reviewTransactions(week([change]));
+    expect(result.pending, reason).toEqual([]);
+    expect(result.site, reason).toEqual([expect.stringContaining(reason)]);
+    expect(() => checkActivity(probe(week([change])), "2026-12-11", "2026-12-18", [], undefined, empty("2026-12-11")))
+      .toThrow(ReviewHold);
+  }
+  // A recorded decision whose filing changed is an integrity failure, never an issuer hold.
+  const event = filing("STE", 5);
+  const stale: ReviewedEvent = ["STE", event.accession, "governance", digest({ ...event, items: ["2.02"] }), source(event)];
+  const result = reviewTransactions(week([{ symbol: "STE", queue: [event] }]), [], undefined, [stale]);
+  expect(result.site).toEqual([expect.stringContaining("review no longer matches the filing")]);
+  expect(result.pending).toEqual([]);
+});
+
+/** The first n members, each with its own unresolved filing this week (HCA, the receipt issuer, left out). */
+const backlog = (n: number) => members.entries.map(e => e.ticker)
+  .filter(t => t !== "HCA" && directory.some(r => r.ticker === t && String(r.cik_str).padStart(10, "0") === members.entries.find(e => e.ticker === t)!.cik))
+  .slice(0, n).map((symbol, i) => ({ symbol, queue: [filing(symbol, 10 + i, { items: ["8.01"], classification: "other" })] }));
+
+it("withholds up to " + MAX_WITHHELD_ISSUERS + " issuers and holds the whole release for one more", () => {
+  const at = reviewTransactions(week(backlog(MAX_WITHHELD_ISSUERS)));
+  expect(at.site).toEqual([]);
+  expect(new Set(at.pending.map(p => p.ticker)).size).toBe(MAX_WITHHELD_ISSUERS);
+  const rows = at.pending.map(p => ({ ticker: p.ticker, price: 10, value: 12, method: "DCF", gap: 0.2 }));
+  expect(nextRegister("2026-12-18", review(at), empty("2026-12-11"), published(rows)).issuers).toHaveLength(MAX_WITHHELD_ISSUERS);
+  const over = reviewTransactions(week(backlog(MAX_WITHHELD_ISSUERS + 1)));
+  expect(over.site).toEqual([(MAX_WITHHELD_ISSUERS + 1) + " issuers with unresolved SEC events exceed the limit of " + MAX_WITHHELD_ISSUERS]);
+  expect(() => checkActivity(probe(week(backlog(MAX_WITHHELD_ISSUERS + 1))), "2026-12-11", "2026-12-18", [], undefined,
+    empty("2026-12-11"))).toThrow("exceed the limit");
+  // Nor can a register that long be committed.
+  const long = { ...empty("2026-12-18"), issuers: backlog(MAX_WITHHELD_ISSUERS + 1).map(({ symbol, queue }) =>
+    ({ ticker: symbol, held: { asOf: "2026-12-11", price: 1, value: 1, method: "DCF", gap: 0 }, events: [{ symbol, event: queue[0] }] }))
+    .sort((a, b) => a.ticker.localeCompare(b.ticker)) };
+  expect(PendingFilings.safeParse(long).success).toBe(false);
+});
+
+function source(event: EventTarget): ReviewedEvent[4] {
+  const folder = "https://www.sec.gov/Archives/edgar/data/" + Number(event.cik) + "/" + event.accession.replaceAll("-", "") + "/";
+  return [[folder + "release.htm", "c".repeat(64)]];
+}
+
+it("carries a withheld issuer at its held values every week until a reviewed decision clears it", () => {
+  const release = filing("STE", 1);
+  const first = reviewTransactions(week([{ symbol: "STE", queue: [release] }]));
+  const dec18 = nextRegister("2026-12-18", review(first), empty("2026-12-11"),
+    published([{ ticker: "STE", price: 210.5, value: 250.25, method: "DCF", gap: 0.19 }]));
+
+  // Dec 24: nothing new for STE. The filing stays pending, never re-routed; the row the site published for it on
+  // Dec 18 was the held row (no value), so the register keeps the Dec 11 values, not the masked ones.
+  const quiet = week([{ symbol: "ITW", queue: [filing("ITW", 2, { items: ["5.07"], classification: "other", filed: "2026-12-22", accepted: "2026-12-22T20:00:00.000Z", period: "2026-12-22" })] }], "2026-12-18", "2026-12-24");
+  const carried = reviewTransactions(quiet, [], dec18, []);
+  expect(carried).toMatchObject({ site: [], carried: 1, released: [], pending: [{ ticker: "STE", event: release }] });
+  expect(carried.reviews.find(r => r.symbol === "STE")).toMatchObject({ disposition: "unresolved" });
+  const dec24 = nextRegister("2026-12-24", review(carried), dec18,
+    { date: "2026-12-18", rows: [{ ticker: "STE", price: 214, value: null, method: null, gap: null }] });
+  expect(dec24.issuers).toEqual([{ ...dec18.issuers[0] }]);
+  expect(dec24.issuers[0].held).toEqual({ asOf: "2026-12-11", price: 210.5, value: 250.25, method: "DCF", gap: 0.19 });
+  // Each week's register must follow the release it was published with.
+  expect(() => reviewTransactions(quiet, [], dec24, [])).toThrow("previous session");
+
+  // A reviewer records a decision bound to the filing's digest and its sec.gov sources: the issuer is released.
+  const decision: ReviewedEvent = ["STE", release.accession, "governance", digest(release), source(release)];
+  const after = week([{ symbol: "ITW", queue: [filing("ITW", 3, { items: ["5.07"], classification: "other", filed: "2026-12-29", accepted: "2026-12-29T20:00:00.000Z", period: "2026-12-29" })] }], "2026-12-24", "2026-12-31");
+  const cleared = reviewTransactions(after, [], dec24, [decision]);
+  expect(cleared).toMatchObject({ site: [], pending: [], released: ["STE"], carried: 1 });
+  expect(cleared.reviews.find(r => r.symbol === "STE")).toMatchObject({ disposition: "governance" });
+  expect(nextRegister("2026-12-31", review(cleared), dec24, { date: "2026-12-24", rows: [] }).issuers).toEqual([]);
+  // Sources that are not the filing's own documents on sec.gov clear nothing.
+  const unsourced: ReviewedEvent = [...decision.slice(0, 4), [["https://example.org/release.htm", "c".repeat(64)]]] as ReviewedEvent;
+  expect(reviewTransactions(after, [], dec24, [unsourced]).site).toEqual([expect.stringContaining("review no longer matches")]);
+  // A rehearsal reviews nothing and carries the register forward as published.
+  expect(nextRegister("2026-12-31", carriedReview(dec24), dec24, { date: "2026-12-24", rows: [] }).issuers).toEqual(dec24.issuers);
+});
+
+it("keeps every valuation hold on a withheld issuer's model", () => {
+  const result = reviewTransactions(week([{ symbol: "STE", queue: [filing("STE", 1)] }]));
+  // A pending filing is not a reviewed transaction withhold: it earns no exemption from the move checks.
+  expect(result.withheld).toEqual([]);
+  const moves = [{ ticker: "STE", before: 50, after: null, quote: 0.1, change: null, reasons: ["availability", "method"], contributions: {} }];
+  expect(explainChanges({ moves, coverageChanges: [] }, result.withheld)).not.toHaveLength(0);
+  const beta = [{ ticker: "STE", before: 50, after: 60, quote: 0.01, change: 0.2, reasons: ["beta"], contributions: { beta: 0.15, market: 0.01, rates: 0.01, filings: 0.01, other: 0.02 } }];
+  expect(explainChanges({ moves: beta, coverageChanges: [] }, result.withheld).join(" ")).toContain("STE");
+  const coverage = [{ ticker: "STE", field: "method", reason: "method changed", before: "DCF", after: "Peer P/E", blocking: true }];
+  expect(explainChanges({ moves: [], coverageChanges: coverage }, result.withheld)).toEqual(["STE method method changed"]);
+});
+
+it("notes an earnings release routed to the filed statements until a periodic report reflects it", () => {
+  const release = filing("ITW", 7, { items: ["2.02", "9.01"] });
+  // The filed-basis route itself belongs to the filing routes (transactionReview.ts route()); its output is simulated.
+  const routed: PendingEvent[] = [{ symbol: "ITW", ticker: "ITW", event: release }];
+  const outside: PendingEvent[] = [{ symbol: "ZZZZ", ticker: "ZZZZ", event: release }];
+  const base = { pending: [], releases: [...routed, ...outside], latestFiled: { ITW: "2026-11-05" } };
+  const dec18 = nextRegister("2026-12-18", base, empty("2026-12-11"), published([]));
+  expect(dec18.releases).toEqual(routed.map(({ ticker, symbol, event }) => ({ ticker, symbol, event })));
+  expect(dec18.issuers).toEqual([]);
+  const summary = registerSummary(dec18);
+  expect(summary).toContain("Earnings releases on the filed statements · 1");
+  expect(summary).toContain(filingLink(release));
+  // Still unreflected next week: carried. A 10-Q filed on or after the release reflects it: dropped.
+  const next = (filed: string) => nextRegister("2026-12-24", { pending: [], releases: [], latestFiled: { ITW: filed } }, dec18,
+    { date: "2026-12-18", rows: [] }).releases;
+  expect(next("2026-11-05")).toEqual(dec18.releases);
+  expect(next("2026-12-15")).toEqual([]);
+  expect(releaseNote(dec18.releases[0], { form: "10-Q", accession: "0000049826-26-000123", filed: "2026-11-05", period: "2026-09-30" }))
+    .toBe("Earnings release 8-K items 2.02, 9.01 filed Dec 15, 2026 (SEC " + release.accession + ") is not yet reflected. " +
+      "Values use the filed statements for the period ended Sep 30, 2026, last filed Nov 5, 2026 (10-Q, SEC 0000049826-26-000123).");
+  // Only a results 8-K can be listed.
+  const wrong = { ...dec18, releases: [{ ...dec18.releases[0], event: { ...release, form: "10-Q" } }] };
+  expect(PendingFilings.safeParse(wrong).success).toBe(false);
+});

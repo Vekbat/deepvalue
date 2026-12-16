@@ -36,6 +36,7 @@ import {
 } from "@/data/reference";
 import { resolveDataSources, type DataSources } from "@/data/sources";
 import { limitations, reviewClose, transactionNote } from "@/data/universe/transactionNotes";
+import { filingHold, holdReason, pendingReleases, statementBasis, type FiledRelease, type FilingHold } from "@/data/universe/filingHolds";
 import { affiliateReview, basisIssue } from "@/data/universe/eligibility";
 import { peerBeta, peerDebtWeight, regressionBeta } from "@/data/reference/betas";
 import { pandemicRevenue } from "@/data/reference/pandemic";
@@ -93,23 +94,41 @@ function openingKind(company: CompanyFinancials): SectorKind | null {
   return (isBuiltKind(kind) || preview) && specFor(kind).built ? kind : null;
 }
 
+export type LoadOptions = {
+  /**
+   * Apply the published release's filing holds (src/data/universe/filingHolds.ts), on saved data only. True for every
+   * page and surface. Only the refresh's offline model audits turn it off, to measure a withheld issuer's model.
+   */
+  holds?: boolean;
+};
+
 /**
  * Loads a company of any kind, for its page. An operating company assembles exactly as loadWorkspace does; a company
  * of a built kind other than operating assembles through its kind's spec (workspace/kinds).
  */
-export async function loadCompany(rawTicker: string, sources: DataSources = resolveDataSources()): Promise<CompanyLoadResult> {
+export async function loadCompany(rawTicker: string, sources: DataSources = resolveDataSources(),
+  { holds = true }: LoadOptions = {}): Promise<CompanyLoadResult> {
   const fetched = await fetchCompany(rawTicker, sources);
   if (!fetched.ok) return fetched;
   const { company, quote, info } = fetched;
+  // A hold, and a release noted on the filed statements, describe the saved release, never a company read live.
+  const saved = holds && sources.demoFinancials && sources.demoPrices;
+  const hold = saved ? filingHold(company.identity.ticker) : undefined;
+  const releases = saved ? pendingReleases(company.identity.ticker, statementBasis(company)) : [];
   try {
     const kind = openingKind(company);
     if (kind) {
       const data = await assembleKindWorkspace(kind, company, quote, info);
       const note = transactionNote(company, quote?.asOf);
       if (note) data.defaults.notes.unshift(note);
+      if (hold) {
+        data.filingHold = hold;
+        data.defaults.notes.unshift("Valuation withheld. " + holdReason(hold));
+      }
+      if (releases.length) data.filedReleases = releases;
       return { ok: true, kind, data };
     }
-    return { ok: true, kind: "operating", data: await assembleWorkspace(company, quote, info) };
+    return { ok: true, kind: "operating", data: await assembleWorkspace(company, quote, info, { hold, releases }) };
   } catch (error) {
     return { ok: false, failure: failureFor(error, company.identity.ticker) };
   }
@@ -183,7 +202,8 @@ function failureFor(error: unknown, ticker: string): LoadFailure {
  * rates, the industry beta, the starting assumptions and what they assumed.
  * Used for a company read from the SEC and for one read from an uploaded report.
  */
-export async function assembleWorkspace(company: CompanyFinancials, quote: MarketQuote | null, sources: DataSourceInfo): Promise<WorkspaceData> {
+export async function assembleWorkspace(company: CompanyFinancials, quote: MarketQuote | null, sources: DataSourceInfo,
+  { hold, releases = [] }: { hold?: FilingHold; releases?: FiledRelease[] } = {}): Promise<WorkspaceData> {
   // On saved data nothing is fetched, the risk-free rate included.
   // A company reporting in another currency starts from its own government's ten-year yield, where there is one.
   const localYield = localRiskFree(company.currency);
@@ -258,7 +278,9 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   else if (coverageNote) notes.unshift(coverageNote);
   // A company with no saved set of its own (one read from its accounts) starts from the set nearest its industry.
   if (inputs.peers.length === 0) inputs.peers = peers;
-  const withheld = basisIssue(company, quote?.asOf);
+  // An unresolved SEC filing withholds the valuation like an invalid reporting basis, and says what was last published.
+  const basis = basisIssue(company, quote?.asOf);
+  const withheld = hold ? [holdReason(hold), basis].filter(Boolean).join(" ") : basis;
   const eventNote = transactionNote(company, quote?.asOf);
   if (eventNote && eventNote !== withheld) notes.unshift(eventNote);
   if (withheld) notes.unshift("Valuation withheld. " + withheld);
@@ -288,6 +310,8 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   const kindKnown = isUtility(entry?.gicsSector) || managedCare || captive;
   const lens: CompanyLens = {
     ...(withheld ? { withheld } : {}),
+    ...(hold ? { filingHold: hold } : {}),
+    ...(releases.length ? { filedReleases: releases } : {}),
     utility: isUtility(entry?.gicsSector),
     managedCare,
     review: entry?.review ?? null,

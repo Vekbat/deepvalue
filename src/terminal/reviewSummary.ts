@@ -1,8 +1,14 @@
+import { filingHold, HOLD_PREFIX, holdSummary } from "@/data/universe/filingHolds";
 import type { ScreenRow } from "./catalog";
 
 /** Keep the original saved check in the evidence, including its percentages and rule names. */
 export function reviewSummary(row: ScreenRow): string {
   if (row.state !== "review") return "";
+  if (row.note?.startsWith(HOLD_PREFIX)) {
+    // A filing hold: the last published value and the filing count, in one line. The full note keeps the citations.
+    const hold = filingHold(row.ticker);
+    return hold ? holdSummary(hold) : HOLD_PREFIX;
+  }
   const reason = row.valuation?.review ?? row.note ?? "";
   if (row.note?.startsWith("Valuation withheld")) {
     if (/mixes the two bases|restates last year/.test(reason))

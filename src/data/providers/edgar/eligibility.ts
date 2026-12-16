@@ -25,7 +25,11 @@ export interface FilingWindow {
   session: string;
   previousSession: string;
   /** Explicitly reviewed events, tied to the exact accession and items. No blanket ticker exemptions. */
-  reviewedEvents?: readonly { accession: string; items: string; evidence: string; disposition: "no-impact" | "reconciled" }[];
+  reviewedEvents?: readonly ({ accession: string; items: string; evidence: string } & (
+    { disposition: "no-impact" | "reconciled" } |
+    // Enough evidence to map the periodic statements, never clearance to publish a valuation.
+    { disposition: "withheld"; cik: string; form: string; filed: string; accepted: string; period: string }
+  ))[];
 }
 export interface AcceptedFiling extends FilingRef {
   accepted: string;
@@ -76,8 +80,12 @@ export function filingsAtClose(input: SubmissionsJson, window: FilingWindow) {
       if (periodic.test(form)) changes.push(filing);
       if (currentReport.test(form) || /^(25|15-|NT 10-)/.test(form)) {
         const reviews = window.reviewedEvents?.filter(r => r.accession === accession) ?? [];
-        if (reviews.length !== 1 || reviews[0].items !== items || !/^[a-f0-9]{64}$/.test(reviews[0].evidence)
-          || !["no-impact", "reconciled"].includes(reviews[0].disposition)) {
+        const review = reviews[0];
+        const held = review?.disposition === "withheld" && review.form === form && review.filed === filed &&
+          review.period === period && review.accepted === time &&
+          review.cik === String((input as {cik?: string}).cik).padStart(10, "0");
+        if (reviews.length !== 1 || review.items !== items || !/^[a-f0-9]{64}$/.test(review.evidence)
+          || !(held || ["no-impact", "reconciled"].includes(review.disposition))) {
           throw Error("Unreviewed SEC event " + form + " " + accession);
         }
         changes.push(filing);

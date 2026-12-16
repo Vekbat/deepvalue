@@ -3,7 +3,7 @@ import { economicHash } from "@/data/contentDigest";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { screenRows, screenPriceDate } from "@/components/landing/screenData";
+import { modelRows, screenRows, screenPriceDate } from "@/components/landing/screenData";
 import { loadCompany } from "@/workspace/load";
 import { resolveDataSources } from "@/data/sources";
 import { filingUrl, toHistoricalFinancials } from "@/data/model";
@@ -39,8 +39,9 @@ export function snapshot() {
     throw error;
   }));
 }
-export async function buildSnapshot() {
-  const core = await screenRows(),
+/** `holds: false` only for the refresh's offline attribution, which measures held issuers' models unpublished. */
+export async function buildSnapshot({ holds = true }: { holds?: boolean } = {}) {
+  const core = await (holds ? screenRows() : modelRows()),
     date = await screenPriceDate();
   const hash = createHash("sha256");
   const rows = [];

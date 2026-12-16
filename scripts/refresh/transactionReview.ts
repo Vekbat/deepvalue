@@ -1,13 +1,14 @@
 import { digest } from "../../src/data/contentDigest";
 import { limitations, reviewClose } from "../../src/data/universe/transactionNotes";
-import { reviewedEvents, type Disposition, type Evidence } from "./reviewedEvents";
+import { decemberReviews, reviewedEvents, type Disposition, type Evidence, type ReviewedEvent } from "./reviewedEvents";
 import { EventEvidence, reviewEventEvidence } from "./eventEvidence";
 import { Activity } from "./secActivity";
 import type { EventTarget, PeriodicTarget } from "./submissionWindow";
+import { filingLabel } from "../../src/data/universe/filingHolds";
+import { isMember, MAX_WITHHELD_ISSUERS, PendingFilings, pendingEvents, RECEIPT_ISSUERS, workspaceTicker, type PendingEvent } from "./pendingFilings";
 
 const previousClose = "2026-12-08";
 const key = (symbol: string, accession: string) => symbol + "/" + accession;
-const archive = new Map(reviewedEvents.map(row => [key(row[0], row[1]), row]));
 const paired: Record<string, [string, string]> = {
   CASY: ["0000726958-26-000094", "2026-10-31"],
   CIEN: ["0001628280-26-078523", "2026-10-31"],
@@ -51,35 +52,67 @@ function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=fa
   return "unresolved";
 }
 
+/** An unresolved event withholds only its issuer, except where that cannot be
+ * shown to be safe: an unknown form, an amendment, a filing for an issuer the
+ * public receipt values directly, or one inside the fixed December review
+ * window, which must match the reviewed archive exactly. */
+export function siteLevel(event: EventTarget, ticker: string, coversArchive: boolean): string | null {
+  if (coversArchive) return "outside the reviewed December archive";
+  if (event.form === "OTHER") return "unknown form";
+  if (event.form.endsWith("/A")) return "unreviewed amendment";
+  if (RECEIPT_ISSUERS.includes(ticker)) return "issuer anchors the public receipt";
+  return null;
+}
+
 /** Preserve every issuer-accession pair, even for filings indexed under both
- * parties. A release hold is separate from a reviewed valuation exclusion. */
-export function reviewTransactions(input: Activity, evidence: EventEvidence = []) {
+ * parties. A release hold is separate from a reviewed valuation exclusion.
+ * `prior` is the register the published release carries: its filings stay
+ * pending, whatever this week's classifier says, until a reviewed decision in
+ * `decisions` clears them.
+ *
+ * `holds` lists everything a reviewer must settle: every unresolved event and
+ * every coverage or archive failure. `site` is the part of it that holds the
+ * whole release; the rest is `pending`, which withholds only its issuers. */
+export function reviewTransactions(input: Activity, evidence: EventEvidence = [],
+  prior?: PendingFilings, decisions: readonly ReviewedEvent[] = reviewedEvents) {
   const documents = EventEvidence.parse(evidence);
   const a = Activity.parse(input);
-  const holds: string[] = [];
+  const register = PendingFilings.parse(prior ?? { schema: 1, asOf: a.previous, issuers: [], releases: [] });
+  if (register.asOf !== a.previous) throw Error("Pending SEC register is not from the previous session");
+  const archive = new Map(decisions.map(row => [key(row[0], row[1]), row]));
+  if (archive.size !== decisions.length) throw Error("Duplicate SEC review");
+  const site: string[] = [];
   const reviews: EventReview[] = [];
   const withheld: string[] = [];
-  if (a.interrupted || a.checked !== a.expected || a.failures.length) holds.push("Incomplete SEC event coverage");
+  const pending: PendingEvent[] = [];
+  const filedBasis: PendingEvent[] = [];
+  if (a.interrupted || a.checked !== a.expected || a.failures.length) site.push("Incomplete SEC event coverage");
   const coversArchive = a.previous <= previousClose && a.session >= reviewClose;
-  const missing = new Set(coversArchive ? archive.keys() : []);
-  for (const change of a.changes) {
-    const { symbol } = change;
-    const reports = change.reports.map(report => report.target);
-    for (const event of change.queue) {
+  const missing = new Set(coversArchive ? decemberReviews.map(row => key(row[0], row[1])) : []);
+  const queue = [
+    ...a.changes.map(change => ({ symbol: change.symbol, events: change.queue, reports: change.reports.map(r => r.target), carried: false })),
+    ...pendingEvents(register).map(({ symbol, event }) => ({ symbol, events: [event], reports: [] as PeriodicTarget[], carried: true })),
+  ];
+  const seen = new Set<string>();
+  for (const { symbol, events, reports, carried } of queue) {
+    for (const event of events) {
       const id = key(symbol, event.accession);
+      if (seen.has(id)) throw Error("Duplicate SEC event " + id);
+      seen.add(id);
+      // The issuer directory lists News Corp B first. The company workspace
+      // and its filed diluted count are saved under A (workspaceTicker).
+      const ticker = workspaceTicker(symbol, event.cik);
       const recorded = archive.get(id);
       const row: EventReview = { ...event, symbol, disposition: "unresolved", sources: [], note: null, periodicAccession: null };
       if (recorded) {
         missing.delete(id);
-        if (digest(event) === recorded[3] && a.session >= reviewClose) {
+        if (digest(event) === recorded[3] && a.session >= reviewClose && validSources(event.accession, recorded[4])) {
           row.disposition = recorded[2];
           row.sources = recorded[4];
           if (row.disposition === "withhold" || row.disposition === "filed-basis") {
-            // The issuer directory lists News Corp B first. The company
-            // workspace and its filed diluted count are saved under A.
-            const ticker = symbol === "NWS" ? "NWSA" : symbol;
             const limitation = limitations[ticker];
-            if (!limitation || !!limitation.withhold !== (row.disposition === "withhold")) {
+            if (!limitation || (limitation.withhold && limitation.accession !== event.accession) ||
+                !!limitation.withhold !== (row.disposition === "withhold")) {
               row.disposition = "unresolved";
             } else {
               row.note = limitation.text;
@@ -92,7 +125,9 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
             else row.disposition = "unresolved";
           }
         }
-      } else if (!archive.size || a.previous !== previousClose || a.session !== reviewClose) {
+      } else if (!carried && (!archive.size || a.previous !== previousClose || a.session !== reviewClose)) {
+        // A carried filing is never re-routed by this week's classifier or
+        // periodic reports. Only an explicit, evidence-bound review clears it.
         row.disposition = route(event, reports);
         if (row.disposition === "unresolved" && documents.length) {
           const decision = reviewEventEvidence(symbol, event, documents);
@@ -102,15 +137,42 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
           } else if(decision) Object.assign(row,decision);
         }
         if (row.disposition === "reconciled") row.periodicAccession = reports[0].accession;
-        if (row.disposition === "filed-basis") row.note = "Results announcement only. Retain filed statements until reconciled.";
+        if (row.disposition === "filed-basis") {
+          // Cited, so the page, the Terminal, the memo and the workbook name the release they do not yet reflect.
+          row.note = "Results announcement only (" + filingLabel(event) + "). Retain filed statements until reconciled.";
+          if (isMember(ticker)) filedBasis.push({ symbol, ticker, event });
+        }
       }
-      if (row.disposition === "unresolved") holds.push(id + " unresolved SEC event (" + event.form + " " + event.items.join(",") + ")");
+      if (row.disposition === "unresolved") {
+        // A review on record that no longer matches the filing is a data integrity failure, never an issuer hold.
+        const level = recorded ? "review no longer matches the filing" : siteLevel(event, ticker, coversArchive);
+        if (level) site.push(unresolved(id, event) + level);
+        else pending.push({ symbol, ticker, event });
+      }
       reviews.push(row);
     }
   }
-  if (missing.size) holds.push("Missing reviewed SEC events: " + [...missing].join(", "));
+  if (missing.size) site.push("Missing reviewed SEC events: " + [...missing].join(", "));
+  const issuers = new Set(pending.map(row => row.ticker));
+  if (issuers.size > MAX_WITHHELD_ISSUERS)
+    site.push(issuers.size + " issuers with unresolved SEC events exceed the limit of " + MAX_WITHHELD_ISSUERS);
+  // A held issuer leaves the register once none of its filings remains unresolved.
+  const released = register.issuers.map(i => i.ticker).filter(t => !issuers.has(t)).sort();
   reviews.sort((a,b) => key(a.symbol,a.accession).localeCompare(key(b.symbol,b.accession), "en-US"));
+  pending.sort((a,b) => key(a.symbol,a.event.accession).localeCompare(key(b.symbol,b.event.accession), "en-US"));
+  filedBasis.sort((a,b) => key(a.symbol,a.event.accession).localeCompare(key(b.symbol,b.event.accession), "en-US"));
   withheld.sort();
-  holds.sort();
-  return { reviews, holds, withheld, digest: digest({ previous: a.previous, session: a.session, reviews, holds, withheld }) };
+  site.sort();
+  const holds = [...site, ...pending.map(p => unresolved(key(p.symbol, p.event.accession), p.event) + "withholds " + p.ticker)].sort();
+  return { reviews, holds, site, withheld, pending, filedBasis, released, carried: pendingEvents(register).length,
+    digest: digest({ previous: a.previous, session: a.session, reviews, holds: site, withheld, pending }) };
+}
+
+const unresolved = (id: string, event: EventTarget) => id + " unresolved SEC event (" + event.form + " " + event.items.join(",") + "): ";
+
+/** A reviewed decision cites the filing's own documents on sec.gov by content hash. */
+export function validSources(accession: string, sources: Evidence[]) {
+  return sources.length > 0 && sources.every(([url, hash]) =>
+    /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[A-Za-z0-9_.-]+$/.test(url) &&
+    url.includes("/" + accession.replaceAll("-", "") + "/") && /^[0-9a-f]{64}$/.test(hash));
 }

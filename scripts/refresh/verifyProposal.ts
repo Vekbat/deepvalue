@@ -14,6 +14,7 @@ import { pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
+import { PendingFilings } from "./pendingFilings";
 
 // A review verdict is final for this Friday: record it so the catch-up crons
 // skip the week. Integrity, CI and retry outcomes stay retryable.
@@ -61,6 +62,11 @@ async function main() {
   assert.equal(report.details.counts.tied,report.counts.periodic);
   assert.equal(report.rows.length,snapshot.companies);
   assert.deepEqual(report.rows.map((r:{ticker:string})=>r.ticker).sort(),members.sort());
+  // The withheld issuers in the evidence must be exactly the register the candidate publishes.
+  const register=PendingFilings.parse(JSON.parse(execFileSync("git",["show",tree+":src/data/universe/pending-filings.json"],
+    {encoding:"utf8",maxBuffer:4*1024*1024})));
+  assert.deepEqual(register,PendingFilings.parse(report.register),"Withheld issuers differ from the evidence");
+  assert.equal(register.asOf,snapshot.date);
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
     const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],
@@ -69,7 +75,7 @@ async function main() {
   }));
   const records={
     lineage:[run.base,previous.id,snapshot.id],rights:report.providers,calendar:[run.session,run.close,run.cutoff],
-    membership:[report.membership,report.issuers],filings:[report.sec,report.events,report.filings,report.counts],
+    membership:[report.membership,report.issuers],filings:[report.sec,report.events,report.filings,report.counts,register],
     text:[processes,report.references],prices:[report.market,report.quotes],actions:[report.splits,report.market],
     peers:[processes,snapshot.outsidePeers],minorities:[report.fx,report.minorityClaims,report.inputs],rates:report.rates,
     betas:[report.regression,report.fallback],multiples:[processes,report.steps["universe/peer-multiples"]],
