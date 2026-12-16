@@ -1,0 +1,90 @@
+// The proposal verifier's checks of a new register (round 3 review, item 5): held values are rebuilt from the release
+// main serves, never from values the proposal supplies (a); every filing and release note leaving the register needs
+// clearance on record (b); and only a plain earnings release is listed on the filed statements (c). The published
+// register is mocked empty so the release main serves is this checkout's own models; every accession is a fixture.
+import { describe, expect, it, vi } from "vitest";
+import { digest } from "@/data/contentDigest";
+import { screenRows } from "@/components/landing/screenData";
+import directory from "../../scripts/refresh/issuer-baseline.json";
+import { PendingFilings, pendingEvents, verifyRegister } from "../../scripts/refresh/pendingFilings";
+import { reviewedEvents, type ReviewedEvent } from "../../scripts/refresh/reviewedEvents";
+import type { EventTarget } from "../../scripts/refresh/submissionWindow";
+import { carriedClearance, verifyCleared } from "../../scripts/refresh/transactionReview";
+import { verifyHeld } from "../../scripts/refresh/verifyProposal";
+import populated from "../fixtures/populated-register.json";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/data/universe/pending-filings.json", () => ({ default: { schema: 1, asOf: "2026-12-11", issuers: [], releases: [] } }));
+
+const published: PendingFilings = { schema: 1, asOf: "2026-12-11", issuers: [], releases: [] };
+const cikOf = (symbol: string) => String(directory.find(r => r.ticker === symbol)!.cik_str).padStart(10, "0");
+const filing = (symbol: string, n: number, change: Partial<EventTarget> = {}): EventTarget => ({
+  cik: cikOf(symbol), accession: cikOf(symbol) + "-26-" + String(910000 + n), filed: "2026-12-15",
+  accepted: "2026-12-15T20:00:00.000Z", form: "8-K", period: "2026-12-15", classification: "other", items: ["8.01"], ...change,
+}) as EventTarget;
+const decide = (symbol: string, event: EventTarget, disposition: ReviewedEvent[2]): ReviewedEvent => [symbol, event.accession,
+  disposition, digest(event), [["https://www.sec.gov/Archives/edgar/data/" + Number(event.cik) + "/" + event.accession.replaceAll("-", "") + "/a.htm", "c".repeat(64)]]];
+
+describe("held values come from the release main serves (a)", () => {
+  it("rejects a new hold whose values differ from the published row, even when the proposal's own copy agrees", { timeout: 120_000 }, async () => {
+    const apple = (await screenRows()).find(row => row.ticker === "AAPL")!;
+    const event = filing("AAPL", 1);
+    const candidate = (gap: number | null): PendingFilings => PendingFilings.parse({ schema: 1, asOf: "2026-12-18", releases: [],
+      issuers: [{ ticker: "AAPL", events: [{ symbol: "AAPL", event }],
+        held: { asOf: "2026-12-11", price: apple.price, value: apple.value, method: apple.method, gap } }] });
+    await expect(verifyHeld(candidate(apple.gap), published, () => null)).resolves.toBeUndefined();
+    // Regression: the verifier read the prior headlines from the proposal's evidence, so a 999 gap copied into both
+    // passed. Read from the proposal, it still would; verifyHeld takes no headline from it.
+    const forged = { ticker: "AAPL", price: apple.price, value: apple.value, method: apple.method, gap: 999 };
+    expect(() => verifyRegister(candidate(999), published, [forged])).not.toThrow();
+    await expect(verifyHeld(candidate(999), published, () => null)).rejects.toThrow(/AAPL held values differ from the prior release/);
+    expect(verifyHeld.length).toBe(3);
+  });
+});
+
+describe("every filing and note leaving the register is cleared (b)", () => {
+  const prior = PendingFilings.parse(populated);
+  const emptied: PendingFilings = { schema: 1, asOf: "2026-12-18", issuers: [], releases: prior.releases };
+  const cleared = pendingEvents(prior).map(({ symbol, event }) => decide(symbol, event, "no-impact"));
+
+  it("fails an empty register after a populated one without a reviewed decision for each filing", () => {
+    // Regression: the register check alone accepted it, so a proposal could release every withheld issuer at once.
+    expect(() => verifyRegister(emptied, prior, [])).not.toThrow();
+    expect(() => verifyCleared(emptied, prior, () => null)).toThrow(/left the register without clearance: no reviewed decision on record/);
+    // One filing short still fails: ITW waits on five.
+    expect(() => verifyCleared(emptied, prior, () => null, [...reviewedEvents, ...cleared.slice(1)])).toThrow(/left the register/);
+    verifyCleared(emptied, prior, () => null, [...reviewedEvents, ...cleared]);
+    // A filing still listed needs nothing.
+    verifyCleared({ ...prior, asOf: "2026-12-18" }, prior, () => null, []);
+  });
+
+  it("applies the carried-filing rule: the decision must match the filing and stand on its own", () => {
+    const [{ symbol, event }] = pendingEvents(prior);
+    expect(carriedClearance(symbol, event, "2026-12-18", [decide(symbol, event, "no-impact")])).toBeNull();
+    expect(carriedClearance(symbol, event, "2026-12-18", [decide(symbol, { ...event, items: ["2.01"] }, "no-impact")]))
+      .toBe("the reviewed decision no longer matches the filing");
+    expect(carriedClearance(symbol, event, "2026-12-18", [decide(symbol, event, "withhold")]))
+      .toBe("the decision has no transaction note for this accession");
+    const results = pendingEvents(prior).find(row => row.event.classification === "results")!;
+    expect(carriedClearance(results.symbol, results.event, "2026-12-18", [decide(results.symbol, results.event, "reconciled")]))
+      .toMatch(/cannot clear a carried filing/);
+  });
+
+  it("keeps a release note until a periodic report filed on or after it is saved", () => {
+    const withoutNotes = { ...emptied, releases: [] };
+    expect(() => verifyCleared(withoutNotes, prior, () => "2026-11-05", cleared)).toThrow(/release note removed before a periodic report reflects it/);
+    expect(() => verifyCleared(withoutNotes, prior, () => null, cleared)).toThrow(/release note removed/);
+    verifyCleared(withoutNotes, prior, () => "2026-12-15", cleared);
+  });
+});
+
+describe("only a plain earnings release is listed on the filed statements (c)", () => {
+  const listed = (items: string[]) => ({ ...published, releases: [{ ticker: "AAPL", symbol: "AAPL",
+    event: filing("AAPL", 2, { classification: "results", items, filed: "2026-12-10", accepted: "2026-12-10T20:00:00.000Z", period: "2026-12-10" }) }] });
+  it("accepts Item 2.02 alone or with its 9.01 exhibit, and nothing else", () => {
+    for (const items of [["2.02"], ["2.02", "9.01"]]) expect(() => PendingFilings.parse(listed(items)), items.join()).not.toThrow();
+    // Regression: a release that also carried 7.01 (or any other item) was accepted.
+    for (const items of [["2.02", "7.01", "9.01"], ["2.02", "8.01"], ["2.02", "5.02", "9.01"], ["7.01", "9.01"]])
+      expect(() => PendingFilings.parse(listed(items)), items.join()).toThrow(/not a plain earnings release/);
+  });
+});

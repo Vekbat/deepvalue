@@ -24,6 +24,7 @@ import { overrideHolds } from "./overrideGuards";
 import { weeklyPolicy } from "./policy";
 import { RISK_FIELDS,type RiskReview,reviewed,reviewsFor,shown } from "./riskReviews";
 import { registerSummary, verifyRegister, withheldAnomaly } from "./pendingFilings";
+import { verifyCleared } from "./transactionReview";
 import { statementBasis } from "../../src/data/universe/filingHolds";
 
 type Staged=ReturnType<typeof stageData>;
@@ -172,8 +173,10 @@ async function main() {
   const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>r.symbol in filingData)?filingData:undefined,
     {pending:events.pending,releases:events.filedBasis,latestFiled});
   const {afterManifest:snapshot,financials,findings,coverageChanges,steps}=staged;
-  // Every held value is the prior register's or the prior release's own headline (rebuilt again in verifyProposal).
+  // Every held value is the prior register's or the prior release's own headline, and every filing that left the
+  // register was cleared (both rebuilt again in verifyProposal, from main's own release).
   verifyRegister(staged.register,staged.priorRegister,staged.priorHeadlines);
+  verifyCleared(staged.register,staged.priorRegister,t=>latestFiled[t] ?? null);
   const anomaly=withheldAnomaly(staged.register,staged.priorRegister);
   // Withheld issuers' models are compared too (stageData), so every valuation
   // hold below still applies to them. Only reviewed transaction withholds blank.
@@ -188,7 +191,7 @@ async function main() {
     splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),
     providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
     financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds,
-    register:staged.register,released:events.released,priorHeadlines:staged.priorHeadlines};
+    register:staged.register,released:events.released};
   writeFileSync(join(home,"evidence.json"),JSON.stringify(evidence,null,2));
   const patch=execFileSync("git",["diff","--binary","--full-index","--no-ext-diff",base,tree.tree],{maxBuffer:350*1024*1024});
   writeFileSync(join(home,"data.patch"),patch,{flag:"wx"});

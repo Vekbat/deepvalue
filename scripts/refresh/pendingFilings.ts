@@ -73,8 +73,10 @@ export const PendingFilings = z.strictObject({
   if (new Set(listed).size !== listed.length) fail("Duplicate filed-basis release");
   if (listed.join() !== [...listed].sort((a, b) => a.localeCompare(b, "en-US")).join()) fail("Unsorted filed-basis releases");
   for (const { ticker, symbol, event } of releases) {
-    // Only a plain results 8-K is routed to the filed statements automatically, and only a member has a page to note it on.
-    if (event.form !== "8-K" || event.classification !== "results" || !event.items.includes("2.02")) fail(ticker + " is not an earnings release");
+    // Only a plain results 8-K (Item 2.02, with or without its 9.01 exhibit) is routed to the filed statements
+    // automatically, the same rule as transactionReview's route, and only a member has a page to note it on.
+    if (event.form !== "8-K" || event.classification !== "results" || !["2.02", "2.02,9.01"].includes(event.items.join(",")))
+      fail(ticker + " is not a plain earnings release");
     if (!isMember(ticker)) fail(ticker + " filed-basis release for a non-member");
     if (event.accepted > end || event.filed > asOf) fail(ticker + " release after the close");
     if (workspaceTicker(symbol, event.cik) !== ticker) fail(ticker + " release issuer mismatch");
@@ -135,12 +137,15 @@ export function nextRegister(session: string, review: FilingReview, prior: Pendi
   return PendingFilings.parse({ schema: 1, asOf: session, issuers, releases });
 }
 
-/** The prior release's headline for an issuer, as reconcile audited it against the published Terminal row. */
+/** The prior release's headline for an issuer: its published Terminal row's close, value, method and gap. */
 export type PublishedHeadline = { ticker: string; value: number | null; method: string | null; price: number | null; gap: number | null };
+export const publishedHeadlines = (rows: readonly PublishedHeadline[]): PublishedHeadline[] =>
+  rows.map(({ ticker, value, method, price, gap }) => ({ ticker, value, method, price, gap }));
 /**
  * Rebuild every held valuation independently of the stage that wrote the register: a carried hold keeps exactly the
- * prior register's values; a new hold takes exactly the headline the prior release published (`headlines`, from
- * reconcile's audit of that release). An outside peer holds nothing. Throws on the first difference.
+ * prior register's values; a new hold takes exactly the headline the prior release published (`headlines`: the proposal
+ * verifier reads them from the release main serves, never from the proposal). An outside peer holds nothing. Throws on
+ * the first difference. verifyCleared (transactionReview.ts) checks that every filing leaving the register was cleared.
  */
 export function verifyRegister(register: PendingFilings, prior: PendingFilings, headlines: readonly PublishedHeadline[]) {
   PendingFilings.parse(register);

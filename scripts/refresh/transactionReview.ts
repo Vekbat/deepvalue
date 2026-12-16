@@ -4,7 +4,7 @@ import { decemberReviews, reviewedEvents, type Disposition, type Evidence, type 
 import { EventEvidence, reviewEventEvidence } from "./eventEvidence";
 import { Activity } from "./secActivity";
 import type { EventTarget, PeriodicTarget } from "./submissionWindow";
-import { filingLabel } from "../../src/data/universe/filingHolds";
+import { filingLabel, releaseReflected } from "../../src/data/universe/filingHolds";
 import { isMember, PendingFilings, pendingEvents, RECEIPT_ISSUERS, workspaceTicker, type PendingEvent } from "./pendingFilings";
 
 const previousClose = "2026-12-08";
@@ -109,41 +109,23 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
       let rejected: string | null = null;
       if (recorded) {
         missing.delete(id);
-        if (digest(event) === recorded[3] && a.session >= reviewClose && validSources(event.accession, recorded[4])) {
-          row.disposition = recorded[2];
-          row.sources = recorded[4];
-          if (row.disposition === "withhold" || row.disposition === "filed-basis") {
-            // The note must be written for exactly this filing. A note for an earlier filing of the same issuer
-            // describes that filing, never this one (NWSA's note names the three reports it covers).
-            const limitation = limitations[ticker];
-            if (!noteCovers(limitation, event.accession)) {
-              row.disposition = "unresolved";
-              rejected = "the decision has no transaction note for this accession";
-            } else if (!!limitation.withhold !== (row.disposition === "withhold")) {
-              row.disposition = "unresolved";
-              rejected = "the decision and its transaction note disagree on withholding";
-            } else {
-              row.note = limitation.text;
-              if (limitation.withhold) withheld.push(ticker);
-            }
-          }
-          if (event.classification === "results" && row.disposition === "reconciled") {
-            // A results announcement reconciles only against its paired periodic report in the same window (the
-            // December pairings). A carried filing has no report in the window: record filed-basis or no-impact.
-            const pair = paired[symbol];
-            const match = !carried && pair && reports.find(t => t.accession === pair[0] && t.period === pair[1]);
-            if (match) row.periodicAccession = match.accession;
-            else {
-              row.disposition = "unresolved";
-              rejected = carried
-                ? "a reconciled decision cannot clear a carried filing: record filed-basis or no-impact"
-                : "a reconciled decision has no paired periodic report in this window";
-            }
-          }
+        const decision = applyDecision(recorded, symbol, ticker, event, a.session, carried, reports);
+        if (decision) {
+          ({ rejected } = decision);
+          Object.assign(row, { disposition: decision.disposition, sources: decision.sources, note: decision.note,
+            periodicAccession: decision.periodicAccession });
+          if (decision.withholds) withheld.push(ticker);
         }
       } else if (!carried && (!archive.size || a.previous !== previousClose || a.session !== reviewClose)) {
         // A carried filing is never re-routed by this week's classifier or
         // periodic reports. Only an explicit, evidence-bound review clears it.
+        //
+        // Amendments (policy, Dec 16 2026): route() never clears one, so every /A reaches the evidence screen. The
+        // screen clears exactly one kind: an 8-K/A whose only items are 5.02 (with 7.01 and 9.01 at most) and whose
+        // full text and exhibit describe an officer or director change with no transaction, share or money wording
+        // (`governance`). Any other amendment, and any 5.02 amendment the screen rejects, stays unresolved, and
+        // siteLevel holds the whole release for it rather than withholding one issuer. Untagged 13F-HR, 11-K and ARS
+        // filings and their /A never reach this queue (submissionWindow.ts): they carry no valuation input.
         row.disposition = route(event, reports);
         if (row.disposition === "unresolved" && documents.length) {
           const decision = reviewEventEvidence(symbol, event, documents);
@@ -181,6 +163,75 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
   const holds = [...site, ...pending.map(p => unresolved(key(p.symbol, p.event.accession), p.event) + "withholds " + p.ticker)].sort();
   return { reviews, holds, site, withheld, pending, filedBasis, released, carried: pendingEvents(register).length,
     digest: digest({ previous: a.previous, session: a.session, reviews, holds: site, withheld, pending }) };
+}
+
+/**
+ * What a reviewed decision on record does to its filing, or null when it no longer matches the filing (changed
+ * metadata, sources that are not the filing's own, or a decision before the review window closed). A decision that
+ * cannot stand leaves the filing unresolved with the reason in `rejected`.
+ */
+function applyDecision(recorded: ReviewedEvent, symbol: string, ticker: string, event: EventTarget, session: string,
+  carried: boolean, reports: readonly PeriodicTarget[]) {
+  if (digest(event) !== recorded[3] || session < reviewClose || !validSources(event.accession, recorded[4])) return null;
+  const decision = { disposition: recorded[2] as Disposition | "unresolved", sources: recorded[4], note: null as string | null,
+    periodicAccession: null as string | null, rejected: null as string | null, withholds: false };
+  const reject = (reason: string) => Object.assign(decision, { disposition: "unresolved", rejected: reason });
+  if (decision.disposition === "withhold" || decision.disposition === "filed-basis") {
+    // The note must be written for exactly this filing. A note for an earlier filing of the same issuer
+    // describes that filing, never this one (NWSA's note names the three reports it covers).
+    const limitation = limitations[ticker];
+    if (!noteCovers(limitation, event.accession)) reject("the decision has no transaction note for this accession");
+    else if (!!limitation.withhold !== (decision.disposition === "withhold")) reject("the decision and its transaction note disagree on withholding");
+    else Object.assign(decision, { note: limitation.text, withholds: !!limitation.withhold });
+  }
+  if (event.classification === "results" && decision.disposition === "reconciled") {
+    // A results announcement reconciles only against its paired periodic report in the same window (the
+    // December pairings). A carried filing has no report in the window: record filed-basis or no-impact.
+    const pair = paired[symbol];
+    const match = !carried && pair && reports.find(t => t.accession === pair[0] && t.period === pair[1]);
+    if (match) decision.periodicAccession = match.accession;
+    else reject(carried
+      ? "a reconciled decision cannot clear a carried filing: record filed-basis or no-impact"
+      : "a reconciled decision has no paired periodic report in this window");
+  }
+  return decision;
+}
+
+/**
+ * Why a filing the published register carries has not been cleared in `session`, or null when a reviewed decision on
+ * record clears it, by exactly the rule reviewTransactions applies to a carried filing. Nothing else clears one: a
+ * carried filing is never re-routed by a later week's classifier or periodic reports.
+ */
+export function carriedClearance(symbol: string, event: EventTarget, session: string,
+  decisions: readonly ReviewedEvent[] = reviewedEvents): string | null {
+  const recorded = decisions.find(row => row[0] === symbol && row[1] === event.accession);
+  if (!recorded) return "no reviewed decision on record";
+  const decision = applyDecision(recorded, symbol, workspaceTicker(symbol, event.cik), event, session, true, []);
+  if (!decision) return "the reviewed decision no longer matches the filing";
+  return decision.disposition === "unresolved" ? decision.rejected : null;
+}
+
+/**
+ * Completeness of a new register against the published one: every filing that leaves it was cleared by a reviewed
+ * decision on record (carriedClearance), and every earnings release note that leaves it is reflected by a 10-Q or
+ * 10-K for that issuer filed on or after the release, in the statements this release saves (`latestFiled`, the
+ * issuer's own latest periodic report). An empty register after a populated one therefore needs evidence for each
+ * filing. Throws on the first gap.
+ */
+export function verifyCleared(register: PendingFilings, prior: PendingFilings,
+  latestFiled: (ticker: string) => string | null, decisions: readonly ReviewedEvent[] = reviewedEvents) {
+  const listed = new Set(pendingEvents(register).map(row => key(row.symbol, row.event.accession)));
+  for (const { symbol, ticker, event } of pendingEvents(prior)) {
+    if (listed.has(key(symbol, event.accession))) continue;
+    const reason = carriedClearance(symbol, event, register.asOf, decisions);
+    if (reason) throw Error(ticker + " " + event.accession + " left the register without clearance: " + reason);
+  }
+  const noted = new Set(register.releases.map(row => key(row.symbol, row.event.accession)));
+  for (const release of prior.releases) {
+    if (noted.has(key(release.symbol, release.event.accession))) continue;
+    if (!releaseReflected(release, latestFiled(release.ticker)))
+      throw Error(release.ticker + " " + release.event.accession + " release note removed before a periodic report reflects it");
+  }
 }
 
 const unresolved = (id: string, event: EventTarget) => id + " unresolved SEC event (" + event.form + " " + event.items.join(",") + "): ";

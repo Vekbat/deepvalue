@@ -189,3 +189,29 @@ it("distinguishes existing exchange listings and historical agreements from new 
   expect((await appointment(cover.replace("Indicate","Common Stock 1,000 shares outstanding. Indicate"),""))
     .result.reviews[0].disposition).toBe("governance");
 });
+
+it("clears a governance-only 8-K/A on its evidence and holds the whole release for any other unresolved amendment",async()=>{
+  // Policy (Dec 16 2026, docs/market-refresh.md): only the evidence screen clears an amendment, and only an officer
+  // or director change under Item 5.02. Every other amendment left unresolved holds the release, never one issuer.
+  const officer=current("Item 5.02 The board appointed an officer.").replace("FORM 8-K","FORM 8-K/A")
+    .replace('<a href="press.htm">99.1</a>',"104 Cover page");
+  const cleared=(await collect("8-K/A",officer,["5.02","9.01"])).result;
+  expect(cleared.reviews[0].disposition).toBe("governance");
+  expect([cleared.holds,cleared.site,cleared.pending]).toEqual([[],[],[]]);
+  const site=(result: ReturnType<typeof reviewTransactions>)=>{
+    expect(result.pending).toEqual([]);
+    return result.site;
+  };
+  const held=[expect.stringMatching(/^JPM\/0000019617-26-654321 unresolved SEC event \(8-K\/A [\d.,]+\): unreviewed amendment$/)];
+  // A 5.02 amendment the screen rejects.
+  expect(site((await collect("8-K/A",officer.replace("SIGNATURES","Debt issuance SIGNATURES"),["5.02","9.01"])).result)).toEqual(held);
+  // Any other item, routine on an original 8-K or not, including vote results and an earnings release.
+  for(const items of [["1.01","9.01"],["2.02","9.01"],["5.02","8.01","9.01"],["5.07"],["7.01","9.01"],["8.01","9.01"]]){
+    const notice=current(items.map(item=>"Item "+item+" Amended disclosure.").join(" ")).replace("FORM 8-K","FORM 8-K/A");
+    expect(site((await collect("8-K/A",notice,items)).result),items.join()).toEqual(held);
+  }
+  // The originals: vote results clear on their items, and an unresolved 8.01 withholds only its issuer.
+  expect((await collect("8-K",current("Item 5.07 Vote results."),["5.07"])).result.reviews[0].disposition).toBe("governance");
+  const original=(await collect("8-K",current("Item 8.01 Amended disclosure."),["8.01","9.01"])).result;
+  expect([original.site,original.pending.map(p=>p.ticker)]).toEqual([[],["JPM"]]);
+});

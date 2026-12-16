@@ -14,13 +14,28 @@ import { pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
-import { PendingFilings, verifyRegister } from "./pendingFilings";
+import { PendingFilings, publishedHeadlines, verifyRegister } from "./pendingFilings";
+import { verifyCleared } from "./transactionReview";
+import { statementBasis } from "../../src/data/universe/filingHolds";
 
 // A review verdict is final for this Friday: record it so the catch-up crons
 // skip the week. Integrity, CI and retry outcomes stay retryable.
 export function settle(decision: Verdict) {
   if(decision.decision==="hold") throw new ReviewHold("Proposal review: "+decision.reasons.join(", "));
   assert.equal(decision.decision,"ready");
+}
+
+/**
+ * The register against the release this checkout publishes (main, whose saved data and register are on disk; the
+ * candidate is only in the index): every held value is rebuilt from main's own published Terminal rows, never from
+ * values the proposal supplies, and every filing or release note leaving the register must have been cleared
+ * (`latestFiled`: the issuer's latest periodic report in the candidate's saved statements). The release is loaded only
+ * here, so the rest of this module stays importable without the server workspace.
+ */
+export async function verifyHeld(register:PendingFilings,priorRegister:PendingFilings,latestFiled:(ticker:string)=>string|null) {
+  const { screenRows } = await import("../../src/components/landing/screenData");
+  verifyRegister(register,priorRegister,publishedHeadlines(await screenRows()));
+  verifyCleared(register,priorRegister,latestFiled);
 }
 
 // Runs on the unmodified trusted main checkout, without a write token.
@@ -67,11 +82,12 @@ async function main() {
     {encoding:"utf8",maxBuffer:4*1024*1024})));
   assert.deepEqual(register,PendingFilings.parse(report.register),"Withheld issuers differ from the evidence");
   assert.equal(register.asOf,snapshot.date);
-  // Rebuild every held value from the release main publishes (this checkout) and that release's audited
-  // headlines: a carried hold keeps its values, a new one takes exactly what was published.
   const priorRegister=PendingFilings.parse(JSON.parse(readFileSync("src/data/universe/pending-filings.json","utf8")));
   assert.equal(priorRegister.asOf,previous.date,"Published register is from another release");
-  verifyRegister(register,priorRegister,report.priorHeadlines);
+  await verifyHeld(register,priorRegister,ticker=>{
+    const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],{encoding:"utf8",maxBuffer:4*1024*1024}));
+    return statementBasis(company.financials).filed;
+  });
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
     const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],
