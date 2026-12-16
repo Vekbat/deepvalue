@@ -11,6 +11,8 @@ import {
   CITED_FILINGS, filingLink, holdReason, pendingReleases, releaseReflected, statementBasis, type FilingHold,
 } from "@/data/universe/filingHolds";
 import { MemoRequestSchema } from "@/ai/memo";
+import apollo from "@/data/demo/APO.json";
+import type { CompanyFinancials } from "@/data/model";
 import { heldFacts } from "@/workspace/brief";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import members from "@/data/universe/manifest.json";
@@ -155,7 +157,7 @@ it("keeps a release note until a 10-Q or 10-K filed on or after it is saved, wha
   const release = { ticker: "AAPL", symbol: "AAPL", event: filing("AAPL", 9, { classification: "results", items: ["2.02", "9.01"] }) };
   const register = { ...empty("2026-12-18"), releases: [release] };
   const company = (filings: { form: string; accession: string; filed: string }[]) =>
-    ({ filings, ltm: { incomeStatement: { date: "2026-09-26" } } });
+    ({ identity: { cik: "0000320193" }, filings, ltm: { incomeStatement: { date: "2026-09-26" } } });
   const tenK = { form: "10-K", accession: "0000320193-26-000026", filed: "2026-11-03" };
   // Regression: an 8-K the statements cite, filed after the release, removed the note.
   const eightK = { form: "8-K", accession: "0000320193-26-000031", filed: "2026-12-16" };
@@ -170,6 +172,29 @@ it("keeps a release note until a 10-Q or 10-K filed on or after it is saved, wha
   const review: FilingReview = { pending: [], releases: [release], latestFiled: { AAPL: basis.filed } };
   expect(nextRegister("2026-12-18", review, empty("2026-12-11"), { date: "2026-12-11", rows: [] }).releases).toEqual([release]);
   expect(releaseReflected(release, "2026-12-15")).toBe(true);
+});
+
+// ── Round 3, 6. Only the issuer's own periodic report retires a release note ──
+it("never retires a release note on a report another registrant filed (Athene's in Apollo's statements)", () => {
+  // Apollo's saved statements cite Athene's own 10-Ks (CIK 0001527469); four saved companies cite another registrant.
+  const apo = (apollo as { financials: CompanyFinancials }).financials;
+  const athene = apo.filings.find(f => f.cik && f.cik !== apo.identity.cik)!;
+  expect(athene.cik).toBe("0001527469");
+  const release = { ticker: "APO", symbol: "APO", event: filing("APO", 31, { classification: "results", items: ["2.02", "9.01"], filed: "2026-12-10" }) };
+  const register = { ...empty("2026-12-11"), releases: [release] };
+  // Athene files a 10-Q after Apollo's release; Apollo's own latest report is still its Nov 5 10-Q.
+  const later = { ...athene, form: "10-Q", accession: "0001527469-26-000099", filed: "2026-12-15" };
+  const statements = { ...apo, filings: [...apo.filings, later] };
+  const basis = statementBasis(statements);
+  expect([basis.form, basis.filed]).toEqual(["10-Q", "2026-11-05"]);
+  expect(basis.accession).not.toBe(later.accession);
+  expect(pendingReleases("APO", basis, register)).toEqual([release]);
+  // The weekly register reads the same basis (scripts/refresh/liveStage.ts), so the note is carried.
+  const review: FilingReview = { pending: [], releases: [], latestFiled: { APO: basis.filed } };
+  expect(nextRegister("2026-12-18", review, register, { date: "2026-12-11", rows: [] }).releases).toEqual([release]);
+  // Apollo's own 10-Q on or after the release retires it.
+  const own = { form: "10-Q", accession: "0001858681-26-000099", filed: "2026-12-15" };
+  expect(pendingReleases("APO", statementBasis({ ...statements, filings: [...statements.filings, own] }), register)).toEqual([]);
 });
 
 // ── 5. A hold's evidence note is bounded ──────────────────────────────────────

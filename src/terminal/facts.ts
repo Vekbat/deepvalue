@@ -22,8 +22,8 @@ export function enrich(row: Base, company: CompanyFinancials | null, cik: string
     tax != null && tax >= 0 && tax <= 1 && inc?.operatingIncome ? inc.operatingIncome.value * (1 - tax) : null;
   const market =
     m?.dilutedShares != null && m.dilutedShares > 0 && row.price != null ? m.dilutedShares * row.price : null;
-  // The statements' own filing: the latest 10-Q or 10-K, never an 8-K the statements also cite.
-  const latest = company ? latestPeriodic(company.filings) : undefined;
+  // The statements' own filing: the issuer's latest 10-Q or 10-K, never an 8-K or another registrant's report they cite.
+  const latest = company ? latestPeriodic(company.filings, company.identity.cik) : undefined;
   const spread = diff(row.valuation?.dcf, row.valuation?.evEbitda);
   return {
     ...row,

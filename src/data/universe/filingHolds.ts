@@ -51,16 +51,22 @@ export const heldTickers = (from: FilingRegister = saved): string[] => from.issu
 
 /** The statements a company's values rest on: its latest periodic report and the period of its last twelve months. */
 export type StatementBasis = { form: string | null; accession: string | null; filed: string | null; period: string | null };
-type Filed = { form: string; accession: string; filed: string };
+/** A filing the statements cite. `cik` is set only when another registrant filed it (Athene's reports in Apollo's). */
+type Filed = { form: string; accession: string; filed: string; cik?: string };
 /** A 10-Q or 10-K, a transition report or an amendment of one: the only filings that can reflect an earnings release. */
 export const PERIODIC_REPORT = /^10-[KQ]T?(\/A)?$/;
-/** The most recently filed periodic report: an 8-K the statements cite is never the basis. */
-export function latestPeriodic<T extends Filed>(filings: readonly T[]): T | undefined {
-  return filings.filter(f => PERIODIC_REPORT.test(f.form)).toSorted((a, b) => b.filed.localeCompare(a.filed))[0];
+/**
+ * The issuer's (`cik`) most recently filed periodic report. An 8-K the statements cite is never the basis, and neither
+ * is a report another registrant filed: a subsidiary's 10-Q says nothing about the issuer's own release.
+ */
+export function latestPeriodic<T extends Filed>(filings: readonly T[], cik: string): T | undefined {
+  return filings.filter(f => PERIODIC_REPORT.test(f.form) && (f.cik === undefined || f.cik === cik))
+    .toSorted((a, b) => b.filed.localeCompare(a.filed))[0];
 }
-/** The same basis the Terminal row carries (src/terminal/facts.ts): the most recent periodic report, and the LTM end. */
-export function statementBasis(company: { filings: readonly Filed[]; ltm: { incomeStatement?: { date: string } | null } }): StatementBasis {
-  const latest = latestPeriodic(company.filings);
+/** The same basis the Terminal row carries (src/terminal/facts.ts): the issuer's latest periodic report, and the LTM end. */
+export function statementBasis(company: { identity: { cik: string }; filings: readonly Filed[];
+  ltm: { incomeStatement?: { date: string } | null } }): StatementBasis {
+  const latest = latestPeriodic(company.filings, company.identity.cik);
   return { form: latest?.form ?? null, accession: latest?.accession ?? null, filed: latest?.filed ?? null,
     period: company.ltm.incomeStatement?.date ?? null };
 }
