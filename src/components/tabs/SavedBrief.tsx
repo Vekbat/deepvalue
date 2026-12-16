@@ -7,7 +7,7 @@ import { Exhibit } from "@/components/ui/Exhibit";
 import { MemoEvidence } from "./MemoEvidence";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { useKindWorkspace } from "@/components/workspace/KindProvider";
-import { matchingMemo, memoByline, specialistBrief, unsupportedDates, validBriefQuote } from "@/workspace/brief";
+import { matchingMemo, memoByline, specialistBrief, specialistEvidence, unsupportedDates, validBriefQuote } from "@/workspace/brief";
 import type { KindHeadline, KindMemoFact } from "@/workspace/kinds/types";
 import { longDate, perShare } from "@/workspace/format";
 
@@ -50,7 +50,8 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
   facts: KindMemoFact[]; head: KindHeadline; children: ReactNode; source: ReactNode; warning?: string | null;
 }) {
   const { company, kind, quote, reviewedAsOf, savedMemo, settings, defaults, filingHold } = useKindWorkspace();
-  const local = specialistBrief(kind, head, quote?.price ?? null, facts, Boolean(filingHold));
+  // Written from the same evidence as the saved brief (scripts/briefs.ts): a held issuer's is the hold.
+  const local = specialistBrief(kind, head, quote?.price ?? null, specialistEvidence(facts, filingHold), Boolean(filingHold));
   // A held issuer's model evidence values it on current inputs: none of it is shown while the hold stands. The brief
   // states no figure, and the filing notice above it gives the value last published.
   const evidence = filingHold ? [] : [...facts];

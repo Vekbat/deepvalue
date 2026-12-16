@@ -499,3 +499,11 @@
     margin-top: 0;
   }
 }
+/* The expanded evidence lists the same filings inside the review warning, in its colour. */
+.dv-terminal .dv-side .dv-warn .dv-held-filings,
+.dv-terminal .dv-side .dv-warn .dv-held-filings a {
+  color: inherit;
+}
+.dv-terminal .dv-side .dv-warn > * + * {
+  margin-top: 6px;
+}

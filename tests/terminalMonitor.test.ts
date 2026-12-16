@@ -1,6 +1,5 @@
 import { comparisonGroups, historicalRows } from "./helpers/comparisons";
 import { describe, expect, it, vi } from "vitest";
-import { snapshot } from "@/terminal/data";
 import { modelSnapshot } from "./helpers/modelData";
 import { initial, normalizeFilter, position, requestFilter, screenReason, screenRows } from "@/terminal/filters";
 import {

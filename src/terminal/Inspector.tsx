@@ -9,7 +9,7 @@ import type { OpenEvidence, SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
 import { dollarsAsMillions, longDate, signedPercent } from "@/workspace/format";
 import { reviewSummary } from "./reviewSummary";
-import { filingHold, filingLabel, filingLink, heldValuation, pendingReleases, releaseNote } from "@/data/universe/filingHolds";
+import { filingHold, filingLabel, filingLink, heldValuation, HOLD_REASON, pendingReleases, releaseNote, type FilingHold } from "@/data/universe/filingHolds";
 import {
   comparisonText,
   finite,
@@ -203,6 +203,25 @@ function Estimate({
   );
 }
 
+/** Every filing a hold waits on, each a link to its SEC index: the note's bare addresses are never shown as text. */
+function HeldFilings({ hold }: { hold: FilingHold }) {
+  return (
+    <>
+      <p>{heldValuation(hold.held)} Awaiting SEC review:</p>
+      <ul className="dv-held-filings">
+        {hold.events.map(({ symbol, event }) => (
+          <li key={symbol + event.accession}>
+            <a href={filingLink(event)} rel="noopener noreferrer" target="_blank">
+              {filingLabel(event)} <ExternalLink aria-hidden="true" size={11} />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p>No new valuation is published until a reviewer records a decision.</p>
+    </>
+  );
+}
+
 function SavedComparison({ row, explain }: { row: ScreenRow; explain: ShowEvidence }) {
   const valuation = row.valuation;
   const withheld = row.note?.startsWith("Valuation withheld");
@@ -263,20 +282,7 @@ function SavedComparison({ row, explain }: { row: ScreenRow; explain: ShowEviden
         <details className="dv-issuer-warning">
           <summary>{warning}</summary>
           {hold ? (
-            // Every filing the hold waits on, each a link to its SEC index, never a bare address in the text.
-            <>
-              <p>{heldValuation(hold.held)} Awaiting SEC review:</p>
-              <ul className="dv-held-filings">
-                {hold.events.map(({ symbol, event }) => (
-                  <li key={symbol + event.accession}>
-                    <a href={filingLink(event)} rel="noopener noreferrer" target="_blank">
-                      {filingLabel(event)} <ExternalLink aria-hidden="true" size={11} />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-              <p>No new valuation is published until a reviewer records a decision.</p>
-            </>
+            <HeldFilings hold={hold} />
           ) : (
             <p>{valuation?.review ?? row.note ?? "No further explanation is available."}</p>
           )}
@@ -532,6 +538,7 @@ function Evidence({
   const end = metricPeriodEnd(row, field, date);
   const valuation = row.valuation;
   const supported = valuation && !row.note?.startsWith("Valuation withheld");
+  const hold = filingHold(row.ticker);
   return (
     <>
       <p className={figure === "price" ? "dv-evidence-focus" : undefined}>
@@ -598,7 +605,15 @@ function Evidence({
           </>
         )}
       </div>
-      {row.state === "review" && <p className="dv-warn">{valuation?.review ?? row.note}</p>}
+      {row.state === "review" &&
+        (hold ? (
+          <div className="dv-warn">
+            <p>Valuation withheld. {HOLD_REASON}</p>
+            <HeldFilings hold={hold} />
+          </div>
+        ) : (
+          <p className="dv-warn">{valuation?.review ?? row.note}</p>
+        ))}
       <p>
         DeepValue · Saved model inputs · {version}. SEC filings · {row.periodEnd ?? "Period unavailable"} · CIK{" "}
         {detail?.cik || row.cik || "unavailable"}

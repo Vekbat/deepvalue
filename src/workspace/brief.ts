@@ -217,6 +217,15 @@ export function heldFacts(hold: FilingHold): { group: string; label: string; val
 }
 
 /**
+ * The evidence a specialist brief is written from, for the page (SavedBrief.tsx) and the saved brief (scripts/briefs.ts)
+ * alike, so both write the same brief: a held issuer's is the hold, never this week's model facts. The underwriting
+ * paragraph follows the evidence (a bank's ROTCE, an insurer's combined ratio), so the model's facts must not pick it.
+ */
+export function specialistEvidence(facts: readonly Fact[], hold: FilingHold | null | undefined): Fact[] {
+  return hold ? heldFacts(hold) : [...facts];
+}
+
+/**
  * The local brief for a specialist. withheld: the issuer is held for an unresolved SEC filing, so the brief states no
  * value and no comparison with the price; the page's filing notice carries the last published value and the citations.
  */

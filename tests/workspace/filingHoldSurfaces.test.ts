@@ -152,6 +152,10 @@ describe("a withheld operating issuer (ITW)", async () => {
     const html = inspect(row);
     expect(html).toContain(escape(holdSummary(itw)));
     expect(html).toContain(accession);
+    // Every SEC address is a link, in the summary and in the expanded evidence alike, never bare text. Regression:
+    // the evidence printed the hold note, its index addresses included, as plain text.
+    expect(html.replace(/\s[\w:-]+="[^"]*"/g, "")).not.toMatch(/https?:\/\//);
+    expect(html.split('href="' + filingLink(itw.events[0].event) + '"')).toHaveLength(3);
     // The held value is shown as last published; this week's model value is not shown at all.
     const model = (await modelRows()).find((entry) => entry.ticker === "ITW")!;
     expect(model.value).not.toBeNull();

@@ -9,6 +9,7 @@ import { resolveDataSources } from "@/data/sources";
 import { filingHold } from "@/data/universe/filingHolds";
 import { loadWorkspace } from "@/workspace/load";
 import { perShare, signedPercent } from "@/workspace/format";
+import { expectHeldDetail } from "./heldDetail";
 
 vi.mock("server-only", () => ({}));
 
@@ -40,12 +41,12 @@ describe("market map to valuation", () => {
       const hero = render(createElement(ValuationHero, { selectCell: vi.fn() }));
       const math = render(createElement(ValuationAnalysis, { onOpen: vi.fn() }));
       expect(detail).toContain(`/company/${ticker}`);
-      if (filingHold(ticker)) {
+      const hold = filingHold(ticker);
+      if (hold) {
         // Withheld pending SEC review this release (src/data/universe/pending-filings.json): the map shows no current
         // value. Its page shows the hold notice in place of the hero; tests/workspace/heldValuationScan.test.ts scans it.
         const model = (await modelRows()).find((entry) => entry.ticker === ticker)!;
-        expect([row.value, row.gap, row.method]).toEqual([null, null, null]);
-        if (model.value !== null) expect(detail).not.toContain(perShare(model.value));
+        expectHeldDetail(detail, row, model, hold);
         return;
       }
       if (ticker === "MRNA") {
