@@ -12,7 +12,13 @@ const market = require("../../.generated/market.json");
 const { entries } = require("../../src/data/universe/companies.json");
 const { companies, priceDate } = require("../../src/data/reference/peer-multiples.json");
 const { betas } = require("../../src/data/reference/betas.json");
-const { APD, JPM } = require("../../src/data/universe/peers.json");
+const peerGroups = require("../../src/data/universe/peers.json");
+const { APD } = peerGroups;
+// Issuers this release withholds pending SEC review. Their published rows carry no current value, so the journeys
+// check their held presentation in place of their valuation steps; npm test and market:reconcile still check the
+// models behind them, unpublished.
+const register = require("../../src/data/universe/pending-filings.json");
+const held = new Set(register.issuers.map(i => i.ticker));
 // Avoid retaining a full copy of every filing in each browser check process.
 const quoteFor = ticker => JSON.parse(readFileSync(join(__dirname, "../../src/data/demo", ticker + ".json"), "utf8")).quote;
 const usd = value => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -77,8 +83,17 @@ const specialty = rows.filter(r => r.country === "US" && r.group === "Specialty 
   r.evEbitda < 15 && r.growth > 0 && r.margin > 0.15 && r.leverage < 3);
 const holdings = basket.map(ticker => ({
   ticker, price: quoteFor(ticker).price,
-  state: entries.find(e => e.ticker === ticker).state === "covered-with-review" ? "review" : "open",
+  state: held.has(ticker) || entries.find(e => e.ticker === ticker).state === "covered-with-review" ? "review" : "open",
 }));
+// Every withheld issuer is published masked: no value, gap, method or estimate, under review, with a note that cites
+// its first filing. Its close is still the dated quote (checked with every row above).
+for (const issuer of register.issuers) {
+  const row = rows.find(r => r.ticker === issuer.ticker);
+  assert.ok(row, "Missing withheld issuer " + issuer.ticker);
+  assert.deepEqual([row.value, row.gap, row.method, row.state], [null, null, null, "review"], issuer.ticker);
+  for (const field of ["dcf", "evEbitda", "priceEarnings"]) assert.equal(row.valuation?.[field] ?? null, null, issuer.ticker + " " + field);
+  assert.ok(row.note.startsWith("Valuation withheld.") && row.note.includes(issuer.events[0].event.accession), issuer.ticker);
+}
 
 // A peer's enterprise value uses the unrounded share count and net claims.
 // For Apple's before-SBC comparison both issuer and peers add back SBC.
@@ -130,6 +145,7 @@ assert.deepEqual([Math.round(priorApple.enterprise), usd(priorApple.price)], [24
 
 function estimate(ticker, peers, omit) {
   const row = rows.find(r => r.ticker === ticker);
+  if (held.has(ticker)) return { held: true, price: quoteFor(ticker).price };
   const dcf = rollingDcf(ticker, date).value;
   const peer = implied(ticker, peers).price;
   const without = implied(ticker, peers, omit).price;
@@ -144,18 +160,22 @@ function estimate(ticker, peers, omit) {
     "the estimates sit on opposite sides of the close";
   return { price, peer, dcf: usd(dcf), without: usd(without), message };
 }
-const apple = appleScenarios(date);
-const rawBeta = median(JPM.tickers.map(t => betas[t]).map(b => (b.raw + (b.monthly?.raw ?? b.raw)) / 2));
-function jpmCost(raw, riskFree, premium) {
+const apple = { ...appleScenarios(date), held: held.has("AAPL") };
+// The bank editing journey runs on JPM, or if this release withholds it, on the first of its peers it publishes.
+const bankTicker = ["JPM", ...peerGroups.JPM.tickers].find(t => !held.has(t)) ?? null;
+const rawBeta = ticker => median(peerGroups[ticker].tickers.map(t => betas[t]).map(b => (b.raw + (b.monthly?.raw ?? b.raw)) / 2));
+function bankCost(raw, riskFree, premium) {
   const beta = Math.round((0.33 + 0.67 * raw) * 1000) / 1000;
   const cost = Math.min(0.14, Math.max(0.095, riskFree + beta * premium));
   return (100 * cost).toFixed(2) + "%";
 }
-assert.equal(jpmCost((1.18 + 1.3255) / 2, 0.0501, 0.0423), "9.95%");
+assert.equal(bankCost((1.18 + 1.3255) / 2, 0.0501, 0.0423), "9.95%");
 
 module.exports = {
   usd, date, day: quoteDay(date), ordered, prices: ordered.map(t => usd(quoteFor(t).price)),
   count: entries.length, universe, chemical, chemicalCount: chemicalRows.length, specialty: symbols(specialty).sort(),
   exposure: exposure(holdings), apd: estimate("APD", APD.tickers, "LIN"), dis: estimate("DIS", disneyPeers, "LYV"),
-  apple, comps: implied("AAPL", applePeers), jpmCost: jpmCost(rawBeta, RISK_FREE_RATE_SNAPSHOT.value, EQUITY_RISK_PREMIUM.value),
+  apple, comps: implied("AAPL", applePeers),
+  heldFilings: Object.fromEntries(register.issuers.map(i => [i.ticker, i.events.map(e => e.event.accession)])),
+  bank: bankTicker && { ticker: bankTicker, cost: bankCost(rawBeta(bankTicker), RISK_FREE_RATE_SNAPSHOT.value, EQUITY_RISK_PREMIUM.value) },
 };

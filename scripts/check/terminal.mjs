@@ -5,7 +5,15 @@ import { existsSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync } from "
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { strict as assert } from "node:assert";
-const { universe, chemicalCount, count, apd, specialty } = expected;
+const { universe, chemicalCount, count, apd, dis, specialty } = expected;
+// Air Products demonstrates the peer and stress tools, or Disney if this release withholds Air Products pending SEC
+// review (src/data/universe/pending-filings.json). A withheld subject is checked for its held presentation instead.
+const subjects = [
+  { ticker: "APD", name: "Air Products", omit: "LIN", scope: /^Chemicals/, ...apd },
+  { ticker: "DIS", name: "Walt Disney", omit: "LYV", scope: /^All companies/, ...dis },
+];
+const lead = subjects.find((s) => !s.held);
+if (!lead) throw new Error("Both journey subjects are withheld pending SEC review: choose another");
 const disagreements = universe.tickers.length + " of " + universe.eligible + " eligible companies";
 const root = join(process.env.HOME, "Library/Caches/ms-playwright");
 const install =
@@ -117,9 +125,25 @@ try {
     .waitFor();
   await button("Clear search", page.locator(".dv-empty")).click();
   assert.equal(await page.locator(".dv-ticker").count(), count);
-  await list(/^Chemicals/);
-  await command("APD");
-  await page.getByLabel("Omit one peer").locator('option[value="LIN"]').waitFor({ state: "attached" });
+  // A withheld subject's inspector cites each filing it waits on, reachable from the keyboard, and tests no peers.
+  for (const subject of subjects.filter((s) => s.held)) {
+    await command(subject.ticker);
+    const warning = page.locator(".dv-issuer-warning");
+    await warning.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    const filing = warning.locator(".dv-held-filings a").first();
+    await filing.waitFor();
+    assert.match(await filing.getAttribute("href"), /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//);
+    await page.keyboard.press("Tab");
+    assert(await filing.evaluate((el) => el === document.activeElement));
+    assert.equal(await page.getByLabel("Omit one peer").count(), 0);
+    assert.equal(await page.locator(".dv-base-chart").count(), 0);
+    await shot("held-" + subject.ticker.toLowerCase());
+    await page.keyboard.press("Escape");
+  }
+  await list(lead.scope);
+  await command(lead.ticker);
+  await page.getByLabel("Omit one peer").locator(`option[value="${lead.omit}"]`).waitFor({ state: "attached" });
   for (const width of [1440, 1280, 1920, 768, 430, 390, 360]) {
     await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
     await nav("Monitor");
@@ -128,14 +152,14 @@ try {
     await check(width, "Monitor");
     if (width === 390) await shot("monitor-" + width);
     await page
-      .getByRole("button", { name: /^Inspect APD .*Air Products/ })
+      .getByRole("button", { name: new RegExp(`^Inspect ${lead.ticker} .*${lead.name}`) })
       .first()
       .click();
-    await page.getByLabel("Omit one peer").selectOption("LIN");
-    await page.locator(".dv-peer-result").getByText(apd.without, { exact: true }).waitFor();
+    await page.getByLabel("Omit one peer").selectOption(lead.omit);
+    await page.locator(".dv-peer-result").getByText(lead.without, { exact: true }).waitFor();
     await page.getByRole("button", { name: "Peers", exact: true }).click();
     await page.getByRole("heading", { name: "Peer sensitivity" }).waitFor();
-    await page.getByText(apd.without, { exact: true }).first().waitFor();
+    await page.getByText(lead.without, { exact: true }).first().waitFor();
     await check(width, "Peers");
     if (width === 390 || width === 1440) await shot("peers-" + width);
     await page.getByRole("button", { name: "Overview", exact: true }).click();
@@ -238,8 +262,8 @@ try {
     console.log(width, checks.length, "checks", errors.length, "errors");
   }
   await nav("Monitor");
-  await command("APD");
-  await page.getByLabel("Omit one peer").locator('option[value="LIN"]').waitFor({ state: "attached" });
+  await command(lead.ticker);
+  await page.getByLabel("Omit one peer").locator(`option[value="${lead.omit}"]`).waitFor({ state: "attached" });
   await page.getByLabel("Question", { exact: true }).fill("Review close assumptions");
   await button("Save to Inbox").click();
   await button("Back to list").click();

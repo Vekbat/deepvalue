@@ -7,6 +7,10 @@ const origin = "http://127.0.0.1:" + (process.env.PORT || 3147);
 const errors = [];
 // An issuer with a memo reviewed on the current evidence opens on it; any other opens on the model brief.
 const briefs = JSON.parse(readFileSync("src/data/briefs.json", "utf8"));
+// An issuer this release withholds pending SEC review keeps no reviewed memo and states no value per share
+// (src/data/universe/pending-filings.json); its page cites each filing it waits on instead.
+const register = JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8"));
+const held = new Map(register.issuers.map(i => [i.ticker, i.events.map(e => e.event.accession)]));
 const archive = new Map(readFileSync("src/ai/saved/research-2026-12-08.jsonl", "utf8")
   .trimEnd().split("\n").map(line => { const row = JSON.parse(line); return [row.ticker, row]; }));
 // Apollo's owned-insurer cross-check uses the current life insurers' median
@@ -75,45 +79,56 @@ for (const [driver, width, height, ticker] of [
     await byline.waitFor();
     assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
     assert.equal(await page.locator(".memo-unsupported").count(), 0);
-    const panel = page.locator("[data-memo-evidence]");
-    const cited = panel.getByRole("button", { name: /Cited figures/ });
-    const all = panel.getByRole("button", { name: /Full model evidence/ });
-    const cells = panel.locator("[data-cell-id]:visible");
-    assert.equal(await cells.count(), 0);
-    await fits();
-    await press(cited);
-    assert.equal(await cited.getAttribute("aria-expanded"), "true");
-    const count = await cells.count();
-    // A withheld local valuation can have only a warning and no figures.
-    const figure = page.locator('article [data-cell-id^="memo/"]').first();
-    if (!count) {
-      assert(!reviewed && briefs[ticker].model === null);
-      assert.equal(await figure.count(), 0);
-      await panel.getByText("No figures in this memo match the current model.").waitFor();
-    }
-    const citedLabels = [...new Set((await cells.locator("span:first-child").allTextContents()).map(label => label.replace(/\s+/g, " ").trim()))];
-    assert.equal(await panel.locator("table:visible").count(), 0);
-    const prose = (await page.locator("article").textContent()).replace(/\s+/g, " ");
-    for (const amount of await cells.locator(".figures").allTextContents()) {
-      assert(prose.includes(amount), ticker + " cited an amount outside its prose");
-    }
-    await fits();
-    await press(all);
-    assert.equal(await cited.getAttribute("aria-expanded"), "false");
-    assert(await cells.count() > 0);
-    const expanded = (await panel.innerText()).replace(/\s+/g, " ");
-    // A reviewed memo can cite more amounts than the model has facts (one fact can hold a range),
-    // so the full evidence must contain every cited fact rather than outnumber the citations.
-    // A specialist memo can also cite the dated quote, which the page header shows instead.
-    for (const label of citedLabels) if (label !== "Share price") assert(expanded.includes(label), ticker + " cites " + label + " outside the full evidence");
-    if (ticker === "HIG") assert(expanded.includes("Combined ratio the 10-K states, Personal Insurance"));
-    if (ticker === "APO") assert(expanded.includes(atheneCrossCheck(row, current.asOf)));
-    await fits();
-    await press(all);
-    assert.equal(await cells.count(), 0);
-    if (count) {
-      await press(figure);
-      assert.equal(await figure.getAttribute("aria-pressed"), "true");
+    let count = 0;
+    if (held.has(ticker)) {
+      assert(!reviewed && briefs[ticker].model === null, ticker + " keeps a reviewed memo while withheld");
+      await page.getByText("Valuation held at last published values", { exact: true }).first().waitFor();
+      await page.getByText(/No current value per share is stated until a reviewer records a decision/).first().waitFor();
+      const body = await page.locator("body").innerText();
+      for (const accession of held.get(ticker).slice(0, 3)) assert(body.includes(accession), ticker + " " + accession);
+      assert.equal(await page.locator('article [data-cell-id^="memo/"]').count(), 0);
+      await fits();
+    } else {
+      const panel = page.locator("[data-memo-evidence]");
+      const cited = panel.getByRole("button", { name: /Cited figures/ });
+      const all = panel.getByRole("button", { name: /Full model evidence/ });
+      const cells = panel.locator("[data-cell-id]:visible");
+      assert.equal(await cells.count(), 0);
+      await fits();
+      await press(cited);
+      assert.equal(await cited.getAttribute("aria-expanded"), "true");
+      count = await cells.count();
+      // A withheld local valuation can have only a warning and no figures.
+      const figure = page.locator('article [data-cell-id^="memo/"]').first();
+      if (!count) {
+        assert(!reviewed && briefs[ticker].model === null);
+        assert.equal(await figure.count(), 0);
+        await panel.getByText("No figures in this memo match the current model.").waitFor();
+      }
+      const citedLabels = [...new Set((await cells.locator("span:first-child").allTextContents()).map(label => label.replace(/\s+/g, " ").trim()))];
+      assert.equal(await panel.locator("table:visible").count(), 0);
+      const prose = (await page.locator("article").textContent()).replace(/\s+/g, " ");
+      for (const amount of await cells.locator(".figures").allTextContents()) {
+        assert(prose.includes(amount), ticker + " cited an amount outside its prose");
+      }
+      await fits();
+      await press(all);
+      assert.equal(await cited.getAttribute("aria-expanded"), "false");
+      assert(await cells.count() > 0);
+      const expanded = (await panel.innerText()).replace(/\s+/g, " ");
+      // A reviewed memo can cite more amounts than the model has facts (one fact can hold a range),
+      // so the full evidence must contain every cited fact rather than outnumber the citations.
+      // A specialist memo can also cite the dated quote, which the page header shows instead.
+      for (const label of citedLabels) if (label !== "Share price") assert(expanded.includes(label), ticker + " cites " + label + " outside the full evidence");
+      if (ticker === "HIG") assert(expanded.includes("Combined ratio the 10-K states, Personal Insurance"));
+      if (ticker === "APO") assert(expanded.includes(atheneCrossCheck(row, current.asOf)));
+      await fits();
+      await press(all);
+      assert.equal(await cells.count(), 0);
+      if (count) {
+        await press(figure);
+        assert.equal(await figure.getAttribute("aria-pressed"), "true");
+      }
     }
     await press(page.getByRole("link", { name: "Reviewed research · " + date(row.asOf) }));
     await page.getByText(/Saved AI memo · Reviewed by AI/).waitFor();
@@ -135,7 +150,7 @@ for (const [driver, width, height, ticker] of [
     await fits();
     await press(page.getByRole("link", { name: "Current memo", exact: true }));
     await byline.waitFor();
-    console.log(ticker, width, count, "current and", row.citations.length, "archived citations verified");
+    console.log(ticker, width, held.has(ticker) ? "withheld," : count + " current and", row.citations.length, "archived citations verified");
   } finally {
     await browser.close();
   }

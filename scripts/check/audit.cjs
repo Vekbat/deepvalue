@@ -4,7 +4,8 @@ const { chromium, webkit } = require("playwright-core");
 const Excel = require("exceljs");
 const base = new URL(process.argv[2] || "http://127.0.0.1:3917");
 assert.ok(["localhost", "127.0.0.1"].includes(base.hostname));
-const { apple, usd, comps, jpmCost, count } = require("./terminalExpected.cjs");
+const { apple, usd, comps, bank, count } = require("./terminalExpected.cjs");
+const { published } = require("./heldIssuers.cjs");
 const growth = "assumptions-dcf/revenueGrowth/y1";
 const cost = "bank-er-assumptions/costOfEquity/value";
 const cell = (p, id) => p.locator('[data-cell-id="' + id + '"]');
@@ -32,7 +33,19 @@ async function download(p, during) {
   };
 }
 
-async function desktop(p) {
+// A view this release withholds pending SEC review (src/data/universe/pending-filings.json): it says so, shows no value
+// per share and opens the filed statements, from the keyboard.
+async function heldView(p, ticker, view) {
+  await go(p, "/company/" + ticker + "?view=" + view);
+  const section = p.locator('[data-held-view="' + view + '"]');
+  await section.getByRole("heading", { name: /withheld pending SEC review/ }).waitFor();
+  assert.equal(await p.locator('[data-cell-id*="perShare"]').count(), 0, ticker + " " + view);
+  await section.getByRole("button", { name: "Open the filed statements" }).press("Enter");
+  await section.waitFor({ state: "detached" });
+  assert.equal(await p.locator("[data-held-view]").count(), 0);
+}
+
+async function appleModel(p) {
   await go(p, "/company/AAPL?view=dcf");
   const price = cell(p, "dcf-summary/perShare/base");
   assert.equal(await price.innerText(), usd(apple.base));
@@ -82,6 +95,36 @@ async function desktop(p) {
   assert.equal(comp("Comps", "H50") + comp("Comps", "I50"), 185275);
   assert.equal(comp("Comps", "C50"), 185275);
   assert.equal(comp("Comps", "C15").toFixed(2), comps.price.toFixed(2));
+}
+
+async function bankModel(p, ticker, expected) {
+  await go(p, "/company/" + ticker + "?view=dcf");
+  await edit(p, cost, "2.999");
+  assert.equal(await p.locator(".cell-input").getAttribute("aria-invalid"), "true");
+  await p.locator(".cell-input").press("Escape");
+  await edit(p, cost, "3");
+  assert.equal(await cell(p, cost).innerText(), "3.00%");
+  const terminal = "bank-er-assumptions/terminalGrowth/value";
+  await edit(p, terminal, "1.5");
+  await edit(p, cost, "2.5");
+  const stress = await p.locator("#work").innerText();
+  assert.doesNotMatch(stress, /\d{1,3}(?:,\d{3}){5,}/);
+  await edit(p, cost, "11");
+  await p.reload({ waitUntil: "networkidle" });
+  assert.equal(await cell(p, cost).innerText(), "11.00%");
+  await button(p, "Start again").click();
+  await p.reload({ waitUntil: "networkidle" });
+  assert.equal(await cell(p, cost).innerText(), expected);
+  await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("quota"); }; });
+  await edit(p, cost, "11");
+  await p.getByText(/could not save your latest changes/).waitFor();
+}
+
+async function desktop(p) {
+  if (apple.held) {
+    await heldView(p, "AAPL", "dcf");
+    console.log("AAPL is withheld pending SEC review: checked its held DCF view in place of its DCF editing and workbooks");
+  } else await appleModel(p);
   const input = p.getByRole("combobox").first();
   await input.focus();
   await p.getByRole("option").first().waitFor();
@@ -98,31 +141,19 @@ async function desktop(p) {
     await button(p, label).press("Enter");
     await p.waitForFunction(() => document.activeElement.matches("#work h2"));
   }
-  await go(p, "/company/JPM?view=dcf");
-  await edit(p, cost, "2.999");
-  assert.equal(await p.locator(".cell-input").getAttribute("aria-invalid"), "true");
-  await p.locator(".cell-input").press("Escape");
-  await edit(p, cost, "3");
-  assert.equal(await cell(p, cost).innerText(), "3.00%");
-  const terminal = "bank-er-assumptions/terminalGrowth/value";
-  await edit(p, terminal, "1.5");
-  await edit(p, cost, "2.5");
-  const stress = await p.locator("#work").innerText();
-  assert.doesNotMatch(stress, /\d{1,3}(?:,\d{3}){5,}/);
-  await edit(p, cost, "11");
-  await p.reload({ waitUntil: "networkidle" });
-  assert.equal(await cell(p, cost).innerText(), "11.00%");
-  await button(p, "Start again").click();
-  await p.reload({ waitUntil: "networkidle" });
-  assert.equal(await cell(p, cost).innerText(), jpmCost);
-  await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("quota"); }; });
-  await edit(p, cost, "11");
-  await p.getByText(/could not save your latest changes/).waitFor();
-  console.log("Desktop editing, reload, validation, search and both Excel downloads passed");
+  // The bank journey runs on JPM, or on the first peer this release publishes if it withholds JPM.
+  if (bank?.ticker !== "JPM") await heldView(p, "JPM", "dcf");
+  if (bank) await bankModel(p, bank.ticker, bank.cost);
+  else console.log("JPM and its peers are withheld pending SEC review: no bank editing journey");
+  console.log("Desktop " + (apple.held ? "held Apple views" : "editing, reload, validation, both Excel downloads") +
+    ", search and " + (bank ? bank.ticker + " editing" : "held bank views") + " passed");
 }
 
 async function phone(p) {
-  await go(p, "/company/AAPL?view=financials");
+  // Touch editing runs on Apple unless this release withholds it pending SEC review. Its stand-ins, like Apple, open on
+  // a figure reported in a 10-K (their latest period is a fiscal year), whose source links to the filing.
+  const subject = published("AAPL", "V", "QCOM");
+  await go(p, "/company/" + subject + "?view=financials");
   await p.getByRole("button", { name: /^Sources/ }).tap();
   await p.setViewportSize({ width: 812, height: 375 });
   const link = p.locator("aside a").first();
@@ -131,6 +162,8 @@ async function phone(p) {
   await button(p, "Clear the selected figure").tap();
   await button(p, "DCF").tap();
   await p.setViewportSize({ width: 375, height: 812 });
+  const before = await cell(p, growth).locator(".cell-text").innerText();
+  if (subject === "AAPL") assert.equal(before, "5.0%");
   await cell(p, growth).tap();
   await button(p, "Edit").tap();
   const draft = p.locator(".cell-input");
@@ -138,7 +171,7 @@ async function phone(p) {
   await draft.fill("5,5");
   await cell(p, "assumptions-dcf/revenueGrowth/y2").tap();
   await p.getByText(/Value unchanged/).waitFor();
-  assert.equal(await cell(p, growth).locator(".cell-text").innerText(), "5.0%");
+  assert.equal(await cell(p, growth).locator(".cell-text").innerText(), before);
   const preloads = [];
   p.on("request", r => {
     const url = new URL(r.url());
