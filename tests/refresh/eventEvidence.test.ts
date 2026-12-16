@@ -205,8 +205,14 @@ it("clears a governance-only 8-K/A on its evidence and holds the whole release f
   const held=[expect.stringMatching(/^JPM\/0000019617-26-654321 unresolved SEC event \(8-K\/A [\d.,]+\): unreviewed amendment$/)];
   // A 5.02 amendment the screen rejects.
   expect(site((await collect("8-K/A",officer.replace("SIGNATURES","Debt issuance SIGNATURES"),["5.02","9.01"])).result)).toEqual(held);
-  // Any other item, routine on an original 8-K or not, including vote results and an earnings release.
-  for(const items of [["1.01","9.01"],["2.02","9.01"],["5.02","8.01","9.01"],["5.07"],["7.01","9.01"],["8.01","9.01"]]){
+  // Governance-only amendments (vote results, e.g. the say-on-pay frequency decision) publish like the original.
+  for(const items of [["5.07"],["5.07","9.01"],["5.04"],["5.08"]]){
+    const notice=current(items.map(item=>"Item "+item+" Amended disclosure.").join(" ")).replace("FORM 8-K","FORM 8-K/A");
+    const amended=(await collect("8-K/A",notice,items)).result;
+    expect([amended.reviews[0].disposition,amended.site,amended.pending],items.join()).toEqual(["governance",[],[]]);
+  }
+  // Any other item, routine on an original 8-K or not, including an earnings release, or vote results mixed with another item.
+  for(const items of [["1.01","9.01"],["2.02","9.01"],["5.02","8.01","9.01"],["5.07","8.01"],["7.01","9.01"],["8.01","9.01"]]){
     const notice=current(items.map(item=>"Item "+item+" Amended disclosure.").join(" ")).replace("FORM 8-K","FORM 8-K/A");
     expect(site((await collect("8-K/A",notice,items)).result),items.join()).toEqual(held);
   }

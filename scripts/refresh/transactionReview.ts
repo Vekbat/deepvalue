@@ -30,9 +30,13 @@ type EventReview = EventTarget & {
 function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=false) {
   // An amendment gets its own review, a passive holder's included: only the original Schedule 13G is routine.
   if (event.form === "SCHEDULE 13G") return "historical";
-  if (event.form !== "8-K") return "unresolved";
+  if (event.form !== "8-K" && event.form !== "8-K/A") return "unresolved";
   const items = event.items.filter(x => x !== "9.01");
+  // Vote results, blackout notices and nomination deadlines carry no valuation
+  // input, in an original or an amendment: an 8-K/A for Item 5.07 commonly adds
+  // the say-on-pay frequency decision. Any other amended item stays unresolved.
   if (items.length && items.every(x => ["5.04", "5.07", "5.08"].includes(x))) return "governance";
+  if (event.form !== "8-K") return "unresolved";
   // A plain results announcement (Item 2.02, optionally 9.01) leaves the model
   // on the last filed statements; no figure from the release is used. With any
   // periodic filing for this issuer in the window, reconciliation or review is
