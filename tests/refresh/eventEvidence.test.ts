@@ -191,8 +191,10 @@ it("distinguishes existing exchange listings and historical agreements from new 
 });
 
 it("clears a governance-only 8-K/A on its evidence and holds the whole release for any other unresolved amendment",async()=>{
-  // Policy (Dec 16 2026, docs/market-refresh.md): only the evidence screen clears an amendment, and only an officer
-  // or director change under Item 5.02. Every other amendment left unresolved holds the release, never one issuer.
+  // Policy (Dec 16 2026, docs/market-refresh.md): an 8-K/A clears only as governance, by its items alone for vote
+  // results, blackout notices and nomination deadlines (5.04, 5.07, 5.08, with 9.01), or on the evidence screen for an
+  // officer or director change under Item 5.02 that states no money, share count or pay. Every other amendment left
+  // unresolved holds the release, never one issuer.
   const officer=current("Item 5.02 The board appointed an officer.").replace("FORM 8-K","FORM 8-K/A")
     .replace('<a href="press.htm">99.1</a>',"104 Cover page");
   const cleared=(await collect("8-K/A",officer,["5.02","9.01"])).result;
@@ -205,6 +207,12 @@ it("clears a governance-only 8-K/A on its evidence and holds the whole release f
   const held=[expect.stringMatching(/^JPM\/0000019617-26-654321 unresolved SEC event \(8-K\/A [\d.,]+\): unreviewed amendment$/)];
   // A 5.02 amendment the screen rejects.
   expect(site((await collect("8-K/A",officer.replace("SIGNATURES","Debt issuance SIGNATURES"),["5.02","9.01"])).result)).toEqual(held);
+  // Regression: an amended officer notice that pays or grants cleared as governance. Any amount of money, share count
+  // or pay wording now fails an amendment's screen, so it holds the release.
+  for(const terms of ["The company will pay the director a $4,000,000 signing bonus.",
+    "The director will receive ten million common shares.","The director will receive four million dollars.",
+    "Her annual salary is unchanged.","He was granted restricted units."])
+    expect(site((await collect("8-K/A",officer.replace("SIGNATURES",terms+" SIGNATURES"),["5.02","9.01"])).result),terms).toEqual(held);
   // Governance-only amendments (vote results, e.g. the say-on-pay frequency decision) publish like the original.
   for(const items of [["5.07"],["5.07","9.01"],["5.04"],["5.08"]]){
     const notice=current(items.map(item=>"Item "+item+" Amended disclosure.").join(" ")).replace("FORM 8-K","FORM 8-K/A");

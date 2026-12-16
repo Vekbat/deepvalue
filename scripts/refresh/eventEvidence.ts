@@ -139,6 +139,23 @@ const EQUITY = String.raw`(?:shares?|stock(?! exchange| market)(?: units?)?|RSUs
 const SHARE_GRANT = new RegExp(String.raw`\b(?:grant|award|issu|allot|sold|sell)\w*\b[^.;]{0,80}\b${EQUITY}\b|\b${EQUITY}\b[^.;]{0,80}\b(?:grant|award|issu|allot|sold)\w*`, "i");
 const items = (t: string) => t.slice(Math.max(t.search(/\bitem \d\.\d\d\b/i), 0));
 
+// An amended officer notice changes what was disclosed; the original's pay terms were reviewed with the original, an
+// amendment's never were. So an 8-K/A clears only if its whole text, explanatory note and exhibit included, states no
+// amount of money, no share or unit count and no pay or award at all ("a $4,000,000 signing bonus", "ten million
+// common shares"). Only the cover's list of registered securities and Item 5.02's standard caption are set aside.
+// Originals keep the narrower screen above.
+const AMENDED_TERMS = new RegExp([
+  String.raw`[$€£¥]|\b(?:USD|EUR|GBP|CHF|JPY|dollars?|euros?|cents?)\b`,
+  String.raw`\b(?:shares?|stock(?! exchange| market)|equity|units?|options?|warrants?|RSUs?|PSUs?)\b`,
+  String.raw`compensat|salar(?:y|ies)|bonus|award|grant|incentive|severance|retention|remunerat|perquisite|retainer`,
+  String.raw`\bfees?\b|\bpa(?:y|ys|id|ying|yable|yment|yments)\b|\bvest`,
+].join("|"), "i");
+function amendedTerms(t: string) {
+  const text = t.replace(/Securities registered pursuant to Section 12\(b\).{1,3000}?(?=Indicate by check mark)/i, " ")
+    .replace(/departure of directors.{0,180}?compensatory arrangements of certain officers/gi, " ");
+  return AMENDED_TERMS.test(text);
+}
+
 function missingAttachment(t:string,event:EventTarget) {
   // A prior employment agreement cited by filing date does not imply a new
   // attachment. Do not excuse undated citations, links or a current exhibit list.
@@ -195,6 +212,7 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
   if (material(t) || material(release) || release.length>12000) return;
   if (event.items.includes("5.02")) {
     if(conflict(full) || conflict(fullShown)) return;
+    if(event.form==="8-K/A" && (amendedTerms(full) || amendedTerms(fullShown))) return;
     if([items(t)+" "+release,items(shown)+" "+releaseShown]
       .some(x=>SHARE_COUNT.test(x) || SHARE_GRANT.test(x))) return;
     const role=/appoint|retir|elect|resign|leadership|officer transition|succeed|step down/i;
