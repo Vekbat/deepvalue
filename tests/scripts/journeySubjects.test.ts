@@ -10,6 +10,7 @@ import populated from "../fixtures/populated-register.json";
 import outsidePeer from "../fixtures/registers/outside-peer.json";
 import airProductsDisney from "../fixtures/registers/air-products-disney.json";
 import appleVisaQualcomm from "../fixtures/registers/apple-visa-qualcomm.json";
+import appleMicronQualcommVisa from "../fixtures/registers/apple-micron-qualcomm-visa.json";
 import eleven from "../fixtures/registers/eleven.json";
 import { modelSnapshot } from "../helpers/modelData";
 import type { Snapshot } from "@/terminal/data";
@@ -39,6 +40,7 @@ const cases: [string, unknown, string[]][] = [
   ["an outside peer alone (ACHC)", outsidePeer, ["APD", "DIS", "AAPL", "JPM", "AAPL"]],
   ["Air Products and Disney", airProductsDisney, ["TRMB", "TRMB", "AAPL", "JPM", "AAPL"]],
   ["Apple, Visa and Qualcomm", appleVisaQualcomm, ["APD", "DIS", "MU", "JPM", "DIS"]],
+  ["Apple, Micron, Qualcomm and Visa", appleMicronQualcommVisa, ["APD", "DIS", "DIS", "JPM", "DIS"]],
   ["eleven issuers with Apple", eleven, ["DIS", "DIS", "V", "BAC", "DIS"]],
 ];
 
@@ -73,11 +75,33 @@ describe("release journey subjects", () => {
     // As if a build published a row for it, or its saved quote were stale.
     const row = { ...rows[0], ticker: "ACHC" };
     expect(checkHeld(register, [...rows, row], date)).toEqual(["ACHC: an outside peer has a Terminal row"]);
-    expect(checkHeld(register, rows, "2026-12-18")).toEqual(["ACHC: outside peer is not quoted at 2026-12-18"]);
+    // The following week's close, from the saved one, so the check survives each Friday's data.
+    const stale = new Date(Date.parse(date + "T00:00:00Z") + 7 * 86_400_000).toISOString().slice(0, 10);
+    expect(checkHeld(register, rows, stale)).toEqual(["ACHC: outside peer is not quoted at " + stale]);
     // A member must be masked and cite its first filing.
     const apd = PendingFilings.parse(airProductsDisney) as FilingRegister;
     const unmasked = (await release({ ...apd, issuers: [] })).rows;
     expect(checkHeld(apd, unmasked, date)).toEqual(expect.arrayContaining(["APD: row is not masked", "DIS: row is not masked"]));
+  });
+
+  it("never picks an issuer the release publishes no value for", { timeout: 120_000 }, async () => {
+    const register = PendingFilings.parse(appleMicronQualcommVisa) as FilingRegister;
+    const { rows } = await release(register);
+    const subjects = journeySubjects(register, rows);
+    // Regression: with Apple, Micron, Qualcomm and Visa held, touch editing fell to Costco, which this release
+    // publishes no value for (excluded after its December special dividend).
+    const costco = rows.find(row => row.ticker === "COST")!;
+    expect([costco.kind, costco.value, subjects.held.has("COST")]).toEqual(["operating", null, false]);
+    const touch = subjects.touch();
+    expect(touch).not.toBe("COST");
+    const row = rows.find(r => r.ticker === touch)!;
+    expect([row.kind, row.value !== null, row.valuation?.dcf != null, row.state !== "lens"]).toEqual(["operating", true, true, true]);
+    // Any issuer without a value fails every journey's test, whatever it would otherwise qualify for.
+    const unvalued = rows.map(r => (r.ticker === touch || r.ticker === "JPM" || r.ticker === "DIS" || r.ticker === "APD")
+      ? { ...r, value: null } : r);
+    const fallback = journeySubjects(register, unvalued);
+    for (const ticker of [fallback.touch(), fallback.bank(), fallback.dcf(), fallback.peerSubject("APD").ticker])
+      expect(unvalued.find(r => r.ticker === ticker)!.value, ticker).not.toBeNull();
   });
 
   it("fails only when no published issuer can carry a journey", { timeout: 120_000 }, async () => {

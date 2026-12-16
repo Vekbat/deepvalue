@@ -36,6 +36,11 @@ function journeySubjects(register, rows) {
   const held = new Set(register.issuers.map((issuer) => issuer.ticker));
   const row = (ticker) => rows.find((r) => r.ticker === ticker);
   const published = (ticker, kind) => !held.has(ticker) && row(ticker)?.kind === kind;
+  // A subject the journey can value: published, of its kind, with a value per share in this release (an issuer the
+  // release excludes, such as Costco after its December special dividend, publishes none).
+  const valued = (ticker, kind) => published(ticker, kind) && row(ticker).value !== null;
+  // A cash flow subject: valued, on the standard model (not a different lens), with a DCF estimate to edit.
+  const cashFlows = (ticker) => valued(ticker, "operating") && row(ticker).state !== "lens" && (row(ticker).valuation?.dcf ?? null) !== null;
   const byCap = (kind) => rows.filter((r) => r.kind === kind).toSorted((a, b) => b.marketCap - a.marketCap).map((r) => r.ticker);
   const name = (ticker) => entries.find((e) => e.ticker === ticker).name;
   const peersOf = (ticker) => (ticker === "DIS" ? DISNEY_PEERS : peerGroups[ticker].tickers);
@@ -44,7 +49,7 @@ function journeySubjects(register, rows) {
   // own. Air Products leads the Terminal journey and Disney the acceptance flows, each the other's stand-in first.
   const peerTest = (ticker) => ({ ticker, name: name(ticker), peers: peersOf(ticker), omit: OMIT[ticker] ?? peersOf(ticker)[0] });
   const peerSubject = (preferred) => peerTest(choose("Terminal peer test",
-    [preferred, ...ROLLING.filter((t) => t !== preferred)], (t) => published(t, "operating")));
+    [preferred, ...ROLLING.filter((t) => t !== preferred)], cashFlows));
 
   // Touch editing and saved cases: an operating issuer in US dollars whose latest twelve months are a fiscal year, so
   // the figure the financials view opens on is reported in a 10-K and its source links to that filing.
@@ -54,15 +59,15 @@ function journeySubjects(register, rows) {
     return financials.currency === "USD" && annual !== undefined && annual === financials.ltm?.incomeStatement?.date;
   };
   const touch = () => choose("touch editing and saved case",
-    [...new Set(["AAPL", "V", "QCOM", ...byCap("operating")])], (t) => published(t, "operating") && fiscalYear(t));
+    [...new Set(["AAPL", "V", "QCOM", ...byCap("operating")])], (t) => cashFlows(t) && fiscalYear(t));
 
   // Bank editing: a bank whose cost of equity the check rebuilds from its peer group's saved betas.
   const bank = () => choose("bank editing", [...new Set(["JPM", ...peerGroups.JPM.tickers, ...byCap("bank")])],
-    (t) => published(t, "bank") && peerGroups[t]?.tickers.every((p) => betas[p]));
+    (t) => valued(t, "bank") && peerGroups[t]?.tickers.every((p) => betas[p]));
 
   // Desktop DCF editing and both workbooks: Apple, whose Dec 8 edits the fixture prices, or else an issuer whose base
   // and year-two growth edit the fixture rebuilds (rollingDcf).
-  const dcf = () => choose("desktop DCF editing", ["AAPL", ...ROLLING], (t) => published(t, "operating"));
+  const dcf = () => choose("desktop DCF editing", ["AAPL", ...ROLLING], cashFlows);
 
   return { held, peerTest, peerSubject, touch, bank, dcf, ROLLING };
 }
