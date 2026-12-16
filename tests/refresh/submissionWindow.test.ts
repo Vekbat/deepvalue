@@ -150,6 +150,24 @@ describe("read-only SEC submission window", () => {
       row(13, "4", "2026-12-28")))).toEqual({ ...empty, events: [id(8), id(10), id(11), id(12)] });
   });
 
+  it.each(["13F-HR", "11-K", "ARS"])("skips only untagged %s filings with no transaction signal", form => {
+    const input = fixture(row(1, form), row(2, form + "/A"), row(3, form), row(4, form),
+      { ...row(5, form), primaryDocDescription: "Merger proxy" }, row(6, "DEF 14A"), row(7, form + " OTHER"));
+    input.filings.recent.isXBRL = [0, false, 1, 0, 0, 0, 0];
+    input.filings.recent.isInlineXBRL = [0, false, 0, true, 0, 0, 0];
+    const { events } = inspectFilingQueue(input, cik, previous, session);
+    expect(events.map(e => e.accession)).toEqual([3, 4, 5, 6, 7].map(id));
+    expect(events[3]).toMatchObject({ form: "DEF 14A", classification: "other" });
+    expect(inspect(fixture(row(8, form))).events).toEqual([id(8)]);
+  });
+
+  it("preserves the exact reviewed set for a replay of the December archive", () => {
+    const accessionNumber = "0000909832-26-000178";
+    const input = fixture({ ...row(1, "ARS", "2026-12-09"), accessionNumber });
+    input.filings.recent.isXBRL = [0];
+    expect(inspectSubmissions(input, cik, "2026-12-08", "2026-12-11").events).toEqual([accessionNumber]);
+  });
+
   it("checks every column and rejects cross-issuer, malformed, empty and duplicate records", () => {
     for (const input of [null, {}, fixture(), fixture(old, old), { ...fixture(old), cik: "123456" },
       { ...fixture(old), cik: Number(cik) }, { ...fixture(old), cik: "0000009999" },

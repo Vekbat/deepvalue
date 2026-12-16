@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { periodic } from "../../src/data/providers/edgar/eligibility";
 import { closeInstant, ZONE } from "../../src/data/reference/exchangeCalendar";
+import { reviewedEvents } from "./reviewedEvents";
 
 const eastern = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE });
 const date = z.iso.date();
@@ -30,6 +31,17 @@ const submissions = z.object({
 
 const ownership = /^(3|4|5|144)(\/A)?$/;
 const prospectus = /^(424B2|FWP)(\/A)?$/;
+// No valuation input: 13F-HR lists a manager's holdings of other issuers, 11-K
+// covers an employee plan's own accounts, and ARS copies an annual report the
+// 10-K already filed. The EDGAR provider maps statements from periodic reports
+// only, but Company Facts (factsAtClose) admits tagged facts from any accepted
+// accession, so require explicit non-XBRL metadata. Proxies, DEF 14A included,
+// stay queued for share-record review.
+const nonStatement = /^(13F-HR|11-K|ARS)(\/A)?$/;
+// Keep archived Dec 8-11 accessions queued. A replay of that window must still
+// present every reviewed row, or transactionReview reports it missing.
+const archived = new Set(reviewedEvents.map(([, accession]) => accession));
+const untagged = (flag: unknown) => flag === 0 || flag === false;
 const transaction = /merger|acquisition|spin[ -]?off|tender offer|exchange offer|proxy|vote|equity offering|common stock/i;
 
 // Unknown forms stay in the review queue. A 424B3 can be a merger prospectus,
@@ -148,6 +160,8 @@ export function inspectFilingQueue(input: unknown, cik: string, previousSession:
     }
     if (typeof period !== "string" || (period && !date.safeParse(period).success)) throw Error("Invalid SEC report period");
     if (routine(form, description)) continue;
+    if (nonStatement.test(form) && !archived.has(accession) && !transaction.test(description) &&
+        untagged(recent.isXBRL?.[i]) && (!recent.isInlineXBRL || untagged(recent.isInlineXBRL[i]))) continue;
     const entry = { cik, accession, filed, period, accepted: new Date(accepted).toISOString() };
     const deferred = accepted > end || filed > session;
     // Validate deferred records too. Proxies can have future meeting dates,

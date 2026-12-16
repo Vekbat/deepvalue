@@ -7,7 +7,7 @@ import directory from "../../scripts/refresh/issuer-baseline.json";
 import { reviewedEvents } from "../../scripts/refresh/reviewedEvents";
 import { Activity } from "../../scripts/refresh/secActivity";
 import { reviewTransactions } from "../../scripts/refresh/transactionReview";
-import type { EventTarget } from "../../scripts/refresh/submissionWindow";
+import { inspectFilingQueue, type EventTarget } from "../../scripts/refresh/submissionWindow";
 
 const expected = new Set(directory.map(r => r.cik_str)).size;
 const steris: EventTarget = {
@@ -141,6 +141,37 @@ it("leaves proxy statements to review: December share records hold their decisio
   const held = reviewTransactions(activity(next, "2026-12-11", "2026-12-18", "APD"));
   expect(held.reviews[0].disposition).toBe("unresolved");
   expect(held.holds.join(" ")).toContain(next.accession);
+});
+
+it("opens no review for untagged 13F-HR, 11-K and ARS filings and none for a plain results release", () => {
+  const cik = steris.cik;
+  const rows: [string, string, string, number][] = [
+    ["0001757898-26-700001", "13F-HR", "", 0], ["0001757898-26-700002", "11-K", "", 0],
+    ["0001757898-26-700003", "ARS", "", 0], ["0001757898-26-700004", "13F-HR/A", "", 0],
+    ["0001757898-26-700005", "8-K", "2.02,9.01", 1],
+  ];
+  const page = (list: typeof rows) => ({ cik, filings: { files: [], recent: {
+    accessionNumber: list.map(r => r[0]), filingDate: list.map(() => "2026-12-15"),
+    acceptanceDateTime: list.map(() => "2026-12-15T20:00:00.000Z"), reportDate: list.map(() => ""),
+    form: list.map(r => r[1]), items: list.map(r => r[2]), primaryDocDescription: list.map(() => ""),
+    isXBRL: list.map(r => r[3]), isInlineXBRL: list.map(r => r[3]),
+  } } });
+  const week = (list: typeof rows) => {
+    const { events } = inspectFilingQueue(page(list), cik, "2026-12-11", "2026-12-18");
+    const none = { count: 0, example: null };
+    return reviewTransactions(Activity.parse({
+      schema: 2, previous: "2026-12-11", session: "2026-12-18", sampled: "2026-12-18T23:00:00.000Z", digest: "a".repeat(64),
+      expected, checked: expected, interrupted: false, failures: [],
+      changes: [{ symbol: "STE", periodic: none, deferred: none, reports: [],
+        events: { count: events.length, example: events[0].accession }, queue: events }],
+    }));
+  };
+  expect(week(rows)).toMatchObject({ holds: [], reviews: [{ accession: "0001757898-26-700005", disposition: "filed-basis" }] });
+  // A tagged plan report could reach Company Facts, so it stays in review.
+  const tagged = week([...rows, ["0001757898-26-700006", "11-K", "", 1]]);
+  expect(tagged.reviews.map(r => [r.accession, r.form, r.disposition])).toEqual([
+    ["0001757898-26-700005", "8-K", "filed-basis"], ["0001757898-26-700006", "OTHER", "unresolved"]]);
+  expect(tagged.holds).toHaveLength(1);
 });
 
 it("preserves historical accounts, excludes only invalid headlines and removes notes when a later period covers the event", () => {
