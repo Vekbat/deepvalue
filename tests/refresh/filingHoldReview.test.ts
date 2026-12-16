@@ -174,27 +174,58 @@ it("keeps a release note until a 10-Q or 10-K filed on or after it is saved, wha
   expect(releaseReflected(release, "2026-12-15")).toBe(true);
 });
 
+// ── Routine forms skip their amendments too (policy, Dec 16 2026) ────────────
+it("skips an amended insider or pricing-supplement form exactly as it skips the original", () => {
+  // 3, 4, 5 and 144 report insider holdings and sales; 424B2 and FWP price structured notes. None is a model input, in
+  // an original or an amendment, so both leave the queue alike (docs/market-refresh.md). A transaction description
+  // keeps a pricing supplement, original or amended, for review; an insider form never is.
+  const page = (form: string, description: string) => {
+    const { cik, input } = submissions(form, 700);
+    input.filings.recent.primaryDocDescription = [description];
+    return { cik, input };
+  };
+  const queued = (form: string, description = "") => {
+    const { cik, input } = page(form, description);
+    return inspectFilingQueue(input, cik, "2026-12-18", "2026-12-24").events.map(e => e.form);
+  };
+  for (const form of ["3", "4", "5", "144", "424B2", "FWP"]) {
+    expect([queued(form), queued(form + "/A")], form).toEqual([[], []]);
+    const deal = "Merger consideration";
+    expect(queued(form + "/A", deal), form).toEqual(queued(form, deal).map(f => f + "/A"));
+  }
+  expect(queued("FWP/A", "Merger consideration")).toEqual(["FWP/A"]);
+  expect(queued("4/A", "Merger consideration")).toEqual([]);
+  // Any other amendment keeps its identity and stays queued.
+  expect(queued("8-K/A")).toEqual(["8-K/A"]);
+});
+
 // ── Round 3, 6. Only the issuer's own periodic report retires a release note ──
 it("never retires a release note on a report another registrant filed (Athene's in Apollo's statements)", () => {
   // Apollo's saved statements cite Athene's own 10-Ks (CIK 0001527469); four saved companies cite another registrant.
   const apo = (apollo as { financials: CompanyFinancials }).financials;
   const athene = apo.filings.find(f => f.cik && f.cik !== apo.identity.cik)!;
   expect(athene.cik).toBe("0001527469");
-  const release = { ticker: "APO", symbol: "APO", event: filing("APO", 31, { classification: "results", items: ["2.02", "9.01"], filed: "2026-12-10" }) };
-  const register = { ...empty("2026-12-11"), releases: [release] };
-  // Athene files a 10-Q after Apollo's release; Apollo's own latest report is still its Nov 5 10-Q.
-  const later = { ...athene, form: "10-Q", accession: "0001527469-26-000099", filed: "2026-12-15" };
+  // Apollo's own latest periodic report, read from its saved statements, so the case survives its next 10-Q or 10-K.
+  const own = apo.filings.filter(f => f.cik === undefined && /^10-[KQ]/.test(f.form))
+    .reduce((a, b) => (b.filed > a.filed ? b : a));
+  const day = (from: string, days: number) => new Date(Date.parse(from + "T00:00:00Z") + days * 86_400_000).toISOString().slice(0, 10);
+  const asOf = [day(own.filed, 2), "2026-12-11"].sort().at(-1)!;
+  const filed = day(asOf, -1), after = day(asOf, 4);
+  const release = { ticker: "APO", symbol: "APO", event: filing("APO", 31, { classification: "results", items: ["2.02", "9.01"],
+    filed, accepted: filed + "T20:00:00.000Z", period: filed }) };
+  const register = { ...empty(asOf), releases: [release] };
+  // Athene files a 10-Q after Apollo's release; Apollo's own latest report is still the one saved.
+  const later = { ...athene, form: "10-Q", accession: "0001527469-26-000099", filed: after };
   const statements = { ...apo, filings: [...apo.filings, later] };
   const basis = statementBasis(statements);
-  expect([basis.form, basis.filed]).toEqual(["10-Q", "2026-11-05"]);
-  expect(basis.accession).not.toBe(later.accession);
+  expect([basis.form, basis.filed, basis.accession]).toEqual([own.form, own.filed, own.accession]);
   expect(pendingReleases("APO", basis, register)).toEqual([release]);
   // The weekly register reads the same basis (scripts/refresh/liveStage.ts), so the note is carried.
   const review: FilingReview = { pending: [], releases: [], latestFiled: { APO: basis.filed } };
-  expect(nextRegister("2026-12-18", review, register, { date: "2026-12-11", rows: [] }).releases).toEqual([release]);
+  expect(nextRegister(day(asOf, 7), review, register, { date: asOf, rows: [] }).releases).toEqual([release]);
   // Apollo's own 10-Q on or after the release retires it.
-  const own = { form: "10-Q", accession: "0001858681-26-000099", filed: "2026-12-15" };
-  expect(pendingReleases("APO", statementBasis({ ...statements, filings: [...statements.filings, own] }), register)).toEqual([]);
+  const next = { form: "10-Q", accession: "0001858681-26-000099", filed: after };
+  expect(pendingReleases("APO", statementBasis({ ...statements, filings: [...statements.filings, next] }), register)).toEqual([]);
 });
 
 // ── 5. A hold's evidence note is bounded ──────────────────────────────────────
