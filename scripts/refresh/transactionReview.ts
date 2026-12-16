@@ -124,12 +124,15 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
         // A carried filing is never re-routed by this week's classifier or
         // periodic reports. Only an explicit, evidence-bound review clears it.
         //
-        // Amendments (policy, Dec 16 2026): route() never clears one, so every /A reaches the evidence screen. The
-        // screen clears exactly one kind: an 8-K/A whose only items are 5.02 (with 7.01 and 9.01 at most) and whose
-        // full text and exhibit describe an officer or director change with no transaction, share or money wording
-        // (`governance`). Any other amendment, and any 5.02 amendment the screen rejects, stays unresolved, and
-        // siteLevel holds the whole release for it rather than withholding one issuer. Untagged 13F-HR, 11-K and ARS
-        // filings and their /A never reach this queue (submissionWindow.ts): they carry no valuation input.
+        // Amendments (policy, Dec 16 2026) clear on exactly two routes, both `governance`. route() clears an 8-K/A
+        // whose only items are 5.04, 5.07 or 5.08 (with 9.01), as it does the original: vote results, blackout notices
+        // and nomination deadlines carry no valuation input. The evidence screen clears an 8-K/A whose only items are
+        // 5.02 (with 7.01 and 9.01 at most) when its full text, explanatory note and exhibit describe an officer or
+        // director change and state no transaction, money amount, share count or pay (eventEvidence.ts). Any other
+        // amendment, and any 5.02 amendment the screen rejects, stays unresolved, and siteLevel holds the whole release
+        // for it rather than withholding one issuer. Some amendments never reach this queue (submissionWindow.ts), like
+        // their originals: insider forms 3, 4, 5 and 144 and pricing supplements 424B2 and FWP (the latter queued when
+        // the description names a transaction), and untagged 13F-HR, 11-K and ARS filings, none a valuation input.
         row.disposition = route(event, reports);
         if (row.disposition === "unresolved" && documents.length) {
           const decision = reviewEventEvidence(symbol, event, documents);
@@ -220,19 +223,30 @@ export function carriedClearance(symbol: string, event: EventTarget, session: st
  * decision on record (carriedClearance), and every earnings release note that leaves it is reflected by a 10-Q or
  * 10-K for that issuer filed on or after the release, in the statements this release saves (`latestFiled`, the
  * issuer's own latest periodic report). An empty register after a populated one therefore needs evidence for each
- * filing. Throws on the first gap.
+ * filing, and an entry it keeps must match the published entry in every field. Throws on the first gap.
  */
 export function verifyCleared(register: PendingFilings, prior: PendingFilings,
   latestFiled: (ticker: string) => string | null, decisions: readonly ReviewedEvent[] = reviewedEvents) {
-  const listed = new Set(pendingEvents(register).map(row => key(row.symbol, row.event.accession)));
-  for (const { symbol, ticker, event } of pendingEvents(prior)) {
-    if (listed.has(key(symbol, event.accession))) continue;
+  // An entry the register keeps must be the published one exactly: its issuer and every field of the filing (the event
+  // digest), so a changed filing date cannot retire a note, or a changed form or item re-route a filing, unseen.
+  const kept = (rows: readonly { symbol: string; ticker: string; event: EventTarget }[]) =>
+    new Map(rows.map(row => [key(row.symbol, row.event.accession), row]));
+  const unchanged = (row: { ticker: string; event: EventTarget }, retained: { ticker: string; event: EventTarget }) => {
+    if (retained.ticker !== row.ticker || digest(retained.event) !== digest(row.event))
+      throw Error(row.ticker + " " + row.event.accession + " changed while it stayed in the register");
+  };
+  const listed = kept(pendingEvents(register));
+  for (const row of pendingEvents(prior)) {
+    const { symbol, ticker, event } = row;
+    const retained = listed.get(key(symbol, event.accession));
+    if (retained) { unchanged(row, retained); continue; }
     const reason = carriedClearance(symbol, event, register.asOf, decisions);
     if (reason) throw Error(ticker + " " + event.accession + " left the register without clearance: " + reason);
   }
-  const noted = new Set(register.releases.map(row => key(row.symbol, row.event.accession)));
+  const noted = kept(register.releases);
   for (const release of prior.releases) {
-    if (noted.has(key(release.symbol, release.event.accession))) continue;
+    const retained = noted.get(key(release.symbol, release.event.accession));
+    if (retained) { unchanged(release, retained); continue; }
     if (!releaseReflected(release, latestFiled(release.ticker)))
       throw Error(release.ticker + " " + release.event.accession + " release note removed before a periodic report reflects it");
   }

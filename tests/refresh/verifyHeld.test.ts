@@ -78,6 +78,29 @@ describe("every filing and note leaving the register is cleared (b)", () => {
   });
 });
 
+describe("an entry the register keeps is the published entry exactly", () => {
+  const prior = PendingFilings.parse(populated);
+  const next = (change: (register: PendingFilings) => void) => {
+    const register = PendingFilings.parse({ ...structuredClone(prior), asOf: "2026-12-18" });
+    change(register);
+    return PendingFilings.parse(register);
+  };
+  it("rejects a retained release or filing whose fields changed under the same accession", () => {
+    verifyCleared(next(() => {}), prior, () => null, []);
+    // Regression: Apple's release was matched by symbol and accession only, so moving its filing date back to before
+    // the saved 10-Q passed and the release note silently disappeared from every page.
+    const moved = next(r => Object.assign(r.releases.find(x => x.ticker === "AAPL")!.event,
+      { filed: "2026-10-01", accepted: "2026-10-01T21:05:00.000Z", period: "2026-10-01" }));
+    expect(() => verifyCleared(moved, prior, () => "2026-10-31", [])).toThrow(/AAPL 0000320193-26-900112 changed while it stayed in the register/);
+    // A carried filing likewise: a changed form, item or date is a different filing.
+    const [{ ticker }] = pendingEvents(prior);
+    for (const change of [{ items: ["8.01", "9.01"] }, { accepted: "2026-12-09T23:05:00.000Z" },
+      { filed: "2026-12-01", accepted: "2026-12-01T21:05:00.000Z", period: "2026-12-01" }])
+      expect(() => verifyCleared(next(r => Object.assign(r.issuers.find(i => i.ticker === ticker)!.events[0].event, change)), prior, () => null, []),
+        JSON.stringify(change)).toThrow(new RegExp(ticker + " .* changed while it stayed in the register"));
+  });
+});
+
 describe("only a plain earnings release is listed on the filed statements (c)", () => {
   const listed = (items: string[]) => ({ ...published, releases: [{ ticker: "AAPL", symbol: "AAPL",
     event: filing("AAPL", 2, { classification: "results", items, filed: "2026-12-10", accepted: "2026-12-10T20:00:00.000Z", period: "2026-12-10" }) }] });
