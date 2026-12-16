@@ -5,7 +5,7 @@ import { EventEvidence, reviewEventEvidence } from "./eventEvidence";
 import { Activity } from "./secActivity";
 import type { EventTarget, PeriodicTarget } from "./submissionWindow";
 import { filingLabel } from "../../src/data/universe/filingHolds";
-import { isMember, MAX_WITHHELD_ISSUERS, PendingFilings, pendingEvents, RECEIPT_ISSUERS, workspaceTicker, type PendingEvent } from "./pendingFilings";
+import { isMember, PendingFilings, pendingEvents, RECEIPT_ISSUERS, workspaceTicker, type PendingEvent } from "./pendingFilings";
 
 const previousClose = "2026-12-08";
 const key = (symbol: string, accession: string) => symbol + "/" + accession;
@@ -52,13 +52,13 @@ function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=fa
   return "unresolved";
 }
 
-/** An unresolved event withholds only its issuer, except where that cannot be
- * shown to be safe: an unknown form, an amendment, a filing for an issuer the
+/** An unresolved event withholds only its issuer, whatever its form and however
+ * many issuers are withheld, except where that cannot be shown to be safe: an
+ * amendment, a filing for an issuer the
  * public receipt values directly, or one inside the fixed December review
  * window, which must match the reviewed archive exactly. */
 export function siteLevel(event: EventTarget, ticker: string, coversArchive: boolean): string | null {
   if (coversArchive) return "outside the reviewed December archive";
-  if (event.form === "OTHER") return "unknown form";
   if (event.form.endsWith("/A")) return "unreviewed amendment";
   if (RECEIPT_ISSUERS.includes(ticker)) return "issuer anchors the public receipt";
   return null;
@@ -153,9 +153,8 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
     }
   }
   if (missing.size) site.push("Missing reviewed SEC events: " + [...missing].join(", "));
+  // No limit on withheld issuers (owner decision, Dec 16 2026): the release publishes unless a site-level check fails.
   const issuers = new Set(pending.map(row => row.ticker));
-  if (issuers.size > MAX_WITHHELD_ISSUERS)
-    site.push(issuers.size + " issuers with unresolved SEC events exceed the limit of " + MAX_WITHHELD_ISSUERS);
   // A held issuer leaves the register once none of its filings remains unresolved.
   const released = register.issuers.map(i => i.ticker).filter(t => !issuers.has(t)).sort();
   reviews.sort((a,b) => key(a.symbol,a.accession).localeCompare(key(b.symbol,b.accession), "en-US"));

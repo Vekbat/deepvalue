@@ -29,7 +29,6 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
   for(const reason of overrideHolds(periods)) add("financials",reason);
   // Name every withheld issuer, the value it is held at and the filings that
   // hold it, so the verdict shows what this release leaves unpublished.
-  // The register's schema caps it at MAX_WITHHELD_ISSUERS: a longer list never parses.
   const register=report.register===undefined ? undefined : PendingFilings.parse(report.register);
   for(const {ticker,held,events} of register?.issuers ?? [])
     add("filings","withheld pending SEC review: "+events.map(e=>filingLabel(e.event)).join("; "),ticker,

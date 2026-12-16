@@ -14,7 +14,7 @@ import directory from "../../scripts/refresh/issuer-baseline.json";
 import { ReviewHold } from "../../scripts/refresh/holds";
 import { checkActivity } from "../../scripts/refresh/liveFilings";
 import { explainChanges } from "../../scripts/refresh/liveStage";
-import { carriedReview, MAX_WITHHELD_ISSUERS, nextRegister, PendingFilings, registerSummary, type FilingReview, type PendingEvent } from "../../scripts/refresh/pendingFilings";
+import { carriedReview, nextRegister, PendingFilings, registerSummary, type FilingReview, type PendingEvent } from "../../scripts/refresh/pendingFilings";
 import type { ReviewedEvent } from "../../scripts/refresh/reviewedEvents";
 import { Activity } from "../../scripts/refresh/secActivity";
 import type { EventTarget } from "../../scripts/refresh/submissionWindow";
@@ -66,7 +66,7 @@ it("withholds only the issuer of an unresolved results 8-K, publishes the rest a
   // Everything a reviewer must settle is still listed.
   expect(events.holds).toEqual([expect.stringContaining(release.accession)]);
   const text = readFileSync(summary, "utf8");
-  expect(text).toContain("Withheld issuers · 1 of at most " + MAX_WITHHELD_ISSUERS);
+  expect(text).toContain("### Withheld issuers · 1\n");
   expect(text).toContain(filingLink(release));
   expect(text).toContain("clear with a `STE` row for `" + release.accession + "`");
   expect(text).not.toContain("SEC review required before publication");
@@ -104,10 +104,9 @@ it("holds the whole release for an unreconciled periodic report, with or without
     [], undefined, empty("2026-12-11"))).toThrow("Unreconciled periodic reports");
 });
 
-it("holds the whole release for amendments, unknown forms, the receipt issuer and a review that no longer matches", () => {
+it("holds the whole release for amendments, the receipt issuer and a review that no longer matches", () => {
   const cases: [Change, string][] = [
     [{ symbol: "STE", queue: [filing("STE", 2, { form: "8-K/A", items: ["5.02"], classification: "other" })] }, "unreviewed amendment"],
-    [{ symbol: "STE", queue: [filing("STE", 3, { form: "OTHER", items: [], classification: "other" })] }, "unknown form"],
     [{ symbol: "HCA", queue: [filing("HCA", 4)] }, "issuer anchors the public receipt"],
   ];
   for (const [change, reason] of cases) {
@@ -130,21 +129,31 @@ const backlog = (n: number) => members.entries.map(e => e.ticker)
   .filter(t => t !== "HCA" && directory.some(r => r.ticker === t && String(r.cik_str).padStart(10, "0") === members.entries.find(e => e.ticker === t)!.cik))
   .slice(0, n).map((symbol, i) => ({ symbol, queue: [filing(symbol, 10 + i, { items: ["8.01"], classification: "other" })] }));
 
-it("withholds up to " + MAX_WITHHELD_ISSUERS + " issuers and holds the whole release for one more", () => {
-  const at = reviewTransactions(week(backlog(MAX_WITHHELD_ISSUERS)));
+it("withholds any number of issuers, and an unknown form withholds only its issuer", () => {
+  // No limit (owner decision, Dec 16 2026): a Dec 8-11-sized backlog of 58 issuers still publishes.
+  const n = 60;
+  const at = reviewTransactions(week(backlog(n)));
   expect(at.site).toEqual([]);
-  expect(new Set(at.pending.map(p => p.ticker)).size).toBe(MAX_WITHHELD_ISSUERS);
+  expect(new Set(at.pending.map(p => p.ticker)).size).toBe(n);
   const rows = at.pending.map(p => ({ ticker: p.ticker, price: 10, value: 12, method: "DCF", gap: 0.2 }));
-  expect(nextRegister("2026-12-18", review(at), empty("2026-12-11"), published(rows)).issuers).toHaveLength(MAX_WITHHELD_ISSUERS);
-  const over = reviewTransactions(week(backlog(MAX_WITHHELD_ISSUERS + 1)));
-  expect(over.site).toEqual([(MAX_WITHHELD_ISSUERS + 1) + " issuers with unresolved SEC events exceed the limit of " + MAX_WITHHELD_ISSUERS]);
-  expect(() => checkActivity(probe(week(backlog(MAX_WITHHELD_ISSUERS + 1))), "2026-12-11", "2026-12-18", [], undefined,
-    empty("2026-12-11"))).toThrow("exceed the limit");
-  // Nor can a register that long be committed.
-  const long = { ...empty("2026-12-18"), issuers: backlog(MAX_WITHHELD_ISSUERS + 1).map(({ symbol, queue }) =>
-    ({ ticker: symbol, held: { asOf: "2026-12-11", price: 1, value: 1, method: "DCF", gap: 0 }, events: [{ symbol, event: queue[0] }] }))
-    .sort((a, b) => a.ticker.localeCompare(b.ticker)) };
-  expect(PendingFilings.safeParse(long).success).toBe(false);
+  const register = nextRegister("2026-12-18", review(at), empty("2026-12-11"), published(rows));
+  expect(register.issuers).toHaveLength(n);
+  expect(PendingFilings.safeParse(register).success).toBe(true);
+  expect(() => checkActivity(probe(week(backlog(n))), "2026-12-11", "2026-12-18", [], undefined, empty("2026-12-11")))
+    .not.toThrow();
+  // An unknown form is withheld like any other unresolved event, and its register entry parses.
+  const unknown = filing("STE", 3, { form: "OTHER", items: [], classification: "other" });
+  const other = reviewTransactions(week([{ symbol: "STE", queue: [unknown] }]));
+  expect(other.site).toEqual([]);
+  expect(other.pending.map(p => [p.ticker, p.event.form])).toEqual([["STE", "OTHER"]]);
+  const held = nextRegister("2026-12-18", review(other), empty("2026-12-11"),
+    published([{ ticker: "STE", price: 210.5, value: 250.25, method: "DCF", gap: 0.19 }]));
+  expect(held.issuers.map(i => i.ticker)).toEqual(["STE"]);
+  expect(PendingFilings.safeParse(held).success).toBe(true);
+  expect(registerSummary(held)).toContain("[SEC filing filed ");
+  // An amendment still never enters the register.
+  const amended = { ...held, issuers: held.issuers.map(i => ({ ...i, events: i.events.map(e => ({ ...e, event: { ...e.event, form: "8-K/A" } })) })) };
+  expect(PendingFilings.safeParse(amended).success).toBe(false);
 });
 
 function source(event: EventTarget): ReviewedEvent[4] {

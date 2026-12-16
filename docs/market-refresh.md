@@ -110,15 +110,14 @@ Use 260 days for semiannual HK and Australian share counts and 220 for MPLX and 
 
 ### Withheld issuers
 
-An SEC event the refresh cannot route, and no reviewer has decided, withholds its issuer rather than the release. The issuer keeps the headline the site last published: the close, value per share, method and gap from that release's Terminal row, dated. Its company page, Terminal row, Memo tab and workbook show those held values with the form, filing date, accession and SEC link of every filing awaiting review, and no current valuation. Its pinned memo is not used; the Memo tab shows the current model brief, which states no value. Every other issuer publishes normally. The register is [pending-filings.json](../src/data/universe/pending-filings.json), written by the stage and checked by the manifest, the proposal verifier and the reconciliation.
+An SEC event the refresh cannot route, and no reviewer has decided, withholds its issuer rather than the release, including an unknown form (`OTHER`). There is no limit on how many issuers one week withholds; check the step summary's count each week, since a sudden jump usually means a classifier regression rather than a busy filing week. The issuer keeps the headline the site last published: the close, value per share, method and gap from that release's Terminal row, dated. Its company page, Terminal row, Memo tab and workbook show those held values with the form, filing date, accession and SEC link of every filing awaiting review, and no current valuation. Its pinned memo is not used; the Memo tab shows the current model brief, which states no value. Every other issuer publishes normally. The register is [pending-filings.json](../src/data/universe/pending-filings.json), written by the stage and checked by the manifest, the proposal verifier and the reconciliation.
 
 The whole release still holds, as before, for:
 
 - a periodic report that does not reconcile, a periodic amendment or more than one report for an issuer;
-- an unknown form (`OTHER`) or an amended event filing (`/A`);
+- an amended event filing (`/A`);
 - HCA, which the public receipt and share image value directly;
 - a recorded review that no longer matches its filing, incomplete SEC coverage or a missing December archive event;
-- more than 25 withheld issuers in one week;
 - every valuation and coverage hold in `explainChanges`. A withheld issuer's model is still measured and compared each week, so a beta, method, sign, availability or risk change in it holds the release even while its value is not shown.
 
 A withheld issuer stays in the register every week, at the values it was first held at, and its filings are never re-routed by a later week's rules. To clear one, review the filing and append a row to [reviewedEvents.ts](../scripts/refresh/reviewedEvents.ts) with the symbol, accession, disposition, the event digest and the hashes of the filing's own sec.gov documents. A `withhold` or `filed-basis` disposition also needs its note in [transactionNotes.ts](../src/data/universe/transactionNotes.ts). The next run releases the issuer and publishes its current valuation, still subject to every valuation hold. The step summary and the proposal list each withheld issuer, its held value and the exact row that clears each filing.

@@ -77,7 +77,9 @@ const finite = (value: number | null | undefined): value is number => typeof val
 /** "8-K items 2.01, 9.01 filed Dec 15, 2026 (SEC 0001234567-26-000123)": form, date and accession, as filed. */
 export function filingLabel(event: FilingCitation): string {
   const items = event.items.length ? " items " + event.items.join(", ") : "";
-  return event.form + items + " filed " + day(event.filed) + " (SEC " + event.accession + ")";
+  // The queue labels a form it has no rule for "OTHER"; readers see a plain name and the accession link.
+  const form = event.form === "OTHER" ? "SEC filing" : event.form;
+  return form + items + " filed " + day(event.filed) + " (SEC " + event.accession + ")";
 }
 
 /** What was last published, in words, with its date and the close it was measured against. Never a current value. */

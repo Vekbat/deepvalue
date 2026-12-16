@@ -6,8 +6,6 @@ import { EventEntry, type EventTarget } from "./submissionWindow";
 import baseline from "./issuer-baseline.json";
 import members from "../../src/data/universe/manifest.json";
 
-/** More withheld issuers than this holds the whole release: a backlog that size needs a person, not a weekly refresh. */
-export const MAX_WITHHELD_ISSUERS = 25;
 /**
  * Issuers the public receipt (scripts/check/public.mjs) and the share image (scripts/universe/share-figures.ts)
  * value directly. Withholding one would break the post-release checks, so an unresolved filing for it holds the
@@ -45,7 +43,7 @@ const Release = z.strictObject({
  * cited note until a periodic report reflects them.
  */
 export const PendingFilings = z.strictObject({
-  schema: z.literal(1), asOf: day, issuers: z.array(Issuer).max(MAX_WITHHELD_ISSUERS), releases: z.array(Release).max(1000),
+  schema: z.literal(1), asOf: day, issuers: z.array(Issuer).max(1000), releases: z.array(Release).max(1000),
 }).superRefine(({ asOf, issuers, releases }, ctx) => {
   const end = closeInstant(asOf);
   const fail = (message: string) => ctx.addIssue({ code: "custom", message });
@@ -60,8 +58,8 @@ export const PendingFilings = z.strictObject({
     if ((held === null) === isMember(ticker)) fail(ticker + " held valuation does not match membership");
     if (held && held.asOf >= asOf) fail(ticker + " held valuation is not from an earlier release");
     for (const { symbol, event } of events) {
-      // Unknown forms and amendments hold the whole release. They never enter the register.
-      if (event.form === "OTHER" || event.form.endsWith("/A")) fail(ticker + " unsupported form " + event.form);
+      // Amendments hold the whole release. They never enter the register.
+      if (event.form.endsWith("/A")) fail(ticker + " unsupported form " + event.form);
       if (event.accepted > end || event.filed > asOf) fail(ticker + " filing after the close");
       if (workspaceTicker(symbol, event.cik) !== ticker) fail(ticker + " issuer mismatch");
     }
@@ -142,7 +140,7 @@ type Listed = Omit<FilingRegister["issuers"][number], "held"> & { held?: FilingR
 export function registerSummary(register: { issuers: readonly Listed[]; releases?: FilingRegister["releases"] },
   released: readonly string[] = []) {
   const count = register.issuers.length;
-  const lines = ["### Withheld issuers · " + count + " of at most " + MAX_WITHHELD_ISSUERS, ""];
+  const lines = ["### Withheld issuers · " + count, ""];
   if (!count) lines.push("None. Every issuer publishes this week's valuation.", "");
   for (const { ticker, held, events } of register.issuers) {
     // Before staging, a new hold's values are not yet read from the published release.
