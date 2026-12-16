@@ -266,7 +266,8 @@
   line-height: 1.45;
 }
 .dv-terminal .dv-side .dv-held-filings a {
-  display: inline-block;
+  /* A block keeps the list marker on the first line when the citation wraps. */
+  display: block;
   min-height: 24px;
   color: var(--amber);
   text-decoration: underline;
