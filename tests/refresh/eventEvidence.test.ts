@@ -118,15 +118,16 @@ it.each(["8-K","8-K/A"])("screens the entire %s officer notice, including the ex
     expect((await inspect(extra)).result.holds).toHaveLength(1);
 });
 
-it.each([[],["7.01"],["8.01"]])("never clears an Item 2.02 earnings release automatically (%j)",async(...extra)=>{
-  // Word lists could not catch every guidance, issuance or debt disclosure in
-  // a release (footnote markers, split words, synonyms), so every release
-  // goes to a reviewer, who records "filed-basis" or "reconciled".
+it.each([[],["7.01"],["8.01"]])("keeps Item 2.02 off the model and holds mixed releases (%j)",async(...extra)=>{
+  // The filing items decide whether to retain the last statements. No exhibit
+  // or guidance language is allowed to update them or prove reconciliation.
   const items=["2.02",...extra.flat(),"9.01"];
   const body=current("Item 2.02 Quarterly financial results."+extra.flat().map(item=>" Item "+item+" Release.").join(""));
   const press=(text:string)=>collect("8-K",body,items,"Fourth quarter financial results for the fiscal year."+text);
   const {activity,documents,urls,result}=await press("");
-  expect(result.holds).toHaveLength(1);
+  const disposition = extra.length ? "unresolved" : "filed-basis";
+  expect(result.reviews[0]).toMatchObject({ disposition, sources: [], periodicAccession: null });
+  expect(result.holds).toHaveLength(extra.length ? 1 : 0);
   // Nothing is fetched or kept for an automatic decision.
   expect(urls).toEqual([]);
   expect(documents).toEqual([]);
@@ -138,7 +139,7 @@ it.each([[],["7.01"],["8.01"]])("never clears an Item 2.02 earnings release auto
   for(const signal of [" We expect diluted EPS of $5.10 to $5.20 next fiscal year.",
     " We placed $500 million of Senior Notes1 with institutional investors."," We closed a $300 million term-loan facility.",
     " We raised US$500 million in a private sale."," We expect dilu<!-- break -->ted EPS of $5.10."])
-    expect((await press(signal)).result.holds,signal).toHaveLength(1);
+    expect((await press(signal)).result.reviews[0].disposition,signal).toBe(disposition);
 });
 
 it("distinguishes existing exchange listings and historical agreements from new debt and attachments",async()=>{

@@ -15,12 +15,12 @@ const steris: EventTarget = {
   accepted: "2026-12-09T21:33:38.000Z", form: "8-K", period: "2026-12-09",
   classification: "transaction", items: ["2.01", "2.03", "9.01"],
 };
-function activity(event: EventTarget, previous = "2026-12-08", session = "2026-12-11"): Activity {
+function activity(event: EventTarget, previous = "2026-12-08", session = "2026-12-11", symbol = "STE"): Activity {
   const none = { count: 0, example: null };
   return Activity.parse({
     schema: 2, previous, session, sampled: session + "T23:00:00.000Z", digest: "a".repeat(64),
     expected, checked: expected, interrupted: false, failures: [],
-    changes: [{ symbol: "STE", periodic: none, deferred: none, reports: [],
+    changes: [{ symbol, periodic: none, deferred: none, reports: [],
       events: { count: 1, example: event.accession }, queue: [event] }],
   });
 }
@@ -56,6 +56,17 @@ it("withholds a reviewed acquisition, detects missing rows and rejects changed i
   expect(changed.digest).not.toBe(result.digest);
 });
 
+it("preserves Costco's reviewed dividend exclusion even though the filing lists only results and exhibits", () => {
+  const cost: EventTarget = {
+    cik: "0000909832", accession: "0000909832-26-000181", filed: "2026-12-10",
+    accepted: "2026-12-10T21:20:01.000Z", form: "8-K", period: "2026-12-10",
+    classification: "results", items: ["2.02", "9.01"],
+  };
+  const reviewed = reviewTransactions(activity(cost, "2026-12-08", "2026-12-11", "COST"));
+  expect(reviewed.withheld).toEqual(["COST"]);
+  expect(reviewed.reviews[0]).toMatchObject({ disposition: "withhold", note: expect.stringContaining("special dividend") });
+});
+
 it("routes later routine filings but stops on opaque, mixed, amended or unreviewed material events", () => {
   const future = { ...steris, accession: "0001757898-26-654321", accepted: "2026-12-15T20:00:00.000Z",
     filed: "2026-12-15", period: "2026-12-15", classification: "other" as const };
@@ -67,17 +78,69 @@ it("routes later routine filings but stops on opaque, mixed, amended or unreview
     { items: ["5.02", "7.01", "9.01"] }, { items: ["8.01"] }, { items: ["5.02"], form: "8-K/A" },
     { items: [], form: "OTHER" }, { items: [], form: "SCHEDULE 13D" }, { items: [], form: "424B3" },
     { items: ["2.01", "2.02"], classification: "transaction" as const },
+    { items: ["2.02", "2.03", "9.01"], classification: "financing" as const },
+    { items: ["2.02"], form: "8-K/A", classification: "results" as const },
     { items: ["3.02"], classification: "financing" as const },
   ]) {
     expect(reviewTransactions(next({ ...future, ...change })).holds.join(" ")).toContain(future.accession);
   }
-  const results = next({ ...future, items: ["2.02", "9.01"], classification: "results" });
-  expect(reviewTransactions(results).reviews[0]).toMatchObject({ disposition: "unresolved", periodicAccession: null });
-  const target = { cik: steris.cik, accession: "0001757898-26-654322", form: "10-Q",
-    filed: future.filed, accepted: future.accepted, period: "2026-10-31" };
+});
+
+it.each(["10-Q", "10-K", "10-Q/A"])("retains filed statements only without a periodic report (%s)", form => {
+  const release: EventTarget = { ...steris, accession: "0001757898-26-654321", accepted: "2026-12-15T20:00:00.000Z",
+    filed: "2026-12-15", period: "2026-12-15", items: ["2.02"], classification: "results" };
+  const results = activity(release, "2026-12-11", "2026-12-18");
+  expect(reviewTransactions(results)).toMatchObject({ holds: [], reviews: [{
+    disposition: "filed-basis", periodicAccession: null,
+    note: "Results announcement only. Retain filed statements until reconciled.",
+  }] });
+  const target = { cik: steris.cik, accession: "0001757898-26-654322", form,
+    filed: "2026-12-17", accepted: "2026-12-17T17:00:00.000Z", period: "2026-10-31" };
   results.changes[0].reports.push({ target, review: "not-requested" });
   results.changes[0].periodic = { count: 1, example: target.accession };
-  expect(reviewTransactions(results).reviews[0]).toMatchObject({ disposition: "unresolved", periodicAccession: null });
+  const paired = reviewTransactions(results);
+  expect(paired.reviews[0]).toMatchObject({ disposition: "unresolved", periodicAccession: null });
+  expect(paired.holds.join(" ")).toContain(release.accession);
+  // Two reports (an original and its amendment) still hold.
+  const amended = { ...target, accession: "0001757898-26-654323", form: form + "/A", accepted: "2026-12-17T18:00:00.000Z" };
+  results.changes[0].reports.push({ target: form.endsWith("/A") ? { ...amended, form } : amended, review: "not-requested" });
+  results.changes[0].periodic.count = 2;
+  expect(reviewTransactions(results).holds.join(" ")).toContain(release.accession);
+});
+
+it("keeps the reviewer's December reconciliation of a results release paired with its 10-Q", () => {
+  // Casey's Dec 8 release (2.02, 9.01) and 10-Q, as captured. A periodic report
+  // in the window always blocks the automatic filed-basis route.
+  const release: EventTarget = { cik: "0000726958", accession: "0000726958-26-000093", filed: "2026-12-08",
+    period: "2026-12-08", accepted: "2026-12-08T21:30:23.000Z", form: "8-K", items: ["2.02", "9.01"], classification: "results" };
+  const target = { cik: release.cik, accession: "0000726958-26-000094", form: "10-Q", filed: "2026-12-08",
+    accepted: "2026-12-08T21:31:19.000Z", period: "2026-10-31" };
+  const december = activity(release, "2026-12-08", "2026-12-11", "CASY");
+  december.changes[0].reports.push({ target, review: "not-requested" });
+  december.changes[0].periodic = { count: 1, example: target.accession };
+  expect(reviewTransactions(december).reviews[0]).toMatchObject({ disposition: "reconciled", periodicAccession: target.accession });
+  // The same shape in a later week has no reviewed row, so it holds.
+  const later = structuredClone(december);
+  later.previous = "2026-12-11";
+  later.session = "2026-12-18";
+  later.sampled = "2026-12-18T23:00:00.000Z";
+  Object.assign(later.changes[0].queue[0], { accession: "0000726958-26-000193", filed: "2026-12-15", accepted: "2026-12-15T21:30:23.000Z" });
+  Object.assign(later.changes[0].reports[0].target, { accession: "0000726958-26-000194", filed: "2026-12-15", accepted: "2026-12-15T21:31:19.000Z" });
+  later.changes[0].events.example = "0000726958-26-000193";
+  later.changes[0].periodic.example = "0000726958-26-000194";
+  const held = reviewTransactions(Activity.parse(later));
+  expect(held.reviews[0]).toMatchObject({ disposition: "unresolved", periodicAccession: null });
+  expect(held.holds.join(" ")).toContain("0000726958-26-000193");
+});
+
+it("leaves proxy statements to review: December share records hold their decision and a new DEF 14A holds", () => {
+  const proxy: EventTarget = { cik: "0000002969", accession: "0001308179-26-000456", filed: "2026-12-10",
+    period: "2027-01-28", accepted: "2026-12-10T11:00:54.000Z", form: "DEF 14A", items: [], classification: "other" };
+  expect(reviewTransactions(activity(proxy, "2026-12-08", "2026-12-11", "APD")).reviews[0].disposition).toBe("share-record");
+  const next: EventTarget = { ...proxy, accession: "0001308179-26-000999", filed: "2026-12-16", accepted: "2026-12-16T11:00:54.000Z" };
+  const held = reviewTransactions(activity(next, "2026-12-11", "2026-12-18", "APD"));
+  expect(held.reviews[0].disposition).toBe("unresolved");
+  expect(held.holds.join(" ")).toContain(next.accession);
 });
 
 it("preserves historical accounts, excludes only invalid headlines and removes notes when a later period covers the event", () => {

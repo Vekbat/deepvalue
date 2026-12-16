@@ -23,12 +23,10 @@ const directory = (event: EventTarget) =>
 
 function candidate(event: EventTarget) {
   const items=event.items.filter(x=>x!=="9.01").join(",");
-  // An earnings release is never cleared automatically, so none is fetched.
-  // Three reviews found guidance, issuance and debt that no word list caught:
-  // footnote markers, split words, synonyms. A reviewer records "filed-basis"
-  // or "reconciled" in the archive. On Dec 8-11 all eight releases were held
-  // anyway.
-  if(event.classification==="results") return false;
+  // Earnings releases are never fetched. Their item codes and the issuer's
+  // periodic filings in the window route them (transactionReview.ts). Word
+  // lists missed guidance, issuance and debt in releases, so exhibit wording
+  // must never clear or reconcile one.
   if (event.classification !== "other") return false;
   if (event.form === "424B3") return event.cik === "0000019617";
   if (["DEF 14A","DEFA14A","S-8","S-8 POS","EFFECT"].includes(event.form)) return true;
@@ -194,8 +192,6 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
   const full=t+" "+release;
   const releaseShown=exhibit?rendered(exhibit):"";
   const fullShown=shown+" "+releaseShown;
-  // Unreachable while candidate() refuses earnings releases.
-  if(event.classification==="results") return;
   if (material(t) || material(release) || release.length>12000) return;
   if (event.items.includes("5.02")) {
     if(conflict(full) || conflict(fullShown)) return;
