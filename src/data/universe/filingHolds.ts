@@ -131,6 +131,16 @@ export function holdReason(hold: FilingHold): string {
 export const holdNote = (hold: FilingHold): string => "Valuation withheld. " + holdReason(hold);
 
 /**
+ * The hold a published row is masked under, in `from`: the saved register unless the caller passes the register its
+ * rows were published with. Only a row whose note is exactly that hold's note has one, so an unmasked model row, or a
+ * row masked under another register, never borrows a hold's citation.
+ */
+export function rowHold(row: { ticker: string; note: string | null }, from: FilingRegister = saved): FilingHold | undefined {
+  const hold = filingHold(row.ticker, from);
+  return hold && row.note === holdNote(hold) ? hold : undefined;
+}
+
+/**
  * "Earnings release 8-K items 2.02, 9.01 filed Dec 15, 2026 (SEC …) is not yet reflected. Values use the statements
  * for the period ended Sep 30, 2026, last filed Nov 5, 2026 (10-Q, SEC …)." Not a hold: prices and the model are this
  * week's; only the release's own figures wait for the periodic report.

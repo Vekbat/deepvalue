@@ -9,7 +9,7 @@ import type { OpenEvidence, SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
 import { dollarsAsMillions, longDate, signedPercent } from "@/workspace/format";
 import { reviewSummary } from "./reviewSummary";
-import { filingHold, filingLabel, filingLink, heldValuation, HOLD_PREFIX, HOLD_REASON, pendingReleases, releaseNote, type FilingHold } from "@/data/universe/filingHolds";
+import { filingLabel, filingLink, heldValuation, HOLD_REASON, pendingReleases, releaseNote, rowHold, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
 import {
   comparisonText,
   finite,
@@ -203,9 +203,6 @@ function Estimate({
   );
 }
 
-/** The hold a row is published under: only a row the release masked (its note the hold's) shows one. */
-const heldFor = (row: ScreenRow) => (row.note?.startsWith(HOLD_PREFIX) ? filingHold(row.ticker) : undefined);
-
 /** Every filing a hold waits on, each a link to its SEC index: the note's bare addresses are never shown as text. */
 function HeldFilings({ hold }: { hold: FilingHold }) {
   return (
@@ -225,15 +222,16 @@ function HeldFilings({ hold }: { hold: FilingHold }) {
   );
 }
 
-function SavedComparison({ row, explain }: { row: ScreenRow; explain: ShowEvidence }) {
+function SavedComparison({ row, explain, register }: { row: ScreenRow; explain: ShowEvidence; register?: FilingRegister }) {
   const valuation = row.valuation;
   const withheld = row.note?.startsWith("Valuation withheld");
-  const warning = reviewSummary(row);
+  const warning = reviewSummary(row, register);
   const close = positive(row.price) ? usd(row.price) : "Unavailable";
   // The row's own filing facts are the statement basis (src/terminal/facts.ts), as on the company page.
   const basis = { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd };
-  const releases = pendingReleases(row.ticker, basis);
-  const hold = heldFor(row);
+  const releases = pendingReleases(row.ticker, basis, register);
+  // Only a row the release masked shows a hold, and only the one its note cites (rowHold).
+  const hold = rowHold(row, register);
   return (
     <section className="dv-saved-comparison" aria-label="Saved base case">
       {valuation && !withheld ? (
@@ -523,6 +521,7 @@ function Evidence({
   version,
   figure,
   selected,
+  register,
 }: {
   row: ScreenRow;
   field: Metric;
@@ -532,6 +531,7 @@ function Evidence({
   version: string;
   figure: Figure;
   selected?: PeerSet;
+  register?: FilingRegister;
 }) {
   const base = detail?.peers?.sets.find((set) => set.excluded === null);
   const metric = metrics.find((m) => m.field === field);
@@ -541,7 +541,7 @@ function Evidence({
   const end = metricPeriodEnd(row, field, date);
   const valuation = row.valuation;
   const supported = valuation && !row.note?.startsWith("Valuation withheld");
-  const hold = heldFor(row);
+  const hold = rowHold(row, register);
   return (
     <>
       <p className={figure === "price" ? "dv-evidence-focus" : undefined}>
@@ -645,6 +645,8 @@ type InspectorProps = {
   restoredPeer?: string;
   date: string | null;
   names: Record<string, string>;
+  /** The register the row was published with, when not the saved release's (an offline check of another register). */
+  register?: FilingRegister;
 };
 
 export function Inspector(props: InspectorProps) {
@@ -666,6 +668,7 @@ function Issuer({
   restoredPeer,
   date,
   names,
+  register,
 }: InspectorProps) {
   const isFigure =
     requested === "dcf" || requested === "peers" || requested === "headline" || requested === "peerTest";
@@ -820,7 +823,7 @@ function Issuer({
         </button>
       </div>
       <div className="dv-inspector-main">
-        <SavedComparison row={row} explain={explain} />
+        <SavedComparison row={row} explain={explain} register={register} />
         <div>
           {!detail &&
             row.state !== "closed" &&
@@ -889,6 +892,7 @@ function Issuer({
               version={version}
               figure={figure}
               selected={selected}
+              register={register}
             />
           </details>
           {row.state !== "closed" && (

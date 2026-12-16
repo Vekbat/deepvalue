@@ -1,12 +1,15 @@
-import { filingHold, HOLD_PREFIX, holdSummary } from "@/data/universe/filingHolds";
+import { HOLD_PREFIX, holdSummary, rowHold, type FilingRegister } from "@/data/universe/filingHolds";
 import type { ScreenRow } from "./catalog";
 
-/** Keep the original saved check in the evidence, including its percentages and rule names. */
-export function reviewSummary(row: ScreenRow): string {
+/**
+ * Keep the original saved check in the evidence, including its percentages and rule names. `register`: the one the
+ * row was published with, when not the saved release's.
+ */
+export function reviewSummary(row: ScreenRow, register?: FilingRegister): string {
   if (row.state !== "review") return "";
   if (row.note?.startsWith(HOLD_PREFIX)) {
     // A filing hold: the last published value and the filing count, in one line. The full note keeps the citations.
-    const hold = filingHold(row.ticker);
+    const hold = rowHold(row, register);
     return hold ? holdSummary(hold) : HOLD_PREFIX;
   }
   const reason = row.valuation?.review ?? row.note ?? "";

@@ -6,14 +6,14 @@ import { downloadWorkbook, type FrozenWorkbook } from "./download";
 import { normalizeFilter, position, positionNames, type Filter, type Screen, type Sort } from "./filters";
 import { shareable } from "./preferences";
 import { reviewSummary } from "./reviewSummary";
-import { filingHold, filingLabel, filingLink, pendingReleases, type FilingCitation } from "@/data/universe/filingHolds";
+import { filingLabel, filingLink, pendingReleases, rowHold, type FilingCitation, type FilingRegister } from "@/data/universe/filingHolds";
 
 /** Each filing a row's figures wait on, cited with its link: what an operator checks before relying on the row. */
 const cited = (events: readonly { event: FilingCitation }[]) =>
   events.length ? events.map(({ event }) => filingLabel(event) + " " + filingLink(event)).join("; ") : null;
-const heldFilings = (r: ScreenRow) => cited(filingHold(r.ticker)?.events ?? []);
-const releaseFilings = (r: ScreenRow) =>
-  cited(pendingReleases(r.ticker, { form: null, accession: r.accession, filed: r.latestFiled, period: r.periodEnd }));
+const heldFilings = (r: ScreenRow, register?: FilingRegister) => cited(rowHold(r, register)?.events ?? []);
+const releaseFilings = (r: ScreenRow, register?: FilingRegister) =>
+  cited(pendingReleases(r.ticker, { form: null, accession: r.accession, filed: r.latestFiled, period: r.periodEnd }, register));
 
 type Coverage = {
   data: Snapshot;
@@ -23,6 +23,8 @@ type Coverage = {
   sort: Sort;
   desc: boolean;
   screen?: Screen;
+  /** The register the rows were published with, when not the saved release's. */
+  register?: FilingRegister;
 };
 
 function heading(h: string) {
@@ -55,14 +57,14 @@ function scopeNotes(f: Filter) {
 }
 
 export function coverageWorkbook(
-  { data, rows, columns, filter, sort, desc, screen }: Coverage,
+  { data, rows, columns, filter, sort, desc, screen, register }: Coverage,
   origin: string,
 ): FrozenWorkbook {
   const fields = Array.from(new Set<Metric>([...columns, "price", "value", "gap", "dispersion", "evEbitda"]));
   const [header, ...values] = coverageRows(rows, fields, origin);
   const eligible = screen?.eligible ?? rows.filter((r) => position(r) !== null).length;
   // Withheld issuers and earnings releases on the filed statements, by accession, whenever any exported row has one.
-  const sec = rows.some((r) => heldFilings(r) || releaseFilings(r));
+  const sec = rows.some((r) => heldFilings(r, register) || releaseFilings(r, register));
   const crossings = screen?.groups.split ?? rows.filter((r) => position(r) === "split");
   const format: Record<string, string> = {
     "%": '0.00"%"',
@@ -96,7 +98,7 @@ export function coverageWorkbook(
       ...values[i],
       r.price == null ? null : data.date,
       comparison(r),
-      reviewSummary(r) || null,
+      reviewSummary(r, register) || null,
       r.valuation?.review ?? r.note,
       r.kind,
       r.sector,
@@ -110,7 +112,7 @@ export function coverageWorkbook(
       r.accession,
       r.cik && r.accession ? filingUrl(r.cik, r.accession) : null,
       ...(fields.includes("priceToFfo") ? [r.ffoFiling?.url ?? null] : []),
-      ...(sec ? [heldFilings(r), releaseFilings(r)] : []),
+      ...(sec ? [heldFilings(r, register), releaseFilings(r, register)] : []),
       data.key,
     ]),
   ];

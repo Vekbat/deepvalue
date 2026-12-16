@@ -36,7 +36,7 @@ import {
 } from "@/data/reference";
 import { resolveDataSources, type DataSources } from "@/data/sources";
 import { limitations, reviewClose, transactionNote } from "@/data/universe/transactionNotes";
-import { filingHold, holdReason, pendingReleases, statementBasis, type FiledRelease, type FilingHold } from "@/data/universe/filingHolds";
+import { filingHold, holdReason, pendingReleases, statementBasis, type FiledRelease, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
 import { affiliateReview, basisIssue } from "@/data/universe/eligibility";
 import { peerBeta, peerDebtWeight, regressionBeta } from "@/data/reference/betas";
 import { pandemicRevenue } from "@/data/reference/pandemic";
@@ -100,6 +100,8 @@ export type LoadOptions = {
    * page and surface. Only the refresh's offline model audits turn it off, to measure a withheld issuer's model.
    */
   holds?: boolean;
+  /** The register to apply, when not the saved release's (an offline check of another register). */
+  register?: FilingRegister;
 };
 
 /**
@@ -107,14 +109,14 @@ export type LoadOptions = {
  * of a built kind other than operating assembles through its kind's spec (workspace/kinds).
  */
 export async function loadCompany(rawTicker: string, sources: DataSources = resolveDataSources(),
-  { holds = true }: LoadOptions = {}): Promise<CompanyLoadResult> {
+  { holds = true, register }: LoadOptions = {}): Promise<CompanyLoadResult> {
   const fetched = await fetchCompany(rawTicker, sources);
   if (!fetched.ok) return fetched;
   const { company, quote, info } = fetched;
   // A hold, and a release noted on the filed statements, describe the saved release, never a company read live.
   const saved = holds && sources.demoFinancials && sources.demoPrices;
-  const hold = saved ? filingHold(company.identity.ticker) : undefined;
-  const releases = saved ? pendingReleases(company.identity.ticker, statementBasis(company)) : [];
+  const hold = saved ? filingHold(company.identity.ticker, register) : undefined;
+  const releases = saved ? pendingReleases(company.identity.ticker, statementBasis(company), register) : [];
   try {
     const kind = openingKind(company);
     if (kind) {
