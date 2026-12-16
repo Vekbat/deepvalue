@@ -9,6 +9,7 @@ import type { KindHeadline } from "./kinds/types";
 import type { MemoFactsInput } from "./memoFacts";
 import { longDate, percent, perShare } from "./format";
 import { caseValuationNotice } from "./valuationNotice";
+import { holdReason } from "@/data/universe/filingHolds";
 
 export interface SavedBrief {
   digest: string;
@@ -118,6 +119,16 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
   const ticker = company.identity.ticker;
   // Withheld exactly as the evidence below it, the Overview and the workbook's Cover: no value per share by any method.
   const withheld = caseValuationNotice(company, lens, subject.ebitda, base, comps.result.implied);
+  // Held for an unresolved SEC filing: the brief states no value. The filing notice beside it carries the value last
+  // published and the filing awaiting review. A reporting discrepancy, when there is one too, keeps its own caveat.
+  if (lens?.filingHold) {
+    const basis = lens.withheld !== undefined && lens.withheld !== holdReason(lens.filingHold);
+    return { headline: `${name}'s valuation is withheld pending SEC review`,
+      // The release gate admits a memo without sections only under this opening.
+      summary: "The model cannot support a base case while a recent SEC filing awaits review. Treat the figures in the evidence below as diagnostics on current inputs until a reviewer records a decision.",
+      sections, caveats: ["Valuation withheld pending SEC review. The filing notice gives the value last published and the filing awaiting review.",
+        ...(basis ? ["The reporting basis also differs from the filing. See the reporting discrepancy in the evidence below."] : [])] };
+  }
   if (withheld && !lens?.withheld) {
     return { headline: `Resolve the review before valuing ${name}`,
       // The release gate admits a memo without sections only under this opening.

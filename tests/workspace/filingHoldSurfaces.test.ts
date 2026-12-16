@@ -128,6 +128,10 @@ describe("a withheld operating issuer (ITW)", async () => {
     expect(memo).toContain(accession);
     expect(memo).toContain("Current model brief");
     expect(memo).not.toMatch(/DCF value per share|Value per share on|base case DCF gives/);
+    // The brief names the filing hold, not a reporting discrepancy, and keeps the opening the release gate admits.
+    expect(memo).toContain("Illinois Tool Works&#x27;s valuation is withheld pending SEC review");
+    expect(memo).toContain("The model cannot support a base case while a recent SEC filing awaits review.");
+    expect(memo).not.toMatch(/reporting basis|reporting currency/i);
   });
 
   it("shows the held values and the same note in the workbook, and no current value", () => {
