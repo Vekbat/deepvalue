@@ -92,7 +92,7 @@ it.each(["10-Q", "10-K", "10-Q/A"])("retains filed statements only without a per
   const results = activity(release, "2026-12-11", "2026-12-18");
   expect(reviewTransactions(results)).toMatchObject({ holds: [], reviews: [{
     disposition: "filed-basis", periodicAccession: null,
-    note: "Results announcement only. Retain filed statements until reconciled.",
+    note: "Results announcement only (8-K items 2.02 filed Dec 15, 2026 (SEC 0001757898-26-654321)). Retain filed statements until reconciled.",
   }] });
   const target = { cik: steris.cik, accession: "0001757898-26-654322", form,
     filed: "2026-12-17", accepted: "2026-12-17T17:00:00.000Z", period: "2026-10-31" };
