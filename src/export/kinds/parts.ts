@@ -43,7 +43,7 @@ import { money, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import type { FigureSource } from "@/workspace/store";
 import { buildStatementsSheet, FORMAT, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
-import { buildKindCover, writeSources, type KindExportSources } from "./common";
+import { buildHeldKindWorkbook, buildKindCover, writeSources, type KindExportSources } from "./common";
 import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "../model";
 
 export interface PartsWorkbookInput extends KindExportSources {
@@ -586,6 +586,11 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
 /** The parts workbook, with every formula evaluated: the sheets in the order of the operating workbook, cover first. */
 export function buildPartsWorkbook(input: PartsWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
+  // Held for an unresolved SEC filing: the cover, the filed sheets and the sources; no sheet values the company.
+  if (input.filingHold) return buildHeldKindWorkbook({ ...input, filingHold: input.filingHold, price: input.results.price, headline: input.results.headline }, [
+    [buildSegments(input), "The segments by fiscal year and their reconciliation to the consolidated figure. Values."],
+    [buildStatementsSheet(input.company, PARTS_SHEET.financials, partsStatementLines(input.results.family), notAPartsStatementWords(input.results.family)), "The three statements, from SEC filings. Values."],
+  ], PARTS_SHEET.notes);
   const layout = partsLayout(input.results);
   const cover = buildKindCover({
     filingHold: input.filingHold,

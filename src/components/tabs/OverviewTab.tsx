@@ -277,8 +277,8 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       <ProFormaNotice />
       {withheld && companyLens?.filingHold ? (
         <FilingHoldNotice hold={companyLens.filingHold} id="withheld-heading" action={
-          <button type="button" className="min-h-11 justify-self-start font-semibold text-claret underline underline-offset-2" onClick={() => onOpen("dcf")}>
-            Open diagnostic DCF →
+          <button type="button" className="min-h-11 justify-self-start font-semibold text-claret underline underline-offset-2" onClick={() => onOpen("financials")}>
+            Open the filed statements →
           </button>
         } />
       ) : withheld ? (

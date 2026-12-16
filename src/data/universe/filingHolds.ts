@@ -124,11 +124,6 @@ export function holdReason(hold: FilingHold): string {
 
 export const holdNote = (hold: FilingHold): string => "Valuation withheld. " + holdReason(hold);
 
-/** The lead title of a held specialist's overview: what the page says in place of a current value. */
-export function heldTitle(name: string): string {
-  return name + "'s valuation is withheld pending SEC review. The figures below are diagnostics on current inputs";
-}
-
 /**
  * "Earnings release 8-K items 2.02, 9.01 filed Dec 15, 2026 (SEC …) is not yet reflected. Values use the statements
  * for the period ended Sep 30, 2026, last filed Nov 5, 2026 (10-Q, SEC …)." Not a hold: prices and the model are this

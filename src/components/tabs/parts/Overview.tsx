@@ -15,7 +15,6 @@ import type { ViewId } from "../kinds";
 import { amount, capitalize, listed, modelCell, negativePartWords, nothingParts, possessive, termWords, unvaluedParts, valueTitle } from "./cells";
 import { crossCheckNotes, GLANCE_COLUMNS, glanceRows, marketRows } from "./tables";
 import { filingsLine, priceLine, useParts } from "./useParts";
-import { heldTitle } from "@/data/universe/filingHolds";
 
 const COLUMNS: SheetColumn[] = [
   { key: "low", label: "Low" },
@@ -64,7 +63,7 @@ const select = (id: string) => (): void => {
 };
 
 export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
-  const { kind, company, quote, results, spec, context, notes, coverage, sources, warnings: split, filingHold } = useParts();
+  const { kind, company, quote, results, spec, context, notes, coverage, sources, warnings: split } = useParts();
   const name = company.identity.name;
   const ranges = useMemo(() => (spec as KindSpec<unknown, PartsResults>).footballRows(results, context, quote), [spec, results, context, quote]);
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);
@@ -109,7 +108,7 @@ export function PartsOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
     <>
       <Exhibit
         lead
-        title={filingHold ? heldTitle(name) : valueTitle(results, name, quote)}
+        title={valueTitle(results, name, quote)}
         description={`${chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers. Select a bar to see how its figure is reached. " : ""}${termWords(results)}`}
         actions={
           <>

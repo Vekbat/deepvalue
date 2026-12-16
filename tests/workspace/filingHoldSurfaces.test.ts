@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { resolveDataSources } from "@/data/sources";
 import {
-  filingLink, heldValuation, heldTitle, holdNote, holdReason, holdSummary, releaseNote, statementBasis,
+  filingLink, heldValuation, holdNote, holdReason, holdSummary, releaseNote, statementBasis,
   type FilingRegister,
 } from "@/data/universe/filingHolds";
 import { buildWorkbook, SHEET } from "@/export/build";
@@ -123,7 +123,9 @@ describe("a withheld operating issuer (ITW)", async () => {
     expect(overview).toContain("Valuation held at last published values");
     expect(overview).toContain(escape(heldValuation(itw.held)));
     expect(overview).toContain('href="' + filingLink(itw.events[0].event) + '"');
-    expect(overview).toContain("Open diagnostic DCF");
+    // No diagnostic valuation is offered: the action opens the filed statements.
+    expect(overview).toContain("Open the filed statements");
+    expect(overview).not.toMatch(/diagnostic/i);
     const memo = render("memo");
     expect(memo).toContain(accession);
     expect(memo).toContain("Current model brief");
@@ -165,7 +167,7 @@ describe("a withheld specialist (JPM)", async () => {
     expect(data.filingHold).toEqual(jpm);
     const overview = render("overview");
     expect(overview).toContain('data-filing-hold="JPM"');
-    expect(overview).toContain(escape(heldTitle(data.company.identity.name)));
+    expect(overview).toContain('data-held-view="overview"');
     expect(overview).toContain("Valuation withheld pending SEC review");
     expect(overview).toContain(escape(heldValuation(jpm.held)));
     const memo = render("memo");

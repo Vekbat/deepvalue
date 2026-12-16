@@ -124,6 +124,8 @@ export async function loadCompany(rawTicker: string, sources: DataSources = reso
       if (hold) {
         data.filingHold = hold;
         data.defaults.notes.unshift("Valuation withheld. " + holdReason(hold));
+        // The universe's review line names this week's headline and its distance from the price: not shown while held.
+        if (data.coverage) data.coverage = { ...data.coverage, review: null };
       }
       if (releases.length) data.filedReleases = releases;
       return { ok: true, kind, data };
@@ -314,8 +316,9 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     ...(releases.length ? { filedReleases: releases } : {}),
     utility: isUtility(entry?.gicsSector),
     managedCare,
-    review: entry?.review ?? null,
-    ...(entry?.reviewKeepsLead ? { reviewKeepsLead: true } : {}),
+    // The universe's review line names this week's headline and its distance from the price: not shown while held.
+    review: hold ? null : entry?.review ?? null,
+    ...(entry?.reviewKeepsLead && !hold ? { reviewKeepsLead: true } : {}),
     captiveFinance: captive,
     differentLens: state === "covered-different-lens" && !kindKnown ? (entry?.lens ?? entry?.reason ?? entry?.note ?? null) : null,
   };

@@ -9,7 +9,7 @@ import type { KindHeadline } from "./kinds/types";
 import type { MemoFactsInput } from "./memoFacts";
 import { longDate, percent, perShare } from "./format";
 import { caseValuationNotice } from "./valuationNotice";
-import { holdReason } from "@/data/universe/filingHolds";
+import { heldValuation, holdReason, type FilingHold } from "@/data/universe/filingHolds";
 
 export interface SavedBrief {
   digest: string;
@@ -125,7 +125,7 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
     const basis = lens.withheld !== undefined && lens.withheld !== holdReason(lens.filingHold);
     return { headline: `${name}'s valuation is withheld pending SEC review`,
       // The release gate admits a memo without sections only under this opening.
-      summary: "The model cannot support a base case while a recent SEC filing awaits review. Treat the figures in the evidence below as diagnostics on current inputs until a reviewer records a decision.",
+      summary: "The model cannot support a base case while a recent SEC filing awaits review. No current value per share is stated until a reviewer records a decision.",
       sections, caveats: ["Valuation withheld pending SEC review. The filing notice gives the value last published and the filing awaiting review.",
         ...(basis ? ["The reporting basis also differs from the filing. See the reporting discrepancy in the evidence below."] : [])] };
   }
@@ -205,6 +205,18 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
 }
 
 /**
+ * The evidence a held specialist's brief is kept with: the hold itself, never the model's current values. Its page
+ * shows none of the model evidence while the hold stands, and no memo is written from it (src/app/api/ai/memo).
+ */
+export function heldFacts(hold: FilingHold): { group: string; label: string; value: string }[] {
+  return [
+    { group: "Filing hold", label: "Valuation", value: "Withheld pending SEC review." },
+    { group: "Filing hold", label: "Value last published", value: heldValuation(hold.held) },
+    { group: "Filing hold", label: "Filings awaiting review", value: holdReason(hold) },
+  ];
+}
+
+/**
  * The local brief for a specialist. withheld: the issuer is held for an unresolved SEC filing, so the brief states no
  * value and no comparison with the price; the page's filing notice carries the last published value and the citations.
  */
@@ -216,7 +228,7 @@ export function specialistBrief(kind: SectorKind, head: KindHeadline, price: num
     reit: ["What would support the implied property yield?", has(/outside NOI/) ? "The property valuation omits revenue outside rental income. Estimate the recurring earnings behind those fees before attributing the full difference to property cap rates." : "Compare the cap rate implied by the price with yields on similar properties after adjusting for lease terms. Deduct recurring leasing costs and maintenance spending before treating funds from operations as distributable cash."],
     parts: ["Which parts can support the group valuation?", has(/performance fees/i) ? "Separate fee-related earnings from carried interest. Test the effect of slower fundraising on recurring fees before giving any credit for future realizations." : "Reconcile segment values with corporate costs, holding company debt and minority interests. Check whether distributions from the largest businesses can actually reach the parent before applying a group discount."],
   }[kind] as [string, string];
-  const summary = withheld ? "The valuation is withheld pending SEC review of a recent filing. Treat the figures below as diagnostics until a reviewer records a decision."
+  const summary = withheld ? "The valuation is withheld pending SEC review of a recent filing. No current value per share is stated until a reviewer records a decision."
     : head.perShare == null || price == null ? "A direct price comparison is unavailable. Resolve the missing inputs before interpreting any discount."
     : `At ${perShare(price)}, the shares trade ` + (head.low != null && head.high != null && price >= head.low && price <= head.high
       ? "inside the modeled range. The midpoint alone offers little evidence of mispricing."

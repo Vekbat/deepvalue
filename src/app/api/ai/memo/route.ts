@@ -5,6 +5,7 @@ import { takeAllowance, visitorOf } from "@/ai/allowance";
 import { aiConfigured, type AiFailureKind } from "@/ai/client";
 import { MemoRequestSchema } from "@/ai/memo";
 import { writeMemo } from "@/ai/writeMemo";
+import { filingHold } from "@/data/universe/filingHolds";
 
 const STATUS: Record<AiFailureKind, number> = {
   "not-configured": 503,
@@ -26,6 +27,12 @@ export async function POST(request: Request) {
   const parsed = MemoRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "The request is missing the company, the date or the facts, or one of them is not in the form expected." }, { status: 400 });
+  }
+
+  // An issuer held for an unresolved SEC filing publishes no valuation, so no memo is written about one, whatever the
+  // client sends. BRK.B and BRK-B are one issuer.
+  if (filingHold(parsed.data.ticker) ?? filingHold(parsed.data.ticker.replaceAll(".", "-"))) {
+    return NextResponse.json({ error: "This company's valuation is withheld pending SEC review, so no memo is written for it.", kind: "withheld" }, { status: 409 });
   }
 
   // Charged in the writer, after its cache: a memo already written for the same facts costs none of the allowance.

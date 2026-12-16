@@ -11,6 +11,7 @@ import {
   CITED_FILINGS, filingLink, holdReason, pendingReleases, releaseReflected, statementBasis, type FilingHold,
 } from "@/data/universe/filingHolds";
 import { MemoRequestSchema } from "@/ai/memo";
+import { heldFacts } from "@/workspace/brief";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import members from "@/data/universe/manifest.json";
 import {
@@ -186,6 +187,10 @@ it("bounds a hold's cited reason however many filings wait, and keeps it within 
   const facts = [{ label: "Caveat", value: "Valuation withheld. " + reason + " " + "b".repeat(550) },
     { label: "Share price", value: "$274.45" }, { label: "Revenue", value: "$16,646 million" }];
   expect(MemoRequestSchema.safeParse({ company: "Illinois Tool Works", ticker: "ITW", asOf: "2026-12-18", facts }).success).toBe(true);
+  // A held specialist's brief evidence is the hold alone, with the share price: it parses, and states no other figure.
+  const held = [...heldFacts(hold), { group: "Dec 18, 2026", label: "Share price", value: "$274.45" }];
+  expect(MemoRequestSchema.safeParse({ company: "JPMorgan Chase", ticker: "JPM", asOf: "2026-12-18", facts: held }).success).toBe(true);
+  expect(held.flatMap((f) => f.value.match(/\$[\d,]+\.\d{2}/g) ?? [])).toEqual(["$12,345.67", "$1,234.56", "$12,345.67", "$1,234.56", "$274.45"]);
 });
 
 // ── 11. Every citation reaches the operator ──────────────────────────────────

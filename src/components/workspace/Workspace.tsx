@@ -16,6 +16,7 @@ import { workspaceSessionKey, type PreviousCase } from "@/workspace/session";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { FilingHoldNotice } from "@/components/ui/FilingHoldNotice";
 import { FiledReleaseNotice } from "@/components/ui/FiledReleaseNotice";
+import { HELD_VIEWS, HeldView } from "@/components/ui/HeldView";
 import { statementBasis } from "@/data/universe/filingHolds";
 import { useValuationLead, valuationCell } from "@/components/tabs/useFootballField";
 import { ValuationAnalysis } from "@/components/tabs/ValuationAnalysis";
@@ -201,15 +202,22 @@ function Frame({ initialView }: { initialView: string }) {
         <main id="work" ref={scrollRef} className="px-6 pt-5 pb-10 max-[73.75rem]:pb-[calc(max(var(--sheet-h,0px),2.5rem)+1.5rem)] max-[47.5rem]:px-4 max-[47.5rem]:pt-3">
           <RestoredNote />
           {previousCases && <CaseComparison previous={previousCases} current={inputs} />}
-          {/* The Overview states the hold with its diagnostic action; every other view repeats the cited notice. */}
+          {/* The Overview states the hold itself; every other view repeats the cited notice. */}
           {lens?.filingHold && view !== "overview" && <FilingHoldNotice hold={lens.filingHold} id="filing-hold-heading" />}
           {lens?.filedReleases && <FiledReleaseNotice releases={lens.filedReleases} basis={statementBasis(company)} />}
           {view === "overview" && <OverviewTab onOpen={selectView} />}
           {view === "financials" && <FinancialsTab />}
-          {view === "comps" && <CompsTab />}
-          {view === "precedents" && <PrecedentsTab />}
-          {view === "dcf" && <DcfTab />}
-          {view === "lbo" && <LboTab />}
+          {/* A held issuer shows no current valuation on any view: the valuation views wait for a reviewer's decision. */}
+          {lens?.filingHold && view !== "overview" && HELD_VIEWS.has(view) ? (
+            <HeldView name={company.identity.name} label={VIEWS.find((entry) => entry.id === view)!.label} view={view} onOpen={selectView} />
+          ) : (
+            <>
+              {view === "comps" && <CompsTab />}
+              {view === "precedents" && <PrecedentsTab />}
+              {view === "dcf" && <DcfTab />}
+              {view === "lbo" && <LboTab />}
+            </>
+          )}
           {view === "memo" && <MemoTab />}
         </main>
         <footer className="on-shell bg-shell px-4 py-4 text-shell-ink max-[73.75rem]:pb-20">
@@ -219,7 +227,7 @@ function Frame({ initialView }: { initialView: string }) {
 
       <SourcesColumn
         headline={view === "overview" ? valuationCell(lead, activeCase) : HEADLINE_FIGURE[view] ?? null}
-        overview={view === "overview" && !lead.withheld ? <ValuationAnalysis onOpen={selectView} /> : undefined}
+        overview={view === "overview" && !lead.withheld && !lens?.filingHold ? <ValuationAnalysis onOpen={selectView} /> : undefined}
       />
       <Leader scrollContainer={scrollRef} view={view} />
     </div>

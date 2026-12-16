@@ -137,7 +137,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps) {
   // historical note crosses the boundary by its date alone.
   const { ticker: symbol, cik } = result.data.company.identity;
   result.data.reviewedAsOf = reviewedAsOf(symbol, cik);
-  result.data.savedMemo = await savedMemoFor(symbol).catch(() => undefined);
+  // A held issuer's reviewed memo, and the evidence it was written from, describe a valuation that is not published.
+  const held = result.kind === "operating" ? Boolean(result.data.lens?.filingHold) : Boolean(result.data.filingHold);
+  result.data.savedMemo = held ? undefined : await savedMemoFor(symbol).catch(() => undefined);
   // A saved company valued on a different lens says so in the company bar, with why.
   const entry = universeEntry(decodeTicker(ticker));
   const note = entry ? lensNote(entry) : null;

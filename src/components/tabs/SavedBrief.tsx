@@ -51,9 +51,11 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
 }) {
   const { company, kind, quote, reviewedAsOf, savedMemo, settings, defaults, filingHold } = useKindWorkspace();
   const local = specialistBrief(kind, head, quote?.price ?? null, facts, Boolean(filingHold));
-  const evidence = [...facts];
+  // A held issuer's model evidence values it on current inputs: none of it is shown while the hold stands. The brief
+  // states no figure, and the filing notice above it gives the value last published.
+  const evidence = filingHold ? [] : [...facts];
   const invalidQuote = quote && !validBriefQuote(company.identity.ticker, quote);
-  if (quote && !invalidQuote) evidence.push({
+  if (quote && !invalidQuote && !filingHold) evidence.push({
     group: longDate(quote.asOf), label: "Share price", value: perShare(quote.price),
     source: { kind: "market", source: quote.source, asOf: quote.asOf },
   });
@@ -78,9 +80,9 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
   return (
     <Exhibit lead title={prose(memo.headline, "title")} actions={research} source={source}>
       <p className="mb-3 font-semibold text-claret">{saved ? memoByline(saved) : "Current model brief"}{quote && " · Price on " + longDate(quote.asOf)}</p>
-      {warning && <p className="mb-3 text-ink-2">{warning}</p>}
+      {warning && !filingHold && <p className="mb-3 text-ink-2">{warning}</p>}
       <MemoArticle memo={memo} prose={prose} />
-      <MemoEvidence segments={segments} facts={evidence}>{children}</MemoEvidence>
+      {!filingHold && <MemoEvidence segments={segments} facts={evidence}>{children}</MemoEvidence>}
     </Exhibit>
   );
 }

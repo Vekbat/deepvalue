@@ -23,6 +23,7 @@ import { workspaceSessionKey } from "@/workspace/session";
 import { Notice, TextButton } from "@/components/ui/Notice";
 import { FilingHoldNotice } from "@/components/ui/FilingHoldNotice";
 import { FiledReleaseNotice } from "@/components/ui/FiledReleaseNotice";
+import { HELD_VIEWS, HeldView } from "@/components/ui/HeldView";
 import { statementBasis } from "@/data/universe/filingHolds";
 import { KindProvider, useKindState, useKindWorkspace } from "./KindProvider";
 
@@ -102,7 +103,9 @@ function Frame({ initialView }: { initialView: ViewId }) {
   }, [pageTitle]);
 
   // Where there is room for the sources panel, a view opens with its headline figure selected.
-  const headline = views.headlineFigure[view] ?? null;
+  // A held issuer's valuation views are not shown, so there is no headline figure to open on.
+  const held = Boolean(data.filingHold) && HELD_VIEWS.has(view);
+  const headline = held ? null : views.headlineFigure[view] ?? null;
   useEffect(() => {
     if (!headline || !window.matchMedia("(min-width: 73.8125rem)").matches) return;
     let tries = 0;
@@ -153,12 +156,19 @@ function Frame({ initialView }: { initialView: ViewId }) {
           )}
           {data.filingHold && <FilingHoldNotice hold={data.filingHold} id="filing-hold-heading" />}
           {data.filedReleases && <FiledReleaseNotice releases={data.filedReleases} basis={statementBasis(company)} />}
-          {view === "overview" && <Overview onOpen={selectView} />}
+          {/* A held issuer shows no current valuation on any view: its valuation views wait for a reviewer's decision. */}
+          {held ? (
+            <HeldView name={company.identity.name} label={links.find((entry) => entry.id === view)!.label} view={view} onOpen={selectView} />
+          ) : (
+            <>
+              {view === "overview" && <Overview onOpen={selectView} />}
+              {view === "comps" && <Comps />}
+              {view === "precedents" && <Precedents />}
+              {view === "dcf" && <Value />}
+              {view === "lbo" && <Tool />}
+            </>
+          )}
           {view === "financials" && <Financials />}
-          {view === "comps" && <Comps />}
-          {view === "precedents" && <Precedents />}
-          {view === "dcf" && <Value />}
-          {view === "lbo" && <Tool />}
           {view === "memo" && <Memo />}
         </main>
         <footer className="on-shell bg-shell px-4 py-4 text-shell-ink max-[73.75rem]:pb-20">

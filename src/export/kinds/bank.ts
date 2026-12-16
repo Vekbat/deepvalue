@@ -37,7 +37,7 @@ import { MINIMUM_PEERS } from "@/engines/equity/relative";
 import { money, moneyMillions, moneyUnit, setDisplayCurrency } from "@/workspace/format";
 import { buildStatementsSheet, label, section, title, writeTable } from "../build";
 import { evaluateWorkbook } from "../formulas";
-import { buildKindCover, HEADLINE_CHECK_OFFSET, savedPriceWords, writeBases, writeHeadlineCheck, writeRateGuard, writeRateRisk, writeLiveMultiples, writeSources, type KindExportSources, type LiveMultipleCells } from "./common";
+import { buildHeldKindWorkbook, buildKindCover, HEADLINE_CHECK_OFFSET, savedPriceWords, writeBases, writeHeadlineCheck, writeRateGuard, writeRateRisk, writeLiveMultiples, writeSources, type KindExportSources, type LiveMultipleCells } from "./common";
 import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellStyle, type SheetModel, type WorkbookModel } from "../model";
 
 export interface BankWorkbookInput extends KindExportSources {
@@ -479,6 +479,11 @@ function buildNotes(input: BankWorkbookInput): SheetModel {
 /** The bank's workbook, with every formula evaluated: the sheets in the order of the operating workbook, cover first. */
 export function buildBankWorkbook(input: BankWorkbookInput): WorkbookModel {
   setDisplayCurrency(input.company.currency);
+  // Held for an unresolved SEC filing: the cover, the filed sheets and the sources; no sheet values the company.
+  if (input.filingHold) return buildHeldKindWorkbook({ ...input, filingHold: input.filingHold, price: input.results.price, headline: input.results.headline }, [
+    [buildLines(input), "The bank lines by fiscal year, from SEC filings. Values."],
+    [buildBankStatements(input.company), "The three statements, from SEC filings. Values."],
+  ], BANK_SHEET.notes);
   const comps = buildComps(input);
   const value = buildExcessReturn(input, comps.cells);
   const live = onSheet(BANK_SHEET.value, `B${ER_ROW.headlineCheck + HEADLINE_CHECK_OFFSET.live}`);

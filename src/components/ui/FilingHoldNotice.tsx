@@ -4,7 +4,7 @@ import { filingLabel, filingLink, heldValuation, type FilingHold } from "@/data/
 
 /**
  * An issuer withheld for an unresolved SEC filing: the valuation last published, dated, and each filing awaiting
- * review with its link. Shown at the head of the company page, on every view of a specialist company.
+ * review with its link. Shown at the head of every view of the company page.
  */
 export function FilingHoldNotice({ hold, id, action }: { hold: FilingHold; id: string; action?: ReactNode }) {
   const several = hold.events.length > 1;
@@ -27,8 +27,8 @@ export function FilingHoldNotice({ hold, id, action }: { hold: FilingHold; id: s
             </ul>
             <p className="mt-2 text-ink-2">
               The weekly refresh could not route {several ? "these filings" : "this filing"} automatically, so no new
-              valuation is published until a reviewer records a decision. Figures elsewhere on this page use current
-              prices and inputs. They are diagnostics, not a valuation.
+              valuation is published until a reviewer records a decision. No current value per share, range or
+              comparison with the price is shown in the meantime. The filed statements are unchanged.
             </p>
           </div>
           {action}

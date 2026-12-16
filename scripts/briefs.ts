@@ -15,7 +15,7 @@ import { MemoSchema, MemoRequestSchema, type Fact, type Memo } from "../src/ai/m
 import { checkMemo, memoCitations, memoSegments, memoText } from "../src/ai/memoText";
 import { specFor } from "../src/workspace/kinds";
 import { longDate, perShare, setDisplayCurrency } from "../src/workspace/format";
-import { digestOf, evidenceKey, unsupportedDates, validBriefQuote, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
+import { digestOf, evidenceKey, heldFacts, unsupportedDates, validBriefQuote, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
 import { headlineOn } from "../src/workspace/headlineBand";
 import { transactionNote } from "../src/data/universe/transactionNotes";
 import { filingHold } from "../src/data/universe/filingHolds";
@@ -87,7 +87,8 @@ async function run() {
     } else {
       const spec = specFor(w.kind);
       const result = spec.evaluate(company, quote, w.data.defaults.settings, w.data.context);
-      facts = spec.memoFacts(result, company, quote);
+      // A held specialist's evidence is the hold, never this week's model values (the operating facts withhold them).
+      facts = w.data.filingHold ? heldFacts(w.data.filingHold) : spec.memoFacts(result, company, quote);
       if (w.kind === "reit") facts = facts.filter(f => f.label !== "Method");
       const choice = spec.headline(result);
       method = choice.method;

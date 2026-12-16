@@ -13,7 +13,6 @@ import type { KindSpec } from "@/workspace/kinds/types";
 import type { ViewId } from "../kinds";
 import { BANK_TERMS, keyFigureRows, modelCell, overviewNotices, plainMethod, plainRangeLabel, possessive, valueTitle, withArticle } from "./tables";
 import { filingsLine, priceLine, useBank } from "./useBank";
-import { heldTitle } from "@/data/universe/filingHolds";
 
 const COLUMNS: SheetColumn[] = [
   { key: "low", label: "Low" },
@@ -58,7 +57,7 @@ const select = (id: string) => (): void => {
 };
 
 export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
-  const { company, quote, results, spec, context, notes, coverage, sources, warnings: filed, filingHold } = useBank();
+  const { company, quote, results, spec, context, notes, coverage, sources, warnings: filed } = useBank();
   const name = company.identity.name;
   const ranges = useMemo(() => (spec as KindSpec<unknown, BankResults>).footballRows(results, context, quote), [spec, results, context, quote]);
   const [hidden, setHidden] = useState<ValuationMethod[]>([]);
@@ -96,7 +95,7 @@ export function BankOverview({ onOpen }: { onOpen: (view: ViewId) => void }) {
     <>
       <Exhibit
         lead
-        title={filingHold ? heldTitle(name) : valueTitle(results, name, quote)}
+        title={valueTitle(results, name, quote)}
         description={`${chartRows.length ? "Value per share by method. The tick marks the value on the settings in use, or the median of the peers or deals. Select a bar to see how its figure is reached. " : ""}${BANK_TERMS}`}
         descriptionSummary={chartRows.length ? "The chart, and what ROTCE, P/TBV and CET1 are" : "What ROTCE, P/TBV and CET1 are"}
         actions={
