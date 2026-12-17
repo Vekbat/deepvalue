@@ -7,7 +7,7 @@ import type { EventTarget } from "./submissionWindow";
 // decoded by the parser, a document type declaration is refused, and every value is read from its place in the
 // schema, never matched as text. Anything the reader cannot place, or that names more than it expects, does not clear.
 
-type Element = { uri: string; local: string; text: string; children: Element[] };
+type Element = { uri: string; local: string; text: string; interrupted?: boolean; children: Element[] };
 
 /** The document as a tree of elements, or null when it is not well-formed XML, declares a document type, or is too large. */
 export function readXml(body: string): Element | null {
@@ -26,6 +26,10 @@ export function readXml(body: string): Element | null {
     stack.push(element);
   });
   const text = (chunk: string) => { if (stack.length) stack.at(-1)!.text += chunk; };
+  // Never silently concatenate fragments separated by markup inside a scalar value.
+  const interrupt = () => { if (stack.length) stack.at(-1)!.interrupted = true; };
+  parser.on("comment", interrupt);
+  parser.on("processinginstruction", interrupt);
   parser.on("text", text);
   parser.on("cdata", text);
   parser.on("closetag", () => { stack.pop(); });
@@ -47,7 +51,7 @@ function at(from: Element, uri: string, ...path: string[]): Element[] {
 function anywhere(from: Element, local: string): Element[] {
   return [...(from.local === local ? [from] : []), ...from.children.flatMap(child => anywhere(child, local))];
 }
-const value = (element: Element) => element.text.replace(/\s+/g, " ").trim();
+const value = (element: Element) => element.children.length || element.interrupted ? "" : element.text.replace(/\s+/g, " ").trim();
 const CIK = /^\d{10}$/;
 
 export const SCHEDULE_13D = "http://www.sec.gov/edgar/schedule13D";
@@ -70,10 +74,12 @@ export function holderSubject(event: EventTarget, body: string): boolean {
   const parties = [...filers, ...reporting.flat()];
   // Every CIK the document states, wherever it states it: only the one subject may be the issuer's.
   const stated = ["issuerCIK", "reportingPersonCIK", "cik"].flatMap(local => anywhere(root, local)).map(value);
-  return type.length === 1 && type[0] === event.form && subject.length === 1 && subject[0] === event.cik &&
+  const issuer = event.cik.padStart(10, "0");
+  return type.length === 1 && type[0] === event.form && subject.length === 1 && subject[0].padStart(10, "0") === issuer &&
     filers.length > 0 && persons.length > 0 && reporting.every(ciks => ciks.length === 1) &&
-    parties.every(cik => CIK.test(cik) && cik !== event.cik) &&
-    stated.filter(cik => cik === event.cik).length === 1 && anywhere(root, "issuerCIK").length === 1;
+    parties.every(cik => CIK.test(cik) && cik !== issuer) &&
+    stated.every(cik => /^\d{1,10}$/.test(cik)) &&
+    stated.filter(cik => cik.padStart(10, "0") === issuer).length === 1 && anywhere(root, "issuerCIK").length === 1;
 }
 
 /**
@@ -86,7 +92,7 @@ export function otherClass(event: EventTarget, body: string): boolean {
   const issuers = at(root, root.uri, "issuer");
   const ciks = issuers.flatMap(issuer => at(issuer, root.uri, "cik")).map(value);
   const classes = anywhere(root, "descriptionClassSecurity");
-  return issuers.length === 1 && ciks.length === 1 && ciks[0] === event.cik &&
+  return issuers.length === 1 && ciks.length === 1 && /^\d{1,10}$/.test(ciks[0]) && ciks[0].padStart(10, "0") === event.cik.padStart(10, "0") &&
     classes.length === 1 && at(root, root.uri, "descriptionClassSecurity").length === 1 && removedClass(value(classes[0])) !== null;
 }
 

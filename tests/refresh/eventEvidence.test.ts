@@ -327,7 +327,10 @@ it.each(["SCHEDULE 13D","SCHEDULE 13D/A"])("clears a %s about the issuer and wit
   expect([subject.urls, subject.review.reviews[0].disposition, subject.review.holds])
     .toEqual([[folder + "primary_doc.xml"], "historical", []]);
   // The issuer reports its own stake in another company (IP's 13D on DS Smith, Dec 2026; BA's in December's archive).
-  for (const xml of [holder(form, other, cik), holder(form, cik, cik), holder(form, cik, other, cik),
+  for (const xml of [holder(form, cik, other, `<x>${cik}</x>${other}`),
+    holder(form, cik, other).replace("</sch:headerData>", "<coFiler><cik>19617</cik></coFiler></sch:headerData>"),
+    holder(form, cik, other).replace("</sch:headerData>", "<coFiler><cik><x>19617</x></cik></coFiler></sch:headerData>"),
+    holder(form, other, cik), holder(form, cik, cik), holder(form, cik, other, cik),
     holder(form === "SCHEDULE 13D" ? "SCHEDULE 13D/A" : "SCHEDULE 13D", cik, other), holder(form, cik, "51434"),
     holder(form, cik, other).replace("</sch:issuerInfo>", `<sch:issuerCIK>${other}</sch:issuerCIK></sch:issuerInfo>`),
     holder(form, cik, other).replace("edgarSubmission", "otherSubmission"), "<html>Schedule 13D</html>"]) {
@@ -344,7 +347,9 @@ it.each(["25-NSE","25"])("clears a %s for a class other than the common stock",a
     // Depositary shares for a preferred series name "Preferred" and no common stock: the KEY Series E removal.
     expect([urls, review.reviews[0].disposition, review.holds], security).toEqual([[folder + "primary_doc.xml"], "registration", []]);
   }
-  for (const xml of [removal("Common Stock, par value $0.01"), removal("Ordinary Shares"), removal("Units"),
+  for (const xml of [removal("<span>Common Stock and </span>5.00% Notes due 2027"),
+    removal("5.00% Notes due 2027<!-- -->Warrants"), removal("5.00% Notes due 2027<!-- -->Common"),
+    removal("5.00% Notes due 2027", `<x>123</x>${cik}`), removal("Common Stock, par value $0.01"), removal("Ordinary Shares"), removal("Units"),
     removal("Warrants to purchase common stock"), removal("Notes convertible into Common Stock"),
     removal("Shares of Beneficial Interest"), removal("1.900% Notes due 2026", "0000000001"),
     removal("1.900% Notes due 2026").replace("</descriptionClassSecurity>", "</descriptionClassSecurity><descriptionClassSecurity>Common Stock</descriptionClassSecurity>"),
