@@ -7,16 +7,19 @@ vi.mock("server-only", () => ({}));
 
 import { MEMO_SYSTEM, memoUserMessage } from "../../src/ai/memo";
 import { actualCost, affordable, draftCeiling, reviewCeiling, upCents } from "../../scripts/memos/budget";
-import { DEFAULT_REVIEWER_PRICE, laneConfig } from "../../scripts/memos/config";
+import { DEFAULT_REVIEWER_PRICE, laneConfig, reviewEfforts } from "../../scripts/memos/config";
 import {
-  assemble, BATCH_WINDOW_MS, collectReviewBatch, draft, pendingResult, plan, reviewBatchRequests, reviewReserve, submitReviewBatch,
+  assemble, BATCH_WINDOW_MS, batchRecordProblem, batchReviews, collectReviewBatch, draft, pendingResult, plan, reviewBatchRequests, reviewReserve, submitReviewBatch,
   type DraftState, type Plan, type ReviewBatch, type StaleList,
 } from "../../scripts/memos/lane";
+import { canaryWarning, MONTHLY_MEMOS, pilotMarkdown, stats } from "../../scripts/memos/pilot";
+import { PendingBatchRecord } from "../../scripts/memos/records";
+import { resultSummary } from "../../scripts/memos/status";
 import { ledgerName, readLedger, settleName, type LedgerRun } from "../../scripts/memos/ledger";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { OpenAIError, type OpenAIBatch, type ReviewBatchClient } from "../../scripts/memos/providers/openai";
-import { REVIEW_SYSTEM, type Verdict } from "../../scripts/memos/review";
-import { approve, config, KEYS, mockDrafter, NAMES, reject, requestIdOf, REVIEW_SNAPSHOT, SAVED, staleList } from "../helpers/memoLane";
+import { REVIEW_SYSTEM, reviewUserMessage, type Verdict } from "../../scripts/memos/review";
+import { approve, config, KEYS, mockDrafter, NAMES, reject, requestIdOf, REVIEW_SNAPSHOT, SAVED, savedMemo, staleList, usage } from "../helpers/memoLane";
 
 const TICKERS = ["AAPL", "ABBV", "ABNB", "ABT", "ACGL", "ACN"];
 const START = Date.parse("2026-12-18T15:00:00Z");
@@ -31,7 +34,9 @@ type Fate = "approve" | "reject" | "truncated" | "http500" | "expired" | "cancel
 
 /** A Batch API that ends the batch `endsAfter` ms after it is created, answering each request by its fate. */
 function fakeOpenAI(c: ReturnType<typeof clock>, options: { endsAfter?: number; final?: "completed" | "expired" | "failed"; fate?: (id: string) => Fate;
-  reasoning?: number; upload?: () => never; create?: () => never } = {}) {
+  reasoning?: number; upload?: () => never; create?: () => never;
+  /** Per review id (`m001`, `m001-low`): the usage its response reports, instead of 6,000 in and 3,000 out. */
+  usage?: (id: string) => { input: number; output: number; reasoning: number } } = {}) {
   const calls = { upload: [] as string[], create: [] as { file: string; metadata: Record<string, string> }[], retrieve: 0, cancel: 0, content: [] as string[] };
   let created: number | null = null;
   let cancelled = false;
@@ -45,15 +50,16 @@ function fakeOpenAI(c: ReturnType<typeof clock>, options: { endsAfter?: number; 
     return { id: "batch_1", status: s, input_file_id: "file-in", endpoint: "/v1/responses", metadata: calls.create[0]?.metadata ?? null,
       output_file_id: ended && s !== "failed" ? "file-out" : null, error_file_id: ended ? "file-err" : null };
   };
-  const body = (verdict: Verdict, extra: object = {}) => ({ model: REVIEW_SNAPSHOT, status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(verdict) }] }],
-    usage: { input_tokens: 6000, output_tokens: 3000, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: options.reasoning ?? 2500 } }, ...extra });
+  const used = (customId: string) => options.usage?.(requestIdOf(customId)) ?? { input: 6000, output: 3000, reasoning: options.reasoning ?? 2500 };
+  const body = (customId: string, verdict: Verdict, extra: object = {}) => ({ model: REVIEW_SNAPSHOT, status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(verdict) }] }],
+    usage: { input_tokens: used(customId).input, output_tokens: used(customId).output, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: used(customId).reasoning } }, ...extra });
   const line = (id: string): { out?: object; err?: object } => {
     const f = fate(id);
-    if (typeof f === "object") return { out: { custom_id: id, response: { status_code: 200, body: body(f) }, error: null } };
+    if (typeof f === "object") return { out: { custom_id: id, response: { status_code: 200, body: body(id, f) }, error: null } };
     switch (f) {
-      case "approve": return { out: { custom_id: id, response: { status_code: 200, body: body(approve()) }, error: null } };
-      case "reject": return { out: { custom_id: id, response: { status_code: 200, body: body(reject()) }, error: null } };
-      case "truncated": return { out: { custom_id: id, response: { status_code: 200, body: body(approve(), { status: "incomplete", incomplete_details: { reason: "max_output_tokens" } }) }, error: null } };
+      case "approve": return { out: { custom_id: id, response: { status_code: 200, body: body(id, approve()) }, error: null } };
+      case "reject": return { out: { custom_id: id, response: { status_code: 200, body: body(id, reject()) }, error: null } };
+      case "truncated": return { out: { custom_id: id, response: { status_code: 200, body: body(id, approve(), { status: "incomplete", incomplete_details: { reason: "max_output_tokens" } }) }, error: null } };
       case "http500": return { out: { custom_id: id, response: { status_code: 500, body: { error: { message: "server" } } }, error: null } };
       case "expired": return { err: { custom_id: id, response: null, error: { code: "batch_expired", message: "expired" } } };
       case "cancelled": return { err: { custom_id: id, response: null, error: { code: "batch_cancelled", message: "cancelled" } } };
@@ -502,5 +508,294 @@ describe("memo lane: what the caps admit at the default prices", () => {
     expect(pilot.p.ceiling).toBeLessThanOrEqual(25);
     // A run cap above $25 still gives the pilot $25; a lower one stands.
     expect(admit({ DEEPVALUE_MEMO_PILOT: "true", DEEPVALUE_MEMO_RUN_CAP_USD: "10" }).cfg.runCap).toBe(10);
+  });
+});
+
+describe("memo lane: a comparison pilot reviews each memo at two efforts", () => {
+  /** The owner's comparison pilot: medium (the default) decides, low is compared. */
+  const COMPARE = { DEEPVALUE_MEMO_PILOT: "true", DEEPVALUE_MEMO_PILOT_COMPARE: "low" };
+  const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv;
+  const isLow = (id: string) => id.endsWith("-low");
+  const price = { input: 4, output: 20, cache: { read: 0.05, write: 1.25 } };
+  const cost = (input: number, output: number) => actualCost(price, { inputTokens: input, outputTokens: output, cachedInputTokens: 0, cacheWriteTokens: 0 });
+
+  it("is valid only in a batch pilot, at an effort other than the reviewer's, and is parsed as strictly as the pilot switch", () => {
+    expect(laneConfig(env({})).compare).toBeNull();
+    expect(laneConfig(env({ DEEPVALUE_MEMO_PILOT: "true", DEEPVALUE_MEMO_PILOT_COMPARE: " " })).compare).toBeNull();
+    const cfg = laneConfig(env(COMPARE));
+    expect(cfg).toMatchObject({ pilot: true, compare: "low", runCap: 25, maxMemos: 25, reviewer: { effort: "medium", mode: "batch" } });
+    expect(reviewEfforts(cfg)).toEqual(["medium", "low"]);
+    expect(reviewEfforts(laneConfig(env({ DEEPVALUE_MEMO_PILOT: "true" })))).toEqual(["medium"]);
+    // Outside a pilot it is refused, never ignored.
+    expect(() => laneConfig(env({ DEEPVALUE_MEMO_PILOT_COMPARE: "low" }))).toThrow(/^DEEPVALUE_MEMO_PILOT_COMPARE is only valid in a pilot/);
+    expect(() => laneConfig(env({ DEEPVALUE_MEMO_PILOT: "false", DEEPVALUE_MEMO_PILOT_COMPARE: "low" }))).toThrow(/^DEEPVALUE_MEMO_PILOT_COMPARE is only valid in a pilot/);
+    // A malformed value throws, like a malformed pilot switch.
+    for (const value of ["LOW", "minimal", "true", "low,high"]) {
+      expect(() => laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_PILOT_COMPARE: value }))).toThrow(/^DEEPVALUE_MEMO_PILOT_COMPARE must be one of low, medium, high/);
+    }
+    expect(() => laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_PILOT_COMPARE: "medium" }))).toThrow(/^DEEPVALUE_MEMO_PILOT_COMPARE must differ from the reviewer's effort \(medium\)/);
+    expect(() => laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_REVIEW_MODE: "sync" }))).toThrow(/^DEEPVALUE_MEMO_PILOT_COMPARE needs batch reviews/);
+    expect(laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_REVIEWER_EFFORT: "high", DEEPVALUE_MEMO_PILOT_COMPARE: "medium" })).compare).toBe("medium");
+  });
+
+  it("reserves both reviews of every memo and planted fault in full, so the $25 pilot admits fewer memos (the count the plan says)", () => {
+    const stale = staleList(Object.keys(SAVED));
+    const admit = (vars: Record<string, string>) => {
+      const cfg = laneConfig(env({ DEEPVALUE_MEMO_AI: "true", ...vars }));
+      return { cfg, p: plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "caps", month: "2026-12" }) };
+    };
+    const single = admit({ DEEPVALUE_MEMO_PILOT: "true" }), double = admit(COMPARE);
+    const { cfg, p } = double;
+    // Computed here from the ceilings, independently of the plan: each memo's draft and two full reviews, and six planted reviews.
+    const candidates = Object.values(stale.rewrite).sort((a, b) => a.ticker.localeCompare(b.ticker)).slice(0, cfg.maxMemos);
+    const costs = candidates.map((c) => draftCeiling(cfg.drafter, MEMO_SYSTEM, memoUserMessage(c)) + 2 * reviewReserve(cfg, { company: c.company, ticker: c.ticker, asOf: c.asOf, facts: c.facts }));
+    const planted = 2 * p.planted.reduce((sum, x) => sum + reviewCeiling(cfg.reviewer, REVIEW_SYSTEM, reviewUserMessage(x.evidence, x.memo)), 0);
+    const n = affordable(costs, planted, 25);
+    expect(p.decision).toBe("go");
+    expect(p.jobs.length).toBe(n);
+    expect(p.ceiling).toBeCloseTo(planted + costs.slice(0, n).reduce((a, b) => a + b, 0), 9);
+    expect(p.ceiling).toBeLessThanOrEqual(25);
+    expect(p.ceiling + costs[n]!).toBeGreaterThan(25);
+    // The same planted faults as the single-effort pilot, at twice the reservation, and fewer memos.
+    expect(p.planted).toEqual(single.p.planted);
+    expect(single.p.jobs.length).toBeGreaterThan(n);
+    expect(n).toBe(14);
+    expect(p.deferred.filter((d) => d.reason.startsWith("spending cap"))).toHaveLength(cfg.maxMemos - n);
+  });
+
+  it("holds both reviews back from the allowance before paying for a redraft", async () => {
+    const run = async (vars: Record<string, string>) => {
+      const cfg = config(vars), stale = staleList(TICKERS);
+      const p = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "batch-seed", month: "2026-12" });
+      const single = [...p.jobs.map((j) => reviewReserve(cfg, stale.rewrite[j.ticker]!)), ...p.planted.map((x) => reviewCeiling(cfg.reviewer, REVIEW_SYSTEM, reviewUserMessage(x.evidence, x.memo)))]
+        .reduce((a, b) => a + b, 0);
+      // Room for the first drafts, one and a half times the single-effort reviews, and a dollar: a redraft fits beside one review each, not two.
+      const firstDrafts = p.jobs.length * actualCost(cfg.drafter.price!, usage(5000, 3000), 0.5);
+      p.allowance = { ...p.allowance!, dollars: firstDrafts + 1.5 * single + 1 };
+      const advice = mockDrafter((job, attempt, ticker) => {
+        if (attempt > 1 || ticker !== "AAPL") return "memo";
+        const memo = savedMemo(ticker);
+        memo.summary += " Investors should buy the shares.";
+        return { id: job.id, ok: true, value: memo, usage: usage(5000, 3000) };
+      });
+      return draft(p, stale.rewrite, cfg, advice.provider, { deadline: new Date(START + 3 * HOUR), classify: batchFailure, now: () => new Date(START) });
+    };
+    const aapl = (d: DraftState) => d.records.find((r) => r.ticker === "AAPL")!;
+    expect(aapl(await run({ DEEPVALUE_MEMO_PILOT: "true" })).status).toBe("drafted");
+    const compared = aapl(await run(COMPARE));
+    expect(compared.status).toBe("failed");
+    expect(compared.attempts.at(-1)).toEqual({ kind: "cap", detail: ["No redraft: the spending cap leaves no room for it"] });
+  });
+
+  it("sends every review twice in one batch, at each effort, each with its own digest and custom_id, reserving both", async () => {
+    const { cfg, p, drafts, stale } = await drafted(TICKERS, COMPARE);
+    const c = clock(), api = fakeOpenAI(c, { endsAfter: 40 * MIN });
+    const { batch, reviews } = await submit(p, drafts, stale, cfg, api.client, c);
+    const sent = api.requests();
+    const ids = ["p1", "p2", "p3", ...p.jobs.map((j) => j.id)];
+    expect(sent.map((r) => requestIdOf(r.custom_id))).toEqual(ids.flatMap((id) => [id, `${id}-low`]));
+    expect(new Set(sent.map((r) => r.custom_id)).size).toBe(2 * ids.length);
+    for (const r of sent) expect(r.body).toMatchObject({ model: "gpt-6.3-astra", reasoning: { effort: isLow(requestIdOf(r.custom_id)) ? "low" : "medium" }, max_output_tokens: 25_000 });
+    expect(batch).toMatchObject({ effort: "medium", compare: "low" });
+    for (const id of ids) {
+      const [medium, low] = [batch.requests.find((r) => r.id === id && !r.effort)!, batch.requests.find((r) => r.id === id && r.effort === "low")!];
+      // The same text, priced the same, under its own digest: a verdict at one effort never stands for the other.
+      expect(low.digest).not.toBe(medium.digest);
+      expect(low.ceiling).toBe(medium.ceiling);
+      expect(low.customId).toBe(`r101-a1-${id}-low-${low.digest.slice(0, 32)}`);
+    }
+    // The record survives the pending artifact's schema with both efforts, and checks as its own.
+    const carried = PendingBatchRecord.parse(JSON.parse(JSON.stringify(batch))) as ReviewBatch;
+    expect(carried.compare).toBe("low");
+    expect(carried.requests.filter((r) => r.effort === "low")).toHaveLength(ids.length);
+    expect(batchRecordProblem(carried)).toBeNull();
+    const tampered = (change: (b: ReviewBatch) => void) => { const b = structuredClone(carried); change(b); return batchRecordProblem(b); };
+    expect(tampered((b) => { b.requests[1]!.effort = "high"; })).toMatch(/at an effort the batch was not sent at/);
+    expect(tampered((b) => { delete b.requests[1]!.effort; })).toMatch(/lists a request twice|custom_id is not its own/);
+    expect(tampered((b) => { b.compare = "medium"; })).toBe("its comparison effort is the reviewer's own");
+    expect(tampered((b) => { delete b.compare; })).toMatch(/at an effort the batch was not sent at/);
+    // Each effort's reviews are kept apart, and what each cost adds up to the batch.
+    expect(reviews!.records.map((r) => r.id)).toEqual(ids);
+    expect(reviews!.records.every((r) => r.effort === "medium")).toBe(true);
+    expect(reviews!.comparison!.effort).toBe("low");
+    expect(reviews!.comparison!.records.map((r) => r.id)).toEqual(ids);
+    expect(reviews!.comparison!.records.every((r) => r.effort === "low" && r.status === "reviewed")).toBe(true);
+    expect(reviews!.byEffort!.map((e) => [e.effort, e.requests])).toEqual([["medium", ids.length], ["low", ids.length]]);
+    expect(reviews!.byEffort!.reduce((sum, e) => sum + e.spent, 0)).toBeCloseTo(reviews!.spent, 12);
+    expect(reviews!.spent).toBeCloseTo(2 * ids.length * cost(6000, 3000), 12);
+    // Both reviews of every planted and drafted memo were reserved in the plan: the batch holds no more than that.
+    expect(batch.requests.reduce((sum, r) => sum + r.ceiling, 0)).toBeLessThanOrEqual(p.ceiling - drafts.spent);
+  });
+
+  it("never lets a comparison verdict publish, edit or block a memo", async () => {
+    const baseline = await drafted(TICKERS, { DEEPVALUE_MEMO_PILOT: "true" });
+    const c0 = clock(), plain = fakeOpenAI(c0, { endsAfter: 20 * MIN, fate: (id) => (id.startsWith("p") ? "reject" : id === "m003" ? reject([4]) : "approve") });
+    const before = await submit(baseline.p, baseline.drafts, baseline.stale, baseline.cfg, plain.client, c0);
+    const expected = await assemble({ plan: baseline.p, drafts: baseline.drafts, reviews: before.reviews!, stale: baseline.stale, saved: SAVED, config: baseline.cfg, savedOn: "2026-12-18" });
+    expect(expected.decision).toBe("publish");
+    expect(expected.pilot).toBeUndefined();
+    // The same memos and medium verdicts, while low rejects what medium approved, approves what it rejected, edits
+    // with text that does not apply, answers twice and misses every planted fault.
+    const lane = await drafted(TICKERS, COMPARE);
+    const edits: Verdict = { verdict: "edits", rules: [1], reasons: ["x"], edits: [{ part: "summary", section: null, paragraph: null, find: "not in the memo", replace: "y" }] };
+    const lowFate = (id: string): Fate => id.startsWith("p") ? "approve" : id === "m003-low" ? "approve" : id === "m001-low" ? reject([1, 2]) : id === "m002-low" ? edits : "truncated";
+    const c = clock(), api = fakeOpenAI(c, { endsAfter: 20 * MIN, fate: (id) => (isLow(id) ? lowFate(id) : id.startsWith("p") ? "reject" : id === "m003" ? reject([4]) : "approve") });
+    const { reviews } = await submit(lane.p, lane.drafts, lane.stale, lane.cfg, api.client, c);
+    const result = await assemble({ plan: lane.p, drafts: lane.drafts, reviews: reviews!, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2026-12-18" });
+    expect(lane.p.jobs).toEqual(baseline.p.jobs);
+    expect(result.decision).toBe(expected.decision);
+    expect(result.reasons).toEqual(expected.reasons);
+    expect(result.memos).toEqual(expected.memos);
+    expect(result.records).toEqual(expected.records);
+    expect(result.planted).toEqual(expected.planted);
+    expect(result.memos.find((m) => m.ticker === lane.p.jobs[2]!.ticker)!.outcome).toBe("rejected");
+    expect(reviews!.comparison!.records.find((r) => r.id === "m002")).toMatchObject({ status: "reviewed", verdict: { verdict: "edits" } });
+    // A second comparison answer for one memo is never read as a medium verdict, and no conflict is raised.
+    const twice = structuredClone(reviews!);
+    twice.comparison!.records.push({ ...twice.comparison!.records.at(-1)!, verdict: reject([5]) });
+    const again = await assemble({ plan: lane.p, drafts: lane.drafts, reviews: twice, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2026-12-18" });
+    expect(again.decision).toBe("publish");
+    expect(again.records).toEqual(expected.records);
+    // What the comparison said is only reported.
+    expect(result.pilot!.comparison).toMatchObject({ effort: "low", canaries: { caught: 0, of: 3 } });
+    expect(result.pilot!.rule.met).toBe(false);
+  });
+
+  it("does not block on a comparison canary miss, says it first, and still blocks on a reviewer's own miss", async () => {
+    const lane = await drafted(TICKERS, COMPARE);
+    const fault = lane.p.planted[1]!.fault;
+    const run = async (fate: (id: string) => Fate) => {
+      const c = clock(), api = fakeOpenAI(c, { endsAfter: 20 * MIN, fate });
+      const { reviews } = await submit(lane.p, lane.drafts, lane.stale, lane.cfg, api.client, c);
+      return assemble({ plan: lane.p, drafts: lane.drafts, reviews: reviews!, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2026-12-18" });
+    };
+    // Low approves the second planted fault: medium caught all three, so the run publishes.
+    const lowMiss = await run((id) => (id === "p2-low" ? "approve" : id.startsWith("p") ? "reject" : "approve"));
+    expect(lowMiss.decision).toBe("publish");
+    expect(lowMiss.reasons).toEqual([]);
+    expect(lowMiss.planted.every((x) => x.reviewerCaught)).toBe(true);
+    expect(lowMiss.pilot!.primary.canaries).toEqual({ caught: 3, of: 3, missed: [] });
+    expect(lowMiss.pilot!.comparison.canaries).toEqual({ caught: 2, of: 3, missed: [fault] });
+    const warning = canaryWarning(lowMiss.pilot!)!;
+    expect(warning).toBe(`**Comparison pilot: the low-effort reviewer missed 1 of 3 planted faults (${fault}).** This does not block the run: only the medium-effort verdicts publish, edit or block a memo. It does fail the decision rule for making low the default.`);
+    const text = resultSummary(lowMiss);
+    expect(text.split("\n\n")[1]).toBe(warning);
+    expect(text).toContain("### Comparison pilot: medium against low effort");
+    // Medium approves it and low rejects it: the reviewer's own miss blocks the run as before.
+    const mediumMiss = await run((id) => (id === "p2" ? "approve" : id.startsWith("p") ? "reject" : "approve"));
+    expect(mediumMiss.decision).toBe("none");
+    expect(mediumMiss.reasons).toContain(`The reviewer approved the planted ${fault} fault.`);
+    expect(mediumMiss.records).toEqual({});
+    expect(mediumMiss.pilot!.primary.canaries).toEqual({ caught: 2, of: 3, missed: [fault] });
+    expect(mediumMiss.pilot!.comparison.canaries.caught).toBe(3);
+    expect(canaryWarning(mediumMiss.pilot!)).toBeNull();
+  });
+
+  it("measures each effort and compares their verdicts, naming memos by ticker and rules by number only", async () => {
+    // Medium thinks more than low; each memo's usage grows with its number (m001..m006); planted memos are longer.
+    const k = (id: string) => Number(/^m0*(\d+)/.exec(id)?.[1] ?? 0);
+    const used = (id: string) => id.startsWith("p") ? { input: 7000, reasoning: isLow(id) ? 300 : 4000, output: isLow(id) ? 700 : 4500 }
+      : isLow(id) ? { input: 6000, reasoning: 100 * k(id), output: 100 * k(id) + 400 } : { input: 6000, reasoning: 1000 * k(id), output: 1000 * k(id) + 500 };
+    const fates: Record<string, Fate> = { m002: reject([3]), "m002-low": "approve", "m004-low": reject([6]), "m006-low": "truncated", "p2-low": "approve" };
+    const lane = await drafted(TICKERS, COMPARE);
+    const c = clock(), api = fakeOpenAI(c, { endsAfter: 20 * MIN, usage: used, fate: (id) => fates[id] ?? (id.startsWith("p") ? "reject" : "approve") });
+    const { reviews } = await submit(lane.p, lane.drafts, lane.stale, lane.cfg, api.client, c);
+    const result = await assemble({ plan: lane.p, drafts: lane.drafts, reviews: reviews!, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2026-12-18" });
+    // Medium rejected one memo of six: within the 20% the lane allows, so the other five publish.
+    expect(result.decision).toBe("publish");
+    expect(result.counts).toMatchObject({ attempted: 6, rewritten: 5, rejected: 1 });
+    const report = result.pilot!;
+    const ticker = (n: number) => lane.p.jobs[n - 1]!.ticker;
+    // Worked by hand: medium's reasoning is 1,000..6,000 on the memos and 4,000 on each planted one; low's 100..600 and 300.
+    expect(report.primary).toEqual({
+      effort: "medium", role: "primary", sent: 9, reported: 9,
+      tokens: { input: { n: 9, mean: 57000 / 9, p90: 7000, max: 7000 }, output: { n: 9, mean: (24000 + 13500) / 9, p90: 6500, max: 6500 },
+        reasoning: { n: 9, mean: 33000 / 9, p90: 6000, max: 6000 } },
+      cost: { total: expect.any(Number), perReview: expect.any(Number), perMemoReview: expect.any(Number), unknownBilling: 0 },
+      verdicts: { approve: 5, edits: 0, reject: 1 }, failed: 0, truncated: 0, canaries: { caught: 3, of: 3, missed: [] },
+    });
+    expect(report.comparison).toMatchObject({
+      effort: "low", role: "comparison", sent: 9, reported: 9,
+      tokens: { reasoning: { n: 9, mean: 3000 / 9, p90: 600, max: 600 }, input: { n: 9, mean: 57000 / 9, p90: 7000, max: 7000 } },
+      verdicts: { approve: 4, edits: 0, reject: 1 }, failed: 1, truncated: 1, canaries: { caught: 2, of: 3, missed: [lane.p.planted[1]!.fault] },
+    });
+    // Mean cost per memo review at 4/20: medium (6,000 in, 4,000 out on average) $0.104; low (6,000 in, 750 out) $0.039.
+    expect(report.primary.cost.perMemoReview).toBeCloseTo(0.104, 12);
+    expect(report.comparison.cost.perMemoReview).toBeCloseTo(0.039, 12);
+    expect(report.primary.cost.total).toBeCloseTo(0.104 * 6 + 3 * cost(7000, 4500), 12);
+    expect(report.primary.cost.perReview).toBeCloseTo((0.104 * 6 + 3 * 0.118) / 9, 12);
+    expect(report.projection).toEqual({ memos: MONTHLY_MEMOS, byEffort: [
+      { effort: "medium", perMemo: expect.closeTo(0.104, 12), average: expect.closeTo(39.104, 9), peak: expect.closeTo(65, 9), canariesPerRun: expect.closeTo(0.354, 12) },
+      { effort: "low", perMemo: expect.closeTo(0.039, 12), average: expect.closeTo(14.664, 9), peak: expect.closeTo(24.375, 9), canariesPerRun: expect.closeTo(0.126, 12) },
+    ] });
+    // m006 has no low verdict (truncated), so five memos are compared: m002 and m004 differ.
+    expect(report.agreement).toEqual({ compared: 5, agreed: 3, rate: 0.6, notCompared: 1 });
+    expect(report.disagreements).toEqual([
+      { ticker: ticker(2), primary: { verdict: "reject", rules: [3] }, comparison: { verdict: "approve", rules: [] } },
+      { ticker: ticker(4), primary: { verdict: "approve", rules: [] }, comparison: { verdict: "reject", rules: [6] } },
+    ]);
+    expect(report.approvedOverRejected).toBe(1);
+    expect(report.rule).toEqual({ canaries: false, agreement: false, noApprovalOverRejection: false, met: false });
+    // The Markdown: every measure, every disagreement, the projection and the rule.
+    const md = pilotMarkdown(report);
+    expect(md).toContain("| Reasoning tokens, mean / p90 / max | 3,667 / 6,000 / 6,000 | 333 / 600 / 600 |");
+    expect(md).toContain("| Approve / edits / reject | 5 / 0 / 1 | 4 / 0 / 1 |");
+    expect(md).toContain("| Truncated or incomplete | 0 | 1 |");
+    expect(md).toContain("Verdicts agreed on 3 of 5 memos compared (60.0%).");
+    expect(md).toContain(`| ${ticker(2)} | reject (rules 3 (invented events)) | approve (no rule cited) |`);
+    expect(md).toContain("| medium | $0.1040 | $39.10 | $65.00 | $0.35 |");
+    expect(md).toContain("| low | $0.0390 | $14.66 | $24.38 | $0.13 |");
+    expect(md).toContain("- Never approves a memo medium rejects: **no** (1).");
+    expect(md).toContain("**Rule met: no.**");
+    // Nothing of a memo's text: no headline, summary, reason or edit, and no figure beyond the measures.
+    const written = JSON.stringify(report) + md;
+    for (const job of lane.p.jobs) {
+      const memo = lane.drafts.records.find((r) => r.id === job.id)!.memo!;
+      expect(written).not.toContain(memo.headline);
+      expect(written).not.toContain(memo.summary.slice(0, 40));
+    }
+    for (const reason of ["Breaks a rule", "Supported by the facts"]) expect(written).not.toContain(reason);
+  });
+
+  it("takes the 90th percentile by nearest rank", () => {
+    expect(stats([])).toBeNull();
+    expect(stats([5])).toEqual({ n: 1, mean: 5, p90: 5, max: 5 });
+    expect(stats([10, 9, 8, 7, 6, 5, 4, 3, 2, 1])).toEqual({ n: 10, mean: 5.5, p90: 9, max: 10 });
+    expect(stats(Array.from({ length: 20 }, (_, i) => i + 1))).toEqual({ n: 20, mean: 10.5, p90: 18, max: 20 });
+  });
+
+  it("across a month boundary: sends nothing at either effort once the month has changed, and reports a batch collected in the next month", async () => {
+    const lane = await drafted(TICKERS, COMPARE);
+    // The billing month changed before the batch was made: every review at both efforts is unsent, none counted twice.
+    const late = reviewBatchRequests(lane.p, lane.drafts, lane.stale.rewrite, lane.cfg, new Date("2027-01-01T00:00:01Z"));
+    expect(late.jobs).toEqual([]);
+    expect(late.unsent.map((r) => `${r.id}/${r.effort}`)).toEqual(["p1", "p2", "p3", ...lane.p.jobs.map((j) => j.id)].flatMap((id) => [`${id}/medium`, `${id}/low`]));
+    const unsentBatch: ReviewBatch = { schema: 1, run: "101", attempt: "1", month: "2026-12", submitted: "2027-01-01T00:00:01.000Z", model: lane.cfg.reviewer.model,
+      effort: "medium", compare: "low", created: "no", inputFile: null, batch: null, status: null, requests: [], unsent: late.unsent };
+    const none = batchReviews(unsentBatch, new Map(), lane.cfg, "Not sent");
+    expect(none.records.map((r) => r.effort)).toEqual(Array(9).fill("medium"));
+    expect(none.comparison!.records.map((r) => r.effort)).toEqual(Array(9).fill("low"));
+    const nothing = await assemble({ plan: lane.p, drafts: lane.drafts, reviews: none, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2027-01-01" });
+    expect(nothing.decision).toBe("none");
+    expect(nothing.reasons.join(" ")).not.toMatch(/Two records for one request/);
+    expect(nothing.pilot).toMatchObject({ primary: { sent: 0 }, comparison: { sent: 0 }, agreement: { compared: 0, rate: null } });
+    // Sent at 23:30 on Dec 31 and still running at midnight; collected on Jan 1 with both efforts' results.
+    const c = clock(Date.parse("2026-12-31T23:30:00Z")), api = fakeOpenAI(c, { endsAfter: 2 * HOUR });
+    const sent = await submitReviewBatch(lane.p, lane.drafts, lane.stale.rewrite, lane.cfg, api.client, { deadline: new Date(c.at() + 20 * MIN), run: "101", attempt: "1",
+      now: c.now, sleep: c.sleep, pollMs: MIN, save: () => {} });
+    expect(sent.reviews).toBeNull();
+    expect(sent.batch).toMatchObject({ month: "2026-12", compare: "low", created: "yes" });
+    const pending = pendingResult(lane.p, lane.drafts, sent.batch, lane.stale);
+    expect(pending.spend.reviews).toBeCloseTo(sent.batch.requests.reduce((sum, r) => sum + r.ceiling, 0), 9);
+    expect(pending.counts.pending).toBe(lane.p.jobs.length);
+    c.advance(8 * HOUR);
+    const carried = PendingBatchRecord.parse(JSON.parse(JSON.stringify(sent.batch))) as ReviewBatch;
+    const { reviews } = await collectReviewBatch(carried, lane.cfg, api.client, { now: c.now, sleep: c.sleep });
+    expect(reviews!.comparison!.records).toHaveLength(9);
+    const result = await assemble({ plan: lane.p, drafts: lane.drafts, reviews: reviews!, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2027-01-01",
+      collected: { run: "101", attempt: "1" } });
+    expect(result.decision).toBe("publish");
+    expect(result.pilot!.agreement).toEqual({ compared: 6, agreed: 6, rate: 1, notCompared: 0 });
+    expect(result.pilot!.rule.met).toBe(true);
   });
 });

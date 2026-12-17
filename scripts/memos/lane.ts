@@ -27,8 +27,9 @@ import type { SavedRecord } from "../../src/workspace/memoSet";
 import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
 import { monthOf } from "./ledger";
 import { checkDraft, MAX_CHARS, problemLines, type Evidence, type Problem } from "./checks";
-import { collectionPrice, type Effort, type LaneConfig, type ReviewMode } from "./config";
+import { collectionPrice, reviewEfforts, type Effort, type LaneConfig, type ReviewMode } from "./config";
 import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from "./planted";
+import { pilotReport, type PilotPair, type PilotReport } from "./pilot";
 import { applyEdits, readVerdict, REVIEW_SYSTEM, reviewUserMessage, type Verdict } from "./review";
 import { RETRYABLE, type Billing, type DraftProvider, type FailureKind, type Job, type Outcome, type ReviewProvider, type Usage } from "./providers/types";
 import { BATCH_ENDED, BATCH_ID, batchCreateFailure, batchLine, batchMismatch, readBatchRows, type OpenAIBatch, type ReviewBatchClient, type SentBatch } from "./providers/openai";
@@ -136,8 +137,10 @@ export function plan(input: PlanInput): Plan {
   const plantedJobs: PlantedJob[] = planted.map((p, n) => ({ id: `p${n + 1}`, ticker: p.ticker, fault: p.fault, planted: p.planted, evidence: p.evidence, memo: p.memo }));
 
   const budget = allowanceOf(config.runCap, config.monthCap, input.monthToDate);
-  const fixed = plantedJobs.reduce((sum, p) => sum + reviewCeiling(config.reviewer, REVIEW_SYSTEM, reviewUserMessage(p.evidence, p.memo)), 0);
-  const costs = candidates.slice(0, config.maxMemos).map((c) => draftCeiling(config.drafter, MEMO_SYSTEM, draftRequest(c)) + reviewReserve(config, evidenceOf(c)));
+  // A comparison pilot reviews every memo, planted ones included, once at each effort: each review is reserved in full.
+  const efforts = reviewEfforts(config).length;
+  const fixed = efforts * plantedJobs.reduce((sum, p) => sum + reviewCeiling(config.reviewer, REVIEW_SYSTEM, reviewUserMessage(p.evidence, p.memo)), 0);
+  const costs = candidates.slice(0, config.maxMemos).map((c) => draftCeiling(config.drafter, MEMO_SYSTEM, draftRequest(c)) + efforts * reviewReserve(config, evidenceOf(c)));
   const n = affordable(costs, fixed, budget.dollars);
   const deferred = [
     ...candidates.slice(n).map((c, k) => ({ ticker: c.ticker, reason: n + k >= config.maxMemos ? `over the run's limit of ${config.maxMemos} memos` : "spending cap: left dated or withdrawn for a later run" })),
@@ -225,8 +228,9 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
   const price = config.drafter.price;
   const now = options.now ?? (() => new Date());
   const records = new Map(p.jobs.map((job) => [job.id, { id: job.id, ticker: job.ticker, status: "failed", attempts: [] } as DraftRecord]));
-  // Every review this run could still make is held back from the allowance before a redraft is paid for.
-  const reviews = [...p.jobs.map((job) => reviewReserve(config, evidenceOf(inputs[job.ticker]!))),
+  // Every review this run could still make, at each effort a comparison pilot asks for, is held back from the
+  // allowance before a redraft is paid for.
+  const reviews = reviewEfforts(config).length * [...p.jobs.map((job) => reviewReserve(config, evidenceOf(inputs[job.ticker]!))),
     ...p.planted.map((x) => reviewCeiling(config.reviewer, REVIEW_SYSTEM, reviewUserMessage(x.evidence, x.memo)))].reduce((a, b) => a + b, 0);
 
   const run = async (jobs: { job: PlanJob; feedback?: string[] }[], attempt: number) => {
@@ -299,7 +303,12 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
 export interface ReviewRecord { id: string; ticker: string; planted: boolean; status: "reviewed" | "failed" | "skipped"; verdict?: Verdict; attempts: Attempt[];
   effort?: Effort; reasoningTokens?: number;
   /** The digest of the exact request the verdict answers (`reviewDigest`): assemble publishes only on a match. */
-  digest?: string }
+  digest?: string;
+  /**
+   * In a batch: what the request was charged (its reported cost, or its ceiling when its billing is unknown) and the
+   * usage it reported, null when unknown. The pilot report measures each effort from these.
+   */
+  cost?: number; usage?: TokenUsage | null }
 
 /**
  * The digest of one review request: the reviewer's instructions and the text it reviews (the evidence and the memo),
@@ -316,7 +325,16 @@ export interface ReviewState extends Spend {
   schema: 1; records: ReviewRecord[]; note?: string;
   /** How the reviews were made: the mode, model and effort, and the batch's id in batch mode. */
   mode?: ReviewMode; model?: string; effort?: Effort; batch?: string | null;
+  /**
+   * A comparison pilot's second reviews, at `effort`: recorded and measured, never read for publication. The spend
+   * above includes them; `byEffort` splits it.
+   */
+  comparison?: { effort: Effort; records: ReviewRecord[] };
+  /** In a batch: what each effort's reviews cost, the reviewer's own effort first. */
+  byEffort?: EffortSpend[];
 }
+/** One effort's share of a batch's spend: its requests, their cost and reported usage, and those of unknown billing. */
+export interface EffortSpend extends Spend { effort: Effort; requests: number }
 
 /** Runs the tasks with at most `limit` at once, in order of starting. */
 async function pool<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
@@ -409,9 +427,12 @@ const rejectedFor = (record: ReviewRecord | undefined, fault: Fault) =>
 
 /**
  * One review in a batch: its review record's id, the most it can cost (reserved before sending), the digest of the
- * exact request (`reviewDigest`) and the custom_id it was sent under (`batchCustomId`).
+ * exact request (`reviewDigest`) and the custom_id it was sent under (`batchCustomId`). `effort` marks a comparison
+ * pilot's second review of the same memo, at the batch's `compare` effort; the reviewer's own reviews have none.
  */
-export interface BatchRequest { id: string; ticker: string; planted: boolean; ceiling: number; digest: string; customId: string }
+export interface BatchRequest { id: string; ticker: string; planted: boolean; ceiling: number; digest: string; customId: string; effort?: Effort }
+/** What a request is known by within its batch: its id, and for a comparison review the effort too (`m001-low`). */
+export const requestKey = (r: { id: string; effort?: Effort }) => (r.effort ? `${r.id}-${r.effort}` : r.id);
 
 /**
  * A review batch as the run that sent it records it, before each call and after: enough for this run or a later one
@@ -424,6 +445,8 @@ export interface ReviewBatch {
   /** When the requests were sent (ISO). The Batch API finishes or expires a batch within 24 hours of it. */
   submitted: string;
   model: string; effort: Effort;
+  /** A comparison pilot's second effort: every memo in the batch is also reviewed at it. */
+  compare?: Effort;
   created: "no" | "yes" | "unknown";
   inputFile: string | null;
   batch: string | null;
@@ -443,19 +466,22 @@ export const BATCH_WINDOW_MS = 25 * 3600_000;
 /**
  * The reviews one batch sends: the three planted memos, then each draft that passed, each priced at its ceiling on
  * its exact text and sent only while what is left of the allowance after the drafts covers it. Unless all three
- * planted reviews fit, nothing is sent: a run that cannot test the reviewer publishes nothing.
+ * planted reviews fit, nothing is sent: a run that cannot test the reviewer publishes nothing. In a comparison pilot
+ * each memo is reviewed at both efforts, with a digest and custom_id of its own for each: both reviews fit or neither
+ * is sent.
  */
 export function reviewBatchRequests(p: Plan, drafts: DraftState, inputs: Record<string, RewriteInput>, config: LaneConfig, now: Date,
   ref: { run: string; attempt: string } = { run: "0", attempt: "1" }): { jobs: Job[]; requests: BatchRequest[]; unsent: ReviewRecord[] } {
-  const effort = config.reviewer.effort;
+  const efforts = reviewEfforts(config);
   const items = [
     ...p.planted.map((x) => ({ id: x.id, ticker: x.ticker, planted: true, evidence: x.evidence, memo: x.memo, basis: PLANTED_BASIS })),
     ...drafts.records.filter((r) => r.status === "drafted" && r.memo && p.jobs.some((job) => job.id === r.id)).map((r) => ({ id: r.id, ticker: r.ticker, planted: false,
       evidence: evidenceOf(inputs[r.ticker]!), memo: r.memo!, basis: p.jobs.find((job) => job.id === r.id)!.basis })),
   ];
   if (!items.some(item => !item.planted)) return { jobs: [], requests: [], unsent: [] };
-  const unsentAll = (detail: string, kind: Attempt["kind"] = "cap") => ({ jobs: [], requests: [],
-    unsent: items.map((x) => ({ id: x.id, ticker: x.ticker, planted: x.planted, status: "failed" as const, attempts: [{ kind, detail: [detail] }], effort })) });
+  const unsentOf = (x: { id: string; ticker: string; planted: boolean }, detail: string, kind: Attempt["kind"] = "cap") =>
+    efforts.map((effort): ReviewRecord => ({ id: x.id, ticker: x.ticker, planted: x.planted, status: "failed", attempts: [{ kind, detail: [detail] }], effort }));
+  const unsentAll = (detail: string, kind: Attempt["kind"] = "cap") => ({ jobs: [], requests: [], unsent: items.flatMap((x) => unsentOf(x, detail, kind)) });
   if (p.decision !== "go" || !p.allowance || !config.reviewer.price) return { jobs: [], requests: [], unsent: [] };
   if (monthOf(now) !== p.month) return unsentAll("Not sent: the billing month changed during the run");
   const left = p.allowance.dollars - drafts.spent;
@@ -463,34 +489,47 @@ export function reviewBatchRequests(p: Plan, drafts: DraftState, inputs: Record<
   const jobs: Job[] = [], requests: BatchRequest[] = [], unsent: ReviewRecord[] = [];
   for (const x of items) {
     const user = reviewUserMessage(x.evidence, x.memo);
-    const digest = reviewDigest({ id: x.id, ticker: x.ticker, model: config.reviewer.model, effort, user, basis: x.basis });
-    const customId = batchCustomId(ref.run, ref.attempt, x.id, digest);
-    const job: Job = { id: customId, system: REVIEW_SYSTEM, user };
-    const ceiling = reviewCeiling(config.reviewer, job.system, job.user);
+    const each = efforts.map((effort, n) => {
+      const digest = reviewDigest({ id: x.id, ticker: x.ticker, model: config.reviewer.model, effort, user, basis: x.basis });
+      const comparison = n > 0 ? { effort } : {};
+      const customId = batchCustomId(ref.run, ref.attempt, requestKey({ id: x.id, ...comparison }), digest);
+      const job: Job = { id: customId, system: REVIEW_SYSTEM, user };
+      return { job, request: { id: x.id, ticker: x.ticker, planted: x.planted, ceiling: reviewCeiling(config.reviewer, job.system, job.user), digest, customId, ...comparison } };
+    });
+    const ceiling = each.reduce((sum, e) => sum + e.request.ceiling, 0);
     if (spent + ceiling <= left) {
       spent += ceiling;
-      jobs.push(job);
-      requests.push({ id: x.id, ticker: x.ticker, planted: x.planted, ceiling, digest, customId });
-    } else unsent.push({ id: x.id, ticker: x.ticker, planted: x.planted, status: "failed", attempts: [{ kind: "cap", detail: ["No review: the spending cap leaves no room for it"] }], effort });
+      for (const e of each) { jobs.push(e.job); requests.push(e.request); }
+    } else unsent.push(...unsentOf(x, "No review: the spending cap leaves no room for it"));
   }
-  if (requests.filter((r) => r.planted).length !== p.planted.length) return unsentAll("No review: the spending cap leaves no room for the planted reviews");
+  if (requests.filter((r) => r.planted).length !== p.planted.length * efforts.length) return unsentAll("No review: the spending cap leaves no room for the planted reviews");
   return { jobs, requests, unsent };
 }
 
 /**
  * The reviews of a batch from its result lines: each request charged its reported usage, or its ceiling when it has
  * no line (`final`: the batch ended, or will never be read again). No retry: a review that failed leaves its memo
- * withdrawn for the next run.
+ * withdrawn for the next run. A comparison pilot's second reviews go to `comparison`, never to `records`: only the
+ * reviewer's own verdicts can publish, edit or block a memo.
  */
 export function batchReviews(batch: ReviewBatch, outcomes: Map<string, Outcome>, config: LaneConfig, missing: string, kind: FailureKind = "timeout"): ReviewState {
-  const state: ReviewState = { schema: 1, records: [...batch.unsent], ...NO_SPEND(), mode: "batch", model: batch.model, effort: batch.effort, batch: batch.batch };
+  const compare = batch.compare;
+  const isComparison = (r: { effort?: Effort }) => compare !== undefined && r.effort === compare;
+  const state: ReviewState = { schema: 1, records: batch.unsent.filter((r) => !isComparison(r)), ...NO_SPEND(), mode: "batch", model: batch.model, effort: batch.effort, batch: batch.batch };
+  const comparison: ReviewRecord[] = batch.unsent.filter(isComparison);
+  const byEffort = new Map<Effort, EffortSpend>([batch.effort, ...(compare ? [compare] : [])].map((effort) => [effort, { effort, requests: 0, ...NO_SPEND() }]));
   const price = config.reviewer.price;
   if (!price) throw new Error("A review batch was sent with no price");
   for (const request of batch.requests) {
+    const effort = request.effort ?? batch.effort;
     // Matched by the custom_id the request was sent under: unique to this run and attempt, and naming its digest.
     const outcome = outcomes.get(request.customId) ?? { id: request.customId, ok: false as const, kind, message: missing, usage: null };
-    charge(state, price, outcome.usage, request.ceiling);
-    const record: ReviewRecord = { id: request.id, ticker: request.ticker, planted: request.planted, status: "failed", attempts: [], effort: batch.effort, digest: request.digest };
+    const cost = charge(state, price, outcome.usage, request.ceiling);
+    const share = byEffort.get(effort)!;
+    charge(share, price, outcome.usage, request.ceiling);
+    share.requests++;
+    const record: ReviewRecord = { id: request.id, ticker: request.ticker, planted: request.planted, status: "failed", attempts: [], effort, digest: request.digest,
+      cost, usage: outcome.usage };
     if (outcome.usage?.reasoningTokens !== undefined) record.reasoningTokens = outcome.usage.reasoningTokens;
     const unknown = outcome.usage === null ? ["billing unknown, counted at its ceiling"] : [];
     if (outcome.ok) {
@@ -501,10 +540,13 @@ export function batchReviews(batch: ReviewBatch, outcomes: Map<string, Outcome>,
         record.attempts.push({ kind: "ok", detail: unknown });
       } else record.attempts.push({ kind: "invalid", detail: [read.reason, ...unknown] });
     } else record.attempts.push({ kind: outcome.kind, detail: [outcome.message, ...unknown] });
-    state.records.push(record);
+    (isComparison(request) ? comparison : state.records).push(record);
   }
   // Planted first, then the memos in plan order (their ids sort so).
-  state.records.sort((a, b) => Number(b.planted) - Number(a.planted) || a.id.localeCompare(b.id));
+  const order = (a: ReviewRecord, b: ReviewRecord) => Number(b.planted) - Number(a.planted) || a.id.localeCompare(b.id);
+  state.records.sort(order);
+  state.byEffort = [...byEffort.values()];
+  if (compare) state.comparison = { effort: compare, records: comparison.sort(order) };
   return state;
 }
 
@@ -541,10 +583,13 @@ const sentOf = (batch: ReviewBatch): SentBatch => ({ batch: batch.batch, inputFi
  */
 export function batchRecordProblem(batch: ReviewBatch): string | null {
   if (batch.created === "yes" && (!batch.batch || !BATCH_ID.test(batch.batch) || !batch.inputFile)) return "its batch id or input file is missing or malformed";
-  const ids = new Set(batch.requests.map((r) => r.id)), custom = new Set(batch.requests.map((r) => r.customId));
+  if (batch.compare !== undefined && batch.compare === batch.effort) return "its comparison effort is the reviewer's own";
+  const ids = new Set(batch.requests.map(requestKey)), custom = new Set(batch.requests.map((r) => r.customId));
   if (ids.size !== batch.requests.length || custom.size !== batch.requests.length) return "it lists a request twice";
   for (const r of batch.requests) {
-    if (!/^[a-f0-9]{64}$/.test(r.digest ?? "") || r.customId !== batchCustomId(batch.run, batch.attempt, r.id, r.digest)) return `request ${r.id}'s custom_id is not its own`;
+    // Only a comparison pilot's batch has a second effort, and only that one.
+    if (r.effort !== undefined && r.effort !== batch.compare) return `request ${requestKey(r)} is at an effort the batch was not sent at`;
+    if (!/^[a-f0-9]{64}$/.test(r.digest ?? "") || r.customId !== batchCustomId(batch.run, batch.attempt, requestKey(r), r.digest)) return `request ${requestKey(r)}'s custom_id is not its own`;
   }
   return null;
 }
@@ -561,7 +606,8 @@ export async function submitReviewBatch(p: Plan, drafts: DraftState, inputs: Rec
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const { jobs, requests, unsent } = reviewBatchRequests(p, drafts, inputs, config, now(), { run: options.run, attempt: options.attempt });
   const batch: ReviewBatch = { schema: 1, run: options.run, attempt: options.attempt, month: p.month, submitted: now().toISOString(),
-    model: config.reviewer.model, effort: config.reviewer.effort, created: "no", inputFile: null, batch: null, status: null, requests, unsent };
+    model: config.reviewer.model, effort: config.reviewer.effort, ...(config.compare ? { compare: config.compare } : {}),
+    created: "no", inputFile: null, batch: null, status: null, requests, unsent };
   const done = (outcomes: Map<string, Outcome>, missing: string, kind?: FailureKind) => ({ batch, reviews: batchReviews(batch, outcomes, config, missing, kind) });
   if (!requests.length) return done(new Map(), "Not sent");
   /** Why nothing may be created now, if it may not: the deadline has passed, or the billing month is no longer the plan's. */
@@ -569,7 +615,7 @@ export async function submitReviewBatch(p: Plan, drafts: DraftState, inputs: Rec
     : monthOf(now()) !== p.month ? { kind: "cap", detail: "Not sent: the billing month changed during the run" } : null;
   const withdraw = (why: { kind: Attempt["kind"]; detail: string }) => {
     batch.unsent = [...batch.unsent, ...requests.map((r) => ({ id: r.id, ticker: r.ticker, planted: r.planted, status: "failed" as const,
-      attempts: [{ kind: why.kind, detail: [why.detail] }], effort: batch.effort }))];
+      attempts: [{ kind: why.kind, detail: [why.detail] }], effort: r.effort ?? batch.effort }))];
     batch.requests = [];
     options.save(batch);
     return done(new Map(), "Not sent");
@@ -583,7 +629,8 @@ export async function submitReviewBatch(p: Plan, drafts: DraftState, inputs: Rec
   };
   options.save(batch);
   try {
-    batch.inputFile = (await client.upload(jobs.map((job) => batchLine(config.reviewer, job)).join("\n") + "\n")).id;
+    // Each line at its own request's effort: the reviewer's, or a comparison pilot's second one.
+    batch.inputFile = (await client.upload(jobs.map((job, n) => batchLine({ ...config.reviewer, effort: requests[n]!.effort ?? config.reviewer.effort }, job)).join("\n") + "\n")).id;
   } catch (error) {
     return done(failed(batchCreateFailure(error, "upload")), "Not sent");
   }
@@ -716,6 +763,8 @@ export interface LaneResult {
   rates: { reviewed: number; reject: number | null; redraft: number | null };
   /** Reasoning tokens the reviews used, as the API reported them (null: none reported). */
   reasoning: { reviews: number; total: number; max: number } | null;
+  /** A comparison pilot's report (scripts/memos/pilot.ts): measured and recorded only, never part of the decision. */
+  pilot?: PilotReport;
   records: Record<string, SavedRecord>;
 }
 
@@ -767,6 +816,18 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     }
     return record;
   };
+  // A comparison pilot's second review of the same request, checked the same way but only ever measured: a missing or
+  // mismatched one is left out of the comparison, and never touches what is published.
+  const compare = reviews.comparison && config.compare === reviews.comparison.effort ? reviews.comparison : null;
+  const comparedFor = (id: string, ticker: string, user: string, basis: string): ReviewRecord | undefined => {
+    const found = compare?.records.filter((r) => r.id === id) ?? [];
+    const record = found[0];
+    if (!record || record.status !== "reviewed") return record;
+    const why = found.length > 1 ? "two comparison reviews for one request"
+      : record.digest !== reviewDigest({ id, ticker, model: config.reviewer.model, effort: compare!.effort, user, basis }) ? "the verdict is not for this draft, evidence, basis, model and effort" : null;
+    return why ? { ...record, status: "failed", verdict: undefined, attempts: [...record.attempts, { kind: "mismatch", detail: [why] }] } : record;
+  };
+  const pairs: PilotPair[] = [];
 
   let changed = 0;
   for (const job of p.jobs) {
@@ -782,6 +843,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     }
     if (!drafted || drafted.status !== "drafted" || !drafted.memo) { done("failed", "no draft passed the code checks"); continue; }
     const reviewed = reviewFor(job.id, job.ticker, reviewUserMessage(evidenceOf(source), drafted.memo), job.basis);
+    if (compare) pairs.push({ ticker: job.ticker, primary: reviewed, comparison: comparedFor(job.id, job.ticker, reviewUserMessage(evidenceOf(source), drafted.memo), job.basis) });
     if (!reviewed || reviewed.status !== "reviewed" || !reviewed.verdict) {
       done("failed", `review: ${reviewed?.status ?? "not run"}${reviewed?.attempts.length ? " (" + reviewed.attempts.map((a) => a.kind + (a.detail.length ? ": " + a.detail.join("; ") : "")).join(", ") + ")" : ""}`);
       continue;
@@ -835,6 +897,14 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
   for (const deferred of p.deferred) memos.push({ ticker: deferred.ticker, outcome: "deferred", detail: [deferred.reason] });
   const count = (o: MemoOutcome) => memos.filter((m) => m.outcome === o).length;
   const rejectedByReviewer = reviews.records.filter((r) => !r.planted && r.status === "reviewed" && r.verdict?.verdict === "reject").length;
+  // Measured after the decision above, from records it never read.
+  const pilot = compare && p.decision === "go" ? pilotReport({
+    efforts: { primary: config.reviewer.effort, comparison: compare.effort },
+    records: { primary: reviews.records, comparison: compare.records },
+    memos: pairs,
+    canaries: p.planted.map((x, n) => ({ fault: x.fault, primary: planted[n]!.reviewerCaught,
+      comparison: rejectedFor(comparedFor(x.id, x.ticker, reviewUserMessage(x.evidence, x.memo), PLANTED_BASIS), x.fault) })),
+  }) : null;
   return {
     schema: 1,
     decision: publish ? "publish" : "none",
@@ -849,6 +919,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     reserved: p.ceiling,
     review: reviewOf(reviews, config, input.collected),
     ...measures(p, drafts, reviews, rejectedByReviewer),
+    ...(pilot ? { pilot } : {}),
     records: publish ? records : {},
   };
 }

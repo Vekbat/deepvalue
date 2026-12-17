@@ -11,6 +11,7 @@ import type { FilingCitation, FilingRegister } from "../../src/data/universe/fil
 import type { Ledger } from "./ledger";
 import type { LaneConfig } from "./config";
 import type { LaneResult, StaleList } from "./lane";
+import { canaryWarning, pilotMarkdown } from "./pilot";
 
 const plantedLine = (planted: LaneResult["planted"]) =>
   planted.map((x) => `${x.fault} on ${x.ticker}: code checks ${x.code}, reviewer ${x.reviewer}${x.reviewerCaught ? " (caught)" : " (not caught)"}`).join("; ");
@@ -32,6 +33,9 @@ export function measuresLine(result: LaneResult): string {
 
 export function resultSummary(result: LaneResult): string {
   const lines = [`**Memo lane: ${result.decision === "publish" ? `proposing ${result.counts.rewritten} rewritten memo(s)` : "nothing published"}.**`, ...result.reasons];
+  // A comparison pilot's second effort missing a planted fault never blocks the run, so it is said first.
+  const warning = result.pilot ? canaryWarning(result.pilot) : null;
+  if (warning) lines.push(warning);
   const c = result.counts;
   lines.push(`Attempted ${c.attempted}: rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}${c.pending ? `, awaiting review ${c.pending}` : ""}. Deferred ${c.deferred}. Dated and still shown ${c.dated}; withdrawn ${c.withdrawn}.`);
   if (result.planted.length) lines.push(`Planted faults: ${plantedLine(result.planted)}.`);
@@ -41,6 +45,7 @@ export function resultSummary(result: LaneResult): string {
   lines.push(measuresLine(result));
   const notable = result.memos.filter((m) => m.outcome !== "rewritten" && m.outcome !== "deferred");
   if (notable.length) lines.push("| Issuer | Outcome | Why |\n|---|---|---|\n" + notable.map((m) => `| ${m.ticker} | ${m.outcome} | ${cell(m.detail.join("; ")).slice(0, 400)} |`).join("\n"));
+  if (result.pilot) lines.push(pilotMarkdown(result.pilot).trimEnd());
   return lines.join("\n\n");
 }
 
@@ -79,7 +84,7 @@ export function statusReport(input: StatusInput): string {
       keys ? `- Keys in the memo-ai environment at the last lane run: Anthropic ${keys.anthropic ? "present" : "missing"}, OpenAI ${keys.openai ? "present" : "missing"}.`
         : "- Keys in the memo-ai environment: not yet checked (no lane run is on record).",
       `- Drafts: ${config.drafter.label}, ${config.drafter.effort} effort, through Batches. Reviews: ${config.reviewer.label} (${config.reviewer.model}), ${config.reviewer.effort} effort, ${config.reviewer.mode === "batch" ? "through OpenAI's Batch API" : "synchronous Responses requests"}, up to ${config.reviewer.maxOutputTokens.toLocaleString("en-US")} output tokens; price ${config.reviewer.price ? `${money(config.reviewer.price.input)} in / ${money(config.reviewer.price.output)} out per million tokens` : "**not configured**, so the lane will not call it"}.`,
-      `- Caps: ${money(config.runCap)} a run, ${money(config.monthCap)} a month${config.pilot ? `. **Pilot**: at most ${config.maxMemos} memos a run` : ""}.`,
+      `- Caps: ${money(config.runCap)} a run, ${money(config.monthCap)} a month${config.pilot ? `. **Pilot**: at most ${config.maxMemos} memos a run` : ""}${config.compare ? `, each also reviewed at ${config.compare} effort for comparison (recorded only)` : ""}.`,
     ].join("\n"));
   }
 

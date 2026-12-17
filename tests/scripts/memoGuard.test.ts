@@ -495,6 +495,9 @@ describe("memo lane: status", () => {
     expect(text).toContain("not yet checked (no lane run is on record)");
     expect(text).toContain("None at the 2026-12-18 close.");
     expect(text).toContain("No memo lane run is on record.");
+    const pilot = statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] },
+      last: null, config: config({ DEEPVALUE_MEMO_PILOT: "true", DEEPVALUE_MEMO_PILOT_COMPARE: "low" }), keys: null, month: "2026-12" });
+    expect(pilot).toContain("Caps: $25.00 a run, $120.00 a month. **Pilot**: at most 25 memos a run, each also reviewed at low effort for comparison (recorded only).");
     expect(statusReport({ stale: staleList([]), register: { schema: 1, asOf: "x", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] }, last: null, config: null, keys: null, month: "2026-12" }))
       .toContain("A memo lane repository variable is malformed");
   });
@@ -568,6 +571,17 @@ describe("memo lane: the plan step with no keys", () => {
     expect(output).toBe("go=false\n");
     expect(summary).toContain("**Memo lane: no calls.** DEEPVALUE_MEMO_RUN_CAP_USD");
   }, 120_000);
+
+  it("a comparison pilot switch outside a pilot fails the run when the lane is on, and is named when it is idle", () => {
+    const on = planWith({ DEEPVALUE_MEMO_RUN_CAP_USD: "", DEEPVALUE_MEMO_PILOT_COMPARE: "low", DEEPVALUE_MEMO_AI: "true", HAS_ANTHROPIC_KEY: "true", HAS_OPENAI_KEY: "true" });
+    expect(on.out.status).toBe(1);
+    expect(on.attempted).toBe(false);
+    expect(on.output).toBe("go=false\n");
+    expect(on.summary).toContain("**Memo lane: no calls.** DEEPVALUE_MEMO_PILOT_COMPARE is only valid in a pilot: set DEEPVALUE_MEMO_PILOT to true, or clear it.");
+    const idle = planWith({ DEEPVALUE_MEMO_RUN_CAP_USD: "", DEEPVALUE_MEMO_PILOT_COMPARE: "low", HAS_ANTHROPIC_KEY: "true", HAS_OPENAI_KEY: "true" });
+    expect(idle.out.status, idle.out.stderr).toBe(0);
+    expect(idle.summary).toContain("Fix this setting before turning the lane on: DEEPVALUE_MEMO_PILOT_COMPARE is only valid in a pilot");
+  }, 120_000);
 });
 
 // --- The workflow -----------------------------------------------------------------------------------------------
@@ -626,6 +640,14 @@ describe("memo lane: the workflow", () => {
     // The ledger knows the paid steps by these names.
     for (const name of PAID_STEPS) expect(lane).toContain("- name: " + name + "\n");
     expect(step(lane, "Record actual spend")).toContain("always()");
+  });
+
+  it("passes the comparison pilot switch to the lane and the status, and keeps the pilot report with the run's record", () => {
+    for (const name of ["lane", "status"]) expect(job(name)).toContain("      DEEPVALUE_MEMO_PILOT_COMPARE: ${{ vars.DEEPVALUE_MEMO_PILOT_COMPARE }}\n");
+    const record = step(job("lane"), "Upload the lane's record for the status report");
+    expect(record).toContain("${{ runner.temp }}/memo-lane/pilot-report.json");
+    expect(record).toContain("${{ runner.temp }}/memo-lane/pilot-report.md");
+    expect(record).toContain("if-no-files-found: ignore");
   });
 
   it("holds one workflow lock through proposal and settlement, independent of weekly status", () => {

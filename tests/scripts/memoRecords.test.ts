@@ -9,13 +9,15 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { assemble, draft, plan, submitReviewBatch, type ReviewBatch } from "../../scripts/memos/lane";
+import { assemble, draft, plan, submitReviewBatch, type ReviewBatch, type ReviewState } from "../../scripts/memos/lane";
 import { ledgerName, LedgerError, readLedger, settleName, type LedgerRun } from "../../scripts/memos/ledger";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import type { ReviewBatchClient } from "../../scripts/memos/providers/openai";
 import { latestResult, pendingArtifact, pendingBatches, ResultRecord, resultArtifact } from "../../scripts/memos/records";
 import { upCents } from "../../scripts/memos/budget";
 import { approve, config, KEYS, mockDrafter, NAMES, reject, requestIdOf, REVIEW_SNAPSHOT, SAVED, staleList } from "../helpers/memoLane";
+import { REWRITTEN_MEMOS } from "../../scripts/memos/allowed.mjs";
+import type { Verdict } from "../../scripts/memos/review";
 
 const REPO = "Vekbat/deepvalue";
 // Every step here, in this process and in run.ts, reads one fixed clock (tests/helpers/fixedClock.mjs), whatever the real date.
@@ -219,9 +221,9 @@ describe("memo lane: the collect step", () => {
   /** What identifies run 200's batch to OpenAI: the file it uploaded, the endpoint, and the run, attempt and month. */
   const IDENTITY = { input_file_id: "file-in", endpoint: "/v1/responses", metadata: { run: "200", attempt: "1", month: MONTH } };
   /** Run 200's pending record, from a real plan, drafts and batch submission against a fake Batch API. */
-  async function pendingRun(endsAt: "running" | "completed") {
+  async function pendingRun(endsAt: "running" | "completed", env: Record<string, string> = {}, answer: (id: string) => Verdict = (id) => (id.startsWith("p") ? reject() : approve())) {
     const stale = staleList(["AAPL", "ABBV"]);
-    const cfg = config();
+    const cfg = config(env);
     const p = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "c", month: MONTH });
     const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: new Date(NOW + 3_600_000), classify: batchFailure, now: testNow });
     let uploaded = "";
@@ -235,7 +237,7 @@ describe("memo lane: the collect step", () => {
       now: () => new Date(t), sleep: async (ms) => { t += Math.max(ms, 1); }, save: () => {} });
     // What the fake OpenAI answers when the next run reads the batch.
     const rows = uploaded.split("\n").filter(Boolean).map((line) => (JSON.parse(line) as { custom_id: string }).custom_id).map((id) => JSON.stringify({ custom_id: id,
-      response: { status_code: 200, body: { model: REVIEW_SNAPSHOT, status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(requestIdOf(id).startsWith("p") ? reject() : approve()) }] }],
+      response: { status_code: 200, body: { model: REVIEW_SNAPSHOT, status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(answer(requestIdOf(id))) }] }],
         usage: { input_tokens: 5000, output_tokens: 2000, output_tokens_details: { reasoning_tokens: 1500 } } } }, error: null })).join("\n");
     return { p: { ...p, config: cfg, keys: KEYS }, drafts, batch, stale, rows, status: endsAt === "running" ? "in_progress" : "completed" };
   }
@@ -351,6 +353,65 @@ describe("memo lane: the collect step", () => {
     expect(discarded.note).toMatch(/^collected; nothing proposed: .*is not of the request it answers/);
   }, 240_000);
 
+  it("collects a comparison pilot's batch: both efforts pass the record's checks, the settle splits by effort, and assemble writes the report", async () => {
+    const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
+    try {
+      const gh = fakeGitHub(root);
+      // Medium rejects both memos, so nothing publishes (and no memo file is written); low approves them.
+      const left = await pendingRun("completed", { DEEPVALUE_MEMO_PILOT: "true", DEEPVALUE_MEMO_PILOT_COMPARE: "low" },
+        (id) => (id.startsWith("p") ? reject() : id.endsWith("-low") ? approve() : reject([4])));
+      expect(left.batch).toMatchObject({ effort: "medium", compare: "low" });
+      expect(left.batch.requests.filter((r) => r.effort === "low")).toHaveLength(5);
+      const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
+      const listing = [{ id: 200, created: new Date(NOW - 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }];
+      writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
+      const env = { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) };
+
+      // A record whose plan no longer names the comparison its batch was sent with is not read: the run waits.
+      const changed = mkdtempSync(join(tmpdir(), "memo-collect-"));
+      try {
+        const other = fakeGitHub(changed);
+        other.runs(listing);
+        other.artifact(200, pendingArtifact(200, 1), { "plan.json": { ...left.p, config: { ...left.p.config, compare: null } }, "drafts.json": left.drafts, "review-batch.json": left.batch });
+        const waiting = collect(changed, other.bin, env);
+        expect(waiting.read).toBeNull();
+        expect(waiting.find.output).toBe("mode=wait\n");
+      } finally {
+        rmSync(changed, { recursive: true, force: true });
+      }
+
+      gh.runs(listing);
+      gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
+      const { find, read } = collect(root, gh.bin, env);
+      expect(find.output).toBe("mode=read\n");
+      const step = read!;
+      const reviews = step.lane("reviews.json") as ReviewState;
+      expect(reviews.records.map((r) => `${r.id}/${r.effort}/${r.verdict?.verdict}`)).toEqual(["p1/medium/reject", "p2/medium/reject", "p3/medium/reject", "m001/medium/reject", "m002/medium/reject"]);
+      expect(reviews.comparison!.records.map((r) => `${r.id}/${r.effort}/${r.verdict?.verdict}`)).toEqual(["p1/low/reject", "p2/low/reject", "p3/low/reject", "m001/low/approve", "m002/low/approve"]);
+      // The settle carries the whole cost, as before, and what each effort's reviews cost of it.
+      const settle = step.lane("settle.json") as { cents: number; byEffort: { effort: string; requests: number; spent: number; usage: { reasoningTokens: number } }[] };
+      expect(settle.cents).toBe(upCents(left.drafts.spent + reviews.spent));
+      expect(settle.byEffort.map((e) => [e.effort, e.requests, e.usage.reasoningTokens])).toEqual([["medium", 5, 7500], ["low", 5, 7500]]);
+      expect(settle.byEffort[0]!.spent + settle.byEffort[1]!.spent).toBeCloseTo(reviews.spent, 9);
+
+      rmSync(join(root, "output"));
+      const assembled = runStep(root, join(root, "trap"), ["assemble"], ON);
+      // Medium's verdicts decide: both memos rejected, so nothing publishes and the step ends red, whatever low said.
+      expect(assembled.out.status).toBe(1);
+      expect(assembled.output).toBe("publish=false\ndiscard=true\n");
+      expect(existsSync(REWRITTEN_MEMOS)).toBe(false);
+      const report = assembled.lane("pilot-report.json");
+      expect(report).toMatchObject({ run: "400", attempt: "1", collected: { run: "200", attempt: "1" }, agreement: { compared: 2, agreed: 0, rate: 0 }, approvedOverRejected: 2,
+        primary: { effort: "medium", sent: 5, canaries: { caught: 3 } }, comparison: { effort: "low", sent: 5, canaries: { caught: 3 } } });
+      expect(report.disagreements).toEqual(["AAPL", "ABBV"].map((ticker) => ({ ticker, primary: { verdict: "reject", rules: [4] }, comparison: { verdict: "approve", rules: [] } })));
+      const markdown = readFileSync(join(root, "lane", "pilot-report.md"), "utf8");
+      expect(markdown).toContain("| AAPL | reject (rules 4 (caveats)) | approve (no rule cited) |");
+      expect(assembled.summary).toContain(markdown.trimEnd());
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 240_000);
+
   it("waits, calling nothing new, while the batch still runs; plans when nothing is pending", async () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
     const gh = fakeGitHub(root);
@@ -436,6 +497,114 @@ describe("memo lane: the collect step", () => {
     const step = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json") }).find;
     expect(step.lane("settle.json")).toMatchObject({ cents: 4321, settled: { run: 200, attempt: 1, batch: "batch_77" } });
     expect(step.output).toBe(`settle=${settleName(MONTH, "400", "1", { run: 200, attempt: 1, batch: "batch_77" }, 4321)}\nmode=plan\n`);
+  }, 120_000);
+});
+
+describe("memo lane: a comparison pilot in run.ts", () => {
+  const COMPARE = { DEEPVALUE_MEMO_PILOT: "true", DEEPVALUE_MEMO_PILOT_COMPARE: "low" };
+
+  it("plans both reviews of each memo at their full ceilings and says how many memos the $25 cap admits", () => {
+    const root = mkdtempSync(join(tmpdir(), "memo-plan-"));
+    try {
+      const gh = fakeGitHub(root);
+      // Main has not moved, no refresh runs, no proposal is open, and the month's ledger is empty.
+      const raw = (name: string, body: string) => { mkdirSync(join(root, "gh", "api"), { recursive: true }); writeFileSync(join(root, "gh", "api", name), body); };
+      raw(`repos/${REPO}/commits/main`.replace(/[/?&=%]/g, "_"), "sha-main\n");
+      raw(`repos/${REPO}/actions/workflows/refresh.yml/runs?per_page=30`.replace(/[/?&=%]/g, "_"), "0\n");
+      raw("--paginate", "");
+      mkdirSync(join(root, "lane"));
+      writeFileSync(join(root, "lane", "runs.json"), JSON.stringify({ month: MONTH, runs: [] }));
+      const stale = staleList(Object.keys(SAVED));
+      writeFileSync(join(root, "stale.json"), JSON.stringify(stale));
+      const step = runStep(root, gh.bin, ["plan"], { ...COMPARE, STALE_FILE: join(root, "stale.json"), DEEPVALUE_MEMO_AI: "true", HAS_ANTHROPIC_KEY: "true", HAS_OPENAI_KEY: "true",
+        GITHUB_SHA: "sha-main" });
+      expect(step.out.status, step.out.stderr).toBe(0);
+      expect(step.output).toMatch(/^go=true\nreserve=memo-ledger-/);
+      const planned = step.lane("plan.json");
+      // The same plan, made here with the run's seed: each memo's draft and both its reviews, and six planted reviews, within $25.
+      const cfg = config(COMPARE);
+      const expected = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "400-1", month: MONTH });
+      expect(planned.config).toMatchObject({ pilot: true, compare: "low", runCap: 25 });
+      expect(planned.jobs).toEqual(expected.jobs);
+      expect(planned.ceiling).toBeCloseTo(expected.ceiling, 9);
+      expect(planned.ceiling).toBeLessThanOrEqual(25);
+      const n = expected.jobs.length;
+      expect(n).toBeGreaterThan(10);
+      expect(n).toBeLessThan(plan({ config: config({ DEEPVALUE_MEMO_PILOT: "true" }), stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "400-1", month: MONTH }).jobs.length);
+      expect(step.summary).toContain(`**Comparison pilot:** every memo and planted fault is reviewed twice in one batch, at medium effort (which alone decides publication) and at low effort (recorded and never acted on). Both reviews are reserved in full, so the $25.00 pilot cap admits ${n} memo(s) and ${2 * (n + 3)} reviews.`);
+      expect(step.summary).toContain(`Attempting ${n} memo(s) and 3 planted faults.`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  /** Run 400's lane folder: its plan and drafts, and its review batch, ended (with reviews) or still running. */
+  async function laneFolder(endsAt: "running" | "completed") {
+    const stale = staleList(["AAPL", "ABBV"]);
+    const cfg = config(COMPARE);
+    const p = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "l", month: MONTH });
+    const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: new Date(NOW + 3_600_000), classify: batchFailure, now: testNow });
+    let uploaded = "";
+    const identity = { input_file_id: "file-in", endpoint: "/v1/responses", metadata: { run: "400", attempt: "1", month: MONTH } };
+    const view = () => ({ id: "batch_88", status: endsAt === "running" ? "in_progress" : "completed", ...identity, output_file_id: endsAt === "running" ? null : "file-out", error_file_id: null });
+    // Medium reasons for 2,000 tokens and low for 500; both answer the same.
+    const client: ReviewBatchClient = {
+      upload: async (jsonl) => { uploaded = jsonl; return { id: "file-in" }; },
+      create: async () => view(), retrieve: async () => view(), cancel: async () => view(),
+      content: async () => uploaded.split("\n").filter(Boolean).map((line) => (JSON.parse(line) as { custom_id: string; body: { reasoning: { effort: string } } })).map((line) => JSON.stringify({
+        custom_id: line.custom_id, error: null, response: { status_code: 200, body: { model: REVIEW_SNAPSHOT, status: "completed",
+          output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(requestIdOf(line.custom_id).startsWith("p") ? reject() : approve()) }] }],
+          usage: { input_tokens: 5000, output_tokens: line.body.reasoning.effort === "low" ? 900 : 2400, output_tokens_details: { reasoning_tokens: line.body.reasoning.effort === "low" ? 500 : 2000 } } } } })).join("\n"),
+    };
+    let t = NOW;
+    const { batch, reviews } = await submitReviewBatch(p, drafts, stale.rewrite, cfg, client, { deadline: new Date(NOW + 60_000), run: "400", attempt: "1",
+      now: () => new Date(t), sleep: async (ms) => { t += Math.max(ms, 1); }, save: () => {} });
+    const root = mkdtempSync(join(tmpdir(), "memo-ledger-"));
+    mkdirSync(join(root, "lane"));
+    const put = (name: string, value: unknown) => writeFileSync(join(root, "lane", name), JSON.stringify(value));
+    put("plan.json", { ...p, config: cfg, keys: KEYS });
+    put("drafts.json", drafts);
+    put("review-batch.json", batch);
+    if (reviews) put("reviews.json", reviews);
+    return { root, drafts, batch, reviews };
+  }
+
+  it("records each effort's reviews in the ledger: what each cost and used, and each one's ceilings while the batch runs", async () => {
+    const done = await laneFolder("completed");
+    try {
+      const step = runStep(done.root, join(done.root, "bin"), ["ledger", "actual"]);
+      expect(step.out.status, step.out.stderr).toBe(0);
+      const actual = step.lane("actual.json");
+      const total = done.drafts.spent + done.reviews!.spent;
+      expect(step.output).toBe(`actual=${ledgerName(MONTH, "400", "1", "actual", upCents(total))}\n`);
+      expect(actual).toMatchObject({ kind: "actual", month: MONTH, reviewer: { effort: "medium", compare: "low", mode: "batch" }, batch: "batch_88" });
+      expect(actual.reviews).toBeCloseTo(done.reviews!.spent, 12);
+      // Five reviews at each effort (three planted, two memos), each effort's usage and cost apart.
+      const price = { input: 4, output: 20 };
+      const each = (output: number) => 5 * (5000 * price.input + output * price.output) / 1e6;
+      expect(actual.byEffort).toEqual([
+        { effort: "medium", requests: 5, spent: expect.closeTo(each(2400), 12), usage: { inputTokens: 25000, outputTokens: 12000, cachedInputTokens: 0, cacheWriteTokens: 0, reasoningTokens: 10000 },
+          unknown: { requests: 0, dollars: 0 } },
+        { effort: "low", requests: 5, spent: expect.closeTo(each(900), 12), usage: { inputTokens: 25000, outputTokens: 4500, cachedInputTokens: 0, cacheWriteTokens: 0, reasoningTokens: 2500 },
+          unknown: { requests: 0, dollars: 0 } },
+      ]);
+      expect(actual.byEffort[0].spent + actual.byEffort[1].spent).toBeCloseTo(actual.reviews, 12);
+    } finally {
+      rmSync(done.root, { recursive: true, force: true });
+    }
+    const running = await laneFolder("running");
+    try {
+      expect(running.reviews).toBeNull();
+      const step = runStep(running.root, join(running.root, "bin"), ["ledger", "actual"]);
+      expect(step.out.status, step.out.stderr).toBe(0);
+      const actual = step.lane("actual.json");
+      const held = (effort?: string) => running.batch.requests.filter((r) => r.effort === effort).reduce((sum, r) => sum + r.ceiling, 0);
+      expect(step.output).toBe(`actual=${ledgerName(MONTH, "400", "1", "pending", upCents(running.drafts.spent + held() + held("low")), "batch_88")}\npending=true\n`);
+      expect(actual).toMatchObject({ kind: "pending", byEffort: [{ effort: "medium", requests: 5, held: expect.closeTo(held(), 12) }, { effort: "low", requests: 5, held: expect.closeTo(held("low"), 12) }] });
+      expect(held("low")).toBeCloseTo(held(), 12);
+    } finally {
+      rmSync(running.root, { recursive: true, force: true });
+    }
   }, 120_000);
 });
 
