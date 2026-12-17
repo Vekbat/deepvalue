@@ -8,7 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 
 import { operatorGuard, latestCheck } from "./publishControls.mjs";
-import { registerLines } from "./registerNote.mjs";
+import { proposalBody, registerLines } from "./registerNote.mjs";
 
 const env=process.env;
 const [command]=process.argv.slice(2);
@@ -53,11 +53,12 @@ async function guard() {
 }
 // Issuers this proposal withholds pending SEC review, at their held figures and with the exact row that clears each
 // filing, and earnings releases it publishes on the filed statements with a note, from the hash-bound evidence.
-function register() {
+function evidenceRegister() {
   const bytes=readFileSync(join(home,"proposal","evidence.json"));
   assert.equal(createHash("sha256").update(bytes).digest("hex"),env.EVIDENCE);
-  return registerLines(JSON.parse(bytes).register);
+  return JSON.parse(bytes).register;
 }
+const register=()=>registerLines(evidenceRegister());
 const registerNote=lines=>lines.join("\n");
 const refs=()=>api("git/matching-refs/heads/"+branch).find(x=>x.ref==="refs/heads/"+branch)?.object.sha;
 function checkHead(head) {
@@ -166,9 +167,15 @@ if(command==="propose") {
   const existing=api("pulls?state=all&base=main&head=Vekbat:"+branch);
   assert(existing.length<=1 && (!existing.length || existing[0].state==="open"),"Proposal no longer open");
   if(!existing.length) await guard();
+  // The body stays under GitHub's limit (proposalBody): past about 200 withheld filings it lists what fits and links the
+  // register committed at this exact head and this run's step summary, which carry every issuer and clearing row.
+  assert.match(env.GITHUB_RUN_ID,/^\d+$/);
   const pr=existing[0]??api("pulls",{head:branch,base:"main",title:"Refresh DeepValue for "+session,
-    body:"Data only. Snapshot "+id+". Automated CI https://github.com/"+repo+"/actions/runs/"+ready.ci+".\n\n"+
-      registerNote(register())+"\n\nEvidence SHA-256 "+env.EVIDENCE});
+    body:proposalBody(evidenceRegister(),{
+      before:"Data only. Snapshot "+id+". Automated CI https://github.com/"+repo+"/actions/runs/"+ready.ci+".\n\n",
+      after:"\n\nEvidence SHA-256 "+env.EVIDENCE,
+      full:["https://github.com/"+repo+"/blob/"+head+"/src/data/universe/pending-filings.json",
+        "https://github.com/"+repo+"/actions/runs/"+env.GITHUB_RUN_ID]})});
   note("Proposal "+pr.html_url);
   let clean=false;
   for(let n=0;n<40;n++) {
