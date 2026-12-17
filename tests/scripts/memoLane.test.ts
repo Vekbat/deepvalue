@@ -12,7 +12,7 @@ import { REVIEW_SYSTEM } from "../../scripts/memos/review";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { checkRewritten } from "../../scripts/memos/allowed.mjs";
 import {
-  approve, BASIS, config, fail, KEYS, mockDrafter, mockReviewer, NAMES, reject, SAVED, savedMemo, staleList, tickerOf, usage,
+  approve, BASIS, config, fail, KEYS, mockDrafter, mockReviewer, NAMES, reject, reviewPayload, SAVED, savedMemo, staleList, tickerOf, usage,
 } from "../helpers/memoLane";
 
 const TICKERS = ["A", "AAPL", "ABBV", "ABNB", "ABT", "ACGL", "ACN", "ADBE", "ADI", "ADM"];
@@ -249,7 +249,7 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
 
   it("does not count edits to a planted fault as catching it, even edits that pass the checks", async () => {
     const reviewer = mockReviewer((job) => job.id.startsWith("p")
-      ? { verdict: "edits", rules: [6], reasons: ["Tidy"], edits: [{ part: "headline", section: null, paragraph: null, find: job.user.match(/\[headline\] (\S+)/)![1]!, replace: "Note:" }] }
+      ? { verdict: "edits", rules: [6], reasons: ["Tidy"], edits: [{ part: "headline", section: null, paragraph: null, find: reviewPayload(job)!.memo.headline.split(" ")[0]!, replace: "Note:" }] }
       : approve());
     const lane = await runLane(TICKERS.slice(0, 3), mockDrafter(), reviewer);
     expect(lane.result.planted.every((x) => x.reviewer === "edits" && !x.reviewerCaught)).toBe(true);

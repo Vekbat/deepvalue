@@ -29,6 +29,8 @@ export type Evidence = Pick<MemoRequest, "company" | "ticker" | "asOf" | "facts"
 const MIN_WORDS = 300;
 const MAX_WORDS = 900;
 const PARAGRAPHS = 2;
+/** Caveats are one sentence each; the reviewed set has two or three. Bounds the parts a review request numbers. */
+const MAX_CAVEATS = 6;
 /** The longest memo, in characters of prose, that passes: the reviewed set's longest is about 3,600. Bounds a review's cost. */
 export const MAX_CHARS = 6000;
 const SECTIONS = 4;
@@ -218,6 +220,7 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
   if (memo.sections.length !== SECTIONS) add("shape", `${memo.sections.length} sections, not ${SECTIONS}`);
   if (memo.sections.some((s) => s.paragraphs.length !== PARAGRAPHS)) add("shape", `A section without exactly ${PARAGRAPHS} paragraphs`);
   if (!memo.caveats.length) add("shape", "No caveats");
+  if (memo.caveats.length > MAX_CAVEATS) add("shape", `${memo.caveats.length} caveats, over ${MAX_CAVEATS}`);
   const body = memo.sections.flatMap((s) => s.paragraphs).join(" ").trim().split(/\s+/).length;
   if (body < MIN_WORDS) add("shape", `${body} words in the sections, under ${MIN_WORDS}`);
   const words = memoText(memo).trim().split(/\s+/).length;

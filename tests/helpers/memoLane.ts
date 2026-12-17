@@ -9,7 +9,7 @@ import { laneConfig, type LaneConfig } from "../../scripts/memos/config";
 import type { RewriteInput, SavedRecord, StaleList } from "../../scripts/memos/lane";
 import type { DraftProvider, FailureKind, Job, Outcome, ReviewProvider } from "../../scripts/memos/providers/types";
 import type { TokenUsage } from "../../scripts/memos/budget";
-import type { Verdict } from "../../scripts/memos/review";
+import { REVIEW_PREAMBLE, type Verdict } from "../../scripts/memos/review";
 
 export const SAVED = JSON.parse(readFileSync(HISTORICAL_MEMOS, "utf8")) as Record<string, SavedRecord>;
 export const BASIS = (JSON.parse(readFileSync("src/data/memo-basis-2026-12-11.json", "utf8")) as { issuers: Record<string, MemoBasis> }).issuers;
@@ -42,8 +42,11 @@ export const KEYS = { anthropic: true, openai: true };
 
 export const usage = (inputTokens: number, outputTokens: number): TokenUsage => ({ inputTokens, outputTokens, cachedInputTokens: 0, cacheWriteTokens: 0 });
 
-/** Which issuer a drafting request is for: the request names it as "(TICKER)". */
-export const tickerOf = (job: Job) => /\(([A-Z][A-Z0-9.-]*)\)/.exec(job.user)?.[1] ?? "";
+/** A review request's JSON object (scripts/memos/review.ts), or null for a drafting request. */
+export const reviewPayload = (job: Job) => (job.user.startsWith(REVIEW_PREAMBLE)
+  ? JSON.parse(job.user.slice(REVIEW_PREAMBLE.length)) as { ticker: string; memo: Memo } : null);
+/** Which issuer a request is for: a drafting request names it as "(TICKER)", a review request in its JSON. */
+export const tickerOf = (job: Job) => reviewPayload(job)?.ticker ?? /\(([A-Z][A-Z0-9.-]*)\)/.exec(job.user)?.[1] ?? "";
 
 type DraftScript = (job: Job, attempt: number, ticker: string) => Outcome | "memo";
 /** A batch drafter that answers each job by `script` (default: the issuer's saved memo), recording every batch sent. */

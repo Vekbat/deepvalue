@@ -165,12 +165,13 @@ export function historicalPool(historical: Record<string, SavedRecord>, names: R
 const EMPTY_MEMO: Memo = { headline: "", summary: "", sections: [], caveats: [] };
 
 /**
- * The most a memo's review can cost before the memo exists: its evidence, and the longest memo the checks pass, at
- * four bytes a character and a thousand for the part labels. The review itself is priced again on its exact text.
+ * The most a memo's review can cost before the memo exists: its evidence, and the longest memo the checks pass, at six
+ * bytes a character (the most JSON escaping takes, \u0000) and 2,000 bytes for the numbered parts the checks allow. The
+ * review itself is priced again on its exact text before it is sent.
  */
 export function reviewReserve(config: LaneConfig, evidence: Evidence): number {
   if (!config.reviewer.price) return Infinity;
-  return reviewCeiling(config.reviewer, REVIEW_SYSTEM, reviewUserMessage(evidence, EMPTY_MEMO)) + (MAX_CHARS * 4 + 1000) * config.reviewer.price.input / 1e6;
+  return reviewCeiling(config.reviewer, REVIEW_SYSTEM, reviewUserMessage(evidence, EMPTY_MEMO)) + (MAX_CHARS * 6 + 2000) * config.reviewer.price.input / 1e6;
 }
 
 // --- Draft --------------------------------------------------------------------------------------------------------
