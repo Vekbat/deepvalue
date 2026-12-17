@@ -212,8 +212,20 @@ it("clears a governance-only 8-K/A on its evidence and withholds only its issuer
   // or pay wording now fails an amendment's screen, so it withholds its issuer.
   for(const terms of ["The company will pay the director a $4,000,000 signing bonus.",
     "The director will receive ten million common shares.","The director will receive four million dollars.",
-    "Her annual salary is unchanged.","He was granted restricted units."])
+    "Her annual salary is unchanged.","He was granted restricted units.",
+    // Regression (review of 87be13f0): a currency code, a bare amount with a pay period and benefits without an amount
+    // each cleared an amendment as governance.
+    "The officer will receive CAD 200,000 annually.","The officer will receive a cash stipend of 200,000 per year.",
+    "The director will receive a pension and relocation benefits.","The officer will receive SEK 900 000 a year.",
+    "The officer will receive 200000 per annum.","The officer will receive two hundred thousand each year.",
+    "The officer is entitled to a car allowance.","She will remain under her offer letter."])
     expect(site((await collect("8-K/A",officer.replace("SIGNATURES",terms+" SIGNATURES"),["5.02","9.01"])).result),terms).toEqual(held);
+  // A biography, the annual meeting and a lower-case word that spells a currency code do not hold on their own.
+  for(const text of ["She will stand for election at the 2027 annual meeting.","He served on the board for 12 years.",
+    "We try to keep the board independent."]){
+    const amended=(await collect("8-K/A",officer.replace("SIGNATURES",text+" SIGNATURES"),["5.02","9.01"])).result;
+    expect([amended.reviews[0].disposition,amended.pending],text).toEqual(["governance",[]]);
+  }
   // Governance-only amendments (vote results, e.g. the say-on-pay frequency decision) publish like the original.
   for(const items of [["5.07"],["5.07","9.01"],["5.04"],["5.08"]]){
     const notice=current(items.map(item=>"Item "+item+" Amended disclosure.").join(" ")).replace("FORM 8-K","FORM 8-K/A");
