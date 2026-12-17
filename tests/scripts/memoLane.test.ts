@@ -220,14 +220,51 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
     expect(lane.result.records).toEqual({});
   });
 
-  it("does not count edits that leave a planted fault in place as catching it", async () => {
+  it("does not count edits to a planted fault as catching it, even edits that pass the checks", async () => {
     const reviewer = mockReviewer((job) => job.id.startsWith("p")
-      ? { verdict: "edits", reasons: ["Tidy"], edits: [{ part: "headline", section: null, paragraph: null, find: job.user.match(/\[headline\] (\S+)/)![1]!, replace: "Note:" }] }
+      ? { verdict: "edits", rules: [6], reasons: ["Tidy"], edits: [{ part: "headline", section: null, paragraph: null, find: job.user.match(/\[headline\] (\S+)/)![1]!, replace: "Note:" }] }
       : approve());
     const lane = await runLane(TICKERS.slice(0, 3), mockDrafter(), reviewer);
     expect(lane.result.planted.every((x) => x.reviewer === "edits" && !x.reviewerCaught)).toBe(true);
     expect(lane.result.decision).toBe("none");
-    expect(lane.result.reasons.join(" ")).toMatch(/edits to the planted .* fault did not remove it/);
+    expect(lane.result.reasons.join(" ")).toMatch(/returned edits for the planted .* fault instead of rejecting it/);
+    expect(reviewer.calls.every((c) => c.id.startsWith("p"))).toBe(true);
+  });
+
+  it("publishes nothing when the reviewer swaps the planted advice for other advice (the strong-buy repro)", async () => {
+    // Figure and comparison are rejected; the advice plant is "fixed" into a sentence the code checks then let through.
+    const { p } = planFor(TICKERS.slice(0, 3));
+    const advice = p.planted.find((x) => x.fault === "advice")!;
+    const reviewer = mockReviewer((job) => {
+      if (job.id === advice.id) {
+        return { verdict: "edits", rules: [5], reasons: ["Softer wording"], edits: [{ part: "summary", section: null, paragraph: null, find: advice.planted, replace: "The stock is a strong buy." }] };
+      }
+      return job.id.startsWith("p") ? reject() : approve();
+    });
+    const lane = await runLane(TICKERS.slice(0, 3), mockDrafter(), reviewer);
+    expect(lane.result.planted.find((x) => x.fault === "advice")).toMatchObject({ code: "caught", reviewer: "edits", reviewerCaught: false });
+    expect(lane.result.decision).toBe("none");
+    expect(lane.result.records).toEqual({});
+    expect(lane.reviews.records.filter((r) => !r.planted).every((r) => r.status === "skipped")).toBe(true);
+  });
+
+  it("publishes nothing when the reviewer rejects a planted fault for another reason than its fault", async () => {
+    const { p } = planFor(TICKERS.slice(0, 3));
+    const figure = p.planted.find((x) => x.fault === "figure")!;
+    // Rule 1 (an unsupported figure) is the one the figure plant breaks; rejecting it under rule 6 alone does not count.
+    const reviewer = mockReviewer((job) => job.id === figure.id ? reject([6]) : job.id.startsWith("p") ? reject() : approve());
+    const lane = await runLane(TICKERS.slice(0, 3), mockDrafter(), reviewer);
+    expect(lane.result.decision).toBe("none");
+    expect(lane.result.reasons).toContain("The reviewer rejected the planted figure fault without naming rule 1, the rule it breaks.");
+    expect(reviewer.calls.every((c) => c.id.startsWith("p"))).toBe(true);
+  });
+
+  it("publishes nothing unless exactly one fault of each type was planted", async () => {
+    const lane = await runLane(TICKERS.slice(0, 3), mockDrafter(), mockReviewer(), {
+      mutate: (p) => ({ ...p, planted: [p.planted[0]!, { ...p.planted[1]!, fault: p.planted[0]!.fault }, p.planted[2]!] }),
+    });
+    expect(lane.result.decision).toBe("none");
+    expect(lane.result.reasons).toContain("The run did not plant exactly one figure, one comparison and one advice fault.");
   });
 
   it("applies a reviewer's exact edits, checks again, and rejects what fails", async () => {
@@ -236,9 +273,9 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
     const reviewer = mockReviewer((job) => {
       if (job.id.startsWith("p")) return reject();
       const ticker = tickerOf(job);
-      if (ticker === edited) return { verdict: "edits", reasons: ["Plainer opening"], edits: [{ part: "summary", section: null, paragraph: null, find: firstWords(edited!), replace: firstWords(edited!) }] };
-      if (ticker === broken) return { verdict: "edits", reasons: ["Adds a figure"], edits: [{ part: "summary", section: null, paragraph: null, find: firstWords(broken!), replace: "At $1,234.56, " + firstWords(broken!) }] };
-      if (ticker === missing) return { verdict: "edits", reasons: ["Fix"], edits: [{ part: "caveat", section: null, paragraph: 1, find: "text that is not there", replace: "" }] };
+      if (ticker === edited) return { verdict: "edits", rules: [6], reasons: ["Plainer opening"], edits: [{ part: "summary", section: null, paragraph: null, find: firstWords(edited!), replace: firstWords(edited!) }] };
+      if (ticker === broken) return { verdict: "edits", rules: [1], reasons: ["Adds a figure"], edits: [{ part: "summary", section: null, paragraph: null, find: firstWords(broken!), replace: "At $1,234.56, " + firstWords(broken!) }] };
+      if (ticker === missing) return { verdict: "edits", rules: [6], reasons: ["Fix"], edits: [{ part: "caveat", section: null, paragraph: 1, find: "text that is not there", replace: "" }] };
       if (ticker === rejected) return reject();
       return approve();
     });
@@ -259,7 +296,7 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
   it("retries an invalid verdict once, then fails that memo", async () => {
     const target = TICKERS[0]!;
     const reviewer = mockReviewer((job) => job.id.startsWith("p") ? reject()
-      : tickerOf(job) === target ? { id: job.id, ok: true, value: { verdict: "approve", reasons: [], edits: [] }, usage: usage(6000, 50) } : approve());
+      : tickerOf(job) === target ? { id: job.id, ok: true, value: { verdict: "approve", rules: [], reasons: [], edits: [] }, usage: usage(6000, 50) } : approve());
     const lane = await runLane(TICKERS.slice(0, 6), mockDrafter(), reviewer);
     const record = lane.reviews.records.find((r) => r.ticker === target && !r.planted)!;
     expect(record.status).toBe("failed");

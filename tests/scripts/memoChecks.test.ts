@@ -109,11 +109,17 @@ describe("memo lane: reviewer verdicts", () => {
     ({ part, section, paragraph, find, replace });
 
   it("accepts only a verdict in the schema that agrees with its edits", () => {
-    expect(readVerdict({ verdict: "approve", reasons: ["ok"], edits: [] }).ok).toBe(true);
-    expect(readVerdict({ verdict: "approve", reasons: ["ok"], edits: [edit("a", "b")] })).toEqual({ ok: false, reason: "An approval with edits" });
-    expect(readVerdict({ verdict: "edits", reasons: ["fix"], edits: [] })).toEqual({ ok: false, reason: "An edits verdict with no edits" });
-    for (const bad of [null, "approve", { verdict: "maybe", reasons: ["x"], edits: [] }, { verdict: "reject", reasons: [], edits: [] },
-      { verdict: "reject", reasons: ["x"], edits: [], note: "extra" }, { verdict: "edits", reasons: ["x"], edits: Array(13).fill(edit("a", "b")) }]) {
+    expect(readVerdict({ verdict: "approve", rules: [], reasons: ["ok"], edits: [] }).ok).toBe(true);
+    expect(readVerdict({ verdict: "reject", rules: [1, 5], reasons: ["no"], edits: [] }).ok).toBe(true);
+    expect(readVerdict({ verdict: "approve", rules: [], reasons: ["ok"], edits: [edit("a", "b")] })).toEqual({ ok: false, reason: "An approval with edits" });
+    expect(readVerdict({ verdict: "approve", rules: [2], reasons: ["ok"], edits: [] })).toEqual({ ok: false, reason: "An approval that names a broken rule" });
+    expect(readVerdict({ verdict: "edits", rules: [1], reasons: ["fix"], edits: [] })).toEqual({ ok: false, reason: "An edits verdict with no edits" });
+    expect(readVerdict({ verdict: "reject", rules: [], reasons: ["no"], edits: [] })).toEqual({ ok: false, reason: "A rejection that names no broken rule" });
+    expect(readVerdict({ verdict: "reject", rules: [1], reasons: ["no"], edits: [edit("a", "b")] })).toEqual({ ok: false, reason: "A rejection with edits" });
+    expect(readVerdict({ verdict: "reject", rules: [1, 1], reasons: ["no"], edits: [] })).toEqual({ ok: false, reason: "A rule named twice" });
+    for (const bad of [null, "approve", { verdict: "maybe", rules: [], reasons: ["x"], edits: [] }, { verdict: "reject", rules: [1], reasons: [], edits: [] },
+      { verdict: "reject", rules: [7], reasons: ["x"], edits: [] }, { verdict: "reject", reasons: ["x"], edits: [] },
+      { verdict: "reject", rules: [1], reasons: ["x"], edits: [], note: "extra" }, { verdict: "edits", rules: [1], reasons: ["x"], edits: Array(13).fill(edit("a", "b")) }]) {
       expect(readVerdict(bad).ok).toBe(false);
     }
   });

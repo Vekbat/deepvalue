@@ -63,8 +63,9 @@ export function mockDrafter(script: DraftScript = () => "memo") {
 }
 
 export const fail = (id: string, kind: FailureKind, spent = usage(0, 0)): Outcome => ({ id, ok: false, kind, message: kind, usage: spent });
-export const approve = (): Verdict => ({ verdict: "approve", reasons: ["Supported by the facts"], edits: [] });
-export const reject = (): Verdict => ({ verdict: "reject", reasons: ["Breaks a rule"], edits: [] });
+export const approve = (): Verdict => ({ verdict: "approve", rules: [], reasons: ["Supported by the facts"], edits: [] });
+/** A rejection naming the given rules; by default the three the planted faults break (1, 2 and 5). */
+export const reject = (rules: number[] = [1, 2, 5]): Verdict => ({ verdict: "reject", rules, reasons: ["Breaks a rule"], edits: [] });
 
 type ReviewScript = (job: Job, attempt: number) => Outcome | Verdict;
 /** A reviewer that rejects the planted memos (ids p1..p3) and approves the rest unless `script` says otherwise. */

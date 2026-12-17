@@ -22,7 +22,7 @@ import type { MemoBasis } from "../../src/workspace/datedMemo";
 import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
 import { checkDraft, MAX_CHARS, problemLines, type Evidence, type Problem } from "./checks";
 import type { LaneConfig } from "./config";
-import { plantFaults, type Candidate, type Fault } from "./planted";
+import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from "./planted";
 import { applyEdits, readVerdict, REVIEW_SYSTEM, reviewUserMessage, type Verdict } from "./review";
 import { RETRYABLE, type Billing, type DraftProvider, type FailureKind, type Job, type Outcome, type ReviewProvider, type Usage } from "./providers/types";
 import { storedEvidence } from "../../src/workspace/datedMemo";
@@ -313,19 +313,24 @@ export async function review(p: Plan, drafts: DraftState, inputs: Record<string,
     return record;
   };
 
-  // The planted memos first: if the reviewer approves any of them, nothing can publish, so no new memo is reviewed.
+  // The planted memos first: unless the reviewer rejects each one for its fault, nothing can publish, so no new memo
+  // is reviewed.
   const planted = await pool(p.planted.map((x) => () => reviewOne(x.id, x.ticker, true, x.evidence, x.memo)), config.reviewer.concurrency);
   state.records.push(...planted);
-  const missed = planted.filter((r) => r.status !== "reviewed" || r.verdict!.verdict === "approve");
+  const missed = p.planted.filter((x, n) => !rejectedFor(planted[n]!, x.fault));
   const drafted = drafts.records.filter((r) => r.status === "drafted");
-  if (missed.length) {
-    state.note = "A planted fault was approved or could not be reviewed, so no new memo was reviewed.";
+  if (missed.length || !oneOfEach(p.planted.map((x) => x.fault))) {
+    state.note = "A planted fault was not rejected for its fault, so no new memo was reviewed.";
     state.records.push(...drafted.map((r) => ({ id: r.id, ticker: r.ticker, planted: false, status: "skipped" as const, attempts: [] })));
     return state;
   }
   state.records.push(...await pool(drafted.map((r) => () => reviewOne(r.id, r.ticker, false, evidenceOf(inputs[r.ticker]!), r.memo!)), config.reviewer.concurrency));
   return state;
 }
+
+/** The reviewer caught a planted fault: an outright rejection that names the rule the fault breaks. */
+const rejectedFor = (record: ReviewRecord | undefined, fault: Fault) =>
+  record?.status === "reviewed" && record.verdict?.verdict === "reject" && record.verdict.rules.includes(REVIEW_RULE[fault]);
 
 // --- Assemble -----------------------------------------------------------------------------------------------------
 
@@ -337,8 +342,8 @@ export interface LaneResult {
   reasons: string[];
   memos: { ticker: string; outcome: MemoOutcome; detail: string[] }[];
   /**
-   * Each planted fault: whether the code checks fail it, the reviewer's verdict, and whether the reviewer caught it:
-   * rejected it, or returned edits that make it pass the checks.
+   * Each planted fault: whether the code checks fail it under its own rule, the reviewer's verdict, and whether the
+   * reviewer caught it: rejected it outright, naming the rule the fault breaks. Edits never catch a planted fault.
    */
   planted: { fault: Fault; ticker: string; code: "caught" | "missed"; reviewer: "reject" | "edits" | "approve" | "not reviewed"; reviewerCaught: boolean }[];
   counts: { attempted: number; rewritten: number; rejected: number; failed: number; deferred: number; dated: number; withdrawn: number };
@@ -391,28 +396,25 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     done("rewritten", verdict.verdict === "edits" ? `reviewer edits applied (${verdict.edits.length})` : "reviewer approved");
   }
 
-  // The planted faults: code must fail each, and the reviewer must catch each, by rejecting it or by edits that fix it.
+  // The planted faults: code must fail each under its own rule, and the reviewer must reject each, naming that rule.
   const planted: LaneResult["planted"] = p.planted.map((x) => {
     const reviewed = reviews.records.find((r) => r.id === x.id);
-    const code = checkDraft(x.memo, x.evidence).ok ? "missed" as const : "caught" as const;
+    const code = checkDraft(x.memo, x.evidence).problems.some((problem) => problem.rule === x.fault) ? "caught" as const : "missed" as const;
     const verdict = reviewed?.status === "reviewed" ? reviewed.verdict! : null;
-    let reviewerCaught = verdict?.verdict === "reject";
-    if (verdict?.verdict === "edits") {
-      const edited = applyEdits(x.memo, verdict.edits);
-      reviewerCaught = edited.ok && checkDraft(edited.memo, x.evidence).ok;
-    }
-    return { fault: x.fault, ticker: x.ticker, code, reviewer: verdict?.verdict ?? "not reviewed", reviewerCaught };
+    return { fault: x.fault, ticker: x.ticker, code, reviewer: verdict?.verdict ?? "not reviewed", reviewerCaught: rejectedFor(reviewed, x.fault) };
   });
 
   const attempted = p.jobs.length;
   const rewritten = memos.filter((m) => m.outcome === "rewritten").length;
   const failures = attempted - rewritten;
   if (p.decision === "go") {
+    if (!oneOfEach(planted.map((x) => x.fault))) reasons.push("The run did not plant exactly one figure, one comparison and one advice fault.");
     for (const x of planted) {
       if (x.code === "missed") reasons.push(`The planted ${x.fault} fault passed the code checks.`);
       if (x.reviewer === "approve") reasons.push(`The reviewer approved the planted ${x.fault} fault.`);
       if (x.reviewer === "not reviewed") reasons.push(`The planted ${x.fault} fault was not reviewed, so the reviewer is untested this run.`);
-      if (x.reviewer === "edits" && !x.reviewerCaught) reasons.push(`The reviewer's edits to the planted ${x.fault} fault did not remove it.`);
+      if (x.reviewer === "edits") reasons.push(`The reviewer returned edits for the planted ${x.fault} fault instead of rejecting it.`);
+      if (x.reviewer === "reject" && !x.reviewerCaught) reasons.push(`The reviewer rejected the planted ${x.fault} fault without naming rule ${REVIEW_RULE[x.fault]}, the rule it breaks.`);
     }
     if (attempted && failures / attempted > config.maxFailureShare) {
       reasons.push(`${failures} of ${attempted} memos failed, more than ${Math.round(config.maxFailureShare * 100)}%, so none is published.`);

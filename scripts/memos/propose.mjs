@@ -49,8 +49,10 @@ assert.equal(hash(readFileSync(patchFile)), patchSha, "The patch is not the one 
 assert.equal(hash(readFileSync(resultFile)), resultSha, "The result is not the one the lane wrote");
 const result = JSON.parse(readFileSync(resultFile, "utf8"));
 assert.equal(result.decision, "publish", "The lane did not decide to publish");
-assert(result.planted.length === 3 && result.planted.every((p) => p.code === "caught" && p.reviewerCaught === true),
-  "A planted fault was not rejected");
+const faults = result.planted.map((p) => p.fault).sort();
+assert.deepEqual(faults, ["advice", "comparison", "figure"], "The run did not plant exactly one fault of each type");
+assert(result.planted.every((p) => p.code === "caught" && p.reviewer === "reject" && p.reviewerCaught === true),
+  "A planted fault was not caught by the code checks and rejected outright by the reviewer");
 const rewritten = result.memos.filter((m) => m.outcome === "rewritten").map((m) => m.ticker);
 assert(rewritten.length > 0 && rewritten.every((t) => /^[A-Z][A-Z0-9.-]{0,9}$/.test(t)), "No rewritten memo");
 

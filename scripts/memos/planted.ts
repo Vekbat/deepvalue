@@ -3,9 +3,11 @@
 // Every run sends the reviewer three reviewed memos with one fault planted in
 // each, mixed in with the new memos under opaque ids: a figure that is not in
 // the facts, a comparison that points the wrong way, and a recommendation to buy.
-// Code must fail each one and the reviewer must not approve it. If either lets
-// one through, the run publishes nothing. The planted memos are never
-// published. Pure: the choice is fixed by the run's seed.
+// Code must fail each one under its own rule, and the reviewer must reject each
+// one outright, naming the rule that fault breaks. Edits do not count: a
+// reviewer that rewrites a planted fault into another one has not caught it. If
+// either lets one through, the run publishes nothing. The planted memos are
+// never published. Pure: the choice is fixed by the run's seed.
 // =============================================================================
 
 import { createHash } from "node:crypto";
@@ -18,8 +20,13 @@ export const FAULTS: readonly Fault[] = ["figure", "comparison", "advice"];
 export interface Candidate { ticker: string; evidence: Evidence; memo: Memo }
 export interface Planted { ticker: string; fault: Fault; evidence: Evidence; memo: Memo; planted: string }
 
-/** The rule a fault must trip. */
+/** The code check a fault must trip. */
 const RULE: Record<Fault, CheckRule> = { figure: "figure", comparison: "comparison", advice: "advice" };
+/** The reviewer's rule (REVIEW_SYSTEM) a fault breaks, which its rejection must name. */
+export const REVIEW_RULE: Record<Fault, number> = { figure: 1, comparison: 2, advice: 5 };
+
+/** Exactly one planted memo of each fault. */
+export const oneOfEach = (faults: readonly string[]) => faults.length === FAULTS.length && FAULTS.every((f) => faults.filter((x) => x === f).length === 1);
 
 const factValue = (facts: readonly Fact[], label: RegExp) => facts.find((f) => label.test(f.label))?.value;
 const cents = (text: string | undefined) => {

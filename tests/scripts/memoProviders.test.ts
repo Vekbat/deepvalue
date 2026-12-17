@@ -187,7 +187,7 @@ describe("memo lane: Anthropic batch drafter", () => {
   });
 });
 
-const verdict = { verdict: "approve", reasons: ["Supported"], edits: [] };
+const verdict = { verdict: "approve", rules: [], reasons: ["Supported"], edits: [] };
 const body = (overrides: object = {}) => ({
   status: "completed",
   output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text: JSON.stringify(verdict) }] }],

@@ -340,6 +340,39 @@ describe("memo lane: the workflow", () => {
     expect(readFileSync("scripts/memos/allowed.mjs", "utf8").match(/^import .*$/gm)).toEqual(['import { createHash } from "node:crypto";']);
   });
 
+  it("refuses, before any git or network call, a result whose planted faults were not each rejected outright", () => {
+    const base = "a".repeat(40);
+    const planted = (over: Record<string, unknown> = {}) => [
+      { fault: "figure", ticker: "KO", code: "caught", reviewer: "reject", reviewerCaught: true },
+      { fault: "comparison", ticker: "PEP", code: "caught", reviewer: "reject", reviewerCaught: true },
+      { fault: "advice", ticker: "MO", code: "caught", reviewer: "reject", reviewerCaught: true, ...over },
+    ];
+    const attempt = (plants: unknown[]) => {
+      const temp = mkdtempSync(join(tmpdir(), "memo-propose-test-"));
+      mkdirSync(join(temp, "proposal"));
+      const result = JSON.stringify({ decision: "publish", planted: plants, memos: [{ ticker: "AAPL", outcome: "rewritten", detail: [] }] });
+      writeFileSync(join(temp, "proposal", "result.json"), result);
+      writeFileSync(join(temp, "proposal", "memo.patch"), "not a patch\n");
+      // An empty PATH apart from node: git and gh cannot run, so the refusal must come before either.
+      return spawnSync(process.execPath, ["scripts/memos/propose.mjs"], { encoding: "utf8", env: {
+        NODE_ENV: "test", PATH: "", GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "Vekbat/deepvalue", GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "workflow_run",
+        DEEPVALUE_MEMO_AI: "true", RUNNER_TEMP: temp, BASE: base, GITHUB_SHA: base, TREE: "b".repeat(40), SNAPSHOT: "c".repeat(64),
+        PATCH: sha("not a patch\n"), RESULT: sha(result) } });
+    };
+    // The reviewer "fixed" the advice plant into other advice: edits never count.
+    const edited = attempt(planted({ reviewer: "edits", reviewerCaught: true }));
+    expect(edited.status).not.toBe(0);
+    expect(edited.stderr).toMatch(/A planted fault was not caught by the code checks and rejected outright by the reviewer/);
+    const twice = attempt([...planted().slice(0, 2), { ...planted()[0], ticker: "MO" }]);
+    expect(twice.stderr).toMatch(/did not plant exactly one fault of each type/);
+    expect(attempt(planted().slice(0, 2)).stderr).toMatch(/did not plant exactly one fault of each type/);
+    // With all three rejected outright it gets past the planted check, to the patch, and stops there (git is not on PATH).
+    const valid = attempt(planted());
+    expect(valid.status).not.toBe(0);
+    expect(valid.stderr).not.toMatch(/planted/);
+    expect(valid.stderr).toMatch(/ENOENT|spawnSync git/);
+  });
+
   it("pins every action and never persists checkout credentials", () => {
     for (const uses of workflow.match(/uses: \S+/g)!) expect(uses).toMatch(/@[a-f0-9]{40}$/);
     expect(workflow.match(/uses: actions\/checkout@/g)!.length).toBe(workflow.match(/persist-credentials: false/g)!.length);
