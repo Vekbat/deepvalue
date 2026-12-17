@@ -108,7 +108,7 @@ export function buildKindCover(input: CoverInput): SheetModel {
   // Held: the value last published, dated, and why no sheet values the company. The headline's fallback and caveat
   // describe this week's value, so they are left out with it.
   const held = hold ? [heldValuation(hold.held), HELD_SHEETS_NOTE] : [];
-  const releases = (input.filedReleases ?? []).map(release => releaseNote(release, statementBasis(company)) + " " + filingLink(release.event));
+  const releases = hold ? [] : (input.filedReleases ?? []).map(release => releaseNote(release, statementBasis(company)) + " " + filingLink(release.event));
   for (const note of [...held, ...releases, ...(hold ? [] : [headline.fellBack, headline.caveat])].filter((text): text is string => Boolean(text))) {
     setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
     row += 1;

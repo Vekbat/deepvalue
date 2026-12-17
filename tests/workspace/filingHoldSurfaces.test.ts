@@ -57,6 +57,8 @@ const REGISTER = vi.hoisted((): FilingRegister => {
         events: [{ symbol: "JPM", event: event("0000019617", "900002", ["8.01"]) }] },
     ],
     releases: [
+      { ticker: "ITW", symbol: "ITW", event: event("0000049826", "900005", ["8.01"]) },
+      { ticker: "JPM", symbol: "JPM", event: event("0000019617", "900006", ["2.02"]) },
       { ticker: "AAPL", symbol: "AAPL", event: event("0000320193", "900003", ["2.02", "9.01"]) },
       { ticker: "PLD", symbol: "PLD", event: event("0001045609", "900004", ["2.02", "9.01"]) },
     ],
@@ -66,7 +68,7 @@ vi.mock("@/data/universe/pending-filings.json", () => ({ default: REGISTER }));
 
 const source = resolveDataSources({ DATA_MODE: "demo" });
 const [itw, jpm] = REGISTER.issuers;
-const [aapl, pld] = REGISTER.releases;
+const [itwNote, jpmNote, aapl, pld] = REGISTER.releases;
 const cell = (book: WorkbookModel, sheet: string, at: string) => shown(findSheet(book, sheet).cells.get(at));
 const texts = (book: WorkbookModel, sheet: string) => [...findSheet(book, sheet).cells.values()].map((c) => String(shown(c) ?? ""));
 
@@ -110,6 +112,24 @@ const inspect = (row: ScreenRow) => renderToStaticMarkup(createElement(Inspector
 }));
 // The page escapes "&" and quotes; compare against what the markup shows.
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("'", "&#x27;").replaceAll('"', "&quot;");
+
+it("prioritizes a hold over a separate noted filing across the page, Inspector and Cover", async () => {
+  const op = await operating("ITW");
+  const bank = await kind("JPM");
+  expect(op.data.lens?.filedReleases).toBeUndefined();
+  expect(bank.data.filedReleases).toBeUndefined();
+  const bankBook = buildBankWorkbook(bankExportInput({ ...bank.page, filedReleases: [jpmNote] } as never, "2026-12-11"));
+  for (const [hold, note, page, book] of [
+    [itw, itwNote, op.render("overview"), op.book],
+    [jpm, jpmNote, bank.render("overview"), bankBook],
+  ] as const) {
+    for (const text of [page, inspect(await terminal(hold.ticker)), texts(book, "Cover").join(" ")]) {
+      expect(text).toContain(hold.events[0].event.accession);
+      expect(text).not.toContain(note.event.accession);
+      expect(text).not.toContain("Values use the filed statements");
+    }
+  }
+}, 120_000);
 
 describe("a withheld operating issuer (ITW)", async () => {
   const { data, book, render } = await operating("ITW");

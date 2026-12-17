@@ -1187,7 +1187,7 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
   setValue(sheet, `B${row}`, quote?.price ?? "—", { role: quote ? "input" : "missing", numFmt: FORMAT.perShare(), align: "right" });
   row += 2;
   // An earnings release routed to the filed statements: cited, as on the page, below the figures it does not change.
-  const releases = input.lens?.filedReleases ?? [];
+  const releases = input.lens?.filingHold ? [] : input.lens?.filedReleases ?? [];
   for (const release of releases) {
     setValue(sheet, `A${row}`, releaseNote(release, statementBasis(company)) + " " + filingLink(release.event), { role: "note", wrap: true, span: 4 });
     row += 1;
