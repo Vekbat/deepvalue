@@ -90,8 +90,10 @@ export const DRAFTER_MODEL = "claude-sonnet-5-5";
 export const REVIEWER_MODEL = "gpt-6.3-astra";
 export const DEFAULT_REVIEWER_EFFORT: Effort = "medium";
 export const DEFAULT_REVIEW_MODE: ReviewMode = "batch";
-/** OpenAI's prices for gpt-6.3-astra, per million tokens: Batch is half of the standard 8/40. */
-export const DEFAULT_REVIEWER_PRICE: Record<ReviewMode, string> = { batch: `${REVIEWER_MODEL}:4/20`, sync: `${REVIEWER_MODEL}:8/40` };
+/** OpenAI's Batch price for gpt-6.3-astra, per million tokens: half of the standard 8/40. */
+export const DEFAULT_REVIEWER_PRICE = `${REVIEWER_MODEL}:4/20`;
+/** A synchronous request bills twice the Batch price (Batch is half of the standard price). */
+export const SYNC_PRICE_MULTIPLE = 2;
 /** OpenAI lists cached input at 5% of the input price and 30-minute cache writes at 125%. */
 export const OPENAI_CACHE = { read: 0.05, write: 1.25 } as const;
 /** OpenAI's advice for reasoning models: leave at least 25,000 output tokens. */
@@ -115,10 +117,9 @@ export function dollars(text: string | undefined, fallback: number, name = "A sp
 }
 
 /**
- * The reviewer's price, from DEEPVALUE_MEMO_REVIEWER_PRICE written as `<model>:<input>/<output>` dollars per million
- * tokens: what the review mode bills, for example `gpt-6.3-astra:4/20` through Batch or `gpt-6.3-astra:8/40`
- * synchronously. Unset, the mode's own price. Bound to the model id, so a price set for one model is never used for
- * another. Anything else is no price, and the lane refuses to call the reviewer.
+ * A reviewer price written as `<model>:<input>/<output>` dollars per million tokens. Bound to the model id, so a
+ * price set for one model is never used for another. Anything else is no price, and the lane refuses to call the
+ * reviewer.
  */
 export function reviewerPrice(text: string | undefined, model: string): Price | null {
   const match = /^([A-Za-z0-9._-]+):(\d{1,4}(?:\.\d{1,4})?)\/(\d{1,4}(?:\.\d{1,4})?)$/.exec(text?.trim() ?? "");
@@ -142,7 +143,11 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
   const effort = choice(env.DEEPVALUE_MEMO_REVIEWER_EFFORT, EFFORTS, DEFAULT_REVIEWER_EFFORT, "DEEPVALUE_MEMO_REVIEWER_EFFORT");
   const pilot = env.DEEPVALUE_MEMO_PILOT === "true";
   const runCap = dollars(env.DEEPVALUE_MEMO_RUN_CAP_USD, DEFAULT_RUN_CAP, "DEEPVALUE_MEMO_RUN_CAP_USD");
-  const price = env.DEEPVALUE_MEMO_REVIEWER_PRICE?.trim() || DEFAULT_REVIEWER_PRICE[mode];
+  // DEEPVALUE_MEMO_REVIEWER_PRICE is always the Batch price, whatever the mode, so switching to synchronous reviews
+  // can never price them at the Batch discount: they reserve and count at twice it.
+  const batchPrice = reviewerPrice(env.DEEPVALUE_MEMO_REVIEWER_PRICE?.trim() || DEFAULT_REVIEWER_PRICE, REVIEWER_MODEL);
+  const price = batchPrice && mode === "sync"
+    ? { ...batchPrice, input: batchPrice.input * SYNC_PRICE_MULTIPLE, output: batchPrice.output * SYNC_PRICE_MULTIPLE } : batchPrice;
   return {
     enabled: policy.memos,
     reason: policy.reason,
@@ -154,7 +159,7 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
     },
     reviewer: {
       provider: "openai", model: REVIEWER_MODEL, label: "Astra 6.3", effort, mode, maxOutputTokens: REVIEWER_MAX_OUTPUT,
-      price: reviewerPrice(price, REVIEWER_MODEL), overheadTokens: overhead(VERDICT_JSON_SCHEMA),
+      price, overheadTokens: overhead(VERDICT_JSON_SCHEMA),
       concurrency: 6, timeoutMs: 10 * 60_000,
     },
     runCap: pilot ? Math.min(runCap, PILOT_RUN_CAP) : runCap,

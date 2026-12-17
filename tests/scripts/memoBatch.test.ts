@@ -321,14 +321,18 @@ describe("memo lane: a review batch collected by a later run", () => {
 describe("memo lane: what the caps admit at the default prices", () => {
   it("prices a review at 4/20 through Batch (8/40 synchronously) and reserves its whole 25,000 output tokens", () => {
     const batch = laneConfig({ DEEPVALUE_MEMO_AI: "true" } as unknown as NodeJS.ProcessEnv);
-    expect(DEFAULT_REVIEWER_PRICE).toEqual({ batch: "gpt-6.3-astra:4/20", sync: "gpt-6.3-astra:8/40" });
+    expect(DEFAULT_REVIEWER_PRICE).toBe("gpt-6.3-astra:4/20");
     expect(batch.reviewer).toMatchObject({ mode: "batch", effort: "medium", maxOutputTokens: 25_000, price: { input: 4, output: 20 } });
     expect(batch).toMatchObject({ runCap: 100, monthCap: 120, pilot: false, maxMemos: 300 });
     expect(reviewCeiling(batch.reviewer, "s".repeat(1000), "u".repeat(9000))).toBeCloseTo(((10_000 + batch.reviewer.overheadTokens) * 4 + 25_000 * 20) / 1e6, 12);
     const sync = laneConfig({ DEEPVALUE_MEMO_AI: "true", DEEPVALUE_MEMO_REVIEW_MODE: "sync" } as unknown as NodeJS.ProcessEnv);
     expect(sync.reviewer).toMatchObject({ mode: "sync", price: { input: 8, output: 40 } });
-    // A price the owner sets is used as it is, for exactly this model; the effort is configurable and checked.
+    // A price the owner sets is the Batch price, for exactly this model. Synchronous reviews always count at twice it,
+    // so a Batch price left in place when the mode changes can never underprice them.
     expect(laneConfig({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:5/25" } as unknown as NodeJS.ProcessEnv).reviewer.price).toMatchObject({ input: 5, output: 25 });
+    expect(laneConfig({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:5/25", DEEPVALUE_MEMO_REVIEW_MODE: "sync" } as unknown as NodeJS.ProcessEnv).reviewer.price)
+      .toEqual({ input: 10, output: 50, cache: { read: 0.05, write: 1.25 } });
+    expect(laneConfig({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.2-astra:4/20", DEEPVALUE_MEMO_REVIEW_MODE: "sync" } as unknown as NodeJS.ProcessEnv).reviewer.price).toBeNull();
     expect(laneConfig({ DEEPVALUE_MEMO_REVIEWER_EFFORT: "high" } as unknown as NodeJS.ProcessEnv).reviewer.effort).toBe("high");
     expect(() => laneConfig({ DEEPVALUE_MEMO_REVIEWER_EFFORT: "max" } as unknown as NodeJS.ProcessEnv)).toThrow(/^DEEPVALUE_MEMO_REVIEWER_EFFORT must be one of low, medium, high/);
     expect(() => laneConfig({ DEEPVALUE_MEMO_REVIEW_MODE: "stream" } as unknown as NodeJS.ProcessEnv)).toThrow(/^DEEPVALUE_MEMO_REVIEW_MODE must be one of batch, sync/);
