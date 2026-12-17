@@ -21,7 +21,7 @@ const basis = readMemoBasis();
 /** The model exactly as the memo was written on it: no rule may fire. */
 const unchanged = (b: MemoBasis, a: MemoAnchor): MemoNow => ({
   asOf: a.asOf, price: a.price / 100, headline: a.headline === null ? null : a.headline / 100,
-  range: a.range ? [a.range[0] / 100, a.range[1] / 100] : null, method: b.method, report: b.report, transaction: b.transaction, held: false,
+  range: a.range ? [a.range[0] / 100, a.range[1] / 100] : null, method: b.method, multiple: b.multiple, report: b.report, transaction: b.transaction, held: false,
 });
 
 describe("the stored evidence of the Dec 11, 2026 memos", () => {
@@ -136,7 +136,7 @@ const BASIS: MemoBasis = {
   report: { form: "10-Q", accession: "0000000001-26-000001", filed: "2026-11-01" }, transaction: null,
 };
 const ANCHOR: MemoAnchor = { asOf: "2026-12-11", price: 10000, headline: 12000, range: [9000, 11000] };
-const NOW: MemoNow = { asOf: "2026-12-18", price: 100, headline: 120, range: [90, 110], method: "dcf", report: BASIS.report, transaction: null, held: false };
+const NOW: MemoNow = { asOf: "2026-12-18", price: 100, headline: 120, range: [90, 110], method: "dcf", multiple: BASIS.multiple, report: BASIS.report, transaction: null, held: false };
 const codes = (now: Partial<MemoNow>, basis: Partial<MemoBasis> = {}, anchor: Partial<MemoAnchor> = {}) =>
   staleReasons({ ...BASIS, ...basis }, { ...ANCHOR, ...anchor }, { ...NOW, ...now }).map((r) => r.code);
 
@@ -146,7 +146,14 @@ describe("the staleness rules", () => {
   });
 
   it("withdraws a held issuer's memo", () => {
-    expect(codes({ held: true })).toEqual(["filing-hold"]);
+    expect(codes({ held: true, method: "none", headline: null, range: [50, 60] })).toEqual(["filing-hold"]);
+    expect(codes({ held: true, price: 130, headline: 100, method: "none", report: null, transaction: "Note.", asOf: "2027-04-01" }))
+      .toEqual(["filing-hold", "new-report", "price-move", "transaction-note", "age"]);
+  });
+
+  it("only compares ranges on the same multiple, even when the headline is unchanged", () => {
+    expect(codes({ range: [50, 60] }, { multiple: "priceEarnings" })).toEqual([]);
+    expect(codes({ range: [50, 60], multiple: null }, { multiple: null })).toEqual(["price-crossed-range"]);
   });
 
   it("withdraws on a new 10-Q or 10-K in the statements, including an amendment, and on losing one", () => {
@@ -235,9 +242,9 @@ describe("the staleness rules", () => {
   });
 
   it("lists every reason that applies, in a fixed order, with the figures for the rewrite lane", () => {
-    const reasons = staleReasons(BASIS, ANCHOR, { ...NOW, held: true, price: 130, headline: 100, method: "evEbitda", transaction: "Note.", asOf: "2027-04-01",
+    const reasons = staleReasons(BASIS, ANCHOR, { ...NOW, price: 130, headline: 100, method: "evEbitda", transaction: "Note.", asOf: "2027-04-01",
       report: { form: "10-K", accession: "0000000001-27-000001", filed: "2027-02-20" }, range: [80, 95] });
-    expect(reasons.map((r) => r.code)).toEqual(["filing-hold", "new-report", "method", "price-move", "headline-move",
+    expect(reasons.map((r) => r.code)).toEqual(["new-report", "method", "price-move", "headline-move",
       "price-crossed-headline", "price-crossed-range", "transaction-note", "age"]);
     expect(reasons.find((r) => r.code === "price-move")!.detail).toBe("Share price $100.00 at 2026-12-11, now $130.00 at 2027-04-01");
     expect(reasons.find((r) => r.code === "new-report")!.detail).toContain("10-K filed 2027-02-20 (SEC 0000000001-27-000001)");

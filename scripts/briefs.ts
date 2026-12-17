@@ -81,6 +81,7 @@ async function run() {
       continue;
     }
     setDisplayCurrency(company.currency);
+    const held = filingHold(ticker) !== undefined;
     let method: string;
     let headline: number | null;
     let facts: Fact[];
@@ -105,7 +106,7 @@ async function run() {
       method = choice.lead === "comps" ? choice.multiple : choice.lead;
       multiple = choice.multiple;
       const peer = args.comps.result.implied.find(r => r.kind === choice.multiple);
-      range = peer && peer.low.perShare !== null && peer.high.perShare !== null ? [peer.low.perShare, peer.high.perShare] : null;
+      range = !held && peer && peer.low.perShare !== null && peer.high.perShare !== null ? [peer.low.perShare, peer.high.perShare] : null;
       memo = modelBrief(args);
     } else {
       const spec = specFor(w.kind);
@@ -145,7 +146,6 @@ async function run() {
     // historical review. Otherwise the reasons queue a fresh review.
     // An issuer held for an unresolved SEC filing never keeps a reviewed memo: it described a valuation that is
     // not published while the hold stands (src/data/universe/pending-filings.json).
-    const held = filingHold(ticker) !== undefined;
     const draft = !held && drafts[ticker]?.digest === digest ? drafts[ticker] : undefined;
     if (held) reasons.push("filing hold");
     if (!draft && reasons.length) reviewQueue[ticker] = reasons;
@@ -155,7 +155,7 @@ async function run() {
     const review = drafts[ticker];
     const report = latestPeriodic(company.filings, company.identity.cik);
     const now: MemoNow = {
-      asOf, price: quote.price, headline, range, method, held,
+      asOf, price: quote.price, headline, range, method, multiple, held,
       report: report ? { form: report.form, accession: report.accession, filed: report.filed } : null,
       transaction: transactionNote(company, asOf) ?? null,
     };

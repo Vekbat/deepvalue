@@ -58,6 +58,7 @@ export interface MemoNow {
   headline: number | null;
   range: readonly [number, number] | null;
   method: string;
+  multiple: MemoBasis["multiple"];
   report: MemoBasis["report"];
   transaction: string | null;
   /** Withheld for an unresolved SEC filing (src/data/universe/pending-filings.json). */
@@ -278,21 +279,24 @@ export function staleReasons(basis: MemoBasis, anchor: MemoAnchor, now: MemoNow)
     const is = now.report ? `${now.report.form} filed ${now.report.filed} (SEC ${now.report.accession})` : "none";
     add("new-report", `Latest periodic report was ${was}, now ${is}`);
   }
-  if (basis.method !== now.method) add("method", `Headline method was ${basis.method}, now ${now.method}`);
+  if (!now.held && basis.method !== now.method) add("method", `Headline method was ${basis.method}, now ${now.method}`);
   if (movedOver10(anchor.price, now.price)) add("price-move", `Share price ${usd(anchor.price)} at ${anchor.asOf}, now ${unrounded(now.price)} at ${now.asOf}`);
-  if ((anchor.headline === null) !== (now.headline === null)) {
-    add("headline-availability", `Headline value was ${anchor.headline === null ? "withheld" : usd(anchor.headline)}, now ${now.headline === null ? "withheld" : unrounded(now.headline)}`);
-  } else if (anchor.headline !== null && now.headline !== null && movedOver10(anchor.headline, now.headline)) {
-    add("headline-move", `Headline value ${usd(anchor.headline)}, now ${unrounded(now.headline)}`);
-  }
-  // Reaching the value from either side counts: a memo about a premium no longer describes a price at the value.
-  if (anchor.headline !== null && now.headline !== null && side(anchor.price, anchor.headline) !== side(now.price, now.headline)) {
-    add("price-crossed-headline", `Price ${usd(anchor.price)} against ${usd(anchor.headline)}, now ${unrounded(now.price)} against ${unrounded(now.headline)}`);
-  }
-  if (anchor.range && now.range) {
-    // Both sides in their own units: the stored amounts in cents, the model now in dollars.
-    if (place(anchor.price, anchor.range) !== place(now.price, now.range)) {
-      add("price-crossed-range", `Price ${usd(anchor.price)} against ${usd(anchor.range[0])} to ${usd(anchor.range[1])}, now ${unrounded(now.price)} against ${unrounded(now.range[0])} to ${unrounded(now.range[1])}`);
+  // A filing hold masks the valuation, including the lens used to select a peer range.
+  if (!now.held) {
+    if ((anchor.headline === null) !== (now.headline === null)) {
+      add("headline-availability", `Headline value was ${anchor.headline === null ? "withheld" : usd(anchor.headline)}, now ${now.headline === null ? "withheld" : unrounded(now.headline)}`);
+    } else if (anchor.headline !== null && now.headline !== null && movedOver10(anchor.headline, now.headline)) {
+      add("headline-move", `Headline value ${usd(anchor.headline)}, now ${unrounded(now.headline)}`);
+    }
+    // Reaching the value from either side counts: a memo about a premium no longer describes a price at the value.
+    if (anchor.headline !== null && now.headline !== null && side(anchor.price, anchor.headline) !== side(now.price, now.headline)) {
+      add("price-crossed-headline", `Price ${usd(anchor.price)} against ${usd(anchor.headline)}, now ${unrounded(now.price)} against ${unrounded(now.headline)}`);
+    }
+    if (basis.multiple === now.multiple && anchor.range && now.range) {
+      // Both sides in their own units: the stored amounts in cents, the model now in dollars.
+      if (place(anchor.price, anchor.range) !== place(now.price, now.range)) {
+        add("price-crossed-range", `Price ${usd(anchor.price)} against ${usd(anchor.range[0])} to ${usd(anchor.range[1])}, now ${unrounded(now.price)} against ${unrounded(now.range[0])} to ${unrounded(now.range[1])}`);
+      }
     }
   }
   if ((basis.transaction ?? null) !== (now.transaction ?? null)) {
