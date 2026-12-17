@@ -141,9 +141,9 @@ describe("saved DCF attribution", () => {
   });
 
   it("rejects stale snapshots, invalid shocks, and an impossible perpetuity", async () => {
-    const url = "https://example.test/api/terminal/attribution?ticker=Q&snapshot=";
-    const post = (body: unknown) => POST(new Request(url + "fixture", { method: "POST", body: JSON.stringify(body) }));
-    expect((await GET(new Request(url + "stale"))).status).toBe(409);
+    const url = (ticker = "Q") => `https://example.test/api/terminal/attribution?ticker=${ticker}&snapshot=`;
+    const post = (body: unknown, ticker = "Q") => POST(new Request(url(ticker) + "fixture", { method: "POST", body: JSON.stringify(body) }));
+    expect((await GET(new Request(url() + "stale"))).status).toBe(409);
     expect((await post({ ...flat, shares: -100 })).status).toBe(400);
     // The impossible perpetuity is refused by the model itself, held or not, and the API answers 422.
     expect(await attribution("Q", { ...flat, growth: 1000 }, unheld)).toMatchObject({ upside: null, downside: null });
@@ -151,11 +151,14 @@ describe("saved DCF attribution", () => {
     if (filingHold("Q")) {
       // Withheld pending SEC review: the API serves no attribution for Q, saved or stressed. The figures it would
       // serve are tied to the independent model unheld above.
-      expect((await GET(new Request(url + "fixture"))).status).toBe(422);
+      expect((await GET(new Request(url() + "fixture"))).status).toBe(422);
       expect((await post(stress)).status).toBe(422);
+      // HCA anchors the public receipt. PendingFilings rejects any register that withholds it.
+      expect((await GET(new Request(url("HCA") + "fixture"))).status).toBe(200);
+      expect((await post(stress, "HCA")).status).toBe(200);
       return;
     }
-    const saved = await (await GET(new Request(url + "fixture"))).json();
+    const saved = await (await GET(new Request(url() + "fixture"))).json();
     expect(saved.upside.end).toBeCloseTo(qValue(0.02, 0.02), 8);
     const bumped = await (await post(stress)).json();
     expect(bumped.upside.end).toBeCloseTo(qValue(0.02, 0.02, stress), 8);
