@@ -34,6 +34,19 @@ import {
 
 vi.mock("server-only", () => ({}));
 
+/** A check beside the ones an issuer carries, in the register's order. */
+const beside = (carried: readonly object[] | undefined, check: object) => [...(carried ?? []), check]
+  .sort((a, b) => checkKey(a as never).localeCompare(checkKey(b as never)));
+/**
+ * The acceptance week's register with Progressive and the changed issuer contained for this week's two failures alone: a
+ * known baseline for the weeks after it and for edits to their checks, whatever else the published register already
+ * held them for (review of 7290d3c3: a Progressive report the register contained).
+ */
+const ownChecks = (one: Awaited<ReturnType<typeof acceptanceWeek>>) => PendingFilings.parse({
+  ...one.register,
+  issuers: one.register.issuers.map((i) => i.ticker === "PGR" || i.ticker === one.changer
+    ? { ...i, checks: i.checks!.filter((c) => i.ticker === "PGR" ? c.kind === "check" && c.subject === one.gate : c.kind === "method") } : i),
+});
 const addDays = (date: string, days: number) => new Date(Date.parse(date + "T00:00:00Z") + days * 864e5).toISOString().slice(0, 10);
 /** The models main and the candidate compute for a synthetic week, as the verifier reconciles them on each tree. */
 const modelsOf = (audit: Audit, w: { next: Next }): { prior: Models; candidate: Models } => ({
@@ -102,11 +115,10 @@ describe("an issuer's own failure (plan P4)", () => {
       .toEqual([...new Set([...Object.keys(carried.checks), ...scenario])].sort());
     expect(register.issuers.filter((i) => !scenario.includes(i.ticker)))
       .toEqual(quietRegister.issuers.filter((i) => !scenario.includes(i.ticker)));
-    const beside = (ticker: string, check: object) => [...(carried.checks[ticker] ?? []), check]
-      .sort((a, b) => checkKey(a as never).localeCompare(checkKey(b as never)));
-    expect(register.issuers.find((i) => i.ticker === "PGR")!.checks).toEqual(beside("PGR", { kind: "check", subject: gate, since: session }));
+    expect(register.issuers.find((i) => i.ticker === "PGR")!.checks)
+      .toEqual(beside(carried.checks.PGR, { kind: "check", subject: gate, since: session }));
     expect(register.issuers.find((i) => i.ticker === changer)!.checks)
-      .toEqual(beside(changer, { kind: "method", subject: "method", from, to, since: session }));
+      .toEqual(beside(carried.checks[changer], { kind: "method", subject: "method", from, to, since: session }));
 
     // Held at the last published values, exactly: computed here from reconcile's own model headlines for the published
     // release (or the published register's held values for an issuer it already held), not from the Terminal rows the
@@ -248,8 +260,8 @@ describe("the whole release", () => {
     expect(unmappedIssue({ ticker: "HCA", subject: "tie", report: report("HCA", "2026-09-30") }).containment).toBeNull();
     // An outside peer's report: release-level too.
     expect(unmappedIssue({ ticker: outside, subject: "mapping", report: report(changer, "2026-09-30") }).containment).toBeNull();
-    // With Progressive's own failure in the same week, the release still holds.
-    expect(missing.checks.PGR).toEqual([{ kind: "check", subject: gate, since: session }]);
+    // With Progressive's own failure in the same week (beside any check it already carries), the release still holds.
+    expect(missing.checks.PGR).toEqual(beside(quiet(rates.gates).checks.PGR, { kind: "check", subject: gate, since: session }));
     const register = nextRegister(session, carriedReview(published), published, { date: published.asOf, rows: screen.rows }, missing.checks);
     expect(() => verifyContainment(register, published, reviewChanges(rates, []), levels(rates.gates), members)).toThrow("The release holds");
   }, 120_000);
@@ -310,7 +322,7 @@ describe("containment expires by rule", () => {
   it("keeps a failed check while it fails, releases a method change after a week without one, and keeps its first run", async () => {
     const one = await acceptanceWeek();
     const { gate, changer } = one;
-    const r1 = one.register;
+    const r1 = ownChecks(one);
     const s2 = weekAfter(session), s3 = weekAfter(s2);
     // Week two: nothing changes. Progressive still fails the check; no method change is raised.
     const w2 = week(asAudit(one.week.next));
@@ -367,7 +379,8 @@ describe("containment expires by rule", () => {
 
   it("requires a reason for every issuer entering, staying in or leaving containment (verifyProposal)", async () => {
     const one = await acceptanceWeek();
-    const { register: r1, changer, gate } = one;
+    const { changer, gate } = one;
+    const r1 = ownChecks(one);
     const s2 = weekAfter(session);
     const w2 = week(asAudit(one.week.next));
     const i2 = reviewChanges(w2, []);
@@ -546,7 +559,9 @@ describe("the failing checks the evidence records", () => {
 
 describe("the register's checks", () => {
   it("validates each check against its issuer and the release", async () => {
-    const { register, changer } = await acceptanceWeek();
+    const one = await acceptanceWeek();
+    const { changer } = one;
+    const register = ownChecks(one);
     const parse = (edit: (r: typeof register) => void) => {
       const r = structuredClone(register);
       edit(r);
