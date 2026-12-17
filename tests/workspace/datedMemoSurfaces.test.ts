@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import archive from "@/data/briefs.json";
-import { memoSegments, memoText } from "@/ai/memoText";
+import { memoScale, memoSegments, memoText } from "@/ai/memoText";
 import { MemoTab } from "@/components/tabs/MemoTab";
 import { KindWorkspace } from "@/components/workspace/KindWorkspace";
 import { WorkspaceProvider, type WorkspaceData } from "@/components/workspace/WorkspaceProvider";
@@ -93,6 +93,23 @@ async function liveLabel(ticker: string) {
   const loaded = await loadCompany(ticker, source);
   if (!loaded.ok || !loaded.data.quote) throw new Error(ticker);
   return "Current model brief · Price on " + longDate(loaded.data.quote.asOf);
+}
+
+/**
+ * Every inline figure of a kind ("dated/" or "memo/") is named and selected with the scale written after it, as Cited
+ * figures lists it: "$1,340 million", never "$1,340". Returns how many carried a scale.
+ */
+function expectScaled(html: string, kind: string, ticker: string): number {
+  let scaled = 0;
+  const cells = [...html.matchAll(new RegExp(`<button[^>]*data-cell-id="${kind}[^"]*"[^>]*aria-label="([^"]+)"[^>]*>([^<]+)</button>([^<]*)`, "g"))];
+  // A dated memo always states figures; a live brief with its valuation withheld can state none.
+  if (kind === "dated/") expect(cells.length, ticker + " " + kind).toBeGreaterThan(0);
+  for (const [, label, text, after] of cells) {
+    const amount = text! + memoScale(after!);
+    if (amount !== text) scaled++;
+    expect(label!.startsWith(amount + ": "), `${ticker} ${label}`).toBe(true);
+  }
+  return scaled;
 }
 
 /** The dated section: after the live brief, its close first, every figure a stored-evidence cell at that close. */
@@ -239,6 +256,7 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
   });
 
   it("shows beneath an operating company's live brief, every figure linked to its stored evidence at its close", async () => {
+    let scaled = 0;
     for (const ticker of OPERATING) {
       const { result } = await served(ticker);
       const dated = (result as { dated: DatedMemo }).dated;
@@ -246,8 +264,11 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
       expect(html, ticker).toMatch(new RegExp(`<p class="[^"]*text-claret">${await liveLabel(ticker)}</p>`));
       expectDated(html, dated, ticker);
       expect(html, ticker).toContain("Stored evidence · " + closeLabel(REVIEWED));
+      scaled += expectScaled(html, "dated/", ticker) + expectScaled(html, "memo/", ticker);
       expect(html, ticker).not.toContain("has been withdrawn since");
     }
+    // The memos state amounts in millions: some figure in them carried its scale.
+    expect(scaled).toBeGreaterThan(0);
   });
 
   it("shows beneath a specialist's live brief the same way", async () => {

@@ -7,7 +7,7 @@ import { Notice } from "@/components/ui/Notice";
 import { memoByline, unsupportedDates } from "@/workspace/brief";
 import { closeLabel, closePeriod, staleSentence, type DatedMemo, type MemoRefresh } from "@/workspace/datedMemo";
 import type { KindMemoFact } from "@/workspace/kinds/types";
-import { MemoArticle, renderMemoProse } from "./MemoArticle";
+import { MemoArticle, memoAmount, renderMemoProse } from "./MemoArticle";
 import { MemoEvidence } from "./MemoEvidence";
 
 // =============================================================================
@@ -65,25 +65,30 @@ export function DatedMemoSection({ dated }: { dated: DatedMemo }) {
     group: close, label: fact.label, value: fact.value,
     source: { kind: "stored", asOf: dated.asOf, note: `Stored with the reviewed memo at the ${close}: ${fact.value}. Not updated after that close.` },
   }));
-  const prose = (text: string, id: string): ReactNode => renderMemoProse(memoSegments(text, request), (segment, index) => {
-    const fact = facts[segment.fact!]!;
-    const key = `dated/${id}/${index}`;
-    return (
-      <button
-        type="button"
-        // Focus scrolls a figure clear of the company bar and the dated label that stick above it.
-        className="cell cell-inline figures scroll-mt-[calc(var(--sheet-sticky-top,0px)+3rem)]"
-        data-cell-id={key}
-        data-source="stored"
-        aria-pressed={selected === key}
-        aria-label={`${segment.text}: ${fact.label}, at the ${close}. Show the stored evidence.`}
-        title={`At the ${close}`}
-        onClick={() => store.getState().select({ id: key, label: fact.label, period: closePeriod(fact.label, dated.asOf), display: segment.text, source: fact.source! })}
-      >
-        {segment.text}
-      </button>
-    );
-  });
+  const prose = (text: string, id: string): ReactNode => {
+    const parts = memoSegments(text, request);
+    return renderMemoProse(parts, (segment, index) => {
+      const fact = facts[segment.fact!]!;
+      const key = `dated/${id}/${index}`;
+      // With its scale, as written: "$1,340 million", never "$1,340".
+      const amount = memoAmount(parts, index);
+      return (
+        <button
+          type="button"
+          // Focus scrolls a figure clear of the company bar and the dated label that stick above it.
+          className="cell cell-inline figures scroll-mt-[calc(var(--sheet-sticky-top,0px)+3rem)]"
+          data-cell-id={key}
+          data-source="stored"
+          aria-pressed={selected === key}
+          aria-label={`${amount}: ${fact.label}, at the ${close}. Show the stored evidence.`}
+          title={`At the ${close}`}
+          onClick={() => store.getState().select({ id: key, label: fact.label, period: closePeriod(fact.label, dated.asOf), display: amount, source: fact.source! })}
+        >
+          {segment.text}
+        </button>
+      );
+    });
+  };
   const segments = memoSegments(memoText(dated.memo), request);
   return (
     <section

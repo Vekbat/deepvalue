@@ -55,7 +55,7 @@ const refreshed = [
 ].filter(([, , , t]) => t);
 const shots = process.env.MEMO_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
-const seen = { dated: 0, stale: 0 };
+const seen = { dated: 0, stale: 0, scaled: 0 };
 for (const [driver, width, height, ticker] of [
   [chromium, 1440, 950, "APD"],
   [chromium, 1440, 950, "HIG"],
@@ -88,6 +88,18 @@ for (const [driver, width, height, ticker] of [
       else await button.press("Enter");
     };
     const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    // A figure written with a scale ("$1,340 million") keeps it when selected inline, as Cited figures lists it.
+    const SCALED = /^\S+ (?:thousand|million|billion|trillion)\b/i;
+    const keepsScale = async (cells) => {
+      const labels = await cells.evaluateAll(els => els.map(el => el.getAttribute("aria-label")));
+      const at = labels.findIndex(text => SCALED.test(text.slice(0, text.indexOf(": "))));
+      if (at < 0) return 0;
+      const amount = labels[at].slice(0, labels[at].indexOf(": "));
+      await press(cells.nth(at));
+      await page.locator("#source-anchor").filter({ hasText: amount }).first().waitFor();
+      assert.equal((await page.locator("#source-anchor").first().innerText()).trim(), amount, ticker + " selected " + amount);
+      return 1;
+    };
     const response = await page.goto(origin + "/company/" + ticker + "?view=memo");
     assert.equal(response.status(), 200);
     const current = JSON.parse(readFileSync("src/data/demo/" + ticker + ".json", "utf8")).quote;
@@ -157,6 +169,7 @@ for (const [driver, width, height, ticker] of [
       if (count) {
         await press(figure);
         assert.equal(await figure.getAttribute("aria-pressed"), "true");
+        seen.scaled += await keepsScale(page.locator('article').first().locator('[data-cell-id^="memo/"]'));
       }
     }
     const notice = page.getByText(/has been withdrawn since the /);
@@ -173,6 +186,7 @@ for (const [driver, width, height, ticker] of [
       assert(labels.length > 0, ticker + " dated memo states no figures");
       for (const text of labels) assert(text.endsWith(", at the " + close + ". Show the stored evidence."), ticker + " " + text);
       assert.equal(await section.locator('[data-cell-id^="memo/"]').count(), 0, ticker + " dated memo cites the live model");
+      seen.scaled += await keepsScale(cells);
       await press(page.getByRole("link", { name: "Reviewed memo · " + close, exact: true }));
       await page.waitForFunction(() => location.hash === "#reviewed-memo");
       const first = section.locator('article [data-cell-id^="dated/"]').first();
@@ -268,5 +282,6 @@ for (const [driver, width, height, ticker] of [
 }
 assert.deepEqual(errors, []);
 // On a refreshed snapshot, both paths were walked: a dated memo shown and, when any rule fired, one withdrawn.
+assert(seen.scaled > 0, "No figure written with a scale was selected inline");
 assert.equal(seen.dated > 0, datedTickers.length > 0);
 assert.equal(seen.stale > 0, staleTickers.length > 0);

@@ -5,7 +5,7 @@ import type { Memo } from "@/ai/memo";
 import { memoSegments, memoText, type MemoCheck } from "@/ai/memoText";
 import { matchingMemo, memoByline, modelBrief, unsupportedDates, validBriefQuote } from "@/workspace/brief";
 import { MemoEvidence } from "./MemoEvidence";
-import { MemoArticle, renderMemoProse } from "./MemoArticle";
+import { MemoArticle, memoAmount, renderMemoProse } from "./MemoArticle";
 import { ResearchLink } from "./SavedBrief";
 import { DatedMemoLink, DatedMemoSection, MemoRefreshNotice, verifiedDated } from "./DatedMemo";
 import { longDate } from "@/workspace/format";
@@ -86,7 +86,7 @@ function sourceOf(fact: ModelFact): FigureSource {
 }
 
 /** One figure in the memo's prose: selectable when it was found among the model's results, struck out when not. */
-function MemoFigure({ id, text, fact, wasUnsupported, now }: { id: string; text: string; fact: ModelFact | null; wasUnsupported: boolean; now: string | null }) {
+function MemoFigure({ id, text, amount, fact, wasUnsupported, now }: { id: string; text: string; amount: string; fact: ModelFact | null; wasUnsupported: boolean; now: string | null }) {
   const { store } = useWorkspace();
   const selected = useWorkspaceState((state) => state.selected?.id === id);
   if (!fact) {
@@ -110,8 +110,9 @@ function MemoFigure({ id, text, fact, wasUnsupported, now }: { id: string; text:
       data-cell-id={id}
       data-source={source.kind}
       aria-pressed={selected}
-      aria-label={`${text}: ${fact.label}. Show where it comes from.`}
-      onClick={() => store.getState().select({ id, label: fact.label, period: "As stated in the memo", display: text, source })}
+      aria-label={`${amount}: ${fact.label}. Show where it comes from.`}
+      // With its scale, as written: "$1,340 million", never "$1,340".
+      onClick={() => store.getState().select({ id, label: fact.label, period: "As stated in the memo", display: amount, source })}
     >
       {text}
     </button>
@@ -120,10 +121,12 @@ function MemoFigure({ id, text, fact, wasUnsupported, now }: { id: string; text:
 
 /** Prose with every figure in it traced to the fact it came from. */
 function Prose({ id, text, reading }: { id: string; text: string; reading: Reading }): ReactNode {
-  return renderMemoProse(memoSegments(text, reading), (segment, i) => (
+  const segments = memoSegments(text, reading);
+  return renderMemoProse(segments, (segment, i) => (
     <MemoFigure
       id={`memo/${id}/${i}`}
       text={segment.text}
+      amount={memoAmount(segments, i)}
       fact={segment.fact === null ? null : reading.facts[segment.fact]!}
       wasUnsupported={reading.unsupportedAtWriting.includes(segment.text)}
       now={segment.fact === null && !reading.unsupportedAtWriting.includes(segment.text) ? nowValue(segment.text, reading) : null}
