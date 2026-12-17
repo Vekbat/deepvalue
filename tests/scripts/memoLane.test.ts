@@ -73,8 +73,8 @@ describe("memo lane: the plan calls nothing unless every switch allows it", () =
   });
 
   it("refuses a malformed cap rather than reading it as no cap", () => {
-    expect(() => config({ DEEPVALUE_MEMO_RUN_CAP_USD: "sixty" })).toThrow(/plain dollar amount/);
-    expect(() => config({ DEEPVALUE_MEMO_MONTH_CAP_USD: "-5" })).toThrow(/plain dollar amount/);
+    expect(() => config({ DEEPVALUE_MEMO_RUN_CAP_USD: "sixty" })).toThrow(/^DEEPVALUE_MEMO_RUN_CAP_USD must be a plain dollar amount/);
+    expect(() => config({ DEEPVALUE_MEMO_MONTH_CAP_USD: "-5" })).toThrow(/^DEEPVALUE_MEMO_MONTH_CAP_USD must be a plain dollar amount/);
   });
 
   it("attempts what the caps allow, oldest first, and defers the rest with reasons", () => {

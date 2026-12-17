@@ -86,7 +86,7 @@ A refresh can leave all, some or none of the drafts pinned. Even a new price dat
 | `ANTHROPIC_API_KEY` | Secret in the `memo-ai` environment | none | Given to the draft step only |
 | `OPENAI_API_KEY` | Secret in the `memo-ai` environment | none | Given to the review step only |
 
-A malformed cap stops the run instead of being read as no cap. `scripts/refresh/policy.ts` keeps paid AI off for the weekly refresh itself, whatever these say.
+A malformed cap is never read as no cap. While paid AI is off or a key is missing, the plan step names the setting to fix and ends green, since nothing could spend; with the switch on and both keys present, it fails the run. `scripts/refresh/policy.ts` keeps paid AI off for the weekly refresh itself, whatever these say.
 
 ### Spending guard and ledger
 

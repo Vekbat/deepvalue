@@ -377,6 +377,43 @@ describe("memo lane: the plan step with no keys", () => {
     expect(JSON.parse(readFileSync(join(dir, "lane", "plan.json"), "utf8"))).toMatchObject({ decision: "stop", jobs: [], keys: { anthropic: false, openai: false } });
     expect(existsSync(join(dir, "lane", "reserve.json"))).toBe(false);
   }, 120_000);
+
+  // A malformed cap fails the run only when the lane could otherwise spend: off, or without its keys, it is idle.
+  function planWith(extra: Record<string, string>) {
+    const dir = mkdtempSync(join(tmpdir(), "memo-plan-"));
+    const shims = join(dir, "bin");
+    mkdirSync(shims);
+    for (const cmd of ["gh", "curl", "git"]) writeFileSync(join(shims, cmd), `#!/bin/sh\ntouch "${join(dir, "attempted")}"\nexit 1\n`, { mode: 0o700 });
+    writeFileSync(join(dir, "stale.json"), JSON.stringify(staleList(["AAPL"])));
+    const out = spawnSync(process.execPath, ["--conditions=react-server", "--import", "tsx", "scripts/memos/run.ts", "plan"], {
+      encoding: "utf8", timeout: 120_000,
+      env: { NODE_ENV: "test", PATH: `${shims}:${process.env.PATH}`, HOME: dir, MEMO_LANE_DIR: join(dir, "lane"), STALE_FILE: join(dir, "stale.json"),
+        GITHUB_OUTPUT: join(dir, "output"), GITHUB_STEP_SUMMARY: join(dir, "summary"), GITHUB_REPOSITORY: "Vekbat/deepvalue",
+        DEEPVALUE_MEMO_RUN_CAP_USD: "sixty", ...extra },
+    });
+    return { out, attempted: existsSync(join(dir, "attempted")), output: readFileSync(join(dir, "output"), "utf8"), summary: readFileSync(join(dir, "summary"), "utf8") };
+  }
+
+  it.each([
+    ["the switch is off", { HAS_ANTHROPIC_KEY: "true", HAS_OPENAI_KEY: "true" }, "Paid AI is off (DEEPVALUE_MEMO_AI is not set to true)"],
+    ["the stop is set", { DEEPVALUE_MEMO_AI: "true", DEEPVALUE_STOP: "true", HAS_ANTHROPIC_KEY: "true", HAS_OPENAI_KEY: "true" }, "Paid AI is off (DEEPVALUE_STOP is true)"],
+    ["a key is missing", { DEEPVALUE_MEMO_AI: "true", HAS_ANTHROPIC_KEY: "true", HAS_OPENAI_KEY: "false" }, "A key is missing in the memo-ai environment"],
+  ])("a malformed cap ends green when %s, naming the setting to fix", (_, extra, reason) => {
+    const { out, attempted, output, summary } = planWith(extra);
+    expect(out.status, out.stderr).toBe(0);
+    expect(attempted).toBe(false);
+    expect(output).toBe("go=false\n");
+    expect(summary).toContain(`**Memo lane: no calls.** ${reason}. No calls were made. Fix this setting before turning the lane on: `);
+    expect(summary).toContain("DEEPVALUE_MEMO_RUN_CAP_USD");
+  }, 120_000);
+
+  it("a malformed cap fails the run when the lane is on and has both keys", () => {
+    const { out, attempted, output, summary } = planWith({ DEEPVALUE_MEMO_AI: "true", HAS_ANTHROPIC_KEY: "true", HAS_OPENAI_KEY: "true" });
+    expect(out.status).toBe(1);
+    expect(attempted).toBe(false);
+    expect(output).toBe("go=false\n");
+    expect(summary).toContain("**Memo lane: no calls.** DEEPVALUE_MEMO_RUN_CAP_USD");
+  }, 120_000);
 });
 
 // --- The workflow -----------------------------------------------------------------------------------------------

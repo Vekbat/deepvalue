@@ -24,6 +24,7 @@ import { readMemoBasis } from "../../src/workspace/memoBasis";
 import { upCents } from "./budget";
 import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
 import { laneConfig, type LaneConfig } from "./config";
+import { paidAI } from "../refresh/policy";
 import { assemble, draft, plan, review, writeRewritten, type DraftState, type LaneResult, type Plan, type ReviewState, type StaleList } from "./lane";
 import { readMemoSet, type MemoSet } from "../../src/workspace/memoSet";
 import { batchDrafter, batchFailure, sdkBatches } from "./providers/anthropic";
@@ -136,18 +137,22 @@ function openProposal(): string | null {
 const stateOf = <T>(name: string): T | null => (existsSync(file(name)) ? read<T>(name) : null);
 
 async function planStep() {
+  const keys = { anthropic: env.HAS_ANTHROPIC_KEY === "true", openai: env.HAS_OPENAI_KEY === "true" };
   let config: LaneConfig;
   try {
     config = laneConfig(env);
   } catch (error) {
-    summary(`**Memo lane: no calls.** ${(error as Error).message}.`);
+    // A malformed setting fails the run only when it could otherwise spend: off, or without both keys, the lane is
+    // idle, so it says so, names the setting to fix and ends green.
+    const policy = paidAI(env);
+    const idle = !policy.memos ? `Paid AI is off (${policy.reason})` : !keys.anthropic || !keys.openai ? "A key is missing in the memo-ai environment" : null;
+    summary(`**Memo lane: no calls.** ${idle ? idle + ". No calls were made. Fix this setting before turning the lane on: " : ""}${(error as Error).message}.`);
     output("go", "false");
-    process.exitCode = 1;
+    if (!idle) process.exitCode = 1;
     return;
   }
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
   const { historical, names } = savedSet();
-  const keys = { anthropic: env.HAS_ANTHROPIC_KEY === "true", openai: env.HAS_OPENAI_KEY === "true" };
   const month = monthOf(new Date());
   // The ledger, the open proposals, main and the refresh are read only when the lane could otherwise spend.
   const ready = config.enabled && keys.anthropic && keys.openai && Object.keys(stale.rewrite).length > 0 && config.reviewer.price !== null;

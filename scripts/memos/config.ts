@@ -74,10 +74,10 @@ export const DEFAULT_RUN_CAP = 60;
 export const DEFAULT_MONTH_CAP = 200;
 
 /** A dollar amount from a repository variable: a plain non-negative decimal, else the default. A malformed cap is never read as no cap. */
-export function dollars(text: string | undefined, fallback: number): number {
+export function dollars(text: string | undefined, fallback: number, name = "A spending cap"): number {
   const value = text?.trim();
   if (!value) return fallback;
-  if (!/^\d{1,6}(?:\.\d{1,2})?$/.test(value)) throw new Error("A spending cap must be a plain dollar amount such as 60 or 60.00");
+  if (!/^\d{1,6}(?:\.\d{1,2})?$/.test(value)) throw new Error(`${name} must be a plain dollar amount such as 60 or 60.00`);
   return Number(value);
 }
 
@@ -109,8 +109,8 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
       price: reviewerPrice(env.DEEPVALUE_MEMO_REVIEWER_PRICE, REVIEWER_MODEL), overheadTokens: overhead(VERDICT_JSON_SCHEMA),
       concurrency: 6, timeoutMs: 10 * 60_000,
     },
-    runCap: dollars(env.DEEPVALUE_MEMO_RUN_CAP_USD, DEFAULT_RUN_CAP),
-    monthCap: dollars(env.DEEPVALUE_MEMO_MONTH_CAP_USD, DEFAULT_MONTH_CAP),
+    runCap: dollars(env.DEEPVALUE_MEMO_RUN_CAP_USD, DEFAULT_RUN_CAP, "DEEPVALUE_MEMO_RUN_CAP_USD"),
+    monthCap: dollars(env.DEEPVALUE_MEMO_MONTH_CAP_USD, DEFAULT_MONTH_CAP, "DEEPVALUE_MEMO_MONTH_CAP_USD"),
     maxFailureShare: 0.2,
     batchDeadlineMinutes: 150,
     minimumBatchMinutes: 20,
