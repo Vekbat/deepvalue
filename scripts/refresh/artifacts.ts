@@ -7,6 +7,7 @@ import { YieldTable } from "../../src/data/reference/yields";
 import { periodEndSession, weekLabel } from "../../src/data/reference/closedPeriods";
 import { isSession } from "../../src/data/reference/exchangeCalendar";
 import { validateMinorities } from "./minorities";
+import { STALE_CODES } from "../../src/workspace/datedMemo";
 
 export const symbol = z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/);
 const filingID = z.string().regex(/^\d{10}$/);
@@ -39,7 +40,10 @@ const membership = z.strictObject({description:label,asOf:day,source:z.string().
   entries:z.array(z.object({ticker:symbol,cik:filingID,name:label})).min(1).max(700)});
 const brief = z.union([
   z.strictObject({digest:hash,reviewDigest:hash}),
-  z.strictObject({digest:hash,savedOn:day,model:z.null(),reviewReasons:z.array(label).optional(),memo:z.strictObject({headline:label,
+  z.strictObject({digest:hash,savedOn:day,model:z.null(),reviewReasons:z.array(label).optional(),
+    // The reviewed memo this brief replaces, kept as dated research or withdrawn by rule (src/workspace/datedMemo.ts).
+    dated:z.strictObject({digest:hash,reviewDigest:hash,asOf:day,stale:z.array(z.enum(STALE_CODES)).min(1).optional()}).optional(),
+    memo:z.strictObject({headline:label,
     summary:z.string().min(1),sections:z.array(z.strictObject({heading:label,paragraphs:z.array(z.string().min(1)).min(1)})),
     caveats:z.array(z.string().min(1))}).refine(m=>m.sections.length>0||
       m.summary.startsWith("The model cannot support a base case")&&m.caveats.length>0)}),

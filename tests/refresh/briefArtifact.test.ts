@@ -27,6 +27,19 @@ it("admits all, some or no pins while still requiring an entry for every issuer"
   expect(() => parseArtifact("briefs", { APD: local }, issuers)).toThrow();
 });
 
+it("admits a dated pin to the reviewed memo a brief replaces, shown or withdrawn by a named rule", () => {
+  const issuers = new Set(["APD", "HCA"]);
+  const dated = { digest: "d".repeat(64), reviewDigest: "e".repeat(64), asOf: "2026-12-11" };
+  const rows = (pin: unknown) => ({ APD: { ...local, dated: pin }, HCA: local });
+  for (const pin of [dated, { ...dated, stale: ["price-move"] }, { ...dated, stale: ["filing-hold", "new-report", "age"] }])
+    expect(() => parseArtifact("briefs", rows(pin), issuers)).not.toThrow();
+  for (const pin of [{ ...dated, stale: [] }, { ...dated, stale: ["price moved"] }, { ...dated, asOf: "Dec 11" },
+    { ...dated, reviewDigest: undefined }, { ...dated, memo: local.memo }])
+    expect(() => parseArtifact("briefs", rows(pin), issuers)).toThrow();
+  // Only a local brief carries one: a current pin is the memo itself.
+  expect(() => parseArtifact("briefs", { APD: { ...pin, dated }, HCA: local }, issuers)).toThrow();
+});
+
 it("admits a memo without sections only as a withheld valuation", () => {
   type Memo = typeof local.memo;
   const memo = (changes: Partial<Memo>) => ({ ...briefs, APD: { ...local, memo: { ...local.memo, ...changes } } });

@@ -1,5 +1,7 @@
 // Run against the local demo. Block generation even if a provider is configured.
-import { readFileSync } from "node:fs";
+// MEMO_SHOTS=<dir> also saves a screenshot of each Memo tab as checked.
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright-core";
 
@@ -33,6 +35,27 @@ function atheneCrossCheck(row, asOf) {
   return label + " $" + millions.toLocaleString("en-US") + " million";
 }
 const date = iso => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+// After a refresh moves the evidence, a reviewed memo is dated research beneath the live brief, or withdrawn by a rule
+// (src/workspace/datedMemo.ts). The committed snapshot pins every memo, so these journeys run only on a refreshed one.
+const pinOf = ticker => held.has(ticker) ? undefined : briefs[ticker].dated;
+const datedTickers = Object.keys(briefs).filter(t => pinOf(t) && !pinOf(t).stale);
+const staleTickers = Object.keys(briefs).filter(t => pinOf(t)?.stale);
+const operating = t => !JSON.parse(readFileSync("src/data/demo/" + t + ".json", "utf8")).financials.kind;
+const pick = (list, test) => list.find(test) ?? list[0];
+const refreshed = [
+  ...(datedTickers.length ? [
+    [chromium, 1366, 900, pick(datedTickers, operating)],
+    [webkit, 390, 844, pick(datedTickers, t => !operating(t))],
+    [webkit, 844, 390, pick(datedTickers.slice(1), operating)],
+  ] : []),
+  ...(staleTickers.length ? [
+    [chromium, 1366, 900, staleTickers[0]],
+    [webkit, 390, 844, pick(staleTickers, t => !operating(t))],
+  ] : []),
+].filter(([, , , t]) => t);
+const shots = process.env.MEMO_SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+const seen = { dated: 0, stale: 0 };
 for (const [driver, width, height, ticker] of [
   [chromium, 1440, 950, "APD"],
   [chromium, 1440, 950, "HIG"],
@@ -46,6 +69,7 @@ for (const [driver, width, height, ticker] of [
   [webkit, 768, 1024, "PLD"],
   [chromium, 1280, 820, "AIG"],
   [chromium, 1920, 1080, "BRK-B"],
+  ...refreshed,
 ]) {
   const touch = driver === webkit;
   const browser = await driver.launch(!touch && !process.env.CI ? { channel: "chrome" } : {});
@@ -69,12 +93,17 @@ for (const [driver, width, height, ticker] of [
     const current = JSON.parse(readFileSync("src/data/demo/" + ticker + ".json", "utf8")).quote;
     const row = archive.get(ticker);
     const reviewed = "reviewDigest" in briefs[ticker];
+    const pin = pinOf(ticker);
+    const close = pin ? date(pin.asOf) + " close" : null;
     const byline = page.getByText((reviewed ? "Saved AI memo · Reviewed by AI" : "Current model brief") + " · Price on " + date(current.asOf), { exact: true });
     await byline.waitFor();
     await page.getByRole("button", { name: "Memo", exact: true }).first().waitFor();
     // An operating company's tab remounts once during hydration, so wait for the article rather than count it at once.
+    // The live brief's article comes first; a dated memo's follows it in its own section.
     await page.locator("article section").first().waitFor({state:"visible"});
-    if (reviewed) await page.waitForFunction(() => document.querySelectorAll("article section").length === 5);
+    if (reviewed) await page.waitForFunction(() => document.querySelectorAll("article")[0].querySelectorAll("section").length === 5);
+    // A dated memo carries its own attribution, inside its own section only.
+    else if (pin && !pin.stale) assert.doesNotMatch(await page.locator("article").first().innerText(), /Reviewed by AI/);
     else assert.doesNotMatch(await page.locator("body").innerText(), /Reviewed by AI/);
     await byline.waitFor();
     assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
@@ -107,7 +136,7 @@ for (const [driver, width, height, ticker] of [
       }
       const citedLabels = [...new Set((await cells.locator("span:first-child").allTextContents()).map(label => label.replace(/\s+/g, " ").trim()))];
       assert.equal(await panel.locator("table:visible").count(), 0);
-      const prose = (await page.locator("article").textContent()).replace(/\s+/g, " ");
+      const prose = (await page.locator("article").first().textContent()).replace(/\s+/g, " ");
       for (const amount of await cells.locator(".figures").allTextContents()) {
         assert(prose.includes(amount), ticker + " cited an amount outside its prose");
       }
@@ -130,6 +159,66 @@ for (const [driver, width, height, ticker] of [
         assert.equal(await figure.getAttribute("aria-pressed"), "true");
       }
     }
+    const notice = page.getByText(/withdrawn while it is refreshed/);
+    const section = page.locator("#reviewed-memo");
+    if (pin && !pin.stale) {
+      seen.dated++;
+      // The close is named before the memo's first figure, and every figure opens its stored fact at that close.
+      await section.getByText("Reviewed memo · " + close, { exact: true }).waitFor();
+      assert.equal(await notice.count(), 0);
+      const label = await section.locator("p").first().textContent();
+      assert.equal(label, "Reviewed memo · " + close, ticker + " dated memo must open with its close");
+      const cells = section.locator('article [data-cell-id^="dated/"], h2 [data-cell-id^="dated/"]');
+      const labels = await cells.evaluateAll(els => els.map(el => el.getAttribute("aria-label")));
+      assert(labels.length > 0, ticker + " dated memo states no figures");
+      for (const text of labels) assert(text.endsWith(", at the " + close + ". Show the stored evidence."), ticker + " " + text);
+      assert.equal(await section.locator('[data-cell-id^="memo/"]').count(), 0, ticker + " dated memo cites the live model");
+      await press(page.getByRole("link", { name: "Reviewed memo · " + close, exact: true }));
+      await page.waitForFunction(() => location.hash === "#reviewed-memo");
+      const first = section.locator('article [data-cell-id^="dated/"]').first();
+      await press(first);
+      assert.equal(await first.getAttribute("aria-pressed"), "true");
+      await page.getByText("Stored with the reviewed memo at the " + close, { exact: false }).first().waitFor();
+      const stored = section.locator("[data-dated-memo-evidence]");
+      const evidence = stored.getByRole("button", { name: "Stored evidence · " + close });
+      await press(evidence);
+      assert.equal(await evidence.getAttribute("aria-expanded"), "true");
+      const listed = (await stored.innerText()).replace(/\s+/g, " ");
+      for (const text of labels.slice(0, 12)) {
+        const fact = text.slice(text.indexOf(": ") + 2, text.lastIndexOf(", at the "));
+        assert(listed.includes(fact), ticker + " cites " + fact + " outside its stored evidence");
+      }
+      await press(evidence);
+      if (!touch) {
+        // Keyboard order: the live brief's links and figures, its evidence, then the dated memo's figures and evidence.
+        await page.getByRole("link", { name: "Reviewed memo · " + close, exact: true }).focus();
+        const order = [];
+        for (let i = 0; i < 160; i++) {
+          await page.keyboard.press("Tab");
+          order.push(await page.evaluate(() => {
+            const el = document.activeElement;
+            return el?.closest("#reviewed-memo") ? "dated:" + (el.getAttribute("data-cell-id") ?? el.textContent.trim())
+              : el?.closest("[data-memo-evidence]") ? "live-evidence" : el?.getAttribute("data-cell-id")?.startsWith("memo/") ? "live" : "other";
+          }));
+        }
+        const firstDated = order.findIndex(x => x.startsWith("dated:"));
+        assert(firstDated > 0 && order.lastIndexOf("live-evidence") < firstDated && order.lastIndexOf("live") < firstDated, ticker + " focus order " + order.slice(0, 40));
+        assert(order.slice(firstDated).some(x => x.startsWith("dated:Stored evidence")), ticker + " stored evidence unreachable by keyboard");
+        assert(order.filter(x => x.startsWith("dated:dated/")).length >= Math.min(labels.length, 100), ticker + " dated figures unreachable by keyboard");
+      }
+      await section.scrollIntoViewIfNeeded();
+      await fits();
+    } else {
+      assert.equal(await section.count(), 0, ticker + " shows a dated memo");
+      if (pin?.stale) {
+        seen.stale++;
+        await notice.waitFor();
+        const text = (await notice.first().innerText()).replace(/\s+/g, " ");
+        assert(text.startsWith("The reviewed memo from the " + close + " is withdrawn while it is refreshed: "), text);
+        assert.doesNotMatch(text, /\$/);
+      } else assert.equal(await notice.count(), 0, ticker + " shows a refresh notice");
+    }
+    if (shots) await page.screenshot({ path: join(shots, ticker + "-" + width + "x" + height + (pin ? pin.stale ? "-stale" : "-dated" : "") + ".png") });
     await press(page.getByRole("link", { name: "Reviewed research · " + date(row.asOf) }));
     await page.getByText(/Saved AI memo · Reviewed by AI/).waitFor();
     assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
@@ -150,9 +239,13 @@ for (const [driver, width, height, ticker] of [
     await fits();
     await press(page.getByRole("link", { name: "Current memo", exact: true }));
     await byline.waitFor();
-    console.log(ticker, width, held.has(ticker) ? "withheld," : count + " current and", row.citations.length, "archived citations verified");
+    console.log(ticker, width, held.has(ticker) ? "withheld," : count + " current and", row.citations.length, "archived citations verified",
+      pin ? pin.stale ? "· reviewed memo withdrawn: " + pin.stale.join(", ") : "· dated memo of the " + close + " verified" : "");
   } finally {
     await browser.close();
   }
 }
 assert.deepEqual(errors, []);
+// On a refreshed snapshot, both paths were walked: a dated memo shown and, when any rule fired, one withdrawn.
+assert.equal(seen.dated > 0, datedTickers.length > 0);
+assert.equal(seen.stale > 0, staleTickers.length > 0);

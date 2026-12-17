@@ -1,0 +1,6007 @@
+{
+  "schema": 1,
+  "memos": "src/ai/saved/memos-2026-12-11.json",
+  "asOf": "2026-12-11",
+  "issuers": {
+    "A": {
+      "digest": "4ec294a950e179d21f6b143ffe598233ec814612521eab2c718ef75ad7c92cd9",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001090872-26-000064",
+        "filed": "2026-09-01"
+      },
+      "transaction": null
+    },
+    "AAPL": {
+      "digest": "deb5d3345d5843f32cdee7843e51841782c4e1a03a8f9659be933301cc638d87",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000320193-26-000026",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "ABBV": {
+      "digest": "d3bee69e0a1f6032bac5055608e8b0f0cc642e7b84f1f2586fd1734092e2a1ee",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001551152-26-000037",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "ABNB": {
+      "digest": "b78543dd096c5ede6112564501e71899dbbc35c8c5d004152bbbb887029aef64",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001559720-26-000032",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "ABT": {
+      "digest": "1faa45b18d5b5cf3988c598223001657c0bc3e798800585a7aafa1688baa13c2",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-070154",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "ACGL": {
+      "digest": "73e90499f7b5729839d5facbba9405c64e5b5c34f531cfc87aa29ed31133d694",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000947484-26-000152",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "ACN": {
+      "digest": "bb225895a0f46627a02ac0cd7e89b51c0f01d5f3b3024281fda0aba42024f4ed",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001467373-26-000049",
+        "filed": "2026-10-16"
+      },
+      "transaction": null
+    },
+    "ADBE": {
+      "digest": "738446d5710165aade64b5d237fd7e35baa3aa8b9770a039f52f7499262c5df1",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000796343-26-000156",
+        "filed": "2026-09-22"
+      },
+      "transaction": "Adobe released results through November 27. The release includes fourth-quarter cash flows and buybacks. The valuation uses the earlier filed statements and diluted share count (SEC 0000796343-26-000177)."
+    },
+    "ADI": {
+      "digest": "1647f46e2a6cabab1be68d4a26e8f0bbe5e97b0a26109f0317c460134c651697",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000006281-26-000089",
+        "filed": "2026-11-24"
+      },
+      "transaction": null
+    },
+    "ADM": {
+      "digest": "6a18350990fe86e327bcae82f396ea3bb087e60f6b32285e3c8642f0099e0f0b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000007084-26-000057",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "ADP": {
+      "digest": "985171a873bfda24bf3f85a774018be26f3c5d7aec5b47fb6c3755a3b6505b63",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000008670-26-000044",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "ADSK": {
+      "digest": "26f7db9f258e13df37aaafe6e357268959d46dc717b20ab89c6ea83c379f3eab",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000769397-26-000071",
+        "filed": "2026-11-25"
+      },
+      "transaction": null
+    },
+    "AEE": {
+      "digest": "b6b5b3d8450b712131917a59c308e225b704c7f2d309488fa5e2b11af4d01fd4",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001002910-26-000032",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "AEP": {
+      "digest": "0e237cfe0cdd9bfab2a26e0ba2947bdd14aa9c3d39d5f7473debd34d45e64b34",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000004904-26-000072",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "AFL": {
+      "digest": "87c302f95c3a07fa8dbb09064f3e22297a17d8839fd7d0ca53f7b862540d7849",
+      "kind": "insurer",
+      "method": "excess return on book value excluding AOCI",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-070776",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "AIG": {
+      "digest": "6672da0e40fedbf208986ef028b00b6d529426633c5ed9f25a4a6050a43747ec",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000005272-26-000104",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "AIZ": {
+      "digest": "b88998aa0244a90e3bbfadee15de03a3951b54c76bdb0f989a2aec1b33977df7",
+      "kind": "insurer",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001267238-26-000046",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "AJG": {
+      "digest": "5b0aa5c5c3fc69e0008a5d62462f84f780c65994e6a0891db0fcd722fde2b35f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-070650",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "AKAM": {
+      "digest": "44a850d56ab7e351584ae1302498b7bdb5e65bc8d982a7bfbfec5c5dd1826141",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001086222-26-000100",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "ALB": {
+      "digest": "70009ed36a5be3c05bdf55d5864ec9455269bb7ec4dfb9d94ae47857ac4e4ce9",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000915913-26-000129",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "ALGN": {
+      "digest": "1954e9f559919a81ae1e7e78e2434b9eef6f3190fdb7c2f1ab112c69c2b5b795",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001097149-26-000081",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "ALL": {
+      "digest": "448c4116e51f29f75bcdbe60ff60408cee03cff27f896b719430ecbe940b5e43",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000899051-26-000157",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "ALLE": {
+      "digest": "a7d00d755ba0c83112311ab5483bb93694721a2d890b0518eff7d8634e21a969",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001579241-26-000034",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "AMAT": {
+      "digest": "3bbec91553f5a3fdf6da4c6967eefe4e984cfc04e41d5c6ec225661c2004f632",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-058235",
+        "filed": "2026-08-20"
+      },
+      "transaction": null
+    },
+    "AMCR": {
+      "digest": "af9e1d75573e562ba78a0c3476e78da37e18d15d5dd9dc59b91c065ca2a75e0a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001748790-26-000031",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "AMD": {
+      "digest": "a262c2bd3734c37608ffc39425fe739e914d6b504e06933a8be46eb755902876",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000002488-26-000191",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "AME": {
+      "digest": "128d37138d6b576ef3b2f5574c12e676a0e62e8033cfd21c3f709e5aecdfd3f8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001037868-26-000196",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "AMGN": {
+      "digest": "2ea82f422f8114720062bb06e320f5a432cc4b36f90d466ec7bd5846afd9c60e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000318154-26-000155",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "AMP": {
+      "digest": "40d4ad3f56119e9e0b5a197b7387c1dc295ec7d84eb3a37cac761fba12c2be79",
+      "kind": "insurer",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000820027-26-000054",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "AMT": {
+      "digest": "7c27502b18b60849a33f366b087cc66d7d45e50498dc0422ad35d76468552727",
+      "kind": "reit",
+      "method": "EV/EBITDA against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001053507-26-000157",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "AMZN": {
+      "digest": "fa3ace5f7b558509912bda441c1a65f8a8604aeb9996f774a16d5f2d6f7dcd8e",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001018724-26-000040",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "ANET": {
+      "digest": "a5ccc4a6d2626023921d0dd003891e9420fc7f99c2b9ca7c739b65635977af01",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001596532-26-000254",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "AON": {
+      "digest": "ce68423ec49829c5c4cb40234183212d6e73bcadb316637d7866d891844516b9",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-067879",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "AOS": {
+      "digest": "589ff23fdd8c85b83c8f7f4a1a18a04d1c7553b21ea38e01e067aadbb7bf2654",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000091142-26-000104",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "APA": {
+      "digest": "6d65df1800b501627e671a9f31c8591d9d3e3cdcfa71f14454a3497080de715e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001841666-26-000071",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "APD": {
+      "digest": "a9b8d0844a3eac3b50608715caa9b0443ab6bcd67ff8bce185412fb6529508f0",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000002969-26-000050",
+        "filed": "2026-11-19"
+      },
+      "transaction": null
+    },
+    "APH": {
+      "digest": "441c9fc2c3be6fd9421e387ce7b183b75651ba11486ef841f9c4217e1dbe3d9e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-120646",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "APO": {
+      "digest": "49d5be67996e88bcd490a7a92d7bb3c71348ce2798e73c527a4095018b4ad579",
+      "kind": "parts",
+      "method": "Sum of the parts",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001858681-26-000067",
+        "filed": "2026-11-05"
+      },
+      "transaction": "Apollo announced a roughly $196m cash purchase of half of James Belardi’s partnership interest and a separate donation of about $183m of shares. Settlement and the source of the shares remain unconfirmed. The valuation retains reported ownership and dilution (SEC 0001858681-26-000074)."
+    },
+    "APP": {
+      "digest": "51fdb5575c07800f83896013d011f5b68788360a269bcf5c425c7f393f23a84d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001751008-26-000069",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "APTV": {
+      "digest": "57ae01c24cde17a8a47f91f099f9803b91f2640ab90b1c470cb89e555fdcd488",
+      "kind": "operating",
+      "method": "none",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001521332-26-000075",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "ARE": {
+      "digest": "537a8a615ad197486f521c3183a85db96b43f2273319a6cbf34008707f6b4255",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001035443-26-000076",
+        "filed": "2026-10-26"
+      },
+      "transaction": null
+    },
+    "ARES": {
+      "digest": "32f13e37a38da01363447135f17cef3ed88c7455ada2f4665dea2922691ddcb6",
+      "kind": "parts",
+      "method": "Sum of the parts",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-071628",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "ATO": {
+      "digest": "e2c9549617f247c42ec0aa7f758ffb2b707bf80ca11b62de8f2ff757bacda6a3",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-K",
+        "accession": "0000731802-26-000150",
+        "filed": "2026-11-16"
+      },
+      "transaction": null
+    },
+    "AVGO": {
+      "digest": "2c6089351fd7f60feefe0955ef1f8f9b923a9ab546fca7323f61e83ab8b26f7e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001730168-26-000080",
+        "filed": "2026-09-10"
+      },
+      "transaction": "Broadcom released results through November 1. The model still uses the earlier filed period. The $20bn buyback authorization does not establish shares retired (SEC 0001730168-26-000089)."
+    },
+    "AVY": {
+      "digest": "ae587d0e547b41ff9aea5c5209f7a12e55b1472380a687d5851afb63c70bd03d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000008818-26-000166",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "AWK": {
+      "digest": "790d9c67e1f500e969656bf4c4f4ceebf55578cc87fd16fe6ba3b33d5187687e",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001410636-26-000149",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "AXON": {
+      "digest": "c47160f9966936e9235172bf12cd8796eb39be1eef96aa12e5a8013ce855748c",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-071242",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "AXP": {
+      "digest": "c1ce682befa74edbf85bb26e8d24f6a366b6f715584a0020b62e0b099681683f",
+      "kind": "bank",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000004962-26-000409",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "AZO": {
+      "digest": "99c80b48bd917b5ce03e9b1cf81f09d46973492d46053ba8735d14b94de75f22",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001104659-26-118791",
+        "filed": "2026-10-26"
+      },
+      "transaction": null
+    },
+    "BA": {
+      "digest": "4b77dcc65435d0696ab297be7b4e809448991ccaad2fbeabe2d35ce3fc0a4ef5",
+      "kind": "operating",
+      "method": "none",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-067508",
+        "filed": "2026-10-27"
+      },
+      "transaction": "Boeing transferred Wisk, SkyGrid, Insitu and affiliates to Archer on December 1. The accounts still include the transferred businesses and omit the 155,306,835 Archer shares and two warrants received. The warrants first become exercisable in December 2027 (SEC 0001193125-26-491269)."
+    },
+    "BAC": {
+      "digest": "70ac8fc976cee0b034f2d5cc6a95cedfd124fb56b42ada4cab0f2f16144d54ce",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000070858-26-000548",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "BALL": {
+      "digest": "c5dd4c94290ca4e4ae450db279c7b116111c9448d91a0daca86130ffadd69128",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-121838",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "BAX": {
+      "digest": "998f851bed563a76d526c64fa61377cc268cc8fcdcf8b88a5c263883066d45ed",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068278",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "BBY": {
+      "digest": "0fe04a3966a4ce8290c27addf0d65801a6e1c21f2788e5062daeaa8ef3a7500f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000764478-26-000049",
+        "filed": "2026-12-02"
+      },
+      "transaction": null
+    },
+    "BDX": {
+      "digest": "b8896375b856c2625d10571768034036e354178c90e33062643f3266cf955fd7",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000010795-26-000039",
+        "filed": "2026-11-24"
+      },
+      "transaction": "BD issued €500m of notes on December 9. Filed net debt predates the issue. No separate dollar adjustment was made without matching proceeds, uses and exchange rates (SEC 0001140361-26-047566)."
+    },
+    "BE": {
+      "digest": "09925a80f14eb6285b42962f32e905916671b2d9c1af4c2239588dee82ba063d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-066931",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "BEN": {
+      "digest": "4f9564ba5b717fa6e958907cb549ec567388ea07001850a805efac31ab2f5e9c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000038777-26-000289",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "BF-B": {
+      "digest": "4620ad05a142f89d403ad32a48559a62f8b5af3e3b393bd125fe21d87b4d2a0f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000014693-26-000059",
+        "filed": "2026-12-03"
+      },
+      "transaction": null
+    },
+    "BG": {
+      "digest": "1f36f29e3e5974f9782c548d21d74e1dbc1f9def6c9f21fb4cbc8dee970f40d6",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068130",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "BIIB": {
+      "digest": "d2d3c43f457fa25eb811f7e488355cf5866ac60ab3b2e8aac4c8bd291808c3c1",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000875045-26-000096",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "BKNG": {
+      "digest": "ac578334a19495536cba19fd917233d2feed52aa0c051cf23e9ec6b65aa74981",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001075531-26-000045",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "BKR": {
+      "digest": "5eb197c35254d94db017e2e3d98d1e4a4babcd41b3b487c296f0d5540b0ca18e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001701605-26-000035",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "BLK": {
+      "digest": "79fb808945b86d969dfbb59c73663b362762a617e91a6aca70f4f3ce8ac87a4e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-447043",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "BMY": {
+      "digest": "f8022a6c3dda4e9746243889a840b8174298f2417f90a6c62bff3c1188f5d0cc",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000014272-26-000024",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "BNY": {
+      "digest": "f9a91dc7f809cd7974ab703cf22319e0fb5277da2ecc0e107fde5fb17e9f6a8d",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001390777-26-000120",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "BR": {
+      "digest": "ac57bf00feba5975e36d687305aacaf8f6ece1f9cd0ab23234ea32db11f50cf1",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-069260",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "BRK-B": {
+      "digest": "6e1305bac85b0525307ad0387109a88eab41f37d9c70580533686eacf29978e9",
+      "kind": "parts",
+      "method": "Sum of the parts",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-452412",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "BRO": {
+      "digest": "a69bb3afed261a0641da83c57f15f31f2c4c5ca413e5176742cc103740bf2557",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-432146",
+        "filed": "2026-10-26"
+      },
+      "transaction": null
+    },
+    "BSX": {
+      "digest": "92e86c49220c27c4a48e94f6b3183b2384347dcf200c2e620cdda9b23cfa112d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000885725-26-000070",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "BX": {
+      "digest": "06e6cee861ad9610a2c096c8fabbae03017b120d760b316f3759fd0dd9994e8f",
+      "kind": "parts",
+      "method": "Sum of the parts",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-451802",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "BXP": {
+      "digest": "7f4c952d2b2be7792b3734d4bd6d642b961a1f70c887aa9903291975931a95f2",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001037540-26-000043",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "C": {
+      "digest": "f45d127304cb8b9c1c731252ea228b34a0323d824857afda40845dd74ad38042",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000831001-26-000056",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "CAH": {
+      "digest": "b42af61f464e9f21055235a546b5d1db0e8ef4c767e6772d0ad8820ebc903784",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000721371-26-000043",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "CARR": {
+      "digest": "6095dcac3dbad9e462d4cfb64f993cfd201c45a0ddfedaaddbffeb51b2d68994",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001783180-26-000037",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "CASY": {
+      "digest": "8871cb1764e2c89e9704a5570ee6b74b8177c878ceabd5e92265f2fcfbbb82c4",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000726958-26-000094",
+        "filed": "2026-12-08"
+      },
+      "transaction": null
+    },
+    "CAT": {
+      "digest": "04b5665446ef10f67e9791e0d7c0623fe2b903717ef7a1d227a3367518931139",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000018230-26-000057",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "CB": {
+      "digest": "8e6b92861e763dc55d1517cc6b2c8869aafc43a1ad000e9200dc2636173aae25",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000896159-26-000021",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "CBOE": {
+      "digest": "299f63f1fb0d8337e2392e4663333495b93b81d55253b88d7104a9c46d2236d5",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068447",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "CBRE": {
+      "digest": "061281457ed4608717a2827d8ae3a198747a00e0f55aea65b474132ad9a29b37",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001138118-26-000031",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "CCI": {
+      "digest": "a73dab8f9ac053c5a8105090e64e94ee98989c2445885a765812436794a6ca68",
+      "kind": "reit",
+      "method": "EV/EBITDA against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001051470-26-000090",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "CCL": {
+      "digest": "3963034af8d7c7e1ac14cc8917469aaddc25eba92055001faf28094bcc92dd3c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000815097-26-000107",
+        "filed": "2026-09-29"
+      },
+      "transaction": null
+    },
+    "CDNS": {
+      "digest": "b1ca882d7c534fd1c1318fd5159042e75af1003ee9501fd2d2efb4301c469fe0",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000813672-26-000121",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "CDW": {
+      "digest": "28475b5c658f926c41e78a5a403e118d80dad7a080be5509273a0807dcf2435d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001402057-26-000114",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "CEG": {
+      "digest": "5f2103fd6ba9c7deaf6f0d8418c70d623a9c3e9c6e5977375bd58882e40b3853",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001868275-26-000119",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "CF": {
+      "digest": "f900aaeb6abf012f5f34344ad1f7f7294f1ebff2cd30c4d26fb0bc4774960fea",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001324404-26-000025",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "CFG": {
+      "digest": "e26b696125a4f4c9b8aa579b7e05511b7134ba09be484fa8944e1a050dacbce6",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000759944-26-000213",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "CHD": {
+      "digest": "0638d05c4397fd0f6e47233413b854d82e64f29002da19ee2a400c1cc72c5e5a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-441040",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "CHRW": {
+      "digest": "a68e66b69b5762821e6898b25a6c6564167c1652c27bb644d1df6ab56e63cd97",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001043277-26-000043",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "CHTR": {
+      "digest": "6b03d6d1d530fb71b3dbd88fa758d840f6348d53ce7b9097d2a0cf9a8333c423",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001091667-26-000073",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "CI": {
+      "digest": "104784686a0e3778e8be9a61ad024f150ad0b0d0e8596c25a281d2539ded041d",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001739940-26-000071",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "CIEN": {
+      "digest": "5b9af8440b9ce77e8d23d0d039c01dd6a3df521e096a7a6e28254fabe1179ee7",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001628280-26-078523",
+        "filed": "2026-12-11"
+      },
+      "transaction": null
+    },
+    "CINF": {
+      "digest": "276da57d0cea4f18be85daea25f3a6ff68a5bb42b1cc51cac72e98f8e8d077c6",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000020286-26-000060",
+        "filed": "2026-10-26"
+      },
+      "transaction": null
+    },
+    "CL": {
+      "digest": "67cf55b1d35cbc41afe67c64e80a65a8d74c7a358e151b7c922b51a2c849a206",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000021665-26-000048",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "CLX": {
+      "digest": "4b41fd1e49e16ee9bc6c4af83e4bb973d26697b8495d11e1de4d626d21797508",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000021076-26-000046",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "CMCSA": {
+      "digest": "cbea9bdd4ce7cee4b3eb7401e1c30ff81b286b9d5f0341c8c01a13cc52cbd486",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-066863",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "CME": {
+      "digest": "c885c97ed1317028f1f9512313efed1559ebad369801ceac00fc63f952204f93",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001156375-26-000068",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "CMG": {
+      "digest": "5d10dc8065b70533fedd009ee146e6e984fc776ec0d3193b428c55532669aea6",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001058090-26-000104",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "CMI": {
+      "digest": "907679f576b9ff81889ce9de99d030fac54e365c0b8089da27c88afbc3e2b691",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000026172-26-000037",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "CMS": {
+      "digest": "8da4120978d3a6307d1539f73c6695c2beddbf480dffd08a2f8a80a235342a0e",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000811156-26-000032",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "CNC": {
+      "digest": "be28a56c1333d7a19f173564e188079f4c4ca56cd530bf70b6ff6b69680e23c8",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001071739-26-000192",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "CNP": {
+      "digest": "01d8c414341efbbe55bb59e75aabb54f2f59832e940f22bd20bc9c7c1b223435",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001130310-26-000048",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "COF": {
+      "digest": "810d25324f2db5c4769448ea6d3712cee5800caa9fe7b37f7392eeb336f9985e",
+      "kind": "bank",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000927628-26-000152",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "COHR": {
+      "digest": "2f4722ea6d0b4b648a7d4d2c155c484345e92cfe840aa443ab9831d1934387af",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000820318-26-000023",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "COIN": {
+      "digest": "30b4f158b98cc9730e4e97ae1f5cc87c672ac62f6cf9c088bd93b1cd433e8afc",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001679788-26-000122",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "COO": {
+      "digest": "8c29dc6ad43bc4d7ded92fc45802d384e8021dcf135adb4288b8bb6e29381e65",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001628280-26-078440",
+        "filed": "2026-12-10"
+      },
+      "transaction": null
+    },
+    "COP": {
+      "digest": "fb9a4a5924eeb40c341bf18c01870782af6a9b58e8c698de89be186c54286438",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001163165-26-000045",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "COR": {
+      "digest": "0aafcaa188730e5f02bc9683b0d43faebf9e7b729c04dde9e4e7e8e9aa109266",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001140859-26-000044",
+        "filed": "2026-11-24"
+      },
+      "transaction": null
+    },
+    "COST": {
+      "digest": "c89ca7fa2a55c4d9cd1fb282e8c30f5feaa495dd90bdcd7a95eeaa44565ee8d6",
+      "kind": "operating",
+      "method": "none",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000909832-26-000093",
+        "filed": "2026-10-07"
+      },
+      "transaction": "Costco traded ex-dividend on November 24, 2026. The dividend payable was $13.314bn at November 22 for the $30 per share special dividend. The August cash balance predates this distribution and overstates cash available to new buyers (SEC 0000909832-26-000181)."
+    },
+    "CPAY": {
+      "digest": "60e682ea65bdcae39e081d4d808a935c39db56da0f717bf27ab1cf4622bfcde0",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001175454-26-000059",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "CPRT": {
+      "digest": "bddfa0ce8e3ebd4e8fb48b666368a0424191f8ee02e049a64476cabe240ba1e3",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-492197",
+        "filed": "2026-12-09"
+      },
+      "transaction": null
+    },
+    "CPT": {
+      "digest": "4a9a21a7d80bf4e71a02f7699213c4c33bde12f5b2b55e95dc6f0dd2ab729bd5",
+      "kind": "reit",
+      "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-071470",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "CRH": {
+      "digest": "a9a91e3d2e8aac7eaa643388a39e75e8747364854bcfa4394e3f8c49c0a1d6c1",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000849395-26-000013",
+        "filed": "2026-10-29"
+      },
+      "transaction": "CRH exchanged Arcosa notes on December 8. The model retains filed debt. Adding the replacement notes without removing the old obligations would double count the exchange (SEC 0001193125-26-491083)."
+    },
+    "CRL": {
+      "digest": "07d647d916b5602a1650c4bd8c9258a19945a6ab8894ba5610faa6ab00f4ce48",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001100682-26-000157",
+        "filed": "2026-11-04"
+      },
+      "transaction": "Charles River issued $1.15bn of convertible notes on December 10. Filed net debt predates the proceeds and $84.2m capped calls. The model assumes no early conversion or completion of planned debt repayments (SEC 0000950103-26-019111)."
+    },
+    "CRM": {
+      "digest": "4533706914676386a1036f136b24d848abafe2dfaed46c7455bd1ad9a4d0e3d9",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001108524-26-000260",
+        "filed": "2026-12-03"
+      },
+      "transaction": null
+    },
+    "CRWD": {
+      "digest": "9c4476f5ecb947ef8b22c52631695394fb9ecbbc59f06bb07520d498386910e9",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001535527-26-000038",
+        "filed": "2026-11-23"
+      },
+      "transaction": null
+    },
+    "CSCO": {
+      "digest": "5647afd460a7fd8726a4c0a027d75277afb73ab7a270077dc0fcc17de4abccd7",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000858877-26-000185",
+        "filed": "2026-11-17"
+      },
+      "transaction": null
+    },
+    "CSGP": {
+      "digest": "2699fd141c09ea089c81d3a59b3249060a6cf493700b69c62baad181d6b3f43a",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001057352-26-000083",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "CSX": {
+      "digest": "787a13a5819485dc5ec3190b6f1a811bdd4e84dcf890da72caa9252d8b0d2b1a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000277948-26-000040",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "CTAS": {
+      "digest": "8356fcafcf49ee8e9891b75adbb7b862897a5f9e09f8698dfd862638fc129d87",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000723254-26-000047",
+        "filed": "2026-10-07"
+      },
+      "transaction": null
+    },
+    "CTSH": {
+      "digest": "daf3570365ff3e51c7d8e306d54c245125b53e5cbcaba8179bba7282c555d8fd",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001058290-26-000041",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "CVNA": {
+      "digest": "244cfb47a96e8ac16f70c3ea7271db67c508e654de5ff1653750eb6fb72ae20e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001690820-26-000067",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "CVS": {
+      "digest": "559f0f0bb1738e4c80ce43cf9bd4b97af4512b52acc5facfbd57a376f5e87068",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000064803-26-000108",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "CVX": {
+      "digest": "c812406b82fc598cf9971a28faeaed7e3f5158abf4d7adeaef06f8a553e5430f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000093410-26-000200",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "D": {
+      "digest": "1963fa6e371661b4cf15bd8923157f575367fa1543ea631958b4f10ab018aebe",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-440697",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "DAL": {
+      "digest": "0710f711a60841d3ec146eed3e3511f081ff4d3349b129d862c8d2a975ec86c2",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000027904-26-000038",
+        "filed": "2026-10-09"
+      },
+      "transaction": null
+    },
+    "DASH": {
+      "digest": "c103e0f9c68590fb87be5853959bed5b84686cca9105928935d232c7c1ce36e7",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001792789-26-000070",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "DD": {
+      "digest": "f44bbb1fc66df5669d3193b1d740fbbf9822437d9bd35dd581028b7807133228",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001666700-26-000060",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "DDOG": {
+      "digest": "d7b6bc84d99c1ffaf5a75f4337f7ee4d82ea8c06037fbe5a16ee4e48994edff5",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-070292",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "DE": {
+      "digest": "8e649814981389cabb1e786b55ef15f8b4cc451cfb43e3acebabc9c018499982",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-102213",
+        "filed": "2026-08-27"
+      },
+      "transaction": null
+    },
+    "DECK": {
+      "digest": "d680233d3a3031997b426cac6991b6168b2f0bfef0844fc5771087d01815bc10",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068116",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "DELL": {
+      "digest": "2313f9195ca835348f3d08bc43ead693d237243e83d40073702083fd31d2ad29",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001571996-26-000054",
+        "filed": "2026-12-08"
+      },
+      "transaction": null
+    },
+    "DG": {
+      "digest": "324ba87ac7eb36847be743729091eb85d8504886d481fa4b92d973de6333a2a8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-134086",
+        "filed": "2026-12-03"
+      },
+      "transaction": null
+    },
+    "DGX": {
+      "digest": "89e4f62e5395fc923cb96419590e49cb9dd1ef591a812c3136f9cc803ea016e9",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001022079-26-000108",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "DHI": {
+      "digest": "81e6e49656d709a257b2566616eabd6622180b9d4c2475bb825f636bec86f83e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000882184-26-000157",
+        "filed": "2026-11-18"
+      },
+      "transaction": null
+    },
+    "DHR": {
+      "digest": "83a435cbe372d3a541b2e8795f89b1c8d6b90c2ab2f040293bb72bb160ea83cb",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000313616-26-000199",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "DIS": {
+      "digest": "100c963014f8ebc6f9d5634b6a18457e07f0f2719d49c61679c930cf642b17f7",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001744489-26-000066",
+        "filed": "2026-11-17"
+      },
+      "transaction": null
+    },
+    "DLR": {
+      "digest": "c8efc300a7ab88e64e70ef89bd7681136c15c3fdfba69f732e550812e52e83ef",
+      "kind": "reit",
+      "method": "EV/EBITDA against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-120710",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "DLTR": {
+      "digest": "361f149fad8819c859eb2adcd21b8cb9a392e7c136e3745f2c04f451d1b2c3cf",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000935703-26-000137",
+        "filed": "2026-11-24"
+      },
+      "transaction": null
+    },
+    "DOC": {
+      "digest": "aea312122b90d21f849b7745e6d778aa6c3696c372a15ac6cab46d4356e62330",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-069522",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "DOV": {
+      "digest": "215962557bd2eb555cf3fb319c4d865b8de52fc1a354874aa6e527c320f79bcd",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000029905-26-000033",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "DOW": {
+      "digest": "cefa4917c9dac14e1c13d6e0684bcf910588dfb2f932dd7825022f952290833e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001751788-26-000160",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "DPZ": {
+      "digest": "c408b04cd51ebe95bd2da3eb9aa4f4298078044b2d5ceb978d3563c304fbc744",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001286681-26-000040",
+        "filed": "2026-10-13"
+      },
+      "transaction": null
+    },
+    "DRI": {
+      "digest": "a36f0d4b8fe0d06a3d08955456f5b9d67081f0d5d142756c384c6b47b73d75a3",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000940944-26-000042",
+        "filed": "2026-10-02"
+      },
+      "transaction": null
+    },
+    "DTE": {
+      "digest": "8eb2df4c7a1038424fd5c6cc2ed73c36b9a91ea5d379d23f0fe3f602178feedf",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000936340-26-000169",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "DUK": {
+      "digest": "f74d8c1ca5fe7066774e1d2d0fd3d32d1205b0f50ab072c6df9cc3bedd4a2849",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001326160-26-000051",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "DVA": {
+      "digest": "99b8ed4fb6da34b0a0b9967763f07ea78c5b9f79778c26fe85fb378df772052c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000927066-26-000134",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "DVN": {
+      "digest": "22f9aefff059207522f9ca72ab35527b013251f3946b4cea7183750d6133dcfb",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-451216",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "DXCM": {
+      "digest": "d937a10b8714411f2f2d95a39a1f870dcfbcf46cf59edf8baed206f8826d8e97",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001093557-26-000195",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "EBAY": {
+      "digest": "86fd82f0bdd43413e817ec446ab2b9076988706ae26d0b8ee9594d47907bb424",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001065088-26-000212",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "ECHO": {
+      "digest": "e3df85ef459568c2fd91b3e3599a15e480560fc4af9b8f1673bae434d0128e26",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-121675",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "ECL": {
+      "digest": "33f7599d67b8531c9d2a4616a9c8caae9889f0d8f1fcbf0a98f6717b255596fe",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068208",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "ED": {
+      "digest": "7cf67dcd006880370361a2e27bb4da108d186dd61ab51938d97f9dc54d7f16f1",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001047862-26-000155",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "EFX": {
+      "digest": "17c2a8fa34f613ec43ef2fd62a44b814fc90385b91f66c2e2468b43acb654eb6",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000033185-26-000044",
+        "filed": "2026-10-20"
+      },
+      "transaction": null
+    },
+    "EG": {
+      "digest": "e748037106ee195597ac5e67a41ee8d2543cb680ff8482550562a0fc0bcca648",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001095073-26-000043",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "EIX": {
+      "digest": "fea837b16def7d91be4e163f85bff14e1c1a27c10595994e3e24a88ddfa20064",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000827052-26-000073",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "EL": {
+      "digest": "1179201027b9544c2c57c219c3cc264fd0ff16c0476d18c756fb885715051d1e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001001250-26-000060",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "ELV": {
+      "digest": "aa704394cb27f6d183407545ed96a48d00ddfd4464e194027ca3a3708b60c539",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001156039-26-000071",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "EME": {
+      "digest": "5ac5f02edcd87e6f74f3dcad2b05d1037886dfedd9f60356a03f6a3aefe88011",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000105634-26-000130",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "EMR": {
+      "digest": "f95a284feb1e08e3238cda588a15c7f9a21064debf104641fd38cb7e409c415a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000032604-26-000054",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "EOG": {
+      "digest": "8b99ed76eb824638c5fe849d4b20bfe7483f30cd08ffdf6cbf7067b221d8f16c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000821189-26-000227",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "EQIX": {
+      "digest": "c02d5851a96474474f02a47cc7fb563d78337305f6f1ad58c00c995194a4b74b",
+      "kind": "reit",
+      "method": "EV/EBITDA against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001101239-26-000180",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "EQT": {
+      "digest": "27fff6ecf33147ff6fb582f0658f15260c5746b849b46dae32b28cd5aaae22d4",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000033213-26-000058",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "ERIE": {
+      "digest": "2f2d44042e36ad13f62968edfba4ce0e6e3ceb88aa9c03735237471561d50371",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068274",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "ES": {
+      "digest": "99c7e42bbfb39965de989892d5e8f33586134bb02cf4ed11c69e5684bc7f23f5",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-071541",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "ESS": {
+      "digest": "1c628328ca66ec7232369467a5566ef70089699b7545bea4ca8ba3b9af8a8c75",
+      "kind": "reit",
+      "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000920522-26-000030",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "ETN": {
+      "digest": "1881b4e78c4914083693173df9bbaf8d6f69f4338bab8bbbf457f8805181472f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001551182-26-000040",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "ETR": {
+      "digest": "ecfcf39d3b27ff7b1a92a0b3c9dffd0b4db6dcd4a54715ad6e780a42a125eeab",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000065984-26-000325",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "EVRG": {
+      "digest": "8ce49d8e00c681761e07f8e6175453562b63d4c59c8da4194fdd0e606f180b56",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001711269-26-000117",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "EW": {
+      "digest": "21f107a4579939c0e263f11db7884c54eed1068e11e680396c5a3ab582753932",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001099800-26-000054",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "EXC": {
+      "digest": "e53b3a5287ea0e19d997126eab54edc132d67cf8173c8d397017e041817781ba",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001109357-26-000095",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "EXE": {
+      "digest": "1b0daf0464cee2221f6bd7ce542c788f1a1f88302a389f274d4a8d49880fb279",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000895126-26-000068",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "EXPD": {
+      "digest": "b68b85c71ee31b9095fc0471229186f85058d371b7e0f31c37ee3f22b263d94a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-446859",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "EXPE": {
+      "digest": "8d752b8ec1d4db8b8ecfd5c07bc2f019c59f28ee78e1c7be677fff3f1b077a95",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001324424-26-000062",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "EXR": {
+      "digest": "c8acbf9d0d17c11359ed31c8febd7d6afeb71011b4eda70f9943d5eaabe2c384",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001289490-26-000065",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "F": {
+      "digest": "82ef05e8cbdb7ee4620b348c1e34cf64d53e7df268de76901f21b09f9d4cdaac",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000037996-26-000191",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "FANG": {
+      "digest": "df2b0380c90ca8ebb5ea1b28ba4f5084c51b13615e8d9f77b60d3f5683e39c40",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001539838-26-000183",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "FAST": {
+      "digest": "868b3780944c59b828a9df285cceaebd0e9b1c3c3a0c9b1509394dd01474d608",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000815556-26-000049",
+        "filed": "2026-10-19"
+      },
+      "transaction": null
+    },
+    "FCX": {
+      "digest": "f83a2abd8e13c0a2cda2adecb02ccea2a581b40b19acb2f75d919fa17852ce5a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000831259-26-000051",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "FDS": {
+      "digest": "3f7d24aa1f524a1a658879255ecc7d5e6bd044ce9343f3c427e3aef75f6a5c08",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001628280-26-066391",
+        "filed": "2026-10-20"
+      },
+      "transaction": null
+    },
+    "FDX": {
+      "digest": "d00f03c97df5b13cfdce81f8a1e6b06b4073d136867beb1ef3dd83b64cb734b6",
+      "kind": "operating",
+      "method": "none",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001048911-26-000131",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "FDXF": {
+      "digest": "6bade67c0231e10f39514521ac2aa70616f2a49a19997b33b34d68b2823eb6ba",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068246",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "FE": {
+      "digest": "258ab6c0547a30b3a9ea14159ef777e61da3732af6024483f05d1dd0d47c968b",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001031296-26-000144",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "FERG": {
+      "digest": "3b71d56647de8dfa4be20b3cb8447867cbedc90fcd82ae167d55c4c128b2e359",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0002011641-26-000044",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "FFIV": {
+      "digest": "dbaf594d52f3c1647087eec125e6e77b0f2d2c3801ecfb61a1197d13762acca0",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001048695-26-000077",
+        "filed": "2026-11-17"
+      },
+      "transaction": null
+    },
+    "FICO": {
+      "digest": "7d3c4e6df677877dbd82894d8f0d2b2a797f8c8822d781df27d27b5b6ae18e61",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000814547-26-000042",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "FIS": {
+      "digest": "37466d724969627edf15b01e3b5ad4556b074e066aaba09483f20b598e8fd67d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001136893-26-000063",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "FISV": {
+      "digest": "87b2bff2e8063bd4c26279940500689e4cc55c34b1af310ed4d9cf9d797d8d4f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000798354-26-000042",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "FITB": {
+      "digest": "c19bed3b4219cd270ed7c89363e465a96f4616ab32be70e7c423a133f8efcaa1",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000035527-26-000243",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "FIX": {
+      "digest": "e83dfb5757c10afc02249c941459f0122f9ba5ce68813fda9a91e6914eca020d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-118159",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "FLEX": {
+      "digest": "05d5e0178b72046450e4fb7320e9803c13890e14430ae18e0b53be34c8eea852",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000866374-26-000042",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "FOXA": {
+      "digest": "f03c2073e7820341ca725448e96632df837ceb6017ae4a286e0538b9cde66323",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068670",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "FRT": {
+      "digest": "c54d9e792fa1028b03552334941f49732400413f52b92dfae1bb0cb9377b33c3",
+      "kind": "reit",
+      "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000034903-26-000056",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "FSLR": {
+      "digest": "50e1e81343e7525a3481c4eb16c3b1006df60c9391ddbcc5c26c2745e120d953",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001274494-26-000212",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "FTNT": {
+      "digest": "21b15ce25fe3cee1c22d09add73a0d64824ace097088e21203c8ee7e6c594815",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001262039-26-000027",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "FTV": {
+      "digest": "a234af069996c275fbd95eefaadc3e9481c107c1d9c0ee6c7142dda042635e5a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001659166-26-000040",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "GD": {
+      "digest": "c86414b9179ddcdb76f8e1f191b8cb6a2565bac2b321d6cbeb6408456a40357e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000040533-26-000038",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "GDDY": {
+      "digest": "ec552f1754096cc4c17aae49d7dcbcd58758358a2157f5edbaa5011e56cef3f4",
+      "kind": "operating",
+      "method": "none",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001609711-26-000120",
+        "filed": "2026-10-30"
+      },
+      "transaction": "GoDaddy settled a $750m repurchase of 7,464,840 shares on December 10. The accounts predate the buyback, $2.53bn of convertible notes and related capped calls. The announced December 23 redemption was still pending at the December 11 close (SEC 0001609711-26-000141)."
+    },
+    "GE": {
+      "digest": "8bc01c2e5fbaefd315b49ee5e39b15f21a36de474773dffb708b1432922d246b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000040545-26-000064",
+        "filed": "2026-10-20"
+      },
+      "transaction": null
+    },
+    "GEHC": {
+      "digest": "ed916f14a87a1a0a97ee22ddd16d9f01525abf1c5fbf95d0435e3900264dc03b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001932393-26-000059",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "GEN": {
+      "digest": "3bd8b3227f9ad66959f58c7920d8ab4fb3adf9109898bd0295e54e0bab234d71",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000849399-26-000083",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "GEV": {
+      "digest": "e06a2710d3905a66125dcfae3bf5fc28e753cb10416619f14ed407dac1071c3e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001996810-26-000163",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "GILD": {
+      "digest": "85fabc6c13eef9ccefc3c704c65c3e7209a890568b5e1096e946706ad8c19986",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000882095-26-000039",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "GIS": {
+      "digest": "ec64fe30612ecf5c27258efad5295f0cb9a4ad33ddded1b1bb464d8ae39bbb73",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-063201",
+        "filed": "2026-09-23"
+      },
+      "transaction": null
+    },
+    "GL": {
+      "digest": "af6d910e504ff2f8b1683eaf5cbedae0c3202ce2ee2700b780264e93adacfc60",
+      "kind": "insurer",
+      "method": "excess return on book value excluding AOCI",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000320335-26-000231",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "GLW": {
+      "digest": "c2d593e64b134f96235cde2308e7078d607fc471704d570882ef5f9395d96657",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000024741-26-000279",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "GM": {
+      "digest": "9dc4957aeb94553933cbc8acfb4f4f410308e2bf95a98326a1ec1abd9f269466",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001467858-26-000059",
+        "filed": "2026-10-20"
+      },
+      "transaction": null
+    },
+    "GNRC": {
+      "digest": "aa49d2bf4131b26b7ab01648f7581319f9758a2f6f30fa148c0889ae46c4f0ec",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001437749-26-034665",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "GOOGL": {
+      "digest": "4befaae2bd65dfeca1c7478b184ceaafe2c15ac6b8ce0af9327b437d1305dd03",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001652044-26-000084",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "GPC": {
+      "digest": "bc19c7d0000d996de33d56964a1290e0cd350d7b6331790e12bdd474b649fb11",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000040987-26-000041",
+        "filed": "2026-10-20"
+      },
+      "transaction": null
+    },
+    "GPN": {
+      "digest": "3729ebb4d67a36372c724d38e709028da84774c0eab411124f54edb38ae3d396",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001123360-26-000093",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "GRMN": {
+      "digest": "de29e922b1afa66847a427db3f736a615c7dd22627ea93c98a38ecb796c9663b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-435070",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "GS": {
+      "digest": "617020f1eb672da98ae490683d8804169f28cf6131ffc7591031806191916c6e",
+      "kind": "bank",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000886982-26-000532",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "GWW": {
+      "digest": "3d3aa3e4f50bd2ccc2922d20abeeda2c56b03c8f2268aadb82b6ac6c0750f006",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000277135-26-000090",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "HAL": {
+      "digest": "fe36da5ab418a493a146dfe2314700ea3542b23adabc804b4df943cdb7a63df8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000045012-26-000074",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "HAS": {
+      "digest": "7e8bcf5a6543292f3931289f93f1b37347dbb44538f1afdac2ed840fdd1ea21d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000046080-26-000065",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "HBAN": {
+      "digest": "312054085f7a2719c6155bfb24e36cf257cf45dfdd6fa0415c3d05a82829c177",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000049196-26-000090",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "HCA": {
+      "digest": "5919414ee50c2c97798a9a48c1ac43afc0f72abf81da8b8872c75e002131ef6c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-437871",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "HD": {
+      "digest": "22b26550aa4b6a8eda084af6a0e41838db6ceb5a17347e9d461a756928e860ca",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-075287",
+        "filed": "2026-11-20"
+      },
+      "transaction": null
+    },
+    "HIG": {
+      "digest": "b15bac0bd08d934ed75b9f0eca3f48dd6e0827a20775ad44bbfc1aff1844d676",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000874766-26-000078",
+        "filed": "2026-10-26"
+      },
+      "transaction": null
+    },
+    "HII": {
+      "digest": "e1477e405e1b7cc2a9d040893acf7cf2a4ba6d72cb67d4ecd44b126bfb8242f1",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001501585-26-000056",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "HLT": {
+      "digest": "d331009e566685e9ecb6ee67d2ad77af7fff507c511e41479afa9534fbc1114f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001585689-26-000054",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "HON": {
+      "digest": "650adb5ec23499a10238005f46196c1e58c6a9b5afcc2b728ed2f22d1e7798bb",
+      "kind": "operating",
+      "method": "none",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000773840-26-000143",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "HONA": {
+      "digest": "25a0f6c0c3e0c6e7dea74ff4cf08cc957bf7b8aa2a4e04255821af3cfef8ab9f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0002089271-26-000032",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "HOOD": {
+      "digest": "eea5842a7a10287e620d5497e888cad2247c6b8e62b2d57c3e6fddbba365191b",
+      "kind": "bank",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001783879-26-000167",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "HPE": {
+      "digest": "52fd5da6431e16808b6c9f7af71ec856d66b266e824171e734cba0f16db1c03a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001645590-26-000080",
+        "filed": "2026-09-03"
+      },
+      "transaction": null
+    },
+    "HPQ": {
+      "digest": "071086282d9cc638157ee0c570822934e100aa0c3667e350981cfddeab0548d3",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000047217-26-000057",
+        "filed": "2026-12-04"
+      },
+      "transaction": null
+    },
+    "HRL": {
+      "digest": "b9655a98dbf4751f76a7c542f1eddf572d0210f0199eee6585bbc3d60e7dcaa9",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000048465-26-000071",
+        "filed": "2026-12-03"
+      },
+      "transaction": null
+    },
+    "HSIC": {
+      "digest": "c32f07d61832150050148731d2de0b9c5f0fa493c572bbabf5f8c7de33e71083",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001000228-26-000062",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "HST": {
+      "digest": "5a7aa54ceeb7124fc323cd65826279bdd956f82f66d139ac4cde029c65ee79ca",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001070750-26-000156",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "HSY": {
+      "digest": "702315e2c8c5af8bf3eace678467a08fd2c45385bb3499bb6cd31aa20ae70dd5",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068136",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "HUBB": {
+      "digest": "e759885740084e693407a7c69957f23cbfec536f67a4b61da4e1477738057f80",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-067729",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "HUM": {
+      "digest": "a38aa4f63a2c7abc7c0114d0c380ad67a77f7b114e3a232b7eff8789fe3f0233",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000049071-26-000066",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "HWM": {
+      "digest": "ec0d1fca0b2a502b2215765f6c56a1516ce54d24361d1871cec5752590225781",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000004281-26-000036",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "IBKR": {
+      "digest": "48f6d67bdf3341b6d639cc1e1606739b7c14da420b41a0b91ad42c96703ee764",
+      "kind": "bank",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001381197-26-000163",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "IBM": {
+      "digest": "01f18a2839e715dd97f6cb49724fcb693e400ec01145a172af94867495aa314e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000051143-26-000095",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "ICE": {
+      "digest": "00eb66b5b7033321359946985b15443127774fd598acf102cced50aac0530671",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001571949-26-000015",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "IDXX": {
+      "digest": "1a2c4ccf7747aaa59543382c5358ccdb54e44775465f3d6aaba231b4f94c65b7",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000874716-26-000135",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "IEX": {
+      "digest": "4a5f2717158aed7135e31d601a464ea65f72bba045b83f7202349708c21627b4",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000832101-26-000029",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "IFF": {
+      "digest": "b1c230b526443ab17951afdc634457ecf99a9314e4bdb4e95fbbf35fdea97d4b",
+      "kind": "operating",
+      "method": "none",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000051253-26-000041",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "ILMN": {
+      "digest": "ed3880703401d22f01eb279e19ea425a827f1b2dd0818955972ba77ea3627eab",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001110803-26-000207",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "INCY": {
+      "digest": "70d7a08687fc7d4d40b0037f7cc7386dcd01ccdc50224d5fdfdf30e1d3b753e9",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000879169-26-000066",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "INTC": {
+      "digest": "3af92c50044dfeffbeac5294705e1c684f5bd4ca02e8e5c05f7a2d8ba0186309",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000050863-26-000191",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "INTU": {
+      "digest": "77fe4341f7b8118a073da61ada0900406af18c0851695352105023c109a9de1f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000896878-26-000045",
+        "filed": "2026-11-19"
+      },
+      "transaction": null
+    },
+    "INVH": {
+      "digest": "57bf4c3d64de926d34164c0c4a3398e64cc2b59b145dbcbdffa260e5532ba2fd",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001687229-26-000056",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "IP": {
+      "digest": "33dde2ebcd5c071b45cef7860c0e6be6795e4f6a1ded7bf02fa01e82c4099e76",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000051434-26-000154",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "IQV": {
+      "digest": "ed904608629dfb837ea41e7aaecd8d0d9e5adcc12e3ca281dfc8d76a060267ee",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-067646",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "IR": {
+      "digest": "b0dfec9cc759398c044b5411a9541faa1463c71656ac62a1e98ae90e253d5eb2",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068577",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "IRM": {
+      "digest": "8b4721e2107647ed152edbe3fa5f9cf07127b158bf24bc843dd24d74181510e8",
+      "kind": "reit",
+      "method": "EV/EBITDA against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001020569-26-000084",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "ISRG": {
+      "digest": "439cc4ad8ec61dda9b702919dfc0bb5a8784bb22d1c57c1d1a6642c359b6bdb6",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001035267-26-000071",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "IT": {
+      "digest": "6fcb6f0f3a055767f32f4fc5322e44914e170e23dcf89b19f196d696858599d4",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000749251-26-000307",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "ITW": {
+      "digest": "ec8fd68302b6086df8f3a7279909530de0811fbfe5d5d42a8180a53c027dd7c8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000049826-26-000060",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "IVZ": {
+      "digest": "0fe62f625590eedd62add6572aa3baa6259b4c042007398d5379f2cf2c21341c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000914208-26-000376",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "J": {
+      "digest": "9f7ed5783ec9b8a0b633f2e365377db0ef3b91f56cf06cd524307be16bb5d928",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001628280-26-075495",
+        "filed": "2026-11-23"
+      },
+      "transaction": null
+    },
+    "JBHT": {
+      "digest": "d94e726dc266c30d104a66afc7e59d28d7b0016438ffd39922f6f9b319a60ce5",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001437749-26-033365",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "JBL": {
+      "digest": "25ed5fdd2a9a7f8472b3591ce1cf665f82094ddf25c30a358d55aac4c428adfb",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001628280-26-067038",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "JCI": {
+      "digest": "c201fdc6596deb199e719ac8bc45831794170a28d48ba3b4bf5e89f221ed75f9",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000833444-26-000108",
+        "filed": "2026-11-12"
+      },
+      "transaction": null
+    },
+    "JKHY": {
+      "digest": "e834cab7dc3939590cfdbf16e8f62d877c4cb517af16a15f63c678d352a71b6a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000779152-26-000098",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "JNJ": {
+      "digest": "2678cb555d8d9f1955ba33d645c304ad113283192c20fd5b58d891f96c3761ab",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000200406-26-000197",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "JPM": {
+      "digest": "40013a2268ed5d334bb14cf9d11ada977c6c97d085bde61f13e7f55e03f593e6",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-069523",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "KDP": {
+      "digest": "d04f425923d85ad5bd2cd7fe52da4e14760c4843ab7357aa42624717de54fe88",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001418135-26-000066",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "KEY": {
+      "digest": "1645831a92affcb6c25e67daead6116f84207ebfd4c4b1db7108bb06de3445fb",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000091576-26-000023",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "KEYS": {
+      "digest": "c37d6832b7c06372fbdcaa9732c41ffe4da01b95ab3d520a26c772d6936e366b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001601046-26-000036",
+        "filed": "2026-09-02"
+      },
+      "transaction": null
+    },
+    "KHC": {
+      "digest": "7732719a432551f239ad94d7b7339b74d9562ff2e4d25f4519c2316d97e73ab3",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001637459-26-000081",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "KIM": {
+      "digest": "d94fa71a07adee75a9e689055537d0cbfc13ae9873e57c28a46e5f5c8c6e06b8",
+      "kind": "reit",
+      "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-437341",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "KKR": {
+      "digest": "777a511ca3ca03dd361fb3baa1526d20c0b003776d89486aa8fbec452acd5f05",
+      "kind": "parts",
+      "method": "Partial sum (excluding Global Atlantic, unreconciled investments)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001404912-26-000034",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "KLAC": {
+      "digest": "cf70bc50492cbf0a7fb28873dc1551b9d0c4a5022b41a73522e99f76f941a69b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000319201-26-000034",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "KMB": {
+      "digest": "5696f125470f8d7d1749beb1358181299fda9285fe458517a229af0e11830494",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-070754",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "KMI": {
+      "digest": "498433376695137d62088ebbdca57f0183878dac6f9907a47dc6d8e962753bc4",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001506307-26-000132",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "KO": {
+      "digest": "8508e51ff9dd8b4ac981f52d87f2c9c1e57fb0ab30ab1a49c211ca12416213e5",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-067844",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "KR": {
+      "digest": "a60795c061d3b98f4b955ba18b1d796c5705a57082d7380b3ecd89f8e5d908de",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-108926",
+        "filed": "2026-09-18"
+      },
+      "transaction": null
+    },
+    "L": {
+      "digest": "400f0ff0db220c6830ed88f5ad5857e28bac85e1b0cfbd739b9369ea07455d94",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000060086-26-000056",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "LDOS": {
+      "digest": "aecc40acb43590d3ed38f4db3c2842f2fb209f98752cc56dd6226660f7e36bd0",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001336920-26-000293",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "LEN": {
+      "digest": "9118ea217e8c7fde2e8444c35302183acbb169bcc24169dea0690540b728816e",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-064557",
+        "filed": "2026-10-02"
+      },
+      "transaction": null
+    },
+    "LH": {
+      "digest": "5f4c8e5f7c478e7880add8b000fe1f46b9ef1143315e820f8690671bd01679b2",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000920148-26-000222",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "LHX": {
+      "digest": "62aeb32de38308f946e57bfcf029c5d4c459c5c549f3d9fc85cb6677b27fc861",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000202058-26-000087",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "LII": {
+      "digest": "0e558ca8163b7b81cf96882d183d1e8f602475fcebf4898ad03b03af99098aad",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001069202-26-000096",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "LIN": {
+      "digest": "a5ced70b16f1b91454f2bcdbdd4bf1af100cf79a02ac4aca823609346a3ae86e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068079",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "LITE": {
+      "digest": "99a9d68c406a6bb0f943661bf9bcc923766485937c97bddf0e0b76a21f9532c2",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-069615",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "LLY": {
+      "digest": "fc154a00f6c1096b9d60f8793baa3a1712554b1a0844e3d8bfe3cc2ebbba817c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000059478-26-000108",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "LMT": {
+      "digest": "b21cb88aacca69b83c1a1ee8c161a96d29c02a5147cdc1b49e93b774d7c5fbbe",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-066928",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "LNT": {
+      "digest": "890757796b1d0aaf5a29711fbc43a3a0847ccdbade17a721955c0e26967735d2",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000352541-26-000047",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "LOW": {
+      "digest": "35fcf296977a2b04e2752abde10b3f36bb8989aa3f30e7c4d7518b98f8a5c2cc",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000060667-26-000130",
+        "filed": "2026-11-25"
+      },
+      "transaction": null
+    },
+    "LRCX": {
+      "digest": "9287097c7ec37e383f9ddecc74dc5c762d46893e8437c955b65d206f11a44684",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000707549-26-000054",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "LULU": {
+      "digest": "a6e40c3a6dbd62260ae41dd336264734ee0a61bef9a76e0ef4e4d7ea520441c2",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001397187-26-000150",
+        "filed": "2026-12-08"
+      },
+      "transaction": null
+    },
+    "LUV": {
+      "digest": "13fade8f975aa4cf500edcc92cd48705000386412b1dd97e7719fb99fb238115",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000092380-26-000107",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "LVS": {
+      "digest": "18babb44765e98ac93ae73fb97479c3f28417b526d2bf79a6b3c4c55c983d750",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001300514-26-000103",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "LYB": {
+      "digest": "1a7b8f7d346a4272aeb83c142c150fe3ec171a52c666ff7c6e6bbda6e5e2f311",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001489393-26-000070",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "LYV": {
+      "digest": "fbd4e93f809cb31e8852086d62c5bf406d4261343c5934e897e08772f0694426",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001335258-26-000053",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "MA": {
+      "digest": "aadb8988b9e412bd2839aa70f48d17925173b3efcf3e052dd0d9f67a3abab42e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001141391-26-000124",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "MAA": {
+      "digest": "9ef61eee3360e8be8ea8374936a05982a313f33f151b6da52b4c78f099345b88",
+      "kind": "reit",
+      "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-437813",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "MAR": {
+      "digest": "ef646e5e79869bc368ba34faf8bf9fb3cf36018dea9a31fd9f59ce0a07d48f86",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001048286-26-000043",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "MAS": {
+      "digest": "a62d38d4184e36e534020adc18a0ffb2fdb720ae88bfd9239ca95c07b152ff7e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000062996-26-000033",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "MCD": {
+      "digest": "d6eeddeaf5313a118b2fa8046d0af66def7cae72563fae20d31ab60989c95554",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000063908-26-000083",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "MCHP": {
+      "digest": "817db548f8cbe4fec8a19ccf62722da160f7a121ba5c77bd6be527315a87fde3",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000827054-26-000062",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "MCK": {
+      "digest": "90a39367af96cc1b347140c9da3a838c21974b8d438a6b9667d92c6c3fd1737d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000927653-26-000281",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "MCO": {
+      "digest": "dfbec8af27eaac5264eef52ed967e6ddc45f11a90e791cb69f799f5afba0eb8d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-066731",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "MDLZ": {
+      "digest": "01e2aa9bb1154a87b2098b40e3d353f69d6554f6f810466d36ff2c0b47f8e65b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068256",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "MDT": {
+      "digest": "58aabac75389d6b1b107494abdbc87ce9beaa8e04c05d2c3cd98557f41f0c66f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-076741",
+        "filed": "2026-12-02"
+      },
+      "transaction": null
+    },
+    "MET": {
+      "digest": "d08f9e24cf7c68abeb38571e8669536a7045267306450f53f85de07222ce114b",
+      "kind": "insurer",
+      "method": "excess return on book value excluding AOCI",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001099219-26-000062",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "META": {
+      "digest": "1e605c036ad7e2f82e64447cfc5f2b046535c293ebc54c5e2e6e13fed0cc739d",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-066773",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "MGM": {
+      "digest": "6f3bcc2fb7adeddcff353328cbcd0242aa7c93b7cdabe4df0d0d3aca489f32b9",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000789570-26-000107",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "MKC": {
+      "digest": "f042b8210341564db08b4bcdbfeac654808b1f50dbe1a2f69af3d69bc0652ce6",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000063754-26-000329",
+        "filed": "2026-10-01"
+      },
+      "transaction": null
+    },
+    "MLM": {
+      "digest": "258fdbff5929bcb2600562cb5fbac31066137810ccfd6012852a0e38235750c1",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-447418",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "MMM": {
+      "digest": "1eb8ba45c38222378233f5768eaa0f199cb12db3d440d0c1f2c6724749148066",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000066740-26-000311",
+        "filed": "2026-10-20"
+      },
+      "transaction": null
+    },
+    "MNST": {
+      "digest": "00026a113e617556a1dc550719792015744740e1f8f4c0ec6f638627b7c361db",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-123503",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "MO": {
+      "digest": "d48318c6ae7b016f2517392e09a183ea0a5737125f87d3961b33ba5fad6243f2",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000764180-26-000114",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "MOS": {
+      "digest": "7e9406d4cfc46f92dcc8bdd03b38fd3fb83b25ebd587c9e33cef8da7026782fe",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001285785-26-000147",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "MPC": {
+      "digest": "7de304e847ff382da3eb46036d26b6664ab4a26eedc34b3371faa9307a726b2a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001510295-26-000071",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "MPWR": {
+      "digest": "4430c63d11481abab598842bd78452af76dd6bb839c079163d6e6518a5a2b50f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-069440",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "MRK": {
+      "digest": "6d8a279ed0fb67492dca8b3e507f7a0adb5460d62c39ead360c552018fa5ae1b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000310158-26-000248",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "MRNA": {
+      "digest": "4cd27de60718fba36ae920c1652298be7518956af52d2a649280487fe51432e0",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001682852-26-000197",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "MRSH": {
+      "digest": "6591fba32e533dc884b87addf0345406e9851e166073b14cf093d19be6f529df",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000062709-26-000258",
+        "filed": "2026-10-15"
+      },
+      "transaction": null
+    },
+    "MRVL": {
+      "digest": "cec8d91a4a6aab1b9993dada39506e8b8add3201d4709b551a01f134d03cf95a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001835632-26-000034",
+        "filed": "2026-12-01"
+      },
+      "transaction": null
+    },
+    "MS": {
+      "digest": "2374e00f8b414664f0ac976a3e313629835c52088cd16c767183fc726ef363c5",
+      "kind": "bank",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000895421-26-000293",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "MSCI": {
+      "digest": "24ab4768ce0ed1c4cf57ed5b4b4233588fc69757079c8e7f5fc21341e116906a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001408198-26-000056",
+        "filed": "2026-10-20"
+      },
+      "transaction": null
+    },
+    "MSFT": {
+      "digest": "5b4876081dde8ea0ef991bf3bcb3ebdc5037e95082bdad757e66f9670fb512c1",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-436133",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "MSI": {
+      "digest": "a52c7e418b7f3bb46f079ed31ba13b762f27e557e847bf48ea9e36c26a6765ae",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000068505-26-000044",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "MTB": {
+      "digest": "d53437a1425ab76560a7a404b8b11e44dd9cd20cbab0ed1535896babc6239ebe",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000036270-26-000060",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "MTD": {
+      "digest": "49b7440036ab4566ad81c631d4b7fd6cffb5afea4be8d1787d37643acfc5bf97",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001037646-26-000074",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "MU": {
+      "digest": "27c6ca3155b2c4ee47ef7e2cf7d4709e24dcc789f123b480e79b2589fc8ab815",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000723125-26-000023",
+        "filed": "2026-10-09"
+      },
+      "transaction": null
+    },
+    "NCLH": {
+      "digest": "65b06259a7f4ed95f1023ecaa915741ca99f22e57a7c0ac5624215be988d8a2f",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-120217",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "NDAQ": {
+      "digest": "1d6c178754629fa6e3f54c9abc49130d4798215d83a4699cca165f69a84ebe44",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001120193-26-000020",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "NDSN": {
+      "digest": "00fcbce2dca173a6cb62666440cb7be7ceb10d02f33423197d8fdcc70edb758c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000072331-26-000054",
+        "filed": "2026-08-20"
+      },
+      "transaction": null
+    },
+    "NEE": {
+      "digest": "344203183bc3d6232f9c3d3af064a537d37b5aa718ddc3716873cc592080659b",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000753308-26-000081",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "NEM": {
+      "digest": "ead6d0d4c7137647eb7c6026a4a7f9aaec6583d227c05ea45b341b00fdedc414",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001164727-26-000043",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "NFLX": {
+      "digest": "21b202849367f4bc13ef804ea30c6e543eb64c5265eb756a30f6c7db7b631497",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001065280-26-000291",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "NI": {
+      "digest": "b76e28c02582b7456aa61835827daeec6c5268f3eeddd0199f9ce69740b95191",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001111711-26-000100",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "NKE": {
+      "digest": "91ee472c7071f9a8a093b33f9d4c6ba64b4e163e19e99e793c0cdd78ceaa3549",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000320187-26-000193",
+        "filed": "2026-10-02"
+      },
+      "transaction": null
+    },
+    "NOC": {
+      "digest": "836c170043b05f87d7bc8e5820e69587e7748926eea9fbce3522db35ccde7b78",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001133421-26-000038",
+        "filed": "2026-10-20"
+      },
+      "transaction": null
+    },
+    "NOW": {
+      "digest": "7ccb2b80581ef8816ebc535439a962c7b56301f164c3c3374112a5453f7f210b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001373715-26-000096",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "NRG": {
+      "digest": "a7976a847cda170d0d637482ee15ae30042d89189fe7f7a4f4b85c7f56cef674",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001013871-26-000025",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "NSC": {
+      "digest": "6269ea40dc936638626cd164451b5a936f9644f26149322f5a1884166e07896a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-066836",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "NTAP": {
+      "digest": "f8daac41455add3ee4e9d38db5d4b6194e398ffe101a75503ecf195bb58d4707",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-483827",
+        "filed": "2026-12-01"
+      },
+      "transaction": null
+    },
+    "NTRS": {
+      "digest": "746b0e3a63ed464cba342a4936e74d9baaaf8cc018d1165ebeabcec9ea8a81f4",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000073124-26-000066",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "NUE": {
+      "digest": "53b3e53c74b57bd9e7f0c26d633f7a3aaae76f32e7ab15092cc84ca004db1b60",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-454565",
+        "filed": "2026-11-10"
+      },
+      "transaction": null
+    },
+    "NVDA": {
+      "digest": "a60038eb98d3a987420e8f7ec8ebbe36a30ad233a238a3659e334baff409d8a3",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001045810-26-000101",
+        "filed": "2026-12-09"
+      },
+      "transaction": null
+    },
+    "NVR": {
+      "digest": "b05331c17edc1921db7b2a0e0077b9360de90d43d1bcc6ebe86aa893b8016bf4",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000906163-26-000104",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "NWSA": {
+      "digest": "f81b07003a1b1c564c0c663872e5abedac799f469a6e3338fba1ec384b8a63be",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001564708-26-000250",
+        "filed": "2026-11-05"
+      },
+      "transaction": "News Corp reported purchases of 84,051 Class A and 36,585 Class B shares on December 8–10. Class B includes depositary interests. The October Class A records differ by 180,704 shares across dates. The model retains filed dilution because purchases alone do not establish cancellations (SEC 0001564708-26-000280)."
+    },
+    "NXPI": {
+      "digest": "11e0d4310298ceb7148b1a1f6655cfebb5551221782b1829b8898d8eae20c160",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001413447-26-000059",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "O": {
+      "digest": "6c5b6e400a87c1928f45c0f31ef291214c309bfce40c68f0513d751f6edbd0c1",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000726728-26-000059",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "ODFL": {
+      "digest": "6eacb23dda02c8fbee9cb358b675c73b0d71256b6d63902f4c9e3e5e04b792ce",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000878927-26-000033",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "OKE": {
+      "digest": "a02942e3ab422bd5785c408cbab36ea99de610aa6f8db2a3bced58565cc78798",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001039684-26-000039",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "OKTA": {
+      "digest": "f6c225c092fdc2e3d51e65927af339fbc3d5bfd456703e4aa761467c8ecbf76d",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001660134-26-000087",
+        "filed": "2026-12-02"
+      },
+      "transaction": null
+    },
+    "OMC": {
+      "digest": "0e822e933bbcd08eec1a15524202ef3ff2decb48afe4634b0f4d3dceed513531",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000029989-26-000026",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "ON": {
+      "digest": "09505282e83283c0ec2e9e92263b391f2109e674c4aa051ce2e1baec9818f654",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001097864-26-000021",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "ORCL": {
+      "digest": "a0229d124af4a11f1f9e33918f0eae8856b43d1308519052a131c166f92b00e4",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-389274",
+        "filed": "2026-09-11"
+      },
+      "transaction": null
+    },
+    "ORLY": {
+      "digest": "5e9c49f046554b3c61ce4edddf04b3bdec8e3f32ff813b574f17112d4f177de3",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000898173-26-000053",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "OTIS": {
+      "digest": "5102330b409d4c4f508758c83ff854345f293a17e96e3814e56298a09e3155ee",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001781335-26-000127",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "OXY": {
+      "digest": "c19b0590cf6d0e2fd69a1ca9f50912586fca9f72ac5c04d807038d983f1db6ec",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-072198",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "P": {
+      "digest": "c186e2c76de6cf145d106d5eb0086dc10dc4114baf1d32838b245aa37535e7a4",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001474432-26-000114",
+        "filed": "2026-12-09"
+      },
+      "transaction": null
+    },
+    "PANW": {
+      "digest": "f549a1708c7e4f8316227c2318124f06146f245a01250a698b6492aa34ee863b",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001327567-26-000033",
+        "filed": "2026-11-19"
+      },
+      "transaction": null
+    },
+    "PAYX": {
+      "digest": "6ce6d363aed5969a5dc2c829bc05a17a8b2d0e8d5f061b8ba69b625973a56602",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000723531-26-000006",
+        "filed": "2026-09-24"
+      },
+      "transaction": null
+    },
+    "PCAR": {
+      "digest": "aa5d1facd7f547243ad3a4b52033a1446d7f7b2952e152901aedff2423279d58",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-436124",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "PCG": {
+      "digest": "56a8ed95f4126348a19d58329d1eedbc19670a305169f0cd1f6b12ad7dc51b3b",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001004980-26-000055",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "PEG": {
+      "digest": "592de240c7b4acc1ab63798b6955ae0e8169b8bdb0d797feb9da30165f7f8cec",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-443789",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "PEP": {
+      "digest": "86789d175f163bafe201eeb4a0c49db4c22d23f91fb32c78f23865feb6abaf04",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000077476-26-000048",
+        "filed": "2026-10-08"
+      },
+      "transaction": null
+    },
+    "PFE": {
+      "digest": "c7693eb9b9c0d608916aa1ff396ef96cd02226722b934e4e8c89f5878034f869",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000078003-26-000127",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "PFG": {
+      "digest": "89be6b49d9da22436fcfa2201ed28b7d9dccf6e1a7cb1843176b9af0e269bb12",
+      "kind": "insurer",
+      "method": "excess return on book value excluding AOCI",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-120103",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "PG": {
+      "digest": "dffdf67fcbed840f6b10f5a726d61f54a34b3d752e7903a7f71e3e831e414256",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000080424-26-000256",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "PGR": {
+      "digest": "879d851db1cd50dd08928b5204079543dda70d61b666b90ca602011aed1e9835",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000080661-26-000379",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "PH": {
+      "digest": "bec4c74a42d11f2434d80001cb28d13547f8a68508fa675709164562c2490afd",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000076334-26-000172",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "PHM": {
+      "digest": "725a0e53b378c1c35ed650e9317a74cfe95fb9e5d0e058ee872b161cb0d88d8e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000822416-26-000043",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "PKG": {
+      "digest": "f4680f39413955d0d2c55ad9afa6b9a5ed0520c6bab8ca52746eb79213d10444",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-449161",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "PLD": {
+      "digest": "5d1f748f15939eaf7c5108fe7ffc098873089aef9ec0ff38db5bd060145c167f",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-436160",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "PLTR": {
+      "digest": "911ac70feb5f14056fb0ed8b39e62678075de2a42c00dbf16612db81275c9c71",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001321655-26-000048",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "PM": {
+      "digest": "48e93fef9460fcbc45e8d9cbde7d8b851de2c9e3cfe4be734f2580a5da240262",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-066976",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "PNC": {
+      "digest": "20b80a3e49e128362b305fc6e6275f3c26ae9e4316a61b22e390e94de83bd302",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-069377",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "PNR": {
+      "digest": "74d656665a78588bdfbb940d8e85f85d976a97e9dcda71c0908eb25b8e5dba27",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000077360-26-000058",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "PNW": {
+      "digest": "eb24c624a1fb52b5d0e16a9d0bd8a477e23f8a79a40baa88d1236dc16aea79e7",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000764622-26-000050",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "PODD": {
+      "digest": "b5905cf98d6a95ae84f5700847030c425ac06147288f9f9420b0fdc443613afc",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001145197-26-000192",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "PPG": {
+      "digest": "c32009bab7112eb17d100a8ee0463d95f4362265c852e2dd515f2a691717d76e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000079879-26-000318",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "PPL": {
+      "digest": "d5975fcd01236ddcf7df2c853f7f7e118b2a898168606701f58c1ed6d3ee93f4",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000922224-26-000052",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "PRU": {
+      "digest": "c58f2efed2510a5adedcf9a255fbbdee5b42db023302e11dfab2f7710cb99d42",
+      "kind": "insurer",
+      "method": "excess return on book value excluding AOCI",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001137774-26-000221",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "PSA": {
+      "digest": "4122f8fe4a5d2a98db08fd749c5d1ce5a478e3e5a2645f7e3879bea286f3cf22",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-067286",
+        "filed": "2026-10-26"
+      },
+      "transaction": null
+    },
+    "PSX": {
+      "digest": "267cbb9dc65b2a0441dbbc720248a32a12fb225e00112ccf57a2517919223e9b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001534701-26-000037",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "PTC": {
+      "digest": "172ecf17103f1a53fca7ff56f9dbab8dae3fc2f6a915f4b90db74412408b8ea8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001193125-26-470217",
+        "filed": "2026-11-20"
+      },
+      "transaction": null
+    },
+    "PWR": {
+      "digest": "b596edbd060eef54cf165d08d103d6075cf2bfdf067033669cffce0bacd1f9e8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001050915-26-000041",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "PYPL": {
+      "digest": "726ab50c1f104648d37bb651fc134a4440027a634b884d9e5fe7e30d7dcece1f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001633917-26-000088",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "Q": {
+      "digest": "0267f7f708c4944d2fe0e199a8300b56b6720f1dff3020fba478ad5e72358cdb",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0002058873-26-000043",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "QCOM": {
+      "digest": "c5e5b6e761664b5cf89dd33944fbe5252511a9b932cf777c18bbddb0019fded4",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000804328-26-000128",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "RCL": {
+      "digest": "f46dfb26af539822d85eb2a96e3df70e57290add9a72270fb818ab0a65df4bc8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000884887-26-000044",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "RDDT": {
+      "digest": "6d2773b0012ea3a4958cf6a3c9667502febd9f6f626e9e3aae21f5deafe9ec21",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001713445-26-000116",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "REG": {
+      "digest": "a34807fc6c0ea8350f7e3eb48879a9c8da81b8f794844398de39c7ae30cdae29",
+      "kind": "reit",
+      "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-451423",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "REGN": {
+      "digest": "eed8a0fe3fc83b902e5db8a4e1f176330b8dee63699cb962114483a59f4e8e32",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000872589-26-000034",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "RF": {
+      "digest": "d4f609c19e73ffedcf7d360dfa7ee96058ad70f777f625eda515c7c9a6f4c497",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001281761-26-000073",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "RJF": {
+      "digest": "224a07d075890012e34637c9160ed5a7cb1e6fffe982ba28925863d064186f94",
+      "kind": "bank",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-K",
+        "accession": "0000720005-26-000086",
+        "filed": "2026-11-24"
+      },
+      "transaction": null
+    },
+    "RKT": {
+      "digest": "5765edc7d6470fbcff2509540705714902f21534ddc44ae3c7d7af6d46188ce3",
+      "kind": "bank",
+      "method": "P/TBV against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068434",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "RL": {
+      "digest": "d2770da64ee289c1e9d47fd9c07cad33dcc178954ca078dd3dfec79959d18dbc",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-070697",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "RMD": {
+      "digest": "07aa4cb7c2cb95e40aefd30339134d8ab5288a89d345134a808f8ae72959bf86",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000943819-26-000089",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "ROK": {
+      "digest": "2c66f60f2eb5467bed0d600fb938f04c6a59722c8dfb73bcbba440df77e18600",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001024478-26-000048",
+        "filed": "2026-11-12"
+      },
+      "transaction": null
+    },
+    "ROL": {
+      "digest": "33497f7d80363e21c47abbba0f548843c14e7bcceceaf6258362322d3a3b8079",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000084839-26-000045",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "ROP": {
+      "digest": "cec601fbdf79ca26de89da9eb0a0bf91ffee22bfe4bf54d9f96481ea65aa9c57",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000882835-26-000047",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "ROST": {
+      "digest": "f1bd306622dd22a8bde22a261001c9e3b9d1842639f26702ae2a45ce1f40f54d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000745732-26-000050",
+        "filed": "2026-12-07"
+      },
+      "transaction": null
+    },
+    "RSG": {
+      "digest": "f881793d0311fbaa990ee77e11dd7e0501b90b0e3fdadd33e08317409ba29b09",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001060391-26-000327",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "RTX": {
+      "digest": "f243748f00952e967de70e2c2c4a79ae9f8f6f1e0198e6a46d968769202c5ec5",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000101829-26-000031",
+        "filed": "2026-10-20"
+      },
+      "transaction": null
+    },
+    "RVTY": {
+      "digest": "c0a1c6fe8815b2b98830146a2bd809faca6bb1f8eee189acf30d5d10fa20955e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000031791-26-000034",
+        "filed": "2026-11-10"
+      },
+      "transaction": null
+    },
+    "SBAC": {
+      "digest": "971698f1c3a47a65bf716343378ecd5240656609e9160a58341b88e467ebcba9",
+      "kind": "reit",
+      "method": "EV/EBITDA against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001034054-26-000013",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "SBUX": {
+      "digest": "0d1678ce2f94ff1f80fa8243b017b971596c4ec479677cbb0d0d3d19c896ff99",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000829224-26-000162",
+        "filed": "2026-11-12"
+      },
+      "transaction": null
+    },
+    "SCHW": {
+      "digest": "119c2c2b7c83d4198293f9cb2c670aac520ba5ebb7e3aec809aba9a1e2070698",
+      "kind": "bank",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000316709-26-000038",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "SHW": {
+      "digest": "a2d5e936d69ac3a087e5bfd0f2365e7dc11e68e3e933b7947e8ebdaac45747f0",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000089800-26-000056",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "SJM": {
+      "digest": "217c7c00e6a0d4c996ca95aef76738c57a41e9321acda795e1d784d2b6b3ff59",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000091419-26-000111",
+        "filed": "2026-11-24"
+      },
+      "transaction": null
+    },
+    "SKYD": {
+      "digest": "8fead8d421d8e2567c8358ca4ad45d4715d38cb54a98c95447614964f4dc7cd9",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0002041610-26-000067",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "SLB": {
+      "digest": "e285679700e8fba91ecb39d80f94818893fd284be699d9a304df9f8393e46aa5",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-435577",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "SMCI": {
+      "digest": "8c30765495be488280a8147d9aa8bbd91a2095b28ab61cb69b39b2c5da8185d7",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001375365-26-000027",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "SN": {
+      "digest": "e19564649cfe0f3d5ed3e5d6f76da3af2d1e22382a21698407dcb45663fd89e4",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001957132-26-000056",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "SNA": {
+      "digest": "5c0bf89e5dab4810d1c39d5f9eeadd8a51f117ae806cea2a4641e9d6476869a8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000091440-26-000172",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "SNDK": {
+      "digest": "86fe7d034a41804353622cfea9b88bcde55788250e6f5fbc8fe100b0489fb486",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068601",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "SNPS": {
+      "digest": "a17c549dd388f81cda03404974aeabf52648d855aa005aeaa5a2c58edb2c6b07",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000883241-26-000025",
+        "filed": "2026-08-26"
+      },
+      "transaction": "Synopsys released results through October 31. The model retains the earlier filed statements. The annual release includes a $380.527m divestiture gain that should be separated from recurring operating earnings (SEC 0001193125-26-491035)."
+    },
+    "SO": {
+      "digest": "603f1f04754c35353ce5b4cff0b2558bde5ccf38ae9a75a883c218b96c0824e7",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000092122-26-000069",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "SOLV": {
+      "digest": "36a7024cfdacd924b30fd110e13689512f1eb627906e2e00d5f42299a8e55f05",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001964738-26-000056",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "SPG": {
+      "digest": "b44c209e1416179fa8ee77603f5e3c7bcc3f6c1071a0072197f996bb4ce3554e",
+      "kind": "reit",
+      "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-123591",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "SPGI": {
+      "digest": "395b40a4a4c94ea2ffb904650899cdfe1060276c2fcd2306e614342e269099a8",
+      "kind": "operating",
+      "method": "none",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000064040-26-000058",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "SRE": {
+      "digest": "7d8416ec8cc4105fb84f1388b86b52e88e801cf0b5a18132bfefcbe0afee9011",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001032208-26-000054",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "STE": {
+      "digest": "52c5d3e020f370e9ec953afa0fbbb6e804eda07cc72cbc6a41f259087b317f47",
+      "kind": "operating",
+      "method": "none",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-070997",
+        "filed": "2026-11-05"
+      },
+      "transaction": "STERIS bought Xodus on December 9 for $2.1bn in cash before adjustments, with up to $150m contingent. The $500m loan funded only part of the price. The accounts omit the acquired operations and the full financing (SEC 0001193125-26-492126)."
+    },
+    "STLD": {
+      "digest": "138a26ca65a1b739b075b4619bbcb5f6dc312612ad51c9072dd680a5d9206a4b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-118461",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "STT": {
+      "digest": "adfd8e6c321e4269427fb98d1c1faab921693c189b6c222a3cb002a76eedc59d",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000093751-26-000600",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "STX": {
+      "digest": "e742deb5016c4d8109893c6a1851d591933c06f805a290323d0cd6b41837267a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001137789-26-000309",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "STZ": {
+      "digest": "f746577e1652e8a0b4241744ac9e9eef5f9eae464a737981597c8beba7c10a61",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000016918-26-000040",
+        "filed": "2026-10-07"
+      },
+      "transaction": null
+    },
+    "SW": {
+      "digest": "da5f66c3307eeccbf7c57a6354974b2ba7c4ed42b8af81bafea1c52107a8d06a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-069766",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "SWK": {
+      "digest": "459486ef471b1a4599e52ffefad67a9989a1333c12faa5d714287b40f587bf79",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000093556-26-000039",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "SWKS": {
+      "digest": "f6ab3dee3360b67949e674b526763dacdeb18760a581a40aae6ea6af6625d22f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000004127-26-000055",
+        "filed": "2026-11-10"
+      },
+      "transaction": null
+    },
+    "SYF": {
+      "digest": "db22d163b353a33c51db8f2e5340615cd6c03f3abab73255bf8644455419f62e",
+      "kind": "bank",
+      "method": "P/E against peers",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001601712-26-000043",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "SYK": {
+      "digest": "cc6262122b9c784501e8c7b50080fe4c9bdf801bcd26b4f413b5914b116824ae",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000310764-26-000061",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "SYY": {
+      "digest": "8ddaedd26556735693791983b688e047ebd4789f2f822649bf77fbc20c1c5b90",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000096021-26-000050",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "T": {
+      "digest": "ff61b89704d701aafd9e4670632a7cc7d62198565b311b13d30f4a049ed54f9c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000732717-26-000372",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "TDG": {
+      "digest": "6995977e925565fc43e629f645487a37cf96912b2b59ae815903aa00a6320932",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001260221-26-000077",
+        "filed": "2026-11-10"
+      },
+      "transaction": null
+    },
+    "TDY": {
+      "digest": "eefb0de55652025b3e5ee65fe4a04dc185340fb0eb52f4bc2e90fa65d30d1cbe",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001094285-26-000059",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "TEL": {
+      "digest": "ef6f1c2e5738dd988c8004673b6ea0572e8233d0c423b1dcd9251355aed03fb8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001104659-26-124497",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "TER": {
+      "digest": "0da0eed2199b4c3d5b65da9ac3874fc9e01ec4464ede66e3d92cdade4f7923b6",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-441091",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "TFC": {
+      "digest": "fe29de46c3dfc9f52c6f749732efcf951935d78d88c042d9bfc419948742f535",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000092230-26-000129",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "TGT": {
+      "digest": "b164e138b66f26a69a13c355f22ca1953beaf491a400861b52f9946abf2c4ad4",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000027419-26-000053",
+        "filed": "2026-11-25"
+      },
+      "transaction": null
+    },
+    "TJX": {
+      "digest": "e2d9bdfc9f54847fb2832632a65dc5644afd88934cd0fe7e5ee0a792b411be27",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000109198-26-000062",
+        "filed": "2026-12-01"
+      },
+      "transaction": null
+    },
+    "TKO": {
+      "digest": "4c929555c82754096088200e9064647fdcfc1d40290509f598dc3655519e7687",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-447266",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "TMO": {
+      "digest": "8c662d9797da30340cc8c67d73bd3ac30511fd8e6f3870a2eccdff86295debaf",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000097745-26-000179",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "TMUS": {
+      "digest": "aabcb9f45a8604a607904595a50ac338b2d397ba8b09c5b7d350cf7af9a82594",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001283699-26-000129",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "TPL": {
+      "digest": "6fcec16fe9380ad3061f54b279c1ca64f2595eb12e01a031b4ed6da6f1b69599",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001811074-26-000077",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "TPR": {
+      "digest": "effa0af6d1bd87d45ba3ac5c1774f32d5d2d02c807e169777f35049e6d0da903",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001116132-26-000031",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "TRGP": {
+      "digest": "13c9cdc38f0a250e1e9377e4f8e4906f0589967ce9c28ddca503866f1bf8d99e",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-449541",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "TRMB": {
+      "digest": "ff6ae3df6be739a30bd386b7ba89402b7d99dd7f1b2a73c98024f25d2ca99a3b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000864749-26-000121",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "TROW": {
+      "digest": "ed9408f31de53ecb22c154a95bdc5f759eebc60adbcab9566124eabeebc56f5e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001113169-26-000005",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "TRV": {
+      "digest": "9674d8173518cffc6db0bd6e7a3d63ffef88a9c7693ade55d41dd35c1464b9c2",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000086312-26-000181",
+        "filed": "2026-10-16"
+      },
+      "transaction": null
+    },
+    "TSCO": {
+      "digest": "48c75cf2543e71609fc82a08dacc0fca63d8f74f998d316cfea1f0820399b0eb",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000916365-26-000079",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "TSLA": {
+      "digest": "96d54a43784ef7603842233fd8c0ba360b4db07ee9b8c39b49947166a99d2605",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-066775",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "TSN": {
+      "digest": "2432c95976e4f7eee019d2de8b0835092dd89801e9555644142d9c1771cc71ff",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0000100493-26-000079",
+        "filed": "2026-11-16"
+      },
+      "transaction": null
+    },
+    "TT": {
+      "digest": "fa9547eebc938d4b14a26d8ec82fc433cd0cad52c72108a9cbc3d61d3bc01237",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068122",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "TTWO": {
+      "digest": "e330adcc01e72522cce01b2b5b06bb1e60ddbeb24dfba25ab5c83074dfde4932",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-072254",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "TWLO": {
+      "digest": "c9b0a358a9c60758e13913b4c512c550e14024dba2297254bbaae293c8a0b946",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001447669-26-000110",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "TXN": {
+      "digest": "669fd4b77493996317ad898aa54caf18fd53245b4ee3054539dc937117c44181",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000097476-26-000169",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "TXT": {
+      "digest": "da98da285ac608e47c92add36c9f7c46a09bcd7b18779a18a94d4c4ce094143c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000217346-26-000044",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "TYL": {
+      "digest": "5c7cc597116274ec3084c5f315a550cf98b62c068d3d602ab58ba7606ee6437a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000860731-26-000058",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "UAL": {
+      "digest": "9e9a02bca5f56e1ef1d24121c800227e3bc0368f9d1c61353e1e456235e67682",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000100517-26-000186",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "UBER": {
+      "digest": "9e7ea1b2b5e309ea4a5c0f903bc42c0f8df1be82e6a72d3cf51fa86d405a2c0a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001543151-26-000041",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "UDR": {
+      "digest": "8ed6c8ccb71b4d7c1a5636f63ef2b655abe85d2daa7d2960646032c68cbb295b",
+      "kind": "reit",
+      "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000074208-26-000087",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "UHS": {
+      "digest": "50ad83cd1f3c858803c9e373d4f370f0ce762ffbafda37755a336ea7862c4467",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-451866",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "ULTA": {
+      "digest": "41e3f4b3ea19f67abffc3e1e14f79546161ecd14f35ecaa287d7e0fc7e8a798d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001104659-26-134326",
+        "filed": "2026-12-03"
+      },
+      "transaction": null
+    },
+    "UNH": {
+      "digest": "a2a4aade7ebd851238775b2979d33911e8f71d8619935b8bc5506176d01a3698",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000731766-26-000266",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "UNP": {
+      "digest": "80ef0ff1a60300bafe6226d4fc2590bb6004776e3845da5c2e7f7a8c3ec2412a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000100885-26-000321",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "UPS": {
+      "digest": "2b17107b11e63d49df9338f7faf8fae9326b85a17c1c52faecba7cdb600932a6",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-070246",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "URI": {
+      "digest": "2123dd760b6dd4df739c763a2050b3c8fd334236f40130be29bb506d25bcd5b8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001067701-26-000034",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "USB": {
+      "digest": "391339cb8b998bda83e83dd5dbeb3cc5ffd1821a6b4c0874481aff9fcb71e185",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000036104-26-000058",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "V": {
+      "digest": "d60617eac436495f7ef266a24be22c7b1aa363949265feffa0ea7cee4758a704",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-K",
+        "accession": "0001403161-26-000134",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "VEEV": {
+      "digest": "b7e46ed52bad765d88d605cc6c5342d582694f1b0a4a22a25ec84cf64d564a06",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001393052-26-000050",
+        "filed": "2026-12-04"
+      },
+      "transaction": null
+    },
+    "VICI": {
+      "digest": "bf560aa40346fe3d742cea1e66cfec21c7cc1f1cc1a993dead385e47863daf11",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001705696-26-000120",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "VLO": {
+      "digest": "90b851825b41e892a242b4e55c416e3872c92de73e7a0c7f13bf25fe50e9b5ca",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-067679",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "VLTO": {
+      "digest": "9e0bcc3fe467ba2ce11cf4ca73358a05f2a41f7333eaefb62b5f680cf4943363",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001967680-26-000048",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "VMC": {
+      "digest": "adf5e2baf6ea3f05d0ad52de7f630f591a6c2eea32ed52d3593cfdc5be8805e3",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-068102",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "VMRK": {
+      "digest": "5cc5f61e12a4705bb0d3fb36e1517dceb2f7451e165287a425159f5f328bb4de",
+      "kind": "reit",
+      "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-453735",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "VRSK": {
+      "digest": "9da2da71edd2c1f9f7ebef98c23b1f1312b5786fcab67475463a371c4465a335",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001437749-26-035083",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "VRSN": {
+      "digest": "d2d3e58f539c55a5239a0183817fc58c29ff352666a7428fd3ffdf495a14b4c0",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001014473-26-000039",
+        "filed": "2026-10-22"
+      },
+      "transaction": null
+    },
+    "VRT": {
+      "digest": "3c79e4e26e15eb33295cd46d33908dc52c403dcf5e85be76a4ebc479fb9a06f7",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-067893",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "VRTX": {
+      "digest": "53d90891d1a819fb2810d03a1dc6510675f510874a72340345c42573e923c434",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000875320-26-000291",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "VST": {
+      "digest": "95375821fd44467b557d5ef51f1edd175c81c94ab869c2faac63890172a5d4d1",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001692819-26-000025",
+        "filed": "2026-11-09"
+      },
+      "transaction": null
+    },
+    "VTR": {
+      "digest": "cb197cfdf07676f613855b8801c0d25a64d47b0508f1ef72430694533d5a40e4",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000740260-26-000030",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "VTRS": {
+      "digest": "e71192140a1c2652d817aea985297974d39d2187fd9a809bc887cb20a684604b",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001792044-26-000057",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "VYLR": {
+      "digest": "5aa922be2f9a5fe4c399e1420cf4e83d3ee8d8be2f2f6c5ee71a5a3377006d5a",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0002128626-26-000012",
+        "filed": "2026-11-12"
+      },
+      "transaction": null
+    },
+    "VZ": {
+      "digest": "af60a9c4fbbaf96dca39ccbe045a0988cb548e123a903d3da20c0d1d7f38f2af",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000732712-26-000052",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "WAB": {
+      "digest": "bce1da170d71bb988f0f8d60b78ac570d2443bf4708286ff9b653393b32a8d82",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-066629",
+        "filed": "2026-10-21"
+      },
+      "transaction": null
+    },
+    "WAT": {
+      "digest": "639c6e789be72dd10bd41c44c4cf7c10ae8dc645664639dbbeb4bcb04506a1f6",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-455594",
+        "filed": "2026-11-10"
+      },
+      "transaction": null
+    },
+    "WDAY": {
+      "digest": "bb4419b6b8d3b264566c14b68751c038f3b36e0eef830237b49eb2d03989b63f",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001327811-26-000058",
+        "filed": "2026-11-24"
+      },
+      "transaction": null
+    },
+    "WDC": {
+      "digest": "7e0680b514fe010ecf80e9d7e88508364ad621512e1933d9411c1f374e883afd",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-066933",
+        "filed": "2026-10-23"
+      },
+      "transaction": null
+    },
+    "WEC": {
+      "digest": "d1f5f60b454cb6af1f8fa816f6bc98a8b9e2db7005c8c25e81485a4f9f5d8ba0",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000783325-26-000107",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "WELL": {
+      "digest": "0eb3f071bfc89af2bee2bbab033f6d92ce060b105f8fa54fe0c63d8e459235bc",
+      "kind": "reit",
+      "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000766704-26-000046",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "WFC": {
+      "digest": "e96b647c93de58d937af984604deed94906fe7217f14b62b8a66803d6bf41b28",
+      "kind": "bank",
+      "method": "excess return on tangible book",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000072971-26-000327",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "WM": {
+      "digest": "1bf5e72892ece7b5a4f8f2cfcb008ec447b523e5776964c71f33baac1dfb2b0e",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-067830",
+        "filed": "2026-10-28"
+      },
+      "transaction": null
+    },
+    "WMB": {
+      "digest": "b2fabc31a105213e706635ef283b3c630a518b827325cd4f467dd5c33393f9c4",
+      "kind": "operating",
+      "method": "evEbitda",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000107263-26-000036",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "WMT": {
+      "digest": "805092541b8936a3dfde1feab11bf9eb0b7fb6ba7d850eddd8c4ee66beb19ba3",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000104169-26-000174",
+        "filed": "2026-11-30"
+      },
+      "transaction": null
+    },
+    "WRB": {
+      "digest": "c409452d59ed5ff9a30ed325f0938ce9aaa5dac36a5caf7365df3f215c4458c8",
+      "kind": "insurer",
+      "method": "excess return on book value",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0000011544-26-000048",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "WSM": {
+      "digest": "60c17989478aa44a3047ababe915a444c85f0e446abac815bebeb44a789aed1c",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000719955-26-000248",
+        "filed": "2026-11-24"
+      },
+      "transaction": null
+    },
+    "WST": {
+      "digest": "25b8ddefa52994f381799848546a08f850be84f2e68336bb360cec9bc152cac7",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000105770-26-000121",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "WTW": {
+      "digest": "164539be8960cfa0f66183d348a9dfc57c948cf2772d5d5c46603bf90bcf21f3",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-437327",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "WY": {
+      "digest": "ca557490baf610151653bbe3515705c2a47cb036aa696292c7f14f68d460a267",
+      "kind": "reit",
+      "method": "EV/EBITDA against peers (indicative: no timber peer in the index)",
+      "multiple": null,
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-441693",
+        "filed": "2026-10-30"
+      },
+      "transaction": null
+    },
+    "WYNN": {
+      "digest": "a3aec9ad4bd713e2918b2fe0595ad0152ec9a6a7124e233fdefb0815341ce079",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001174922-26-000079",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    },
+    "XEL": {
+      "digest": "afdb038204e7d4f2f6df1a65928c3eb016c4be4251ee75aa970b05f28b1c6bf6",
+      "kind": "operating",
+      "method": "priceEarnings",
+      "multiple": "priceEarnings",
+      "report": {
+        "form": "10-Q",
+        "accession": "0000072903-26-000181",
+        "filed": "2026-10-29"
+      },
+      "transaction": null
+    },
+    "XOM": {
+      "digest": "981a5a980ecf32f10a99a0c69c0e02497debfddc489d82d1b8da9e67c36e7045",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0002115436-26-000020",
+        "filed": "2026-11-02"
+      },
+      "transaction": null
+    },
+    "XYL": {
+      "digest": "452d4dbaec1506ff63d99a78798d8d08044c0fa2800a86e0b313be87d4da3769",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001524472-26-000148",
+        "filed": "2026-10-27"
+      },
+      "transaction": null
+    },
+    "XYZ": {
+      "digest": "c96da77ad91a0edb8efc27cedf0dd2104cabacd89b7f6ab60a0526a2e724cf5d",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-069524",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "YUM": {
+      "digest": "9dd87a68da64c979d82fe895c125e947f93c990ef29a1b9867a484b7814f7b93",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001041061-26-000210",
+        "filed": "2026-11-06"
+      },
+      "transaction": null
+    },
+    "ZBH": {
+      "digest": "b420eaf7c841ae2afb4a11ed67c6af08840d193929101b27670357e05c691018",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001193125-26-447203",
+        "filed": "2026-11-04"
+      },
+      "transaction": null
+    },
+    "ZBRA": {
+      "digest": "e3f1ef37a4c01f3e65f4c3d76b97854d891be89c0bec49370e4e8948126565b1",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001628280-26-069444",
+        "filed": "2026-11-03"
+      },
+      "transaction": null
+    },
+    "ZTS": {
+      "digest": "fbe5993ce66dbf77cea940b3bf182547dbc12b3dcd9c5ea271e365b3d0ed85e8",
+      "kind": "operating",
+      "method": "dcf",
+      "multiple": "evEbitda",
+      "report": {
+        "form": "10-Q",
+        "accession": "0001555280-26-000050",
+        "filed": "2026-11-05"
+      },
+      "transaction": null
+    }
+  }
+}

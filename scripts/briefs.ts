@@ -18,15 +18,21 @@ import { longDate, perShare, setDisplayCurrency } from "../src/workspace/format"
 import { digestOf, evidenceKey, specialistEvidence, unsupportedDates, validBriefQuote, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
 import { headlineOn } from "../src/workspace/headlineBand";
 import { transactionNote } from "../src/data/universe/transactionNotes";
-import { filingHold } from "../src/data/universe/filingHolds";
+import { filingHold, latestPeriodic } from "../src/data/universe/filingHolds";
 import { reviewChanges } from "./universe/briefReview";
 import { readArchive, verifyResearch } from "../src/workspace/research";
 import { createHash } from "node:crypto";
+import { cents, memoAnchor, staleReasons, storedEvidence, type DatedPin, type MemoBasis, type MemoNow, type StaleReason } from "../src/workspace/datedMemo";
+import { MEMO_BASIS, readMemoBasis, type MemoBasisFile } from "../src/workspace/memoBasis";
 
 // Reviewed memos for the current snapshot (the Dec 8 drafts stay with the
 // historical research). Each binds the exact evidence key it was written from.
 const SAVED_MEMOS = "src/ai/saved/memos-2026-12-11.json";
 const current: Record<string, SavedBrief & { evidence?: string }> = JSON.parse(readFileSync(SAVED_MEMOS, "utf8"));
+// --basis records what each memo was written on (src/workspace/memoBasis.ts), only while every memo is pinned.
+// --stale prints the dated memos a rule has withdrawn, with the reasons, as JSON for the memo-rewrite lane.
+const basisMode = process.argv.includes("--basis");
+const staleMode = process.argv.includes("--stale");
 
 async function run() {
   const research = readArchive();
@@ -48,6 +54,12 @@ async function run() {
   const published = new Set(UNIVERSE.entries.filter(hasSnapshot).map(e => e.ticker));
   for (const ticker of Object.keys(drafts)) if (!published.has(ticker)) errors.push([ticker, "Saved memo for an unpublished issuer"]);
   const file = "src/data/briefs.json";
+  const recorded: MemoBasisFile | null = basisMode ? null : readMemoBasis();
+  if (recorded && recorded.memos !== SAVED_MEMOS) errors.push(["*", "Memo basis belongs to another memo set"]);
+  const basis: Record<string, MemoBasis> = {};
+  const staleReport: Record<string, StaleReason[]> = {};
+  const datedShown: string[] = [];
+  let reviewedClose: string | null = null;
   const headlines = new Set<string>();
   const summaries = new Set<string>();
   let currentCitations = 0;
@@ -68,6 +80,9 @@ async function run() {
     let headline: number | null;
     let facts: Fact[];
     let memo: Memo;
+    // The figures the dated-memo rules read (src/workspace/datedMemo.ts): the price's range, and the multiple it is on.
+    let range: readonly [number, number] | null;
+    let multiple: MemoBasis["multiple"] = null;
     if (w.kind === "operating") {
       operating++;
       const { defaults: inputs, notes, lens, peerSeed } = w.data;
@@ -83,6 +98,9 @@ async function run() {
       });
       headline = choice.value;
       method = choice.lead === "comps" ? choice.multiple : choice.lead;
+      multiple = choice.multiple;
+      const peer = args.comps.result.implied.find(r => r.kind === choice.multiple);
+      range = peer && peer.low.perShare !== null && peer.high.perShare !== null ? [peer.low.perShare, peer.high.perShare] : null;
       memo = modelBrief(args);
     } else {
       const spec = specFor(w.kind);
@@ -94,6 +112,7 @@ async function run() {
       method = choice.method;
       // A held specialist states no current value (the operating lens is withheld by loadCompany already).
       headline = w.data.filingHold ? null : choice.perShare;
+      range = !w.data.filingHold && choice.low != null && choice.high != null ? [choice.low, choice.high] : null;
       memo = specialistBrief(w.kind, choice, quote.price, facts, Boolean(w.data.filingHold));
     }
     const key = w.kind === "operating" ? ticker : JSON.stringify([ticker, quote.price, quote.asOf]);
@@ -125,8 +144,55 @@ async function run() {
     const draft = !held && drafts[ticker]?.digest === digest ? drafts[ticker] : undefined;
     if (held) reasons.push("filing hold");
     if (!draft && reasons.length) reviewQueue[ticker] = reasons;
+    // Dated research. A memo pinned on this evidence fixes its basis, which must agree with the model it was reviewed
+    // on. A memo the evidence has moved away from keeps its own evidence and close: it stays, dated, unless a rule
+    // withdraws it (src/workspace/datedMemo.ts). Neither changes the memo or what the page shows as current.
+    const review = drafts[ticker];
+    const report = latestPeriodic(company.filings, company.identity.cik);
+    const now: MemoNow = {
+      asOf, price: quote.price, headline, range, method, held,
+      report: report ? { form: report.form, accession: report.accession, filed: report.filed } : null,
+      transaction: transactionNote(company, asOf) ?? null,
+    };
+    let dated: DatedPin | undefined;
+    if (review) {
+      const stored = storedEvidence(review.evidence ?? "");
+      const fixed: MemoBasis | undefined = draft
+        ? { digest, kind: w.kind, method, multiple, report: now.report, transaction: now.transaction }
+        : recorded?.issuers[ticker];
+      const anchor = stored && fixed ? memoAnchor(stored, fixed) : null;
+      if (!stored || stored.ticker !== ticker || !fixed || fixed.digest !== review.digest || !anchor) {
+        errors.push([ticker, "Reviewed memo has no readable basis or dated evidence"]);
+      } else if (draft) {
+        basis[ticker] = fixed;
+        reviewedClose ??= anchor.asOf;
+        if (anchor.asOf !== reviewedClose) errors.push([ticker, "Reviewed memos were written on different closes"]);
+        // The basis names the figures the rules compare; they must be the model's own, as the memo was written with them.
+        const shown = (value: number | null) => (value === null ? null : cents(perShare(value)));
+        if (anchor.asOf !== asOf || anchor.price !== shown(quote.price) || anchor.headline !== shown(headline) ||
+            (anchor.range !== null && (range === null || anchor.range[0] !== shown(range[0]) || anchor.range[1] !== shown(range[1])))) {
+          errors.push([ticker, "Memo anchor differs from the model it was reviewed on"]);
+        }
+        if (recorded && JSON.stringify(recorded.issuers[ticker]) !== JSON.stringify(fixed)) {
+          errors.push([ticker, "Memo basis differs from the model it was reviewed on"]);
+        }
+      } else {
+        // Still exactly the memo that was reviewed, and every figure and date in it found in its own stored evidence.
+        const evidenceOf = { company: req.company, asOf: stored.asOf, facts: stored.facts };
+        const text = memoText(review.memo);
+        if (!review.model || !review.reviewedBy || !review.reviewDigest || review.reviewDigest !== await digestOf(reviewKey(ticker, review)) ||
+            memoSegments(text, evidenceOf).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, evidenceOf).length) {
+          errors.push([ticker, "Dated memo does not verify against its stored evidence"]);
+        } else {
+          const stale = staleReasons(fixed, anchor, now);
+          dated = { digest: review.digest, reviewDigest: review.reviewDigest, asOf: anchor.asOf, ...(stale.length ? { stale: stale.map(r => r.code) } : {}) };
+          if (stale.length) staleReport[ticker] = stale;
+          else datedShown.push(ticker);
+        }
+      }
+    }
     const saved = draft ?? {
-      digest, savedOn: asOf, model: null, memo, ...(reasons.length ? { reviewReasons: reasons } : {}),
+      digest, savedOn: asOf, model: null, memo, ...(reasons.length ? { reviewReasons: reasons } : {}), ...(dated ? { dated } : {}),
     };
     if (saved.model) {
       authored++;
@@ -163,15 +229,26 @@ async function run() {
   if (Object.keys(reviewQueue).length) console.error(JSON.stringify({ reviewQueue }));
   console.error({
     historical: research.size, historicalCitations, currentCitations, queued: Object.keys(reviewQueue).length,
-    count, operating, authored, local: count - authored, figures, citations,
-    meanWords: count ? Math.round(words / count) : null, failures: errors.length,
+    count, operating, authored, local: count - authored, dated: datedShown.length, stale: Object.keys(staleReport).length,
+    figures, citations, meanWords: count ? Math.round(words / count) : null, failures: errors.length,
   }, errors.slice(0,12));
   if (process.argv.includes("--require-reviewed") && (count !== authored || authored !== Object.keys(drafts).length)) {
     throw new Error("The reviewed draft set must exactly match the published universe");
   }
   if (errors.length || !count) throw new Error("Invalid memo evidence");
+  if (basisMode) {
+    // Only on exactly the evidence every memo was reviewed on: afterwards nothing can recompute it.
+    if (Object.keys(basis).length !== Object.keys(drafts).length || !reviewedClose) throw new Error("Every reviewed memo must be pinned to record its basis");
+    const text = JSON.stringify({ schema: 1, memos: SAVED_MEMOS, asOf: reviewedClose, issuers: basis } satisfies MemoBasisFile, null, 2) + "\n";
+    writeFileSync(MEMO_BASIS, text);
+    console.error("Wrote " + MEMO_BASIS + " sha256 " + createHash("sha256").update(text).digest("hex"));
+    return;
+  }
   const output = JSON.stringify(archive, null, 2) + "\n";
   if (process.argv.includes("--write")) writeFileSync(file, output);
   else if (!process.argv.includes("--evidence") && readFileSync(file, "utf8") !== output) throw new Error("Stale memo archive. Review changes and run npm run memos:refresh.");
+  // For the memo-rewrite lane: every dated memo a rule withdrew, and why, with the figures on both sides.
+  if (staleMode) console.log(JSON.stringify({ memos: SAVED_MEMOS, reviewedClose: recorded?.asOf ?? null,
+    dated: datedShown, stale: staleReport }, null, 2));
 }
 void run();

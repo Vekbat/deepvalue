@@ -10,6 +10,7 @@ import { useKindWorkspace } from "@/components/workspace/KindProvider";
 import { matchingMemo, memoByline, specialistBrief, specialistEvidence, unsupportedDates, validBriefQuote } from "@/workspace/brief";
 import type { KindHeadline, KindMemoFact } from "@/workspace/kinds/types";
 import { longDate, perShare } from "@/workspace/format";
+import { DatedMemoLink, DatedMemoSection, MemoRefreshNotice, verifiedDated } from "./DatedMemo";
 
 export function ResearchLink({ ticker, asOf }: { ticker: string; asOf?: string }) {
   return asOf ? (
@@ -49,7 +50,7 @@ function SpecialistProse({ text, id, facts }: { text: string; id: string; facts:
 export function SpecialistBrief({ facts, head, children, source, warning }: {
   facts: KindMemoFact[]; head: KindHeadline; children: ReactNode; source: ReactNode; warning?: string | null;
 }) {
-  const { company, kind, quote, reviewedAsOf, savedMemo, settings, defaults, filingHold } = useKindWorkspace();
+  const { company, kind, quote, reviewedAsOf, savedMemo, datedMemo, memoRefresh, settings, defaults, filingHold } = useKindWorkspace();
   // Written from the same evidence as the saved brief (scripts/briefs.ts): a held issuer's is the hold.
   const local = specialistBrief(kind, head, quote?.price ?? null, specialistEvidence(facts, filingHold), Boolean(filingHold));
   // A held issuer's model evidence values it on current inputs: none of it is shown while the hold stands. The brief
@@ -72,18 +73,30 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
   const prose = (text: string, id: string) => <SpecialistProse text={text} id={id} facts={evidence} />;
   const segments = memoSegments(memoText(memo), request);
   const invalid = !verified(memoText(memo));
-  const research = <ResearchLink ticker={company.identity.ticker} asOf={reviewedAsOf} />;
+  // Once the evidence has moved on: the reviewed memo as dated research beneath the live brief, read from its own
+  // stored evidence whatever the settings on screen, or why it was withdrawn. Never for a held issuer.
+  const dated = filingHold ? undefined : verifiedDated(datedMemo, company.identity.name);
+  const refresh = filingHold ? undefined : memoRefresh;
+  const research = <><ResearchLink ticker={company.identity.ticker} asOf={reviewedAsOf} /><DatedMemoLink dated={dated} /></>;
+  const datedSection = dated ? <DatedMemoSection dated={dated} company={company.identity.name} /> : null;
   if (invalidQuote || invalid) return (
-    <Exhibit lead title="Current model brief unavailable" actions={research} source={source}>
-      <p role="alert">A claim could not be verified against the model evidence.</p>
-    </Exhibit>
+    <>
+      <Exhibit lead title="Current model brief unavailable" actions={research} source={source}>
+        <p role="alert">A claim could not be verified against the model evidence.</p>
+      </Exhibit>
+      {datedSection}
+    </>
   );
   return (
-    <Exhibit lead title={prose(memo.headline, "title")} actions={research} source={source}>
-      <p className="mb-3 font-semibold text-claret">{saved ? memoByline(saved) : "Current model brief"}{quote && " · Price on " + longDate(quote.asOf)}</p>
-      {warning && !filingHold && <p className="mb-3 text-ink-2">{warning}</p>}
-      <MemoArticle memo={memo} prose={prose} />
-      {!filingHold && <MemoEvidence segments={segments} facts={evidence}>{children}</MemoEvidence>}
-    </Exhibit>
+    <>
+      <Exhibit lead title={prose(memo.headline, "title")} actions={research} source={source}>
+        <p className="mb-3 font-semibold text-claret">{saved ? memoByline(saved) : "Current model brief"}{quote && " · Price on " + longDate(quote.asOf)}</p>
+        {warning && !filingHold && <p className="mb-3 text-ink-2">{warning}</p>}
+        <MemoRefreshNotice refresh={refresh} />
+        <MemoArticle memo={memo} prose={prose} />
+        {!filingHold && <MemoEvidence segments={segments} facts={evidence}>{children}</MemoEvidence>}
+      </Exhibit>
+      {datedSection}
+    </>
   );
 }

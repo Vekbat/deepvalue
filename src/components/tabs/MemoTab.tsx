@@ -7,6 +7,7 @@ import { matchingMemo, memoByline, modelBrief, unsupportedDates, validBriefQuote
 import { MemoEvidence } from "./MemoEvidence";
 import { MemoArticle, renderMemoProse } from "./MemoArticle";
 import { ResearchLink } from "./SavedBrief";
+import { DatedMemoLink, DatedMemoSection, MemoRefreshNotice, verifiedDated } from "./DatedMemo";
 import { longDate } from "@/workspace/format";
 import { useAiStatus } from "@/components/ai/useAiStatus";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -134,7 +135,7 @@ const plural = (count: number, one: string, many: string): string => (count === 
 
 /** The reviewed memo while the model still matches its evidence, else the current model interpretation; optional custom AI prose after edits. */
 export function MemoTab() {
-  const { company, subject, quote, results, comps, precedents, notes, store, lens, edited, reviewedAsOf, savedMemo } = useWorkspace();
+  const { company, subject, quote, results, comps, precedents, notes, store, lens, edited, reviewedAsOf, savedMemo, datedMemo, memoRefresh } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const status = useAiStatus();
   const name = company.identity.name;
@@ -142,6 +143,10 @@ export function MemoTab() {
   // Held for an unresolved SEC filing: no reviewed memo and no custom AI memo, since either would describe a valuation
   // that is not published. The server refuses one too (src/app/api/ai/memo/route.ts).
   const held = Boolean(lens?.filingHold);
+  // Once the evidence has moved on: the reviewed memo as dated research beneath the live brief, read from its own
+  // stored evidence whatever is on screen, or why it was withdrawn. Never for a held issuer.
+  const dated = useMemo(() => (held ? undefined : verifiedDated(datedMemo, name)), [held, datedMemo, name]);
+  const refresh = held ? undefined : memoRefresh;
 
   const evidence = useMemo(() => ({ company, subject, quote, inputs, results, comps, precedents, notes, lens }), [company, subject, quote, inputs, results, comps, precedents, notes, lens]);
   const invalidQuote = quote !== null && !validBriefQuote(ticker, quote);
@@ -262,12 +267,16 @@ export function MemoTab() {
       ? "Written from the saved assumptions and filings, and checked against them. Edit the model to test a different case. For educational use only."
       : "Saved assumptions and filings. Edit the model to test a different case. For educational use only.";
 
-  const research = <ResearchLink ticker={ticker} asOf={reviewedAsOf} />;
+  const research = <><ResearchLink ticker={ticker} asOf={reviewedAsOf} /><DatedMemoLink dated={dated} /></>;
+  const datedSection = dated ? <DatedMemoSection dated={dated} company={name} /> : null;
   if (invalidQuote || (!custom && struck.length) || unsupportedDates(memoText(shown.memo), reading).length) return (
-    <Exhibit lead title="Current model brief unavailable" actions={research} source={sourceLine}>
-      <p role="alert">A claim could not be verified against the model evidence.</p>
-      {custom && <TextButton onClick={() => setWritten(null)}>Return to model brief</TextButton>}
-    </Exhibit>
+    <>
+      <Exhibit lead title="Current model brief unavailable" actions={research} source={sourceLine}>
+        <p role="alert">A claim could not be verified against the model evidence.</p>
+        {custom && <TextButton onClick={() => setWritten(null)}>Return to model brief</TextButton>}
+      </Exhibit>
+      {datedSection}
+    </>
   );
 
   const words = facts.filter((fact) => !fact.source);
@@ -277,6 +286,7 @@ export function MemoTab() {
   const rows = factRows(facts, given);
 
   return (
+    <>
     <Exhibit
       lead
       title={title}
@@ -303,6 +313,7 @@ export function MemoTab() {
           </div>
         )}
         {custom && <TextButton onClick={() => setWritten(null)} disabled={working}>Return to model brief</TextButton>}
+        {!custom && <MemoRefreshNotice refresh={refresh} />}
         {checkLine()}
         <MemoArticle memo={shown.memo} prose={(text, id) => <Prose id={id} text={text} reading={reading} />} />
       </div>
@@ -328,5 +339,7 @@ export function MemoTab() {
         )}
       </MemoEvidence>
     </Exhibit>
+    {datedSection}
+    </>
   );
 }

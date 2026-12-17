@@ -1,0 +1,117 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { memoSegments, memoText } from "@/ai/memoText";
+import { useSelection, useShell } from "@/components/shell/ShellContext";
+import { Notice } from "@/components/ui/Notice";
+import { memoByline, unsupportedDates } from "@/workspace/brief";
+import { closeLabel, staleSentence, type DatedMemo, type MemoRefresh } from "@/workspace/datedMemo";
+import type { KindMemoFact } from "@/workspace/kinds/types";
+import { MemoArticle, renderMemoProse } from "./MemoArticle";
+import { MemoEvidence } from "./MemoEvidence";
+
+// =============================================================================
+// THE REVIEWED MEMO AS DATED RESEARCH
+// Once a refresh moves the evidence a reviewed memo was written on, the Memo tab leads with the live brief and keeps
+// the reviewed memo beneath it, under its close. Every figure in it is read from the evidence stored with it, never
+// from the model on screen, and says so: its label, its close and the stored value open in the sources panel. A memo
+// a rule has withdrawn (src/workspace/datedMemo.ts) is not shown; the live brief says it is being refreshed.
+// =============================================================================
+
+export const DATED_MEMO_ID = "reviewed-memo";
+
+/** The dated memo, if every figure and date in it is found in its own stored evidence; otherwise none is shown. */
+export function verifiedDated(dated: DatedMemo | undefined, company: string): DatedMemo | undefined {
+  if (!dated) return undefined;
+  const request = { company, asOf: dated.asOf, facts: dated.facts };
+  const text = memoText(dated.memo);
+  return memoSegments(text, request).some((s) => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length
+    ? undefined : dated;
+}
+
+/** Beside the live brief's other links: down to the dated memo beneath it. */
+export function DatedMemoLink({ dated }: { dated: DatedMemo | undefined }) {
+  return dated ? (
+    <a className="inline-flex min-h-11 items-center font-semibold text-claret underline underline-offset-2 hover:no-underline" href={"#" + DATED_MEMO_ID}>
+      Reviewed memo · {closeLabel(dated.asOf)}
+    </a>
+  ) : null;
+}
+
+/** Under the live brief's byline, when a rule has withdrawn the dated memo: why, in words, and what stands meanwhile. */
+export function MemoRefreshNotice({ refresh }: { refresh: MemoRefresh | undefined }) {
+  if (!refresh) return null;
+  return (
+    <div className="mb-4 max-w-[78ch]" data-memo-refresh={refresh.reasons.join(" ")}>
+      <Notice>
+        The reviewed memo from the {closeLabel(refresh.asOf)} is withdrawn while it is refreshed: {staleSentence(refresh.reasons)}.
+        This brief is calculated from the latest close.
+      </Notice>
+    </div>
+  );
+}
+
+/** The reviewed memo, dated, beneath the live brief. Every figure opens the stored fact it was written from. */
+export function DatedMemoSection({ dated, company }: { dated: DatedMemo; company: string }) {
+  const { store } = useShell();
+  const selected = useSelection((state) => state.selected?.id);
+  const close = closeLabel(dated.asOf);
+  const request = { company, asOf: dated.asOf, facts: dated.facts };
+  // Each stored fact, sourced as itself at that close: a dated figure never opens a current one.
+  const facts: KindMemoFact[] = dated.facts.map((fact) => ({
+    group: close, label: fact.label, value: fact.value,
+    source: { kind: "entry", note: `Stored with the reviewed memo at the ${close}: ${fact.value}. Not updated after that close.` },
+  }));
+  const prose = (text: string, id: string): ReactNode => renderMemoProse(memoSegments(text, request), (segment, index) => {
+    const fact = facts[segment.fact!]!;
+    const key = `dated/${id}/${index}`;
+    return (
+      <button
+        type="button"
+        className="cell cell-inline figures"
+        data-cell-id={key}
+        data-source="entry"
+        aria-pressed={selected === key}
+        aria-label={`${segment.text}: ${fact.label}, at the ${close}. Show the stored evidence.`}
+        title={`At the ${close}`}
+        onClick={() => store.getState().select({ id: key, label: fact.label, period: close, display: segment.text, source: fact.source! })}
+      >
+        {segment.text}
+      </button>
+    );
+  });
+  const segments = memoSegments(memoText(dated.memo), request);
+  return (
+    <section
+      id={DATED_MEMO_ID}
+      aria-labelledby={DATED_MEMO_ID + "-label"}
+      data-dated-memo={dated.asOf}
+      className="scroll-mt-[calc(var(--sheet-sticky-top,0px)+1rem)] border-t border-ink pt-3 pb-8"
+    >
+      {/* The close comes first, before any figure, so nothing in the memo reads as current. */}
+      <p id={DATED_MEMO_ID + "-label"} className="font-semibold text-claret">Reviewed memo · {close}</p>
+      <h2 className="mt-1 max-w-[78ch] text-head leading-snug font-semibold text-balance text-ink [overflow-wrap:anywhere]">
+        {prose(dated.memo.headline, "title")}
+      </h2>
+      <p className="mt-1 mb-4 max-w-[78ch] text-ink-2">
+        {memoByline({ digest: "", savedOn: dated.savedOn, model: dated.model, reviewedBy: dated.reviewedBy, memo: dated.memo })}. Written from the
+        model evidence at the {close}: every figure in it is as of that close, not the latest one, and opens the evidence stored with it.
+      </p>
+      <MemoArticle memo={dated.memo} prose={prose} />
+      <MemoEvidence segments={segments} facts={facts} dated={{ close }}>
+        <p className="mb-2 text-ink-2">Every input and note the memo was written from, as stored at the {close}.</p>
+        <dl className="text-table max-w-[78ch]">
+          {dated.facts.map((fact, i) => (
+            <div key={`${fact.label}-${i}`} className="grid grid-cols-[minmax(0,22rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1 max-[47.5rem]:grid-cols-1 [overflow-wrap:anywhere]">
+              <dt className="text-ink-2">{fact.label}</dt>
+              <dd className="text-ink">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </MemoEvidence>
+      <footer className="mt-2 text-note leading-normal text-ink-3 [overflow-wrap:anywhere]">
+        <p>Saved assumptions and filings at the {close}. Later prices, filings and edits are excluded. For educational use only.</p>
+      </footer>
+    </section>
+  );
+}

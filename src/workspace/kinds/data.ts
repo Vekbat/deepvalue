@@ -14,6 +14,10 @@ export interface KindWorkspaceData {
   filedReleases?: import("@/data/universe/filingHolds").FiledRelease[];
   reviewedAsOf?: string;
   savedMemo?: import("@/workspace/brief").SavedMemo;
+  /** The reviewed memo, dated, once the evidence has moved on (src/workspace/datedMemo.ts). */
+  datedMemo?: import("@/workspace/datedMemo").DatedMemo;
+  /** A dated memo a rule has withdrawn: its close and why. */
+  memoRefresh?: import("@/workspace/datedMemo").MemoRefresh;
   kind: SectorKind;
   company: CompanyFinancials;
   quote: MarketQuote | null;

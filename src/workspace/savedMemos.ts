@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import published from "@/data/briefs.json";
-import { publicBrief, resolveBrief, type PublishedBrief, type SavedBrief, type SavedMemo } from "./brief";
+import { publicBrief, resolveBrief, unsupportedDates, type PublishedBrief, type SavedBrief, type SavedMemo } from "./brief";
+import { memoSegments, memoText } from "@/ai/memoText";
+import { storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
 
 // Reviewed memos for the current snapshot. Read from disk at request time, as
 // the company snapshots are, so the company route does not compile them in.
@@ -24,4 +26,30 @@ export async function savedMemoFor(ticker: string, index: Record<string, Publish
   if (typeof draft.evidence !== "string" || sha(draft.evidence) !== draft.digest) return undefined;
   const brief = publicBrief(await resolveBrief(ticker, index[ticker], draft));
   return brief?.model ? { ...brief, evidence: draft.evidence } : undefined;
+}
+
+/**
+ * Once a refresh moves the evidence, the reviewed memo the issuer's local brief is pinned to (briefs.json `dated`):
+ * dated research with the stored evidence it was written from, or, when a rule has withdrawn it, only its close and
+ * the rules' reasons. Nothing when the pin, digests, review or any figure or date in it fails to verify against its
+ * own stored evidence. A held issuer's page never asks (src/app/company/[ticker]/page.tsx).
+ */
+export async function datedMemoFor(ticker: string, company: string, index: Record<string, PublishedBrief> = published as Record<string, PublishedBrief>,
+  memos: Record<string, Draft> = drafts()): Promise<{ dated: DatedMemo } | { refresh: MemoRefresh } | undefined> {
+  if (!Object.hasOwn(index, ticker) || !Object.hasOwn(memos, ticker)) return undefined;
+  const entry = index[ticker]!;
+  const pin = "memo" in entry ? entry.dated : undefined;
+  if (!pin) return undefined;
+  const draft = memos[ticker]!;
+  if (typeof draft.evidence !== "string" || sha(draft.evidence) !== draft.digest) return undefined;
+  const stored = storedEvidence(draft.evidence);
+  if (!stored || stored.ticker !== ticker || stored.asOf !== pin.asOf) return undefined;
+  const brief = publicBrief(await resolveBrief(ticker, { digest: pin.digest, reviewDigest: pin.reviewDigest }, draft));
+  if (!brief?.model) return undefined;
+  if (pin.stale?.length) return { refresh: { asOf: pin.asOf, reasons: [...pin.stale] } };
+  const request = { company, asOf: stored.asOf, facts: stored.facts };
+  const text = memoText(brief.memo);
+  if (memoSegments(text, request).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length) return undefined;
+  return { dated: { asOf: stored.asOf, savedOn: brief.savedOn, model: brief.model, ...(brief.reviewedBy ? { reviewedBy: brief.reviewedBy } : {}),
+    memo: brief.memo, facts: stored.facts } };
 }
