@@ -141,7 +141,8 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
   const drafterPrice = listPrice(DRAFTER_MODEL);
   const mode = choice(env.DEEPVALUE_MEMO_REVIEW_MODE, ["batch", "sync"] as const, DEFAULT_REVIEW_MODE, "DEEPVALUE_MEMO_REVIEW_MODE");
   const effort = choice(env.DEEPVALUE_MEMO_REVIEWER_EFFORT, EFFORTS, DEFAULT_REVIEWER_EFFORT, "DEEPVALUE_MEMO_REVIEWER_EFFORT");
-  const pilot = env.DEEPVALUE_MEMO_PILOT === "true";
+  // Like a cap, a malformed pilot switch is never read as off.
+  const pilot = choice(env.DEEPVALUE_MEMO_PILOT, ["true", "false"] as const, "false", "DEEPVALUE_MEMO_PILOT") === "true";
   const runCap = dollars(env.DEEPVALUE_MEMO_RUN_CAP_USD, DEFAULT_RUN_CAP, "DEEPVALUE_MEMO_RUN_CAP_USD");
   // DEEPVALUE_MEMO_REVIEWER_PRICE is always the Batch price, whatever the mode, so switching to synchronous reviews
   // can never price them at the Batch discount: they reserve and count at twice it.

@@ -355,6 +355,9 @@ describe("memo lane: what the caps admit at the default prices", () => {
     expect(full.p.jobs.length).toBe(affordable(full.costs, full.fixed, 100));
     // The next memo would not fit.
     expect(full.p.ceiling + full.costs[full.p.jobs.length]!).toBeGreaterThan(100);
+    // A malformed switch fails like a malformed cap, never read as off.
+    expect(() => laneConfig({ DEEPVALUE_MEMO_PILOT: "yes" } as unknown as NodeJS.ProcessEnv)).toThrow(/^DEEPVALUE_MEMO_PILOT must be one of true, false/);
+    expect(laneConfig({ DEEPVALUE_MEMO_PILOT: "false" } as unknown as NodeJS.ProcessEnv).pilot).toBe(false);
     const pilot = admit({ DEEPVALUE_MEMO_PILOT: "true" });
     expect(pilot.cfg).toMatchObject({ pilot: true, runCap: 25, maxMemos: 25 });
     expect(pilot.p.jobs.length).toBeLessThanOrEqual(25);
