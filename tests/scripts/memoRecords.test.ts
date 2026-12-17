@@ -220,9 +220,13 @@ describe("memo lane: the collect step", () => {
     return path;
   }
 
+  /** The lane on: the switches the workflow passes to the collect steps. */
+  const ON = { DEEPVALUE_MEMO_AI: "true" };
+
   /** The find part with the fake GitHub and no key, then the read part with the fake OpenAI and a `gh` that only records being called. */
   function collect(root: string, bin: string, env: Record<string, string>) {
-    const find = runStep(root, bin, ["collect", "find"], { STALE_FILE: env.STALE_FILE! });
+    env = { ...ON, ...env };
+    const find = runStep(root, bin, ["collect", "find"], { STALE_FILE: env.STALE_FILE!, DEEPVALUE_MEMO_AI: env.DEEPVALUE_MEMO_AI ?? "", DEEPVALUE_STOP: env.DEEPVALUE_STOP ?? "" });
     expect(find.out.status, find.out.stderr).toBe(0);
     if (find.output !== "mode=read\n") return { find, read: null };
     rmSync(join(root, "output"));
@@ -271,7 +275,7 @@ describe("memo lane: the collect step", () => {
       gh.runs([{ id: 200, created, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
       gh.artifact(200, pendingArtifact(200, 1), { "plan.json": carried.p, "drafts.json": carried.drafts, "review-batch.json": carried.batch });
       writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
-      return collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) });
+      return { root, ...collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) }) };
     };
     const honest = collectWith(left).read!;
     const honestCents = (honest.lane("settle.json") as { cents: number }).cents;
@@ -298,11 +302,21 @@ describe("memo lane: the collect step", () => {
     const edited = structuredClone(left);
     const record = edited.drafts.records.find((r) => r.status === "drafted")!;
     record.memo!.summary = record.memo!.summary.replace(/\.$/, ", and more.");
-    const step = collectWith(edited).read!;
+    const collected = collectWith(edited);
+    const step = collected.read!;
     const result = await assemble({ plan: step.lane("plan.json"), drafts: step.lane("drafts.json"), reviews: step.lane("reviews.json"), stale: left.stale, saved: SAVED,
       config: step.lane("plan.json").config, savedOn: "2026-12-18", collected: { run: "200", attempt: "1" } });
     expect(result.decision).toBe("none");
     expect(result.records).toEqual({});
+    // run.ts assemble discards it, with the reasons in its settle record, for the workflow to upload now (it publishes
+    // nothing, so the step ends red for the owner, and writes no memo).
+    rmSync(join(collected.root, "output"));
+    const assembled = runStep(collected.root, join(collected.root, "trap"), ["assemble"], ON);
+    expect(assembled.out.status).toBe(1);
+    expect(assembled.output).toBe("publish=false\ndiscard=true\n");
+    const discarded = assembled.lane("settle.json") as { name: string; note: string };
+    expect(discarded.name).toBe(step.output.split("\n")[0]!.replace(/^settle=/, ""));
+    expect(discarded.note).toMatch(/^collected; nothing proposed: .*is not of the request it answers/);
   }, 240_000);
 
   it("waits, calling nothing new, while the batch still runs; plans when nothing is pending", async () => {
@@ -325,6 +339,42 @@ describe("memo lane: the collect step", () => {
     // The plan reuses this listing instead of reading every run again.
     expect(plain.lane("runs.json").runs.map((r: { id: number }) => r.id)).toEqual([200]);
   }, 120_000);
+
+  it("with the stop switch on or paid AI off, reads no run, no batch and no provider, and settles nothing", async () => {
+    const left = await pendingRun("completed");
+    const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
+    for (const switches of [{ DEEPVALUE_MEMO_AI: "true", DEEPVALUE_STOP: "true" }, { DEEPVALUE_MEMO_AI: "false" }] as Record<string, string>[]) {
+      const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
+      // A finished batch is waiting, and a day-old unreadable one: either would be read or settled with the lane on.
+      const trap = join(root, "trap");
+      mkdirSync(trap, { recursive: true });
+      writeFileSync(join(trap, "gh"), `#!/bin/sh\ntouch "${root}/gh-called"\nexit 1\n`, { mode: 0o700 });
+      const mock = join(root, "fetch-trap.mjs");
+      writeFileSync(mock, `import { writeFileSync } from "node:fs";\nglobalThis.fetch = async () => { writeFileSync(${JSON.stringify(join(root, "fetch-called"))}, ""); return new Response("{}", { status: 500 }); };\n`);
+      writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
+      const find = runStep(root, trap, ["collect", "find"], { STALE_FILE: join(root, "stale.json"), ...switches });
+      expect(find.out.status, find.out.stderr).toBe(0);
+      expect(find.output).toBe("mode=plan\n");
+      expect(find.summary).toMatch(/^\*\*Memo lane: no calls\.\*\* Paid AI is off \((DEEPVALUE_STOP is true|DEEPVALUE_MEMO_AI is not set to true)\): no review batch is read or settled/);
+      // The read part, even if reached with a batch in hand and the key, reads nothing.
+      mkdirSync(join(root, "lane"), { recursive: true });
+      writeFileSync(join(root, "lane", "collecting.json"), JSON.stringify({ month: MONTH, target: { run: 200, attempt: 1 }, plan: left.p, drafts: left.drafts, batch: left.batch }));
+      rmSync(join(root, "output"));
+      const read = runStep(root, trap, ["collect", "read"], { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: mock, ...switches });
+      expect(read.out.status, read.out.stderr).toBe(0);
+      expect(read.output).toBe("mode=wait\n");
+      for (const called of ["gh-called", "fetch-called"]) expect(existsSync(join(root, called)), called).toBe(false);
+      expect(existsSync(join(root, "lane", "settle.json"))).toBe(false);
+      expect(existsSync(join(root, "lane", "reviews.json"))).toBe(false);
+    }
+    // The same batch with the lane on is read (the control).
+    const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
+    const gh = fakeGitHub(root);
+    gh.runs([{ id: 200, created: `${MONTH}-02T10:00:00Z`, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
+    gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
+    writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
+    expect(collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) }).read!.output).toMatch(/mode=assemble\n$/);
+  }, 240_000);
 
   it("settles a batch whose record cannot be read a day after it was sent at what its run counted, and plans", () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));

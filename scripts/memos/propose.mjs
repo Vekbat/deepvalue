@@ -7,12 +7,16 @@
 // scratch, commits the exact checked tree on the base as the bot, pushes a
 // memos/ branch, opens a pull request and dispatches the required CI against
 // the bound snapshot and tree. It never merges: the owner reviews and merges.
+// When the lane collected a review batch an earlier run left running (after a
+// release, by dispatch, or on the daily schedule, which only collects), the
+// settle record that replaces that run's count is written here, once the pull
+// request with its memos exists: never before the memos are safely proposed.
 // =============================================================================
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdtempSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";
@@ -22,7 +26,7 @@ const repo = "Vekbat/deepvalue";
 const BOT = "github-actions[bot]";
 
 assert(env.GITHUB_ACTIONS === "true" && env.GITHUB_REPOSITORY === repo && env.GITHUB_REF === "refs/heads/main", "Runs only on the default branch of " + repo);
-assert(["workflow_run", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME), "Runs only after a data release or by dispatch");
+assert(["workflow_run", "workflow_dispatch", "schedule"].includes(env.GITHUB_EVENT_NAME), "Runs only after a data release, by dispatch or on the daily collection");
 assert(env.DEEPVALUE_STOP !== "true", "Stopped by DEEPVALUE_STOP");
 assert(env.DEEPVALUE_MEMO_AI === "true", "DEEPVALUE_MEMO_AI is not set to true");
 const { BASE: base, TREE: tree, SNAPSHOT: snapshot, PATCH: patchSha, RESULT: resultSha, GITHUB_SHA: sha } = env;
@@ -55,6 +59,19 @@ assert(result.planted.every((p) => p.code === "caught" && p.reviewer === "reject
   "A planted fault was not caught by the code checks and rejected outright by the reviewer");
 const rewritten = result.memos.filter((m) => m.outcome === "rewritten").map((m) => m.ticker);
 assert(rewritten.length > 0 && rewritten.every((t) => /^[A-Z][A-Z0-9.-]{0,9}$/.test(t)), "No rewritten memo");
+
+// The review batch this run collected, if it did: the settle record must name this run and attempt, and the earlier
+// run, attempt and batch the result says it collected. The daily schedule only collects, so it proposes nothing else.
+const collected = result.review?.collected ?? null;
+const SETTLE = /^memo-ledger-(\d{4}-\d{2})-r(\d+)-a(\d+)-settle-r(\d+)-a(\d+)-(batch_[A-Za-z0-9]+)-(\d+)$/;
+const settle = SETTLE.exec(env.SETTLE ?? "");
+if (env.GITHUB_EVENT_NAME === "schedule") assert(collected, "The daily run proposes only the memos of a review batch it collected");
+if (collected) {
+  assert(settle && settle[2] === env.GITHUB_RUN_ID && settle[3] === env.GITHUB_RUN_ATTEMPT && settle[4] === collected.run && settle[5] === collected.attempt &&
+    settle[6] === result.review.batch, "The settle record does not name this run and the review batch it collected");
+} else {
+  assert.equal(env.SETTLE ?? "", "", "A settle record for a run that collected no review batch");
+}
 
 // 2. The patch on the base gives exactly the bound tree, in a throwaway index.
 const index = join(mkdtempSync(join(tmpdir(), "memo-propose-")), "index");
@@ -105,7 +122,16 @@ const body = [
   "Nothing merges automatically. Review the memos and merge once CI passes.",
 ].join("\n\n");
 const pr = api("pulls", { head: branch, base: "main", title, body });
-api("actions/workflows/ci.yml/dispatches", { ref: branch, inputs: { snapshot, tree } });
-note(`Memo proposal ${pr.html_url} (${rewritten.length} memo(s)). CI dispatched on ${branch} for tree ${tree}.`);
 output("pr", pr.html_url);
 output("head", head);
+// The collected batch's memos are now safely proposed: its settle record, for the next step to upload, even if the
+// CI dispatch below fails.
+if (collected) {
+  const folder = join(env.RUNNER_TEMP ?? tmpdir(), "settle");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "settle.json"), JSON.stringify({ name: settle[0], settled: { run: Number(collected.run), attempt: Number(collected.attempt), batch: settle[6] },
+    cents: Number(settle[7]), note: `collected and proposed in ${pr.html_url}` }, null, 2) + "\n");
+  output("settle", settle[0]);
+}
+api("actions/workflows/ci.yml/dispatches", { ref: branch, inputs: { snapshot, tree } });
+note(`Memo proposal ${pr.html_url} (${rewritten.length} memo(s)). CI dispatched on ${branch} for tree ${tree}.`);

@@ -2,13 +2,14 @@
 // MEMO LANE: THE STEPS OF .github/workflows/memos.yml
 //   run.ts collect find   no keys: a review batch an earlier run on main left running and no run settled
 //   run.ts collect read   OPENAI_API_KEY only, no paid call: that batch's status and results
-//   run.ts ledger settled no keys: the collected batch's settle record is listed under this run
 //   run.ts plan           no keys: decide, plant, name the reserve
 //   run.ts ledger confirm no keys: the reserve is listed under this run before any call
 //   run.ts guard          no keys: main has not moved and no data refresh is running
 //   run.ts draft          ANTHROPIC_API_KEY only
 //   run.ts review         OPENAI_API_KEY only
-//   run.ts assemble       no keys: edits, checks, gates; writes the new memos
+//   run.ts assemble       no keys: edits, checks, gates; writes the new memos; a collected batch whose memos
+//                         publish nothing is settled here (discard=true), one whose memos are proposed is
+//                         settled by the propose job once the pull request exists
 //   run.ts patch          no keys: the proposal patch, checked (scripts/memos/allowed.mjs)
 //   run.ts ledger actual  no keys: the name of this run's actual (or pending) spend artifact
 //   run.ts status         no keys: the weekly status report
@@ -205,16 +206,30 @@ function pendingState(folder: string, ref: { run: number; attempt: number }, cou
 /** What the find step hands the read step: the batch to read and what its run left with it. */
 interface Collecting { month: string; target: { run: number; attempt: number }; plan: SavedPlan; drafts: DraftState; batch: ReviewBatch }
 
+/** Why collection must not run now, or null: paid AI is off or the stop switch is on (scripts/refresh/policy.ts). */
+function halted(): string | null {
+  const policy = paidAI(env);
+  return policy.memos ? null : `Paid AI is off (${policy.reason}): no review batch is read or settled, and a batch left running stays counted at its ceiling until the lane is back on`;
+}
+
 /**
  * First in every lane run, with the GitHub token and no key: a review batch an earlier run on main left running and
  * no run has settled. Found and readable: `collecting.json` for the read step (mode=read). Nothing pending:
  * mode=plan. A batch whose record cannot be read a day after it was sent is settled at what the earlier run already
- * counted for it (mode=plan); before that, this run waits (mode=wait). No paid call is made here.
+ * counted for it (mode=plan); before that, this run waits (mode=wait). With paid AI off or stopped, nothing is
+ * listed, read or settled (mode=plan: the plan then says why it calls nothing). No paid call is made here.
  */
 async function collectFindStep() {
   const month = monthOf(clock());
   rmSync(file("runs.json"), { force: true });
   rmSync(file("collecting.json"), { force: true });
+  rmSync(file("settle.json"), { force: true });
+  const off = halted();
+  if (off) {
+    summary(`**Memo lane: no calls.** ${off}.`);
+    output("mode", "plan");
+    return;
+  }
   let runs: ListedRun[];
   try {
     runs = ledgerRuns(month);
@@ -260,7 +275,13 @@ async function collectFindStep() {
   settle(month, { ...target, batch: own.batch ?? null }, cents, "unreadable or unverifiable a day after it was sent: settled at what the run counted", "plan");
 }
 
-/** The settle record that replaces an earlier run's count for its review batch, and what this run does next. */
+/**
+ * The settle record that replaces an earlier run's count for its review batch (`settle.json`, named in the `settle`
+ * output), and what this run does next. The find step's settle is uploaded at once: it settles at what the run
+ * already counted. A collected batch's settle is uploaded only once its outcome is safe: by the propose job once the
+ * pull request with its memos exists, or after assemble when those memos publish nothing, with the reasons. A run
+ * that fails between the two leaves the batch unsettled, and the next run collects it again.
+ */
 function settle(month: string, target: { run: number; attempt: number; batch: string | null }, cents: number, note: string, mode: "plan" | "assemble") {
   const name = settleName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", target, cents);
   write("settle.json", { name, settled: { run: target.run, attempt: target.attempt, batch: target.batch }, cents, note });
@@ -269,11 +290,18 @@ function settle(month: string, target: { run: number; attempt: number; batch: st
 }
 
 /**
- * With the OpenAI key and no GitHub token: the batch the find step found. Ended: its reviews are read, a settle
- * record replaces the earlier run's count with what it cost, and this run publishes those memos instead of planning
- * new ones (mode=assemble). Still running: this run calls nothing more (mode=wait). No paid call is made here.
+ * With the OpenAI key and no GitHub token: the batch the find step found. Ended: its reviews are read, the settle
+ * record that will replace the earlier run's count with what it cost is written, and this run publishes those memos
+ * instead of planning new ones (mode=assemble). Still running: this run calls nothing more (mode=wait). With paid AI
+ * off or stopped, nothing is read (mode=wait). No paid call is made here.
  */
 async function collectReadStep() {
+  const off = halted();
+  if (off) {
+    summary(`**Memo lane: no calls.** ${off}.`);
+    output("mode", "wait");
+    return;
+  }
   const found = read<Collecting>("collecting.json");
   const key = env.OPENAI_API_KEY?.trim();
   if (!key) {
@@ -296,7 +324,7 @@ async function collectReadStep() {
   write("stale.json", stale);
   write("collected.json", { run: String(found.target.run), attempt: String(found.target.attempt), batch: batch.batch });
   const total = found.drafts.spent + reviews.spent;
-  summary(`**Memo lane: collected review batch ${batch.batch}** from run ${found.target.run} (sent ${batch.submitted}, ${batch.status}). That run cost ${money(total)}: drafts ${money(found.drafts.spent)}, reviews ${money(reviews.spent)}${unknownNote(reviews.unknown)}. Its ledger count is settled at that.`);
+  summary(`**Memo lane: collected review batch ${batch.batch}** from run ${found.target.run} (sent ${batch.submitted}, ${batch.status}). That run cost ${money(total)}: drafts ${money(found.drafts.spent)}, reviews ${money(reviews.spent)}${unknownNote(reviews.unknown)}.${batch.mismatch ? " " + batch.mismatch + "." : ""} Its ledger count is settled at that once its memos are proposed, or found to publish nothing.`);
   settle(found.month, { ...found.target, batch: found.batch.batch }, upCents(total), "collected", "assemble");
 }
 
@@ -430,6 +458,14 @@ async function assembleStep() {
   if (result.decision === "publish") writeFileSync(REWRITTEN_MEMOS, writeRewritten(set.historical, set.rewritten, result.records));
   summary(resultSummary(result));
   output("publish", result.decision === "publish" ? "true" : "false");
+  if (collected) {
+    // A collected batch whose memos publish nothing is discarded here, with the reasons, and settled now. One whose
+    // memos publish is settled by the propose job once its pull request exists.
+    const record = read<{ name: string; note: string }>("settle.json");
+    const discard = result.decision !== "publish";
+    if (discard) write("settle.json", { ...record, note: `collected; nothing proposed: ${result.reasons.join(" ") || "no memo passed"}` });
+    output("discard", discard ? "true" : "false");
+  }
   // A planted fault getting through, or too many failures, stops the run red so the owner hears of it.
   if (p.decision === "go" && result.decision !== "publish" && result.counts.attempted > 0) process.exitCode = 1;
 }
@@ -474,13 +510,6 @@ async function ledgerStep(kind: string) {
   const run = env.GITHUB_RUN_ID ?? "0", attempt = env.GITHUB_RUN_ATTEMPT ?? "1";
   const listed = (name: string | undefined) => Boolean(name) && listAll<ApiArtifact>(`repos/${repo()}/actions/runs/${run}/artifacts`, "artifacts")
     .some((artifact) => artifact.name === name && artifact.workflow_run?.id === Number(run));
-  if (kind === "settled") {
-    // The collected batch's memos are assembled only once its settle record is in the ledger: a run that publishes
-    // them and fails to record it would leave the batch to be collected, and published, again.
-    if (!listed(read<{ name?: string }>("settle.json").name)) throw new Error("The settle record is not listed in the ledger; the collected memos are not published");
-    output("confirmed", "true");
-    return;
-  }
   const p = loadPlan();
   if (p.decision !== "go") return;
   if (kind === "confirm") {
@@ -566,7 +595,7 @@ const steps: Record<string, (arg?: string) => Promise<void>> = {
 };
 const [step, arg] = process.argv.slice(2);
 if (!step || !steps[step]) {
-  console.error("Usage: run.ts collect find|collect read|ledger settled|plan|ledger confirm|guard|draft|review|assemble|patch|ledger actual|status");
+  console.error("Usage: run.ts collect find|collect read|plan|ledger confirm|guard|draft|review|assemble|patch|ledger actual|status");
   process.exit(2);
 }
 // The package is CommonJS to tsx, so no top-level await. Only the error's message is printed: never a request or header.

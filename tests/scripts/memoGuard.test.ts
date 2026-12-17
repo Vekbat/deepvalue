@@ -583,7 +583,7 @@ describe("memo lane: the workflow", () => {
     const script = readFileSync("scripts/memos/propose.mjs", "utf8");
     expect(script.match(/^import .*$/gm)).toEqual([
       'import assert from "node:assert/strict";', 'import { execFileSync } from "node:child_process";', 'import { createHash } from "node:crypto";',
-      'import { appendFileSync, mkdtempSync, readFileSync } from "node:fs";', 'import { tmpdir } from "node:os";', 'import { join } from "node:path";',
+      'import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";', 'import { tmpdir } from "node:os";', 'import { join } from "node:path";',
       'import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";',
     ]);
     expect(script).not.toMatch(/\/merge|merge_method/);
@@ -597,17 +597,18 @@ describe("memo lane: the workflow", () => {
       { fault: "comparison", ticker: "PEP", code: "caught", reviewer: "reject", reviewerCaught: true },
       { fault: "advice", ticker: "MO", code: "caught", reviewer: "reject", reviewerCaught: true, ...over },
     ];
-    const attempt = (plants: unknown[]) => {
+    const attempt = (plants: unknown[], extra: { event?: string; review?: unknown; settle?: string } = {}) => {
       const temp = mkdtempSync(join(tmpdir(), "memo-propose-test-"));
       mkdirSync(join(temp, "proposal"));
-      const result = JSON.stringify({ decision: "publish", planted: plants, memos: [{ ticker: "AAPL", outcome: "rewritten", detail: [] }] });
+      const result = JSON.stringify({ decision: "publish", planted: plants, memos: [{ ticker: "AAPL", outcome: "rewritten", detail: [] }],
+        review: extra.review ?? { mode: "batch", model: "gpt-6.3-astra", effort: "medium", batch: "batch_1", collected: null } });
       writeFileSync(join(temp, "proposal", "result.json"), result);
       writeFileSync(join(temp, "proposal", "memo.patch"), "not a patch\n");
       // An empty PATH apart from node: git and gh cannot run, so the refusal must come before either.
       return spawnSync(process.execPath, ["scripts/memos/propose.mjs"], { encoding: "utf8", env: {
-        NODE_ENV: "test", PATH: "", GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "Vekbat/deepvalue", GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "workflow_run",
-        DEEPVALUE_MEMO_AI: "true", RUNNER_TEMP: temp, BASE: base, GITHUB_SHA: base, TREE: "b".repeat(40), SNAPSHOT: "c".repeat(64),
-        PATCH: sha("not a patch\n"), RESULT: sha(result) } });
+        NODE_ENV: "test", PATH: "", GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "Vekbat/deepvalue", GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: extra.event ?? "workflow_run",
+        GITHUB_RUN_ID: "400", GITHUB_RUN_ATTEMPT: "1", DEEPVALUE_MEMO_AI: "true", RUNNER_TEMP: temp, BASE: base, GITHUB_SHA: base, TREE: "b".repeat(40), SNAPSHOT: "c".repeat(64),
+        PATCH: sha("not a patch\n"), RESULT: sha(result), ...(extra.settle === undefined ? {} : { SETTLE: extra.settle }) } });
     };
     // The reviewer "fixed" the advice plant into other advice: edits never count.
     const edited = attempt(planted({ reviewer: "edits", reviewerCaught: true }));
@@ -621,6 +622,49 @@ describe("memo lane: the workflow", () => {
     expect(valid.status).not.toBe(0);
     expect(valid.stderr).not.toMatch(/planted/);
     expect(valid.stderr).toMatch(/ENOENT|spawnSync git/);
+
+    // The daily collection proposes the memos of a batch it collected, with a settle naming this run and that batch.
+    const collected = { mode: "batch", model: "gpt-6.3-astra", effort: "medium", batch: "batch_77", collected: { run: "200", attempt: "1" } };
+    const good = settleName("2026-12", "400", "1", { run: 200, attempt: 1, batch: "batch_77" }, 1234);
+    const daily = attempt(planted(), { event: "schedule", review: collected, settle: good });
+    expect(daily.stderr).not.toMatch(/AssertionError/);
+    expect(daily.stderr).toMatch(/ENOENT|spawnSync git/);
+    // Nothing else on that schedule, and never a settle that names another run, attempt or batch, or none at all.
+    expect(attempt(planted(), { event: "schedule" }).stderr).toMatch(/The daily run proposes only the memos of a review batch it collected/);
+    for (const wrong of [settleName("2026-12", "401", "1", { run: 200, attempt: 1, batch: "batch_77" }, 1234), settleName("2026-12", "400", "1", { run: 199, attempt: 1, batch: "batch_77" }, 1234),
+      settleName("2026-12", "400", "1", { run: 200, attempt: 1, batch: "batch_78" }, 1234), settleName("2026-12", "400", "1", { run: 200, attempt: 1, batch: null }, 1234), ""]) {
+      expect(attempt(planted(), { event: "schedule", review: collected, settle: wrong }).stderr, wrong).toMatch(/The settle record does not name this run and the review batch it collected/);
+    }
+    expect(attempt(planted(), { settle: good }).stderr).toMatch(/A settle record for a run that collected no review batch/);
+  });
+
+  it("settles a collected batch only once its memos are in a pull request, or found to publish nothing", () => {
+    const lane = job("lane");
+    // Nothing uploads the collected batch's settle before its memos are assembled, and nothing waits for a settle first.
+    expect(workflow).not.toContain("ledger settled");
+    const steps = lane.slice(lane.indexOf("\n    steps:\n"));
+    const assembleAt = steps.indexOf("- name: Apply edits, re-check and decide");
+    const uses = [...steps.matchAll(/steps\.collect\.outputs\.settle \}\}/g)].map((m) => m.index!);
+    expect(uses.length).toBeGreaterThan(0);
+    for (const n of uses) expect(n).toBeGreaterThan(assembleAt);
+    expect(step(lane, "Settle an unreadable batch at what its run counted")).toContain("name: ${{ steps.find.outputs.settle }}");
+    const discard = step(lane, "Settle the collected batch, whose memos publish nothing");
+    expect(discard).toContain("if: ${{ always() && steps.assemble.outputs.discard == 'true' && steps.collect.outputs.settle != '' }}");
+    expect(step(lane, "Apply edits, re-check and decide")).toContain("steps.collect.outputs.mode == 'assemble'");
+    expect(lane).toContain("settle: ${{ steps.collect.outputs.settle }}");
+    // In the propose job: after the pull request exists, from the file propose.mjs writes then.
+    const propose = job("propose");
+    expect(propose).toContain("SETTLE: ${{ needs.lane.outputs.settle }}");
+    const settle = step(propose, "Settle the collected batch, whose memos are proposed");
+    expect(propose.indexOf("- name: Settle the collected batch")).toBeGreaterThan(propose.indexOf("node scripts/memos/propose.mjs"));
+    expect(settle).toContain("if: ${{ always() && steps.propose.outputs.pr != '' && steps.propose.outputs.settle != '' }}");
+    expect(settle).toContain("name: ${{ steps.propose.outputs.settle }}");
+    // The daily collection runs the lane only with paid AI on, and the propose job does not exclude it.
+    expect(job("lane")).toContain("(github.event_name == 'schedule' && github.event.schedule == '41 6 * * *' && vars.DEEPVALUE_MEMO_AI == 'true')");
+    expect(propose).not.toContain("event_name");
+    const script = readFileSync("scripts/memos/propose.mjs", "utf8");
+    expect(script).toContain('["workflow_run", "workflow_dispatch", "schedule"].includes(env.GITHUB_EVENT_NAME)');
+    expect(script.indexOf('output("settle"')).toBeGreaterThan(script.indexOf('const pr = api("pulls"'));
   });
 
   it("pins every action and never persists checkout credentials", () => {

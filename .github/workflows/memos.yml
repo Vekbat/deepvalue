@@ -6,8 +6,12 @@ name: Memo lane
 # month caps) in the ledger before any call, and reads the month's spend only
 # from this workflow's own runs. Reviews go to OpenAI as one batch; one still
 # running when a run stops waiting is collected by a later run (daily, or the
-# next release or dispatch), which publishes those memos instead of new ones.
-# Only the propose job can write, and it never merges. See docs/memos.md.
+# next release or dispatch), which proposes those memos instead of new ones.
+# The collected batch is settled in the ledger only once its memos are in a
+# pull request, or found to publish nothing; a run that fails in between leaves
+# it to be collected again. With DEEPVALUE_STOP on or paid AI off, nothing is
+# collected. Only the propose job can write, and it never merges. See
+# docs/memos.md.
 on:
   workflow_run:
     workflows: ["Refresh S&P 500 data"]
@@ -52,6 +56,7 @@ jobs:
       snapshot: ${{ steps.patch.outputs.snapshot }}
       patch: ${{ steps.patch.outputs.patch }}
       result: ${{ steps.patch.outputs.result }}
+      settle: ${{ steps.collect.outputs.settle }}
     env:
       DATA_MODE: demo
       NEXT_TELEMETRY_DISABLED: "1"
@@ -93,9 +98,9 @@ jobs:
         run: |
           npm run prebuild
           npm run --silent memos:stale > "$RUNNER_TEMP/stale.json"
-      # Before anything is planned: a review batch an earlier run left running. Ended, it is read and settled, and
-      # this run publishes its memos instead of planning new ones; still running, this run calls nothing. Finding it
-      # takes the GitHub token and no key; reading it takes the OpenAI key and no token.
+      # Before anything is planned: a review batch an earlier run left running. Ended, it is read, and this run
+      # proposes its memos instead of planning new ones; still running, this run calls nothing. Finding it takes the
+      # GitHub token and no key; reading it takes the OpenAI key and no token. Neither runs with paid AI off or stopped.
       - name: Find a review batch an earlier run left running
         id: find
         if: steps.release.outputs.released == 'true'
@@ -109,20 +114,15 @@ jobs:
           STALE_FILE: ${{ runner.temp }}/stale.json
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts collect read
-      - name: Record the collected batch's settle in the ledger
-        if: steps.find.outputs.settle != '' || steps.collect.outputs.settle != ''
+      # A batch whose record cannot be read a day after it was sent is settled at once, at what its run counted.
+      - name: Settle an unreadable batch at what its run counted
+        if: steps.find.outputs.settle != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ${{ steps.find.outputs.settle || steps.collect.outputs.settle }}
+          name: ${{ steps.find.outputs.settle }}
           path: ${{ runner.temp }}/memo-lane/settle.json
           if-no-files-found: error
           retention-days: 62
-      - name: Confirm the settle is in the ledger
-        id: settled
-        if: steps.collect.outputs.mode == 'assemble'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node --conditions=react-server --import tsx scripts/memos/run.ts ledger settled
       - name: Plan, and stop unless every switch, key, price and cap allows it
         id: plan
         if: steps.find.outputs.mode == 'plan' && github.event_name != 'schedule'
@@ -177,8 +177,18 @@ jobs:
         run: node --conditions=react-server --import tsx scripts/memos/run.ts review
       - name: Apply edits, re-check and decide
         id: assemble
-        if: ${{ !cancelled() && (steps.plan.outputs.go == 'true' || steps.settled.outputs.confirmed == 'true') }}
+        if: ${{ !cancelled() && (steps.plan.outputs.go == 'true' || steps.collect.outputs.mode == 'assemble') }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts assemble
+      # A collected batch whose memos publish nothing is settled now, with the reasons. One whose memos publish is
+      # settled by the propose job once its pull request exists.
+      - name: Settle the collected batch, whose memos publish nothing
+        if: ${{ always() && steps.assemble.outputs.discard == 'true' && steps.collect.outputs.settle != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.collect.outputs.settle }}
+          path: ${{ runner.temp }}/memo-lane/settle.json
+          if-no-files-found: error
+          retention-days: 62
       - name: Pin the new memos and check every memo
         if: steps.assemble.outputs.publish == 'true'
         run: |
@@ -223,7 +233,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload the lane's record for the status report
-        if: ${{ always() && (steps.plan.outcome != 'skipped' || steps.settled.outputs.confirmed == 'true') }}
+        if: ${{ always() && (steps.plan.outcome != 'skipped' || steps.collect.outputs.mode == 'assemble') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: memo-result-${{ github.run_id }}-${{ github.run_attempt }}
@@ -257,6 +267,7 @@ jobs:
       SNAPSHOT: ${{ needs.lane.outputs.snapshot }}
       PATCH: ${{ needs.lane.outputs.patch }}
       RESULT: ${{ needs.lane.outputs.result }}
+      SETTLE: ${{ needs.lane.outputs.settle }}
       DEEPVALUE_MEMO_AI: ${{ vars.DEEPVALUE_MEMO_AI }}
       DEEPVALUE_STOP: ${{ vars.DEEPVALUE_STOP }}
     steps:
@@ -272,9 +283,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$GITHUB_RUN_ID" -n "memo-proposal-$GITHUB_RUN_ATTEMPT" -D "$RUNNER_TEMP/proposal"
       - name: Re-check, commit, open the pull request and dispatch CI
+        id: propose
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/memos/propose.mjs
+      # Only now that the pull request exists: the collected batch's settle, which replaces its run's count.
+      - name: Settle the collected batch, whose memos are proposed
+        if: ${{ always() && steps.propose.outputs.pr != '' && steps.propose.outputs.settle != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.propose.outputs.settle }}
+          path: ${{ runner.temp }}/settle/settle.json
+          if-no-files-found: error
+          retention-days: 62
 
   status:
     needs: lane
