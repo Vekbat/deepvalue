@@ -10,7 +10,7 @@ import { YieldTable } from "../../src/data/reference/yields";
 import { readManifest } from "../universe/manifest";
 import { calculateSecurities,read,write } from "./construct";
 import { type MarketHistory } from "./marketData";
-import { applyReports,checkActivity,readerRetry,reportTicker,type Updates } from "./liveFilings";
+import { applyReports,carriedRetry,checkActivity,reportTicker,type Updates } from "./liveFilings";
 import { contain,containmentSummary,type Decision,type Levels,type Unmapped,unmappedIssue,verifyContainment } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
 import { liveRun,readJson } from "./liveMarket";
@@ -203,7 +203,8 @@ async function main() {
   const publishedDecisions=FilingDecisions.parse(read("universe/filing-decisions"));
   const requests=ReaderRequests.parse(readJson(join(home,"filing-reader","requests.json")));
   assert.equal(requests.session,session,"The filing reader's requests are for another session");
-  const retry=readerRetry();
+  // With the reader off nothing is read again: a carried filing the reader withheld stays withheld (transactionReview.ts).
+  const retry=carriedRetry(requests.enabled);
   assert.deepEqual(requests.retry,[...retry].sort(),"The filing reader's carried filings differ from the published decisions");
   const readsPath=join(home,"filing-reader","reads.json");
   const candidates=requests.enabled ? checkActivity(sec,prior.date,session,documents,undefined,undefined,{retry}).events.candidates : [];
@@ -274,24 +275,29 @@ async function main() {
     [...reviewChanges(compared,events.withheld,reviewsFor(session)),...unmapped.map(unmappedIssue)];
   let decision:Decision|undefined, gates:Record<string,string[]>={};
   const published=PendingFilings.parse(read(pendingPath));
+  // The reader's decisions file: this week's, and every earlier one the register still cites. Written with each register,
+  // before the builds that hash it (stageData onRegister), so the market id and Terminal key are the ones CI rebuilds from
+  // the tree. Unchanged with the reader off.
+  const reflected=(t:string,e:{filed:string})=>filingReflected(e as FilingCitation,statements[t] ?? null);
+  const decisionsFor=(register:PendingFilings)=>{
+    const next=nextDecisions(session,decisions,publishedDecisions,register);
+    verifyReaderRegister(next.decisions,register,reflected);
+    return next;
+  };
   const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>reportTicker(r) in filingData)?filingData:undefined,
     {pending:events.pending,releases:events.filedBasis,statements},compared=>{
       gates=compared.gates;
       decision=contain(session,issuesFor(compared),published,levelsFor(gates),tickers.length);
       if(decision.release.length) throw new ReviewHold("Unresolved moves: "+decision.release.join(", "));
       return decision.checks;
-    });
+    },requests.enabled ? register=>write("universe/filing-decisions",decisionsFor(register),2) : undefined);
   const {afterManifest:snapshot,financials,coverageChanges,steps}=staged;
   // The operator's findings name no value this run computed for a withheld or contained issuer (audit N3); the unmasked
   // comparison is the evidence's `rows`, for the proposal verifier.
   const findings=operatorFindings(staged.moves,new Set(staged.register.issuers.map(i=>i.ticker)));
-  // The reader's decisions file: this week's, and every earlier one the register still cites. Unchanged with the reader off.
-  const reflected=(t:string,e:{filed:string})=>filingReflected(e as FilingCitation,statements[t] ?? null);
-  if(requests.enabled) {
-    const next=nextDecisions(session,decisions,publishedDecisions,staged.register);
-    verifyReaderRegister(next.decisions,staged.register,reflected);
-    write("universe/filing-decisions",next,2);
-  }
+  // The decisions file the final build hashed is the one the final register calls for; with the reader off, main's.
+  assert.deepEqual(FilingDecisions.parse(read("universe/filing-decisions")),requests.enabled ? decisionsFor(staged.register) : publishedDecisions,
+    "The saved filing decisions are not the final register's");
   // Every held value is the prior register's or the prior release's own headline, and every filing that left the
   // register was cleared (both rebuilt again in verifyProposal, from main's own release).
   verifyRegister(staged.register,staged.priorRegister,staged.priorHeadlines);
@@ -312,6 +318,9 @@ async function main() {
   // The packets and reads every reader decision is recomputed from, for the proposal verifier; bound by hash below.
   const readerBytes=Buffer.from(JSON.stringify(readerFile));
   writeFileSync(join(home,"filing-reads.json"),readerBytes,{flag:"wx"});
+  // The documents this week's review screened (eventEvidence.ts), for the verifier to replay the whole review.
+  const documentBytes=Buffer.from(JSON.stringify(documents));
+  writeFileSync(join(home,"filing-documents.json"),documentBytes,{flag:"wx"});
   const readerCount=(outcome:string)=>decisions.filter(d=>d.outcome===outcome).length;
   const evidence={durationMs:Date.now()-Date.parse(collected.collected),run:collected,snapshot,prior,...tree,counts,details,regression,withheld:events.withheld,events:events.digest,
     eventReviews:events.reviews,inputs:digest(inputs),market:digest(result.hashes),sec:digest(sec),rates:inputs.rates.evidence,fx:inputs.subsidiaries.fx,
@@ -320,7 +329,8 @@ async function main() {
     splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),
     providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
     financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds,
-    register:staged.register,released,reader:{enabled:readerFile.enabled,reason:readerFile.reason,...readsRejected ? {readsRejected} : {},sha256:sha(readerBytes),decisions:digest(decisions),
+    register:staged.register,released,reader:{enabled:readerFile.enabled,reason:readerFile.reason,...readsRejected ? {readsRejected} : {},sha256:sha(readerBytes),
+      documents:sha(documentBytes),decisions:digest(decisions),
       counts:{read:decisions.length,clear:readerCount("clear"),note:readerCount("note"),withhold:readerCount("withhold"),retry:decisions.filter(d=>d.retry).length}},
     containment:{...containmentEvidence(contained,unmapped,gates,staged.priorRegister,staged.register),
       failed:unmapped.slice(untied.length),sec}};

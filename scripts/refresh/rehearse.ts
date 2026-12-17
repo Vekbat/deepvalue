@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdtempSync, readFileSync, writeFileSync, symlinkSync, realpathSync } from "node:fs";
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, symlinkSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
@@ -13,7 +13,9 @@ const started = Date.now();
 const root = realpathSync(process.cwd());
 const base = commit.parse(execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 const full = process.argv.slice(2).includes("--full");
-assert(process.argv.slice(2).every(v => v === "--full"), "Unknown rehearsal option");
+// --reader: the stage runs with the AI filing reader on (stage.ts), and the decisions file is part of the candidate.
+const reader = process.argv.slice(2).includes("--reader");
+assert(process.argv.slice(2).every(v => v === "--full" || v === "--reader"), "Unknown rehearsal option");
 const cache = full ? execFileSync("npm", ["config", "get", "cache"], { encoding: "utf8" }).trim() : undefined;
 const read = (home: string, path: string) => JSON.parse(readFileSync(join(home, path), "utf8"));
 const run = (name: string, ...args: string[]) => ["--conditions=react-server", "--import", "tsx", "scripts/" + name + ".ts", ...args];
@@ -31,7 +33,7 @@ function sandbox() {
   return { home, env };
 }
 
-function checkout({ home, env }: ReturnType<typeof sandbox>, name: "stage" | "previous", shared?: string) {
+function checkout({ home, env }: ReturnType<typeof sandbox>, name: "stage" | "previous" | "candidate", shared?: string) {
   const cwd = join(home, name);
   // A single file-transport commit works with a shallow or detached runner.
   // Never copy local hooks, credentials, dirty files or earlier build outputs.
@@ -45,6 +47,30 @@ function checkout({ home, env }: ReturnType<typeof sandbox>, name: "stage" | "pr
   return cwd;
 }
 
+/**
+ * CI's own check of the candidate (ci.yml, when dispatched with the proposal): a fresh checkout of the base with the
+ * candidate's files, whose tree must be the validated one, built as CI builds it (prebuild: buildTerminal), whose market
+ * id, Terminal key and date must be the ones the stage staged. A data file the build hashes that the stage wrote after
+ * its last build would fail here.
+ */
+function rebuild(box: ReturnType<typeof sandbox>, from: string, validated: ReturnType<typeof candidateTree>,
+  staged: ReturnType<typeof MarketManifest.parse>, shared?: string) {
+  const cwd = checkout(box, "candidate", shared);
+  for (const { path } of validated.changes) {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    copyFileSync(join(from, path), join(cwd, path));
+  }
+  execFileSync("git", ["add", "--", ...validated.changes.map(c => c.path)], { cwd, env: box.env });
+  assert.equal(execFileSync("git", ["write-tree"], { cwd, env: box.env, encoding: "utf8" }).trim(), validated.tree, "The rebuilt candidate's tree differs");
+  const offline = { ...box.env, NODE_OPTIONS: '--require="' + join(cwd, "scripts/refresh/offline.cjs") + '"' };
+  execFileSync(process.execPath, run("buildTerminal"), { cwd, env: offline, stdio: "inherit", timeout: 20 * 60000 });
+  const built = MarketManifest.parse(read(cwd, ".generated/market.json"));
+  assert.deepEqual({ id: built.id, key: built.key, date: built.date }, { id: staged.id, key: staged.key, date: staged.date },
+    "The candidate CI rebuilds has another snapshot than the staged one");
+  console.log("Rebuilt candidate", built.id, built.key);
+  return built;
+}
+
 function stage(shared?: string) {
   const box = sandbox();
   const { home, env } = box;
@@ -54,7 +80,7 @@ function stage(shared?: string) {
   execFileSync(process.execPath, run("buildTerminal"), { ...options, stdio: "inherit" });
   const proof = execFileSync(process.execPath, run("refresh/collectFixture"), { ...options, encoding: "utf8" }).trim();
   assert.match(proof, /^[a-f0-9]{64}$/);
-  execFileSync(process.execPath, run("refresh/stage", proof), { ...options, stdio: "inherit" });
+  execFileSync(process.execPath, run("refresh/stage", proof, ...reader ? ["--reader"] : []), { ...options, stdio: "inherit" });
   const tickers = read(cwd, "src/data/universe/manifest.json").entries.map((t: {ticker:string}) => t.ticker);
   const validated = candidateTree(cwd, base, tickers);
   writeFileSync(join(home, "tree.json"), JSON.stringify(validated), { flag: "wx" });
@@ -66,11 +92,17 @@ function stage(shared?: string) {
   const proofOfTree = verifyRehearsal(home);
   assert.equal(proofOfTree.localDataTree, validated.tree);
   assert.equal(proofOfTree.files, validated.changes.length);
-  return { ...box, cwd, options, tickers, validated, summary, proofOfTree, proof };
+  assert.equal(summary.reader, reader);
+  if (reader) {
+    assert.equal(summary.decisionsAsOf, summary.afterManifest.date, "The reader's decisions file is not this session's");
+    assert(validated.changes.some(c => c.path === "src/data/universe/filing-decisions.json"), "The candidate leaves out the reader's decisions file");
+  }
+  const rebuilt = rebuild(box, cwd, validated, MarketManifest.parse(summary.afterManifest), shared);
+  return { ...box, cwd, options, tickers, validated, summary, proofOfTree, proof, rebuilt };
 }
 
 const first = stage(full ? undefined : root);
-const { home, env, cwd, options, tickers, validated, summary, proofOfTree, proof } = first;
+const { home, env, cwd, options, tickers, validated, summary, proofOfTree, proof, rebuilt } = first;
 let duplicateMs: number | undefined;
 if (full) {
   const failures: string[] = [];
@@ -120,7 +152,7 @@ if (full) {
   assert.deepEqual(failures, [], "Fixture checks failed");
 }
 const receipt = {
-  schema: 1, mode: "rehearsal", base, eligible: false, full, duplicateMs,
+  schema: 1, mode: "rehearsal", base, eligible: false, full, reader, duplicateMs, rebuilt: { id: rebuilt.id, key: rebuilt.key },
   smoke: full ? read(home, "smoke.json") : undefined, recovery: full ? read(home, "recovery.json") : undefined,
   tree: validated.tree, pathsHash: validated.pathsHash, files: validated.changes.length,
   frozen: proof, independentTree: proofOfTree.localDataTree, prior: MarketManifest.parse(summary.beforeManifest),
@@ -131,7 +163,8 @@ writeFileSync(join(home, "receipt.json"), JSON.stringify(receipt, null, 2), { fl
 const report = [
   "### Isolated rehearsal", "", "Synthetic " + receipt.actual.date + " · no publication · paid spend $0",
   "Base " + base + " · tree " + receipt.tree + " · " + receipt.files + " files",
-  "Snapshot " + receipt.actual.id + " · Terminal " + receipt.actual.key,
+  "Snapshot " + receipt.actual.id + " · Terminal " + receipt.actual.key + " · rebuilt as CI builds it: identical",
+  reader ? "AI filing reader on: decisions file dated " + summary.decisionsAsOf + " in the candidate" : "AI filing reader off",
   receipt.review + " moves for review · " + receipt.coverageHolds + " coverage holds",
   receipt.contained.newly.length + " issuers newly contained · " + (receipt.contained.applied
     ? receipt.contained.issuers.length + " contained in the tree" : "a live run would hold the release (" + receipt.contained.release.length + " reasons)"),
