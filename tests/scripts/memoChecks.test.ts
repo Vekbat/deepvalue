@@ -57,12 +57,35 @@ describe("memo lane: code checks", () => {
     expect(wrongComparisons("The price would have to fall from $338.65 to below $142.03.")).toEqual([]);
   });
 
+  it("reads a comparison set off by a comma as a comparison of the figure before it (review finding #5)", () => {
+    // Passed before: the comma was taken for a new clause.
+    expect(wrongComparisons("The share price of $338.65, below the $142.03 DCF value, leaves room.")).toEqual(['"$338.65 … below … $142.03"']);
+    expect(wrongComparisons("The quote, $338.65, is well below $142.03.")).toHaveLength(1);
+    expect(wrongComparisons("The base case DCF of $142.03, above the $338.65 quote, sets the bar.")).toHaveLength(1);
+    // The same sentences with the figures the right way round.
+    expect(wrongComparisons("The share price of $338.65, above the $142.03 DCF value, leaves little room.")).toEqual([]);
+    expect(wrongComparisons("The base case DCF of $142.03, below the $338.65 quote, sets the bar.")).toEqual([]);
+    // A comma that does open another clause is still not read as a comparison.
+    expect(wrongComparisons("The quote is $338.65, and below that sits the $559.18 deal value.")).toEqual([]);
+  });
+
   it("checks a claim about every method against each method's value, and against withheld methods", () => {
     expect(wrongUniversalClaims("The quote sits above every peer method.", aapl)).toEqual([]);
     expect(wrongUniversalClaims("The quote sits above every method the model runs.", aapl)[0]).toMatch(/not above .*Offer premium/);
     expect(wrongUniversalClaims("The quote sits above every method except the deals.", aapl)).toEqual([]);
     const withheld = { ...aapl, facts: [...aapl.facts.filter((f) => !/peers'/.test(f.label)), { label: "Trading comparables", value: "Withheld with the valuation." }] };
     expect(wrongUniversalClaims("The quote sits above every peer method.", withheld)[0]).toMatch(/includes methods with no value/);
+  });
+
+  it("exempts a claim about every method only for an exception the claim itself names (review finding #5)", () => {
+    // Passed before: any "but" in the sentence exempted it. AAPL's quote is above its DCF value, not below it.
+    expect(wrongUniversalClaims("The quote is below every method, but caution is warranted.", aapl)[0]).toMatch(/the price is not below/);
+    expect(wrongUniversalClaims("The quote sits above every method, but the model may be wrong.", aapl)[0]).toMatch(/not above .*Offer premium/);
+    // Exceptions and hedges attached to the claim, and a negated claim, are left to the reviewer.
+    for (const sentence of ["The quote sits above every method but the deals.", "The quote sits above every method, except the deals' range.",
+      "The quote sits above all but one method.", "The quote sits above almost every method.", "The quote is not above every method."]) {
+      expect(wrongUniversalClaims(sentence, aapl), sentence).toEqual([]);
+    }
   });
 
   it("finds advice, ratings, price targets and forecasts of the price, not a view on an assumption", () => {

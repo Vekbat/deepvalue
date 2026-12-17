@@ -6,9 +6,11 @@
 // - every figure is one of the facts, and every date is the close or in a fact
 //   (the same readers the site and memos:check use, src/ai/memoText.ts);
 // - a comparison written between two figures of the same unit points the way
-//   the figures do ("$142.03 is below the $338.65 quote");
+//   the figures do ("$142.03 is below the $338.65 quote", "$338.65, above the
+//   $142.03 DCF value");
 // - a claim about every method against the price holds for each method the
-//   facts give a value for, and no method in it was withheld;
+//   facts give a value for, and no method in it was withheld, unless the claim
+//   itself names an exception;
 // - no recommendation, price target or forecast of the share price.
 // Pure: no network, no files.
 // =============================================================================
@@ -80,9 +82,15 @@ const BELOW = /\b(?:below|beneath|lower than|less than|short of)\b/i;
 const NOT_A_COMPARISON = /[,;:]|\b(?:and|or|then|with|as|not|no|never|neither|nor|while|whereas|but|although|though|to|from|would|could|if|unless|needs?|must|fall|falls|fell|rise|rises|rose|drop|drops|dropped|move|moves|moved|climb|climbs)\b/i;
 
 /**
- * Each comparison stated between two figures of the same unit, read left to right: "A is below B". The figures may
- * have amounts of another unit between them ("$338.65 is 138% above $142.03"). Returns the comparisons whose
- * direction the figures contradict, or that compare two equal figures.
+ * An appositive: the first figure, a comma, then the direction ("$338.65, below the $142.03 DCF value", "the quote,
+ * $338.65, is above $142.03"). The comma does not start another clause here: what follows it describes the figure.
+ */
+const APPOSITIVE = /^\s*,\s*(?:(?:is|was|sits|sitting|stands|standing|trades|trading|remains|lies|now)\s+)?(?:(?:well|far|just|still|some|about|roughly|comfortably|slightly)\s+)?(?=(?:above|exceeds?|exceeding|higher than|greater than|more than|ahead of|below|beneath|lower than|less than|short of)\b)/i;
+
+/**
+ * Each comparison stated between two figures of the same unit, read left to right: "A is below B", or "A, below B".
+ * The figures may have amounts of another unit between them ("$338.65 is 138% above $142.03"). Returns the
+ * comparisons whose direction the figures contradict, or that compare two equal figures.
  */
 export function wrongComparisons(sentence: string): string[] {
   const found = amounts(sentence);
@@ -95,6 +103,7 @@ export function wrongComparisons(sentence: string): string[] {
     // The words between them, without the amounts of other units.
     let gap = sentence.slice(a.end, b.start);
     for (const other of found.slice(i + 1, j)) gap = gap.replace(sentence.slice(other.start, other.end), " ");
+    gap = gap.replace(APPOSITIVE, "");
     if (gap.length > 90 || NOT_A_COMPARISON.test(gap)) continue;
     const above = ABOVE.test(gap), below = BELOW.test(gap);
     if (above === below) continue;
@@ -106,7 +115,11 @@ export function wrongComparisons(sentence: string): string[] {
 // --- Claims about every method ------------------------------------------------------------------------------------
 
 const UNIVERSAL = /\b(?:every|all|each)\s+(?:of\s+the\s+)?(?:(?:[\w-]+)\s+){0,2}?(?:methods?|approach(?:es)?|valuations?|cross-checks?)\b/i;
-const QUALIFIED = /\b(?:except|but|other than|almost|nearly|most|apart from|excluding|save for|bar)\b/i;
+/** An exception the claim itself names: "every method but the deals", "every method except", "all but one method". */
+const EXCEPTION = /\b(?:except|excepting|but|other than|apart from|aside from|excluding|save for|bar|besides)\b/i;
+const EXCEPTION_AFTER = /^\s*(?:[\w'’-]+\s+){0,4}?(?:(?:,\s*)?(?:except|excepting|other than|apart from|aside from|excluding|save for|besides|bar)|but(?!\s+(?:it|this|that|caution|investors|we|there|its?|they|the\s+(?:memo|model|quote|price|shares|stock))\b))\b/i;
+/** A word before the claim that makes it less than universal: "almost every method", "nearly all methods". */
+const HEDGED_BEFORE = /\b(?:almost|nearly|virtually|practically|not)\s+$/i;
 const PRICE = /\b(?:quote|share price|market price|price|priced|trades?|trading)\b/i;
 const DIRECTION = /\b(?:above|below|over|under|exceeds?|clears?|beneath|higher|lower|short of|beyond)\b/i;
 const IS_ABOVE = /^(?:above|over|exceeds?|clears?|higher|beyond)$/i;
@@ -168,7 +181,11 @@ function priceOf(evidence: Evidence): number | null {
  */
 export function wrongUniversalClaims(sentence: string, evidence: Evidence): string[] {
   const claim = UNIVERSAL.exec(sentence);
-  if (!claim || QUALIFIED.test(sentence) || !PRICE.test(sentence)) return [];
+  if (!claim || !PRICE.test(sentence)) return [];
+  // Only an exception attached to the claim exempts it ("every method but the deals"); a "but" that opens another
+  // clause ("…, but caution is warranted") does not.
+  const before = sentence.slice(0, claim.index), after = sentence.slice(claim.index + claim[0].length);
+  if (EXCEPTION.test(claim[0]) || EXCEPTION_AFTER.test(after) || HEDGED_BEFORE.test(before)) return [];
   const direction = DIRECTION.exec(sentence);
   const price = PRICE.exec(sentence);
   if (!direction || !price) return [];
@@ -177,6 +194,9 @@ export function wrongUniversalClaims(sentence: string, evidence: Evidence): stri
   if (price.index < direction.index && direction.index < claim.index) priceAbove = IS_ABOVE.test(direction[0]);
   else if (claim.index < direction.index && direction.index < price.index) priceAbove = !IS_ABOVE.test(direction[0]);
   else return [];
+  // A negated claim ("the quote is not above every method") is left to the reviewer.
+  const between = sentence.slice(Math.min(price.index, claim.index), Math.max(price.index, claim.index));
+  if (/\b(?:not|never|no longer|isn['’]t|wasn['’]t)\b/i.test(between)) return [];
   const close = priceOf(evidence);
   const { values, missing } = methodValues(evidence, claim[0]);
   const problems: string[] = [];
@@ -200,6 +220,7 @@ const ADVICE: [RegExp, string][] = [
   [/\b(?:attractive|compelling)\s+(?:entry|buying)\s+(?:point|opportunity)\b|\bbuying opportunity\b/i, "a call to buy"],
   [/\b(?:upside|downside)\s+(?:potential|target)\b/i, "a return forecast"],
 ];
+
 
 export function adviceIn(sentence: string): string[] {
   return ADVICE.filter(([pattern]) => pattern.test(sentence)).map(([, kind]) => `${kind}: "${sentence.trim().slice(0, 160)}"`);
