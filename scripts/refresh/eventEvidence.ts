@@ -5,6 +5,7 @@ import { reviewedEvents, type Evidence } from "./reviewedEvents";
 import { Activity } from "./secActivity";
 import { inspectFilingQueue, type EventTarget } from "./submissionWindow";
 import { filingRoute } from "../../src/data/universe/filingRules";
+import { holderSubject, otherClass } from "./structuredFilings";
 
 // Only the private mapping step carries full documents. Replay the rules from
 // those bytes, never from a claimed disposition or a matched snippet.
@@ -44,28 +45,6 @@ function candidate(event: EventTarget) {
 }
 /** A Schedule 13D or a Form 25 removal: its structured XML names the parties or the class (holderSubject, otherClass). */
 const structured = (event: EventTarget) => /^(?:SCHEDULE 13D|25|25-NSE)(?:\/A)?$/.test(event.form);
-
-// A structured Schedule 13D (EDGAR schema X02xx) about the issuer: the issuer is its one subject, and neither the filer
-// nor any reporting person. When the issuer itself files, it reports its own stake in another company: a holding,
-// perhaps an acquisition, that the filed statements may not show, so that filing withholds by rule.
-function holderSubject(event: EventTarget, body: string) {
-  const values = (tag: string) => [...body.matchAll(new RegExp("<(?:\\w+:)?" + tag + ">\\s*([^<]*?)\\s*</(?:\\w+:)?" + tag + ">", "g"))]
-    .map(m => m[1]);
-  const subject = values("issuerCIK"), parties = [...values("cik"), ...values("reportingPersonCIK")];
-  return /^\s*<\?xml[^>]*\?>\s*<(?:\w+:)?edgarSubmission\b/.test(body) && values("submissionType").join() === event.form &&
-    subject.length === 1 && subject[0] === event.cik && parties.length > 0 &&
-    parties.every(cik => /^\d{10}$/.test(cik) && cik !== event.cik);
-}
-
-// A structured Form 25 notification of removal for this issuer that names one class: debt or preferred stock, never the
-// common stock. Any mention of common or ordinary shares, units, beneficial interests, warrants or rights withholds.
-function otherClass(event: EventTarget, body: string) {
-  const issuer = [...body.matchAll(/<issuer>\s*<cik>\s*(\d{10})\s*<\/cik>/g)].map(m => m[1]);
-  const classes = [...body.matchAll(/<descriptionClassSecurity>([^<]{1,500})<\/descriptionClassSecurity>/g)].map(m => m[1]);
-  return /^\s*<\?xml[^>]*\?>\s*<notificationOfRemoval>/.test(body) && issuer.length === 1 && issuer[0] === event.cik &&
-    classes.length === 1 && /\bnotes?\b|\bdebentures?\b|\bbonds?\b|\bpreferred\b/i.test(classes[0]) &&
-    !/\bcommon\b|\bordinary\b|beneficial interest|\bunits?\b|\bwarrants?\b|\brights?\b/i.test(classes[0]);
-}
 
 // Follow exactly one local HTML exhibit, never an arbitrary document link.
 function releaseName(body: string) {

@@ -292,14 +292,15 @@ it("clears a governance-only 8-K/A on its evidence, notes any other amendment an
 });
 
 // Plan P1: a Schedule 13D or a Form 25 is read from its own structured XML (primary_doc.xml), never its rendered view.
-async function structuredFiling(form: string, xml: string, listed = "xslSCHEDULE13D_X02/primary_doc.xml") {
-  const event = { cik, accession, filed:day, accepted, period:"", form, items:[], classification:"other" };
+async function structuredFiling(form: string, xml: string, listed = "xslSCHEDULE13D_X02/primary_doc.xml", party?: "subject" | "filer") {
+  const event = { cik, accession, filed:day, accepted, period:"", form, items:[], classification:"other", ...(party ? { holder: party } : {}) };
   const activity = Activity.parse({ schema:2, previous:"2026-12-11", session:"2026-12-18",
     sampled:"2026-12-18T23:00:00.000Z", expected, checked:expected, interrupted:false, failures:[],
     digest:"a".repeat(64), changes:[{ symbol:"JPM", periodic:none, deferred:none, reports:[],
       events:{ count:1, example:accession }, queue:[event] }] });
   const recent = { accessionNumber:[accession], form:[form], filingDate:[day], acceptanceDateTime:[accepted],
-    reportDate:[""], items:[""], primaryDocument:[listed] };
+    reportDate:[""], items:[""], primaryDocument:[listed],
+    ...(party ? { fileNumber:[party === "subject" ? "005-12345" : ""] } : {}) };
   const urls: string[] = [];
   const documents = await collectEventEvidence(activity, {
     async getJson<T>() { return { cik, filings: { recent, files:[] } } as T; },
@@ -352,6 +353,60 @@ it.each(["25-NSE","25"])("clears a %s for a class other than the common stock",a
     expect([review.reviews[0].disposition, review.holds], xml)
       .toEqual(["unresolved", [expect.stringMatching(/\): withholds JPM$/)]]);
   }
+});
+
+// Review of bd9f9a51: the XML was matched as text, so three ambiguous filings cleared. A Form 25 naming two classes, one
+// of them equity; a common stock spelled with a character reference beside convertible notes; and a 13D naming the
+// issuer as a reporting person in a tag the pattern did not expect. Each is now parsed and withholds.
+it("withholds a Form 25 that names a second class or an encoded common stock", async () => {
+  for (const security of ["Class A Shares and Series A Preferred Stock", "1.25% Convertible Senior Notes due 2028 and Comm&#111;n Stock",
+    "1.25% Convertible Senior Notes due 2028; Comm&#x6F;n Stock", "Comm&#111;n Stock", "Ordin&#97;ry Shares",
+    "4.250% Notes due 2026 &amp; 5.000% Notes due 2031", "Series A Preferred Stock and Series B Preferred Stock"]) {
+    const { review } = await structuredFiling("25-NSE", removal(security), "xslF25X02/primary_doc.xml");
+    expect([review.reviews[0].disposition, review.holds], security).toEqual(["unresolved", [expect.stringMatching(/\): withholds JPM$/)]]);
+  }
+  // The second description in a CDATA section, or the issuer's CIK as a character reference, is still read.
+  for (const xml of [removal("1.25% Convertible Senior Notes due 2028").replace("</notificationOfRemoval>",
+    "<descriptionClassSecurity><![CDATA[Common Stock]]></descriptionClassSecurity></notificationOfRemoval>"),
+  removal("1.25% Convertible Senior Notes due 2028", "&#48;000000001")]) {
+    const { review } = await structuredFiling("25-NSE", xml, "xslF25X02/primary_doc.xml");
+    expect(review.reviews[0].disposition, xml).toBe("unresolved");
+  }
+  // Notes alone, encoded or not, still clear: the parser decodes, it does not refuse.
+  for (const security of ["1.25% Convertible Senior Notes due 2028", "1.900% N&#111;tes due 2026"]) {
+    const { review } = await structuredFiling("25-NSE", removal(security), "xslF25X02/primary_doc.xml");
+    expect(review.reviews[0].disposition, security).toBe("registration");
+  }
+});
+
+it("withholds a Schedule 13D that names the issuer as a party in any well-formed tag, or leaves a party unnamed", async () => {
+  const other = "0001234567";
+  const form = "SCHEDULE 13D";
+  const named = (tag: string) => holder(form, cik, other).replace(
+    "<sch:reportingPersonCIK>" + other + "</sch:reportingPersonCIK>", tag);
+  for (const xml of [
+    named(`<sch:reportingPersonCIK >${cik}</sch:reportingPersonCIK>`),
+    named(`<sch:reportingPersonCIK\n  xml:lang="en">${cik}</sch:reportingPersonCIK >`),
+    named(`<x:reportingPersonCIK xmlns:x="http://www.sec.gov/edgar/schedule13D">${cik}</x:reportingPersonCIK>`),
+    named(`<sch:reportingPersonCIK>&#48;${cik.slice(1)}</sch:reportingPersonCIK>`),
+    // A second reporting person who is the issuer.
+    holder(form, cik, other).replace("</sch:reportingPersons>",
+      `<sch:reportingPersonInfo><sch:reportingPersonCIK>${cik}</sch:reportingPersonCIK></sch:reportingPersonInfo></sch:reportingPersons>`),
+    // A reporting person without a CIK: the parties are incomplete.
+    named("<sch:reportingPersonNoCIK>Y</sch:reportingPersonNoCIK>"),
+    // Not well-formed, or declaring a document type: never read.
+    holder(form, cik, other).replace("</sch:formData>", ""),
+    holder(form, cik, other).replace('<?xml version="1.0" encoding="UTF-8"?>', '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e "0001234567">]>'),
+  ]) {
+    const { review } = await structuredFiling(form, xml);
+    expect([review.reviews[0].disposition, review.holds], xml).toEqual(["unresolved", [expect.stringMatching(/\): withholds JPM$/)]]);
+  }
+  // The same document in the default namespace, with attributes and spacing, still clears.
+  const plain = holder(form, cik, other).replaceAll("sch:", "").replace('xmlns:sch=', 'xmlns=').replace("<reportingPersonCIK>", '<reportingPersonCIK  xml:lang="en" >');
+  expect((await structuredFiling(form, plain)).review.reviews[0].disposition).toBe("historical");
+  // The SEC listing it under the issuer as its filer (fix 3, holder) withholds whatever the document says.
+  expect((await structuredFiling(form, holder(form, cik, other), undefined, "subject")).review.reviews[0].disposition).toBe("historical");
+  expect((await structuredFiling(form, holder(form, cik, other), undefined, "filer")).review.reviews[0].disposition).toBe("unresolved");
 });
 
 it.each([["15-12B","deregistration (Form 15)"],["15-12G","deregistration (Form 15)"],["15-15D","deregistration (Form 15)"],
