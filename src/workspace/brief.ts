@@ -9,7 +9,7 @@ import type { KindHeadline } from "./kinds/types";
 import type { MemoFactsInput } from "./memoFacts";
 import { longDate, percent, perShare } from "./format";
 import { caseValuationNotice } from "./valuationNotice";
-import { contained, heldFor, heldValuation, holdReason, type FilingHold } from "@/data/universe/filingHolds";
+import { contained, heldFor, heldValuation, holdParts, holdReason, type FilingHold } from "@/data/universe/filingHolds";
 import type { DatedPin } from "./datedMemo";
 
 export interface SavedBrief {
@@ -219,10 +219,16 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
 export function heldFacts(hold: FilingHold): { group: string; label: string; value: string }[] {
   // A filing hold keeps its group and labels; a contained issuer's (plan P4) name the model review instead.
   const group = contained(hold) ? "Valuation hold" : "Filing hold";
+  // The reason in bounded parts (holdParts), so no fact exceeds the memo request's limit however many filings and checks
+  // hold the issuer; the first part repeats the values last published, stated above.
+  const parts = holdParts(hold).slice(1);
+  const checks = parts.filter((part) => part.label === "Model review").length;
+  let check = 0;
   return [
     { group, label: "Valuation", value: `Withheld pending ${heldFor(hold)}.` },
     { group, label: "Value last published", value: heldValuation(hold.held) },
-    { group, label: contained(hold) ? "Why it is withheld" : "Filings awaiting review", value: holdReason(hold) },
+    ...parts.map((part) => ({ group, value: part.text,
+      label: part.label === "Model review" ? (checks > 1 ? "Why it is withheld, " + ++check + " of " + checks : "Why it is withheld") : part.label })),
   ];
 }
 

@@ -309,7 +309,8 @@ it("bounds a hold's cited reason however many filings wait, and keeps it within 
   // A held specialist's brief evidence is the hold alone, with the share price: it parses, and states no other figure.
   const held = [...heldFacts(hold), { group: "Dec 18, 2026", label: "Share price", value: "$274.45" }];
   expect(MemoRequestSchema.safeParse({ company: "JPMorgan Chase", ticker: "JPM", asOf: "2026-12-18", facts: held }).success).toBe(true);
-  expect(held.flatMap((f) => f.value.match(/\$[\d,]+\.\d{2}/g) ?? [])).toEqual(["$12,345.67", "$1,234.56", "$12,345.67", "$1,234.56", "$274.45"]);
+  // The value last published is stated once: the reason's own parts follow it without repeating it (holdParts).
+  expect(held.flatMap((f) => f.value.match(/\$[\d,]+\.\d{2}/g) ?? [])).toEqual(["$12,345.67", "$1,234.56", "$274.45"]);
 });
 
 // ── 11. Every citation reaches the operator ──────────────────────────────────
