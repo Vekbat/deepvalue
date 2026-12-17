@@ -15,6 +15,7 @@
 // these functions with mock providers.
 // =============================================================================
 
+import { createHash } from "node:crypto";
 import { MEMO_SYSTEM, MemoSchema, memoUserMessage, type Fact, type Memo } from "../../src/ai/memo";
 import { memoText } from "../../src/ai/memoText";
 import { digestOf, reviewKey, type SavedBrief } from "../../src/workspace/brief";
@@ -76,9 +77,12 @@ export interface Plan {
 export interface PlanInput {
   config: LaneConfig;
   stale: StaleList;
-  /** The memo set as it is now, for the planted memos. */
-  saved: Record<string, SavedRecord>;
-  /** Each saved memo's issuer name at its close, from its basis. */
+  /**
+   * The historical Dec 11 set (src/workspace/memoSet.ts), fixed by checksum: the planted memos come from it, whatever
+   * has since been withdrawn or rewritten, so a run can always plant its three faults.
+   */
+  historical: Record<string, SavedRecord>;
+  /** Each historical memo's issuer name at its close, from the Dec 11 basis file. */
   names: Record<string, string>;
   keys: { anthropic: boolean; openai: boolean };
   /** Month-to-date spend from the ledger; null when it could not be read, undefined when not read. */
@@ -117,14 +121,8 @@ export function plan(input: PlanInput): Plan {
   if (input.unsettled) return stop(`${input.unsettled}. No calls were made.`);
   if (input.monthToDate === null || input.monthToDate === undefined) return stop("This month's spend could not be read from the ledger. No calls were made.");
 
-  // Three planted faults, from reviewed memos that are not being rewritten.
-  const pool: Candidate[] = [];
-  for (const [ticker, record] of Object.entries(input.saved)) {
-    if (stale.rewrite[ticker] || stale.stale[ticker] || !record.model || !input.names[ticker]) continue;
-    const stored = storedEvidence(record.evidence);
-    if (stored) pool.push({ ticker, memo: record.memo, evidence: { company: input.names[ticker]!, ticker, asOf: stored.asOf, facts: stored.facts } });
-  }
-  const planted = plantFaults(pool, input.seed);
+  // Three planted faults, from the historical set: independent of what is withdrawn now (all 500 may be).
+  const planted = plantFaults(historicalPool(input.historical, input.names), input.seed);
   if (!planted) return stop("Three faults could not be planted. No calls were made.");
   const plantedJobs: PlantedJob[] = planted.map((p, n) => ({ id: `p${n + 1}`, ticker: p.ticker, fault: p.fault, planted: p.planted, evidence: p.evidence, memo: p.memo }));
 
@@ -143,6 +141,24 @@ export function plan(input: PlanInput): Plan {
   const jobs = candidates.slice(0, n).map((c, k) => ({ id: `m${String(k + 1).padStart(3, "0")}`, ticker: c.ticker, since: stale.stale[c.ticker]!.since,
     reasons: stale.stale[c.ticker]!.reasons.map((r) => r.code) }));
   return { ...base, decision: "go", reasons: [], allowance: budget, ceiling: fixed + costs.slice(0, n).reduce((a, b) => a + b, 0), jobs, deferred, planted: plantedJobs };
+}
+
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/**
+ * The historical memos a fault can be planted in: each one verified as it was reviewed (its evidence hashes to its
+ * digest, its review digest verifies over the issuer, evidence digest, date, attribution and text, and its evidence
+ * reads back), with its issuer's name at that close. plantFaults then uses only those that pass every check as they are.
+ */
+export function historicalPool(historical: Record<string, SavedRecord>, names: Record<string, string>): Candidate[] {
+  const pool: Candidate[] = [];
+  for (const [ticker, record] of Object.entries(historical)) {
+    if (!record.model || !record.reviewedBy || !names[ticker] || record.basis !== undefined) continue;
+    if (typeof record.evidence !== "string" || sha256(record.evidence) !== record.digest || record.reviewDigest !== sha256(reviewKey(ticker, record))) continue;
+    const stored = storedEvidence(record.evidence);
+    if (stored?.ticker === ticker) pool.push({ ticker, memo: record.memo, evidence: { company: names[ticker]!, ticker, asOf: stored.asOf, facts: stored.facts } });
+  }
+  return pool;
 }
 
 /** A placeholder for pricing a review before the draft exists. */

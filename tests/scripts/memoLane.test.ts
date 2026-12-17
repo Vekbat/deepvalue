@@ -7,7 +7,7 @@ vi.mock("server-only", () => ({}));
 import { MEMO_SYSTEM, memoUserMessage } from "../../src/ai/memo";
 import { digestOf, reviewKey } from "../../src/workspace/brief";
 import { actualCost, draftCeiling, NO_USAGE, reviewCeiling } from "../../scripts/memos/budget";
-import { assemble, draft, plan, review, reviewReserve, writeRewritten, type Plan } from "../../scripts/memos/lane";
+import { assemble, draft, historicalPool, plan, review, reviewReserve, writeRewritten, type Plan } from "../../scripts/memos/lane";
 import { REVIEW_SYSTEM } from "../../scripts/memos/review";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { checkRewritten } from "../../scripts/memos/allowed.mjs";
@@ -22,7 +22,7 @@ const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 function planFor(tickers: readonly string[], options: { env?: Record<string, string>; keys?: typeof KEYS; monthToDate?: number | null; open?: string | null; held?: string[] } = {}) {
   const stale = staleList(tickers, options.held);
   const cfg = config(options.env);
-  const p = plan({ config: cfg, stale, saved: SAVED, names: NAMES, keys: options.keys ?? KEYS,
+  const p = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: options.keys ?? KEYS,
     monthToDate: options.monthToDate === undefined ? 0 : options.monthToDate, openProposal: options.open ?? null, seed: "test-seed", month: "2026-12" });
   return { stale, cfg, p };
 }
@@ -100,12 +100,36 @@ describe("memo lane: the plan calls nothing unless every switch allows it", () =
     expect(month.p.jobs).toHaveLength(2);
   });
 
-  it("plants three faults in memos that are not being rewritten", () => {
+  it("plants three faults, one per issuer, in historical memos", () => {
     const { p } = planFor(TICKERS, { held: ["ADP"] });
     expect(p.planted.map((x) => x.fault).sort()).toEqual(["advice", "comparison", "figure"]);
     expect(p.planted.map((x) => x.id)).toEqual(["p1", "p2", "p3"]);
-    for (const x of p.planted) expect([...TICKERS, "ADP"]).not.toContain(x.ticker);
     expect(new Set(p.planted.map((x) => x.ticker)).size).toBe(3);
+    // Each is a Dec 11 memo with exactly one fault, read against its own Dec 11 evidence.
+    for (const x of p.planted) expect(x.evidence.asOf).toBe("2026-12-11");
+  });
+
+  it("still plants three faults when every memo is withdrawn (the empty-pool repro)", () => {
+    const all = Object.keys(SAVED);
+    const { p } = planFor(all.slice(0, 450), { held: all.slice(450) });
+    expect(p.planted.map((x) => x.fault).sort()).toEqual(["advice", "comparison", "figure"]);
+    expect(p.decision).toBe("go");
+  });
+
+  it("plants only in historical records that verify as reviewed", () => {
+    const pool = historicalPool(SAVED, NAMES);
+    expect(pool).toHaveLength(Object.keys(SAVED).length);
+    const tampered: typeof SAVED = {
+      ...SAVED,
+      AAPL: { ...SAVED.AAPL!, evidence: SAVED.AAPL!.evidence + " " },
+      ABBV: { ...SAVED.ABBV!, memo: { ...SAVED.ABBV!.memo, summary: "Edited." } },
+      ABT: { ...SAVED.ABT!, basis: BASIS.ABT },
+      ACN: { ...SAVED.ACN!, reviewedBy: undefined },
+    };
+    const names = { ...NAMES };
+    delete names.ADBE;
+    expect(historicalPool(tampered, names).map((c) => c.ticker).filter((t) => ["AAPL", "ABBV", "ABT", "ACN", "ADBE"].includes(t))).toEqual([]);
+    expect(historicalPool(tampered, names)).toHaveLength(Object.keys(SAVED).length - 5);
   });
 });
 
@@ -454,7 +478,7 @@ describe("memo lane: the billing month", () => {
     expect(reviewer.calls).toEqual([]);
     expect(reviews.records.filter((r) => r.planted).every((r) => r.attempts[0]!.detail[0] === "Not sent: the billing month changed during the run")).toBe(true);
 
-    const moved = plan({ config: cfg, stale, saved: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "s", month: "2026-12",
+    const moved = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "s", month: "2026-12",
       unsettled: "A data refresh is running and may change the data under this run" });
     expect(moved).toMatchObject({ decision: "stop", reasons: ["A data refresh is running and may change the data under this run. No calls were made."] });
   });

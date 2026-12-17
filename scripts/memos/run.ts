@@ -50,15 +50,12 @@ const repo = () => {
 /** GitHub's API through the gh CLI, authenticated by GH_TOKEN from the job (read access only, except in the status job). */
 const gh = (...args: string[]) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 120_000, maxBuffer: 64e6 });
 
-/** The memos served now (the historical set with the rewritten records in place), both files, and each issuer's name at its memo's close. */
+/** The memos served now (the historical set with the rewritten records in place), both files, and each historical issuer's name at Dec 11. */
 function savedSet(): MemoSet & { saved: MemoSet["memos"]; names: Record<string, string> } {
   const set = readMemoSet();
   const basis = readMemoBasis().issuers;
   const names: Record<string, string> = {};
-  for (const [ticker, record] of Object.entries(set.memos)) {
-    const company = record.basis?.company ?? basis[ticker]?.company;
-    if (company) names[ticker] = company;
-  }
+  for (const ticker of Object.keys(set.historical)) if (basis[ticker]?.company) names[ticker] = basis[ticker]!.company;
   return { ...set, saved: set.memos, names };
 }
 
@@ -149,7 +146,7 @@ async function planStep() {
     return;
   }
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
-  const { saved, names } = savedSet();
+  const { historical, names } = savedSet();
   const keys = { anthropic: env.HAS_ANTHROPIC_KEY === "true", openai: env.HAS_OPENAI_KEY === "true" };
   const month = monthOf(new Date());
   // The ledger, the open proposals, main and the refresh are read only when the lane could otherwise spend.
@@ -165,7 +162,7 @@ async function planStep() {
     moved = unsettled();
   }
   const seed = `${env.GITHUB_RUN_ID ?? "local"}-${env.GITHUB_RUN_ATTEMPT ?? "1"}`;
-  const result = plan({ config, stale, saved, names, keys, monthToDate: spent, openProposal: open, unsettled: moved, seed, month });
+  const result = plan({ config, stale, historical, names, keys, monthToDate: spent, openProposal: open, unsettled: moved, seed, month });
   if (ledgerNote) result.reasons.push(`Ledger: ${ledgerNote}.`);
   write("plan.json", { ...result, config, keys });
   write("stale.json", stale);
