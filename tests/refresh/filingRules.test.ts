@@ -99,3 +99,13 @@ it("gives a deal communication, a plain earnings release and a filing no rule co
   for (const event of [filing("DEF 14A"), filing("SC TO-I"), filing("8-K", ["2.02", "3.02"], "financing"), filing("OTHER"),
     filing("SCHEDULE 13D"), filing("25-NSE")]) expect(noteKind(event), JSON.stringify(event)).toBeNull();
 });
+
+it("routes an original 8-K with Item 2.02 and at most 7.01 and 9.01 as an earnings release (P2, D5)", () => {
+  for (const items of [["2.02"], ["2.02", "9.01"], ["2.02", "7.01"], ["2.02", "7.01", "9.01"]])
+    expect(filingRoute(filing("8-K", items, "results")), items.join()).toEqual({ kind: "release" });
+  // Another item, an amendment, or a 7.01 furnishing without results is not a release.
+  const others: [string, string[]][] = [["8-K", ["2.02", "8.01"]], ["8-K", ["2.02", "5.02", "9.01"]], ["8-K/A", ["2.02", "9.01"]],
+    ["8-K", ["7.01", "9.01"]], ["8-K", ["2.02", "2.05", "9.01"]]];
+  for (const [form, items] of others)
+    expect(filingRoute(filing(form, items, items.includes("2.02") ? "results" : "other")).kind, form + " " + items.join()).toBe("review");
+});

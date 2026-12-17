@@ -208,7 +208,7 @@ function missingAttachment(t:string,event:EventTarget) {
 }
 
 function classify(event: EventTarget, primary: Page, exhibit?: Page):
-  "governance" | "product" | "declared" | "registration" | "historical" | "results" | undefined {
+  "governance" | "product" | "declared" | "registration" | "historical" | undefined {
   if (!candidate(event) || primary.url !== directory(event) + primary.name ||
       (exhibit && exhibit.url !== directory(event) + exhibit.name)) return;
   if (structured(event) || primary.name === XML) {

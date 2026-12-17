@@ -13,7 +13,8 @@ export type NoteKind = "release" | "deal" | "filing";
 export type Route =
   /** No valuation input: the filing publishes with no note. */
   | { kind: "clear"; disposition: "governance" | "historical" | "registration" }
-  /** A plain earnings release: with no periodic report in the window it publishes with a release note. */
+  /** An earnings release (Item 2.02, with 7.01 and 9.01 at most): superseded by the issuer's own 10-Q or 10-K accepted
+   * in the same window, otherwise published on the filed statements with a release note (plan P2, decision D5). */
   | { kind: "release" }
   /** Published on the filed statements with a cited note: a pending deal, valued standalone. */
   | { kind: "note"; note: "deal" }
@@ -49,6 +50,9 @@ const WITHHELD: Readonly<Record<string, string>> = {
 };
 /** Meeting-only items: vote results, blackout notices, nomination deadlines. */
 const MEETING_ITEMS = new Set(["5.04", "5.07", "5.08"]);
+/** An earnings release's items, besides its 9.01 exhibits: the results (2.02) and, at most, a Regulation FD furnishing of
+ * the same release or its slides (7.01, decision D5). */
+const RELEASE_ITEMS = new Set(["2.02", "7.01"]);
 
 const base = (form: string) => form.replace(/\/A$/, "");
 const amended = (form: string) => form.endsWith("/A");
@@ -80,7 +84,8 @@ export function filingRoute(event: Filing): Route {
       // full text must pass the evidence screen (eventEvidence.ts) to clear.
       return form === "8-K" ? { kind: "clear", disposition: "governance" } : { kind: "document", fallback: "review" };
     }
-    if (form === "8-K" && event.classification === "results" && items.join(",") === "2.02") return { kind: "release" };
+    if (form === "8-K" && event.classification === "results" && items.includes("2.02") && items.every(item => RELEASE_ITEMS.has(item)))
+      return { kind: "release" };
   }
   // No rule covers it: mostly Items 7.01, 8.01, 1.01 and 2.03, prospectus supplements and amendments. The evidence
   // screen may still clear a few shapes outright (eventEvidence.ts: officer notices with a release, declared dividends,

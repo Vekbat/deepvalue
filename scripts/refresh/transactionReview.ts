@@ -29,30 +29,29 @@ type EventReview = EventTarget & {
 // rule. Never infer a closing from a registration or merger communication: a pending deal publishes standalone values
 // with a cited note, and a completion (Item 2.01 or 5.01) withholds. A Schedule 13D and a Form 25 wait for their
 // structured document (eventEvidence.ts).
-function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=false) {
+function route(event: EventTarget, reports: readonly PeriodicTarget[]) {
   const rule = filingRoute(event);
   if (rule.kind === "clear") return rule.disposition;
   if (rule.kind === "note") return "filed-basis";
   if (rule.kind !== "release") return "unresolved";
-  const items = event.items.filter(x => x !== "9.01");
-  // A plain results announcement (Item 2.02, optionally 9.01) leaves the model
-  // on the last filed statements; no figure from the release is used. With any
-  // periodic filing for this issuer in the window, reconciliation or review is
-  // still required. The release text is never read: only the items and the
-  // window decide, so exhibit wording can neither clear nor reconcile a release.
-  if (!reports.length) return "filed-basis";
-  if (verifiedResults && items[0] === "2.02") {
-    // Results are an announcement, never a substitute for tagged accounts.
-    // Pair only a sole, contemporaneous original report. Mapping, period and
-    // statement checks still apply independently to every periodic accession.
-    const report = reports[0];
-    if (reports.length === 1 && /^(10-K|10-Q)$/.test(report.form) &&
-        report.accepted.slice(0, 10) === event.accepted.slice(0, 10) &&
-        report.period <= event.filed && Date.parse(event.filed) - Date.parse(report.period) <= 100 * 86400000) {
-      return "reconciled";
-    }
-  }
-  return "unresolved";
+  // An earnings release (Item 2.02, with 7.01 and 9.01 at most) never feeds a figure to the model, and its text is never
+  // read: only its items and the window decide, so exhibit wording can neither clear nor reconcile it. The issuer's own
+  // 10-Q or 10-K for the period it announces, accepted in the same window, supersedes it: that report carries the same
+  // results as filed statements, and the mapping step reconciles it on its own (plan P2, decision D5). Without one the
+  // release publishes on the last filed statements with its cited note.
+  return supersedingReport(event, reports) ? "reconciled" : "filed-basis";
+}
+
+const DAY = 86_400_000;
+/**
+ * The report that supersedes an earnings release: the issuer's own original 10-Q or 10-K in this window (same CIK), for
+ * a period that ended on or before the release and at most 100 days before it, the only such report. A 10-K/A or
+ * 10-Q/A, a report for an older period or a second candidate supersedes nothing: the release keeps its note.
+ */
+export function supersedingReport(event: EventTarget, reports: readonly PeriodicTarget[]): PeriodicTarget | undefined {
+  const own = reports.filter(report => report.cik === event.cik && /^10-[KQ]$/.test(report.form) &&
+    report.period <= event.filed && Date.parse(event.filed) - Date.parse(report.period) <= 100 * DAY);
+  return own.length === 1 ? own[0] : undefined;
 }
 
 /** An unresolved event withholds only its issuer, whatever its form and however
@@ -140,17 +139,14 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
         const settles = ["document", "review"].includes(filingRoute(event).kind);
         if (row.disposition === "unresolved" && settles && documents.length) {
           const decision = reviewEventEvidence(symbol, event, documents);
-          if (decision?.disposition==="results") {
-            row.disposition=route(event,reports,true);
-            row.sources=decision.sources;
-          } else if(decision) Object.assign(row,decision);
+          if (decision) Object.assign(row, decision);
         }
         // A filing no rule covers and no document cleared publishes on the filed statements with a generic cited note
         // (owner decision D6, Dec 17 2026), except where an issuer hold is the only safe outcome: a periodic report's
         // amendment, the receipt issuer and the December archive window keep the whole release held (siteLevel).
         if (row.disposition === "unresolved" && noteKind(event) === "filing" && !siteLevel(event, ticker, coversArchive))
           row.disposition = "filed-basis";
-        if (row.disposition === "reconciled") row.periodicAccession = reports[0].accession;
+        if (row.disposition === "reconciled") row.periodicAccession = supersedingReport(event, reports)!.accession;
         if (row.disposition === "filed-basis") {
           // Cited, so the page, the Terminal, the memo and the workbook name the filing they do not yet reflect.
           row.note = filedBasisNote(event);

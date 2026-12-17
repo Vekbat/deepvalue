@@ -147,24 +147,27 @@ it.each(["8-K","8-K/A"])("clears an original %s officer notice by rule and scree
 it.each([[],["7.01"],["8.01"]])("keeps Item 2.02 off the model and notes mixed releases (%j)",async(...extra)=>{
   // The filing items decide whether to retain the last statements. No exhibit
   // or guidance language is allowed to update them or prove reconciliation.
-  // A release with another item is a filing no rule covers: the generic note (D6), never cleared.
+  // A release with Item 7.01 is still a release (decision D5); one with another item is a filing no rule covers: the
+  // generic note (D6), never cleared.
   const items=["2.02",...extra.flat(),"9.01"];
+  const release=!extra.flat().includes("8.01");
   const body=current("Item 2.02 Quarterly financial results."+extra.flat().map(item=>" Item "+item+" Release.").join(""));
   const press=(text:string)=>collect("8-K",body,items,"Fourth quarter financial results for the fiscal year."+text);
   const {activity,documents,urls,result}=await press("");
   const disposition = "filed-basis";
   expect(result.reviews[0]).toMatchObject({ disposition, sources: [], periodicAccession: null });
-  expect(result.reviews[0].note).toMatch(extra.length ? /^Filing not yet reviewed \(8-K items / : /^Results announcement only \(8-K items /);
+  expect(result.reviews[0].note).toMatch(release ? /^Results announcement only \(8-K items / : /^Filing not yet reviewed \(8-K items /);
   expect(result.holds).toEqual([]);
   // Nothing is fetched or kept for an automatic decision.
   expect(urls).toEqual([]);
   expect(documents).toEqual([]);
-  // Paired with a sole same-day 10-Q, a plain release still holds; a mixed one keeps the generic note.
+  // With its own same-day 10-Q a release is superseded by that report (plan P2); a mixed filing keeps the generic note.
   const target={cik,accession:"0000019617-26-654322",form:"10-Q",filed:day,accepted,period:"2026-10-31"};
   activity.changes[0].reports=[{target,review:"not-requested"}];
   activity.changes[0].periodic={count:1,example:target.accession};
-  if (extra.length) expect(unreviewed(reviewTransactions(activity,documents))).toEqual(NOTED);
-  else expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
+  if (release) expect(reviewTransactions(activity,documents)).toMatchObject({ holds: [], filedBasis: [],
+    reviews: [{ disposition: "reconciled", periodicAccession: target.accession, sources: [] }] });
+  else expect(unreviewed(reviewTransactions(activity,documents))).toEqual(NOTED);
   for(const signal of [" We expect diluted EPS of $5.10 to $5.20 next fiscal year.",
     " We placed $500 million of Senior Notes1 with institutional investors."," We closed a $300 million term-loan facility.",
     " We raised US$500 million in a private sale."," We expect dilu<!-- break -->ted EPS of $5.10."])
