@@ -34,18 +34,66 @@ function heldText(held) {
     : value + (held.method ? " (" + held.method + ")" : "") + " published " + held.asOf + (price ? " against a " + price + " close" : "");
 }
 
-/** Markdown lines: each withheld issuer at its held figures, each filing with the exact row that clears it. */
-export function registerLines(register) {
+/** The register as blocks of Markdown lines: a heading, then one block per withheld issuer (its line and a line per
+ * filing with the exact row that clears it), then a heading and a line per cited filing on the filed statements. */
+function registerBlocks(register) {
   const { issuers, releases } = register ?? {};
   assert(Array.isArray(issuers) && Array.isArray(releases), "Missing withheld issuer register");
-  const lines = ["Withheld pending SEC review, at last published values: " + (issuers.length ? issuers.length + " issuers." : "none.")];
+  const blocks = [{ lines: ["Withheld pending SEC review, at last published values: " + (issuers.length ? issuers.length + " issuers." : "none.")] }];
   for (const { ticker, held, events } of issuers) {
-    lines.push("- " + symbolOf(ticker) + " held at " + heldText(held));
+    const lines = ["- " + symbolOf(ticker) + " held at " + heldText(held)];
     for (const { symbol, event } of events)
       lines.push("  - " + filing(event) + " · clear with `[\"" + symbolOf(symbol) + "\", \"" + event.accession +
         "\", <disposition>, \"" + eventDigest(event) + "\", <sec.gov sources>]` in scripts/refresh/reviewedEvents.ts");
+    blocks.push({ issuer: true, filings: events.length, lines });
   }
-  lines.push("Filings published on the filed statements, with a cited note (earnings releases, pending deals, unreviewed filings): " + (releases.length ? releases.length + "." : "none."));
-  for (const { ticker, event } of releases) lines.push("- " + symbolOf(ticker) + " · " + filing(event));
-  return lines;
+  blocks.push({ lines: ["Filings published on the filed statements, with a cited note (earnings releases, pending deals, unreviewed filings): " + (releases.length ? releases.length + "." : "none.")] });
+  for (const { ticker, event } of releases) blocks.push({ release: true, lines: ["- " + symbolOf(ticker) + " · " + filing(event)] });
+  return blocks;
+}
+
+/** Markdown lines: each withheld issuer at its held figures, each filing with the exact row that clears it. */
+export function registerLines(register) {
+  return registerBlocks(register).flatMap(block => block.lines);
+}
+
+/**
+ * GitHub rejects a pull request body over 65,536 characters. The publisher keeps the whole body under this many UTF-8
+ * bytes, which is never fewer than its characters.
+ */
+export const BODY_LIMIT = 60000;
+const bytes = text => Buffer.byteLength(text, "utf8");
+
+/**
+ * The pull request body: `before`, the register note and `after`, under `limit` bytes. The whole register when it fits.
+ * Otherwise every whole entry that fits, in register order (an issuer always with all its filings and clearing rows),
+ * then a line counting what is left out and pointing to `full`: links to the complete register. A week with about 200
+ * withheld filings or more reaches the cap (about 300 bytes a filing).
+ */
+export function proposalBody(register, { before, after, full, limit = BODY_LIMIT }) {
+  assert(typeof before === "string" && typeof after === "string" && Array.isArray(full) && full.length > 0);
+  for (const link of full) assert.match(link, /^https:\/\/github\.com\/Vekbat\/deepvalue\/[!-~]+$/);
+  const blocks = registerBlocks(register);
+  const whole = before + blocks.flatMap(block => block.lines).join("\n") + after;
+  if (bytes(whole) < limit) return whole;
+  const issuers = blocks.filter(b => b.issuer), releases = blocks.filter(b => b.release);
+  const footer = (shown) => {
+    const listed = shown.filter(b => b.issuer), noted = shown.filter(b => b.release);
+    const filings = issuers.reduce((n, b) => n + b.filings, 0), listedFilings = listed.reduce((n, b) => n + b.filings, 0);
+    return "Listed above: " + listed.length + " of " + issuers.length + " withheld issuers (" + listedFilings + " of " +
+      filings + " filings) and " + noted.length + " of " + releases.length + " noted filings, to keep this body within " +
+      "GitHub's limit. Every issuer, filing and clearing row: " + full.join(" and ") + ".";
+  };
+  const shown = [];
+  let text = "";
+  for (const block of blocks) {
+    const next = text + (text ? "\n" : "") + block.lines.join("\n");
+    // The footer's own length grows by a digit or two as entries are added: measure it with this entry in.
+    if (bytes(before + next + "\n" + footer([...shown, block]) + after) >= limit) break;
+    shown.push(block);
+    text = next;
+  }
+  const body = before + text + (text ? "\n" : "") + footer(shown) + after;
+  assert(bytes(body) < limit, "Pull request body over " + limit + " bytes");
+  return body;
 }

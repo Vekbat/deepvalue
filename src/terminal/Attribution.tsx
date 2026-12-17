@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { usePageRequest } from "@/components/ui/usePageRequest";
+import { useCallback, useEffect, useState } from "react";
 import { SavedDate } from "./Controls";
 import type { AttributionData, Stress } from "./attributionEngine";
 import "./attribution.css";
@@ -168,11 +169,10 @@ function Analysis({ ticker, version, cases, saveCase, onCase }: CaseProps) {
     fail("");
     apply({ stress });
   }
-  useEffect(() => {
-    const abort = new AbortController();
+  usePageRequest(useCallback((signal: AbortSignal) => {
     const params = new URLSearchParams({ ticker, snapshot: version });
-    fetch("/api/terminal/attribution?" + params, {
-      signal: abort.signal,
+    return fetch("/api/terminal/attribution?" + params, {
+      signal,
       ...(request.stress && {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -181,7 +181,7 @@ function Analysis({ ticker, version, cases, saveCase, onCase }: CaseProps) {
     })
       .then(async (r) => {
         const result = await r.json();
-        if (abort.signal.aborted) return;
+        if (signal.aborted) return;
         if (r.status === 409 || (r.ok && result.key !== version)) return fail(staleSnapshot);
         if (!r.ok) return fail(result.error ?? "Could not load the requested scenario.");
         if (result.ticker !== ticker || !result.inputs || (!result.upside && !result.downside))
@@ -189,13 +189,12 @@ function Analysis({ ticker, version, cases, saveCase, onCase }: CaseProps) {
         setData(result);
       })
       .catch(() => {
-        if (!abort.signal.aborted) fail("Unable to load attribution. Retry the saved case.");
+        if (!signal.aborted) fail("Unable to load attribution. Retry the saved case.");
       })
       .finally(() => {
-        if (!abort.signal.aborted) setBusy(false);
+        if (!signal.aborted) setBusy(false);
       });
-    return () => abort.abort();
-  }, [ticker, version, request]);
+  }, [ticker, version, request]));
 
   return (
     <>

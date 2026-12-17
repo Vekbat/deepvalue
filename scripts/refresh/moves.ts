@@ -1,7 +1,24 @@
 import type { Snapshot } from "../../src/terminal/data";
 
 type Row = Pick<Snapshot["rows"][number],"ticker"|"value"|"method"|"price"|"state">;
-export function compare(before: Row[], after: Row[], intermediate: {group:string;rows:Row[]}[] = []) {
+/** One issuer's headline from the published release to the candidate, with each input group's contribution. */
+export type Move = {ticker:string;before:number|null;after:number|null;change:number|null;quote:number|null;
+  /** The prior release's close: a headline far below it has its beta limit measured on a tenth of it (betaLimit). */
+  priorPrice?:number|null;reasons:string[];contributions:Record<string,number>};
+/**
+ * What a headline's move is measured against: the prior headline, or a tenth of the prior close where that is larger.
+ * A headline far below its price (Freeport-McMoRan's $3.13 DCF against a $51.04 close on Dec 11, 2026) would otherwise
+ * call a 40-cent step a move over 10%. Without a finite, positive prior close it is the headline alone. The headline
+ * move over 10% (compare) and the beta step's limit (liveStage.ts, betaLimit) are both 10% of it, in the collector and
+ * in the proposal review.
+ */
+export const PRICE_FLOOR=0.1, HEADLINE_MOVE=0.1;
+export function moveBase(m:{before:number;priorPrice?:number|null}) {
+  const close=m.priorPrice;
+  const floor=typeof close==="number" && Number.isFinite(close) && close>0 ? PRICE_FLOOR*close : 0;
+  return Math.max(Math.abs(m.before),floor);
+}
+export function compare(before: Row[], after: Row[], intermediate: {group:string;rows:Row[]}[] = []): Move[] {
   const index = (rows:Row[]) => {
     const result = new Map(rows.map(x=>[x.ticker,x]));
     if (result.size !== rows.length || !result.size) throw Error("Duplicate or empty comparison");
@@ -25,7 +42,7 @@ export function compare(before: Row[], after: Row[], intermediate: {group:string
     if (a!==null && b!==null) {
       if (![a,b].every(Number.isFinite)) throw Error("Invalid valuation");
       if (a*b<0) reasons.push("sign reversal");
-      if (change != null && Math.abs(change)>0.1) reasons.push("headline move over 10%");
+      if (change != null && Math.abs(b-a)>HEADLINE_MOVE*moveBase({before:a,priorPrice:old?.price})) reasons.push("headline move over 10%");
       let previous=a;
       for (const {group,byId} of scenarios) {
         const n = byId.get(ticker)?.value;
@@ -36,7 +53,7 @@ export function compare(before: Row[], after: Row[], intermediate: {group:string
     }
     const quote = old?.price && current?.price ? current.price/old.price-1 : null;
     if (quote!=null && Math.abs(quote)>0.1) reasons.push("price move over 10%");
-    return {ticker,before:a,after:b,change,quote,reasons,contributions};
+    return {ticker,before:a,after:b,change,quote,priorPrice:old?.price ?? null,reasons,contributions};
   }).sort((x,y)=>Math.abs(y.change??0)-Math.abs(x.change??0));
 }
 

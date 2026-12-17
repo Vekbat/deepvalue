@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
-import { interruptedPrefetch, leavingWindow } from "../../scripts/check/interruptedPrefetch.mjs";
+import { interruptedPrefetch, leavingWindow, reloadWindow } from "../../scripts/check/interruptedPrefetch.mjs";
 
 const origin = "https://deepvalue-app.vercel.app";
 const chunk = "    at z (" + origin + "/_next/static/immutable/chunks/04d2wb7dua06w.js:1:36369)";
@@ -89,5 +89,74 @@ describe("same-tab navigation window", () => {
     const { page } = tab(left);
     const other = { stack: stack(origin + "/api/market-status?_rsc=w7", chunk) };
     expect(leavingWindow(page, origin, origin + "/").excuses(page, other)).toBe(false);
+  });
+});
+
+describe("reload window", () => {
+  const terminal = origin + "/terminal";
+  type Frame = { url: () => string };
+  // A tab as Playwright reports a reload: responses name their request and frame, and every main-frame commit or
+  // history update emits framenavigated with the URL it now shows.
+  function tab(url: string) {
+    const main: Frame = { url: () => url };
+    const page = Object.assign(new EventEmitter(), { url: () => main.url(), mainFrame: () => main });
+    const respond = (navigation: boolean, frame: Frame = main) =>
+      page.emit("response", { request: () => ({ isNavigationRequest: () => navigation, frame: () => frame }) });
+    const navigate = (to: string, frame: Frame = main) => {
+      if (frame === main) url = to;
+      page.emit("framenavigated", frame);
+    };
+    return { page, respond, navigate, child: { url: () => origin + "/frame" } };
+  }
+  const events = ["response", "framenavigated", "domcontentloaded"];
+
+  it("excuses the left page's prefetch until the reloaded document commits", () => {
+    const { page, respond, navigate, child } = tab(terminal);
+    const window = reloadWindow(page, origin);
+    expect(window.excuses(page, recorded)).toBe(true);
+    expect(window.excuses(tab(terminal).page, recorded)).toBe(false);
+    // Same-document updates at the same URL, a subresource response and a child frame's document keep the window.
+    navigate(terminal);
+    respond(false);
+    respond(true, child);
+    navigate(origin + "/frame", child);
+    expect(window.excuses(page, recorded)).toBe(true);
+    // The reload's own response, then its commit at the same URL: everything after is the new document's.
+    respond(true);
+    expect(window.excuses(page, recorded)).toBe(true);
+    navigate(terminal);
+    expect(window.excuses(page, recorded)).toBe(false);
+    window.close();
+    for (const event of events) expect(page.listenerCount(event)).toBe(0);
+  });
+
+  it("shuts early rather than late", () => {
+    // A same-document update between the response and the commit shuts it: a later prefetch error fails the check.
+    const early = tab(terminal);
+    const first = reloadWindow(early.page, origin);
+    early.respond(true);
+    early.navigate(terminal);
+    expect(first.excuses(early.page, recorded)).toBe(false);
+    // The left page moving to another URL before the response (dropping a ?screen= link) shuts it.
+    const moved = tab(terminal + "?screen=%7B%7D");
+    const second = reloadWindow(moved.page, origin);
+    moved.navigate(terminal);
+    expect(second.excuses(moved.page, recorded)).toBe(false);
+    // The new document's DOMContentLoaded shuts it even if no navigation response was reported.
+    const quiet = tab(terminal);
+    const third = reloadWindow(quiet.page, origin);
+    quiet.page.emit("domcontentloaded");
+    expect(third.excuses(quiet.page, recorded)).toBe(false);
+  });
+
+  it("never opens on a fresh tab, shuts when the reload ends and still requires the recorded error", () => {
+    const blank = tab("about:blank").page;
+    expect(reloadWindow(blank, origin).excuses(blank, recorded)).toBe(false);
+    const { page } = tab(terminal);
+    const window = reloadWindow(page, origin);
+    expect(window.excuses(page, { stack: stack(origin + "/api/terminal?detail=1", chunk) })).toBe(false);
+    expect(window.excuses(page, { stack: stack("http://127.0.0.1:3917/?_rsc=w7", chunk) })).toBe(false);
+    window.close();
+    expect(window.excuses(page, recorded)).toBe(false);
   });
 });

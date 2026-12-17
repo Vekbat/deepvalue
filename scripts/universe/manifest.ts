@@ -60,7 +60,7 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
   const index: UniverseIndex = {
     description: manifest.description,
     asOf: manifest.asOf,
-    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, note, review, reviewKeepsLead, lens, featured }) => ({
+    entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, note, review, reviewKeepsLead, lens, terminalComps, featured }) => ({
       ticker,
       name,
       cik,
@@ -78,6 +78,8 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
       ...(review && reviewKeepsLead && state === "covered-with-review" ? { reviewKeepsLead } : {}),
       // Why a company is valued on a different lens than the DCF.
       ...(lens && state === "covered-different-lens" ? { lens } : {}),
+      // The terminal-value rule's lead at this release, which the band from 88% to 90% keeps (lens.ts, terminalRule).
+      ...(terminalComps === true && state.startsWith("covered") ? { terminalComps } : {}),
       ...(featured ? { featured } : {}),
     })),
   };

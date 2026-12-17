@@ -323,6 +323,8 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     ...(entry?.reviewKeepsLead && !hold ? { reviewKeepsLead: true } : {}),
     captiveFinance: captive,
     differentLens: state === "covered-different-lens" && !kindKnown ? (entry?.lens ?? entry?.reason ?? entry?.note ?? null) : null,
+    // The terminal-value rule's lead at the last release: kept while the terminal share stays from 88% to 90%.
+    ...(entry?.terminalComps === true ? { terminalComps: true } : {}),
   };
   const adjusted = adjustedFinancials(financials, inputs.ebitdaAdjustments);
   const ltmEbitda = (adjusted.ltm.incomeStatement ?? latest(adjusted.annual.incomeStatements))?.ebitda ?? null;

@@ -243,13 +243,11 @@ export function WorkspaceProvider({
   const [peerData, setPeerData] = useState<Record<string, PeerData>>(() => data.peerSeed ?? {});
   const [peerErrors, setPeerErrors] = useState<Record<string, PeerError>>({});
   const requested = useRef(new Set<string>());
-  const active = useRef<AbortSignal | null>(null);
+  const active = useRef<((peer: string) => void) | null>(null);
 
-  const loadPeer = useCallback((peer: string): void => {
-    const signal = active.current;
-    if (!signal || signal.aborted) return;
+  const loadPeer = useCallback((peer: string, signal: AbortSignal) => {
     requested.current.add(peer);
-    fetchPeer(`/api/peer/${encodeURIComponent(peer)}`, data.sources.marketID, signal)
+    return fetchPeer(`/api/peer/${encodeURIComponent(peer)}`, data.sources.marketID, signal)
       .then(async (response) => {
         const body = (await response.json()) as { peer?: PeerData; error?: string };
         if (signal.aborted) return;
@@ -269,18 +267,20 @@ export function WorkspaceProvider({
 
   // Restart source lookups after a back/forward-cache restore, including
   // any peers whose requests were pending when the document was hidden.
-  usePageRequest(useCallback((signal: AbortSignal) => {
-    active.current = signal;
+  usePageRequest(useCallback((signal, track) => {
+    active.current = (peer) => {
+      if (!signal.aborted) track(loadPeer(peer, signal));
+    };
     requested.current.clear();
-    for (const peer of store.getState().inputs.peers) loadPeer(peer);
+    return Promise.all(store.getState().inputs.peers.map((peer) => loadPeer(peer, signal)));
   }, [loadPeer, store]));
 
   const peers = inputs.peers;
   useEffect(() => {
     for (const peer of peers) {
-      if (!requested.current.has(peer)) loadPeer(peer);
+      if (!requested.current.has(peer)) active.current?.(peer);
     }
-  }, [peers, loadPeer]);
+  }, [peers]);
 
   const retryPeer = useCallback(
     (peer: string): void => {
@@ -289,9 +289,9 @@ export function WorkspaceProvider({
         delete rest[peer];
         return rest;
       });
-      loadPeer(peer);
+      active.current?.(peer);
     },
-    [loadPeer],
+    [],
   );
 
   const comps = useMemo(() => compsFor(subject, inputs, peerData), [subject, inputs, peerData]);

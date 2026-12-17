@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { usePageRequest } from "@/components/ui/usePageRequest";
 import { loadCompanies, type Company, type Scope } from "./linkedResearch";
 import { staleSnapshot } from "./inspectorView";
 
@@ -16,17 +17,15 @@ function Request({ rows, symbols, version, date, children, retry }: Props & { re
   const [companies, setCompanies] = useState<Company[]>();
   const [error, fail] = useState("");
   const ids = symbols.join(",");
-  useEffect(() => {
-    const request = new AbortController();
-    loadCompanies({ rows, symbols: ids.split(","), version, date }, request.signal)
+  // Cancelled when the Terminal is left, before WebKit can stop it mid-navigation (usePageRequest).
+  usePageRequest(useCallback((signal: AbortSignal) =>
+    loadCompanies({ rows, symbols: ids.split(","), version, date }, signal)
       .then((result) => {
-        if (!request.signal.aborted) setCompanies(result);
+        if (!signal.aborted) setCompanies(result);
       })
       .catch((e) => {
-        if (!request.signal.aborted) fail(e instanceof Error ? e.message : "Could not read the saved filings.");
-      });
-    return () => request.abort();
-  }, [rows, ids, version, date]);
+        if (!signal.aborted) fail(e instanceof Error ? e.message : "Could not read the saved filings.");
+      }), [rows, ids, version, date]));
   if (error)
     return (
       <div className="dv-tools">
