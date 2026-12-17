@@ -218,7 +218,9 @@ it("clears a governance-only 8-K/A on its evidence and withholds only its issuer
     "The officer will receive CAD 200,000 annually.","The officer will receive a cash stipend of 200,000 per year.",
     "The director will receive a pension and relocation benefits.","The officer will receive SEK 900 000 a year.",
     "The officer will receive 200000 per annum.","The officer will receive two hundred thousand each year.",
-    "The officer is entitled to a car allowance.","She will remain under her offer letter."])
+    "The officer is entitled to a car allowance.","She will remain under her offer letter.",
+    "an annualized rate of 500000","500 a day","500 per diem","50000 biweekly",
+    "deferred 401(k) matching","medical and dental coverage"])
     expect(site((await collect("8-K/A",officer.replace("SIGNATURES",terms+" SIGNATURES"),["5.02","9.01"])).result),terms).toEqual(held);
   // A biography, the annual meeting and a lower-case word that spells a currency code do not hold on their own.
   for(const text of ["She will stand for election at the 2027 annual meeting.","He served on the board for 12 years.",
