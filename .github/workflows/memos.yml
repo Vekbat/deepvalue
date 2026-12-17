@@ -74,7 +74,7 @@ jobs:
       DEEPVALUE_MEMO_PILOT_COMPARE: ${{ vars.DEEPVALUE_MEMO_PILOT_COMPARE }}
       DEEPVALUE_MEMO_PRICE_OVERRIDE: ${{ vars.DEEPVALUE_MEMO_PRICE_OVERRIDE }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -275,7 +275,7 @@ jobs:
       DEEPVALUE_STOP: ${{ vars.DEEPVALUE_STOP }}
     steps:
       # The trusted default branch only; the proposal is never checked out and no package is installed.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -325,7 +325,7 @@ jobs:
       DEEPVALUE_MEMO_PILOT_COMPARE: ${{ vars.DEEPVALUE_MEMO_PILOT_COMPARE }}
       DEEPVALUE_MEMO_PRICE_OVERRIDE: ${{ vars.DEEPVALUE_MEMO_PRICE_OVERRIDE }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
