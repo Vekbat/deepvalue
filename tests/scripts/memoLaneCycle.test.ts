@@ -1,7 +1,10 @@
-// End to end and offline, on a scratch copy of the publication files: a data refresh withdraws a memo; the memo lane
-// rewrites it (a mock drafter and reviewer: no key, no network) through run.ts's own assemble and patch steps;
-// memos:refresh re-pins it and memos:check passes; the site serves it; the next refresh dates it on its own basis;
-// and a later one withdraws it again for a second rewrite. The historical Dec 11 set and its basis never change.
+// End to end and offline, on a scratch copy of the data: a data refresh withdraws a memo; the memo lane rewrites it (a
+// mock drafter and reviewer: no key, no network) through run.ts's own assemble and patch steps; memos:refresh re-pins
+// it and memos:check passes; the site serves it; the next refresh dates it on its own basis; and a later one withdraws
+// it again for a second rewrite. The historical Dec 11 set and its basis never change.
+// The test builds its own baseline and never reads the published index or rewritten set, which every data release and
+// merged proposal changes: each quote goes back to its reviewed Dec 11 close and price and the index is built afresh,
+// so whatever else is withdrawn or rewritten in the repository, only the test's own releases move the subject.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -58,6 +61,10 @@ function release(asOf: string, subject: string, price: number) {
   }
 }
 
+/** The lane's list with only the subject to rewrite: what else the baseline withdrew is not this test's. */
+const only = (stale: StaleList, ticker: string): StaleList =>
+  ({ ...stale, stale: { [ticker]: stale.stale[ticker]! }, rewrite: { [ticker]: stale.rewrite[ticker]! } });
+
 /** One lane run, as the workflow runs it: plan, draft and review here with mocks, then run.ts assemble and patch. */
 async function laneRun(stale: StaleList, seed: string) {
   const dir = at("lane-" + seed);
@@ -105,27 +112,51 @@ const fixed = () => {
   expect(sha(readFileSync(at(MEMO_BASIS), "utf8"))).toBe(MEMO_BASIS_SHA256);
 };
 
+/** What the baseline withdrew before any release of the test's own, and listed to rewrite. */
+let baseline: StaleList;
+
 beforeAll(() => {
   T = mkdtempSync(join(tmpdir(), "memo-cycle-"));
-  for (const path of ["src/data/demo", "src/data/briefs.json", MEMO_BASIS, HISTORICAL_MEMOS, "src/ai/saved/research-2026-12-08.jsonl"]) {
+  // The data and the files fixed by checksum only: never the published index or the rewritten set.
+  for (const path of ["src/data/demo", MEMO_BASIS, HISTORICAL_MEMOS, "src/ai/saved/research-2026-12-08.jsonl"]) {
     cpSync(join(ROOT, path), at(path), { recursive: true });
   }
-  if (existsSync(join(ROOT, REWRITTEN_MEMOS))) cpSync(join(ROOT, REWRITTEN_MEMOS), at(REWRITTEN_MEMOS));
   symlinkSync(join(ROOT, "node_modules"), at("node_modules"));
   mkdirSync(at(".generated"));
   writeFileSync(at(".generated/market.json"), JSON.stringify({ id: "c".repeat(64) }));
+  // Each issuer's quote at its reviewed Dec 11 close and price, and an index built from nothing.
+  const { historical } = readMemoSet(T);
+  const basis = json<MemoBasisFile>(MEMO_BASIS).issuers;
+  for (const name of readdirSync(at("src/data/demo"))) {
+    const ticker = name.replace(/\.json$/, "");
+    const record = historical[ticker], issuer = basis[ticker];
+    if (name === "peers.json" || !name.endsWith(".json") || !record || !issuer) continue;
+    const anchor = memoAnchor(storedEvidence(record.evidence)!, issuer)!;
+    const path = join("src/data/demo", name);
+    const snapshot = json<{ quote: { asOf: string; price: number } }>(path);
+    snapshot.quote.asOf = anchor.asOf;
+    snapshot.quote.price = anchor.price / 100;
+    writeFileSync(at(path), JSON.stringify(snapshot));
+  }
+  writeFileSync(at("src/data/briefs.json"), "{}\n");
+  baseline = refreshMemos();
+  checkMemos();
+  expect(existsSync(at(REWRITTEN_MEMOS))).toBe(false);
   git("init", "-q");
   git("add", "--", "src/data/briefs.json", MEMO_BASIS, "src/ai/saved");
-  git("commit", "-qm", "The published tree");
-}, 120_000);
+  git("commit", "-qm", "The baseline");
+}, 240_000);
 afterAll(() => { if (T) rmSync(T, { recursive: true, force: true }); });
 
 describe("the memo lane, refresh to refresh", () => {
   it("rewrites a withdrawn memo, re-pins it, serves it, dates it on its own basis, and rewrites it again", async () => {
     const start = readMemoSet(T);
     const basis = json<MemoBasisFile>(MEMO_BASIS).issuers;
-    // An unheld operating issuer (AAPL unless a hold register withholds it).
-    const subject = ["AAPL", ...Object.keys(start.memos)].find((t) => filingHold(t) === undefined && basis[t]?.kind === "operating")!;
+    // An unheld operating issuer the baseline did not withdraw (AAPL unless a hold register withholds it).
+    const subject = ["AAPL", ...Object.keys(start.memos)].find((t) => filingHold(t) === undefined && basis[t]?.kind === "operating" && !baseline.stale[t])!;
+    const others = Object.keys(baseline.rewrite).sort();
+    const withSubject = [...others, subject].sort();
+    expect(start.rewritten).toEqual({});
     const cik = basis[subject]!.cik;
     const anchorPrice = (record: { evidence: string; basis?: typeof basis[string] }) =>
       memoAnchor(storedEvidence(record.evidence)!, record.basis ?? basis[subject]!)!.price / 100;
@@ -135,16 +166,16 @@ describe("the memo lane, refresh to refresh", () => {
     const week1 = addDays(close, 7), price1 = Math.round(anchorPrice(start.memos[subject]!) * 125) / 100;
     release(week1, subject, price1);
     const stale1 = refreshMemos();
-    expect(Object.keys(stale1.rewrite)).toEqual([subject]);
+    expect(Object.keys(stale1.rewrite).sort()).toEqual(withSubject);
     expect(stale1.stale[subject]!.reasons.map((r) => r.code)).toContain("price-move");
     checkMemos();
     git("add", "-A", "--", "src/data/briefs.json");
     git("commit", "-qm", "Release " + week1);
 
     // 2. The lane rewrites it: only the rewritten set and the index change, and the new memo is pinned as current.
-    const first = await laneRun(stale1, "one");
+    const first = await laneRun(only(stale1, subject), "one");
     const set1 = readMemoSet(T);
-    expect(Object.keys(set1.rewritten).sort()).toEqual([...new Set([...Object.keys(start.rewritten), subject])].sort());
+    expect(Object.keys(set1.rewritten)).toEqual([subject]);
     const record1 = set1.rewritten[subject]!;
     expect(record1).toEqual(first.result.records[subject]);
     expect(storedEvidence(record1.evidence)!.asOf).toBe(week1);
@@ -159,7 +190,7 @@ describe("the memo lane, refresh to refresh", () => {
     const week2 = addDays(close, 14);
     release(week2, subject, Math.round(price1 * 101) / 100);
     const stale2 = refreshMemos();
-    expect(stale2.rewrite).toEqual({});
+    expect(Object.keys(stale2.rewrite).sort()).toEqual(others);
     expect(stale2.dated).toContain(subject);
     checkMemos();
     const pin = index()[subject]!;
@@ -174,11 +205,11 @@ describe("the memo lane, refresh to refresh", () => {
     const week3 = addDays(close, 21);
     release(week3, subject, Math.round(price1 * 130) / 100);
     const stale3 = refreshMemos();
-    expect(Object.keys(stale3.rewrite)).toEqual([subject]);
+    expect(Object.keys(stale3.rewrite).sort()).toEqual(withSubject);
     checkMemos();
     git("add", "-A", "--", "src/data/briefs.json");
     git("commit", "-qm", "Release " + week3);
-    await laneRun(stale3, "two");
+    await laneRun(only(stale3, subject), "two");
     const set3 = readMemoSet(T);
     const record3 = set3.rewritten[subject]!;
     expect(record3.digest).not.toBe(record1.digest);
