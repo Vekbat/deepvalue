@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { adviceIn, checkDraft, laneDates, wrongComparisons, wrongUniversalClaims, type Evidence } from "../../scripts/memos/checks";
+import { adviceIn, checkDraft, laneDates, spelledPercents, wrongComparisons, wrongUniversalClaims, type Evidence } from "../../scripts/memos/checks";
 import { FAULTS, plant, plantFaults, type Candidate } from "../../scripts/memos/planted";
 import { applyEdits, readVerdict, REVIEW_PREAMBLE, reviewUserMessage, type Edit } from "../../scripts/memos/review";
 import { rewriteInput, SAVED, savedMemo } from "../helpers/memoLane";
@@ -83,6 +83,24 @@ describe("memo lane: code checks", () => {
     expect(wrongComparisons("The quote is $338.65, and below that sits the $559.18 deal value.")).toEqual([]);
   });
 
+  it("reads a comparison whose opening phrase gives the price, and a premium or discount (re-review finding #8)", () => {
+    // Passed before: the comma after the opening phrase was taken for a new clause.
+    const memo = savedMemo("AAPL");
+    memo.caveats.push("At $338.65, the quote is below the $142.03 DCF value.");
+    expect(checkDraft(memo, aapl).problems).toContainEqual({ rule: "comparison", detail: '"$338.65 … below … $142.03" contradicts the figures' });
+    for (const sentence of ["At $338.65 a share, the stock trades well below the $142.03 DCF value.", "With the quote at $338.65, it sits below the $142.03 DCF value.",
+      "Today, at $338.65, the shares are below the $142.03 DCF value.", "The $338.65 quote is a 138% discount to the $142.03 DCF value.",
+      "The $142.03 DCF value, a premium to the $338.65 quote, sets the bar.", "The $142.03 DCF value, above the $338.65 quote, sets the bar."]) {
+      expect(wrongComparisons(sentence), sentence).toHaveLength(1);
+    }
+    // The same sentences the right way round, and an opening phrase about something other than the price.
+    for (const sentence of ["At $338.65, the quote is above the $142.03 DCF value.", "The $338.65 quote is a 138% premium to the $142.03 DCF value.",
+      "The DCF value of $142.03 is a 58% discount to the $338.65 quote.", "At $338.65, the quote is above the DCF, and $142.03 is the base case.",
+      "Against a DCF value of $142.03, the quote sits above the deals' $155.52 low end.", "At $142.03, the DCF value sits below the $338.65 quote."]) {
+      expect(wrongComparisons(sentence), sentence).toEqual([]);
+    }
+  });
+
   it("checks a claim about every method against each method's value, and against withheld methods", () => {
     expect(wrongUniversalClaims("The quote sits above every peer method.", aapl)).toEqual([]);
     expect(wrongUniversalClaims("The quote sits above every method the model runs.", aapl)[0]).toMatch(/not above .*Offer premium/);
@@ -128,6 +146,55 @@ describe("memo lane: code checks", () => {
       "The gap remains a short distance.", "Customers buy Apple devices on contract.", "The parent is a holding company.", "A buyer would buy a stake."]) {
       expect(adviceIn(sentence, sentence.includes("stake") ? agilent : aapl), sentence).toEqual([]);
     }
+  });
+});
+
+describe("memo lane: code checks on the re-review's bypasses (finding #8)", () => {
+  it("finds a rating however it is named, and an order to hold, trim or avoid the issuer", () => {
+    // Each passed before.
+    for (const sentence of ["Our rating is Strong Buy.", "Hold AAPL.", "The recommendation: Hold.", "We upgrade the shares to Outperform.",
+      "AAPL is rated a buy.", "It is a buy-rated stock.", "We rate AAPL a Buy.", "Our stance remains neutral.", "Apple is a strong buy at $338.65.",
+      "We would avoid Apple here.", "Investors could trim AAPL now.", "Add to AAPL on weakness.", "Stay away from Apple.", "Overweight AAPL.",
+      "Recommendation — Underperform."]) {
+      expect(adviceIn(sentence, aapl), sentence).not.toEqual([]);
+    }
+    const memo = savedMemo("AAPL");
+    memo.caveats.push("Our rating is Strong Buy.", "Hold AAPL.");
+    expect(checkDraft(memo, aapl).problems.filter((p) => p.rule === "advice")).toEqual([
+      { rule: "advice", detail: 'a rating: "Our rating is Strong Buy."' }, { rule: "advice", detail: 'a trading instruction: "Hold AAPL."' }]);
+    // The same verbs and words describing something else.
+    for (const sentence of ["Hold the WACC at 9.97% and the value is $142.03.", "Funds hold Apple for years.", "If rates hold at current levels, the DCF stands.",
+      "Customers who upgrade tend to buy new devices.", "A sponsor could own Apple at 37.0x EBITDA.", "Strong buyer demand supports revenue.",
+      "Reduce the WACC by a point and the value rises to $162.80.", "The rating agencies watch leverage.", "Apple holds cash; customers keep Apple devices."]) {
+      expect(adviceIn(sentence, aapl), sentence).toEqual([]);
+    }
+  });
+
+  it("finds a percentage written in words that is not in the facts, as it would the same figure with %", () => {
+    // Passed before: the reader saw "9" as a count.
+    const memo = savedMemo("AAPL");
+    memo.caveats.push("Revenue grew by 9 percent.");
+    expect(checkDraft(memo, aapl).problems).toEqual([{ rule: "figure", detail: '"9 percent" (9%) is not in the facts' }]);
+    expect(spelledPercents("Revenue grew nine per cent, margins twenty-five percent and costs 150 basis points.", aapl))
+      .toEqual({ text: "Revenue grew 9%, margins 25% and costs 1.5%.", spelled: new Map([["9%", "nine per cent"], ["25%", "twenty-five percent"], ["1.5%", "150 basis points"]]) });
+    // A percentage in words that a fact states passes: by its figure, or by the fact's own words.
+    for (const sentence of ["Revenue growth is projected at 5 percent in the first year, base case.", "A WACC one percentage point lower gives $162.80.",
+      "One percentage point on the WACC moves the value to $126.16."]) {
+      const fine = savedMemo("AAPL");
+      fine.caveats.push(sentence);
+      expect(checkDraft(fine, aapl).problems, sentence).toEqual([]);
+    }
+  });
+
+  it("finds a fiscal period or a marked year the facts never give", () => {
+    // Passed before: "FY2099" has no word boundary before its year.
+    const memo = savedMemo("AAPL");
+    memo.caveats.push("The plan runs to FY2099.");
+    expect(checkDraft(memo, aapl).problems).toEqual([{ rule: "date", detail: "FY2099 is neither the close nor in a fact" }]);
+    expect(laneDates("FY2099, FY99, FY'99, CY2099, Q3 2099, 3Q99, 1H99, H2 2099 and 2099E.", aapl))
+      .toEqual(["FY2099", "FY99", "FY'99", "CY2099", "Q3 2099", "3Q99", "1H99", "H2 2099", "2099E"]);
+    // Periods in a year the facts give, and counts that only look like periods.
+    expect(laneDates("FY2026, FY26, Q3'26, 2026E and 2026A results; Q1 12 months on.", aapl)).toEqual([]);
   });
 });
 

@@ -6,13 +6,18 @@
 // - every figure is one of the facts, and every date is the close or in a fact
 //   (the same readers the site and memos:check use, src/ai/memoText.ts), and,
 //   for a new memo, every other way of writing a date, a month or a year too;
+// - a percentage written in words ("9 percent", "nine per cent", "150 basis
+//   points") is one of the facts, as the same figure written with % must be;
+// - a fiscal period ("FY2099", "Q3'99", "2099E") names a year the facts give;
 // - a comparison written between two figures of the same unit points the way
 //   the figures do ("$142.03 is below the $338.65 quote", "$338.65, above the
-//   $142.03 DCF value");
+//   $142.03 DCF value", "At $338.65, the quote is above the $142.03 DCF value",
+//   "$338.65, a premium to the $142.03 DCF value");
 // - a claim about every method against the price holds for each method the
 //   facts give a value for, and no method in it was withheld, unless the claim
 //   itself names an exception;
-// - no recommendation, rating, price target or forecast of the share price.
+// - no recommendation, rating, price target or forecast of the share price, and
+//   no order that names the issuer ("Hold AAPL", "Our rating is Strong Buy").
 // Pure: no network, no files.
 // =============================================================================
 
@@ -83,15 +88,29 @@ const BELOW = /\b(?:below|beneath|lower than|less than|short of)\b/i;
 const NOT_A_COMPARISON = /[,;:]|\b(?:and|or|then|with|as|not|no|never|neither|nor|while|whereas|but|although|though|to|from|would|could|if|unless|needs?|must|fall|falls|fell|rise|rises|rose|drop|drops|dropped|move|moves|moved|climb|climbs)\b/i;
 
 /**
- * An appositive: the first figure, a comma, then the direction ("$338.65, below the $142.03 DCF value", "the quote,
- * $338.65, is above $142.03"). The comma does not start another clause here: what follows it describes the figure.
+ * An appositive: the first figure, up to four words that name it, a comma, then the direction ("$338.65, below the
+ * $142.03 DCF value", "the quote, $338.65, is above $142.03", "The $142.03 DCF value, below the $338.65 quote"). The
+ * comma does not start another clause here: what follows it describes the figure.
  */
-const APPOSITIVE = /^\s*,\s*(?:(?:is|was|sits|sitting|stands|standing|trades|trading|remains|lies|now)\s+)?(?:(?:well|far|just|still|some|about|roughly|comfortably|slightly)\s+)?(?=(?:above|exceeds?|exceeding|higher than|greater than|more than|ahead of|below|beneath|lower than|less than|short of)\b)/i;
+const PER_SHARE = "(?:\\s*(?:a|per)\\s+share)?";
+const MODIFIER = "(?:(?:well|far|just|still|some|about|roughly|comfortably|slightly|considerably|substantially|materially|sharply|clearly|already)\\s+)?";
+const DIRECTIONS = "(?=(?:above|exceeds?|exceeding|higher than|greater than|more than|ahead of|below|beneath|lower than|less than|short of)\\b)";
+const APPOSITIVE = new RegExp(`^((?:\\s+[\\w'’/.-]+){0,4}?)${PER_SHARE}\\s*,\\s*(?:(?:is|are|was|were|sits|sit|sitting|stands|stand|standing|trades|trade|trading|remains|remain|lies|lie|now)\\s+)?${MODIFIER}${DIRECTIONS}`, "i");
+/**
+ * An opening phrase that gives the price, then the price as the subject: "At $338.65, the quote is below the $142.03
+ * DCF value", "With shares at $338.65, they trade above $142.03". The comparison is of the figure in the phrase.
+ */
+const INTRO_BEFORE = /(?:^\s*["“(]?|[,;:(—–]\s*|\b(?:with|and|so|now|today|trading|priced|quoted)\s+(?:(?:the|its)\s+)?(?:(?:share|market|stock|current|closing)\s+)?(?:(?:quote|price|close|shares|stock)\s+)?)at\s*$/i;
+const INTRO = new RegExp(`^${PER_SHARE}\\s*,\\s*(?:(?:the|its|this|that|their)\\s+)?(?:(?:share|market|stock|current|closing)\\s+)?(?:quote|price|close|shares|stock|it|they)\\s+` +
+  `(?:(?:is|are|was|were|sits|sit|stands|stand|trades|trade|remains|remain|lies|lie|now|still)\\s+)+${MODIFIER}${DIRECTIONS}`, "i");
+/** A premium or a discount to the next figure states a direction too ("$338.65, a 138% premium to the $142.03 DCF value"). */
+const PREMIUM = /\b(?:at\s+)?(?:a|an|its|the)\s+(?:(?:wide|wider|steep|large|larger|small|smaller|slight|modest|big|deep|sizable|sizeable|significant)\s+)?(premium|discount)\s+(?:to|over|from|against)\b/i;
 
 /**
- * Each comparison stated between two figures of the same unit, read left to right: "A is below B", or "A, below B".
- * The figures may have amounts of another unit between them ("$338.65 is 138% above $142.03"). Returns the
- * comparisons whose direction the figures contradict, or that compare two equal figures.
+ * Each comparison stated between two figures of the same unit, read left to right: "A is below B", "A, below B",
+ * "At A, the quote is below B", or "A, a premium to B". The figures may have amounts of another unit between them
+ * ("$338.65 is 138% above $142.03"). Returns the comparisons whose direction the figures contradict, or that compare
+ * two equal figures.
  */
 export function wrongComparisons(sentence: string): string[] {
   const found = amounts(sentence);
@@ -104,7 +123,11 @@ export function wrongComparisons(sentence: string): string[] {
     // The words between them, without the amounts of other units.
     let gap = sentence.slice(a.end, b.start);
     for (const other of found.slice(i + 1, j)) gap = gap.replace(sentence.slice(other.start, other.end), " ");
-    gap = gap.replace(APPOSITIVE, "");
+    gap = gap.replace(PREMIUM, (_, kind: string) => (kind.toLowerCase() === "premium" ? " above " : " below "));
+    const intro = INTRO_BEFORE.test(sentence.slice(0, a.start)) ? INTRO.exec(gap) : null;
+    const appositive = intro ? null : APPOSITIVE.exec(gap);
+    if (intro) gap = gap.slice(intro[0].length);
+    else if (appositive && !NOT_A_COMPARISON.test(appositive[1]!)) gap = gap.slice(appositive[0].length);
     if (gap.length > 90 || NOT_A_COMPARISON.test(gap)) continue;
     const above = ABOVE.test(gap), below = BELOW.test(gap);
     if (above === below) continue;
@@ -210,6 +233,10 @@ export function wrongUniversalClaims(sentence: string, evidence: Evidence): stri
 
 // --- Advice -------------------------------------------------------------------------------------------------------
 
+/** The words of a rating. "Hold" and "neutral" read as ratings only where a rating is named. */
+const RATING_WORDS = ["buy", "sell", "hold", "accumulate", "reduce", "overweight", "underweight", "equal[- ]weight", "outperform", "underperform", "market[- ]perform", "neutral"];
+const RATINGS = `(?:${RATING_WORDS.join("|")})\\b(?![-\\w])`;
+
 const ADVICE: [RegExp, string][] = [
   [/\b(?:buy|sell|hold|accumulate|add to|trim|avoid|short)\s+(?:the\s+|these\s+|its\s+)?(?:shares|stock|equity|position)\b/i, "a trading instruction"],
   [/\b(?:strong\s+)?(?:buy|sell|hold|overweight|underweight|outperform|underperform)\s+(?:rating|recommendation|call)\b/i, "a rating"],
@@ -224,23 +251,85 @@ const ADVICE: [RegExp, string][] = [
   // a sentence ("Buy AAPL now", "Sell into strength"). "Sell-side", "buyback" and "a holding company" are other words.
   [/\b(?:is|remains|looks\s+like|stays|was|becomes|became|rates\s+as)\s+(?:a|an)\s+(?:(?:strong|clear|outright|compelling|definite)\s+)?(?:buy|sell|hold)\b(?![-\w])/i, "a rating"],
   [/^\s*["“(]?(?:buy|sell|accumulate)\b(?![-\w])/i, "a trading instruction"],
+  // A rating named as one ("Our rating is Strong Buy", "the recommendation: Hold", "upgraded to Outperform", "rated a
+  // buy", "a buy-rated stock", "a strong buy"). "Hold" and "neutral" are ratings only after a word that names one.
+  [new RegExp(`\\b(?:rating|recommendation|stance|call|verdict)\\s*(?:(?:is|remains|stays|was|of|at|stands at)\\s+|[:=]\\s*|\\s[-–—]\\s*)(?:an?\\s+)?(?:(?:strong|clear|outright)\\s+)?${RATINGS}`, "i"), "a rating"],
+  [new RegExp(`\\b(?:up|down)grad(?:e|es|ed|ing)\\s+(?:(?:the\\s+)?(?:shares|stock|it|them)\\s+)?to\\s+(?:an?\\s+)?(?:strong\\s+)?${RATINGS}(?=\\s*(?:$|[.,;:!?)]|(?:rating|from)\\b))`, "i"), "a rating"],
+  [new RegExp(`\\brated\\s+(?:as\\s+)?(?:an?\\s+)?(?:strong\\s+)?${RATINGS}(?=\\s*(?:$|[.,;:!?)]|(?:rating|from|by)\\b))`, "i"), "a rating"],
+  [new RegExp(`\\b(?:rate|rates|rating)\\s+(?:(?:the\\s+)?(?:shares|stock)|it|them)\\s+(?:as\\s+)?(?:an?\\s+)?(?:strong\\s+)?${RATINGS}`, "i"), "a rating"],
+  [/\b(?:buy|sell|hold|outperform|underperform|overweight|underweight)-rated\b|\bstrong\s+(?:buy|sell)\b(?![-\w])/i, "a rating"],
 ];
 
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A word in either case at its first letter, the rest as written: "[Hh]old". */
+const either = (word: string) => `[${word[0]!.toUpperCase()}${word[0]!.toLowerCase()}]${word.slice(1)}`;
+/** What may follow the issuer's name in an order: the end of the clause, or a word of trading. */
+const AFTER_NAME = "(?=\\s*(?:$|[.,;:!?)]|(?:['’]s\\s+)?(?:shares?|stock|equity|now|here|today|at|on|into|before|after|ahead|for\\s+now|until)\\b))";
+/** Verbs that are an order only as one: at the start of a sentence or clause, or after "we", "I" or "you". */
+const IMPERATIVE_START = "(?:^\\s*[\"“(]?|[;:—–]\\s*|\\b(?:[Ww]e|I|[Yy]ou|[Ii]nvestors|[Hh]olders|[Ss]hareholders|[Cc]lients|[Rr]eaders)\\s+(?:(?:would|should|could|might|can|may|now|still|continue\\s+to|prefer\\s+to|choose\\s+to)\\s+)*)";
+const IMPERATIVE = ["hold", "own", "keep", "trim", "avoid", "reduce", "exit", "add to", "overweight", "underweight", "go long", "stay long", "be long", "go short", "be short", "stay short", "stay away from"];
 
 /**
- * Advice in a sentence. With the issuer, also an order that names it: "buy AAPL now", "sell Apple shares". The name
- * must be written as the facts write it (so Agilent's ticker A is not the article "a") and be followed by the end of
- * the clause or a word of trading, so "customers buy Apple devices" is not an order.
+ * Advice in a sentence. With the issuer, also an order that names it: "buy AAPL now", "sell Apple shares", and, at the
+ * start of a sentence or after "we" or "investors", "Hold AAPL", "We would avoid Apple". The name must be written as
+ * the facts write it (so Agilent's ticker A is not the article "a") and be followed by the end of the clause or a word
+ * of trading, so "customers buy Apple devices" and "funds hold Apple for years" are not orders.
  */
 export function adviceIn(sentence: string, issuer?: Pick<Evidence, "ticker" | "company">): string[] {
-  const found = ADVICE.filter(([pattern]) => pattern.test(sentence)).map(([, kind]) => `${kind}: "${sentence.trim().slice(0, 160)}"`);
+  const found = [...new Set(ADVICE.filter(([pattern]) => pattern.test(sentence)).map(([, kind]) => `${kind}: "${sentence.trim().slice(0, 160)}"`))];
   const names = issuer ? [issuer.ticker, issuer.company].filter((name) => name.trim()).map(escape) : [];
-  const order = names.length && new RegExp(`\\b(?:[Bb]uy|[Ss]ell|[Ss]hort|[Aa]ccumulate)(?:ing)?\\s+(?:(?:more|some|shares|stock)\\s+(?:of|in)\\s+)?(?:the\\s+)?(?:${names.join("|")})` +
-    `(?=\\s*(?:$|[.,;:!?)]|(?:['’]s\\s+)?(?:shares?|stock|equity|now|here|today|at|on|into|before|after|ahead)\\b))`).test(sentence);
+  const name = `(?:(?:more|some|shares|stock)\\s+(?:of|in)\\s+)?(?:the\\s+)?(?:${names.join("|")})${AFTER_NAME}`;
+  const order = names.length > 0 && (new RegExp(`\\b(?:[Bb]uy|[Ss]ell|[Ss]hort|[Aa]ccumulate)(?:ing)?\\s+${name}`).test(sentence) ||
+    new RegExp(`${IMPERATIVE_START}(?:${IMPERATIVE.map(either).join("|")})\\s+${name}`).test(sentence));
   if (order && !found.some((line) => line.startsWith("a trading instruction"))) found.push(`a trading instruction: "${sentence.trim().slice(0, 160)}"`);
+  const rated = names.length > 0 && new RegExp(`\\b[Rr]at(?:e|es|ed|ing)\\s+(?:the\\s+)?(?:${names.join("|")})(?:['’]s\\s+(?:shares|stock))?\\s+(?:as\\s+)?(?:an?\\s+)?(?:[Ss]trong\\s+)?(?:${RATING_WORDS.map(either).join("|")})\\b(?![-\\w])`).test(sentence);
+  if (rated && !found.some((line) => line.startsWith("a rating"))) found.push(`a rating: "${sentence.trim().slice(0, 160)}"`);
   return found;
+}
+
+// --- Percentages written in words --------------------------------------------------------------------------------
+
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+  "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const WORD_NUMBER = `(?:(?:${TENS.slice(2).join("|")})(?:[- ](?:${ONES.slice(1, 10).join("|")}))?|${ONES.join("|")}|a\\s+hundred|one\\s+hundred)`;
+/** A number in digits or words, then a word for percent, percentage points or basis points: "9 percent", "nine per cent", "150 bps". */
+const SPELLED = new RegExp(`(?<![\\w$£€¥.,-])(\\d+(?:,\\d{3})*(?:\\.\\d+)?|${WORD_NUMBER})(?:\\s*-\\s*|\\s+|(?=pct|bps?\\b))` +
+  `(percent(?:age[- ]points?)?|per\\s+cent|pct|percentage[- ]points?|basis[- ]points?|bps|bp)\\b`, "gi");
+
+/** A number written in words, or in digits: "twenty-five" is 25. */
+function numberOf(text: string): number {
+  const word = text.toLowerCase().replace(/\s+/g, " ");
+  if (/^\d/.test(word)) return Number(word.replaceAll(",", ""));
+  if (/hundred$/.test(word)) return 100;
+  const [tens, ones] = word.split(/[- ]/);
+  const ten = TENS.indexOf(tens!);
+  return ten >= 2 ? ten * 10 + (ones ? ONES.indexOf(ones) : 0) : ONES.indexOf(tens!);
+}
+
+/**
+ * The prose with each percentage written in words rewritten as a figure ("9 percent" is "9%", "150 basis points" is
+ * "1.5%"), so the shared reader finds it among the facts like any other; and which phrase each figure came from. A
+ * phrase the facts themselves state in words ("one percentage point", so also "1 percentage point" and "100 basis
+ * points") is evidence as written and is left alone.
+ */
+export function spelledPercents(text: string, evidence: Pick<Evidence, "facts">): { text: string; spelled: Map<string, string> } {
+  // A percentage point is a hundred basis points: "one percentage point" in a fact supports "100 basis points".
+  const key = (number: string, unit: string) => {
+    const points = /point|^b/i.test(unit);
+    return `${Number((numberOf(number) / (/^b/i.test(unit) ? 100 : 1)).toFixed(4))}${points ? " points" : "%"}`;
+  };
+  const inFacts = new Set([...evidence.facts.flatMap((f) => [f.label, f.value]).join("\n").matchAll(SPELLED)].map((x) => key(x[1]!, x[2]!)));
+  const spelled = new Map<string, string>();
+  const rewritten = text.replace(SPELLED, (phrase: string, number: string, unit: string) => {
+    const said = key(number, unit);
+    if (inFacts.has(said)) return phrase;
+    const figure = said.replace(" points", "%");
+    if (!spelled.has(figure)) spelled.set(figure, phrase);
+    return figure;
+  });
+  return { text: rewritten, spelled };
 }
 
 // --- Dates the shared reader does not see ----------------------------------------------------------------------------
@@ -249,6 +338,15 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 /** Capitalized, as a date is written: "may" and "march" in prose are not months. */
 const MONTH_NAME = "(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\\.?";
 const monthNumber = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
+
+/**
+ * A fiscal or calendar period with its year: FY2099, FY99, FY'99, CY2099, Q3 2099, Q3'99, 3Q99, 1H99, H1 2099. A
+ * two-digit year is read only when it is joined to the period, so "Q1 12 months" is not a year.
+ */
+const FISCAL = /\b(?:FY|CY|Q[1-4]|[1-4]Q|H[12]|[12]H)(?:\s?['’]?((?:19|20)\d{2})|['’]?(\d{2}))(?:[EA])?(?![\d%×.,]\d|[\d%×]|x\b|[A-Za-z])/gi;
+const fiscalYear = (x: RegExpMatchArray): string => x[1] ?? `20${x[2]}`;
+/** A year with an estimate or actual mark: 2099E, 2026A. */
+const MARKED_YEAR = /(?<![$£€¥\d.,])\b((?:19|20)\d{2})[EA]\b/g;
 
 /** Every date in the facts and the close, as year-month-day, year-month and month-day keys, and every year in them. */
 function knownDates(evidence: Pick<Evidence, "asOf" | "facts">) {
@@ -263,14 +361,17 @@ function knownDates(evidence: Pick<Evidence, "asOf" | "facts">) {
   for (const x of text.matchAll(new RegExp(`\\b(${MONTH_NAME}) (\\d{1,2})(?:, (\\d{4}))?\\b`, "g"))) add(x[3] ? Number(x[3]) : null, monthNumber(x[1]!), Number(x[2]));
   for (const x of text.matchAll(new RegExp(`\\b(\\d{1,2}) (${MONTH_NAME}),? (\\d{4})\\b`, "g"))) add(Number(x[3]), monthNumber(x[2]!), Number(x[1]));
   for (const x of text.matchAll(new RegExp(`\\b(${MONTH_NAME}),? (\\d{4})\\b`, "g"))) add(Number(x[2]), monthNumber(x[1]!), null);
-  const years = new Set([...text.matchAll(/\b(?:19|20)\d{2}\b/g)].map((x) => x[0]));
+  // A year standing alone or in a fiscal period ("FY2025", "Q3'25", "2026E").
+  const years = new Set([...text.matchAll(/(?<!\d)(?:19|20)\d{2}(?!\d)/g)].map((x) => x[0]));
+  for (const x of text.matchAll(FISCAL)) years.add(fiscalYear(x));
   return { text, keys, years };
 }
 
 /**
  * Dates written in a form the shared reader (`unsupportedDates`, which reads "Mar 3, 2027" and 2027-03-03) does not
- * see, each of which must be in the facts or be the close: "1 April 2099", "April 2099", "April 1", 4/1/2099, and a
- * bare year ("in 2099"). A month or a year counts when a date in the facts has it.
+ * see, each of which must be in the facts or be the close: "1 April 2099", "April 2099", "April 1", 4/1/2099, a fiscal
+ * period ("FY2099", "Q3'99", "2099E") and a bare year ("in 2099"). A month or a year counts when a date in the facts
+ * has it.
  */
 export function laneDates(text: string, evidence: Pick<Evidence, "asOf" | "facts">): string[] {
   const known = knownDates(evidence);
@@ -289,6 +390,9 @@ export function laneDates(text: string, evidence: Pick<Evidence, "asOf" | "facts
   take(/\b\d{1,4}[/.]\d{1,2}[/.]\d{2,4}\b/g, (x) => known.text.includes(x[0]));
   take(new RegExp(`\\b(${MONTH_NAME}),? (\\d{4})\\b`, "g"), (x) => known.keys.has(`${Number(x[2])}-${monthNumber(x[1]!)}`));
   take(new RegExp(`\\b(${MONTH_NAME}) (\\d{1,2})(?:st|nd|rd|th)?\\b(?![\\d%]|[.,]\\d)`, "g"), (x) => known.keys.has(`${monthNumber(x[1]!)}/${Number(x[2])}`));
+  // A year in a fiscal period, or marked as an estimate or an actual.
+  take(FISCAL, (x) => known.years.has(fiscalYear(x)));
+  take(MARKED_YEAR, (x) => known.years.has(x[1]!));
   // A year standing alone: not an amount ($2,026, 2026%, 20.26x) or part of a longer number.
   take(/(?<![$£€¥\d.,])\b(?:19|20)\d{2}\b(?![\d%×]|[.,]\d|x\b)/g, (x) => known.years.has(x[0]));
   return wrong;
@@ -318,8 +422,18 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
   if (length > MAX_CHARS) add("shape", `${length} characters, over ${MAX_CHARS}`);
   if (/\*\*|^#+\s|^\s*[-•]\s/m.test(all.join("\n"))) add("shape", "Markdown, bullets or extra headings in the prose");
 
-  const check = checkMemo(memo, evidence);
-  for (const figure of check.unsupported) add("figure", `${figure} is not in the facts`);
+  // Every figure, with each percentage written in words read as the figure it states.
+  const spelled = new Map<string, string>();
+  const asFigures = (text: string) => {
+    const read = spelledPercents(text, evidence);
+    for (const [figure, phrase] of read.spelled) if (!spelled.has(figure)) spelled.set(figure, phrase);
+    return read.text;
+  };
+  const figures: Memo = { ...memo, headline: asFigures(memo.headline), summary: asFigures(memo.summary),
+    sections: memo.sections.map((s) => ({ ...s, heading: asFigures(s.heading), paragraphs: s.paragraphs.map(asFigures) })),
+    caveats: memo.caveats.map(asFigures) };
+  const check = checkMemo(figures, evidence);
+  for (const figure of check.unsupported) add("figure", spelled.has(figure) ? `"${spelled.get(figure)}" (${figure}) is not in the facts` : `${figure} is not in the facts`);
   for (const date of unsupportedDates(memoText(memo), evidence)) add("date", `${date} is neither the close nor in a fact`);
   for (const date of laneDates(all.join("\n"), evidence)) add("date", `${date} is neither the close nor in a fact`);
 
