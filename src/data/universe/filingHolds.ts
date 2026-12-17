@@ -4,7 +4,7 @@ import register from "./pending-filings.json";
 
 // SEC filings the Friday refresh's standing rules withhold (filingRules.ts). Each issuer named here keeps its last
 // published valuation, marked as held, until a reviewer records a decision in scripts/refresh/reviewedEvents.ts or its
-// saved statements include a 10-Q or 10-K for a period that ended on or after the filing (filingReflected). No new
+// saved statements include its own 10-Q or 10-K for a period that ended on or after the filing (filingReflected). No new
 // valuation is published for it in the meantime. Written only by the refresh stage (scripts/refresh/stageData.ts) and
 // validated there and in manifest.ts.
 
@@ -51,45 +51,79 @@ export function filingHold(ticker: string, from: FilingRegister = saved): Filing
 }
 export const heldTickers = (from: FilingRegister = saved): string[] => from.issuers.map(row => row.ticker);
 
-/** The statements a company's values rest on: its latest periodic report and the period of its last twelve months. */
-export type StatementBasis = { form: string | null; accession: string | null; filed: string | null; period: string | null };
+/** The statements a company's values rest on: its latest periodic report and the period of its last twelve months, and
+ * the report that dates them (`covers`, the only evidence a hold or note expires on). */
+export type StatementBasis = { form: string | null; accession: string | null; filed: string | null; period: string | null;
+  covers: CoveringReport | null };
+/**
+ * The issuer's own 10-Q or 10-K whose own figures run latest, with the period they end: the end of the latest figure
+ * over a period (an income or cash flow line, with a start) read from that report. A point-in-time figure never dates
+ * one, since a cover page states shares outstanding weeks after the period ends.
+ */
+export type CoveringReport = { form: string; accession: string; period: string };
 /** A filing the statements cite. `cik` is set only when another registrant filed it (Athene's reports in Apollo's). */
 type Filed = { form: string; accession: string; filed: string; cik?: string };
 /** A 10-Q or 10-K, a transition report or an amendment of one: the only filings that can reflect an earnings release. */
 export const PERIODIC_REPORT = /^10-[KQ]T?(\/A)?$/;
+/** The issuer's own periodic report, never one another registrant filed (Athene's reports in Apollo's statements). */
+const own = (f: Filed, cik: string) => PERIODIC_REPORT.test(f.form) && (f.cik === undefined || f.cik === cik);
 /**
  * The issuer's (`cik`) most recently filed periodic report. An 8-K the statements cite is never the basis, and neither
  * is a report another registrant filed: a subsidiary's 10-Q says nothing about the issuer's own release.
  */
 export function latestPeriodic<T extends Filed>(filings: readonly T[], cik: string): T | undefined {
-  return filings.filter(f => PERIODIC_REPORT.test(f.form) && (f.cik === undefined || f.cik === cik))
-    .toSorted((a, b) => b.filed.localeCompare(a.filed))[0];
+  return filings.filter(f => own(f, cik)).toSorted((a, b) => b.filed.localeCompare(a.filed))[0];
+}
+type Statements = { incomeStatements: readonly object[]; cashFlowStatements: readonly object[] };
+/** A company's saved statements, as much of them as dates its reports. */
+export type SavedStatements = {
+  identity: { cik: string };
+  filings: readonly Filed[];
+  annual?: Statements;
+  quarterly?: Statements;
+  ltm: { incomeStatement?: ({ date: string } & object) | null; cashFlowStatement?: object | null };
+};
+type Source = { kind?: unknown; filing?: unknown; start?: unknown; end?: unknown };
+/** The issuer's own periodic report whose figures run latest (CoveringReport), or null when no figure dates one. */
+export function coveringReport(company: SavedStatements): CoveringReport | null {
+  const ends = new Map<number, string>();
+  const statements = [company.annual, company.quarterly].flatMap(set => [...set?.incomeStatements ?? [], ...set?.cashFlowStatements ?? []]);
+  for (const statement of [...statements, company.ltm.incomeStatement, company.ltm.cashFlowStatement]) {
+    for (const figure of Object.values(statement ?? {})) {
+      const source = (figure as { source?: Source } | null)?.source;
+      if (source?.kind !== "reported" || typeof source.filing !== "number" || typeof source.start !== "string" ||
+        typeof source.end !== "string") continue;
+      if (source.end > (ends.get(source.filing) ?? "")) ends.set(source.filing, source.end);
+    }
+  }
+  let covers: CoveringReport | null = null;
+  for (const [index, filing] of company.filings.entries()) {
+    const period = ends.get(index);
+    if (period && own(filing, company.identity.cik) && (!covers || period > covers.period))
+      covers = { form: filing.form, accession: filing.accession, period };
+  }
+  return covers;
 }
 /** The same basis the Terminal row carries (src/terminal/facts.ts): the issuer's latest periodic report, and the LTM end. */
-export function statementBasis(company: { identity: { cik: string }; filings: readonly Filed[];
-  ltm: { incomeStatement?: { date: string } | null } }): StatementBasis {
+export function statementBasis(company: SavedStatements): StatementBasis {
   const latest = latestPeriodic(company.filings, company.identity.cik);
   return { form: latest?.form ?? null, accession: latest?.accession ?? null, filed: latest?.filed ?? null,
-    period: company.ltm.incomeStatement?.date ?? null };
+    period: company.ltm.incomeStatement?.date ?? null, covers: coveringReport(company) };
 }
-const DAY = 86_400_000;
 /**
- * Whether the saved statements reflect a filing, so its hold or note retires by itself (plan P3, Dec 17 2026): they
- * include a periodic report for a period that ended on or after the filing date. A report for an older period never
- * reflects one, however late it was filed (audit I8: a 10-K/A for the prior year retires nothing). An earnings release
- * announces a period that has already ended, so the report for that period reflects it too: one filed on or after the
- * release (`filed`, the issuer's own latest 10-Q or 10-K) whose period (`period`, the statements' last twelve months)
- * ended at most 100 days before it.
+ * Whether the saved statements reflect a filing, so its hold or note expires by itself (plan P3, Dec 17 2026): they
+ * include the issuer's own 10-Q or 10-K whose own figures run to a period that ended on or after the filing date
+ * (`covers`). Nothing else is evidence: not the date the statements' last twelve months end, nor when a report was filed.
+ * A report for an older period never reflects a filing, however late it was filed (audit I8: a 10-K/A for the prior
+ * year retires nothing), and neither does the report for the period an earnings release announces, filed after it: a
+ * release's own period is not in its metadata. Only the review supersedes a release by that report, in the same window
+ * (transactionReview.ts supersedingReport, decision D5); a release noted instead waits for a later period's report.
  */
-export function filingReflected(event: FilingCitation, basis: Pick<StatementBasis, "filed" | "period"> | null | undefined): boolean {
-  const period = basis?.period ?? null;
-  if (period === null) return false;
-  if (period >= event.filed) return true;
-  return noteKind(event) === "release" && basis!.filed !== null && basis!.filed >= event.filed &&
-    Date.parse(event.filed) - Date.parse(period) <= 100 * DAY;
+export function filingReflected(event: FilingCitation, basis: Pick<StatementBasis, "covers"> | null | undefined): boolean {
+  return !!basis?.covers && basis.covers.period >= event.filed;
 }
 /** The listed filings the company's saved statements do not yet reflect. */
-export function pendingReleases(ticker: string, basis: StatementBasis, from: FilingRegister = saved): FiledRelease[] {
+export function pendingReleases(ticker: string, basis: Pick<StatementBasis, "covers">, from: FilingRegister = saved): FiledRelease[] {
   return from.releases.filter(row => row.ticker === ticker && !filingReflected(row.event, basis));
 }
 export const registerDate = (from: FilingRegister = saved): string => from.asOf;
@@ -172,7 +206,7 @@ export function noteTitle(event: FilingCitation): string {
  * - A filing no rule covers (D6): "8-K items 8.01, 9.01 filed Dec 15, 2026 (SEC …) has not been reviewed. Values use
  *   the filed statements for the period ended …, last filed … (10-Q, SEC …), and do not reflect it."
  */
-export function releaseNote(release: FiledRelease, basis: StatementBasis): string {
+export function releaseNote(release: FiledRelease, basis: Omit<StatementBasis, "covers">): string {
   const period = basis.period ? " for the period ended " + day(basis.period) : "";
   const filing = basis.filed
     ? ", last filed " + day(basis.filed) + (basis.form || basis.accession ? " (" + [basis.form, basis.accession && "SEC " + basis.accession].filter(Boolean).join(", ") + ")" : "")

@@ -111,10 +111,11 @@ export type FilingReview = {
   /** This week's filings routed automatically to the filed statements with a note (reviewTransactions' `filedBasis`). */
   releases: readonly PendingEvent[];
   /**
-   * Each issuer's statements in this week's saved data (statementBasis: its latest 10-Q or 10-K and the period its last
-   * twelve months end): a hold or note they reflect retires (filingReflected, plan P3). An issuer absent here retires none.
+   * Each issuer's statements in this week's saved data (statementBasis `covers`: its own 10-Q or 10-K whose figures run
+   * latest, and the period they end): a hold or note they reflect retires (filingReflected, plan P3). An issuer absent
+   * here retires none.
    */
-  statements: Readonly<Record<string, Pick<StatementBasis, "filed" | "period">>>;
+  statements: Readonly<Record<string, Pick<StatementBasis, "covers">>>;
 };
 /** A rehearsal reviews no filings: the published register is carried forward exactly. */
 export const carriedReview = (register: PendingFilings): FilingReview => ({

@@ -227,13 +227,13 @@ export function carriedClearance(symbol: string, event: EventTarget, session: st
 /**
  * Completeness of a new register against the published one. Every filing that leaves it has a recorded reason: a
  * reviewed decision on record that clears it (carriedClearance), or the statements this release saves for its issuer
- * (`statements`: the issuer's own latest 10-Q or 10-K and the period its last twelve months end) reflect it, a report
- * for a period ending on or after the filing (filingReflected, plan P3). Every note that leaves it is reflected the same
- * way. A report for an older period clears nothing (audit I8). An empty register after a populated one therefore needs
+ * reflect it (`statements`: the issuer's own 10-Q or 10-K whose figures run latest, for a period ending on or after the
+ * filing; filingReflected, plan P3). Every note that leaves it is reflected the same way. Neither the date the last
+ * twelve months end nor a report's filing date is evidence, and a report for an older period clears nothing (audit I8). An empty register after a populated one therefore needs
  * evidence for each filing, and an entry it keeps must match the published entry in every field. Throws on the first gap.
  */
 export function verifyCleared(register: PendingFilings, prior: PendingFilings,
-  statements: (ticker: string) => Pick<StatementBasis, "filed" | "period"> | null,
+  statements: (ticker: string) => Pick<StatementBasis, "covers"> | null,
   decisions: readonly ReviewedEvent[] = reviewedEvents) {
   // An entry the register keeps must be the published one exactly: its issuer and every field of the filing (the event
   // digest), so a changed filing date cannot retire a note, or a changed form or item re-route a filing, unseen.

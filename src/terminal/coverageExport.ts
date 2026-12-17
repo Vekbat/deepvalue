@@ -13,7 +13,7 @@ const cited = (events: readonly { event: FilingCitation }[]) =>
   events.length ? events.map(({ event }) => filingLabel(event) + " " + filingLink(event)).join("; ") : null;
 const heldFilings = (r: ScreenRow, register?: FilingRegister) => cited(rowHold(r, register)?.events ?? []);
 const releaseFilings = (r: ScreenRow, register?: FilingRegister) =>
-  cited(pendingReleases(r.ticker, { form: null, accession: r.accession, filed: r.latestFiled, period: r.periodEnd }, register));
+  cited(pendingReleases(r.ticker, { covers: r.covers }, register));
 
 type Coverage = {
   data: Snapshot;

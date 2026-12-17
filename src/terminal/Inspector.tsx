@@ -228,7 +228,7 @@ function SavedComparison({ row, explain, register }: { row: ScreenRow; explain: 
   const warning = reviewSummary(row, register);
   const close = positive(row.price) ? usd(row.price) : "Unavailable";
   // The row's own filing facts are the statement basis (src/terminal/facts.ts), as on the company page.
-  const basis = { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd };
+  const basis = { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd, covers: row.covers };
   const releases = pendingReleases(row.ticker, basis, register);
   // Only a row the release masked shows a hold, and only the one its note cites (rowHold).
   const hold = rowHold(row, register);

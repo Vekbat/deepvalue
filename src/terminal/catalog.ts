@@ -1,5 +1,6 @@
 import { METRICS as core, METRIC_INFO as labels, type ScreenRow as Base } from "@/components/landing/screen";
 import { formatFigure, multiple, percent } from "@/workspace/format";
+import type { CoveringReport } from "@/data/universe/filingHolds";
 const usd = (value: number | null) =>
   value == null ? "—" : (value / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 });
 const other = {
@@ -43,6 +44,7 @@ export type ScreenRow = Base &
     retrievedAt: string | null;
     periodEnd: string | null;
     accession: string | null;
+    covers: CoveringReport | null;
   };
 const definitions: Record<Metric, [string, string, string, string]> = {
   price: ["PRICE", "CLOSE", "USD/share", "Saved closing quote"],

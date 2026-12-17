@@ -168,8 +168,8 @@ async function main() {
   const result=calculateSecurities({origin:"live",friday,previousSession:prior.date,prior:previous,members,
     sec:baseline,announcements:[],snapshots,outside:filingData,history,subsidiaries:inputs.subsidiaries,collected:run.collected});
   const regression=verifyRegressions(result,history,session);
-  // A hold or note retires once this week's saved statements reflect its filing (filingReflected, plan P3): each issuer's
-  // own latest 10-Q or 10-K and its LTM period, members' and outside peers' alike.
+  // A hold or note retires once this week's saved statements reflect its filing (filingReflected, plan P3): the issuer's
+  // own 10-Q or 10-K whose figures run to a period ending on or after it, members' and outside peers' alike.
   const statements=Object.fromEntries(Object.entries({...filingData,...snapshots}).map(([t,f])=>[t,statementBasis(f)]));
   const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>r.symbol in filingData)?filingData:undefined,
     {pending:events.pending,releases:events.filedBasis,statements});

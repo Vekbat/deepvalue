@@ -29,12 +29,12 @@ export function settle(decision: Verdict) {
  * The register against the release this checkout publishes (main, whose saved data and register are on disk; the
  * candidate is only in the index): every held value is rebuilt from main's own published Terminal rows, never from
  * values the proposal supplies, and every filing or note leaving the register must have been cleared by a reviewed
- * decision or reflected in the candidate's saved statements (`statements`: the issuer's latest 10-Q or 10-K and LTM
- * period there, plan P3). The release is loaded only here, so the rest of this module stays importable without the
+ * decision or reflected in the candidate's saved statements (`statements`: the issuer's own 10-Q or 10-K whose figures
+ * run latest there, and the period they end, plan P3). The release is loaded only here, so the rest of this module stays importable without the
  * server workspace.
  */
 export async function verifyHeld(register:PendingFilings,priorRegister:PendingFilings,
-  statements:(ticker:string)=>Pick<StatementBasis,"filed"|"period">|null) {
+  statements:(ticker:string)=>Pick<StatementBasis,"covers">|null) {
   const { screenRows } = await import("../../src/components/landing/screenData");
   verifyRegister(register,priorRegister,publishedHeadlines(await screenRows()));
   verifyCleared(register,priorRegister,statements);
