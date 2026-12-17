@@ -12,6 +12,8 @@ import { digest } from "../../src/data/contentDigest";
 import { probeSec, probeActivity, SecProbeReport } from "./secProbe";
 import { activityCounts, reviewCounts } from "./secActivity";
 import { reviewTransactions } from "./transactionReview";
+import type { EventTarget } from "./submissionWindow";
+import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
 import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
@@ -54,6 +56,38 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
 }
 
 export type Updates = Record<string,CompanyFinancials>;
+type Mapped = NonNullable<FilingWindow["reviewedEvents"]>[number];
+/**
+ * How a periodic report's mapping reads each event filing queued in its window (EdgarProvider's reviewedEvents). An
+ * unresolved event, or one a decision withholds, maps as withheld: enough evidence to map the statements, never clearance
+ * to publish a valuation. A reconciliation on file (filingBasis.json) is used as recorded. Any other decision this week's
+ * review holds, by a standing rule, the document screen or a reviewer's row in reviewedEvents.ts (guidance, share-record,
+ * pending, no-impact and the rest), settles the event for mapping: none feeds a figure to the statements the report maps,
+ * so it maps as no impact, or as reconciled where the review names the superseding report (audit I4: only a fixed list of
+ * dispositions was accepted, so a valid recorded decision stopped the mapping step with "requires filing reconciliation").
+ */
+export function mappingReviews(symbol:string,queue:readonly EventTarget[],
+  events:Pick<ReturnType<typeof reviewTransactions>,"reviews"|"pending">,
+  reviewed:readonly {accession:string;items:string;evidence:string;disposition:string}[]=Object.values(filingBasis).flat()):Mapped[] {
+  return queue.map(e=>{
+    const result=events.reviews.find(r=>r.symbol===symbol&&r.accession===e.accession);
+    assert(result,symbol+" "+e.accession+" has no review this week");
+    const {cik,form,filed,accepted,period}=e;
+    const withheld={accession:e.accession,items:e.items.join(","),evidence:digest(result),disposition:"withheld" as const,
+      cik,form,filed,accepted,period};
+    if(result.disposition==="unresolved") {
+      // A report can still be mapped while its issuer is withheld. The
+      // valuation stays held until the event itself is reviewed.
+      assert(events.pending.some(p=>p.symbol===symbol&&p.event.accession===e.accession),symbol+" unresolved event");
+      return withheld;
+    }
+    const known=reviewed.find(r=>r.accession===e.accession);
+    if(known) return {...known,disposition:z.enum(["no-impact","reconciled"]).parse(known.disposition)};
+    if(result.disposition==="withhold") return withheld;
+    return {accession:e.accession,items:e.items.join(","),evidence:digest(result),
+      disposition:result.periodicAccession?"reconciled" as const:"no-impact" as const};
+  });
+}
 export function checkMapped(symbol:string,f:CompanyFinancials,old:CompanyFinancials,
   report:ReturnType<typeof checkActivity>["reports"][number],session:string) {
   const row=report.reports[0].target;
@@ -82,29 +116,8 @@ async function main() {
     "Pending review",[...new Set(events.pending.map(p=>p.ticker))]);
   const provider=new EdgarProvider(client);
   const updates:Updates={};
-  const reviewed=Object.values(filingBasis).flat();
   for(const {symbol,queue,reports:periodics} of reports) {
-    const reviewedEvents=queue.map(e=>{
-      const result=events.reviews.find(r=>r.symbol===symbol&&r.accession===e.accession);
-      assert(result);
-      if(result.disposition==="unresolved") {
-        // A report can still be mapped while its issuer is withheld. The
-        // valuation stays held until the event itself is reviewed.
-        assert(events.pending.some(p=>p.symbol===symbol&&p.event.accession===e.accession),symbol+" unresolved event");
-        const {cik,form,filed,accepted,period}=e;
-        return {accession:e.accession,items:e.items.join(","),evidence:digest(result),disposition:"withheld" as const,
-          cik,form,filed,accepted,period};
-      }
-      const known=reviewed.find(r=>r.accession===e.accession);
-      if(known)return {...known,disposition:z.enum(["no-impact","reconciled"]).parse(known.disposition)};
-      // A filing published on the filed statements with a cited note (filed-basis: a pending deal or a filing no rule
-      // covers, D6) feeds no figure to the statements this report maps, so it maps as no impact, like a routine one, and
-      // so does a Schedule 13G the issuer files about another company (no-impact, filingRules.ts).
-      const routine = ["governance","product","declared","historical","registration","filed-basis","no-impact"].includes(result.disposition);
-      assert(routine || result.periodicAccession, symbol+" requires filing reconciliation");
-      return {accession:e.accession,items:e.items.join(","),evidence:digest(result),
-        disposition:result.periodicAccession?"reconciled" as const:"no-impact" as const};
-    });
+    const reviewedEvents=mappingReviews(symbol,queue,events);
     console.log("Mapping periodic report",symbol);
     updates[symbol]=await provider.getFinancials(symbol,{session,previousSession:base.date,reviewedEvents});
     await collectFunding(updates[symbol],periodics[0].target,client);
