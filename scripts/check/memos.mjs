@@ -187,7 +187,19 @@ for (const [driver, width, height, ticker] of [
       for (const text of labels) assert(text.endsWith(", at the " + close + ". Show the stored evidence."), ticker + " " + text);
       assert.equal(await section.locator('[data-cell-id^="memo/"]').count(), 0, ticker + " dated memo cites the live model");
       seen.scaled += await keepsScale(cells);
-      await press(page.getByRole("link", { name: "Reviewed memo · " + close, exact: true }));
+      const jump = page.getByRole("link", { name: date(pin.asOf).split(",")[0] + " memo · Jump to reviewed memo from the " + close, exact: true });
+      const archiveLink = page.getByRole("link", { name: date(row.asOf).split(",")[0] + " archive · Open research from " + date(row.asOf), exact: true });
+      assert.equal(await archiveLink.getAttribute("href"), "/research/" + ticker);
+      if (width === 1366) {
+        const fitsHeader = await jump.evaluate(el => {
+          const header = el.closest("header");
+          const title = header.querySelector("h2").getBoundingClientRect();
+          const links = [...header.querySelectorAll("a")].map(a => a.getBoundingClientRect());
+          return links.every(link => Math.abs(link.top - title.top) < 2 && link.left >= title.right);
+        });
+        assert(fitsHeader, ticker + " wraps the memo links below the title");
+      }
+      await press(jump);
       await page.waitForFunction(() => location.hash === "#reviewed-memo");
       const first = section.locator('article [data-cell-id^="dated/"]').first();
       await press(first);
@@ -207,7 +219,9 @@ for (const [driver, width, height, ticker] of [
       await press(evidence);
       if (!touch) {
         // Keyboard order: the live brief's links and figures, its evidence, then the dated memo's figures and evidence.
-        await page.getByRole("link", { name: "Reviewed memo · " + close, exact: true }).focus();
+        await archiveLink.focus();
+        await page.keyboard.press("Tab");
+        assert(await jump.evaluate(el => el === document.activeElement), ticker + " archive must precede the memo jump");
         const order = [];
         // Stop on leaving the dated memo: past it, focus can wrap round the page to the live brief again.
         for (let i = 0; i < 400; i++) {
@@ -254,7 +268,7 @@ for (const [driver, width, height, ticker] of [
       } else assert.equal(await notice.count(), 0, ticker + " shows a refresh notice");
     }
     if (shots) await page.screenshot({ path: join(shots, ticker + "-" + width + "x" + height + (pin ? pin.stale ? "-stale" : "-dated" : "") + ".png") });
-    await press(page.getByRole("link", { name: "Reviewed research · " + date(row.asOf) }));
+    await press(pin && !pin.stale ? page.locator('a[href="/research/' + ticker + '"]') : page.getByRole("link", { name: "Reviewed research · " + date(row.asOf) }));
     await page.getByText(/Saved AI memo · Reviewed by AI/).waitFor();
     assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
     assert.equal(await page.locator("article section").count(), 5);

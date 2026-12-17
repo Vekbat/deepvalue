@@ -270,7 +270,7 @@ export function MemoTab() {
       ? "Written from the saved assumptions and filings, and checked against them. Edit the model to test a different case. For educational use only."
       : "Saved assumptions and filings. Edit the model to test a different case. For educational use only.";
 
-  const research = <><ResearchLink ticker={ticker} asOf={reviewedAsOf} /><DatedMemoLink dated={dated} /></>;
+  const research = <><ResearchLink ticker={ticker} asOf={reviewedAsOf} compact={Boolean(dated)} /><DatedMemoLink dated={dated} /></>;
   const datedSection = dated ? <DatedMemoSection dated={dated} /> : null;
   if (invalidQuote || (!custom && struck.length) || unsupportedDates(memoText(shown.memo), reading).length) return (
     <>

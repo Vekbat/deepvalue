@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { memoSegments, memoText } from "@/ai/memoText";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
@@ -34,11 +35,14 @@ export function verifiedDated(dated: DatedMemo | undefined, cik: string): DatedM
 
 /** Beside the live brief's other links: down to the dated memo beneath it. */
 export function DatedMemoLink({ dated }: { dated: DatedMemo | undefined }) {
-  return dated ? (
-    <a className="inline-flex min-h-11 items-center font-semibold text-claret underline underline-offset-2 hover:no-underline" href={"#" + DATED_MEMO_ID}>
-      Reviewed memo · {closeLabel(dated.asOf)}
+  if (!dated) return null;
+  const day = closeLabel(dated.asOf).split(",")[0];
+  return (
+    <a className="inline-flex min-h-11 items-center gap-1 text-table font-semibold text-claret underline underline-offset-2 hover:no-underline" href={"#" + DATED_MEMO_ID}
+      aria-label={`${day} memo · Jump to reviewed memo from the ${closeLabel(dated.asOf)}`}>
+      {day} memo <ArrowDown size={14} aria-hidden="true" />
     </a>
-  ) : null;
+  );
 }
 
 /** Under the live brief's byline, when a rule has withdrawn the dated memo: since when, why, in words, and what stands meanwhile. */
@@ -95,14 +99,14 @@ export function DatedMemoSection({ dated }: { dated: DatedMemo }) {
       id={DATED_MEMO_ID}
       aria-labelledby={DATED_MEMO_ID + "-label"}
       data-dated-memo={dated.asOf}
-      className="scroll-mt-[calc(var(--sheet-sticky-top,0px)+1rem)] border-t border-ink pt-1.5 pb-8"
+      className="scroll-mt-[calc(var(--sheet-sticky-top,0px)+1rem)] border-t border-rule-strong pb-8"
     >
       {/* The close comes first, before any figure, so nothing in the memo reads as current. It stays in view under the
           company bar for as long as any of the dated memo is, so no figure in it is ever read beside the latest price alone. */}
       <p
         id={DATED_MEMO_ID + "-label"}
         data-dated-memo-label=""
-        className="sticky top-[var(--sheet-sticky-top,0px)] z-[1] border-b border-rule bg-paper py-1.5 font-semibold text-claret"
+        className="sticky top-[var(--sheet-sticky-top,0px)] z-[1] border-b border-rule bg-panel-strong px-3 py-1.5 font-semibold text-ink-2"
       >
         Reviewed memo · {close}
       </p>
@@ -110,8 +114,7 @@ export function DatedMemoSection({ dated }: { dated: DatedMemo }) {
         {prose(dated.memo.headline, "title")}
       </h2>
       <p className="mt-1 mb-4 max-w-[78ch] text-ink-2">
-        {memoByline({ digest: "", savedOn: dated.savedOn, model: dated.model, reviewedBy: dated.reviewedBy, memo: dated.memo })}. Written from the
-        model evidence at the {close}: every figure in it is as of that close, not the latest one, and opens the evidence stored with it.
+        {memoByline({ digest: "", savedOn: dated.savedOn, model: dated.model, reviewedBy: dated.reviewedBy, memo: dated.memo })}. Figures reflect that close. Select a figure to see the evidence saved with it.
       </p>
       <MemoArticle memo={dated.memo} prose={prose} />
       <MemoEvidence segments={segments} facts={facts} dated={{ close, asOf: dated.asOf }}>

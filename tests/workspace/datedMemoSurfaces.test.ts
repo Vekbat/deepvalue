@@ -121,6 +121,8 @@ function expectDated(html: string, dated: DatedMemo, ticker: string) {
   expect(label, ticker).toBeGreaterThan(0);
   expect(label, ticker).toBeLessThan(section.indexOf("<h2"));
   expect(html, ticker).toContain('href="#reviewed-memo"');
+  expect(html, ticker).toContain("Dec 11 memo · Jump to reviewed memo from the " + closeLabel(REVIEWED));
+  expect(visible(section.split("<article")[0]!).split(closeLabel(REVIEWED)), ticker).toHaveLength(2);
   expect(html, ticker).not.toContain("memo-unsupported");
   expect(html, ticker).not.toContain('role="alert"');
   expect(words(visible(section)), ticker).toContain(words(dated.memo.summary));

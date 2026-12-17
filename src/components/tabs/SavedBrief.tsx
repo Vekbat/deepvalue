@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { MemoArticle, memoAmount, renderMemoProse } from "./MemoArticle";
 import { memoSegments, memoText } from "@/ai/memoText";
@@ -12,7 +13,13 @@ import type { KindHeadline, KindMemoFact } from "@/workspace/kinds/types";
 import { longDate, perShare } from "@/workspace/format";
 import { DatedMemoLink, DatedMemoSection, MemoRefreshNotice, verifiedDated } from "./DatedMemo";
 
-export function ResearchLink({ ticker, asOf }: { ticker: string; asOf?: string }) {
+export function ResearchLink({ ticker, asOf, compact }: { ticker: string; asOf?: string; compact?: boolean }) {
+  if (compact && asOf) return (
+    <a className="inline-flex min-h-11 items-center gap-1 text-table font-semibold text-ink-2 underline underline-offset-2 hover:no-underline"
+      href={`/research/${encodeURIComponent(ticker)}`} aria-label={`${longDate(asOf).split(",")[0]} archive · Open research from ${longDate(asOf)}`}>
+      {longDate(asOf).split(",")[0]} archive <ArrowUpRight size={14} aria-hidden="true" />
+    </a>
+  );
   return asOf ? (
     <a className="inline-flex min-h-11 items-center font-semibold text-claret underline underline-offset-2 hover:no-underline" href={`/research/${encodeURIComponent(ticker)}`}>
       Reviewed research · {longDate(asOf)}
@@ -77,7 +84,7 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
   // stored evidence whatever the settings on screen, or why it was withdrawn. Never for a held issuer.
   const dated = filingHold ? undefined : verifiedDated(datedMemo, company.identity.cik);
   const refresh = filingHold ? undefined : memoRefresh;
-  const research = <><ResearchLink ticker={company.identity.ticker} asOf={reviewedAsOf} /><DatedMemoLink dated={dated} /></>;
+  const research = <><ResearchLink ticker={company.identity.ticker} asOf={reviewedAsOf} compact={Boolean(dated)} /><DatedMemoLink dated={dated} /></>;
   const datedSection = dated ? <DatedMemoSection dated={dated} /> : null;
   if (invalidQuote || invalid) return (
     <>
