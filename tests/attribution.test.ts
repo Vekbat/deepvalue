@@ -9,6 +9,7 @@ import { loadWorkspace } from "@/workspace/load";
 import { evaluate } from "@/workspace/model";
 import { attribution, attributionBridge, type Stress } from "@/terminal/attributionEngine";
 import { GET, POST } from "@/app/api/terminal/attribution/route";
+import { filingHold } from "@/data/universe/filingHolds";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/terminal/data", () => ({ snapshot: () => ({ key: "fixture" }) }));
@@ -20,6 +21,9 @@ const stress = { ...flat, capex: 10, workingCapital: 20, wacc: 25, growth: -50, 
 // starting assumptions and terminal asset ratios. No DCF engine imports.
 // Straight-line schedules interpolate the first and final year inputs.
 const tax = 0.1984325675003403;
+// A weekly release may withhold any issuer pending SEC review (src/data/universe/pending-filings.json). The model's own
+// figures are read unheld, as tests/helpers/modelData.ts does; only the API checks what a reader is served.
+const unheld = { holds: false } as const;
 const current = { ...marketFor("Q", tax), stub: stubAt(q.financials.ltm.incomeStatement.date, q.quote.asOf) };
 
 function qValue(growthChange: number, marginChange: number, shock: Stress = flat, basis = current) {
@@ -79,7 +83,7 @@ describe("saved DCF attribution", () => {
   });
 
   it("ties Q upside, downside and isolated paths to an independent perpetuity model", async () => {
-    const result = (await attribution("Q"))!;
+    const result = (await attribution("Q", undefined, unheld))!;
     for (const side of ["upside", "downside"] as const) {
       const b = result[side]!;
       const d = side === "upside" ? 0.02 : -0.02;
@@ -93,7 +97,7 @@ describe("saved DCF attribution", () => {
   });
 
   it("ties a joint stress and every isolated Q change to the same independent model", async () => {
-    const b = (await attribution("Q", stress))!.upside!;
+    const b = (await attribution("Q", stress, unheld))!.upside!;
     expect(b.end).toBeCloseTo(qValue(0.02, 0.02, stress), 8);
     const drivers = {
       Capex: "capex",
@@ -129,11 +133,11 @@ describe("saved DCF attribution", () => {
   });
 
   it("retains signed equity shortfalls and abstains on specialists", async () => {
-    const result = (await attribution("MRNA"))!;
+    const result = (await attribution("MRNA", undefined, unheld))!;
     expect(result.upside!.start).toBeLessThan(0);
     expect(result.upside!.delta).toBeLessThan(0);
     expect(result.peer).toBeNull();
-    expect(await attribution("JPM")).toBeNull();
+    expect(await attribution("JPM", undefined, unheld)).toBeNull();
   });
 
   it("rejects stale snapshots, invalid shocks, and an impossible perpetuity", async () => {
@@ -141,7 +145,16 @@ describe("saved DCF attribution", () => {
     const post = (body: unknown) => POST(new Request(url + "fixture", { method: "POST", body: JSON.stringify(body) }));
     expect((await GET(new Request(url + "stale"))).status).toBe(409);
     expect((await post({ ...flat, shares: -100 })).status).toBe(400);
+    // The impossible perpetuity is refused by the model itself, held or not, and the API answers 422.
+    expect(await attribution("Q", { ...flat, growth: 1000 }, unheld)).toMatchObject({ upside: null, downside: null });
     expect((await post({ ...flat, growth: 1000 })).status).toBe(422);
+    if (filingHold("Q")) {
+      // Withheld pending SEC review: the API serves no attribution for Q, saved or stressed. The figures it would
+      // serve are tied to the independent model unheld above.
+      expect((await GET(new Request(url + "fixture"))).status).toBe(422);
+      expect((await post(stress)).status).toBe(422);
+      return;
+    }
     const saved = await (await GET(new Request(url + "fixture"))).json();
     expect(saved.upside.end).toBeCloseTo(qValue(0.02, 0.02), 8);
     const bumped = await (await post(stress)).json();
