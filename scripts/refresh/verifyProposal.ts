@@ -19,7 +19,7 @@ import { reviewChanges } from "./liveStage";
 import { type Unmapped, unmappedIssue, verifyContainment, verifyGates } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
 import { readableReports, reportTicker } from "./liveFilings";
-import { type Activity, activityCounts, reviewCounts } from "./secActivity";
+import { type Activity, activityCounts, reportKey, reviewCounts } from "./secActivity";
 import { SecProbeReport } from "./secProbe";
 import { coverageReasons, type Move, requiredReasons } from "./moves";
 import { isDeepStrictEqual } from "node:util";
@@ -57,32 +57,32 @@ export async function verifyHeld(register:PendingFilings,priorRegister:PendingFi
  * which the containment is rebuilt. `saved` gives the accessions an issuer's candidate statements cite, or null for an
  * issuer the candidate saves no statements for.
  */
-export function verifyReports(activity:Activity,read:readonly {accession:string}[],failed:readonly Unmapped[],
+export function verifyReports(activity:Activity,read:readonly {cik:string;accession:string}[],failed:readonly Unmapped[],
   saved:(ticker:string)=>ReadonlySet<string>|null):Unmapped[] {
   const {counts}=reviewCounts(activity);
   assert(!counts.interrupted && !counts["not-requested"],"Unreconciled periodic reports: a review was interrupted or not requested");
   const {reports:readable,unmapped:untied,reviewed}=readableReports(activity.changes);
-  const key=(ticker:string,accession:string)=>ticker+"/"+accession;
-  const keys=reviewed.map(r=>key(r.ticker,r.accession));
+  const keys=reviewed.map(r=>r.ticker+"/"+r.accession);
   assert.equal(new Set(keys).size,keys.length,"Duplicate periodic report");
   assert.equal(reviewed.length,activityCounts(activity).periodic,"Periodic reports differ from the window");
+  // Every report by its issuer and accession: co-registrants file one accession under each of their CIKs.
+  const readableBy=new Map(readable.map(r=>[reportKey(r.reports[0].target),r]));
   // The mapping step's failures: each one of this window's readable reports, once.
-  const readableBy=new Map(readable.map(r=>[r.reports[0].target.accession,r]));
   const failures=new Map<string,Unmapped>();
   for(const row of failed) {
-    const report=readableBy.get(row.report.accession);
+    const id=reportKey(row.report), report=readableBy.get(id);
     assert(report && reportTicker(report)===row.ticker && row.subject==="mapping" && isDeepStrictEqual(row.report,report.reports[0].target) &&
-      !failures.has(row.report.accession),row.ticker+" "+row.report.accession+" is not a readable report of this window");
-    failures.set(row.report.accession,row);
+      !failures.has(id),row.ticker+" "+row.report.accession+" is not a readable report of this window");
+    failures.set(id,row);
   }
   // Read: exactly the readable reports that did not fail, each once.
-  const reading=new Set(read.map(f=>f.accession));
+  const reading=new Set(read.map(reportKey));
   assert.equal(reading.size,read.length,"A report is read twice");
   assert.deepEqual([...reading].sort(),[...readableBy.keys()].filter(a=>!failures.has(a)).sort(),"Reports read differ from the window's readable reports");
-  for(const report of readable) {
+  for(const [id,report] of readableBy) {
     const ticker=reportTicker(report), {accession}=report.reports[0].target;
     const cites=saved(ticker)?.has(accession) ?? false;
-    if(reading.has(accession)) assert(cites,ticker+" "+accession+" read but not in the saved statements");
+    if(reading.has(id)) assert(cites,ticker+" "+accession+" read but not in the saved statements");
     else assert(!cites,ticker+" "+accession+" in the saved statements but not read");
   }
   for(const {ticker,report} of untied) assert(!saved(ticker)?.has(report.accession),ticker+" "+report.accession+" in the saved statements without tying");

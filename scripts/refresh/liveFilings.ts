@@ -11,7 +11,7 @@ import { MarketManifest } from "../../src/data/marketStatus";
 import { target } from "../../src/data/reference/exchangeCalendar";
 import { digest } from "../../src/data/contentDigest";
 import { probeSec, probeActivity, SecProbeReport } from "./secProbe";
-import { activityCounts, reviewCounts } from "./secActivity";
+import { activityCounts, reportKey, reviewCounts } from "./secActivity";
 import { reviewTransactions } from "./transactionReview";
 import type { EventTarget } from "./submissionWindow";
 import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
@@ -167,7 +167,8 @@ export function applyReports(filed:readonly Readable[],updates:Updates,failed:re
   snapshots:Updates,outside:Updates,session:string) {
   const unmapped:Unmapped[]=[...untied];
   for(const row of failed) {
-    const report=filed.find(r=>r.reports[0].target.accession===row.report.accession);
+    // By issuer and accession: co-registrants file one accession under each of their CIKs.
+    const report=filed.find(r=>reportKey(r.reports[0].target)===reportKey(row.report));
     assert(report && !(reportTicker(report) in updates) && reportTicker(report)===row.ticker && row.subject==="mapping" &&
       isDeepStrictEqual(row.report,report.reports[0].target),row.ticker+" mapping failure names no report this week");
     unmapped.push(row);

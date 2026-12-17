@@ -8,7 +8,7 @@ import directory from "../../scripts/refresh/issuer-baseline.json";
 import type { CompanyFinancials } from "@/data/model";
 import { applyReports, containedFailure, readableReports, reportTicker } from "../../scripts/refresh/liveFilings";
 import { ReviewHold } from "../../scripts/refresh/holds";
-import { Activity, inspectActivity, unreadReports } from "../../scripts/refresh/secActivity";
+import { Activity, inspectActivity, reportKey, unreadReports } from "../../scripts/refresh/secActivity";
 import type { PeriodicTarget } from "../../scripts/refresh/submissionWindow";
 import { contain, unmappedIssue, type Unmapped } from "../../scripts/refresh/containment";
 import { verifyReports } from "../../scripts/refresh/verifyProposal";
@@ -106,6 +106,37 @@ describe("this week's periodic reports", () => {
       { symbol: "STE", reports: [{ target: ste, balance: "interrupted" }] }])).toThrow();
   });
 
+  it("reads two co-registrants' reports filed as one accession (review of 7290d3c3, P2)", () => {
+    // A combined report is filed once under each co-registrant's CIK, with one accession: each is its own issuer's report.
+    const statements = (ticker: string) => JSON.parse(readFileSync("src/data/demo/" + ticker + ".json", "utf8")).financials as CompanyFinancials;
+    const old = { STE: statements("STE"), ITW: statements("ITW") };
+    const at = (ticker: "STE" | "ITW") => old[ticker].ltm.incomeStatement!.date;
+    const ste = target("STE", 1, "10-Q", undefined, at("STE")), itw = { ...target("ITW", 2, "10-Q", undefined, at("ITW")), accession: ste.accession };
+    const a = activity([{ symbol: "STE", reports: [{ target: ste, balance: "tied" }] },
+      { symbol: "ITW", reports: [{ target: itw, balance: "tied" }] }]);
+    const { reports: filed } = readableReports(a.changes);
+    expect(filed.map(reportTicker)).toEqual(["STE", "ITW"]);
+    expect(verifyReports(a, [ste, itw], [], saved({ STE: [ste.accession], ITW: [ste.accession] }))).toEqual([]);
+    // One of the two fails mapping: only that issuer is contained, and only the other is read.
+    const itwFailed: Unmapped = { ticker: "ITW", subject: "mapping", report: itw };
+    expect(verifyReports(a, [ste], [itwFailed], saved({ STE: [ste.accession] }))).toEqual([itwFailed]);
+    expect(() => verifyReports(a, [ste], [], saved({ STE: [ste.accession] }))).toThrow("Reports read differ");
+    // The stage applies each under its own issuer.
+    const mapped = (ticker: "STE" | "ITW", t: PeriodicTarget) => {
+      const f = structuredClone(old[ticker]);
+      f.filings = [...f.filings, { accession: t.accession, form: "10-Q", filed: t.filed, accepted: t.accepted } as never];
+      f.source = { ...f.source, latestFiledPeriod: t.period };
+      return f;
+    };
+    const both = applyReports(filed, { STE: mapped("STE", ste), ITW: mapped("ITW", itw) }, [], [], { ...old }, {}, "2026-12-18");
+    expect([both.reports.length, both.unmapped]).toEqual([2, []]);
+    const one = applyReports(filed, { STE: mapped("STE", ste) }, [itwFailed], [], { ...old }, {}, "2026-12-18");
+    expect([one.reports.map(reportTicker), one.unmapped]).toEqual([["STE"], [itwFailed]]);
+    // The register's unread report for one co-registrant does not excuse the other's.
+    expect([...unreadReports({ issuers: [{ checks: [{ kind: "report", report: itw }] }] })]).toEqual([reportKey(itw)]);
+    expect(reportKey(itw)).not.toBe(reportKey(ste));
+  });
+
   it("still holds the whole release for an amended periodic report", () => {
     for (const form of ["10-Q/A", "10-K/A"])
       expect(() => readableReports(week([{ symbol: "STE", reports: [{ target: target("STE", 1, form), balance: "tied" }] }])))
@@ -153,7 +184,7 @@ describe("two unread reports (review 3)", () => {
     const second = await inspectActivity("2026-12-18", "2026-12-24", async (id) => page(id), undefined, periods, unreadReports(register));
     expect(second.failures).toEqual([]);
     // Keeping only the latest report, as before, left the other one a coverage gap that held the site.
-    const latestOnly = new Set([q3.accession]);
+    const latestOnly = new Set([reportKey(q3)]);
     expect((await inspectActivity("2026-12-18", "2026-12-24", async (id) => page(id), undefined, periods, latestOnly)).failures).toEqual(["ROST"]);
     // Both stay contained until a report for a period ending on or after Oct 31 is read.
     const covering = (period: string) => ({ gates: {}, statements: () => ({ covers: { form: "10-Q", accession: "x", period } }) });

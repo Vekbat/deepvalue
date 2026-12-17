@@ -96,10 +96,12 @@ function savedPeriods() {
  * The periodic reports the published register's issuers are contained for because the mapping did not read them (plan
  * P4, containment.ts): by accession. Each stays behind its issuer's saved statements until a later report is read.
  */
-type Register = { issuers: { checks?: { kind: string; report?: { accession: string } }[] }[] };
+type Register = { issuers: { checks?: { kind: string; report?: { cik: string; accession: string } }[] }[] };
+/** A periodic report's identity: its issuer and accession, since co-registrants file one accession under each CIK. */
+export const reportKey = (report: { cik: string; accession: string }): string => report.cik + "/" + report.accession;
 export function unreadReports(register: Register =
   JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")) as Register): ReadonlySet<string> {
-  return new Set(register.issuers.flatMap(i => i.checks ?? []).flatMap(c => c.kind === "report" && c.report ? [c.report.accession] : []));
+  return new Set(register.issuers.flatMap(i => i.checks ?? []).flatMap(c => c.kind === "report" && c.report ? [reportKey(c.report)] : []));
 }
 
 type Reader = (cik: string) => Promise<Uint8Array>;
@@ -123,7 +125,7 @@ export async function inspectActivity(previous: string, session: string, load: R
       // A pre-window report cannot be certified as fresh activity. Hold the
       // issuer until its missing period has been mapped and reconciled, unless
       // the published register already contains the issuer for that report.
-      if (!through || window.catchUp?.some(report => !unread.has(report.accession))) {
+      if (!through || window.catchUp?.some(report => !unread.has(reportKey(report)))) {
         failures.push(symbols[0]);
         continue;
       }
