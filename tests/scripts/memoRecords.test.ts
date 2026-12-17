@@ -39,6 +39,15 @@ describe("memo lane: which run's record is read", () => {
     expect(latestResult([runs[1]!])).toBeNull();
   });
 
+  it("ages and orders pending batches from the attempt's own lane start", () => {
+    const started = "2026-12-18T13:00:00Z";
+    const rerun = run(200, [pendingArtifact(200, 2)], { attempts: 2, lane: [
+      { attempt: 2, started, completed: null, status: "in_progress", conclusion: null, steps: [] },
+    ] });
+    const earlier = run(205, [pendingArtifact(205, 1)]);
+    expect(pendingBatches([rerun, earlier]).map(p => p.created)).toEqual([earlier.created, started]);
+  });
+
   it("lists the review batches left running that no run on main has settled, oldest first", () => {
     const a = run(200, [pendingArtifact(200, 1)], { created: "2026-12-12T10:00:00Z" });
     const b = run(205, [pendingArtifact(205, 1)], { created: "2026-12-13T10:00:00Z" });
@@ -148,6 +157,29 @@ const resultFor = (id: number, reasons: string[]) => ({
     reviews: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 } }, unknown: { requests: 0, dollars: 0 } },
   reserved: 0, review: { mode: "batch", model: "gpt-6.3-astra", effort: "medium", batch: null, collected: null },
   rates: { reviewed: 0, reject: null, redraft: null }, reasoning: null,
+});
+
+it("assembles a clean pre-draft guard stop without counting failed attempts", () => {
+  const root = mkdtempSync(join(tmpdir(), "guard-stop-"));
+  try {
+    const gh = fakeGitHub(root);
+    gh.api(`repos/${REPO}/commits/main`, { sha: "new-main" });
+    const cfg = config(), stale = staleList(["AAPL"]);
+    const p = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "g", month: MONTH });
+    expect(p.decision).toBe("go");
+    mkdirSync(join(root, "lane"));
+    writeFileSync(join(root, "lane/plan.json"), JSON.stringify({ ...p, config: cfg }));
+    writeFileSync(join(root, "lane/stale.json"), JSON.stringify(stale));
+    expect(runStep(root, gh.bin, ["guard"], { GITHUB_SHA: "old-main" }).output).toBe("ok=false\n");
+    const assembled = runStep(root, gh.bin, ["assemble"]);
+    expect(assembled.out.status, assembled.out.stderr).toBe(0);
+    expect(assembled.lane("result.json")).toMatchObject({ decision: "none", counts: { attempted: 0, deferred: 1 }, spend: { total: 0 } });
+    expect(assembled.lane("result.json").reasons.join(" ")).toContain("Main has moved");
+    writeFileSync(join(root, "lane/draft.started"), "started");
+    expect(runStep(root, gh.bin, ["assemble"]).out.status).toBe(1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe("memo lane: the weekly status reads only a verified record of a run on main", () => {
@@ -375,6 +407,25 @@ describe("memo lane: the collect step", () => {
     writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
     expect(collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) }).read!.output).toMatch(/mode=assemble\n$/);
   }, 240_000);
+
+  it("waits if a recent rerun's batch cannot be downloaded, even on a days-old run", () => {
+    const root = mkdtempSync(join(tmpdir(), "memo-rerun-"));
+    try {
+      const gh = fakeGitHub(root);
+      gh.runs([{ id: 200, attempts: 2, created: "2026-12-10T10:00:00Z",
+        artifacts: [ledgerName(MONTH, "200", "2", "pending", 4321, "batch_77"), pendingArtifact(200, 2)] }]);
+      gh.api(`repos/${REPO}/actions/runs/200/jobs?filter=all&per_page=100&page=1`, { total_count: 1, jobs: [
+        { id: 1, name: "lane", run_attempt: 2, started_at: new Date(NOW - 3_600_000).toISOString() },
+      ] });
+      const step = runStep(root, gh.bin, ["collect", "find"], ON);
+      expect(step.out.status, step.out.stderr).toBe(0);
+      expect(step.output).toBe("mode=wait\n");
+      expect(step.summary).toContain("could not be read or verified yet");
+      expect(existsSync(join(root, "lane", "settle.json"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
 
   it("settles a batch whose record cannot be read a day after it was sent at what its run counted, and plans", () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));

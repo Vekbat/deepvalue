@@ -439,6 +439,16 @@ async function assembleStep() {
   const p = loadPlan();
   const stale = read<StaleList>("stale.json");
   const empty = { schema: 1 as const, records: [], spent: 0, usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 }, unknown: { requests: 0, dollars: 0 } };
+  // Only an explicit guard stop before the first paid step can defer the plan.
+  // Missing output from a step that started is still a failure.
+  const stop = stateOf<{ reason: string }>("guard-stop.json");
+  if (stop && !existsSync(file("draft.started")) && !existsSync(file("review.started")) && !existsSync(file("collected.json"))) {
+    p.decision = "stop";
+    p.reasons.push(stop.reason);
+    p.deferred.push(...p.jobs.map(({ ticker }) => ({ ticker, reason: stop.reason })));
+    p.jobs = [];
+    p.planted = [];
+  }
   const drafts = stateOf<DraftState>("drafts.json") ?? empty;
   const running = leftRunning();
   if (running) {
@@ -550,7 +560,10 @@ async function ledgerStep(kind: string) {
 async function guardStep() {
   const reason = unsettled();
   output("ok", reason ? "false" : "true");
-  if (reason) summary(`**Memo lane: no further calls.** ${reason}.`);
+  if (reason) {
+    if (!existsSync(file("draft.started"))) write("guard-stop.json", { reason });
+    summary(`**Memo lane: no further calls.** ${reason}.`);
+  }
 }
 
 /**

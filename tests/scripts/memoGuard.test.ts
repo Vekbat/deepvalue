@@ -2,10 +2,10 @@
 // workflow's permissions. Offline: git runs only in a throwaway repository, and no step reaches the network.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
@@ -134,8 +134,9 @@ describe("memo lane: the proposal guard", () => {
     expect(() => checkPaths("", "")).toThrow(/changes nothing/);
   });
 
-  it("refuses, through git, a real patch that also touches the historical set or a workflow", () => {
+  function scratchProposal() {
     const repo = mkdtempSync(join(tmpdir(), "memo-guard-"));
+    onTestFinished(() => rmSync(repo, { recursive: true, force: true }));
     const git = (...args: string[]) => {
       const out = spawnSync("git", args, { cwd: repo, encoding: "utf8", env: { NODE_ENV: "test", PATH: process.env.PATH, HOME: repo, GIT_CONFIG_NOSYSTEM: "1",
         GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" } });
@@ -152,6 +153,61 @@ describe("memo lane: the proposal guard", () => {
     const { memoSet, briefs } = rewritten();
     writeFileSync(join(repo, REWRITTEN_MEMOS), memoSet);
     writeFileSync(join(repo, BRIEFS), briefs);
+    return { repo, git, memoSet };
+  }
+
+  it("checks page two for open proposals, pushes the bound tree locally, then settles only after proposal", () => {
+    const { repo, git, memoSet } = scratchProposal();
+    const at = (path: string) => join(repo, path);
+    git("init", "-q", "--bare", "remote.git");
+    git("remote", "add", "origin", at("remote.git"));
+    git("add", "src");
+    const base = git("rev-parse", "HEAD").trim(), tree = git("write-tree").trim(), patch = git("diff", "--cached", "--binary");
+    const result = JSON.stringify({ decision: "publish", records: JSON.parse(memoSet), spend: { total: 1, reviews: 0.8, drafts: 0.2 },
+      planted: ["advice", "comparison", "figure"].map(fault => ({ fault, code: "caught", reviewer: "reject", reviewerCaught: true })),
+      memos: TICKERS.map(ticker => ({ ticker, outcome: "rewritten" })), review: { batch: "batch_77", collected: { run: "200", attempt: "1" } } });
+    mkdirSync(at("proposal"));
+    writeFileSync(at("proposal/result.json"), result);
+    writeFileSync(at("proposal/memo.patch"), patch);
+    writeFileSync(at("gh"), `#!/usr/bin/env node
+const fs = require("node:fs");
+const path = process.argv[3].replace("repos/Vekbat/deepvalue/", "");
+if (path === "commits/main") console.log(JSON.stringify({ sha: process.env.BASE }));
+else if (path.endsWith("&page=1")) console.log(JSON.stringify(Array(100).fill({ head: { ref: "other" } })));
+else if (path.endsWith("&page=2")) console.log(JSON.stringify(process.env.OPEN ? [{ head: { ref: "memos/open" }, user: { login: "github-actions[bot]" } }] : []));
+else if (path.startsWith("git/ref/heads/")) process.exit(1);
+else if (path === "pulls" && !fs.existsSync("settle/settle.json")) {
+  fs.writeFileSync("pull.json", fs.readFileSync(0));
+  console.log(JSON.stringify({ html_url: "https://example.invalid/pr" }));
+} else if (path === "actions/workflows/ci.yml/dispatches" && fs.existsSync("settle/settle.json")) {
+  fs.writeFileSync("dispatch.json", fs.readFileSync(0));
+} else process.exit(2);
+`, { mode: 0o700 });
+    const settled = { run: 200, attempt: 1, batch: "batch_77" };
+    const settle = settleName("2026-12", "400", "1", settled, 100), snapshot = "c".repeat(64);
+    const propose = (open: string) => spawnSync(process.execPath, [join(process.cwd(), "scripts/memos/propose.mjs")], {
+      cwd: repo, encoding: "utf8", env: { NODE_ENV: "test", PATH: repo + ":" + process.env.PATH, TMPDIR: repo, HOME: repo, GIT_CONFIG_NOSYSTEM: "1",
+        GIT_ALLOW_PROTOCOL: "file", OPEN: open, GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "Vekbat/deepvalue",
+        GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "schedule", GITHUB_RUN_ID: "400", GITHUB_RUN_ATTEMPT: "1", GITHUB_SHA: base,
+        DEEPVALUE_MEMO_AI: "true", RUNNER_TEMP: repo, BASE: base, TREE: tree, SNAPSHOT: snapshot, PATCH: sha(patch), RESULT: sha(result),
+        SETTLE: settle, GITHUB_OUTPUT: at("out") } });
+    expect(propose("yes").stderr).toContain("A memo proposal is already open");
+    expect(existsSync(at("settle/settle.json"))).toBe(false);
+    const done = propose("");
+    expect(done.status, done.stderr).toBe(0);
+    const json = (path: string) => JSON.parse(readFileSync(at(path), "utf8"));
+    const branch = "memos/2026-12-19-" + tree.slice(0, 16);
+    const head = git("--git-dir=remote.git", "rev-parse", "refs/heads/" + branch).trim();
+    expect(git("rev-parse", head + "^{tree}").trim()).toBe(tree);
+    expect(git("rev-parse", head + "^").trim()).toBe(base);
+    expect(json("pull.json")).toMatchObject({ head: branch, base: "main" });
+    expect(json("dispatch.json")).toEqual({ ref: branch, inputs: { snapshot, tree } });
+    expect(json("settle/settle.json")).toMatchObject({ name: settle, settled, cents: 100 });
+    expect(readFileSync(at("out"), "utf8")).toBe(`pr=https://example.invalid/pr\nhead=${head}\nsettle=${settle}\n`);
+  }, 30_000);
+
+  it("refuses, through git, a real patch that also touches the historical set or a workflow", () => {
+    const { repo, git } = scratchProposal();
     // As run.ts patch does for the first rewrite: the new file is intended, so the diff and the patch carry it.
     git("add", "--intent-to-add", "--", REWRITTEN_MEMOS);
     expect(git("diff", "--name-status", "HEAD")).toBe(`A\t${REWRITTEN_MEMOS}\nM\t${BRIEFS}\n`);
@@ -555,7 +611,7 @@ describe("memo lane: the workflow", () => {
       for (const name of names) expect(step(job("lane"), name)).toContain(`${secret}: \${{ secrets.${secret} }}`);
     }
     // The GitHub token never reaches a step that holds a key (the plan sees only whether each is set).
-    for (const block of job("lane").split(/\n {6}- /).slice(1)) if (/\$\{\{ secrets\.[A-Z_]+_API_KEY \}\}/.test(block)) expect(block).not.toContain("GH_TOKEN");
+    for (const block of job("lane").split(/\n {6}- /).slice(1)) if (/\$\{\{ secrets\.[A-Z_]+_API_KEY \}\}/.test(block)) expect(block).not.toMatch(/GH_TOKEN|GITHUB_TOKEN|github\.token/i);
     expect(workflow.match(/environment:/g)).toHaveLength(1);
     expect(job("lane")).toContain("environment: memo-ai");
     for (const name of ["propose", "status", "post-status"]) expect(job(name)).not.toMatch(/secrets\.|environment:/);
@@ -577,7 +633,12 @@ describe("memo lane: the workflow", () => {
     // The ledger knows the paid steps by these names.
     for (const name of PAID_STEPS) expect(lane).toContain("- name: " + name + "\n");
     expect(step(lane, "Record actual spend")).toContain("always()");
-    expect(lane).toMatch(/concurrency:\n {6}group: deepvalue-memo-lane\n {6}cancel-in-progress: false/);
+  });
+
+  it("holds one workflow lock through proposal and settlement, independent of weekly status", () => {
+    const [header, jobs] = workflow.split("\njobs:\n");
+    expect(header).toContain("concurrency:\n  group: ${{ (github.event.schedule == '0 14 * * 1' || inputs.mode == 'status') && 'deepvalue-memo-status' || 'deepvalue-memo-lane' }}\n  cancel-in-progress: false");
+    expect(jobs).not.toContain("concurrency:");
   });
 
   it("proposes from the trusted branch only, never checking out the proposal, installing packages or merging", () => {

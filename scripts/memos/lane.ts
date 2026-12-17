@@ -384,12 +384,13 @@ export async function review(p: Plan, drafts: DraftState, inputs: Record<string,
     return record;
   };
 
+  const drafted = drafts.records.filter((r) => r.status === "drafted" && r.memo && p.jobs.some(job => job.id === r.id));
+  if (!drafted.length) return { ...state, note: "No drafts passed the checks." };
   // The planted memos first: unless the reviewer rejects each one for its fault, nothing can publish, so no new memo
   // is reviewed.
   const planted = await pool(p.planted.map((x) => () => reviewOne(x.id, x.ticker, true, x.evidence, x.memo, PLANTED_BASIS)), config.reviewer.concurrency);
   state.records.push(...planted);
   const missed = p.planted.filter((x, n) => !rejectedFor(planted[n]!, x.fault));
-  const drafted = drafts.records.filter((r) => r.status === "drafted");
   if (missed.length || !oneOfEach(p.planted.map((x) => x.fault))) {
     state.note = "A planted fault was not rejected for its fault, so no new memo was reviewed.";
     state.records.push(...drafted.map((r) => ({ id: r.id, ticker: r.ticker, planted: false, status: "skipped" as const, attempts: [] })));
@@ -452,6 +453,7 @@ export function reviewBatchRequests(p: Plan, drafts: DraftState, inputs: Record<
     ...drafts.records.filter((r) => r.status === "drafted" && r.memo && p.jobs.some((job) => job.id === r.id)).map((r) => ({ id: r.id, ticker: r.ticker, planted: false,
       evidence: evidenceOf(inputs[r.ticker]!), memo: r.memo!, basis: p.jobs.find((job) => job.id === r.id)!.basis })),
   ];
+  if (!items.some(item => !item.planted)) return { jobs: [], requests: [], unsent: [] };
   const unsentAll = (detail: string, kind: Attempt["kind"] = "cap") => ({ jobs: [], requests: [],
     unsent: items.map((x) => ({ id: x.id, ticker: x.ticker, planted: x.planted, status: "failed" as const, attempts: [{ kind, detail: [detail] }], effort })) });
   if (p.decision !== "go" || !p.allowance || !config.reviewer.price) return { jobs: [], requests: [], unsent: [] };

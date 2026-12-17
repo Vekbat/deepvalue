@@ -199,9 +199,16 @@ const respond = (status: number, json: unknown) => new Response(typeof json === 
 describe("memo lane: OpenAI Responses reviewer", () => {
   const job = { id: "m001", system: "REVIEW", user: "MEMO" };
 
+  it("rejects a missing or foreign synchronous model with unknown billing", async () => {
+    for (const model of [undefined, "other-model"]) {
+      const reviewer = responsesReviewer(cfg.reviewer, "mock", async () => respond(200, body({ model })));
+      expect(await reviewer.review(job)).toMatchObject({ ok: false, kind: "mismatch", usage: null });
+    }
+  });
+
   it("sends the configured model and effort, strict structured output, nothing stored, and the key only as a header", async () => {
     const seen: { url: string; init: RequestInit }[] = [];
-    const reviewer = responsesReviewer(cfg.reviewer, "sk-test-key", async (url, init) => { seen.push({ url, init }); return respond(200, body()); });
+    const reviewer = responsesReviewer(cfg.reviewer, "sk-test-key", async (url, init) => { seen.push({ url, init }); return respond(200, body({ model: REVIEW_SNAPSHOT })); });
     const out = await reviewer.review(job);
     expect(out).toEqual({ id: "m001", ok: true, value: verdict, usage: { inputTokens: 6000, outputTokens: 2000, cachedInputTokens: 0, cacheWriteTokens: 0 } });
     expect(seen[0]!.url).toBe("https://api.openai.com/v1/responses");

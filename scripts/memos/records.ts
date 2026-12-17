@@ -48,7 +48,10 @@ export function pendingBatches(runs: readonly ListedRun[]): PendingRef[] {
     for (let attempt = 1; attempt <= run.attempts; attempt++) {
       const artifact = pendingArtifact(run.id, attempt);
       // Listed, even if expired: a batch whose record expired is still unsettled, and the collect step settles it.
-      if (run.artifacts.includes(artifact) && !settled.has(`${run.id}/${attempt}`)) out.push({ run: run.id, attempt, artifact, created: run.created });
+      if (run.artifacts.includes(artifact) && !settled.has(`${run.id}/${attempt}`)) {
+        const created = run.lane.find(j => j.attempt === attempt)?.started ?? run.created;
+        out.push({ run: run.id, attempt, artifact, created });
+      }
     }
   }
   return out.sort((a, b) => a.created.localeCompare(b.created) || a.run - b.run || a.attempt - b.attempt);

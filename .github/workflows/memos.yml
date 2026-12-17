@@ -32,6 +32,12 @@ on:
 
 permissions: {}
 
+# Keep the lock through the PR and settlement upload. Status-only runs never
+# collect or propose, so they cannot replace a waiting collector or rewrite.
+concurrency:
+  group: ${{ (github.event.schedule == '0 14 * * 1' || inputs.mode == 'status') && 'deepvalue-memo-status' || 'deepvalue-memo-lane' }}
+  cancel-in-progress: false
+
 jobs:
   lane:
     if: >-
@@ -42,9 +48,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     environment: memo-ai
-    concurrency:
-      group: deepvalue-memo-lane
-      cancel-in-progress: false
     permissions:
       contents: read
       actions: read
@@ -254,9 +257,6 @@ jobs:
       github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    concurrency:
-      group: deepvalue-memo-propose
-      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write

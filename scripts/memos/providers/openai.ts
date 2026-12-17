@@ -149,6 +149,7 @@ export function responsesReviewer(reviewer: Reviewer, apiKey: string, fetchImpl:
       } catch {
         return { id: job.id, ok: false, kind: "invalid", message: "The reviewer's response was not JSON", usage: null };
       }
+      if (!fromModel(body, reviewer.model)) return unknown(job.id, "mismatch", `The review did not come from ${reviewer.model}`);
       return readResponse(job.id, body);
     },
   };

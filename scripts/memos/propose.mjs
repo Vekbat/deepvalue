@@ -94,8 +94,12 @@ assert.equal(savedOn.length, 1, "The rewritten memos carry more than one date");
 // 4. Nothing has moved, and no earlier proposal is open.
 const guard = () => {
   assert.equal(api("commits/main").sha, base, "Main has changed since the lane ran; the next release reruns it");
-  const open = api("pulls?state=open&base=main&per_page=100").filter((p) => p.head.ref.startsWith("memos/") && p.user.login === BOT);
-  assert.equal(open.length, 0, "A memo proposal is already open: " + open.map((p) => p.html_url).join(", "));
+  for (let page = 1; ; page++) {
+    const pulls = api("pulls?state=open&base=main&per_page=100&page=" + page);
+    const open = pulls.filter((p) => p.head.ref.startsWith("memos/") && p.user.login === BOT);
+    assert.equal(open.length, 0, "A memo proposal is already open: " + open.map((p) => p.html_url).join(", "));
+    if (pulls.length < 100) break;
+  }
 };
 guard();
 

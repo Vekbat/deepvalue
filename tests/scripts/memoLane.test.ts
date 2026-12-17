@@ -7,7 +7,7 @@ vi.mock("server-only", () => ({}));
 import { MEMO_SYSTEM, memoUserMessage } from "../../src/ai/memo";
 import { digestOf, reviewKey } from "../../src/workspace/brief";
 import { actualCost, draftCeiling, NO_USAGE, reviewCeiling } from "../../scripts/memos/budget";
-import { assemble, draft, historicalPool, plan, review, reviewReserve, writeRewritten, type Plan } from "../../scripts/memos/lane";
+import { assemble, draft, historicalPool, plan, review, reviewBatchRequests, reviewReserve, writeRewritten, type Plan } from "../../scripts/memos/lane";
 import { REVIEW_SYSTEM } from "../../scripts/memos/review";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { checkRewritten } from "../../scripts/memos/allowed.mjs";
@@ -463,6 +463,9 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
     const drafter = mockDrafter((job) => fail(job.id, "expired", NO_USAGE));
     const lane = await runLane(TICKERS.slice(0, 2), drafter);
     expect(lane.drafts).toMatchObject({ spent: 0, unknown: { requests: 0, dollars: 0 } });
+    expect(lane.reviewer.calls).toEqual([]);
+    expect(reviewBatchRequests(lane.p, lane.drafts, lane.stale.rewrite, lane.cfg, testNow())).toEqual({ jobs: [], requests: [], unsent: [] });
+    expect(lane.result.decision).toBe("none");
   });
 });
 
