@@ -13,7 +13,7 @@ import {
   CONTAINMENT_LIMIT, contain, containmentSummary, overLimit, unmappedIssue, verifyContainment, verifyGates, type Unmapped,
 } from "../../scripts/refresh/containment";
 import {
-  carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, registerSummary, verifyRegister,
+  carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, registerSummary, symbolFor, verifyRegister,
 } from "../../scripts/refresh/pendingFilings";
 import { proposalReview } from "../../scripts/refresh/proposalReview";
 import { verifyComparison } from "../../scripts/refresh/verifyProposal";
@@ -242,8 +242,11 @@ describe("the whole release", () => {
 describe("an unresolved transaction filing (review 5)", () => {
   it("withholds only its issuer, at its last published value, and the release publishes", async () => {
     const { audit, screen } = await release();
-    // Ross Stores files an 8-K reporting a completed acquisition (Item 2.01) that no decision on record settles.
-    const cik = manifest.entries.find((e) => e.ticker === "ROST")!.cik;
+    // A member the register does not already hold files an 8-K reporting a completed acquisition (Item 2.01) that no
+    // decision on record settles, under the SEC directory's symbol for it.
+    const [ticker] = await containable(1);
+    const cik = manifest.entries.find((e) => e.ticker === ticker)!.cik;
+    const symbol = symbolFor(cik);
     const filed = addDays(session, -3);
     const event: EventTarget = { cik, accession: cik + "-" + session.slice(2, 4) + "-990201", filed, accepted: filed + "T21:00:00.000Z",
       form: "8-K", period: filed, classification: "transaction", items: ["2.01", "9.01"] };
@@ -251,11 +254,11 @@ describe("an unresolved transaction filing (review 5)", () => {
     const expected = new Set(directory.map((r) => r.cik_str)).size;
     const activity = Activity.parse({ schema: 2, previous: published.asOf, session, sampled: session + "T23:00:00.000Z",
       digest: "a".repeat(64), expected, checked: expected, interrupted: false, failures: [],
-      changes: [{ symbol: "ROST", periodic: none, deferred: none, reports: [], events: { count: 1, example: event.accession }, queue: [event] }] });
+      changes: [{ symbol, periodic: none, deferred: none, reports: [], events: { count: 1, example: event.accession }, queue: [event] }] });
     const review = reviewTransactions(activity, [], published);
-    expect(review.reviews.map((r) => [r.symbol, r.disposition])).toEqual([["ROST", "unresolved"]]);
-    // Not the site's (no release hold) and not a reviewed decision's: pending, which withholds Ross Stores alone.
-    expect([review.site, review.withheld, review.pending.map((p) => p.ticker)]).toEqual([[], [], ["ROST"]]);
+    expect(review.reviews.map((r) => [r.symbol, r.disposition])).toEqual([[symbol, "unresolved"]]);
+    // Not the site's (no release hold) and not a reviewed decision's: pending, which withholds the issuer alone.
+    expect([review.site, review.withheld, review.pending.map((p) => p.ticker)]).toEqual([[], [], [ticker]]);
     const w = week(audit);
     const issues = reviewChanges(w, review.withheld);
     expect(issues).toEqual([]);
@@ -263,19 +266,21 @@ describe("an unresolved transaction filing (review 5)", () => {
     expect([decision.release, decision.newly]).toEqual([[], []]);
     const register = nextRegister(session, { pending: review.pending, releases: review.filedBasis, statements: {} }, published,
       { date: published.asOf, rows: screen.rows }, decision.checks);
-    const rost = register.issuers.find((i) => i.ticker === "ROST")!;
-    expect(rost.events.map((e) => e.event.accession)).toEqual([event.accession]);
-    expect(rost.checks).toBeUndefined();
-    const row = screen.rows.find((r) => r.ticker === "ROST")!;
-    expect(rost.held).toEqual(published.issuers.find((i) => i.ticker === "ROST")?.held ??
-      { asOf: published.asOf, price: row.price, value: row.value, method: row.method, gap: row.gap });
+    const held = register.issuers.find((i) => i.ticker === ticker)!;
+    expect(held.events.map((e) => e.event.accession)).toEqual([event.accession]);
+    expect(held.checks).toBeUndefined();
+    const row = screen.rows.find((r) => r.ticker === ticker)!;
+    expect(held.held).toEqual({ asOf: published.asOf, price: row.price, value: row.value, method: row.method, gap: row.gap });
+    // Every other issuer is as the published register carries it.
+    expect(register.issuers.filter((i) => i.ticker !== ticker))
+      .toEqual(nextRegister(session, carriedReview(published), published, { date: published.asOf, rows: screen.rows }, decision.checks).issuers);
     verifyRegister(register, published, publishedHeadlines(screen.rows));
     expect(registerSummary(register, [], null)).not.toMatch(/release (holds|is held)/i);
 
     // The integrity check is another case: an issuer a reviewed decision withholds whose model still shows a value.
-    expect(reviewChanges(w, ["ROST"])).toEqual([{ ticker: "ROST", text: "ROST valued though a reviewed decision withholds it", containment: null }]);
-    expect(contain(session, reviewChanges(w, ["ROST"]), published, levels(w.gates), members).release)
-      .toEqual(["ROST valued though a reviewed decision withholds it"]);
+    const text = ticker + " valued though a reviewed decision withholds it";
+    expect(reviewChanges(w, [ticker])).toEqual([{ ticker, text, containment: null }]);
+    expect(contain(session, reviewChanges(w, [ticker]), published, levels(w.gates), members).release).toEqual([text]);
   }, 120_000);
 });
 
