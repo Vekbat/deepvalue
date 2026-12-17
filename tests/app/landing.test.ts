@@ -37,12 +37,14 @@ describe("the first page's table of companies", () => {
 
   it("gives each operating company the valuation its own page opens on, and the saved P/B and yield", async () => {
     process.env.DATA_MODE = "demo";
-    const { screenRows } = await import("@/components/landing/screenData");
+    const { modelRows, screenRows } = await import("@/components/landing/screenData");
+    const { filingHold, publishedRow } = await import("@/data/universe/filingHolds");
     const { loadWorkspace } = await import("@/workspace/load");
     const { evaluate } = await import("@/workspace/model");
     const { adjustedFinancials } = await import("@/workspace/adjustments");
     const { toHistoricalFinancials } = await import("@/data/model");
     const rows = await screenRows();
+    const models = await modelRows();
     const { peerFigures } = await import("@/workspace/peers");
     const { compsFor } = await import("@/workspace/relative");
     const { headlineOn } = await import("@/workspace/headlineBand");
@@ -56,10 +58,17 @@ describe("the first page's table of companies", () => {
       const subject = peerFigures(financials, company.identity.name, "LTM", price);
       const comps = compsFor(subject, defaults, loaded.data.peerSeed ?? {});
       const { headline } = headlineOn(loaded.data.lens, { financials, results, comps, subject, price, investmentsAsCash: defaults.investmentsAsCash });
+      // The model row, before any filing hold: a weekly release may withhold any of these issuers
+      // (src/data/universe/pending-filings.json), and the model is still checked when it does.
+      const model = models.find((entry) => entry.ticker === ticker)!;
+      if (headline.value === null || headline.value <= 0) expect([model.value, model.gap], ticker).toEqual([null, null]);
+      else expect(model.value, ticker).toBeCloseTo(headline.value, 2);
+      if (headline.lead === "comps") expect(model.method, ticker).toBe(headline.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA");
+      // The published row is that model row, or, for a withheld issuer, exactly its masked row: no value, method or gap.
+      const hold = filingHold(ticker);
       const row = rows.find((entry) => entry.ticker === ticker)!;
-      if (headline.value === null || headline.value <= 0) expect([row.value, row.gap], ticker).toEqual([null, null]);
-      else expect(row.value, ticker).toBeCloseTo(headline.value, 2);
-      if (headline.lead === "comps") expect(row.method, ticker).toBe(headline.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA");
+      expect(row, ticker).toEqual(publishedRow(model, hold));
+      if (hold) expect([row.state, row.value, row.method, row.gap], ticker).toEqual(["review", null, null, null]);
     }
     const { savedMultiples } = await import("@/data/reference/peerMultiples");
     const { returnOnEquity } = await import("@/components/landing/screenData");

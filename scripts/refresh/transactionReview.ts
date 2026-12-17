@@ -5,7 +5,7 @@ import { EventEvidence, reviewEventEvidence } from "./eventEvidence";
 import { Activity } from "./secActivity";
 import type { EventTarget, PeriodicTarget } from "./submissionWindow";
 import { filingLabel, releaseReflected } from "../../src/data/universe/filingHolds";
-import { isMember, PendingFilings, pendingEvents, RECEIPT_ISSUERS, workspaceTicker, type PendingEvent } from "./pendingFilings";
+import { isMember, PendingFilings, pendingEvents, PERIODIC_AMENDMENT, RECEIPT_ISSUERS, workspaceTicker, type PendingEvent } from "./pendingFilings";
 
 const previousClose = "2026-12-08";
 const key = (symbol: string, accession: string) => symbol + "/" + accession;
@@ -58,13 +58,15 @@ function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=fa
 }
 
 /** An unresolved event withholds only its issuer, whatever its form and however
- * many issuers are withheld, except where that cannot be shown to be safe: an
- * amendment, a filing for an issuer the
- * public receipt values directly, or one inside the fixed December review
- * window, which must match the reviewed archive exactly. */
+ * many issuers are withheld, an amended event filing included (8-K/A, 6-K/A,
+ * OTHER/A: at worst it leaves that issuer's value stale, which the issuer hold
+ * covers), except where that cannot be shown to be safe: a periodic report's
+ * amendment (20-F/A, 40-F/A here; 10-K/A and 10-Q/A are mapped as reports), a
+ * filing for an issuer the public receipt values directly, or one inside the
+ * fixed December review window, which must match the reviewed archive exactly. */
 export function siteLevel(event: EventTarget, ticker: string, coversArchive: boolean): string | null {
   if (coversArchive) return "outside the reviewed December archive";
-  if (event.form.endsWith("/A")) return "unreviewed amendment";
+  if (PERIODIC_AMENDMENT.test(event.form)) return "unreviewed periodic report amendment";
   if (RECEIPT_ISSUERS.includes(ticker)) return "issuer anchors the public receipt";
   return null;
 }
@@ -129,10 +131,12 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
         // and nomination deadlines carry no valuation input. The evidence screen clears an 8-K/A whose only items are
         // 5.02 (with 7.01 and 9.01 at most) when its full text, explanatory note and exhibit describe an officer or
         // director change and state no transaction, money amount, share count or pay (eventEvidence.ts). Any other
-        // amendment, and any 5.02 amendment the screen rejects, stays unresolved, and siteLevel holds the whole release
-        // for it rather than withholding one issuer. Some amendments never reach this queue (submissionWindow.ts), like
-        // their originals: insider forms 3, 4, 5 and 144 and pricing supplements 424B2 and FWP (the latter queued when
-        // the description names a transaction), and untagged 13F-HR, 11-K and ARS filings, none a valuation input.
+        // amendment, and any 5.02 amendment the screen rejects, stays unresolved. An amended event filing then
+        // withholds only its issuer, under its "/A" form, as its original would (owner decision D1, Dec 17 2026);
+        // siteLevel holds the whole release only for a periodic report's amendment (20-F/A, 40-F/A). Some amendments
+        // never reach this queue (submissionWindow.ts), like their originals: insider forms 3, 4, 5 and 144 and pricing
+        // supplements 424B2 and FWP (the latter queued when the description names a transaction), and untagged 13F-HR,
+        // 11-K and ARS filings, none a valuation input.
         row.disposition = route(event, reports);
         if (row.disposition === "unresolved" && documents.length) {
           const decision = reviewEventEvidence(symbol, event, documents);

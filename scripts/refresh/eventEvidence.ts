@@ -141,19 +141,29 @@ const items = (t: string) => t.slice(Math.max(t.search(/\bitem \d\.\d\d\b/i), 0)
 
 // An amended officer notice changes what was disclosed; the original's pay terms were reviewed with the original, an
 // amendment's never were. So an 8-K/A clears only if its whole text, explanatory note and exhibit included, states no
-// amount of money, no share or unit count and no pay or award at all ("a $4,000,000 signing bonus", "ten million
-// common shares"). Only the cover's list of registered securities and Item 5.02's standard caption are set aside.
-// Originals keep the narrower screen above.
+// amount of money, no share or unit count and no pay, benefit or award at all ("a $4,000,000 signing bonus", "ten
+// million common shares", "CAD 200,000 annually", "a cash stipend of 200,000 per year", "a pension and relocation
+// benefits"). It fails closed: a currency by sign, code or name, a number in the thousands, a scale word, any number
+// with a pay period, or any word of pay holds it. Only the cover's list of registered securities and Item 5.02's
+// standard caption are set aside. Originals keep the narrower screen above.
+const PAY_PERIOD = String.raw`(?:annualized|annual(?:ly)?(?! (?:general |special )?(?:meeting|report))|semi-?annual(?:ly)?|yearly|monthly|quarterly|(?:bi-?)?weekly|per (?:diem|year|annum|month|quarter|week|day|hour|meeting)|(?:a|each|every) (?:year|month|quarter|week|day|meeting))\b`;
 const AMENDED_TERMS = new RegExp([
-  String.raw`[$€£¥]|\b(?:USD|EUR|GBP|CHF|JPY|dollars?|euros?|cents?)\b`,
+  String.raw`[$€£¥₹₩¢]|\b(?:USD|EUR|GBP|CHF|JPY|dollars?|euros?|cents?|pounds?|yen|yuan|renminbi|francs?|pesos?|rupees?|kron(?:a|e|or|er)|reais|shekels?)\b`,
+  String.raw`\b\d{1,3}(?:,\d{3})+|\b(?:hundred|thousand|million|billion)\b`,
+  String.raw`\b\d[\d,]*(?:\.\d+)?\b[^.;]{0,60}?\b${PAY_PERIOD}|\b${PAY_PERIOD}[^.;]{0,60}?\d`,
   String.raw`\b(?:shares?|stock(?! exchange| market)|equity|units?|options?|warrants?|RSUs?|PSUs?)\b`,
-  String.raw`compensat|salar(?:y|ies)|bonus|award|grant|incentive|severance|retention|remunerat|perquisite|retainer`,
+  String.raw`compensat|salar(?:y|ies)|bonus|award|grant|incentive|severance|retention|remunerat|perquisite|\bperks?\b|retainer`,
+  String.raw`\b401\(k\)|\b(?:medical|dental|health|life|vision) (?:insurance|coverage|plan|benefits?)\b`,
+  String.raw`stipend|pension|relocat|\bbenefits?\b|allowance|reimburs|gross[- ]?up|honorari|\bwages?\b|\bcash\b`,
+  String.raw`(?:employment|consulting|separation|transition|retirement|advisory) (?:agreement|arrangement)|offer letter`,
   String.raw`\bfees?\b|\bpa(?:y|ys|id|ying|yable|yment|yments)\b|\bvest`,
 ].join("|"), "i");
+// Other currency codes are read in capitals only, so that words like "try" are not codes.
+const CURRENCY_CODE = /\b(?:USD|EUR|GBP|CHF|JPY|CAD|AUD|NZD|CNY|RMB|HKD|SGD|INR|KRW|TWD|SEK|NOK|DKK|PLN|CZK|HUF|MXN|BRL|ZAR|ILS|TRY|AED|SAR)\b/;
 function amendedTerms(t: string) {
   const text = t.replace(/Securities registered pursuant to Section 12\(b\).{1,3000}?(?=Indicate by check mark)/i, " ")
     .replace(/departure of directors.{0,180}?compensatory arrangements of certain officers/gi, " ");
-  return AMENDED_TERMS.test(text);
+  return AMENDED_TERMS.test(text) || CURRENCY_CODE.test(text);
 }
 
 function missingAttachment(t:string,event:EventTarget) {

@@ -24,6 +24,28 @@ const scales: Record<string, string> = {
   b: "billion", bn: "billion", billion: "billion", tn: "trillion", trillion: "trillion",
 };
 
+/**
+ * What makes a number written like a name ("3M") an amount: a currency before
+ * it, by sign or code, with or without a space ("$ 3M", "USD 3M", "EUR3M"), a
+ * word that states an amount ("charge of 3M", "about 3M", "rose by 3M"), or another
+ * number it is ranged or listed with ("2M to 3M", "3M–4M"), or a currency
+ * after it ("3M USD", "3M dollars"). Any three capitals before the number
+ * count as a currency code, so an unfamiliar code reads as an amount too.
+ */
+const AMOUNT_BEFORE = [
+  /(?:[$£€¥₹₩]|\b[A-Z]{3})\s*$/,
+  /\b(?:charges?|costs?|loss(?:es)?|gains?|debt|cash|revenues?|ebitda|fees?|bonus(?:es)?|salar(?:y|ies)|amounts?|sums?|totals?|values?|payments?|savings|expenses?|profits?|income|sales|earnings|proceeds|investments?) of\s+$/i,
+  /\b(?:rose|fell|grew|increased|decreased|declined|dropped|climbed|jumped)(?: by| to)?\s+$/i,
+  /\b(?:between|about|approx(?:imately|\.)?|roughly|nearly|almost|around|some|over|under|up to|at least|at most|more than|less than|(?:totall?ed|totall?ing|reached|costs?|costing|spent|paid|raised|earned|lost|saved|worth)(?: by)?)\s+$/i,
+  /\d\s*(?:thousand|million|billion|trillion|k|mm|mn|m|bn|b|tn)?\s*(?:[-–—]|to|and|or)\s*$/i,
+];
+const AMOUNT_AFTER = [
+  /^\s*(?:[-–—]|to)\s*[-−+]?[$£€¥₹₩]?\d/i,
+  /^\s*(?:and|or)\s+[-−+]?[$£€¥₹₩]?\d[\d,.]*\s*(?:thousand|million|billion|trillion|k|mm|mn|m|bn|b|tn)\b/i,
+  /^\s*(?:USD|EUR|GBP|CAD|AUD|NZD|JPY|CHF|CNY|RMB|HKD|SGD|INR|KRW|TWD|SEK|NOK|DKK|PLN|MXN|BRL|ZAR|ILS|TRY|AED|SAR|CZK|HUF)\b/,
+  /^\s*(?:dollars?|euros?|pounds?|yen|yuan|rupees?)\b/i,
+];
+
 /** The same signed amount, currency, scale and suffix must occur together in one fact. */
 function figureKey(match: RegExpMatchArray, text: string): string {
   const [written, , before, currency, after, digits, suffix] = match;
@@ -96,10 +118,27 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
     const unit = !date && value !== canonical(digits!);
     // The digits in names like L3Harris and in CET1 can coincide with a
     // count in a disclosure. Keep the whole name out of the source links.
-    const inName = !unit && [request.company, "CET1"].some(name => {
+    const nameAt = (name: string) => {
       const offset = name.indexOf(written);
-      return offset >= 0 && start >= offset && text.startsWith(name, start - offset);
-    });
+      return offset >= 0 && start >= offset && text.startsWith(name, start - offset) ? start - offset + name.length : -1;
+    };
+    // A name whose digits run straight into its letters, as in 3M, is the
+    // name, never a scaled amount: "3M's valuation" is the company, not "3
+    // million". The only unit read must be letters of the name itself, and
+    // the whole name must end there, so "$3M", "3MM" and "3 million" stay figures.
+    // A possessive is always the name; otherwise an amount's context makes
+    // it an amount ("USD 3M", "$ 3M", "charge of 3M", "2M to 3M"), as it would be
+    // in any other company's memo.
+    const nameRunsOn = (name: string) => {
+      const end = nameAt(name);
+      if (end <= at || !/\p{L}/u.test(text.charAt(at)) || /[\p{L}\p{N}]/u.test(text.charAt(end))) return false;
+      const after = text.slice(end, end + 24);
+      if (/^['’]s\b/.test(after)) return true;
+      const before = text.slice(Math.max(0, start - 24), start);
+      return !AMOUNT_BEFORE.some(context => context.test(before)) && !AMOUNT_AFTER.some(context => context.test(after));
+    };
+    const inName = !unit ? [request.company, "CET1"].some(name => nameAt(name) >= 0)
+      : written === digits && nameRunsOn(request.company);
     if (date || inName || isYear(digits!, unit)) {
       words(written);
       continue;
