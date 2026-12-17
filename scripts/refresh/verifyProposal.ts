@@ -47,7 +47,7 @@ export function settle(decision: Verdict) {
  * server workspace.
  */
 export async function verifyHeld(register:PendingFilings,priorRegister:PendingFilings,
-  statements:(ticker:string)=>Pick<StatementBasis,"covers">|null,readerCleared?:(symbol:string,event:{accession:string})=>boolean) {
+  statements:(ticker:string)=>Pick<StatementBasis,"covers">|null,readerCleared:(symbol:string,event:{accession:string})=>boolean=()=>false) {
   const { screenRows } = await import("../../src/components/landing/screenData");
   verifyRegister(register,priorRegister,publishedHeadlines(await screenRows()));
   verifyCleared(register,priorRegister,statements,undefined,readerCleared);
