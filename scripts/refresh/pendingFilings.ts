@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { digest } from "../../src/data/contentDigest";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
-import { filingLabel, filingLink, heldValuation, noteTitle, releaseReflected, type FilingRegister } from "../../src/data/universe/filingHolds";
+import { filingLabel, filingLink, filingReflected, heldValuation, noteTitle, type FilingRegister, type StatementBasis } from "../../src/data/universe/filingHolds";
 import { EventEntry, type EventTarget } from "./submissionWindow";
 import { noteKind } from "../../src/data/universe/filingRules";
 import baseline from "./issuer-baseline.json";
@@ -101,28 +101,33 @@ export type PendingEvent = { symbol: string; ticker: string; event: EventTarget 
 type Row = { ticker: string; price: number | null; value: number | null; method: string | null; gap: number | null };
 
 /**
- * This week's register: issuers with filings still unresolved after review. An issuer already held keeps the values
- * it was held at. A newly held member takes the headline from the release the site still serves (`published`), so a
- * hold never shows a figure that was not published.
+ * This week's register: issuers with filings still unresolved after review and not yet reflected in their saved
+ * statements. An issuer already held keeps the values it was held at. A newly held member takes the headline from the
+ * release the site still serves (`published`), so a hold never shows a figure that was not published.
  */
 export type FilingReview = {
   /** This week's unresolved filings, carried ones included (reviewTransactions' `pending`). */
   pending: readonly PendingEvent[];
   /** This week's filings routed automatically to the filed statements with a note (reviewTransactions' `filedBasis`). */
   releases: readonly PendingEvent[];
-  /** Each issuer's most recent periodic report in this week's saved statements: a release filed on or before it is reflected. */
-  latestFiled: Readonly<Record<string, string | null>>;
+  /**
+   * Each issuer's statements in this week's saved data (statementBasis: its latest 10-Q or 10-K and the period its last
+   * twelve months end): a hold or note they reflect retires (filingReflected, plan P3). An issuer absent here retires none.
+   */
+  statements: Readonly<Record<string, Pick<StatementBasis, "filed" | "period">>>;
 };
 /** A rehearsal reviews no filings: the published register is carried forward exactly. */
 export const carriedReview = (register: PendingFilings): FilingReview => ({
   pending: pendingEvents(register),
   releases: register.releases.map(({ ticker, symbol, event }) => ({ ticker, symbol, event })),
-  latestFiled: {},
+  statements: {},
 });
 
 export function nextRegister(session: string, review: FilingReview, prior: PendingFilings,
   published: { date: string; rows: readonly Row[] }): PendingFilings {
-  const { pending } = review;
+  // A filing the issuer's saved statements now reflect leaves the register: its hold or note has expired (plan P3).
+  const reflected = (row: PendingEvent) => filingReflected(row.event, review.statements[row.ticker]);
+  const pending = review.pending.filter(row => !reflected(row));
   assert.equal(prior.asOf, published.date, "Register and published release differ");
   assert(session > prior.asOf, "Register session must advance");
   const byTicker = new Map<string, PendingEvent[]>();
@@ -140,12 +145,12 @@ export function nextRegister(session: string, review: FilingReview, prior: Pendi
       .sort((a, b) => (a.symbol + "/" + a.event.accession).localeCompare(b.symbol + "/" + b.event.accession, "en-US"));
     return { ticker, held, events };
   });
-  // A release stays noted until the saved statements include a report filed on or after it.
+  // A filing stays noted until the saved statements reflect it.
   const id = (r: { symbol: string; event: { accession: string } }) => r.symbol + "/" + r.event.accession;
   const current = review.releases.filter(r => isMember(r.ticker));
   const seen = new Set(current.map(id));
   const releases = [...current, ...prior.releases.filter(r => !seen.has(id(r)))]
-    .filter(r => !releaseReflected(r, review.latestFiled[r.ticker] ?? null))
+    .filter(r => !reflected(r))
     .map(({ ticker, symbol, event }) => ({ ticker, symbol, event }))
     .sort((a, b) => id(a).localeCompare(id(b), "en-US"));
   return PendingFilings.parse({ schema: 1, asOf: session, issuers, releases });
@@ -222,9 +227,10 @@ export function registerSummary(register: { issuers: readonly Listed[]; releases
       lines.push("  - [" + clean(filingLabel(event)) + "](" + filingLink(event) + ") · " + event.classification +
         " · clear with `" + clearanceRow(symbol, event) + "` in scripts/refresh/reviewedEvents.ts");
   }
-  if (count) lines.push("", "Unresolved SEC filing: the refresh could not route it automatically. The issuer keeps its last " +
-    "published valuation, marked as held. See docs/market-refresh.md, Withheld issuers.", "");
-  if (released.length) lines.push("Released after review: " + released.join(", ") + ".", "");
+  if (count) lines.push("", "Withheld by the filing rules. The issuer keeps its last published valuation, marked as held, " +
+    "until a reviewer records a decision or its saved statements include a 10-Q or 10-K for a period ending on or after " +
+    "the filing. See docs/market-refresh.md, Withheld issuers.", "");
+  if (released.length) lines.push("Released after review or by saved statements: " + released.join(", ") + ".", "");
   const notes = register.releases ?? [];
   if (notes.length) {
     lines.push("### Filings noted on the filed statements · " + notes.length, "",

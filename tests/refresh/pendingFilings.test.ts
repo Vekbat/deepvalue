@@ -10,17 +10,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { digest } from "@/data/contentDigest";
-import { HOLD_PREFIX, filingLink, holdNote, holdReason, publishedRow, releaseNote } from "@/data/universe/filingHolds";
+import { HOLD_PREFIX, filingLink, holdNote, holdReason, pendingReleases, publishedRow, releaseNote, statementBasis } from "@/data/universe/filingHolds";
 import members from "@/data/universe/manifest.json";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import { ReviewHold } from "../../scripts/refresh/holds";
 import { checkActivity } from "../../scripts/refresh/liveFilings";
 import { explainChanges } from "../../scripts/refresh/liveStage";
-import { carriedReview, clearanceRow, nextRegister, PendingFilings, registerSummary, type FilingReview, type PendingEvent } from "../../scripts/refresh/pendingFilings";
+import { carriedReview, clearanceRow, nextRegister, PendingFilings, pendingEvents, registerSummary, type FilingReview, type PendingEvent } from "../../scripts/refresh/pendingFilings";
 import type { ReviewedEvent } from "../../scripts/refresh/reviewedEvents";
 import { Activity } from "../../scripts/refresh/secActivity";
 import type { EventTarget } from "../../scripts/refresh/submissionWindow";
-import { reviewTransactions } from "../../scripts/refresh/transactionReview";
+import { reviewTransactions, verifyCleared } from "../../scripts/refresh/transactionReview";
 
 const expected = new Set(directory.map(r => r.cik_str)).size;
 const none = { count: 0, example: null };
@@ -51,8 +51,8 @@ const probe = (activity: Activity) => ({
   schema: 1, success: true, invalid: false, retryable: false, retrieved: "2026-12-18T22:00:00.000Z",
   digest: "b".repeat(64), expected: directory.length, matched: directory.length, blockers: [], error: null, activity,
 });
-const review = (result: ReturnType<typeof reviewTransactions>, latestFiled: FilingReview["latestFiled"] = {}): FilingReview =>
-  ({ pending: result.pending, releases: result.filedBasis, latestFiled });
+const review = (result: ReturnType<typeof reviewTransactions>, statements: FilingReview["statements"] = {}): FilingReview =>
+  ({ pending: result.pending, releases: result.filedBasis, statements });
 /** The Dec 11 release's Terminal row for an issuer: what a new hold keeps. */
 const published = (rows: { ticker: string; price: number | null; value: number | null; method: string | null; gap: number | null }[]) =>
   ({ date: "2026-12-11", rows });
@@ -268,7 +268,7 @@ it("notes an earnings release routed to the filed statements until a periodic re
   // The filed-basis route itself belongs to the filing routes (transactionReview.ts route()); its output is simulated.
   const routed: PendingEvent[] = [{ symbol: "ITW", ticker: "ITW", event: release }];
   const outside: PendingEvent[] = [{ symbol: "ZZZZ", ticker: "ZZZZ", event: release }];
-  const base = { pending: [], releases: [...routed, ...outside], latestFiled: { ITW: "2026-11-05" } };
+  const base = { pending: [], releases: [...routed, ...outside], statements: { ITW: { filed: "2026-11-05", period: "2026-09-30" } } };
   const dec18 = nextRegister("2026-12-18", base, empty("2026-12-11"), published([]));
   expect(dec18.releases).toEqual(routed.map(({ ticker, symbol, event }) => ({ ticker, symbol, event })));
   expect(dec18.issuers).toEqual([]);
@@ -276,11 +276,13 @@ it("notes an earnings release routed to the filed statements until a periodic re
   expect(summary).toContain("Filings noted on the filed statements · 1");
   expect(summary).toContain("**ITW** · Earnings release · [8-K items 2.02, 9.01 filed Dec 15, 2026");
   expect(summary).toContain(filingLink(release));
-  // Still unreflected next week: carried. A 10-Q filed on or after the release reflects it: dropped.
-  const next = (filed: string) => nextRegister("2026-12-24", { pending: [], releases: [], latestFiled: { ITW: filed } }, dec18,
-    { date: "2026-12-18", rows: [] }).releases;
+  // Still unreflected next week: carried. The 10-Q for the quarter it announces, filed on or after it, reflects it.
+  const next = (filed: string, period = "2026-09-30") => nextRegister("2026-12-24", { pending: [], releases: [],
+    statements: { ITW: { filed, period } } }, dec18, { date: "2026-12-18", rows: [] }).releases;
   expect(next("2026-11-05")).toEqual(dec18.releases);
   expect(next("2026-12-15")).toEqual([]);
+  // A report filed after it for an older period (a 10-K/A for the prior year) reflects nothing (audit I8).
+  expect(next("2026-12-15", "2026-06-30")).toEqual(dec18.releases);
   expect(releaseNote(dec18.releases[0], { form: "10-Q", accession: "0000049826-26-000123", filed: "2026-11-05", period: "2026-09-30" }))
     .toBe("Earnings release 8-K items 2.02, 9.01 filed Dec 15, 2026 (SEC " + release.accession + ") is not yet reflected. " +
       "Values use the filed statements for the period ended Sep 30, 2026, last filed Nov 5, 2026 (10-Q, SEC 0000049826-26-000123).");
@@ -325,4 +327,46 @@ it("publishes a filing no rule covers on the filed statements with a generic cit
     const parsed = PendingFilings.safeParse({ ...empty("2026-12-18"), releases: [{ ticker: "ITW", symbol: "ITW", event }] });
     expect(parsed.success, event.form + " " + event.items.join()).toBe(false);
   }
+});
+
+it("releases a hold and retires a note once the saved statements cover a period ending on or after the filing (P3)", () => {
+  // Plan P3: STE completes an acquisition on Dec 14 (Item 2.01, withheld by rule) and DoorDash-style deal talk (a 425)
+  // is noted the same day. Neither waits for a reviewer once a 10-K for the year ended Dec 31 is saved.
+  const acquisition = filing("STE", 50, { filed: "2026-12-14", accepted: "2026-12-14T20:00:00.000Z", period: "2026-12-14" });
+  const deal = filing("ITW", 51, { form: "425", items: [], classification: "transaction", filed: "2026-12-14",
+    accepted: "2026-12-14T21:00:00.000Z", period: "2026-12-14" });
+  const first = reviewTransactions(week([{ symbol: "STE", queue: [acquisition] }, { symbol: "ITW", queue: [deal] }]));
+  expect([first.pending.map(p => p.ticker), first.filedBasis.map(p => p.ticker)]).toEqual([["STE"], ["ITW"]]);
+  const rows = [{ ticker: "STE", price: 210.5, value: 250.25, method: "DCF", gap: 0.19 }];
+  const dec18 = nextRegister("2026-12-18", review(first), empty("2026-12-11"), published(rows));
+  expect([dec18.issuers.map(i => i.ticker), dec18.releases.map(r => r.ticker)]).toEqual([["STE"], ["ITW"]]);
+
+  // Dec 24: each files a 10-K/A for the prior year. The statements' last twelve months still end Sep 30: nothing retires.
+  const company = (cik: string, period: string, filings: { form: string; accession: string; filed: string }[]) =>
+    statementBasis({ identity: { cik }, filings, ltm: { incomeStatement: { date: period } } });
+  const q3 = { form: "10-Q", accession: "0000000001-26-000001", filed: "2026-11-05" };
+  const amended = { form: "10-K/A", accession: "0000000001-26-000002", filed: "2026-12-22" };
+  const priorYear = { STE: company(acquisition.cik, "2026-09-30", [q3, amended]), ITW: company(deal.cik, "2026-09-30", [q3, amended]) };
+  expect(priorYear.STE).toMatchObject({ filed: "2026-12-22", period: "2026-09-30" });
+  const carried = reviewTransactions(week([], "2026-12-18", "2026-12-24"), [], dec18, []);
+  const dec24 = nextRegister("2026-12-24", review(carried, priorYear), dec18, { date: "2026-12-18", rows: [] });
+  expect([dec24.issuers.map(i => i.ticker), dec24.releases.map(r => r.ticker)]).toEqual([["STE"], ["ITW"]]);
+  expect(pendingReleases("ITW", { ...priorYear.ITW, form: "10-K/A", accession: amended.accession }, dec24)).toHaveLength(1);
+  // A register that drops them on that basis is rejected: no decision on record and no statements that reflect them.
+  const dropped = { ...dec24, asOf: "2026-12-31", issuers: [], releases: [] };
+  expect(() => verifyCleared(dropped, dec24, t => priorYear[t as "STE" | "ITW"] ?? null, []))
+    .toThrow(/STE .* left the register without clearance: no reviewed decision on record, and the saved statements include no 10-Q or 10-K for a period ending on or after 2026-12-14/);
+
+  // Feb 12, 2027: the 10-K for the year ended Dec 31, 2026 is saved for both. The hold and the note retire by themselves.
+  const tenK = { form: "10-K", accession: "0000000001-27-000003", filed: "2027-02-10" };
+  const fiscal = { STE: company(acquisition.cik, "2026-12-31", [q3, amended, tenK]), ITW: company(deal.cik, "2026-12-31", [q3, amended, tenK]) };
+  const feb = nextRegister("2027-02-12", { pending: pendingEvents(dec24), releases: [], statements: fiscal }, dec24, { date: "2026-12-24", rows: [] });
+  expect([feb.issuers, feb.releases]).toEqual([[], []]);
+  expect(() => verifyCleared(feb, dec24, t => fiscal[t as "STE" | "ITW"] ?? null, [])).not.toThrow();
+  expect(pendingReleases("ITW", { ...fiscal.ITW, form: "10-K", accession: tenK.accession }, dec24)).toEqual([]);
+  // Only the issuer's own statements count: another issuer's 10-K releases nothing.
+  expect(() => verifyCleared(feb, dec24, t => t === "ITW" ? fiscal.ITW : priorYear.STE, [])).toThrow(/STE .* left the register/);
+  // A deal note is not an earnings release: a 10-Q filed after it for the quarter before does not retire it.
+  expect(nextRegister("2027-02-12", { pending: [], releases: [], statements: { ITW: { filed: "2027-01-05", period: "2026-12-13" } } },
+    dec24, { date: "2026-12-24", rows: [] }).releases.map(r => r.ticker)).toEqual(["ITW"]);
 });

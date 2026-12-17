@@ -2,11 +2,11 @@ import { filingUrl } from "../model";
 import { noteKind } from "./filingRules";
 import register from "./pending-filings.json";
 
-// SEC filings the Friday refresh could not route on its own. Each issuer named
-// here keeps its last published valuation, marked as held, until a reviewer
-// records a decision in scripts/refresh/reviewedEvents.ts. No new valuation is
-// published for it in the meantime. Written only by the refresh stage
-// (scripts/refresh/stageData.ts) and validated there and in manifest.ts.
+// SEC filings the Friday refresh's standing rules withhold (filingRules.ts). Each issuer named here keeps its last
+// published valuation, marked as held, until a reviewer records a decision in scripts/refresh/reviewedEvents.ts or its
+// saved statements include a 10-Q or 10-K for a period that ended on or after the filing (filingReflected). No new
+// valuation is published for it in the meantime. Written only by the refresh stage (scripts/refresh/stageData.ts) and
+// validated there and in manifest.ts.
 
 export type FilingCitation = {
   cik: string;
@@ -34,7 +34,7 @@ export type FilingHold = {
  * A filing the refresh's standing rules routed to the filed statements (disposition "filed-basis", filingRules.ts): an
  * earnings release, a pending-deal filing or a filing no rule covers (D6). The issuer publishes on its last filed 10-Q
  * or 10-K and none of the filing's figures is used. It stays listed until a periodic report that reflects it reaches
- * the saved statements.
+ * the saved statements (filingReflected).
  */
 export type FiledRelease = { ticker: string; symbol: string; event: FilingCitation };
 export type FilingRegister = { schema: 1; asOf: string; issuers: FilingHold[]; releases: FiledRelease[] };
@@ -72,11 +72,25 @@ export function statementBasis(company: { identity: { cik: string }; filings: re
   return { form: latest?.form ?? null, accession: latest?.accession ?? null, filed: latest?.filed ?? null,
     period: company.ltm.incomeStatement?.date ?? null };
 }
-/** A release is reflected once a periodic report filed on or after it is in the saved statements (`filed`: that report's date). */
-export const releaseReflected = (release: FiledRelease, filed: string | null): boolean => filed !== null && filed >= release.event.filed;
-/** The listed earnings releases the company's saved statements do not yet reflect. */
+const DAY = 86_400_000;
+/**
+ * Whether the saved statements reflect a filing, so its hold or note retires by itself (plan P3, Dec 17 2026): they
+ * include a periodic report for a period that ended on or after the filing date. A report for an older period never
+ * reflects one, however late it was filed (audit I8: a 10-K/A for the prior year retires nothing). An earnings release
+ * announces a period that has already ended, so the report for that period reflects it too: one filed on or after the
+ * release (`filed`, the issuer's own latest 10-Q or 10-K) whose period (`period`, the statements' last twelve months)
+ * ended at most 100 days before it.
+ */
+export function filingReflected(event: FilingCitation, basis: Pick<StatementBasis, "filed" | "period"> | null | undefined): boolean {
+  const period = basis?.period ?? null;
+  if (period === null) return false;
+  if (period >= event.filed) return true;
+  return noteKind(event) === "release" && basis!.filed !== null && basis!.filed >= event.filed &&
+    Date.parse(event.filed) - Date.parse(period) <= 100 * DAY;
+}
+/** The listed filings the company's saved statements do not yet reflect. */
 export function pendingReleases(ticker: string, basis: StatementBasis, from: FilingRegister = saved): FiledRelease[] {
-  return from.releases.filter(row => row.ticker === ticker && !releaseReflected(row, basis.filed));
+  return from.releases.filter(row => row.ticker === ticker && !filingReflected(row.event, basis));
 }
 export const registerDate = (from: FilingRegister = saved): string => from.asOf;
 
@@ -125,8 +139,8 @@ export function holdReason(hold: FilingHold): string {
     heldValuation(hold.held),
     "Awaiting review: " + filings.join("; ") + (more ? "; and " + more + " more SEC " + (more > 1 ? "filings" : "filing") +
       ", each listed on the company page" : "") + ".",
-    "The refresh could not route " + (hold.events.length > 1 ? "these filings" : "this filing") +
-      " automatically, so no new valuation is published until a reviewer records a decision.",
+    "No new valuation is published until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending " +
+      "on or after " + (hold.events.length > 1 ? "each filing" : "the filing") + ".",
   ].join(" ");
 }
 

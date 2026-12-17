@@ -4,7 +4,7 @@ import { decemberReviews, reviewedEvents, type Disposition, type Evidence, type 
 import { EventEvidence, reviewEventEvidence } from "./eventEvidence";
 import { Activity } from "./secActivity";
 import type { EventTarget, PeriodicTarget } from "./submissionWindow";
-import { filingLabel, releaseReflected } from "../../src/data/universe/filingHolds";
+import { filingLabel, filingReflected, type StatementBasis } from "../../src/data/universe/filingHolds";
 import { filingRoute, noteKind } from "../../src/data/universe/filingRules";
 import { isMember, PendingFilings, pendingEvents, PERIODIC_AMENDMENT, RECEIPT_ISSUERS, workspaceTicker, type PendingEvent } from "./pendingFilings";
 
@@ -225,14 +225,16 @@ export function carriedClearance(symbol: string, event: EventTarget, session: st
 }
 
 /**
- * Completeness of a new register against the published one: every filing that leaves it was cleared by a reviewed
- * decision on record (carriedClearance), and every earnings release note that leaves it is reflected by a 10-Q or
- * 10-K for that issuer filed on or after the release, in the statements this release saves (`latestFiled`, the
- * issuer's own latest periodic report). An empty register after a populated one therefore needs evidence for each
- * filing, and an entry it keeps must match the published entry in every field. Throws on the first gap.
+ * Completeness of a new register against the published one. Every filing that leaves it has a recorded reason: a
+ * reviewed decision on record that clears it (carriedClearance), or the statements this release saves for its issuer
+ * (`statements`: the issuer's own latest 10-Q or 10-K and the period its last twelve months end) reflect it, a report
+ * for a period ending on or after the filing (filingReflected, plan P3). Every note that leaves it is reflected the same
+ * way. A report for an older period clears nothing (audit I8). An empty register after a populated one therefore needs
+ * evidence for each filing, and an entry it keeps must match the published entry in every field. Throws on the first gap.
  */
 export function verifyCleared(register: PendingFilings, prior: PendingFilings,
-  latestFiled: (ticker: string) => string | null, decisions: readonly ReviewedEvent[] = reviewedEvents) {
+  statements: (ticker: string) => Pick<StatementBasis, "filed" | "period"> | null,
+  decisions: readonly ReviewedEvent[] = reviewedEvents) {
   // An entry the register keeps must be the published one exactly: its issuer and every field of the filing (the event
   // digest), so a changed filing date cannot retire a note, or a changed form or item re-route a filing, unseen.
   const kept = (rows: readonly { symbol: string; ticker: string; event: EventTarget }[]) =>
@@ -246,14 +248,16 @@ export function verifyCleared(register: PendingFilings, prior: PendingFilings,
     const { symbol, ticker, event } = row;
     const retained = listed.get(key(symbol, event.accession));
     if (retained) { unchanged(row, retained); continue; }
+    if (filingReflected(event, statements(ticker))) continue;
     const reason = carriedClearance(symbol, event, register.asOf, decisions);
-    if (reason) throw Error(ticker + " " + event.accession + " left the register without clearance: " + reason);
+    if (reason) throw Error(ticker + " " + event.accession + " left the register without clearance: " + reason +
+      ", and the saved statements include no 10-Q or 10-K for a period ending on or after " + event.filed);
   }
   const noted = kept(register.releases);
   for (const release of prior.releases) {
     const retained = noted.get(key(release.symbol, release.event.accession));
     if (retained) { unchanged(release, retained); continue; }
-    if (!releaseReflected(release, latestFiled(release.ticker)))
+    if (!filingReflected(release.event, statements(release.ticker)))
       throw Error(release.ticker + " " + release.event.accession + " release note removed before a periodic report reflects it");
   }
 }

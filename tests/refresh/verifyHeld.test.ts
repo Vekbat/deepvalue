@@ -71,11 +71,26 @@ describe("every filing and note leaving the register is cleared (b)", () => {
       .toMatch(/cannot clear a carried filing/);
   });
 
-  it("keeps a release note until a periodic report filed on or after it is saved", () => {
+  it("keeps a release note until the report for the period it announces is saved", () => {
     const withoutNotes = { ...emptied, releases: [] };
-    expect(() => verifyCleared(withoutNotes, prior, () => "2026-11-05", cleared)).toThrow(/release note removed before a periodic report reflects it/);
+    expect(() => verifyCleared(withoutNotes, prior, () => ({ filed: "2026-11-05", period: "2026-09-30" }), cleared))
+      .toThrow(/release note removed before a periodic report reflects it/);
     expect(() => verifyCleared(withoutNotes, prior, () => null, cleared)).toThrow(/release note removed/);
-    verifyCleared(withoutNotes, prior, () => "2026-12-15", cleared);
+    // Regression (audit I8): a report filed after the release for an older period retired the note.
+    expect(() => verifyCleared(withoutNotes, prior, () => ({ filed: "2026-12-15", period: "2026-06-30" }), cleared))
+      .toThrow(/release note removed/);
+    verifyCleared(withoutNotes, prior, () => ({ filed: "2026-12-15", period: "2026-09-30" }), cleared);
+  });
+
+  it("lets a filing leave without a decision only once the saved statements cover a period ending on or after it (P3)", () => {
+    // Every held filing in the fixture was filed Dec 9 or 10: a 10-K or 10-Q for a period ending Dec 31 covers each.
+    const covered = () => ({ filed: "2027-02-10", period: "2026-12-31" });
+    verifyCleared(emptied, prior, covered, []);
+    // A period ending before a filing covers none of it, however late the report was filed (a prior-year 10-K/A).
+    expect(() => verifyCleared(emptied, prior, () => ({ filed: "2027-02-10", period: "2026-12-08" }), []))
+      .toThrow(/left the register without clearance: no reviewed decision on record, and the saved statements include no 10-Q or 10-K/);
+    // Statements for one issuer clear only its own filings.
+    expect(() => verifyCleared(emptied, prior, t => t === "ITW" ? covered() : null, [])).toThrow(/left the register/);
   });
 });
 
@@ -92,7 +107,7 @@ describe("an entry the register keeps is the published entry exactly", () => {
     // the saved 10-Q passed and the release note silently disappeared from every page.
     const moved = next(r => Object.assign(r.releases.find(x => x.ticker === "AAPL")!.event,
       { filed: "2026-10-01", accepted: "2026-10-01T21:05:00.000Z", period: "2026-10-01" }));
-    expect(() => verifyCleared(moved, prior, () => "2026-10-31", [])).toThrow(/AAPL 0000320193-26-900112 changed while it stayed in the register/);
+    expect(() => verifyCleared(moved, prior, () => ({ filed: "2026-10-31", period: "2026-09-27" }), [])).toThrow(/AAPL 0000320193-26-900112 changed while it stayed in the register/);
     // A carried filing likewise: a changed form, item or date is a different filing.
     const [{ ticker }] = pendingEvents(prior);
     for (const change of [{ items: ["8.01", "9.01"] }, { accepted: "2026-12-09T23:05:00.000Z" },
