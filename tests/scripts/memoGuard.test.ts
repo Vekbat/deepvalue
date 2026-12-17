@@ -10,7 +10,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { ALLOWED_PATHS, BRIEFS, MEMO_SET, checkBriefs, checkMemoSet, checkPaths } from "../../scripts/memos/allowed.mjs";
-import { actualCost, affordable, allowance, draftCeiling, ledgerName, monthToDate, reviewCeiling, upCents } from "../../scripts/memos/budget";
+import { actualCost, affordable, allowance, draftCeiling, reviewCeiling, upCents } from "../../scripts/memos/budget";
+import { LedgerError, ledgerName, mayHaveSpent, PAID_STEPS, readLedger, windowStart, type LaneJob, type LedgerRun } from "../../scripts/memos/ledger";
 import { dollars, reviewerPrice } from "../../scripts/memos/config";
 import { resultSummary, statusReport } from "../../scripts/memos/status";
 import type { LaneResult } from "../../scripts/memos/lane";
@@ -167,15 +168,83 @@ describe("memo lane: the spending guard", () => {
     expect(upCents(0.1)).toBe(10);
   });
 
-  it("reads the month's spend from the ledger: actual where recorded, else the whole reserve", () => {
-    const names = [
-      ledgerName("2026-12", "100", "1", "reserve", 6000), ledgerName("2026-12", "100", "1", "actual", 1234),
-      ledgerName("2026-12", "101", "1", "reserve", 6000), // stopped before recording: counts in full
-      ledgerName("2026-12", "102", "2", "reserve", 2500), ledgerName("2026-12", "102", "2", "actual", 0),
-      ledgerName("2026-11", "90", "1", "actual", 9999), "memo-result-100-1", "memo-ledger-2026-12-rX-a1-actual-5",
+});
+
+// --- The ledger -----------------------------------------------------------------------------------------------------
+
+const paidJob = (attempt: number, started: string, completed: string | null = started.replace(/T\d\d/, "T23"), ran = true): LaneJob => ({
+  attempt, status: completed ? "completed" : "in_progress", conclusion: completed ? "success" : null, started, completed,
+  steps: [{ name: "Plan", status: "completed", conclusion: "success" },
+    ...PAID_STEPS.map((name) => ({ name, status: ran ? "completed" : "completed", conclusion: ran ? "success" : "skipped" }))],
+});
+const lane = (id: number, attempts: LaneJob[], records: [string, "reserve" | "actual", number, number?][], created = attempts[0]?.started ?? "2026-12-10T01:00:00Z"): LedgerRun => ({
+  id, attempts: Math.max(1, ...attempts.map((a) => a.attempt)), created, lane: attempts,
+  artifacts: [...records.map(([month, kind, cents, attempt = 1]) => ledgerName(month, String(id), String(attempt), kind, cents)), `memo-result-${id}-1`],
+});
+const NOW = new Date("2026-12-20T12:00:00Z");
+
+describe("memo lane: the ledger", () => {
+  it("counts each attempt's actual spend, else its whole reserve, from this workflow's runs", () => {
+    const runs = [
+      lane(100, [paidJob(1, "2026-12-01T10:00:00Z")], [["2026-12", "reserve", 6000], ["2026-12", "actual", 1234]]),
+      lane(101, [paidJob(1, "2026-12-02T10:00:00Z")], [["2026-12", "reserve", 6000]]), // stopped before recording: counts in full
+      lane(102, [paidJob(1, "2026-12-03T10:00:00Z", undefined, false), paidJob(2, "2026-12-03T12:00:00Z")], [["2026-12", "reserve", 2500, 2], ["2026-12", "actual", 0, 2]]),
+      lane(90, [paidJob(1, "2026-11-05T10:00:00Z")], [["2026-11", "actual", 9999]]), // November
     ];
-    expect(monthToDate(names.map((name) => ({ name })), "2026-12")).toEqual({ dollars: 72.34, runs: 3 });
-    expect(monthToDate([], "2026-12")).toEqual({ dollars: 0, runs: 0 });
+    const ledger = readLedger(runs, "2026-12", NOW);
+    expect(ledger.dollars).toBe(72.34);
+    expect(ledger.entries.map((e) => [e.run, e.attempt, e.kind, e.cents])).toEqual([[100, 1, "actual", 1234], [101, 1, "reserve", 6000], [102, 2, "actual", 0]]);
+    expect(readLedger([], "2026-12", NOW)).toEqual({ dollars: 0, attempts: 0, entries: [] });
+    expect(readLedger(runs, "2026-11", NOW).dollars).toBe(99.99);
+  });
+
+  it("refuses a record listed under another run than the one it names, the forged zero (repro)", () => {
+    // Run 200 reserved $60. A record claiming run 200 spent nothing, uploaded by another run, must not cancel it.
+    const reserved = lane(200, [paidJob(1, "2026-12-05T10:00:00Z")], [["2026-12", "reserve", 6000]]);
+    const forger: LedgerRun = { ...lane(201, [], [], "2026-12-06T10:00:00Z"), artifacts: [ledgerName("2026-12", "200", "1", "actual", 0)] };
+    expect(() => readLedger([reserved, forger], "2026-12", NOW)).toThrow(new LedgerError("Run 201 lists a ledger record for run 200"));
+    // Alone, run 200 counts its full reserve.
+    expect(readLedger([reserved], "2026-12", NOW).dollars).toBe(60);
+    // A record for an attempt the run never had is refused too.
+    const extra = { ...reserved, artifacts: [...reserved.artifacts, ledgerName("2026-12", "200", "3", "actual", 0)] };
+    expect(() => readLedger([extra], "2026-12", NOW)).toThrow(/attempt 3, which it never had/);
+  });
+
+  it("refuses a history where an attempt ran a paid step and has no record, the deleted ledger (repro)", () => {
+    const deleted = lane(300, [paidJob(1, "2026-12-07T10:00:00Z")], []);
+    expect(() => readLedger([deleted], "2026-12", NOW)).toThrow(new LedgerError("Run 300 attempt 1 ran a paid step and has no ledger record"));
+    // A run whose paid steps were skipped, or whose lane job never ran, spent nothing and needs no record.
+    expect(readLedger([lane(301, [paidJob(1, "2026-12-07T10:00:00Z", undefined, false)], [])], "2026-12", NOW).dollars).toBe(0);
+    expect(readLedger([lane(302, [], [], "2026-12-07T10:00:00Z")], "2026-12", NOW).dollars).toBe(0);
+    // Once that month is over, it no longer blocks the next one.
+    expect(readLedger([deleted], "2027-01", new Date("2027-01-05T00:00:00Z")).dollars).toBe(0);
+  });
+
+  it("treats a lane job that ran with no step list as one that may have spent", () => {
+    const job: LaneJob = { attempt: 1, status: "completed", conclusion: "failure", started: "2026-12-08T10:00:00Z", completed: "2026-12-08T11:00:00Z", steps: [] };
+    expect(mayHaveSpent(job)).toBe(true);
+    expect(mayHaveSpent({ ...job, conclusion: "skipped", started: null })).toBe(false);
+    expect(mayHaveSpent({ ...job, steps: [{ name: "Draft (Anthropic Batches)", status: "in_progress", conclusion: null }] })).toBe(true);
+    expect(mayHaveSpent({ ...job, steps: [{ name: "Review (OpenAI)", status: "queued", conclusion: null }] })).toBe(false);
+  });
+
+  it("counts a run that crosses the end of a month against both months (repro)", () => {
+    const crossing = lane(400, [paidJob(1, "2026-11-30T22:00:00Z", "2026-12-01T03:00:00Z")], [["2026-11", "reserve", 6000], ["2026-11", "actual", 4321]]);
+    expect(readLedger([crossing], "2026-11", NOW).dollars).toBe(43.21);
+    expect(readLedger([crossing], "2026-12", NOW).entries).toEqual([{ run: 400, attempt: 1, kind: "actual", cents: 4321, months: ["2026-11", "2026-12"] }]);
+    // Still running at the turn of the month: it counts in the new one too.
+    const running = lane(401, [paidJob(1, "2026-11-30T23:00:00Z", null)], [["2026-11", "reserve", 6000]]);
+    expect(readLedger([running], "2026-12", new Date("2026-12-01T00:30:00Z")).dollars).toBe(60);
+    expect(windowStart("2026-12")).toBe("2026-11-01");
+    expect(windowStart("2027-01")).toBe("2026-12-01");
+  });
+
+  it("leaves out only the attempt reading it, and refuses a malformed listing", () => {
+    const run = lane(500, [paidJob(1, "2026-12-09T10:00:00Z"), paidJob(2, "2026-12-09T14:00:00Z", null, false)], [["2026-12", "actual", 500]]);
+    expect(readLedger([run], "2026-12", NOW, { run: 500, attempt: 2 }).dollars).toBe(5);
+    expect(() => readLedger([run, run], "2026-12", NOW)).toThrow(/repeats/);
+    const twoMonths = { ...run, artifacts: [ledgerName("2026-12", "500", "1", "reserve", 1), ledgerName("2026-11", "500", "1", "actual", 1)] };
+    expect(() => readLedger([twoMonths], "2026-12", NOW)).toThrow(/two months/);
   });
 });
 
@@ -210,14 +279,14 @@ describe("memo lane: status", () => {
       stale: { ...staleList(["AAPL"], ["ACN"]), dated: ["MSFT", "KO"], unbound: ["XYZ"] },
       register: { schema: 1, asOf: "2026-12-18", issuers: [{ ticker: "ACN", held: { asOf: "2026-12-11", price: 1, value: 1, method: "dcf", gap: 0 }, events: [{ symbol: "ACN", event: citation }] }],
         releases: [{ ticker: "KO", symbol: "KO", event: { ...citation, items: ["2.02"] } }] },
-      artifacts: [{ name: ledgerName("2026-12", "7", "1", "actual", 35) }],
+      ledger: { dollars: 0.35, attempts: 1, entries: [] },
       last, config: config({ DEEPVALUE_MEMO_AI: "false" }), keys: { anthropic: false, openai: true }, current: 497, month: "2026-12",
     });
     expect(text).toContain("Paid AI: **off** (DEEPVALUE_MEMO_AI is not set to true)");
     expect(text).toContain("Anthropic missing, OpenAI present");
     expect(text).toContain("price $1.25 in / $10.00 out per million tokens");
     expect(text).toContain("Caps: $60.00 a run, $200.00 a month.");
-    expect(text).toContain("$0.35 this month across 1 run(s)");
+    expect(text).toContain("$0.35 this month across 1 run attempt(s)");
     expect(text).toContain("Current: 497. Dated and still shown: 2. Withdrawn: 2. Not attached because the ticker now names another issuer: 1.");
     expect(text).toContain("attempted 2, rewritten 0, rejected 1, failed 1, deferred 1");
     expect(text).toContain("advice on KO: code checks caught, reviewer approve (not caught)");
@@ -226,14 +295,15 @@ describe("memo lane: status", () => {
   });
 
   it("says plainly when the ledger cannot be read, the price is missing, or no run is on record", () => {
-    const text = statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] }, artifacts: null, last: null,
+    const text = statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] },
+      ledger: { error: "Run 300 attempt 1 ran a paid step and has no ledger record" }, last: null,
       config: config({ DEEPVALUE_MEMO_REVIEWER_PRICE: "" }), keys: null, month: "2026-12" });
-    expect(text).toContain("The ledger could not be read. The lane spends nothing while it cannot read it.");
+    expect(text).toContain("The ledger could not be read or verified: Run 300 attempt 1 ran a paid step and has no ledger record. The lane spends nothing until it can be.");
     expect(text).toContain("**not configured**, so the lane will not call it");
     expect(text).toContain("not yet checked (no lane run is on record)");
     expect(text).toContain("None at the 2026-12-18 close.");
     expect(text).toContain("No memo lane run is on record.");
-    expect(statusReport({ stale: staleList([]), register: { schema: 1, asOf: "x", issuers: [], releases: [] }, artifacts: [], last: null, config: null, keys: null, month: "2026-12" }))
+    expect(statusReport({ stale: staleList([]), register: { schema: 1, asOf: "x", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] }, last: null, config: null, keys: null, month: "2026-12" }))
       .toContain("A memo lane repository variable is malformed");
   });
 
@@ -320,6 +390,16 @@ describe("memo lane: the workflow", () => {
     const lane = job("lane");
     expect(lane.indexOf("Reserve this run's allowance")).toBeLessThan(lane.indexOf("Draft (Anthropic Batches)"));
     expect(step(lane, "Reserve this run's allowance in the ledger")).toContain("if-no-files-found: error");
+    // The reserve must be listed under this run, and main and the refresh settled, before each paid step.
+    const order = ["Reserve this run's allowance in the ledger", "Confirm the reserve is in the ledger", "Check main and the data refresh before drafting",
+      "Draft (Anthropic Batches)", "Check main and the data refresh before reviewing", "Review (OpenAI)"];
+    expect(order.map((name) => lane.indexOf("- name: " + name))).toEqual([...order.map((name) => lane.indexOf("- name: " + name))].sort((a, b) => a - b));
+    expect(step(lane, "Confirm the reserve is in the ledger")).toContain("run.ts ledger confirm");
+    expect(step(lane, "Draft (Anthropic Batches)")).toContain("if: steps.settled-draft.outputs.ok == 'true'");
+    expect(step(lane, "Check main and the data refresh before drafting")).toContain("if: steps.confirm.outputs.confirmed == 'true'");
+    expect(step(lane, "Review (OpenAI)")).toContain("if: steps.settled-review.outputs.ok == 'true'");
+    // The ledger knows the paid steps by these names.
+    for (const name of PAID_STEPS) expect(lane).toContain("- name: " + name + "\n");
     expect(step(lane, "Record actual spend")).toContain("always()");
     expect(lane).toMatch(/concurrency:\n {6}group: deepvalue-memo-lane\n {6}cancel-in-progress: false/);
   });

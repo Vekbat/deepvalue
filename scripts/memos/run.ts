@@ -1,12 +1,14 @@
 // =============================================================================
 // MEMO LANE: THE STEPS OF .github/workflows/memos.yml
-//   run.ts plan        no keys: decide, plant, reserve the allowance
-//   run.ts draft       ANTHROPIC_API_KEY only
-//   run.ts review      OPENAI_API_KEY only
-//   run.ts assemble    no keys: edits, checks, gates; writes the new memos
-//   run.ts patch       no keys: the proposal patch, checked (scripts/memos/allowed.mjs)
-//   run.ts ledger      no keys: the name of this run's reserve or actual spend artifact
-//   run.ts status      no keys: the weekly status report
+//   run.ts plan           no keys: decide, plant, name the reserve
+//   run.ts ledger confirm no keys: the reserve is listed under this run before any call
+//   run.ts guard          no keys: main has not moved and no data refresh is running
+//   run.ts draft          ANTHROPIC_API_KEY only
+//   run.ts review         OPENAI_API_KEY only
+//   run.ts assemble       no keys: edits, checks, gates; writes the new memos
+//   run.ts patch          no keys: the proposal patch, checked (scripts/memos/allowed.mjs)
+//   run.ts ledger actual  no keys: the name of this run's actual spend artifact
+//   run.ts status         no keys: the weekly status report
 // Every step writes its state under MEMO_LANE_DIR (default $RUNNER_TEMP/memo-lane, or the system temp folder)
 // and a plain summary to the job summary. No key is ever printed.
 // Run with: node --conditions=react-server --import tsx scripts/memos/run.ts <step>
@@ -19,7 +21,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FilingRegister } from "../../src/data/universe/filingHolds";
 import { readMemoBasis } from "../../src/workspace/memoBasis";
-import { monthOf, monthToDate, ledgerName, upCents, type ArtifactEntry } from "./budget";
+import { upCents } from "./budget";
+import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
 import { laneConfig, type LaneConfig } from "./config";
 import { assemble, draft, plan, review, writeMemoSet, type DraftState, type LaneResult, type Plan, type ReviewState, type SavedRecord, type StaleList } from "./lane";
 import { batchDrafter, batchFailure, sdkBatches } from "./providers/anthropic";
@@ -57,10 +60,72 @@ function savedSet(): { saved: Record<string, SavedRecord>; names: Record<string,
   return { saved, names };
 }
 
-/** Every artifact name in the repository, for the ledger. Throws if the list cannot be read: then nothing is spent. */
-function artifactNames(): ArtifactEntry[] {
-  const lines = gh("api", "--paginate", `repos/${repo()}/actions/artifacts?per_page=100`, "--jq", ".artifacts[] | {name, expired}");
-  return lines.split("\n").filter(Boolean).map((line) => JSON.parse(line) as ArtifactEntry);
+/**
+ * Every item of a GitHub listing, page by page. Throws unless the pages hold exactly the `total_count` the API
+ * reports, so a listing cut short is never read as a complete history.
+ */
+function listAll<T extends { id?: number }>(path: string, key: string): T[] {
+  const items = new Map<string, T>();
+  let total = -1;
+  for (let page = 1; page <= 100; page++) {
+    const body = JSON.parse(gh("api", `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`)) as Record<string, unknown>;
+    const list = body[key];
+    if (typeof body.total_count !== "number" || !Array.isArray(list)) throw new LedgerError(`GitHub's listing of ${path} is not in the expected form`);
+    total = body.total_count;
+    for (const item of list as T[]) items.set(String(item.id ?? JSON.stringify(item)), item);
+    if (list.length < 100) break;
+  }
+  if (items.size !== total) throw new LedgerError(`GitHub listed ${items.size} of ${total} items for ${path}`);
+  return [...items.values()];
+}
+
+const WORKFLOW = ".github/workflows/memos.yml";
+
+interface ApiRun { id: number; run_attempt: number; path: string; created_at: string; repository?: { full_name?: string } }
+interface ApiJob { id: number; name: string; run_attempt: number; status: string; conclusion: string | null; started_at: string | null; completed_at: string | null;
+  steps?: { name: string; status: string; conclusion: string | null }[] }
+interface ApiArtifact { id: number; name: string; workflow_run?: { id?: number } | null }
+
+/** This workflow's runs that can count in `month`, each with its lane jobs and the artifacts listed under it. */
+function ledgerRuns(month: string): LedgerRun[] {
+  const since = encodeURIComponent(">=" + windowStart(month));
+  const runs = listAll<ApiRun>(`repos/${repo()}/actions/workflows/memos.yml/runs?created=${since}`, "workflow_runs");
+  return runs.map((run) => {
+    if (!run.path?.startsWith(WORKFLOW) || run.repository?.full_name !== repo()) throw new LedgerError(`Run ${run.id} is not this repository's memo lane`);
+    const jobs = listAll<ApiJob>(`repos/${repo()}/actions/runs/${run.id}/jobs?filter=all`, "jobs");
+    const lane: LaneJob[] = jobs.filter((job) => job.name === LANE_JOB).map((job) => ({ attempt: job.run_attempt, status: job.status, conclusion: job.conclusion,
+      started: job.started_at, completed: job.completed_at, steps: (job.steps ?? []).map((step) => ({ name: step.name, status: step.status, conclusion: step.conclusion })) }));
+    const artifacts = listAll<ApiArtifact>(`repos/${repo()}/actions/runs/${run.id}/artifacts`, "artifacts")
+      .filter((artifact) => artifact.workflow_run?.id === run.id).map((artifact) => artifact.name);
+    return { id: run.id, attempts: run.run_attempt, created: run.created_at, lane, artifacts };
+  });
+}
+
+const self = () => ({ run: Number(env.GITHUB_RUN_ID ?? 0), attempt: Number(env.GITHUB_RUN_ATTEMPT ?? 1) });
+
+/** The month's verified ledger, or why it cannot be read: then nothing is spent. */
+function ledger(month: string, reader?: { run: number; attempt: number }): Ledger | { error: string } {
+  try {
+    return readLedger(ledgerRuns(month), month, new Date(), reader);
+  } catch (error) {
+    return { error: error instanceof LedgerError ? error.message : "GitHub's run, job or artifact listings could not be read" };
+  }
+}
+
+/**
+ * Why the data a paid call would be written from may change under it, or null: main has moved past the commit this
+ * run checked out, or a data refresh is running (it merges its release into main when it publishes).
+ */
+function unsettled(): string | null {
+  try {
+    const head = gh("api", `repos/${repo()}/commits/main`, "--jq", ".sha").trim();
+    if (head !== env.GITHUB_SHA) return "Main has moved since this run started; the next data release runs the lane again";
+    const active = gh("api", `repos/${repo()}/actions/workflows/refresh.yml/runs?per_page=30`, "--jq", '[.workflow_runs[] | select(.status != "completed")] | length').trim();
+    if (active !== "0") return "A data refresh is running and may change the data under this run";
+    return null;
+  } catch {
+    return "Main and the data refresh could not be checked";
+  }
 }
 
 function openProposal(): string | null {
@@ -85,16 +150,21 @@ async function planStep() {
   const { saved, names } = savedSet();
   const keys = { anthropic: env.HAS_ANTHROPIC_KEY === "true", openai: env.HAS_OPENAI_KEY === "true" };
   const month = monthOf(new Date());
-  // The ledger and the open proposals are read only when the lane could otherwise spend.
+  // The ledger, the open proposals, main and the refresh are read only when the lane could otherwise spend.
   const ready = config.enabled && keys.anthropic && keys.openai && Object.keys(stale.rewrite).length > 0 && config.reviewer.price !== null;
   let spent: number | null | undefined;
   let open: string | null = null;
+  let moved: string | null = null;
+  let ledgerNote: string | null = null;
   if (ready) {
-    try { spent = monthToDate(artifactNames(), month).dollars; } catch { spent = null; }
+    const read = ledger(month, self());
+    if ("error" in read) { spent = null; ledgerNote = read.error; } else spent = read.dollars;
     try { open = openProposal(); } catch { open = "the list of open pull requests could not be read"; }
+    moved = unsettled();
   }
   const seed = `${env.GITHUB_RUN_ID ?? "local"}-${env.GITHUB_RUN_ATTEMPT ?? "1"}`;
-  const result = plan({ config, stale, saved, names, keys, monthToDate: spent, openProposal: open, seed, month });
+  const result = plan({ config, stale, saved, names, keys, monthToDate: spent, openProposal: open, unsettled: moved, seed, month });
+  if (ledgerNote) result.reasons.push(`Ledger: ${ledgerNote}.`);
   write("plan.json", { ...result, config, keys });
   write("stale.json", stale);
   const lines = [
@@ -109,9 +179,9 @@ async function planStep() {
   summary(lines.join("\n\n"));
   output("go", result.decision === "go" ? "true" : "false");
   if (result.decision === "go") {
-    const cents = upCents(result.allowance!.dollars);
-    write("reserve.json", { month, run: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, allowance: result.allowance, ceiling: result.ceiling });
-    output("reserve", ledgerName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", "reserve", cents));
+    const name = ledgerName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", "reserve", upCents(result.allowance!.dollars));
+    write("reserve.json", { name, month, run: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, allowance: result.allowance, ceiling: result.ceiling });
+    output("reserve", name);
   }
 }
 
@@ -121,6 +191,8 @@ async function draftStep() {
   const p = loadPlan();
   if (p.decision !== "go") throw new Error("The plan made no calls; drafting is not allowed");
   if (!env.ANTHROPIC_API_KEY?.trim()) throw new Error("ANTHROPIC_API_KEY is missing in the draft step");
+  // Written before any call: if this step then stops without recording its spend, the ledger keeps the reserve.
+  writeFileSync(file("draft.started"), new Date().toISOString() + "\n");
   const stale = read<StaleList>("stale.json");
   const deadline = new Date(Date.now() + p.config.batchDeadlineMinutes * 60_000);
   const state = await draft(p, stale.rewrite, p.config, batchDrafter(sdkBatches(), p.config.drafter), { deadline, classify: batchFailure });
@@ -135,6 +207,7 @@ async function reviewStep() {
   if (p.decision !== "go") throw new Error("The plan made no calls; reviewing is not allowed");
   const key = env.OPENAI_API_KEY?.trim();
   if (!key) throw new Error("OPENAI_API_KEY is missing in the review step");
+  writeFileSync(file("review.started"), new Date().toISOString() + "\n");
   const stale = read<StaleList>("stale.json");
   const drafts = read<DraftState>("drafts.json");
   const deadline = new Date(Date.now() + p.config.reviewDeadlineMinutes * 60_000);
@@ -188,28 +261,47 @@ async function patchStep() {
   summary(`Proposal patch checked: ${rewritten.length} memo(s) in ${MEMO_SET} and ${BRIEFS} only. Tree ${tree}.`);
 }
 
-/** The ledger artifact's name: the reserve before the first call, or the actual spend once every step that ran has recorded it. */
+/**
+ * `ledger confirm`: the reserve is listed under this run before the first call, so a record that did not land never
+ * lets a run spend unrecorded. `ledger actual`: the name of the actual-spend artifact once every paid step that
+ * started has recorded its spend; a paid step that started and recorded nothing leaves the reserve standing.
+ */
 async function ledgerStep(kind: string) {
   const p = loadPlan();
   if (p.decision !== "go") return;
   const run = env.GITHUB_RUN_ID ?? "0", attempt = env.GITHUB_RUN_ATTEMPT ?? "1";
+  if (kind === "confirm") {
+    const reserve = read<{ name?: string }>("reserve.json").name;
+    const listed = listAll<ApiArtifact>(`repos/${repo()}/actions/runs/${run}/artifacts`, "artifacts")
+      .some((artifact) => artifact.name === reserve && artifact.workflow_run?.id === Number(run));
+    if (!reserve || !listed) throw new Error("This run's reserve is not listed in the ledger; nothing is called");
+    output("confirmed", "true");
+    return;
+  }
   if (kind !== "actual") throw new Error("Unknown ledger kind");
   const drafts = stateOf<DraftState>("drafts.json");
   const reviews = stateOf<ReviewState>("reviews.json");
-  // A step that stopped without recording its spend leaves the reserve standing for the month.
-  if (!drafts || !reviews) {
-    summary("Actual spend not recorded: a paid step did not finish. This run's full allowance stays counted for the month.");
+  if ((existsSync(file("draft.started")) && !drafts) || (existsSync(file("review.started")) && !reviews)) {
+    summary("Actual spend not recorded: a paid step started and did not finish. This run's full allowance stays counted for the month.");
     return;
   }
-  const total = drafts.spent + reviews.spent;
-  write("actual.json", { month: p.month, run, attempt, drafts: drafts.spent, reviews: reviews.spent, total, usage: { drafts: drafts.usage, reviews: reviews.usage } });
+  const total = (drafts?.spent ?? 0) + (reviews?.spent ?? 0);
+  write("actual.json", { month: p.month, run, attempt, drafts: drafts?.spent ?? 0, reviews: reviews?.spent ?? 0, total,
+    usage: { drafts: drafts?.usage ?? null, reviews: reviews?.usage ?? null }, unknown: { drafts: drafts?.unknown ?? null, reviews: reviews?.unknown ?? null } });
   output("actual", ledgerName(p.month, run, attempt, "actual", upCents(total)));
+}
+
+/** Before each paid step: main has not moved and no data refresh is running. Ends green with ok=false otherwise. */
+async function guardStep() {
+  const reason = unsettled();
+  output("ok", reason ? "false" : "true");
+  if (reason) summary(`**Memo lane: no further calls.** ${reason}.`);
 }
 
 async function statusStep() {
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
-  let artifacts: ArtifactEntry[] | null = null;
-  try { artifacts = artifactNames(); } catch { artifacts = null; }
+  const month = monthOf(new Date());
+  const spend = ledger(month);
   // The latest lane run's files (memo-result-* artifact): its result, and its plan for which keys it found.
   const lastFile = (name: string) => (env.LAST_DIR && existsSync(join(env.LAST_DIR, name)) ? JSON.parse(readFileSync(join(env.LAST_DIR, name), "utf8")) : null);
   const last = lastFile("result.json") as LaneResult | null;
@@ -219,18 +311,18 @@ async function statusStep() {
   const register = JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")) as FilingRegister;
   const briefs = JSON.parse(readFileSync(BRIEFS, "utf8")) as Record<string, { reviewDigest?: string; dated?: unknown }>;
   const current = Object.values(briefs).filter((b) => b.reviewDigest && !b.dated).length;
-  const text = statusReport({ stale, register, artifacts, last, config, current, month: monthOf(new Date()),
+  const text = statusReport({ stale, register, ledger: spend, last, config, current, month,
     keys: lastPlan?.keys ?? null });
   writeFileSync(file("status.md"), text);
   summary(text);
 }
 
 const steps: Record<string, (arg?: string) => Promise<void>> = {
-  plan: planStep, draft: draftStep, review: reviewStep, assemble: assembleStep, patch: patchStep, ledger: (kind) => ledgerStep(kind ?? ""), status: statusStep,
+  plan: planStep, guard: guardStep, draft: draftStep, review: reviewStep, assemble: assembleStep, patch: patchStep, ledger: (kind) => ledgerStep(kind ?? ""), status: statusStep,
 };
 const [step, arg] = process.argv.slice(2);
 if (!step || !steps[step]) {
-  console.error("Usage: run.ts plan|draft|review|assemble|patch|ledger actual|status");
+  console.error("Usage: run.ts plan|ledger confirm|guard|draft|review|assemble|patch|ledger actual|status");
   process.exit(2);
 }
 // The package is CommonJS to tsx, so no top-level await. Only the error's message is printed: never a request or header.

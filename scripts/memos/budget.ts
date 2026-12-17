@@ -6,9 +6,8 @@
 // (no tokenizer does worse on this text), the structured-output schema and the
 // request's framing, and the call's own output limit, at the model's price. Afterwards the lane records what the calls actually cost, from
 // the usage the APIs report. A model with no known price is never called.
-// The month's spend is kept as GitHub artifacts whose names carry the amounts:
-// a run's allowance is reserved before its first call and replaced by the actual
-// spend when the run records it. Pure: no network here.
+// The month's spend comes from the ledger (scripts/memos/ledger.ts). Pure: no
+// network here.
 // =============================================================================
 
 import type { Drafter, Price, Reviewer } from "./config";
@@ -73,39 +72,3 @@ export function affordable(costs: readonly number[], fixed: number, left: number
   }
   return total <= left ? n : 0;
 }
-
-// --- The month's ledger ------------------------------------------------------------------------------------------
-
-/** `memo-ledger-2026-12-r123456789-a1-reserve-6000`: the month, the run and attempt, the kind and the amount in cents. */
-const LEDGER = /^memo-ledger-(\d{4}-\d{2})-r(\d+)-a(\d+)-(reserve|actual)-(\d+)$/;
-
-export const ledgerName = (month: string, runId: string, attempt: string, kind: "reserve" | "actual", cents: number) =>
-  `memo-ledger-${month}-r${runId}-a${attempt}-${kind}-${cents}`;
-
-export interface ArtifactEntry { name: string; expired?: boolean }
-
-/**
- * The month's spend from the ledger artifacts: each run attempt's actual spend, or its reserve when it never
- * recorded one (it may have stopped after spending). Expired artifacts are read by name as well: the name, not the
- * file, carries the amount.
- */
-export function monthToDate(artifacts: readonly ArtifactEntry[], month: string): { dollars: number; runs: number } {
-  const runs = new Map<string, { reserve?: number; actual?: number }>();
-  for (const { name } of artifacts) {
-    const match = LEDGER.exec(name);
-    if (!match || match[1] !== month) continue;
-    const key = match[2] + "/" + match[3];
-    const entry = runs.get(key) ?? {};
-    const cents = Number(match[5]);
-    // Two records of one kind for one attempt keep the larger.
-    if (match[4] === "actual") entry.actual = Math.max(entry.actual ?? 0, cents);
-    else entry.reserve = Math.max(entry.reserve ?? 0, cents);
-    runs.set(key, entry);
-  }
-  let cents = 0;
-  for (const entry of runs.values()) cents += entry.actual ?? entry.reserve ?? 0;
-  return { dollars: cents / 100, runs: runs.size };
-}
-
-/** The calendar month, UTC, as the ledger names it. */
-export const monthOf = (date: Date) => date.toISOString().slice(0, 7);

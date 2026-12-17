@@ -434,3 +434,25 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
     expect(lane.drafts).toMatchObject({ spent: 0, unknown: { requests: 0, dollars: 0 } });
   });
 });
+
+describe("memo lane: the billing month", () => {
+  it("sends nothing once the billing month has changed, and a plan with main or the refresh unsettled calls nothing", async () => {
+    const { p, stale, cfg } = planFor(TICKERS.slice(0, 2));
+    expect(p.month).toBe("2026-12");
+    const drafter = mockDrafter();
+    const january = () => new Date("2027-01-01T00:00:05Z");
+    const drafts = await draft(p, stale.rewrite, cfg, drafter.provider, { deadline: new Date("2027-01-01T03:00:00Z"), classify: batchFailure, now: january });
+    expect(drafter.batches).toEqual([]);
+    expect(drafts.records.every((r) => r.attempts.length === 1 && r.attempts[0]!.detail[0] === "Not sent: the billing month changed during the run")).toBe(true);
+    // The drafts made in December; the reviews would start in January.
+    const december = await draft(p, stale.rewrite, cfg, drafter.provider, { deadline: later(), classify: batchFailure, now: () => new Date("2026-12-31T23:00:00Z") });
+    const reviewer = mockReviewer();
+    const reviews = await review(p, december, stale.rewrite, cfg, reviewer.provider, { now: january });
+    expect(reviewer.calls).toEqual([]);
+    expect(reviews.records.filter((r) => r.planted).every((r) => r.attempts[0]!.detail[0] === "Not sent: the billing month changed during the run")).toBe(true);
+
+    const moved = plan({ config: cfg, stale, saved: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "s", month: "2026-12",
+      unsettled: "A data refresh is running and may change the data under this run" });
+    expect(moved).toMatchObject({ decision: "stop", reasons: ["A data refresh is running and may change the data under this run. No calls were made."] });
+  });
+});

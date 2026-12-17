@@ -3,7 +3,8 @@ name: Memo lane
 # Rewrites the memos a data release withdrew, and reports weekly. Paid AI is off
 # unless the repository variable DEEPVALUE_MEMO_AI is "true", both keys are in
 # the memo-ai environment and the reviewer's price is configured; then each run
-# reserves its allowance (run and month caps) in the ledger before any call.
+# reserves its allowance (run and month caps) in the ledger before any call, and
+# reads the month's spend only from this workflow's own runs.
 # Only the propose job can write, and it never merges. See docs/memos.md.
 on:
   workflow_run:
@@ -92,7 +93,7 @@ jobs:
           HAS_ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
           HAS_OPENAI_KEY: ${{ secrets.OPENAI_API_KEY != '' }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts plan
-      # The reserve is in the ledger before the first call; if it cannot be recorded, nothing is called.
+      # The reserve is in the ledger, and listed under this run, before the first call; otherwise nothing is called.
       - name: Reserve this run's allowance in the ledger
         if: steps.plan.outputs.go == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -101,14 +102,34 @@ jobs:
           path: ${{ runner.temp }}/memo-lane/reserve.json
           if-no-files-found: error
           retention-days: 62
-      - name: Draft (Anthropic Batches)
+      - name: Confirm the reserve is in the ledger
+        id: confirm
         if: steps.plan.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --conditions=react-server --import tsx scripts/memos/run.ts ledger confirm
+      # A data release merged while the lane works would make its memos stale: main and the refresh are checked
+      # before each paid step, not only before proposing.
+      - name: Check main and the data refresh before drafting
+        id: settled-draft
+        if: steps.confirm.outputs.confirmed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --conditions=react-server --import tsx scripts/memos/run.ts guard
+      - name: Draft (Anthropic Batches)
+        if: steps.settled-draft.outputs.ok == 'true'
         timeout-minutes: 170
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts draft
+      - name: Check main and the data refresh before reviewing
+        id: settled-review
+        if: steps.settled-draft.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --conditions=react-server --import tsx scripts/memos/run.ts guard
       - name: Review (OpenAI)
-        if: steps.plan.outputs.go == 'true'
+        if: steps.settled-review.outputs.ok == 'true'
         # The lane starts no review after 120 minutes, and one takes at most 10, so it records its spend in time.
         timeout-minutes: 150
         env:

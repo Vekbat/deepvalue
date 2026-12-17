@@ -20,6 +20,7 @@ import { memoText } from "../../src/ai/memoText";
 import { digestOf, reviewKey, type SavedBrief } from "../../src/workspace/brief";
 import type { MemoBasis } from "../../src/workspace/datedMemo";
 import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
+import { monthOf } from "./ledger";
 import { checkDraft, MAX_CHARS, problemLines, type Evidence, type Problem } from "./checks";
 import type { LaneConfig } from "./config";
 import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from "./planted";
@@ -81,6 +82,8 @@ export interface PlanInput {
   monthToDate?: number | null;
   /** An earlier memo proposal still open, if any. */
   openProposal?: string | null;
+  /** Why the data this run would write from may change under it (main moved, a data refresh running), if it may. */
+  unsettled?: string | null;
   seed: string;
   month: string;
 }
@@ -108,6 +111,7 @@ export function plan(input: PlanInput): Plan {
     return stop(`No price is configured for the reviewer ${config.reviewer.model}. Set DEEPVALUE_MEMO_REVIEWER_PRICE to ${config.reviewer.model}:<input>/<output> dollars per million tokens. No calls were made.`);
   }
   if (input.openProposal) return stop(`An earlier memo proposal is still open (${input.openProposal}). Merge or close it first. No calls were made.`);
+  if (input.unsettled) return stop(`${input.unsettled}. No calls were made.`);
   if (input.monthToDate === null || input.monthToDate === undefined) return stop("This month's spend could not be read from the ledger. No calls were made.");
 
   // Three planted faults, from reviewed memos that are not being rewritten.
@@ -195,6 +199,11 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
 
   const run = async (jobs: { job: PlanJob; feedback?: string[] }[], attempt: number) => {
     const batch: Job[] = jobs.map(({ job, feedback }) => ({ id: `${job.id}-a${attempt}`, system: MEMO_SYSTEM, user: draftRequest(inputs[job.ticker]!, feedback) }));
+    // The allowance is the plan's month's: nothing is sent once the billing month has changed.
+    if (monthOf(now()) !== p.month) {
+      for (const { job } of jobs) records.get(job.id)!.attempts.push({ kind: "cap", detail: ["Not sent: the billing month changed during the run"] });
+      return [];
+    }
     let outcomes: Outcome[];
     try {
       outcomes = await provider.draft(batch, options.deadline);
@@ -283,6 +292,10 @@ export async function review(p: Plan, drafts: DraftState, inputs: Record<string,
     for (let attempt = 1; attempt <= 2; attempt++) {
       if (options.deadline && now() >= options.deadline) {
         record.attempts.push({ kind: "timeout", detail: ["Not started before the review deadline"] });
+        return record;
+      }
+      if (monthOf(now()) !== p.month) {
+        record.attempts.push({ kind: "cap", detail: ["Not sent: the billing month changed during the run"] });
         return record;
       }
       // Reserved before the call, so concurrent reviews can never together pass the allowance.

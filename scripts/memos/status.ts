@@ -8,7 +8,7 @@
 // =============================================================================
 
 import type { FilingCitation, FilingRegister } from "../../src/data/universe/filingHolds";
-import { monthToDate, type ArtifactEntry } from "./budget";
+import type { Ledger } from "./ledger";
 import type { LaneConfig } from "./config";
 import type { LaneResult, StaleList } from "./lane";
 
@@ -35,8 +35,8 @@ export interface StatusInput {
   stale: StaleList;
   /** src/data/universe/pending-filings.json. */
   register: FilingRegister;
-  /** The repository's artifact names, or null when they could not be read. */
-  artifacts: ArtifactEntry[] | null;
+  /** The month's ledger (scripts/memos/ledger.ts), or why it could not be read or verified. */
+  ledger: Ledger | { error: string };
   /** The latest lane run's result, if any. */
   last: LaneResult | null;
   /** Null when a repository variable is malformed. */
@@ -67,10 +67,10 @@ export function statusReport(input: StatusInput): string {
   }
 
   out.push("### Spend");
-  if (!input.artifacts) out.push("The ledger could not be read. The lane spends nothing while it cannot read it.");
+  if ("error" in input.ledger) out.push(`The ledger could not be read or verified: ${input.ledger.error}. The lane spends nothing until it can be.`);
   else {
-    const spent = monthToDate(input.artifacts, input.month);
-    out.push(`${money(spent.dollars)} this month across ${spent.runs} run(s), from the ledger (actual spend from the APIs' usage; a run that never recorded it counts its full allowance).`);
+    const spent = input.ledger;
+    out.push(`${money(spent.dollars)} this month across ${spent.attempts} run attempt(s), from the ledger (actual spend from the APIs' usage, with any request of unknown billing at its ceiling; an attempt that never recorded its spend counts its full allowance).`);
   }
   if (input.last) out.push(`Last run: ${money(input.last.spend.total)} (drafts ${money(input.last.spend.drafts)}, reviews ${money(input.last.spend.reviews)}).`);
 
