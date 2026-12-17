@@ -790,7 +790,7 @@ function Issuer({
 
   usePageRequest(useCallback((signal: AbortSignal) => {
     if (row.state === "closed") return;
-    loadDetails(ticker, version, signal)
+    return loadDetails(ticker, version, signal)
       .then((saved) => {
         if (!signal.aborted) update(saved);
       })
