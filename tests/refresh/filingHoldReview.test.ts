@@ -1,19 +1,20 @@
 // Regressions from the independent review of withheld issuers (Dec 16, 2026), one block per finding: amendments keep
 // their identity, so an amended event filing withholds its issuer under its own form and a periodic report's amendment
 // holds the release (6, as revised by owner decision D1, Dec 17 2026), a decision clears only the filing its note was written for (7), the
-// register is rebuilt independently and a filing is never both pending and noted (8), only a periodic report retires
-// a release note (12), a hold's evidence note is bounded however many filings wait (5), the proposal, the pull request
+// register is rebuilt independently and a filing is never both pending and noted (8), only the issuer's own periodic
+// report for a period ending on or after a filing retires its note (12, plan P3), a hold's evidence note is bounded however many filings wait (5), the proposal, the pull request
 // and the coverage export cite every filing with the row that clears it (11), and an unusual count is flagged without
 // holding the release.
 
 import { expect, it } from "vitest";
 import { digest } from "@/data/contentDigest";
 import {
-  CITED_FILINGS, filingLink, holdReason, pendingReleases, releaseReflected, statementBasis, type FilingHold,
+  CITED_FILINGS, filingLink, filingReflected, holdReason, pendingReleases, statementBasis, type FilingHold,
 } from "@/data/universe/filingHolds";
 import { MemoRequestSchema } from "@/ai/memo";
 import apollo from "@/data/demo/APO.json";
 import type { CompanyFinancials } from "@/data/model";
+import { savedStatements, type Report } from "../helpers/savedStatements";
 import { heldFacts } from "@/workspace/brief";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import members from "@/data/universe/manifest.json";
@@ -74,10 +75,11 @@ it("keeps an unfamiliar amendment's identity, so the register and every surface 
   const result = reviewTransactions(week([{ symbol: "STE", queue: [amended] }, { symbol: "ITW", queue: [passive] },
     { symbol: "APD", queue: [original] }, { symbol: "PNW", queue: [annual] }]), [], empty("2026-12-11"), []);
   // An amended event filing withholds only its issuer, as its original does (D1); a periodic report's amendment
-  // holds the release.
+  // holds the release. A passive holder's Schedule 13G clears by rule, original or amended (plan P1).
   expect(result.site).toEqual(["PNW/" + annual.accession + " unresolved SEC event (20-F/A ): unreviewed periodic report amendment"]);
-  expect(result.pending).toEqual([{ symbol: "ITW", ticker: "ITW", event: passive }, { symbol: "STE", ticker: "STE", event: amended }]);
+  expect(result.pending).toEqual([{ symbol: "STE", ticker: "STE", event: amended }]);
   expect(result.reviews.find(r => r.symbol === "APD")?.disposition).toBe("historical");
+  expect(result.reviews.find(r => r.symbol === "ITW")?.disposition).toBe("historical");
   // An unfamiliar original withholds only its issuer too (owner decision, Dec 16 2026).
   const unknown = filing("STE", 4, { form: "OTHER", items: [] });
   expect(reviewTransactions(week([{ symbol: "STE", queue: [unknown] }]), [], empty("2026-12-11"), []).pending
@@ -142,7 +144,7 @@ const headlines = [
 ];
 const built = nextRegister("2026-12-18", { pending: [
   { symbol: "APD", ticker: "APD", event: apdEvent }, { symbol: "ITW", ticker: "ITW", event: itwEvent },
-], releases: [], latestFiled: {} }, prior, { date: "2026-12-11", rows: headlines });
+], releases: [], statements: {} }, prior, { date: "2026-12-11", rows: headlines });
 it("rebuilds each held value from the prior register and the prior release's headlines, and rejects any other (8)", () => {
   expect(() => verifyRegister(built, prior, headlines)).not.toThrow();
   // Regression: a held APD gap of 999 passed every check.
@@ -160,26 +162,69 @@ it("never accepts the same accession as both pending review and a filed-basis re
     .toThrow(/both pending review and a filed-basis release/);
 });
 
-// ── 12. Only a periodic report retires a release note ─────────────────────────
-it("keeps a release note until a 10-Q or 10-K filed on or after it is saved, whatever else is filed (12)", () => {
-  const release = { ticker: "AAPL", symbol: "AAPL", event: filing("AAPL", 9, { classification: "results", items: ["2.02", "9.01"] }) };
+// ── 12. Only the issuer's own report for a period ending on or after a filing retires its note (plan P3, audit I8) ──
+it("keeps a release note until a report for a period ending on or after it is saved, whatever else is filed (12)", () => {
+  // Apple's fiscal year ended Sep 26, 2026; its results release of Oct 30 announces that year.
+  const release = { ticker: "AAPL", symbol: "AAPL", event: filing("AAPL", 9, { classification: "results", items: ["2.02", "9.01"],
+    filed: "2026-10-30", accepted: "2026-10-30T20:30:00.000Z", period: "2026-10-30" }) };
   const register = { ...empty("2026-12-18"), releases: [release] };
-  const company = (filings: { form: string; accession: string; filed: string }[]) =>
-    ({ identity: { cik: "0000320193" }, filings, ltm: { incomeStatement: { date: "2026-09-26" } } });
-  const tenK = { form: "10-K", accession: "0000320193-26-000026", filed: "2026-11-03" };
+  const company = (ltm: string, reports: Report[]) => savedStatements("0000320193", ltm, reports);
+  const tenQ = { form: "10-Q", accession: "0000320193-26-000020", filed: "2026-08-01", period: "2026-06-27" };
   // Regression: an 8-K the statements cite, filed after the release, removed the note.
-  const eightK = { form: "8-K", accession: "0000320193-26-000031", filed: "2026-12-16" };
-  const basis = statementBasis(company([tenK, eightK]));
-  expect(basis).toEqual({ form: "10-K", accession: tenK.accession, filed: "2026-11-03", period: "2026-09-26" });
+  const eightK = { form: "8-K", accession: "0000320193-26-000031", filed: "2026-11-16" };
+  const basis = statementBasis(company("2026-06-27", [tenQ, eightK]));
+  expect(basis).toEqual({ form: "10-Q", accession: tenQ.accession, filed: "2026-08-01", period: "2026-06-27",
+    covers: { form: "10-Q", accession: tenQ.accession, period: "2026-06-27" } });
   expect(pendingReleases("AAPL", basis, register)).toEqual([release]);
-  for (const form of ["10-Q", "10-K", "10-Q/A", "10-K/A"]) {
-    const report = { form, accession: "0000320193-27-000001", filed: "2026-12-15" };
-    expect(pendingReleases("AAPL", statementBasis(company([tenK, eightK, report])), register)).toEqual([]);
+  // Regression (audit I8): any 10-K/A or 10-Q/A filed after the release retired it, whatever period it covers. One for
+  // an older period retires nothing, with figures or without.
+  for (const form of ["10-Q/A", "10-K/A"]) for (const period of ["2026-06-27", undefined]) {
+    const amendment = { form, accession: "0000320193-26-000040", filed: "2026-11-10", period };
+    expect(pendingReleases("AAPL", statementBasis(company("2026-06-27", [tenQ, eightK, amendment])), register), form).toEqual([release]);
   }
-  // The weekly register applies the same rule through each issuer's latest periodic filing.
-  const review: FilingReview = { pending: [], releases: [release], latestFiled: { AAPL: basis.filed } };
-  expect(nextRegister("2026-12-18", review, empty("2026-12-11"), { date: "2026-12-11", rows: [] }).releases).toEqual([release]);
-  expect(releaseReflected(release, "2026-12-15")).toBe(true);
+  // Regression (review of bd9f9a51): the 10-K for the year the release announces, filed the next day, retired it: the
+  // statements ended Sep 26, 34 days before the release. A release's own period is not in its metadata, so only a
+  // report for a period ending on or after the release (Dec 26) reflects it. In the same window the review supersedes
+  // the release by that 10-K instead (decision D5, supersedingReport): never later, from the register.
+  const tenK = { form: "10-K", accession: "0000320193-26-000026", filed: "2026-10-31", period: "2026-09-26" };
+  expect(pendingReleases("AAPL", statementBasis(company("2026-09-26", [tenQ, eightK, tenK])), register)).toEqual([release]);
+  const q1 = { form: "10-Q", accession: "0000320193-27-000002", filed: "2027-01-30", period: "2026-12-26" };
+  expect(pendingReleases("AAPL", statementBasis(company("2026-12-26", [tenQ, eightK, tenK, q1])), register)).toEqual([]);
+  // Regression (review of bd9f9a51): a later last-twelve-months date with no periodic report behind it retired the note.
+  expect(statementBasis(company("2026-12-26", [tenQ, eightK, tenK])).covers?.period).toBe("2026-09-26");
+  expect(pendingReleases("AAPL", statementBasis(company("2026-12-26", [tenQ, eightK, tenK])), register)).toEqual([release]);
+  // The weekly register applies the same rule through each issuer's saved statements.
+  const review = (statements: FilingReview["statements"]): FilingReview => ({ pending: [], releases: [release], statements });
+  const next = (statements: FilingReview["statements"]) =>
+    nextRegister("2026-12-18", review(statements), empty("2026-12-11"), { date: "2026-12-11", rows: [] }).releases;
+  expect(next({ AAPL: basis })).toEqual([release]);
+  expect(next({ AAPL: statementBasis(company("2026-09-26", [tenQ, eightK, tenK])) })).toEqual([release]);
+  expect(next({ AAPL: statementBasis(company("2026-12-26", [tenQ, eightK, tenK, q1])) })).toEqual([]);
+  const covers = (period: string) => ({ covers: { form: "10-Q", accession: q1.accession, period } });
+  expect(filingReflected(release.event, covers("2026-12-26"))).toBe(true);
+  expect(filingReflected(release.event, covers("2026-10-30"))).toBe(true);
+  expect(filingReflected(release.event, covers("2026-10-29"))).toBe(false);
+  // No statements, or none a report dates, reflect nothing.
+  expect(filingReflected(release.event, null)).toBe(false);
+  expect(filingReflected(release.event, { covers: null })).toBe(false);
+});
+
+it("never retires a Mar 31 release on the prior year's 10-K amended Apr 5 (review of bd9f9a51)", () => {
+  // Regression: the 10-K/A for the year ended Dec 31 was filed after the release, for a period 90 days before it, so
+  // the earnings-release exception retired the note. An amendment of an older period reflects nothing.
+  const release = { ticker: "AAPL", symbol: "AAPL", event: filing("AAPL", 10, { classification: "results", items: ["2.02", "9.01"],
+    filed: "2027-03-31", accepted: "2027-03-31T20:30:00.000Z", period: "2027-03-31" }) };
+  const register = { ...empty("2027-04-09"), releases: [release] };
+  const tenK = { form: "10-K", accession: "0000320193-27-000010", filed: "2027-02-20", period: "2026-12-31" };
+  const amended = { form: "10-K/A", accession: "0000320193-27-000020", filed: "2027-04-05", period: "2026-12-31" };
+  const basis = statementBasis(savedStatements("0000320193", "2026-12-31", [tenK, amended]));
+  expect([basis.form, basis.filed, basis.covers?.period]).toEqual(["10-K/A", "2027-04-05", "2026-12-31"]);
+  expect(pendingReleases("AAPL", basis, register)).toEqual([release]);
+  expect(nextRegister("2027-04-16", { pending: [], releases: [release], statements: { AAPL: basis } }, empty("2027-04-09"),
+    { date: "2027-04-09", rows: [] }).releases).toEqual([release]);
+  // The 10-Q for the quarter ended Mar 31 dates the statements to the release date: it reflects it.
+  const q1 = { form: "10-Q", accession: "0000320193-27-000030", filed: "2027-05-01", period: "2027-03-31" };
+  expect(pendingReleases("AAPL", statementBasis(savedStatements("0000320193", "2027-03-31", [tenK, amended, q1])), register)).toEqual([]);
 });
 
 // ── Routine forms skip their amendments too (policy, Dec 16 2026) ────────────
@@ -229,11 +274,21 @@ it("never retires a release note on a report another registrant filed (Athene's 
   expect([basis.form, basis.filed, basis.accession]).toEqual([own.form, own.filed, own.accession]);
   expect(pendingReleases("APO", basis, register)).toEqual([release]);
   // The weekly register reads the same basis (scripts/refresh/liveStage.ts), so the note is carried.
-  const review: FilingReview = { pending: [], releases: [], latestFiled: { APO: basis.filed } };
+  const review: FilingReview = { pending: [], releases: [], statements: { APO: basis } };
   expect(nextRegister(day(asOf, 7), review, register, { date: asOf, rows: [] }).releases).toEqual([release]);
-  // Apollo's own 10-Q on or after the release retires it.
+  // Athene's 10-Q dated past the release, figures and all, still retires nothing: only Apollo's own report counts.
+  const quarter = (index: number) => ({ date: after, revenue: { value: 1, source: { kind: "reported", taxonomy: "us-gaap",
+    tag: "Revenues", filing: index, start: day(after, -90), end: after } } });
+  const dated = (filings: CompanyFinancials["filings"]) => ({ ...statements, filings,
+    quarterly: { ...apo.quarterly, incomeStatements: [...apo.quarterly.incomeStatements, quarter(filings.length - 1)] } });
+  const athenes = statementBasis(dated([...apo.filings, later]));
+  expect(athenes.covers?.accession).not.toBe(later.accession);
+  expect(pendingReleases("APO", athenes, register)).toEqual([release]);
+  // Apollo's own 10-Q for a period ending on or after the release retires it.
   const next = { form: "10-Q", accession: "0001858681-26-000099", filed: after };
-  expect(pendingReleases("APO", statementBasis({ ...statements, filings: [...statements.filings, next] }), register)).toEqual([]);
+  const own10Q = statementBasis(dated([...apo.filings, next]));
+  expect(own10Q.covers).toEqual({ form: "10-Q", accession: next.accession, period: after });
+  expect(pendingReleases("APO", own10Q, register)).toEqual([]);
 });
 
 // ── 5. A hold's evidence note is bounded ──────────────────────────────────────
@@ -282,6 +337,10 @@ it("lists each pending filing in the proposal with its link and the SEC symbol t
 });
 it("writes each held figure and the exact clearing row into the pull request (11)", () => {
   const lines = registerLines(register).join("\n");
+  expect(lines).toContain("earnings releases, pending deals, unreviewed filings");
+  const unread = structuredClone(register);
+  Object.assign(unread.issuers[0].events[0].event, { form: "8-K", unreadItems: true });
+  expect(registerLines(unread).join("\n")).toContain("8-K (item list unreadable)");
   expect(lines).toContain("- NWSA held at $32.40 (DCF) published 2026-12-11 against a $30.10 close");
   expect(eventDigest(nwsEvent)).toBe(digest(nwsEvent));
   expect(lines).toContain('`["NWS", "' + nwsEvent.accession + '", <disposition>, "' + digest(nwsEvent) + '", <sec.gov sources>]`');

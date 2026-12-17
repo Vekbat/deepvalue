@@ -15,6 +15,14 @@ export function MarketDate({ date, version, compact = false, unsaved = false }: 
     if (pending.current || document.hidden) return;
     const controller = new AbortController();
     pending.current = controller;
+    // WebKit stops a page's loads as soon as a navigation away starts, before pagehide, and reports each fetch it
+    // stops (usePageRequest.ts). Cancel this one first, detached so the navigation never reports a false outage. The
+    // listener is there only while the read is, as it would keep the page out of Firefox's back/forward cache.
+    const leave = () => {
+      if (pending.current === controller) pending.current = null;
+      controller.abort();
+    };
+    window.addEventListener("beforeunload", leave);
     const cancel = window.setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch("/api/market-status", {cache:"no-store", signal:controller.signal});
@@ -24,6 +32,7 @@ export function MarketDate({ date, version, compact = false, unsaved = false }: 
     } catch {
       if (pending.current === controller) setStatus(null);
     } finally {
+      window.removeEventListener("beforeunload", leave);
       window.clearTimeout(cancel);
       if (pending.current === controller) pending.current = null;
     }

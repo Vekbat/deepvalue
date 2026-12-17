@@ -116,7 +116,7 @@ export async function loadCompany(rawTicker: string, sources: DataSources = reso
   // A hold, and a release noted on the filed statements, describe the saved release, never a company read live.
   const saved = holds && sources.demoFinancials && sources.demoPrices;
   const hold = saved ? filingHold(company.identity.ticker, register) : undefined;
-  const releases = saved ? pendingReleases(company.identity.ticker, statementBasis(company), register) : [];
+  const releases = saved && !hold ? pendingReleases(company.identity.ticker, statementBasis(company), register) : [];
   try {
     const kind = openingKind(company);
     if (kind) {
@@ -323,6 +323,8 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
     ...(entry?.reviewKeepsLead && !hold ? { reviewKeepsLead: true } : {}),
     captiveFinance: captive,
     differentLens: state === "covered-different-lens" && !kindKnown ? (entry?.lens ?? entry?.reason ?? entry?.note ?? null) : null,
+    // The terminal-value rule's lead at the last release: kept while the terminal share stays from 88% to 90%.
+    ...(entry?.terminalComps === true ? { terminalComps: true } : {}),
   };
   const adjusted = adjustedFinancials(financials, inputs.ebitdaAdjustments);
   const ltmEbitda = (adjusted.ltm.incomeStatement ?? latest(adjusted.annual.incomeStatements))?.ebitda ?? null;

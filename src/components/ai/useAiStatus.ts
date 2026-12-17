@@ -14,7 +14,7 @@ export interface AiStatus {
 export function useAiStatus(): AiStatus {
   const [status, setStatus] = useState<AiStatus>({ configured: null, reportsPerVisitor: null });
   usePageRequest(useCallback((signal: AbortSignal) => {
-    fetch("/api/ai/status", { signal })
+    return fetch("/api/ai/status", { signal })
       .then((response) => {
         if (!response.ok) throw Error("AI status unavailable");
         return response.json() as Promise<{ configured: boolean; reportsPerVisitor?: number | null }>;

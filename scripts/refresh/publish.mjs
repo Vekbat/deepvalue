@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 
-import { operatorGuard, latestCheck } from "./publishControls.mjs";
-import { registerLines } from "./registerNote.mjs";
+import { operatorGuard, latestCheck, requiredCi } from "./publishControls.mjs";
+import { proposalBody, registerLines } from "./registerNote.mjs";
 
 const env=process.env;
 const [command]=process.argv.slice(2);
@@ -52,12 +52,13 @@ async function guard() {
   controls(); // The intervening network reads may have outlived an operator stop.
 }
 // Issuers this proposal withholds pending SEC review, at their held figures and with the exact row that clears each
-// filing, and earnings releases it publishes on the filed statements with a note, from the hash-bound evidence.
-function register() {
+// filing, and filings it publishes on the filed statements with a note, from the hash-bound evidence.
+function evidenceRegister() {
   const bytes=readFileSync(join(home,"proposal","evidence.json"));
   assert.equal(createHash("sha256").update(bytes).digest("hex"),env.EVIDENCE);
-  return registerLines(JSON.parse(bytes).register);
+  return JSON.parse(bytes).register;
 }
+const register=()=>registerLines(evidenceRegister());
 const registerNote=lines=>lines.join("\n");
 const refs=()=>api("git/matching-refs/heads/"+branch).find(x=>x.ref==="refs/heads/"+branch)?.object.sha;
 function checkHead(head) {
@@ -75,36 +76,9 @@ function checks(sha) {
   assert(!["failure","error"].includes(preview?.state),"Vercel failed");
   return check?.status==="completed" && check.conclusion==="success" && preview?.state==="success";
 }
-async function test(ref,sha) {
-  const path="actions/workflows/ci.yml";
-  const runs=()=>api(path+"/runs?event=workflow_dispatch&head_sha="+sha+"&per_page=20").workflow_runs
-    .filter(r=>r.head_branch===ref && r.head_sha===sha && r.actor.login==="github-actions[bot]");
-  let run=runs()[0];
-  if(!run || (run.status==="completed" && run.conclusion!=="success")) {
-    const old=run?.id;
-    controls();
-    api(path+"/dispatches",{ref,inputs:{snapshot:id,tree}});
-    for(let n=0;n<20;n++){
-      await sleep(6000);
-      controls();
-      run=runs().find(r=>r.id!==old);
-      if(run)break;
-    }
-  }
-  assert(run,"Missing CI run");
-  note("Checking "+sha+" in "+run.html_url);
-  for(let n=0;n<125;n++) {
-    controls();
-    const result=api("actions/runs/"+run.id);
-    assert(result.head_sha===sha && result.head_branch===ref);
-    if(result.status==="completed"){
-      assert.equal(result.conclusion,"success","Required CI failed");
-      return result;
-    }
-    await sleep(20000);
-  }
-  throw Error("CI deadline exceeded");
-}
+// One dispatched ci.yml run that passed at exactly sha on ref, re-dispatched once in this job after a failure
+// (publishControls.mjs). The merge still needs the passing run's receipts at that head and the required check on it.
+const test=(ref,sha)=>requiredCi({ref,sha,inputs:{snapshot:id,tree},api,controls,sleep,note});
 assert.equal(git("rev-parse","HEAD"),base);
 async function verifyMain(merged,previous){
   controls();
@@ -150,6 +124,7 @@ if(command==="propose") {
     git("-c","credential.helper=","-c","credential.helper=!gh auth git-credential","push","origin",head+":refs/heads/"+branch);
   }
   checkHead(head);
+  // Assume the full register fits GitHub’s 1 MiB step summary; the committed register remains available if it overflows.
   note(registerNote(register()));
   const ci=await test(branch,head);
   const {jobs}=api("actions/runs/"+ci.id+"/attempts/"+ci.run_attempt+"/jobs");
@@ -166,9 +141,15 @@ if(command==="propose") {
   const existing=api("pulls?state=all&base=main&head=Vekbat:"+branch);
   assert(existing.length<=1 && (!existing.length || existing[0].state==="open"),"Proposal no longer open");
   if(!existing.length) await guard();
+  // The body stays under GitHub's limit (proposalBody): past about 200 withheld filings it lists what fits and links the
+  // register committed at this exact head and this run's step summary, which carry every issuer and clearing row.
+  assert.match(env.GITHUB_RUN_ID,/^\d+$/);
   const pr=existing[0]??api("pulls",{head:branch,base:"main",title:"Refresh DeepValue for "+session,
-    body:"Data only. Snapshot "+id+". Automated CI https://github.com/"+repo+"/actions/runs/"+ready.ci+".\n\n"+
-      registerNote(register())+"\n\nEvidence SHA-256 "+env.EVIDENCE});
+    body:proposalBody(evidenceRegister(),{
+      before:"Data only. Snapshot "+id+". Automated CI https://github.com/"+repo+"/actions/runs/"+ready.ci+".\n\n",
+      after:"\n\nEvidence SHA-256 "+env.EVIDENCE,
+      full:["https://github.com/"+repo+"/blob/"+head+"/src/data/universe/pending-filings.json",
+        "https://github.com/"+repo+"/actions/runs/"+env.GITHUB_RUN_ID]})});
   note("Proposal "+pr.html_url);
   let clean=false;
   for(let n=0;n<40;n++) {

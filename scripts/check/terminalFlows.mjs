@@ -6,8 +6,10 @@ import { strict as assert } from "node:assert";
 import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { leavingWindow, reloadWindow } from "./interruptedPrefetch.mjs";
 
 const url = "http://127.0.0.1:" + (process.env.PORT || 3147) + "/terminal";
+const origin = new URL(url).origin;
 const output = process.env.TERMINAL_CHECK_DIR || mkdtempSync(join(tmpdir(), "deepvalue-flows-"));
 mkdirSync(output, { recursive: true });
 const storage = "deepvalue:terminal:v1";
@@ -32,7 +34,22 @@ async function profile(browser, width, height, mobile) {
   });
   page.setDefaultTimeout(12000);
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const excused = [];
+  // As in public.mjs: excuse only WebKit's RSC prefetch that our own goto, reload or back navigation interrupts, on the
+  // page being left and before the next document commits (interruptedPrefetch.mjs). Every other error fails.
+  let leaving = null;
+  page.on("pageerror", (e) => (leaving?.excuses(page, e) ? excused : errors).push(e.message));
+  const leave = async (window, go) => {
+    leaving = window;
+    try {
+      return await go();
+    } finally {
+      window.close();
+      leaving = null;
+    }
+  };
+  const goto = (to, options) => leave(leavingWindow(page, origin, to), () => page.goto(to, options));
+  const reload = () => leave(reloadWindow(page, origin), () => page.reload({ waitUntil: "domcontentloaded" }));
   await page.route("**/api/ai/**", (route) => {
     if (route.request().method() !== "GET") {
       errors.push("Unexpected paid request");
@@ -103,7 +120,7 @@ async function profile(browser, width, height, mobile) {
   const returnFromCompany = async (ticker, name) => {
     await page.waitForURL((location) => location.pathname === "/company/" + ticker);
     await page.getByText(name, { exact: true }).first().waitFor({ state: "attached" });
-    await page.goBack();
+    await leave(leavingWindow(page, origin, url), () => page.goBack());
     await page.waitForURL(url);
   };
   const checked = (t) => page.getByLabel("Compare " + t, { exact: true });
@@ -139,7 +156,7 @@ async function profile(browser, width, height, mobile) {
     });
   }
   const start = async () => {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
+    await goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
     await page.waitForFunction((key) => localStorage.getItem(key) !== null, storage);
     await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     await page.locator(".dv-peer-test").waitFor({ state: "attached" });
@@ -299,7 +316,7 @@ async function profile(browser, width, height, mobile) {
     await page.getByRole("button", { name: "Coverage list, Chemicals" }).waitFor();
     const shared = url + "?screen=" + encodeURIComponent(JSON.stringify({ selected: subject.ticker }));
     const openShared = async () => {
-      await page.goto(shared);
+      await goto(shared);
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
       await page.locator(`.dv-coverage tr[data-ticker=${subject.ticker}][aria-selected=true]`).waitFor();
       await visible();
@@ -646,17 +663,17 @@ async function profile(browser, width, height, mobile) {
     await press("Freeze current results");
     await page.getByText(/0 changes/).waitFor();
     await shot("inbox");
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await reload();
     await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
     assert.equal(await page.locator(".dv-ticker").count(), chemicalCount);
     assert.deepEqual((await read()).columns, credit);
-    await page.goto(shared);
+    await goto(shared);
     await button(page, "Restore previous view").waitFor();
     await act(page.getByRole("button", { name: /^Coverage list/ }));
     await press("Chemicals review", dialog);
     await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
     assert.equal(await button(page, "Restore previous view").count(), 0);
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await reload();
     await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
     assert.deepEqual((await read()).columns, credit);
     await nav("Portfolio");
@@ -720,7 +737,7 @@ async function profile(browser, width, height, mobile) {
       // request that fails is this one. The screen, selection and checks are restored from storage.
       const selected = page.locator(`.dv-coverage tr[data-ticker=${subject.ticker}][aria-selected=true]`);
       if (await selected.count()) {
-        await page.reload({ waitUntil: "domcontentloaded" });
+        await reload();
         await selected.waitFor();
       }
       await inspect(subject.ticker);
@@ -736,7 +753,7 @@ async function profile(browser, width, height, mobile) {
       await close();
       // Malformed storage must survive reload unchanged, even after switching a screen.
       await page.evaluate((key) => localStorage.setItem(key, "{broken"), storage);
-      await page.reload({ waitUntil: "domcontentloaded" });
+      await reload();
       await page.getByText(/Saved work could not be read/).waitFor();
       await command("Chemicals");
       await page.getByRole("button", { name: "Coverage list, Chemicals" }).waitFor();
@@ -750,7 +767,12 @@ async function profile(browser, width, height, mobile) {
       assert.equal(await page.evaluate((key) => localStorage.getItem(key), storage), "{broken");
     }
     assert.deepEqual(errors, []);
-    console.log(mobile ? "WebKit touch" : "Chromium", width, height, "passed");
+    console.log(
+      mobile ? "WebKit touch" : "Chromium",
+      width,
+      height,
+      "passed" + (excused.length ? "; excused interrupted prefetch: " + excused.join("; ") : ""),
+    );
   } catch (error) {
     console.error(width, errors);
     await page.screenshot({ path: join(output, width + "-failure.png") });
@@ -759,6 +781,163 @@ async function profile(browser, width, height, mobile) {
     await page.close();
   }
 }
+// WebKit stops a document's loads as soon as a navigation away starts, and reports each fetch it stops as "Fetch API
+// cannot load … due to access control checks." It did so for the Inspector's detail read during a reload in main's CI.
+// The Terminal now cancels its reads first (usePageRequest.ts). Hold the selected company's detail read in flight,
+// leave by reload and by goto, and require that the page itself aborted every detail read still pending when the
+// navigation began, which it never did before. Then abandon a navigation (an empty response) and require the read to
+// start again at the next keypress and finish. The page is left only once nothing else is in flight or starting:
+// beforeunload cannot cancel a read that a still-hydrating page begins after the navigation has started. The record is
+// kept in the page because Playwright reports a held read as cancelled either way.
+async function leavingReads(browser, mobile) {
+  const label = mobile ? "WebKit touch" : "Chromium";
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+    hasTouch: mobile,
+    isMobile: mobile,
+    reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  let leaving = null;
+  // In WebKit the fetch wrapper below is the first frame of every fetch's stack (web-inspector://bootstrap.js, where
+  // Playwright runs init scripts). Drop that frame only, so an interrupted RSC prefetch is judged on Next's own frames.
+  const unwrapped = (e) => ({
+    stack: String(e.stack)
+      .split("\n")
+      .filter((line) => !line.includes("web-inspector://bootstrap.js"))
+      .join("\n"),
+  });
+  page.on("pageerror", (e) => {
+    if (!leaving?.excuses(page, unwrapped(e))) errors.push(e.message);
+  });
+  const leave = async (window, go) => {
+    leaving = window;
+    try {
+      return await go();
+    } finally {
+      window.close();
+      leaving = null;
+    }
+  };
+  try {
+    await page.route("**/api/ai/**", (route) => {
+      if (route.request().method() === "GET") return route.continue();
+      errors.push("Unexpected paid request");
+      return route.abort();
+    });
+    const held = [];
+    let arrived = () => {};
+    await page.route("**/api/terminal?**", async (route) => {
+      if (new URL(route.request().url()).searchParams.get("detail") !== "1") return route.continue();
+      await new Promise((go) => {
+        held.push(go);
+        arrived();
+      });
+      await route.continue().catch(() => {});
+    });
+    // Take the reads held so far (to let them go later) and wait for the next one.
+    const take = () => held.splice(0);
+    const resume = (reads) => reads.forEach((go) => go());
+    const read = () => new Promise((resolve) => (held.length ? resolve() : (arrived = resolve)));
+    await page.addInitScript(() => {
+      const reads = [];
+      const native = window.fetch;
+      window.fetch = (input, init) => {
+        const promise = native(input, init);
+        const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        const entry = { detail: /\/api\/terminal\?.*detail=1/.test(href), signal: init?.signal ?? null, settled: false };
+        reads.push(entry);
+        const done = () => (entry.settled = true);
+        promise.then(done, done);
+        return promise;
+      };
+      // Registered before the app's own listener, so this sees the reads as they were when the navigation began.
+      let pending = [];
+      addEventListener("beforeunload", () => (pending = reads.filter((r) => r.detail && !r.settled)), { capture: true });
+      addEventListener("pagehide", () => {
+        const log = JSON.parse(sessionStorage.getItem("dv-check:leaving") ?? "[]");
+        log.push({ pending: pending.length, aborted: pending.filter((r) => r.signal?.aborted).length });
+        sessionStorage.setItem("dv-check:leaving", JSON.stringify(log));
+      });
+      let quietSince = null;
+      // True once the page has loaded and, for 300 ms, no read but a detail read has been in flight.
+      const quiet = () => {
+        if (document.readyState !== "complete" || reads.some((r) => !r.detail && !r.settled)) quietSince = null;
+        else quietSince ??= performance.now();
+        return quietSince !== null && performance.now() - quietSince > 300;
+      };
+      window.checkLeaving = { reads, quiet };
+    });
+    const log = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("dv-check:leaving") ?? "[]"));
+    const settle = () => page.waitForFunction(() => window.checkLeaving.quiet(), null, { polling: 50 });
+    let reading = read();
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await reading;
+    for (const [kind, go] of [
+      ["reload", () => leave(reloadWindow(page, origin), () => page.reload({ waitUntil: "domcontentloaded" }))],
+      ["goto", () => leave(leavingWindow(page, origin, origin + "/"), () => page.goto(origin + "/", { waitUntil: "domcontentloaded" }))],
+    ]) {
+      await settle();
+      const before = (await log()).length;
+      const inFlight = take();
+      assert(inFlight.length > 0, kind + ": a detail read is held");
+      reading = read();
+      await go();
+      resume(inFlight);
+      const entries = await log();
+      assert.equal(entries.length, before + 1, kind + ": one page left");
+      const { pending, aborted } = entries.at(-1);
+      assert(pending > 0, kind + ": a detail read was in flight when the navigation began");
+      assert.equal(aborted, pending, kind + ": the page cancels its detail reads before WebKit stops them");
+      if (kind === "reload") await reading;
+    }
+    // A navigation that is abandoned after beforeunload leaves the page as it was, with its read cancelled.
+    await settle();
+    reading = read();
+    await leave(leavingWindow(page, origin, url), () => page.goto(url, { waitUntil: "domcontentloaded" }));
+    await reading;
+    await settle();
+    const left = (await log()).length;
+    const cancelled = take();
+    const away = origin + "/check-abandoned";
+    await page.route(away, (route) => route.fulfill({ status: 204 }));
+    await leave(leavingWindow(page, origin, away), async () => {
+      const [abandoned] = await Promise.all([
+        page.waitForResponse((r) => r.url() === away),
+        page.evaluate((to) => location.assign(to), away),
+      ]);
+      assert.equal(abandoned.status(), 204);
+      await page.waitForFunction(() => window.checkLeaving.reads.every((r) => r.settled));
+    });
+    const latest = () =>
+      page.evaluate(() => {
+        const last = window.checkLeaving.reads.findLast((r) => r.detail);
+        return { settled: last.settled, aborted: last.signal?.aborted ?? null };
+      });
+    assert.deepEqual(await latest(), { settled: true, aborted: true }, "abandoned: read cancelled");
+    assert.equal((await log()).length, left, "abandoned: the page stayed");
+    assert.equal(held.length, 0, "abandoned: no read until the visitor is back");
+    const restarted = page.waitForResponse((r) => r.url().includes("detail=1") && r.status() === 200);
+    reading = read();
+    await page.keyboard.press("Shift");
+    await reading;
+    resume(take());
+    resume(cancelled);
+    await restarted;
+    await page.waitForFunction(() => window.checkLeaving.reads.findLast((r) => r.detail).settled);
+    assert.deepEqual(await latest(), { settled: true, aborted: false }, "restarted read finished");
+    assert.equal(await page.getByText(/Could not load verified details/).count(), 0);
+    assert.deepEqual(errors, []);
+    console.log(label, "reads cancelled on leaving and restarted after an abandoned navigation");
+  } catch (error) {
+    console.error(label, "leaving reads", errors);
+    throw error;
+  } finally {
+    await page.close();
+  }
+}
+
 console.log("Acceptance captures", output);
 const sizes = [
   [1280, 800],
@@ -772,9 +951,10 @@ const [desktop, phone] = await Promise.all([chromium.launch(), webkit.launch()])
 try {
   const selected = sizes.filter(([w]) => process.argv.length <= 2 || process.argv.slice(2).includes(String(w)));
   assert.ok(selected.length, "Pass a supported viewport width");
-  const results = await Promise.allSettled(
-    selected.map(([w, h]) => profile(w > 950 ? desktop : phone, w, h, w < 950)),
-  );
+  const results = await Promise.allSettled([
+    ...selected.map(([w, h]) => profile(w > 950 ? desktop : phone, w, h, w < 950)),
+    ...(process.argv.length <= 2 ? [leavingReads(desktop, false), leavingReads(phone, true)] : []),
+  ]);
   for (const result of results)
     if (result.status === "rejected") {
       console.error(result.reason);

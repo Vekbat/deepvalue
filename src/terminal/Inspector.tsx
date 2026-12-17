@@ -217,7 +217,7 @@ function HeldFilings({ hold }: { hold: FilingHold }) {
           </li>
         ))}
       </ul>
-      <p>No new valuation is published until a reviewer records a decision.</p>
+      <p>No new valuation is published until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after {hold.events.length > 1 ? "each filing" : "the filing"}.</p>
     </>
   );
 }
@@ -228,10 +228,10 @@ function SavedComparison({ row, explain, register }: { row: ScreenRow; explain: 
   const warning = reviewSummary(row, register);
   const close = positive(row.price) ? usd(row.price) : "Unavailable";
   // The row's own filing facts are the statement basis (src/terminal/facts.ts), as on the company page.
-  const basis = { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd };
-  const releases = pendingReleases(row.ticker, basis, register);
+  const basis = { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd, covers: row.covers };
   // Only a row the release masked shows a hold, and only the one its note cites (rowHold).
   const hold = rowHold(row, register);
+  const releases = hold ? [] : pendingReleases(row.ticker, basis, register);
   return (
     <section className="dv-saved-comparison" aria-label="Saved base case">
       {valuation && !withheld ? (
@@ -790,7 +790,7 @@ function Issuer({
 
   usePageRequest(useCallback((signal: AbortSignal) => {
     if (row.state === "closed") return;
-    loadDetails(ticker, version, signal)
+    return loadDetails(ticker, version, signal)
       .then((saved) => {
         if (!signal.aborted) update(saved);
       })

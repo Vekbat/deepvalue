@@ -540,6 +540,7 @@
    "securityIds": {
     "AEE": "sec-0001002910-AEE"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -863,6 +864,7 @@
    "securityIds": {
     "ALB": "sec-0000915913-ALB"
    },
+   "terminalComps": true,
    "review": "The terminal value is 113% of enterprise value: the projected years' cash flow is −335m in present value, so the whole value is the terminal year's. One more check failed too."
   },
   {
@@ -1348,6 +1350,7 @@
    "securityIds": {
     "AMZN": "sec-0001018724-AMZN"
    },
+   "terminalComps": true,
    "review": "The terminal value is 104% of enterprise value: the projected years' cash flow is −31.4bn in present value, so the whole value is the terminal year's."
   },
   {
@@ -1989,6 +1992,7 @@
    "securityIds": {
     "AWK": "sec-0001410636-AWK"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -2033,6 +2037,7 @@
    "securityIds": {
     "AXON": "sec-0001069183-AXON"
    },
+   "terminalComps": true,
    "review": "The terminal value is 138% of enterprise value: the projected years' cash flow is −430m in present value, so the whole value is the terminal year's. 2 more checks failed too. The headline ($50.02 a share) is 0.13x the share price on the comparables: the peers' median EV / EBITDA of 27.6x against the 174.3x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
@@ -2549,7 +2554,8 @@
    },
    "securityIds": {
     "BG": "sec-0001996862-BG"
-   }
+   },
+   "terminalComps": true
   },
   {
    "ticker": "BIIB",
@@ -4289,6 +4295,7 @@
    "securityIds": {
     "CMS": "sec-0000811156-CMS"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -4375,6 +4382,7 @@
    "securityIds": {
     "CNP": "sec-0001130310-CNP"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -4476,6 +4484,7 @@
    "securityIds": {
     "COHR": "sec-0000820318-COHR"
    },
+   "terminalComps": true,
    "review": "The terminal value is 104% of enterprise value: the projected years' cash flow is −371m in present value, so the whole value is the terminal year's. One more check failed too."
   },
   {
@@ -4976,6 +4985,7 @@
    "securityIds": {
     "CRWD": "sec-0001535527-CRWD"
    },
+   "terminalComps": true,
    "review": "Unlevered free cash flow (666m) is above EBITDA (379m) in 2027: working capital releases 747m. 3 more checks failed too. The headline ($27.56 a share) is 0.12x the share price on the comparables: the peers' median EV / EBITDA of 81.8x against the 804.3x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
@@ -5060,6 +5070,7 @@
    "securityIds": {
     "CSGP": "sec-0001057352-CSGP"
    },
+   "terminalComps": true,
    "review": "The default DCF is 0.31x the share price: unlevered free cash flow is 3% of EBITDA over the forecast, capex taking 88%.",
    "reviewKeepsLead": true
   },
@@ -5350,6 +5361,7 @@
    "securityIds": {
     "D": "sec-0000715957-D"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -6194,6 +6206,7 @@
    "securityIds": {
     "DTE": "sec-0000936340-DTE"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -6238,6 +6251,7 @@
    "securityIds": {
     "DUK": "sec-0001326160-DUK"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -6441,6 +6455,7 @@
    "securityIds": {
     "ECHO": "sec-0001415404-ECHO"
    },
+   "terminalComps": true,
    "review": "The headline ($37.89 a share) is 0.40x the share price on the comparables: the peers' median EV / EBITDA of 7.2x against the 25.2x the market pays for the company's own EBITDA over the last twelve months.",
    "reviewKeepsLead": true
   },
@@ -6525,6 +6540,7 @@
    "securityIds": {
     "ED": "sec-0001047862-ED"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -6661,6 +6677,7 @@
    "securityIds": {
     "EIX": "sec-0000827052-EIX"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them.",
    "review": "The last twelve months' EBITDA margin of 41.9% (7,780m on revenue of 18,559m) is 1.3x the five fiscal years' median of 32.2%, 68% in the quarter to 2025-12-31 alone: a one-off gain the filings did not tag, kept out of the starting margin. The headline ($172.50 a share) is 2.85x the share price on the comparables: the peers' median P/E of 18.3x against the 6.4x the market pays for the company's own earnings over the last twelve months.",
    "reviewKeepsLead": true
@@ -7046,6 +7063,7 @@
    "securityIds": {
     "ES": "sec-0000072741-ES"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -7187,6 +7205,7 @@
    "securityIds": {
     "ETR": "sec-0000065984-ETR"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -7231,6 +7250,7 @@
    "securityIds": {
     "EVRG": "sec-0001711269-EVRG"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -7314,6 +7334,7 @@
    "securityIds": {
     "EXC": "sec-0001109357-EXC"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -8306,6 +8327,7 @@
    "securityIds": {
     "FSLR": "sec-0001274494-FSLR"
    },
+   "terminalComps": true,
    "review": "The headline ($464.57 a share) is 3.21x the share price on the comparables: the peers' median EV / EBITDA of 19.5x against the 5.6x the market pays for the company's own EBITDA over the last twelve months.",
    "reviewKeepsLead": true
   },
@@ -12077,6 +12099,7 @@
    "securityIds": {
     "LNT": "sec-0000352541-LNT"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -12866,7 +12889,8 @@
    },
    "securityIds": {
     "META": "sec-0001326801-META"
-   }
+   },
+   "terminalComps": true
   },
   {
    "ticker": "MGM",
@@ -13755,6 +13779,7 @@
    "securityIds": {
     "NCLH": "sec-0001513761-NCLH"
    },
+   "terminalComps": true,
    "review": "The default DCF is 0.31x the share price: unlevered free cash flow is 5% of EBITDA over the forecast, capex taking 92%. The headline ($57.44 a share) is 3.01x the share price on the comparables: the peers' median EV / EBITDA of 15.5x against the 8.8x the market pays for the company's own EBITDA over the last twelve months.",
    "reviewKeepsLead": true
   },
@@ -13879,6 +13904,7 @@
    "securityIds": {
     "NEE": "sec-0000753308-NEE"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -14813,6 +14839,7 @@
    "securityIds": {
     "ORCL": "sec-0001341439-ORCL"
    },
+   "terminalComps": true,
    "review": "Capex is above EBITDA in every projected year (83.2bn against 38.5bn in the first), so unlevered free cash flow is negative throughout. 2 more checks failed too."
   },
   {
@@ -14975,6 +15002,7 @@
    "securityIds": {
     "P": "sec-0001474432-P"
    },
+   "terminalComps": true,
    "review": "Unlevered free cash flow is negative in every projected year (−52m in the first): capex, tax and working capital take more than EBITDA of 469m. 2 more checks failed too. The headline ($13.27 a share) is 0.13x the share price on the comparables: the peers' median EV / EBITDA of 9.2x against the 83.8x the market pays for the company's own EBITDA over the last twelve months."
   },
   {
@@ -15185,6 +15213,7 @@
    "securityIds": {
     "PEG": "sec-0000788784-PEG"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -15811,6 +15840,7 @@
    "securityIds": {
     "PNW": "sec-0000764622-PNW"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -15937,6 +15967,7 @@
    "securityIds": {
     "PPL": "sec-0000922224-PPL"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -17551,6 +17582,7 @@
    "securityIds": {
     "SO": "sec-0000092122-SO"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -17737,6 +17769,7 @@
    "securityIds": {
     "SRE": "sec-0001032208-SRE"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -18789,7 +18822,8 @@
    },
    "securityIds": {
     "TRGP": "sec-0001389170-TRGP"
-   }
+   },
+   "terminalComps": true
   },
   {
    "ticker": "TRMB",
@@ -19003,6 +19037,7 @@
    "securityIds": {
     "TSLA": "sec-0001318605-TSLA"
    },
+   "terminalComps": true,
    "review": "The terminal value is 105% of enterprise value: the projected years' cash flow is −3.4bn in present value, so the whole value is the terminal year's. 2 more checks failed too."
   },
   {
@@ -19328,7 +19363,8 @@
    },
    "securityIds": {
     "UAL": "sec-0000100517-UAL"
-   }
+   },
+   "terminalComps": true
   },
   {
    "ticker": "UBER",
@@ -20619,6 +20655,7 @@
    "securityIds": {
     "WEC": "sec-0000783325-WEC"
    },
+   "terminalComps": true,
    "lens": "A regulated utility: its allowed return on a growing rate base sets its value, so it is valued mainly on earnings multiples; the DCF is shown beside them."
   },
   {
@@ -20817,6 +20854,7 @@
    "securityIds": {
     "WMB": "sec-0000107263-WMB"
    },
+   "terminalComps": true,
    "review": "The default DCF is 0.16x the share price: unlevered free cash flow is 7% of EBITDA over the forecast, capex taking 78%.",
    "reviewKeepsLead": true
   },

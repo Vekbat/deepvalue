@@ -35,3 +35,61 @@ export function latestCheck(runs, sha) {
   assert(matches.every(c => Number.isSafeInteger(c.id) && c.id > 0), "Invalid check run");
   return matches.sort((a,b) => b.id - a.id)[0];
 }
+
+// The required CI for one commit: a ci.yml run that github-actions[bot] dispatched on `ref` and that ran at `sha`.
+// A passing or pending run is reused. With none, or only one an earlier attempt saw fail or time out, it dispatches
+// one. If the run it waits on fails or times out, it notes that run and dispatches once more for the same commit, so a
+// single flaky check costs one CI run rather than the next scheduled attempt. A cancelled run, whether this job or an
+// earlier attempt saw it, and any other conclusion are final. Before every dispatch and poll it rereads the operator
+// controls, a dispatch needs `ref` still at `sha`, and the run it returns ran at exactly `sha` on `ref`.
+// Each run is watched for at most CI_RUN_MINUTES (ci.yml's check job stops at 40 minutes; the rest is queueing), so one
+// call takes at most two dispatches and two watches: the publish job's timeout in refresh.yml is sized on that.
+export const CI_RETRIES = 1, CI_RUN_MINUTES = 45;
+const RETRYABLE = ["failure", "timed_out"];
+export async function requiredCi({ ref, sha, inputs, api, controls, sleep, note, retries = CI_RETRIES, now = Date.now }) {
+  assert.match(sha, /^[a-f0-9]{40}$/);
+  const path = "actions/workflows/ci.yml";
+  // Assume the relevant bot dispatch is among the 20 most recent dispatches for this exact commit.
+  const runs = () => api(path + "/runs?event=workflow_dispatch&head_sha=" + sha + "&per_page=20").workflow_runs
+    .filter(r => r.head_branch === ref && r.head_sha === sha && r.actor?.login === "github-actions[bot]");
+  async function dispatch() {
+    const known = new Set(runs().map(r => r.id));
+    controls();
+    assert.equal(api("git/ref/heads/" + ref)?.object?.sha, sha, ref + " no longer points at " + sha);
+    api(path + "/dispatches", { ref, inputs });
+    for (let n = 0; n < 20; n++) {
+      await sleep(6000);
+      controls();
+      const run = runs().find(r => !known.has(r.id));
+      if (run) return run;
+    }
+    assert.fail("Missing CI run");
+  }
+  const final = run => assert.fail("Required CI " + run.conclusion + " in " + run.html_url);
+  let run = runs()[0];
+  if (run?.status === "completed" && run.conclusion !== "success") {
+    if (!RETRYABLE.includes(run.conclusion)) final(run);
+    note("Required CI " + run.conclusion + " in " + run.html_url + " at an earlier attempt. Dispatching it for " + sha + ".");
+    run = await dispatch();
+  } else if (!run) run = await dispatch();
+  for (let retried = 0; ; retried++) {
+    note("Checking " + sha + " in " + run.html_url);
+    const deadline = now() + CI_RUN_MINUTES * 60000;
+    let result;
+    for (;;) {
+      controls();
+      const current = api("actions/runs/" + run.id);
+      assert(current.id === run.id && current.head_sha === sha && current.head_branch === ref);
+      if (current.status === "completed") {
+        result = current;
+        break;
+      }
+      assert(now() < deadline, "CI deadline exceeded");
+      await sleep(20000);
+    }
+    if (result.conclusion === "success") return result;
+    if (retried >= retries || !RETRYABLE.includes(result.conclusion)) final(result);
+    note("Required CI " + result.conclusion + " in " + result.html_url + ". Dispatching it once more for " + sha + ".");
+    run = await dispatch();
+  }
+}

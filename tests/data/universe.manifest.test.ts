@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { BUILT_KINDS } from "@/data/kinds";
 import { UNIVERSE } from "@/data/universe";
+import { recordedTerminalLead } from "@/workspace/lens";
 import type { MemberWalk } from "./universeWalk";
 
 vi.mock("server-only", () => ({}));
@@ -75,6 +76,20 @@ describe("the universe manifest", () => {
     expect(failing((m) => (m.entry.state === "covered-with-review" && !(m.entry.review ?? "").trim() ? "covered-with-review with an empty review reason" : null))).toEqual([]);
     expect(failing((m) => (m.entry.state === "covered-different-lens" && !(m.entry.lens ?? m.entry.review ?? m.entry.note ?? "").trim() ? "covered-different-lens with no lens reason" : null))).toEqual([]);
     expect(failing((m) => (m.entry.state === "covered-with-notes" && !(m.entry.note ?? "").trim() ? "covered-with-notes with no note" : null))).toEqual([]);
+  });
+
+  it("records each published operating member's terminal-value lead as the band reads it back on its figures", () => {
+    // The record is the lead the release published on the rule (lens.ts, recordedTerminalLead): the comparables above
+    // 90%, the DCF below 88%, the recorded lead between, and the DCF wherever the comparables' value was not
+    // meaningful. Read back on the same figures it gives the same record, so a stale one would change the method.
+    expect(failing((m) => {
+      const recorded = m.entry.terminalComps === true;
+      if (m.kind !== "operating" || !m.entry.state.startsWith("covered")) return recorded ? "a terminal-value lead with no operating headline" : null;
+      const share = m.terminalShare ?? null;
+      const record = recordedTerminalLead(share, recorded, m.lead!);
+      return record === recorded ? null : `recorded ${recorded} at a terminal share of ${share}, leading on ${m.lead}`;
+    })).toEqual([]);
+    // The Dec 11, 2026 shares of Alphabet, Dollar Tree, ONEOK and Targa are pinned in tests/workspace/terminalBand.test.ts.
   });
 
   it("resolves every member's starting peers to saved companies or saved peer figures", () => {

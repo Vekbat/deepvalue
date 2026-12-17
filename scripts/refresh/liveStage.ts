@@ -15,6 +15,7 @@ import { liveRun,readJson } from "./liveMarket";
 import { savedVintages } from "./vintages";
 import { verifyRegressions } from "./verifyRegressions";
 import { stageData } from "./stageData";
+import { moveBase, PRICE_FLOOR } from "./moves";
 import { candidateTree } from "./tree";
 import { Run } from "./contract";
 import baseline from "./issuer-baseline.json";
@@ -48,6 +49,21 @@ export const isRiskField=(field:string):field is typeof RISK_FIELDS[number]=>(RI
  * ticker without a finite attribution still hold. */
 export const RISK_MATERIALITY=0.02;
 type Move=Staged["moves"][number];
+/**
+ * The beta step's limit: 10% of the prior headline, or 10% of a tenth of the prior close where that is larger
+ * (moves.ts, moveBase, which the headline move over 10% is measured on too). A headline far below the price
+ * (Freeport-McMoRan's $3.13 DCF against a $51.04 close on Dec 11, 2026) would otherwise hold on a beta step over
+ * $0.31; measured on a tenth of the close it holds over $0.51. A move without a finite, positive prior close keeps the
+ * headline alone. proposalReview applies the same limit.
+ */
+export const BETA_LIMIT=0.1, BETA_PRICE_FLOOR=PRICE_FLOOR;
+export function betaLimit(m:{before:number;priorPrice?:number|null}) {
+  return moveBase(m)*BETA_LIMIT;
+}
+/** Specialist and operating checks of a valued headline against the price. Each stays on the page and in the audit;
+ * neither holds the release while the headline and the quote are present on both sides. A specialist's value against
+ * its price (Progressive at 0.52x, Robinhood at 0.50x on Dec 11, 2026, against a 0.5x floor) moves with the quote alone. */
+export const PRICE_CHECKS:readonly string[]=["output:dcfToPrice","specialist:valueToPrice"];
 export function riskNoise(c:Pick<Coverage,"ticker"|"field"|"reason">,
   moves:readonly Pick<Move,"ticker"|"before"|"after"|"contributions">[]) {
   if(!(c.field==="peerBetaMedian" || c.field==="startingBeta") || c.reason!=="beta move over 10%")return false;
@@ -72,7 +88,7 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
       reviewed(reviews,m.ticker,"valuation",m.before,m.after,m.contributions.betas);
     if(Math.abs(m.contributions.residual??0)>1e-6 || (m.before!=null && m.after!=null &&
         Object.keys(m.contributions).length!==5)) holds.push(m.ticker+" incomplete attribution");
-    if(m.before!==null && m.after!==null && Math.abs(m.contributions.betas)>Math.abs(m.before)*0.1 && !valuation)
+    if(m.before!==null && m.after!==null && Math.abs(m.contributions.betas)>betaLimit({...m,before:m.before}) && !valuation)
       holds.push(m.ticker+" beta contribution over 10%"+attributed(m));
     if(withheld.includes(m.ticker) && m.after!==null)holds.push(m.ticker+" unresolved transaction displayed");
     for(const reason of m.reasons) {
@@ -101,7 +117,7 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
     if(!c.blocking)continue;
     if(c.reason==="availability or reason changed" && c.after===null) continue;
     if(c.reason==="coverage changed" && c.before===null && c.after!==null)continue;
-    if(c.field==="gate" && c.after==="output:dcfToPrice" &&
+    if(c.field==="gate" && typeof c.after==="string" && PRICE_CHECKS.includes(c.after) &&
       stage.moves.some(m=>m.ticker===c.ticker && m.after!==null && m.before!==null && m.quote!==null)) continue;
     const note=limitations[c.ticker];
     if(withheld.includes(c.ticker) && note?.withhold && c.field==="valuation" && c.before===null &&
@@ -168,15 +184,18 @@ async function main() {
   const result=calculateSecurities({origin:"live",friday,previousSession:prior.date,prior:previous,members,
     sec:baseline,announcements:[],snapshots,outside:filingData,history,subsidiaries:inputs.subsidiaries,collected:run.collected});
   const regression=verifyRegressions(result,history,session);
-  // A filed-basis release stays noted until this week's statements include a report filed on or after it.
-  const latestFiled=Object.fromEntries(Object.entries(snapshots).map(([t,f])=>[t,statementBasis(f).filed]));
+  // A hold or note retires once this week's saved statements reflect its filing (filingReflected, plan P3): the issuer's
+  // own 10-Q or 10-K whose figures run to a period ending on or after it, members' and outside peers' alike.
+  const statements=Object.fromEntries(Object.entries({...filingData,...snapshots}).map(([t,f])=>[t,statementBasis(f)]));
   const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>r.symbol in filingData)?filingData:undefined,
-    {pending:events.pending,releases:events.filedBasis,latestFiled});
+    {pending:events.pending,releases:events.filedBasis,statements});
   const {afterManifest:snapshot,financials,findings,coverageChanges,steps}=staged;
   // Every held value is the prior register's or the prior release's own headline, and every filing that left the
   // register was cleared (both rebuilt again in verifyProposal, from main's own release).
   verifyRegister(staged.register,staged.priorRegister,staged.priorHeadlines);
-  verifyCleared(staged.register,staged.priorRegister,t=>latestFiled[t] ?? null);
+  verifyCleared(staged.register,staged.priorRegister,t=>statements[t] ?? null);
+  // Issuers that left the register: by a reviewed decision or by their saved statements.
+  const released=staged.priorRegister.issuers.map(i=>i.ticker).filter(t=>!staged.register.issuers.some(i=>i.ticker===t)).sort();
   const anomaly=withheldAnomaly(staged.register,staged.priorRegister);
   // Withheld issuers' models are compared too (stageData), so every valuation
   // hold below still applies to them. Only reviewed transaction withholds blank.
@@ -191,7 +210,7 @@ async function main() {
     splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),
     providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
     financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds,
-    register:staged.register,released:events.released};
+    register:staged.register,released};
   writeFileSync(join(home,"evidence.json"),JSON.stringify(evidence,null,2));
   const patch=execFileSync("git",["diff","--binary","--full-index","--no-ext-diff",base,tree.tree],{maxBuffer:350*1024*1024});
   writeFileSync(join(home,"data.patch"),patch,{flag:"wx"});
@@ -202,12 +221,12 @@ async function main() {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY!,[
     "### Friday "+session,"",market.size-1+" closes plus the index, "+regression.weekly+" weekly and "+regression.monthly+" monthly regressions.",
     counts.periodic+" periodic reports, "+details.distinctFilings+" event filings, "+counts.deferred+" deferred. Withheld for transactions "+(events.withheld.join(", ")||"none")+".",
-    staged.register.issuers.length+" issuers withheld pending SEC review; "+staged.register.releases.length+" earnings releases noted on the filed statements (listed below).",
+    staged.register.issuers.length+" issuers withheld pending SEC review; "+staged.register.releases.length+" filings noted on the filed statements (listed below).",
     Object.entries(rates).map(([k,v])=>k+" "+v.asOf).join(", ")+".",
     financials.counts.companies+" reconciled companies, "+financials.limitations.length+" known limitations.",
     snapshot.reviewed+" reviewed briefs, "+snapshot.local+" rule-based updates. "+findings.length+" explained moves.",
     "Staged candidate "+snapshot.id+". The collection outcome below says what happens to it.","",
-    registerSummary(staged.register,events.released,anomaly),
+    registerSummary(staged.register,released,anomaly),
   ].join("\n"));
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))void main().catch(error=>{recordHold(error); throw error;});

@@ -47,6 +47,12 @@ export interface UniverseEntry {
   reviewKeepsLead?: boolean;
   /** For a covered-different-lens company: why the DCF is not its main lens, in one plain sentence. */
   lens?: string;
+  /**
+   * True when the release the universe report last wrote published the comparables' lead and the DCF's terminal share
+   * gave it them: above 90%, or from 88% to 90% where they already led (src/workspace/lens.ts, terminalRule and
+   * recordedTerminalLead). Absent otherwise, including where the comparables' value was not meaningful and the DCF led.
+   */
+  terminalComps?: boolean;
   /** One of the 25 companies with hand-picked peers and golden tests. */
   featured?: boolean;
 }
