@@ -16,7 +16,11 @@ import {
   carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, registerSummary, symbolFor, verifyRegister,
 } from "../../scripts/refresh/pendingFilings";
 import { proposalReview } from "../../scripts/refresh/proposalReview";
-import { verifyComparison } from "../../scripts/refresh/verifyProposal";
+import { releaseModels, verifyComparison, verifyWithheld, type Models } from "../../scripts/refresh/verifyProposal";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { reviewTransactions } from "../../scripts/refresh/transactionReview";
 import { Activity } from "../../scripts/refresh/secActivity";
 import directory from "../../scripts/refresh/issuer-baseline.json";
@@ -31,6 +35,10 @@ import {
 vi.mock("server-only", () => ({}));
 
 const addDays = (date: string, days: number) => new Date(Date.parse(date + "T00:00:00Z") + days * 864e5).toISOString().slice(0, 10);
+/** The models main and the candidate compute for a synthetic week, as the verifier reconciles them on each tree. */
+const modelsOf = (audit: Audit, w: { next: Next }): { prior: Models; candidate: Models } => ({
+  prior: { headlines: audit.headlines as never, companies: audit.companies as never, betas: {} },
+  candidate: { headlines: w.next.headlines as never, companies: w.next.companies as never, betas: {} } });
 /** A later week's prior release: the week before it, as reconcile would audit it. */
 const asAudit = (next: Next) => ({ companies: next.companies, headlines: next.headlines }) as unknown as Audit;
 /** Members the comparison can contain: published, not the receipt issuer, not Progressive. */
@@ -384,10 +392,10 @@ describe("a comparison that leaves out or relabels a reason (review 4c)", () => 
     });
     const move = gone.moves.find((m) => m.ticker === changer)!;
     expect([move.reasons, move.methods]).toEqual([["availability", "method"], [from, null]]);
-    // The honest 500-row comparison starts from every published headline and names every reason.
-    const published_ = publishedHeadlines(screen.rows);
+    // The honest 500-row comparison starts from every model main computes and ends at the candidate's, naming every reason.
+    const models = modelsOf(audit, gone);
     expect(gone.moves.length).toBe(screen.rows.length);
-    expect(() => verifyComparison(gone.moves, gone.coverageChanges, published_, published)).not.toThrow();
+    expect(verifyComparison(gone.moves, gone.coverageChanges, models.prior, models.candidate)).toEqual(gone.gates);
     const honest = reviewChanges(gone, []);
     expect(honest.filter((i) => i.ticker === changer).map((i) => i.containment)).toEqual([
       { kind: "availability", subject: "value", from: "available", to: "unavailable" },
@@ -402,7 +410,7 @@ describe("a comparison that leaves out or relabels a reason (review 4c)", () => 
     const rows = gone.moves.map((m) => m.ticker === changer ? { ...m, reasons: m.reasons.filter((r) => r !== "availability") } : m);
     const partial = PendingFilings.parse({ ...register, issuers: register.issuers.map((i) => i.ticker === changer
       ? { ...i, checks: i.checks!.filter((c) => c.kind === "method") } : i) });
-    expect(() => verifyComparison(rows, gone.coverageChanges, published_, published)).toThrow(changer + " comparison omits availability");
+    expect(() => verifyComparison(rows, gone.coverageChanges, models.prior, models.candidate)).toThrow(changer + " comparison omits availability");
     // The review raises the availability containment from the figures, so the partial register fails the rebuild...
     const issues = reviewChanges({ ...gone, moves: rows }, []);
     const byText = (list: typeof issues) => [...list].sort((a, b) => a.text.localeCompare(b.text));
@@ -417,15 +425,85 @@ describe("a comparison that leaves out or relabels a reason (review 4c)", () => 
 
     // A comparison that starts from another value than the one published.
     const moved = gone.moves.map((m) => m.ticker === "PGR" ? { ...m, before: m.before! * 1.01 } : m);
-    expect(() => verifyComparison(moved, gone.coverageChanges, published_, published)).toThrow("PGR comparison does not start from the published headline");
+    expect(() => verifyComparison(moved, gone.coverageChanges, models.prior, models.candidate)).toThrow("PGR comparison does not start from main's model");
     // A coverage change relabelled as one that holds less: Progressive's newly failed check as resolved.
     const failed = gone.coverageChanges.find((c) => c.ticker === "PGR" && c.field === "gate")!;
     expect(failed).toMatchObject({ after: gate, reason: "new failed check", blocking: true });
     const relabelled = gone.coverageChanges.map((c) => c === failed ? { ...c, reason: "resolved check", blocking: false } : c);
-    expect(() => verifyComparison(gone.moves, relabelled, published_, published)).toThrow("PGR gate resolved check does not match its values");
-    expect(() => verifyComparison(gone.moves, gone.coverageChanges.map((c) => c === failed ? { ...c, blocking: false } : c), published_, published))
+    expect(() => verifyComparison(gone.moves, relabelled, models.prior, models.candidate)).toThrow("PGR gate resolved check does not match its values");
+    expect(() => verifyComparison(gone.moves, gone.coverageChanges.map((c) => c === failed ? { ...c, blocking: false } : c), models.prior, models.candidate))
       .toThrow("does not match its values");
+    // A coverage change left out, or a failed check the candidate's model does not have.
+    expect(() => verifyComparison(gone.moves, gone.coverageChanges.filter((c) => c !== failed), models.prior, models.candidate))
+      .toThrow("The coverage comparison differs from the models");
   }, 120_000);
+
+  it("is rebuilt from the models, so a method change cannot be left out (review of 7290d3c3)", async () => {
+    // The reviewer's case: the changer moves from its method to another at +5%, and the comparison deletes the method
+    // change and its reason, beside an empty register. The candidate's model still changes method.
+    const { audit, changer, from, to, week: w } = await acceptanceWeek();
+    const models = modelsOf(audit, w);
+    const move = w.moves.find((m) => m.ticker === changer)!;
+    expect([move.reasons, move.methods]).toEqual([["method"], [from, to]]);
+    const suppressed = w.moves.map((m) => m.ticker === changer ? { ...m, reasons: [], methods: undefined } : m);
+    expect(() => verifyComparison(suppressed, w.coverageChanges, models.prior, models.candidate))
+      .toThrow(changer + " comparison does not end at the candidate's model");
+    // Keeping the methods but dropping the reason is caught too.
+    expect(() => verifyComparison(w.moves.map((m) => m.ticker === changer ? { ...m, reasons: [] } : m), w.coverageChanges, models.prior, models.candidate))
+      .toThrow(changer + " comparison omits method");
+    // A row left out, or one for an issuer the models do not have.
+    expect(() => verifyComparison(w.moves.filter((m) => m.ticker !== changer), w.coverageChanges, models.prior, models.candidate))
+      .toThrow("The comparison's issuers differ from the models");
+  }, 120_000);
+
+  it("is rebuilt from the models, so values cannot be withdrawn by listing issuers as withheld (Gemini review of 7290d3c3)", async () => {
+    // 15 members set to no value, with the availability and method reasons a reviewed decision would excuse, listed as
+    // withheld beside an empty register. The candidate's models still value them, and no decision on record withholds them.
+    const { audit } = await release();
+    const w = week(audit);
+    const models = modelsOf(audit, w);
+    const fifteen = (await containable(15));
+    const blanked = w.moves.map((m) => fifteen.includes(m.ticker) ? { ...m, after: null, change: null, reasons: ["availability", "method"],
+      methods: [headline(w.next, m.ticker).method, null] as [string | null, string | null] } : m);
+    expect(() => verifyComparison(blanked, w.coverageChanges, models.prior, models.candidate))
+      .toThrow(fifteen[0] + " comparison does not end at the candidate's model");
+    const activity = Activity.parse({ schema: 2, previous: published.asOf, session, sampled: session + "T23:00:00.000Z",
+      digest: "a".repeat(64), expected: new Set(directory.map((r) => r.cik_str)).size, checked: new Set(directory.map((r) => r.cik_str)).size,
+      interrupted: false, failures: [], changes: [] });
+    expect(() => verifyWithheld(activity, published, fifteen)).toThrow("Withheld issuers differ from the decisions on record");
+    expect(verifyWithheld(activity, published, reviewTransactions(activity, [], published).withheld))
+      .toEqual(reviewTransactions(activity, [], published).withheld);
+  }, 120_000);
+
+  it("starts every move, a held issuer's included, from main's own model (Gemini review of 7290d3c3)", async () => {
+    // The verifier skipped the baseline of an issuer the prior register held. Each held issuer's move now starts from
+    // main's unmasked model like every other; a held issuer is chosen if the release has one, else any member.
+    const { audit } = await release();
+    const w = week(audit);
+    const models = modelsOf(audit, w);
+    const ticker = published.issuers.find((i) => isMember(i.ticker) && w.moves.some((m) => m.ticker === i.ticker && m.before !== null))?.ticker ??
+      w.moves.find((m) => m.before !== null)!.ticker;
+    const shifted = w.moves.map((m) => m.ticker === ticker ? { ...m, before: m.before! * 1.2 } : m);
+    expect(() => verifyComparison(shifted, w.coverageChanges, models.prior, models.candidate)).toThrow(ticker + " comparison does not start from main's model");
+  }, 120_000);
+});
+
+describe("the models the verifier compares", () => {
+  const git = (...args: string[]) => { try { return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; } };
+  // A data tree copied without its repository (the rehearsal's extra-pending trees) has no candidate to check out.
+  it.skipIf(git("rev-parse", "--is-inside-work-tree") !== "true")("are reconciled on each tree in its own process, with the network off", async () => {
+    const { audit } = await release();
+    const home = mkdtempSync(join(tmpdir(), "verify-models-"));
+    try {
+      const models = releaseModels(git("write-tree")!, home);
+      // Main's side is this checkout, as the stage reconciled it; the candidate is the tree in the index, checked out apart.
+      expect(models.prior.headlines).toEqual(audit.headlines);
+      expect(models.candidate.headlines.map((h) => h.ticker)).toEqual(audit.headlines.map((h) => h.ticker));
+      expect(readdirSync(home)).toEqual([]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 240_000);
 });
 
 describe("the failing checks the evidence records", () => {

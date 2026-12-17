@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
-import { readFileSync,writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync } from "node:fs";
+import { dirname,join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { sha,digest } from "../../src/data/contentDigest";
@@ -14,17 +15,17 @@ import { pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
-import { PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
+import { PendingFilings, publishedHeadlines, verifyRegister } from "./pendingFilings";
 import { reviewChanges } from "./liveStage";
 import { type Unmapped, unmappedIssue, verifyContainment, verifyGates } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
 import { readableReports, reportTicker } from "./liveFilings";
 import { type Activity, activityCounts, reportKey, reviewCounts } from "./secActivity";
 import { SecProbeReport } from "./secProbe";
-import { coverageReasons, type Move, requiredReasons } from "./moves";
+import { compare, compareCoverage, coverageReasons, type Move, requiredReasons } from "./moves";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { verifyCleared } from "./transactionReview";
+import { reviewTransactions, verifyCleared } from "./transactionReview";
 import { statementBasis, type StatementBasis } from "../../src/data/universe/filingHolds";
 
 // A review verdict is final for this Friday: record it so the catch-up crons
@@ -89,29 +90,93 @@ export function verifyReports(activity:Activity,read:readonly {cik:string;access
   return [...untied,...failures.values()];
 }
 
+type Headline = Parameters<typeof compare>[0][number] & { gap?: number | null };
+type Company = Parameters<typeof compareCoverage>[0][number];
+/** A release's models as reconcile.ts audits them (each member's headline and checks), and its beta regressions. */
+export type Models = { headlines: readonly Headline[]; companies: readonly Company[]; betas: Parameters<typeof compareCoverage>[2] };
+
+const OFFLINE = join(dirname(fileURLToPath(import.meta.url)), "offline.cjs");
 /**
- * The comparison the evidence carries, classified here: every reason a move's own figures require (moves.ts
- * requiredReasons) and a coverage change's values allow (coverageReasons), and each published issuer's prior headline as
- * main serves it. A comparison that leaves out or relabels a reason, or starts from another value, is rejected.
- * `published` are main's Terminal rows; an issuer the prior register withholds is compared on its model's own value.
+ * reconcile.ts over the checkout at `root`, in its own process with the network off, as the stage runs it on each side
+ * (stageData.ts): every member's unmasked headline and failing checks, and the beta regressions saved there.
+ */
+export function reconciledModels(root: string, scratch: string): Models {
+  const out = join(scratch, "financials-" + randomUUID() + ".json");
+  execFileSync(process.execPath, ["--conditions=react-server", "--import", "tsx", "scripts/refresh/reconcile.ts", "--out", out], {
+    cwd: root, stdio: ["ignore", "ignore", "inherit"], timeout: 10 * 60 * 1000,
+    // Only what reconcile needs, as the stage runs it: no token or contact reaches it, and it reads no network.
+    env: Object.fromEntries(Object.entries({ PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: process.env.NODE_ENV,
+      DATA_MODE: "demo", NEXT_TELEMETRY_DISABLED: "1", NODE_OPTIONS: "--require " + OFFLINE }).filter(([, v]) => v !== undefined)) as unknown as NodeJS.ProcessEnv,
+  });
+  const report = JSON.parse(readFileSync(out, "utf8"));
+  assert(report.ok, "The models do not reconcile");
+  return { headlines: report.headlines, companies: report.companies,
+    betas: JSON.parse(readFileSync(join(root, "src/data/reference/betas.json"), "utf8")).betas };
+}
+
+/**
+ * The candidate tree, checked out on its own under `scratch` (here it is only in the index), with this checkout's
+ * packages. verifyTree has already required that it changes data paths alone, so its code is this checkout's.
+ */
+export function checkoutTree(tree: string, scratch: string): string {
+  const root = join(scratch, "candidate");
+  const env = { ...process.env, GIT_INDEX_FILE: join(scratch, "candidate.index") };
+  execFileSync("git", ["read-tree", tree], { env });
+  execFileSync("git", ["checkout-index", "--all", "--force", "--prefix=" + root + "/"], { env });
+  symlinkSync(join(process.cwd(), "node_modules"), join(root, "node_modules"), "dir");
+  return root;
+}
+
+/** The models main publishes from and the candidate tree computes, each reconciled on its own tree. */
+export function releaseModels(tree: string, home: string): { prior: Models; candidate: Models } {
+  const scratch = mkdtempSync(join(home, "models-"));
+  try {
+    return { prior: reconciledModels(process.cwd(), scratch), candidate: reconciledModels(checkoutTree(tree, scratch), scratch) };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The comparison the evidence carries, rebuilt here from the models main and the candidate compute (`prior` and
+ * `candidate`, releaseModels): every member is in it once; each move starts from main's own unmasked headline and price,
+ * a held issuer's included, and ends at the candidate's, with each side's method, and names every reason those figures
+ * require; the coverage comparison is the one their checks and betas give. Only the attribution is the stage's, and
+ * reviewChanges and the proposal review check it. Returns each member's failing checks in the candidate, which
+ * containment is measured against. (Review of 7290d3c3: a comparison that dropped GOOGL's change from DCF to peer
+ * EV/EBITDA and its reason passed, and so did one that set 15 members unavailable.)
  */
 export function verifyComparison(rows:readonly Move[],coverageChanges:readonly {ticker:string;field:string;before:unknown;after:unknown;reason:string;blocking:boolean}[],
-  published:readonly PublishedHeadline[],prior:PendingFilings) {
-  const held=new Set(prior.issuers.map(i=>i.ticker));
-  const byTicker=new Map(published.map(h=>[h.ticker,h]));
+  prior:Models,candidate:Models):Record<string,string[]> {
+  const derived=new Map(compare([...prior.headlines],[...candidate.headlines]).map(m=>[m.ticker,m]));
+  assert.deepEqual(rows.map(m=>m.ticker).sort(),[...derived.keys()].sort(),"The comparison's issuers differ from the models");
   for(const m of rows) {
-    const missing=requiredReasons(m).filter(r=>!m.reasons.includes(r));
+    const d=derived.get(m.ticker)!;
+    assert(m.before===d.before && (m.priorPrice ?? null)===d.priorPrice,m.ticker+" comparison does not start from main's model");
+    assert(m.after===d.after && m.change===d.change && m.quote===d.quote && isDeepStrictEqual(m.methods,d.methods),
+      m.ticker+" comparison does not end at the candidate's model");
+    const missing=[...new Set([...d.reasons,...requiredReasons(m)])].filter(r=>!m.reasons.includes(r));
     assert(!missing.length,m.ticker+" comparison omits "+missing.join(", "));
-    const p=byTicker.get(m.ticker);
-    if(!p || held.has(m.ticker)) continue;
-    assert(m.before===p.value && (m.priorPrice ?? null)===p.price && (!m.methods || m.methods[0]===p.method),
-      m.ticker+" comparison does not start from the published headline");
   }
   for(const c of coverageChanges) {
     const allowed=coverageReasons(c as never);
     assert(allowed.some(a=>a.reason===c.reason && a.blocking===c.blocking),
       c.ticker+" "+c.field+" "+c.reason+" does not match its values");
   }
+  assert.deepEqual(coverageChanges,compareCoverage([...prior.companies],[...candidate.companies],prior.betas,candidate.betas),
+    "The coverage comparison differs from the models");
+  return Object.fromEntries(candidate.companies.map(c=>[c.ticker,[...c.warnings]]));
+}
+
+/**
+ * The issuers a reviewed decision withholds, from the SEC activity and the decisions on main (transactionReview.ts), never
+ * the evidence's list (`listed`), which must agree: a listed issuer's availability and method changes are excused
+ * (Gemini review of 7290d3c3: 15 members listed as withheld, with an empty register, set no value and passed).
+ */
+export function verifyWithheld(activity:Activity,prior:PendingFilings,listed:readonly string[]):string[] {
+  const withheld=reviewTransactions(activity,[],prior).withheld;
+  assert.deepEqual([...listed].sort(),withheld,"Withheld issuers differ from the decisions on record");
+  return withheld;
 }
 
 // Runs on the unmodified trusted main checkout, without a write token.
@@ -189,14 +254,19 @@ async function main() {
     return saved ? new Set(saved.filings.map(f=>f.accession)) : null;
   });
   assert.deepEqual(containment.unmapped,unmapped,"The reports not read differ from the SEC activity's");
-  // Containment, rebuilt from the comparison the evidence records, classified here: a reason for every issuer entering,
-  // staying in and leaving it, the limit, and no shared failure (containment.ts).
+  // The comparison, rebuilt from the models main and the candidate tree compute, each reconciled on its own tree; the
+  // failing checks containment is measured against are the candidate's own.
+  const models=releaseModels(tree,home);
+  const gates=verifyComparison(report.rows,report.coverageChanges,models.prior,models.candidate);
+  for(const [ticker,failing] of Object.entries(containment.gates))
+    assert(isDeepStrictEqual(failing,gates[ticker] ?? []),ticker+" failed checks differ from the candidate's model");
+  const withheld=verifyWithheld(sec.activity,priorRegister,report.withheld);
+  // Containment, rebuilt from that comparison: a reason for every issuer entering, staying in and leaving it, the limit,
+  // and no shared failure (containment.ts).
   const statements=(ticker:string)=>members.includes(ticker) ? statementBasis(show("src/data/demo/"+ticker+".json").financials) : null;
-  const { screenRows } = await import("../../src/components/landing/screenData");
-  verifyComparison(report.rows,report.coverageChanges,publishedHeadlines(await screenRows()),priorRegister);
-  verifyGates(priorRegister,register,containment.gates,report.coverageChanges);
+  verifyGates(priorRegister,register,gates,report.coverageChanges);
   verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
-    report.withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue)],{gates:containment.gates,statements},members.length);
+    withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue)],{gates,statements},members.length);
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
     const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],
@@ -220,7 +290,7 @@ async function main() {
   const requiredProviders=[...weeklyPolicy.required];
   const decision=verdict({run,snapshot,previous,tree,pathsHash,origin:"live",partial:false,
     requiredProviders,approvedProviders:report.providers,reviewRequired:true,
-    ...proposalReview({...report,priorRegister},periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
+    ...proposalReview({...report,withheld,priorRegister},periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
       reviewsFor(snapshot.date)),
     checks:checks.map(step=>({step,snapshot:snapshot.id,tree,result:"passed",...receipts[step],
       attempts:step in checked?ci.run_attempt:1}))},weeklyPolicy);
