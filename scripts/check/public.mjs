@@ -191,7 +191,9 @@ for (const [driver, width, height] of sizes) {
       await checkDate();
       if (!sameTab) await inspect("terminal");
       await visit("/company/HCA?view=memo");
-      await activate(page.getByRole("link", { name: "Reviewed research · " + stampDate(archive.asOf) }));
+      const archiveLink = page.locator('a[href="/research/HCA"]');
+      assert((await archiveLink.getAttribute("aria-label") ?? await archiveLink.innerText()).includes(stampDate(archive.asOf)));
+      await activate(archiveLink);
       await page.locator("#research ol li").first().waitFor();
       assert.equal(new URL(page.url()).pathname, "/research/HCA");
       assert.equal(await page.locator("#research ol li").count(), archive.citations.length);

@@ -2,6 +2,16 @@ import type { ReactNode } from "react";
 import type { Memo } from "@/ai/memo";
 import { memoScale, type MemoSegment } from "@/ai/memoText";
 
+/**
+ * A figure as the memo states it, with the scale written after it ("$1,340 million"): what selecting it shows and
+ * says, the same amount Cited figures lists for it (memoCitations).
+ */
+export function memoAmount(segments: MemoSegment[], index: number): string {
+  const segment = segments[index]!;
+  const next = segments[index + 1];
+  return segment.text + (next?.kind === "text" ? memoScale(next.text) : "");
+}
+
 // Keep a figure, its scale and adjacent punctuation together on narrow screens.
 export function renderMemoProse(segments: MemoSegment[], figure: (part: Extract<MemoSegment, { kind: "figure" }>, index: number) => ReactNode) {
   const output: ReactNode[] = [];

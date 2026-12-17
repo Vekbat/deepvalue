@@ -93,6 +93,7 @@ const SPOKEN_FORM: Record<FigureSource["kind"], string> = {
   estimated: ", estimated",
   input: ", an assumption",
   entry: ", entered by you",
+  stored: ", stored with a dated memo",
   model: "",
   missing: ", not available",
 };

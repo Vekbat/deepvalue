@@ -17,6 +17,7 @@ const KIND_LABEL: Record<FigureSource["kind"], string> = {
   estimated: "Estimated: the filings do not state this line",
   input: "Assumption",
   entry: "Entered by you",
+  stored: "Stored with a dated memo",
   model: "Computed by the model",
   missing: "Not available",
 };
@@ -150,6 +151,7 @@ const PANEL_FORM: Record<FigureSource["kind"], string> = {
   estimated: "italic",
   input: "text-input border-b border-dotted border-current",
   entry: "",
+  stored: "",
   model: "",
   missing: "text-ink-3",
 };
@@ -258,6 +260,7 @@ function SourceDetail({ source, result, label }: { source: FigureSource; result:
         </>
       );
     case "entry":
+    case "stored":
       return <p>{source.note}</p>;
     case "missing":
       return <p>{source.reason}</p>;

@@ -51,6 +51,10 @@ export interface DataSourceInfo {
 export interface WorkspaceData {
   reviewedAsOf?: string;
   savedMemo?: import("@/workspace/brief").SavedMemo;
+  /** The reviewed memo, dated, once the evidence has moved on (src/workspace/datedMemo.ts). */
+  datedMemo?: import("@/workspace/datedMemo").DatedMemo;
+  /** A dated memo a rule has withdrawn: its close and why. */
+  memoRefresh?: import("@/workspace/datedMemo").MemoRefresh;
   company: CompanyFinancials;
   quote: MarketQuote | null;
   reference: CostOfCapitalReference;
