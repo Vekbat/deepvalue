@@ -186,9 +186,9 @@ describe("memo lane: the spending guard", () => {
   });
 
   it("takes the reviewer's price only for exactly its model, and caps only as plain dollar amounts", () => {
-    expect(reviewerPrice("gpt-6.3-astra:5/40", "gpt-6.3-astra")).toEqual({ input: 5, output: 40, cache: { read: 0.05, write: 1.25 } });
+    expect(reviewerPrice("gpt-6.3-astra:8/40", "gpt-6.3-astra")).toEqual({ input: 8, output: 40, cache: { read: 0.05, write: 1.25 } });
     expect(reviewerPrice("gpt-6.3-astra:0/40", "gpt-6.3-astra")).toBeNull();
-    expect(reviewerPrice("gpt-6.3:5/40", "gpt-6.3-astra")).toBeNull();
+    expect(reviewerPrice("gpt-6.3:8/40", "gpt-6.3-astra")).toBeNull();
     expect(reviewerPrice(undefined, "gpt-6.3-astra")).toBeNull();
     expect(dollars(undefined, 60)).toBe(60);
     expect(dollars(" 75.50 ", 60)).toBe(75.5);

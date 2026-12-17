@@ -373,31 +373,31 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
   it("counts every timed-out review at its ceiling, so retries cannot take the run past its allowance (the $140 month repro)", async () => {
     // $140 spent this month, a $60 run cap and a $200 month cap: $60 to spend. Every first review attempt times out,
     // and a timed-out request may still have run and been billed; every retry succeeds. Synchronous reviews, at twice
-    // the Batch price set (5/40).
-    const env = { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:2.5/20", DEEPVALUE_MEMO_RUN_CAP_USD: "60", DEEPVALUE_MEMO_MONTH_CAP_USD: "200", DEEPVALUE_MEMO_REVIEW_MODE: "sync" };
+    // the Batch price set: the official $8/$40.
+    const env = { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:4/20", DEEPVALUE_MEMO_RUN_CAP_USD: "60", DEEPVALUE_MEMO_MONTH_CAP_USD: "200", DEEPVALUE_MEMO_REVIEW_MODE: "sync" };
     const reviewer = mockReviewer((job, attempt) => attempt === 1 ? { id: job.id, ok: false, kind: "timeout", message: "The review timed out", usage: null }
       : job.id.startsWith("p") ? reject() : approve());
     const lane = await runLane(ALL, mockDrafter(), reviewer, { env, monthToDate: 140 });
     const { p, cfg, drafts, reviews, result } = lane;
     expect(p.allowance!.dollars).toBe(60);
-    expect(p.jobs.length).toBeGreaterThan(40);
+    expect(p.jobs.length).toBeGreaterThan(30);
     const ceiling = (id: string) => reviewCeiling(cfg.reviewer, REVIEW_SYSTEM, reviewer.calls.find((c) => c.id === id)!.user);
     // What the run records: drafts at their usage, each timed-out review at its ceiling, each answered one at its usage.
     const timedOut = reviewer.calls.filter((c, n) => reviewer.calls.findIndex((d) => d.id === c.id) === n);
     const answered = reviewer.calls.filter((c, n) => reviewer.calls.findIndex((d) => d.id === c.id) !== n);
-    const worst = drafts.spent + timedOut.reduce((sum, c) => sum + ceiling(c.id), 0) + answered.length * actualCost({ input: 5, output: 40 }, usage(6000, 2000));
+    const worst = drafts.spent + timedOut.reduce((sum, c) => sum + ceiling(c.id), 0) + answered.length * actualCost({ input: 8, output: 40 }, usage(6000, 2000));
     expect(reviews.unknown.requests).toBe(timedOut.length);
     expect(result.spend.total).toBeCloseTo(worst, 9);
     expect(result.spend.unknown.requests).toBe(timedOut.length);
     // Before, a timed-out request was recorded at nothing: the ledger would have shown only the answered reviews.
-    const reported = drafts.spent + answered.length * actualCost({ input: 5, output: 40 }, usage(6000, 2000));
+    const reported = drafts.spent + answered.length * actualCost({ input: 8, output: 40 }, usage(6000, 2000));
     expect(result.spend.total - reported).toBeGreaterThan(20);
     // Even if every timed-out request ran and was billed in full, the run stayed within its $60.
     expect(result.spend.total).toBeLessThanOrEqual(60);
   });
 
   it("stops reviewing at the cap when timed-out reviews use it up", async () => {
-    const env = { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:2.5/20", DEEPVALUE_MEMO_RUN_CAP_USD: "60", DEEPVALUE_MEMO_MONTH_CAP_USD: "200", DEEPVALUE_MEMO_REVIEW_MODE: "sync" };
+    const env = { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:4/20", DEEPVALUE_MEMO_RUN_CAP_USD: "60", DEEPVALUE_MEMO_MONTH_CAP_USD: "200", DEEPVALUE_MEMO_REVIEW_MODE: "sync" };
     // Every attempt times out: each memo's review costs two ceilings, and the plan held back one.
     const reviewer = mockReviewer((job) => job.id.startsWith("p") ? reject()
       : { id: job.id, ok: false, kind: "timeout", message: "The review timed out", usage: null });
