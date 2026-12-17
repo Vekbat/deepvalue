@@ -1,6 +1,8 @@
 // The reviewed memo as dated research once a refresh moves its evidence: what the server serves (savedMemos.ts) and
-// what the Memo tab shows (MemoTab.tsx, SavedBrief.tsx, DatedMemo.tsx). The refreshed index here is a fixture: the
-// committed briefs.json pins every memo on its current evidence, which must serve exactly what it served before.
+// what the Memo tab shows (MemoTab.tsx, SavedBrief.tsx, DatedMemo.tsx). Two parts, so the suite passes on any snapshot
+// a refresh can publish (the committed Dec 11 one, a later week, any hold register):
+// - the reviewed Dec 11 memos are fixed, so a refreshed index built from them is a fixture here;
+// - the published index (briefs.json), the live brief's close and the holds are read from the snapshot under test.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
@@ -11,10 +13,13 @@ import { MemoTab } from "@/components/tabs/MemoTab";
 import { KindWorkspace } from "@/components/workspace/KindWorkspace";
 import { WorkspaceProvider, type WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { resolveDataSources } from "@/data/sources";
+import { filingHold } from "@/data/universe/filingHolds";
 import type { PublishedBrief, SavedBrief } from "@/workspace/brief";
-import { storedEvidence, type DatedMemo, type DatedPin, type MemoRefresh } from "@/workspace/datedMemo";
+import { closeLabel, memoAnchor, staleCodes, storedEvidence, type DatedMemo, type DatedPin, type MemoRefresh } from "@/workspace/datedMemo";
+import { longDate } from "@/workspace/format";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
 import { loadCompany } from "@/workspace/load";
+import { readMemoBasis } from "@/workspace/memoBasis";
 import { datedMemoFor, savedMemoFor } from "@/workspace/savedMemos";
 
 vi.mock("server-only", () => ({}));
@@ -28,6 +33,26 @@ type Draft = SavedBrief & { evidence: string };
 const drafts: Record<string, Draft> = JSON.parse(readFileSync("src/ai/saved/memos-2026-12-11.json", "utf8"));
 const index = archive as Record<string, PublishedBrief>;
 const source = resolveDataSources({ DATA_MODE: "demo" });
+const basis = readMemoBasis();
+/** The close the memo set was reviewed on: fixed, whatever the snapshot under test. */
+const REVIEWED = basis.asOf;
+const held = (ticker: string) => filingHold(ticker) !== undefined;
+/**
+ * A subject the snapshot under test publishes: the preferred issuer unless the hold register withholds it, otherwise
+ * the first unheld issuer of the same kind (and, where asked, the same trait), so each case keeps its coverage.
+ */
+function subject(preferred: string, same: (ticker: string) => boolean): string {
+  const found = [preferred, ...Object.keys(basis.issuers).sort()].find((t) => !held(t) && Object.hasOwn(drafts, t) && same(t));
+  if (!found) throw new Error("No unheld subject like " + preferred);
+  return found;
+}
+const kindOf = (ticker: string) => basis.issuers[ticker]!.kind;
+const headlineWithheld = (ticker: string) => memoAnchor(storedEvidence(drafts[ticker]!.evidence)!, basis.issuers[ticker]!)?.headline === null;
+const OPERATING = [subject("APD", (t) => kindOf(t) === "operating" && !headlineWithheld(t)),
+  subject("COST", (t) => kindOf(t) === "operating" && !headlineWithheld(t) && t !== "APD"),
+  // A memo written while the valuation was withheld: no headline in its stored evidence.
+  subject("MRNA", (t) => kindOf(t) === "operating" && headlineWithheld(t))];
+const SPECIALISTS = [subject("WFC", (t) => kindOf(t) === "bank"), subject("PLD", (t) => kindOf(t) === "reit"), subject("BX", (t) => kindOf(t) === "parts")];
 /** The operating workspace around its Memo tab. */
 const withTab = (data: WorkspaceData) => ({ data, children: createElement(MemoTab) });
 const visible = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"')
@@ -37,7 +62,7 @@ const words = (text: string) => text.replace(/[^A-Za-z]+/g, " ").trim();
 /** A Dec 18 index entry: the local brief for the new evidence, pinned to the Dec 11 memo it replaces. */
 function refreshed(ticker: string, stale?: DatedPin["stale"]): Record<string, PublishedBrief> {
   const draft = drafts[ticker]!;
-  const dated: DatedPin = { digest: draft.digest, reviewDigest: draft.reviewDigest!, asOf: "2026-12-11", ...(stale ? { stale } : {}) };
+  const dated: DatedPin = { digest: draft.digest, reviewDigest: draft.reviewDigest!, asOf: REVIEWED, ...(stale ? { stale } : {}) };
   return { [ticker]: { digest: "f".repeat(64), savedOn: "2026-12-18", model: null, memo: { headline: "Brief", summary: "Check margins.",
     sections: [{ heading: "Forecast", paragraphs: ["Review the base case."] }], caveats: [] }, dated } };
 }
@@ -62,12 +87,19 @@ async function kindHtml(ticker: string, extra: Partial<KindWorkspaceData>) {
   return renderToStaticMarkup(createElement(KindWorkspace, { data, initialView: "memo" }));
 }
 
+/** The live brief's own label: the close of the snapshot under test, not the memo's. */
+async function liveLabel(ticker: string) {
+  const loaded = await loadCompany(ticker, source);
+  if (!loaded.ok || !loaded.data.quote) throw new Error(ticker);
+  return "Current model brief · Price on " + longDate(loaded.data.quote.asOf);
+}
+
 /** The dated section: after the live brief, its close first, every figure a stored-evidence cell at that close. */
 function expectDated(html: string, dated: DatedMemo, ticker: string) {
   const at = html.indexOf('id="reviewed-memo"');
   expect(at, ticker).toBeGreaterThan(html.indexOf("Current model brief"));
   const section = html.slice(at);
-  const label = section.indexOf("Reviewed memo · Dec 11, 2026 close");
+  const label = section.indexOf("Reviewed memo · " + closeLabel(REVIEWED));
   expect(label, ticker).toBeGreaterThan(0);
   expect(label, ticker).toBeLessThan(section.indexOf("<h2"));
   expect(html, ticker).toContain('href="#reviewed-memo"');
@@ -79,7 +111,7 @@ function expectDated(html: string, dated: DatedMemo, ticker: string) {
   const figures = memoSegments(memoText(dated.memo), request).filter((s) => s.kind === "figure");
   const cells = [...section.matchAll(/data-cell-id="dated\/[^"]+"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]!);
   expect(cells.length, ticker).toBe(figures.length);
-  for (const label of cells) expect(label, ticker).toMatch(/, at the Dec 11, 2026 close\. Show the stored evidence\.$/);
+  for (const label of cells) expect(label.endsWith(", at the " + closeLabel(REVIEWED) + ". Show the stored evidence."), ticker + " " + label).toBe(true);
   // Each is marked as stored with the memo, never as an entry the analyst made.
   const marks = [...section.matchAll(/data-cell-id="dated\/[^"]+"[^>]*data-source="([^"]+)"/g)].map((m) => m[1]);
   expect(marks.length, ticker).toBe(figures.length);
@@ -88,24 +120,52 @@ function expectDated(html: string, dated: DatedMemo, ticker: string) {
   expect(section, ticker).not.toMatch(/data-cell-id="memo\//);
 }
 
-describe("dated memos on the committed snapshot", () => {
-  it("serves no dated memo while every reviewed memo is pinned on its current evidence", async () => {
-    for (const [ticker, entry] of Object.entries(index)) {
+/** Each issuer's identity and close in the snapshot under test, as its page loads them. */
+type Snapshot = { quote: { asOf: string }; financials: { identity: { name: string; cik: string } } };
+let snapshots: Map<string, Snapshot> | undefined;
+const snapshot = (ticker: string): Snapshot => (snapshots ??= new Map(Object.keys(index).map((t) =>
+  [t, JSON.parse(readFileSync(`src/data/demo/${t}.json`, "utf8")) as Snapshot]))).get(ticker)!;
+
+describe("the published index on the snapshot under test", () => {
+  it("pins every unheld memo while the snapshot is still at the close the memos were reviewed on", () => {
+    // Unchanged evidence serves exactly what it served before: the reviewed memo as the current one, nothing dated.
+    for (const ticker of Object.keys(drafts)) {
+      if (snapshot(ticker).quote.asOf !== REVIEWED || held(ticker)) continue;
+      const entry = index[ticker]!;
       expect("reviewDigest" in entry && !("memo" in entry), ticker).toBe(true);
-      expect(await datedMemoFor(ticker, "Any"), ticker).toBeUndefined();
+    }
+  });
+
+  it("serves each issuer exactly what its entry says: the current memo, a dated one, a withdrawal or nothing", async () => {
+    for (const [ticker, entry] of Object.entries(index)) {
+      const result = await datedMemoFor(ticker, snapshot(ticker).financials.identity.name);
+      const pin = "memo" in entry ? entry.dated : undefined;
+      if (!pin) {
+        expect(result, ticker).toBeUndefined();
+        continue;
+      }
+      expect(pin.asOf, ticker).toBe(REVIEWED);
+      if (pin.stale !== undefined) {
+        expect(result, ticker).toEqual({ refresh: { asOf: REVIEWED, reasons: staleCodes(pin.stale) } });
+        // A held issuer's memo is always withdrawn by its hold; its page never asks (page.tsx).
+        if (held(ticker)) expect(pin.stale, ticker).toContain("filing-hold");
+        continue;
+      }
+      expect(held(ticker), ticker).toBe(false);
+      expect(result && "dated" in result && result.dated.asOf, ticker).toBe(REVIEWED);
     }
   });
 });
 
 describe("a reviewed memo after a refresh moves its evidence", () => {
   it("is served as dated research with its stored evidence, and no longer as the current memo", async () => {
-    for (const ticker of ["APD", "WFC", "PLD", "BX", "COST"]) {
+    for (const ticker of [...OPERATING, ...SPECIALISTS]) {
       const entry = refreshed(ticker);
       expect(await savedMemoFor(ticker, entry, drafts), ticker).toBeUndefined();
       const { result } = await served(ticker, entry);
       expect(result && "dated" in result, ticker).toBe(true);
       const dated = (result as { dated: DatedMemo }).dated;
-      expect(dated).toMatchObject({ asOf: "2026-12-11", savedOn: drafts[ticker]!.savedOn, model: "AI", reviewedBy: "AI" });
+      expect(dated).toMatchObject({ asOf: REVIEWED, savedOn: drafts[ticker]!.savedOn, model: "AI", reviewedBy: "AI" });
       expect(dated.memo, ticker).toEqual(drafts[ticker]!.memo);
       expect(dated.facts, ticker).toEqual(storedEvidence(drafts[ticker]!.evidence)!.facts);
     }
@@ -113,7 +173,7 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
 
   it("is withdrawn with its reasons, and never its text, once a rule marks it stale", async () => {
     const { result } = await served("APD", refreshed("APD", ["new-report", "price-move"]));
-    expect(result).toEqual({ refresh: { asOf: "2026-12-11", reasons: ["new-report", "price-move"] } satisfies MemoRefresh });
+    expect(result).toEqual({ refresh: { asOf: REVIEWED, reasons: ["new-report", "price-move"] } satisfies MemoRefresh });
     // Reasons that cannot be read withdraw the memo without a notice: never its text, never an empty explanation.
     for (const stale of [[], ["not-a-rule"], ["age", "not-a-rule"]]) {
       expect((await served("APD", refreshed("APD", stale))).result, JSON.stringify(stale)).toBeUndefined();
@@ -140,54 +200,56 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
   });
 
   it("shows beneath an operating company's live brief, every figure linked to its stored evidence at its close", async () => {
-    for (const ticker of ["APD", "COST", "MRNA"]) {
+    for (const ticker of OPERATING) {
       const { result } = await served(ticker);
       const dated = (result as { dated: DatedMemo }).dated;
       const html = await operatingHtml(ticker, { datedMemo: dated });
-      expect(html, ticker).toMatch(/<p class="[^"]*text-claret">Current model brief · Price on Dec 11, 2026<\/p>/);
+      expect(html, ticker).toMatch(new RegExp(`<p class="[^"]*text-claret">${await liveLabel(ticker)}</p>`));
       expectDated(html, dated, ticker);
-      expect(html, ticker).toContain("Stored evidence · Dec 11, 2026 close");
+      expect(html, ticker).toContain("Stored evidence · " + closeLabel(REVIEWED));
       expect(html, ticker).not.toContain("withdrawn while it is refreshed");
     }
   });
 
   it("shows beneath a specialist's live brief the same way", async () => {
-    for (const ticker of ["WFC", "PLD", "BX"]) {
+    for (const ticker of SPECIALISTS) {
       const { result } = await served(ticker);
       const dated = (result as { dated: DatedMemo }).dated;
       const html = await kindHtml(ticker, { datedMemo: dated });
-      expect(html, ticker).toContain("Current model brief · Price on Dec 11, 2026");
+      expect(html, ticker).toContain(await liveLabel(ticker));
       expectDated(html, dated, ticker);
     }
   });
 
   it("is replaced by a short notice, in words only, while it is refreshed", async () => {
-    const refresh: MemoRefresh = { asOf: "2026-12-11", reasons: ["price-move", "transaction-note"] };
-    const operating = visible(await operatingHtml("APD", { memoRefresh: refresh }));
-    const specialist = visible(await kindHtml("WFC", { memoRefresh: refresh }));
-    for (const [text, ticker] of [[operating, "APD"], [specialist, "WFC"]] as const) {
-      expect(text, ticker).toContain("The reviewed memo from the Dec 11, 2026 close is withdrawn while it is refreshed: "
+    const refresh: MemoRefresh = { asOf: REVIEWED, reasons: ["price-move", "transaction-note"] };
+    const [company, specialistTicker] = [OPERATING[0]!, SPECIALISTS[0]!];
+    const operating = visible(await operatingHtml(company, { memoRefresh: refresh }));
+    const specialist = visible(await kindHtml(specialistTicker, { memoRefresh: refresh }));
+    for (const [text, ticker] of [[operating, company], [specialist, specialistTicker]] as const) {
+      expect(text, ticker).toContain("The reviewed memo from the " + closeLabel(REVIEWED) + " is withdrawn while it is refreshed: "
         + "the share price moved more than 10% and a transaction note changed. This brief is calculated from the latest close.");
       expect(text, ticker).toContain("Current model brief");
-      expect(text, ticker).not.toContain("Reviewed memo · Dec 11, 2026 close");
+      expect(text, ticker).not.toContain("Reviewed memo · " + closeLabel(REVIEWED));
       expect(words(text), ticker).not.toContain(words(drafts[ticker]!.memo.summary));
     }
   });
 
   it("is never shown partly: a figure its stored evidence does not hold drops the whole dated memo", async () => {
-    const { result } = await served("APD");
+    const ticker = OPERATING[0]!;
+    const { result } = await served(ticker);
     const dated = (result as { dated: DatedMemo }).dated;
     const invented = { ...dated, memo: { ...dated.memo, summary: dated.memo.summary + " It trades at 99.9x." } };
-    const html = await operatingHtml("APD", { datedMemo: invented });
+    const html = await operatingHtml(ticker, { datedMemo: invented });
     expect(html).not.toContain('id="reviewed-memo"');
     expect(html).not.toContain("99.9x");
     expect(html).not.toContain('href="#reviewed-memo"');
     const undated = { ...dated, memo: { ...dated.memo, summary: dated.memo.summary + " Since Dec 1, 2026 it has fallen." } };
-    expect(await operatingHtml("APD", { datedMemo: undated })).not.toContain('id="reviewed-memo"');
+    expect(await operatingHtml(ticker, { datedMemo: undated })).not.toContain('id="reviewed-memo"');
   });
 
   it("leaves the Memo tab as it was when there is no reviewed memo at all", async () => {
-    const html = await operatingHtml("APD", {});
+    const html = await operatingHtml(OPERATING[0]!, {});
     expect(html).toContain("Current model brief");
     expect(html).not.toContain("reviewed-memo");
     expect(html).not.toContain("withdrawn while it is refreshed");
