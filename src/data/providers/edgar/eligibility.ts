@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { CompanyFactsJson, RawFact } from "../../mapping/build";
 import type { CompanyFinancials, FilingRef } from "../../model";
+import { IssuerDataError } from "../types";
 import { closeInstant } from "../../reference/exchangeCalendar";
 import type { SubmissionsJson } from "./provider";
 
@@ -135,7 +136,7 @@ export function factsAtClose(input: CompanyFactsJson, selection: ReturnType<type
           const amended = periodic.test(filing.form) && filing.form === row.form + "/A";
           if (filing.filed !== row.filed || (filing.form !== row.form && !amended) || !Number.isFinite(row.val) ||
               !date.safeParse(row.end).success || (row.start !== undefined && (!date.safeParse(row.start).success || row.start > row.end))) {
-            throw Error("Invalid SEC fact for " + filing.accession);
+            throw new IssuerDataError("Invalid SEC fact for " + filing.accession);
           }
           // A current report (8-K, 6-K) is an announcement, not filed statements. Its
           // tagged figures never reach the model, even after an automatic filed-basis
@@ -147,7 +148,7 @@ export function factsAtClose(input: CompanyFactsJson, selection: ReturnType<type
           const context = [filing.form.replace(/\/A$/, ""), filing.period, row.start ?? "", row.end].join("|");
           const previous = contexts.get(context);
           const prior = previous && accepted.get(previous.accn);
-          if (prior?.accepted === filing.accepted && previous?.val !== row.val) throw Error("Conflicting simultaneous SEC facts");
+          if (prior?.accepted === filing.accepted && previous?.val !== row.val) throw new IssuerDataError("Conflicting simultaneous SEC facts");
           if (!prior || prior.accepted < filing.accepted) contexts.set(context, amended ? { ...row, form: filing.form } : row);
         }
         if (contexts.size) units[unit] = [...contexts.values()].sort((a, b) =>
@@ -159,7 +160,7 @@ export function factsAtClose(input: CompanyFactsJson, selection: ReturnType<type
     if (Object.keys(tags).length) facts[taxonomy] = tags;
   }
   for (const change of changes) {
-    if (periodic.test(change.form) && !represented.has(change.accession)) throw Error("Pending SEC facts for " + change.accession);
+    if (periodic.test(change.form) && !represented.has(change.accession)) throw new IssuerDataError("Pending SEC facts for " + change.accession);
   }
   return { entityName: input.entityName, facts };
 }

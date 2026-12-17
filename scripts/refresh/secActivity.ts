@@ -6,6 +6,7 @@ import baseline from "./issuer-baseline.json";
 import { EventEntry, inspectFilingQueue, PeriodicEntry } from "./submissionWindow";
 import { FactReview, periodicFacts } from "./periodicFacts";
 import { Transient } from "./sources";
+import { IssuerDataError } from "../../src/data/providers/types";
 
 // One submission page per issuer, even for multiple listed share classes.
 // The directory check has already validated the symbol-to-CIK relationships.
@@ -147,15 +148,19 @@ export async function inspectActivity(previous: string, session: string, load: R
   if (loadFacts && !interrupted) for (const { reports } of changes) {
     if (!reports.length) continue;
     if (Date.now() >= deadline) break;
+    // Only a condition of the issuer's own facts is a review result: "invalid", and its issuer is contained (plan P4).
+    // Anything else, an outage, a page that is not this issuer's Company Facts or an error in this code, leaves this and
+    // every later review interrupted, which stops the stage to be retried (review of 7290d3c3: an HTML page served with
+    // a 200 read as ROST's invalid facts, and contained ROST).
     try {
       const bytes = await loadFacts(reports[0].target.cik);
-      for (const item of reports) {
-        try { item.review = periodicFacts(bytes, item.target, session); }
-        catch { item.review = "invalid"; }
-      }
-    } catch (error) {
-      if (error instanceof Transient) break;
-      for (const item of reports) item.review = "invalid";
+      const reviews = reports.map(item => {
+        try { return periodicFacts(bytes, item.target, session); }
+        catch (error) { if (error instanceof IssuerDataError) return "invalid" as const; throw error; }
+      });
+      reports.forEach((item, i) => { item.review = reviews[i]; });
+    } catch {
+      break;
     }
   }
   return Activity.parse({schema:2,previous,session,sampled:new Date().toISOString(),expected:issuers.size,checked,

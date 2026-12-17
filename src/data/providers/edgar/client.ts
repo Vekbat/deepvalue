@@ -43,6 +43,19 @@ export class EdgarNotFoundError extends ProviderUnavailableError {
   }
 }
 
+/**
+ * A document the SEC does not have (404), as null. Any other failure (an outage after its retries, a rate limit, a
+ * response that is not the document asked for) is thrown: a filing that could not be read is never taken as absent.
+ */
+export async function unlessMissing<T>(read: Promise<T>): Promise<T | null> {
+  try {
+    return await read;
+  } catch (error) {
+    if (error instanceof EdgarNotFoundError) return null;
+    throw error;
+  }
+}
+
 export class EdgarClient {
   private readonly userAgent: string;
   private readonly cacheDir: string;

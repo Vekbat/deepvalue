@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { Activity, activityCounts, inspectActivity, reviewCounts } from "../../scripts/refresh/secActivity";
 import { probeActivity } from "../../scripts/refresh/secProbe";
+import { checkActivity } from "../../scripts/refresh/liveFilings";
 import { Transient } from "../../scripts/refresh/sources";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 
@@ -75,6 +76,25 @@ it("keeps source interruption distinct from a completed balance check and halts 
   expect(JSON.stringify(result)).not.toContain("private response");
 });
 
+it("never reads a response that is not the issuer's Company Facts as its invalid facts (review of 7290d3c3)",async()=>{
+  const submissions=async(cik:string)=>cik===issuer?page(cik,"10-Q"):page(cik);
+  const probe=(activity:Activity)=>({schema:1,success:true,invalid:false,retryable:false,retrieved:"2026-12-11T22:00:00.000Z",
+    digest:"b".repeat(64),expected:directory.length,matched:directory.length,blockers:[],error:null,activity});
+  // An HTML service page served with a 200, another issuer's facts, or a response the reader refused (secProbe.ts
+  // readJsonBytes): the review stays interrupted, which stops the stage to be retried, never "invalid", which contains it.
+  for (const loadFacts of [async()=>Buffer.from("<html>Service unavailable</html>"),
+    async()=>Buffer.from(JSON.stringify({cik:1,facts:{}})),
+    async()=>{throw Error("Invalid SEC ticker directory response");}]) {
+    const result=await inspectActivity(previous,session,submissions,loadFacts);
+    expect(reviewCounts(result).counts).toMatchObject({interrupted:1,invalid:0});
+    expect(()=>checkActivity(probe(result),previous,session,[],undefined,{schema:1,asOf:previous,issuers:[],releases:[]}))
+      .toThrow("Unreconciled periodic reports");
+  }
+  // A malformed section of the issuer's own facts is its own condition: invalid, and its issuer is contained.
+  const own=await inspectActivity(previous,session,submissions,async()=>Buffer.from(JSON.stringify({cik:Number(issuer),facts:{"us-gaap":[]}})));
+  expect(reviewCounts(own).counts).toMatchObject({interrupted:0,invalid:1});
+});
+
 it("retains both issuer reviews for a shared transaction filing but counts the accession once", async()=>{
   const shared = "0001104659-26-135665";
   let remaining = 2;
@@ -128,8 +148,8 @@ it("does not hold an issuer contained for the report it lags on (plan P4), only 
   const load=async (id:string)=>id===cik?Buffer.from(JSON.stringify(input)):page(id);
   const periods=new Map(directory.map(r=>[String(r.cik_str).padStart(10,"0"),"2026-08-01"]));
   // The published register contains ROST for this report, which its statements never read: the lag is that hold's.
-  const contained=await inspectActivity(previous,session,load,undefined,periods,new Set(["0000745732-26-000050"]));
+  const contained=await inspectActivity(previous,session,load,undefined,periods,new Set([cik+"/0000745732-26-000050"]));
   expect(contained.failures).toEqual([]);
   // A contained report that is not the one it lags on is still a gap in this week's coverage.
-  expect((await inspectActivity(previous,session,load,undefined,periods,new Set(["0000745732-26-000049"]))).failures).toEqual(["ROST"]);
+  expect((await inspectActivity(previous,session,load,undefined,periods,new Set([cik+"/0000745732-26-000049"]))).failures).toEqual(["ROST"]);
 });

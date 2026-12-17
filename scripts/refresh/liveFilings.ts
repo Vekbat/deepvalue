@@ -22,7 +22,7 @@ import { collectFunding } from "./fundingSchedule";
 import { PendingFilings, secReviewSummary, withheldAnomaly, workspaceTicker } from "./pendingFilings";
 import type { Activity } from "./secActivity";
 import type { Unmapped } from "./containment";
-import { ProviderUnavailableError } from "../../src/data/providers/types";
+import { IssuerDataError } from "../../src/data/providers/types";
 import savedRegister from "../../src/data/universe/pending-filings.json";
 import filingBasis from "./filingBasis.json";
 
@@ -95,13 +95,13 @@ export const reportTicker=(report:{symbol:string;reports:readonly {target:{cik:s
   workspaceTicker(report.symbol,report.reports[0].target.cik);
 
 /**
- * A mapping failure the step contains its issuer for (plan P4): an error the SEC data raised (a plain Error from the
- * EDGAR mapping, such as "Unbalanced instance"), never a programming error (a TypeError, an assertion, an unknown
- * issuer), a source outage or a review hold, which stop the step to be fixed or retried.
+ * A mapping failure the step contains its issuer for (plan P4): only a condition of the issuer's own SEC data, raised as
+ * IssuerDataError (an unbalanced instance, conflicting facts, a report's facts not yet published). Anything else stops the
+ * step to be fixed or retried: an outage or exhausted retries, a response that is not the document asked for, a review
+ * hold, and any other error, a plain Error included (review of 7290d3c3: a reversed filing window was contained).
  */
 export function containedFailure(error:unknown):boolean {
-  return error instanceof Error && Object.getPrototypeOf(error)===Error.prototype && !(error instanceof ReviewHold) &&
-    !(error instanceof ProviderUnavailableError);
+  return error instanceof IssuerDataError;
 }
 
 export type Updates = Record<string,CompanyFinancials>;

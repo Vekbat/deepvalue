@@ -13,7 +13,7 @@ import type { PeriodicTarget } from "../../scripts/refresh/submissionWindow";
 import { contain, unmappedIssue, type Unmapped } from "../../scripts/refresh/containment";
 import { verifyReports } from "../../scripts/refresh/verifyProposal";
 import { carriedReview, nextRegister, type PendingFilings } from "../../scripts/refresh/pendingFilings";
-import { ProviderUnavailableError } from "@/data/providers/types";
+import { IssuerDataError, ProviderUnavailableError } from "@/data/providers/types";
 
 const expected = new Set(directory.map((r) => r.cik_str)).size;
 const none = { count: 0, example: null };
@@ -232,10 +232,13 @@ describe("a report filed under a share class's SEC symbol (review 2)", () => {
     });
   }
 
-  it("contains an issuer only for an error the SEC data raised", () => {
-    expect(containedFailure(Error("Unbalanced instance 0001652044-26-900070"))).toBe(true);
-    for (const error of [new TypeError("Cannot read properties of undefined (reading 'identity')"), new ReviewHold("x"),
-      new ProviderUnavailableError("SEC unavailable"), new RangeError("x"), "text"])
+  it("contains an issuer only for a condition of its own SEC data", () => {
+    expect(containedFailure(new IssuerDataError("Unbalanced instance 0001652044-26-900070"))).toBe(true);
+    // A plain Error is no longer taken for the issuer's data (review of 7290d3c3): a reversed window, an outage, a page that
+    // is not the document asked for and an error in the code all stop the step.
+    for (const error of [Error("Reversed filing window"), Error("Unbalanced instance 0001652044-26-900070"),
+      new TypeError("Cannot read properties of undefined (reading 'identity')"), new SyntaxError("Unexpected token '<'"),
+      new ReviewHold("x"), new ProviderUnavailableError("SEC unavailable"), new RangeError("x"), "text"])
       expect(containedFailure(error)).toBe(false);
   });
 });
