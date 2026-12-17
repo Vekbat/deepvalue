@@ -5,7 +5,7 @@
 // Every other outcome behaves as before dry runs existed.
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -27,20 +27,24 @@ type Run = { publish?: string; stop?: string; reason?: string; state?: string; t
 function outcome({ publish = "false", stop = "false", reason = "due", state = "collected", tree = "a".repeat(40),
   staged = "success", uploaded }: Run, overrides: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), "collect-outcome-"));
-  const summary = join(dir, "summary"), output = join(dir, "output");
-  writeFileSync(summary, "");
-  writeFileSync(output, "");
-  // The upload step runs only with a staged tree and no stop (its `if`); a skipped step's outcome is "skipped".
-  uploaded ??= tree && staged === "success" && stop.toLowerCase() !== "true" ? "success" : "skipped";
-  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: process.env.PATH, GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output, REASON: reason, STATE: state,
-    TREE: tree, STAGED: staged, UPLOADED: uploaded, ATTEMPT: "1", ...controls(publish, stop), ...overrides };
-  let status = 0;
   try {
-    execFileSync("bash", ["-e", "-c", script], { env, stdio: "pipe" });
-  } catch (error) {
-    status = (error as { status: number }).status;
+    const summary = join(dir, "summary"), output = join(dir, "output");
+    writeFileSync(summary, "");
+    writeFileSync(output, "");
+    // The upload step runs only with a staged tree and no stop (its `if`); a skipped step's outcome is "skipped".
+    uploaded ??= tree && staged === "success" && stop.toLowerCase() !== "true" ? "success" : "skipped";
+    const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: process.env.PATH, GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output, REASON: reason, STATE: state,
+      TREE: tree, STAGED: staged, UPLOADED: uploaded, ATTEMPT: "1", ...controls(publish, stop), ...overrides };
+    let status = 0;
+    try {
+      execFileSync("bash", ["-e", "-c", script], { env, stdio: "pipe" });
+    } catch (error) {
+      status = (error as { status: number }).status;
+    }
+    return { status, summary: readFileSync(summary, "utf8"), output: readFileSync(output, "utf8") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-  return { status, summary: readFileSync(summary, "utf8"), output: readFileSync(output, "utf8") };
 }
 
 it("binds the simulation to the workflow's own controls and gates", () => {
