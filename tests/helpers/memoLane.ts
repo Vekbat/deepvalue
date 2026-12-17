@@ -1,0 +1,84 @@
+// Offline fixtures for the memo lane (scripts/memos): saved reviewed memos posed as withdrawn ones, a lane config
+// with a test reviewer price, and mock drafting and reviewing services. No key, no network.
+import { readFileSync } from "node:fs";
+import type { Memo } from "../../src/ai/memo";
+import { storedEvidence, type MemoBasis } from "../../src/workspace/datedMemo";
+import { MEMO_SET } from "../../scripts/memos/allowed.mjs";
+import { laneConfig, type LaneConfig } from "../../scripts/memos/config";
+import type { RewriteInput, SavedRecord, StaleList } from "../../scripts/memos/lane";
+import type { DraftProvider, FailureKind, Job, Outcome, ReviewProvider } from "../../scripts/memos/providers/types";
+import type { TokenUsage } from "../../scripts/memos/budget";
+import type { Verdict } from "../../scripts/memos/review";
+
+export const SAVED = JSON.parse(readFileSync(MEMO_SET, "utf8")) as Record<string, SavedRecord>;
+export const BASIS = (JSON.parse(readFileSync("src/data/memo-basis-2026-12-11.json", "utf8")) as { issuers: Record<string, MemoBasis> }).issuers;
+export const NAMES: Record<string, string> = Object.fromEntries(Object.entries(BASIS).map(([t, b]) => [t, b.company]));
+
+/** A saved memo's own evidence, posed as the fresh evidence for a rewrite. */
+export function rewriteInput(ticker: string): RewriteInput {
+  const record = SAVED[ticker]!;
+  const stored = storedEvidence(record.evidence)!;
+  return { kind: BASIS[ticker]!.kind, company: BASIS[ticker]!.company, ticker, asOf: stored.asOf, facts: stored.facts,
+    evidence: record.evidence, digest: record.digest, basis: BASIS[ticker]! };
+}
+
+/** The memos:stale output with these issuers withdrawn and ready to rewrite, and `held` withdrawn but held. */
+export function staleList(tickers: readonly string[], held: readonly string[] = []): StaleList {
+  const reason = { code: "price", detail: "The share price moved more than 10% from the reviewed close" };
+  return {
+    memos: MEMO_SET, reviewedClose: "2026-12-11", dated: [],
+    stale: Object.fromEntries([...tickers, ...held].map((t) => [t, { since: "2026-12-18", reasons: [reason] }])),
+    unbound: [],
+    rewrite: Object.fromEntries(tickers.map((t) => [t, rewriteInput(t)])),
+  };
+}
+
+export const TEST_PRICE = "gpt-6.3-astra:1.25/10";
+export function config(env: Record<string, string> = {}): LaneConfig {
+  return laneConfig({ DEEPVALUE_MEMO_AI: "true", DEEPVALUE_MEMO_REVIEWER_PRICE: TEST_PRICE, ...env } as unknown as NodeJS.ProcessEnv);
+}
+export const KEYS = { anthropic: true, openai: true };
+
+export const usage = (inputTokens: number, outputTokens: number): TokenUsage => ({ inputTokens, outputTokens, cachedInputTokens: 0, cacheWriteTokens: 0 });
+
+/** Which issuer a drafting request is for: the request names it as "(TICKER)". */
+export const tickerOf = (job: Job) => /\(([A-Z][A-Z0-9.-]*)\)/.exec(job.user)?.[1] ?? "";
+
+type DraftScript = (job: Job, attempt: number, ticker: string) => Outcome | "memo";
+/** A batch drafter that answers each job by `script` (default: the issuer's saved memo), recording every batch sent. */
+export function mockDrafter(script: DraftScript = () => "memo") {
+  const batches: Job[][] = [];
+  const provider: DraftProvider = {
+    async draft(jobs) {
+      batches.push([...jobs]);
+      return jobs.map((job) => {
+        const attempt = Number(/-a(\d)$/.exec(job.id)![1]);
+        const ticker = tickerOf(job);
+        const out = script(job, attempt, ticker);
+        return out === "memo" ? { id: job.id, ok: true, value: structuredClone(SAVED[ticker]!.memo), usage: usage(5000, 3000) } : out;
+      });
+    },
+  };
+  return { provider, batches };
+}
+
+export const fail = (id: string, kind: FailureKind, spent = usage(0, 0)): Outcome => ({ id, ok: false, kind, message: kind, usage: spent });
+export const approve = (): Verdict => ({ verdict: "approve", reasons: ["Supported by the facts"], edits: [] });
+export const reject = (): Verdict => ({ verdict: "reject", reasons: ["Breaks a rule"], edits: [] });
+
+type ReviewScript = (job: Job, attempt: number) => Outcome | Verdict;
+/** A reviewer that rejects the planted memos (ids p1..p3) and approves the rest unless `script` says otherwise. */
+export function mockReviewer(script?: ReviewScript) {
+  const calls: Job[] = [];
+  const provider: ReviewProvider = {
+    async review(job) {
+      calls.push(job);
+      const attempt = calls.filter((c) => c.id === job.id).length;
+      const out = script?.(job, attempt) ?? (job.id.startsWith("p") ? reject() : approve());
+      return "verdict" in out ? { id: job.id, ok: true, value: out, usage: usage(6000, 2000) } : out;
+    },
+  };
+  return { provider, calls };
+}
+
+export const savedMemo = (ticker: string): Memo => structuredClone(SAVED[ticker]!.memo);

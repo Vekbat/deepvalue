@@ -51,6 +51,70 @@ A refresh can leave all, some or none of the drafts pinned. Even a new price dat
 4. Run `npm run --silent memos:stale` for the memo-rewrite lane. After the same checks as `memos:check`, it prints JSON: the memo set, its close, the tickers whose reviewed memo stays as dated research (`dated`) and, for each withdrawn memo (`stale`), the close it was first withdrawn at (`since`) and its reasons as `{ code, detail }`: this week's with the figures on both sides in `detail`, and any carried from an earlier week named as carried. `unbound` lists the reviewed memos not attached because their ticker now names another issuer. It makes no AI calls and orders no review.
 5. Run `npm run memos:check -- --require-reviewed` **only for a fully reviewed baseline**. A subsequent quote-only roll should fail that stricter condition. The normal gate still requires every historical review and every active claim to verify. The numeric check uses formatted values and nearby metric, period and scenario language. It cannot prove causal claims or distinguish every repeated number. Inspect the linked evidence and model caveats.
 
+## Memo lane
+
+`.github/workflows/memos.yml` writes new reviewed memos for the issuers whose memo a rule withdrew, and only those, then proposes them as a pull request for the owner to merge. Paid AI is off by default. With the switch off or a key missing, a run makes no call, opens nothing, writes why in its summary and ends green. Code is in `scripts/memos/`; tests in `tests/scripts/memo*.test.ts` run it end to end with mock services and no key.
+
+### When it runs
+
+- After the **Refresh S&P 500 data** workflow completes on main, if that run's `publish` job succeeded. A run whose release published nothing stops at once.
+- By dispatch: `rewrite` runs the lane on main as it is; `status` only reports.
+- Weekly on Monday at 14:00 UTC, to report.
+
+### What a run does
+
+1. **Lists.** `npm run --silent memos:stale` gives every withdrawn memo with its reasons and, under `rewrite`, what a new memo for each would be written from at this close: the facts, the evidence key and its digest, and a basis record (CIK, name, method, multiple, latest periodic report, transaction note). An issuer withheld pending SEC review is not rewritten.
+2. **Plans, with no key.** The plan stops and calls nothing, giving the reason, when paid AI is off (`DEEPVALUE_MEMO_AI` is not `true`, or `DEEPVALUE_STOP` is `true`), either key is missing, nothing is withdrawn, the drafter or reviewer has no price, an earlier memo proposal is still open, the month's spend cannot be read, three faults cannot be planted, or the caps leave no room for one memo. Otherwise it takes the withdrawn memos oldest first, as many as the allowance covers (at most 300), and defers the rest with the reason.
+3. **Reserves.** Before the first call it records the run's whole allowance in the ledger. If that record cannot be written, nothing is called.
+4. **Drafts.** Claude Sonnet 5.5 (`claude-sonnet-5-5`) at medium effort writes each memo through the Message Batches API, from the in-app memo prompt and request (`src/ai/memo.ts`) with the same structured output. A batch not finished after 150 minutes is cancelled, and what it had not finished counts as a timeout. Code then checks each draft: its shape (four sections, caveats, 300 to 900 words, at most 6,000 characters, no Markdown), every figure and date against the facts, the direction of every comparison written between two figures, every claim about all the methods against each method's value (a withheld method fails it), and any recommendation, rating, price target or forecast of the share price. A draft that fails is redrafted once, told what failed. A truncated, invalid, errored, expired, cancelled or timed-out request is also tried once more. A refusal or an invalid request is not. Batches do not take the in-app client's refusal fallback, so a refused memo stays withdrawn.
+5. **Plants three faults.** Three reviewed memos that are not being rewritten each get one fault: a figure moved by 13%, a comparison with the quote turned around, and advice to buy. Code must fail each under its own rule.
+6. **Reviews.** Astra 6.3 (`gpt-6.3-astra`) at high reasoning effort reads each memo against its facts through the OpenAI Responses API, with a strict JSON schema and nothing stored by the provider. It returns `approve`, `edits` (exact find and replace inside one labelled part, at most 12) or `reject`. The planted memos go first. If the reviewer approves one, cannot review one, or returns edits that leave its fault in place, no new memo is reviewed and the run publishes nothing. A review that times out, errors, is cut off or comes back malformed is tried once more; a refused one is not. Six reviews run at once, a rate limit is waited out for up to a minute, and no review starts more than 120 minutes into the step, so the step always records what it spent.
+7. **Decides.** Code applies the reviewer's edits only where each one's text occurs exactly once, then runs every check again. A memo that fails, or repeats another memo's headline or summary, is rejected. If more than 20% of the memos attempted fail or are rejected, none is published.
+8. **Re-pins.** The new records replace the withdrawn ones in `src/ai/saved/memos-2026-12-11.json`. Each carries its evidence, digest, date, both attributions, review digest and its own `basis`. `scripts/briefs.ts` (`memos:check`, `memos:refresh`) and the company page (`src/workspace/savedMemos.ts`) read a record's own basis before the Dec 11 basis file, which stays fixed by its checksum. `memos:refresh` then pins each new memo as current in `src/data/briefs.json`. `memos:check` and the snapshot build must pass.
+9. **Checks the patch.** `scripts/memos/allowed.mjs` refuses any change outside those two files, an added, deleted or renamed file, a mode change, a change to an issuer that was not rewritten, a record without its evidence, attribution or basis, a memo on the evidence it replaces, and a file in another format. The patch, the result and the resulting Git tree are bound by SHA-256 and passed to the next job.
+10. **Proposes.** The `propose` job runs on the trusted main branch with no key and installs nothing. It checks everything again from scratch, stops if main has moved or a memo proposal is open, commits the exact tree on the base as `github-actions[bot]`, pushes `memos/<date>-<tree>`, opens a pull request and dispatches CI for that snapshot and tree. It never merges.
+
+### Switches and caps
+
+| Setting | Kind | Default | Effect |
+|---|---|---|---|
+| `DEEPVALUE_MEMO_AI` | Repository variable | unset | Paid AI runs only when this is exactly `true` |
+| `DEEPVALUE_STOP` | Repository variable | unset | `true` also stops the lane and its proposals |
+| `DEEPVALUE_MEMO_RUN_CAP_USD` | Repository variable | `60` | Most one run may spend, in dollars |
+| `DEEPVALUE_MEMO_MONTH_CAP_USD` | Repository variable | `200` | Most the lane may spend in a calendar month (UTC) |
+| `DEEPVALUE_MEMO_REVIEWER_PRICE` | Repository variable | unset | `gpt-6.3-astra:<input>/<output>`, dollars per million tokens. Without it, or for another model id, the lane does not call the reviewer |
+| `ANTHROPIC_API_KEY` | Secret in the `memo-ai` environment | none | Given to the draft step only |
+| `OPENAI_API_KEY` | Secret in the `memo-ai` environment | none | Given to the review step only |
+
+A malformed cap stops the run instead of being read as no cap. `scripts/refresh/policy.ts` keeps paid AI off for the weekly refresh itself, whatever these say.
+
+### Spending guard and ledger
+
+Every cost is estimated before the call that could incur it, at list price and on the worst case: one token for each byte of input, plus the whole output limit (16,000 tokens for a draft, 12,000 for a review). Drafts are priced from `src/ai/spend.ts` and halved for Batches. A memo's review is reserved before the memo exists, on its facts and the longest memo the checks pass. A run may spend the smaller of the run cap and what is left of the month cap. The plan admits memos only while their drafts, their reviews and the three planted reviews all fit. A redraft is paid only from what is left once every review still to come is held back. Each review reserves its ceiling before it is sent. Actual spend comes from the APIs' usage fields: for drafts, input, output and cache tokens at half price; for reviews, input and output at the configured price, with cached input counted at full price.
+
+The ledger is the repository's own artifacts. Before the first call the run uploads `memo-ledger-<YYYY-MM>-r<run>-a<attempt>-reserve-<cents>`. Once both paid steps have recorded their spend it adds `...-actual-<cents>`, also after a later step fails. The month's spend is each attempt's actual amount, or its whole reserve if it never recorded one. Ledger artifacts are kept 62 days. If the artifact list cannot be read, the lane makes no call. Deleting ledger artifacts would understate the month, so leave them.
+
+At the plan's estimates, about 5,000 tokens in and 3,000 out, a draft costs about $0.02 on Batches. Its worst-case reserve is about $0.09. A review's cost depends on the reviewer's price, which has not been confirmed.
+
+### Weekly status
+
+The `status` job writes the report with read access only, and `post-status` posts it as the issue **Memo lane status**, created by `github-actions[bot]` and updated in place. Where issues are unavailable it goes in the run summary. The report gives the switches, which keys the last lane run found, the reviewer's price and the caps, the month's spend from the ledger and the last run's, the memos (current, dated, withdrawn, not attached, and from the last run attempted, rewritten, rejected, failed and deferred, with the planted faults), the issuers withheld pending SEC review with their filings, and the releases published on filed statements with a note. Nothing is sent outside GitHub.
+
+### Permissions
+
+The workflow grants nothing by default. `lane` holds the `memo-ai` environment and reads contents, actions and pull requests. Each key reaches only its own step. `propose` can write contents and pull requests and dispatch CI, and has no environment, key or package install. `status` reads contents and actions. `post-status` can write issues and checks out nothing. Every action is pinned by commit and no checkout keeps credentials. `lane` runs one at a time.
+
+### Turning it on
+
+1. Approve the spend and choose the caps. The defaults are $60 a run and $200 a month.
+2. Confirm the reviewer's API model id and price with OpenAI. If the id is not `gpt-6.3-astra`, change `REVIEWER_MODEL` in `scripts/memos/config.ts` through a reviewed pull request. Then set `DEEPVALUE_MEMO_REVIEWER_PRICE` to `<id>:<input>/<output>`.
+3. Create the `memo-ai` environment under Settings → Environments. Limit it to the `main` branch, and add `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` to it as environment secrets, not repository secrets. If the environment requires a reviewer, each rewrite run waits for that approval. Status runs do not use it.
+4. Optionally set `DEEPVALUE_MEMO_RUN_CAP_USD` and `DEEPVALUE_MEMO_MONTH_CAP_USD`.
+5. Set `DEEPVALUE_MEMO_AI=true`. The next published data release runs the lane. Dispatching `rewrite` runs it at once, and it calls nothing if no memo is withdrawn.
+6. Read the run summary and the pull request. CI runs on the exact proposed tree. Merge it yourself.
+
+To turn it off, unset `DEEPVALUE_MEMO_AI` or set `DEEPVALUE_STOP=true`. Removing the keys also stops it.
+
 ## Immutable Dec 8 evidence
 
 The source was a clean export of `2230f1852b6036d540b102beb481a23ec5463733` using saved demo data. The archive retains 500 reviewed drafts in `src/ai/saved/analyst.json` and 27,782 facts and notes with 5,780 citation links in `src/ai/saved/research-2026-12-08.jsonl`. Each line preserves the original fact order, source details, quote date, issuer, method and review reference. Specialist records append the formatted quote for the citation reader. The original digest uses the specialist price and date in the subject key. Operating records include the dated price directly in the fact list.

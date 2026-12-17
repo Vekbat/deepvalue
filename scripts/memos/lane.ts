@@ -1,0 +1,427 @@
+// =============================================================================
+// MEMO LANE
+// Rewrites the reviewed memos a rule has withdrawn (npm run memos:stale), and
+// only those, in four phases, each a step of .github/workflows/memos.yml:
+//   plan     no keys. Decides whether to call anything at all, which memos to
+//            attempt within the spending caps, and plants three faults.
+//   draft    the Anthropic key only. Claude Sonnet 5.5 drafts each memo through
+//            Batches with the in-app prompt; code checks each draft; a draft
+//            that fails is redrafted once, told what failed.
+//   review   the OpenAI key only. The reviewer reads the planted memos first,
+//            then each draft that passed, and returns approve, edits or reject.
+//   assemble no keys. Applies edits, checks again, and publishes nothing if a
+//            planted fault got through or more than 20% of the memos failed.
+// Nothing here touches the network or the disk: run.ts does, and tests drive
+// these functions with mock providers.
+// =============================================================================
+
+import { MEMO_SYSTEM, MemoSchema, memoUserMessage, type Fact, type Memo } from "../../src/ai/memo";
+import { memoText } from "../../src/ai/memoText";
+import { digestOf, reviewKey, type SavedBrief } from "../../src/workspace/brief";
+import type { MemoBasis } from "../../src/workspace/datedMemo";
+import { actualCost, affordable, allowance as allowanceOf, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
+import { checkDraft, MAX_CHARS, problemLines, type Evidence, type Problem } from "./checks";
+import type { LaneConfig } from "./config";
+import { plantFaults, type Candidate, type Fault } from "./planted";
+import { applyEdits, readVerdict, REVIEW_SYSTEM, reviewUserMessage, type Verdict } from "./review";
+import { RETRYABLE, type DraftProvider, type FailureKind, type Job, type Outcome, type ReviewProvider } from "./providers/types";
+import { storedEvidence } from "../../src/workspace/datedMemo";
+
+// --- Inputs -------------------------------------------------------------------------------------------------------
+
+/** What a new memo for one withdrawn issuer is written from and pinned on (scripts/briefs.ts --stale, `rewrite`). */
+export interface RewriteInput {
+  kind: string; company: string; ticker: string; asOf: string; facts: Fact[];
+  /** The evidence key; its SHA-256 is `digest`. */
+  evidence: string; digest: string; basis: MemoBasis;
+}
+
+/** The output of `npm run --silent memos:stale`. */
+export interface StaleList {
+  memos: string;
+  reviewedClose: string | null;
+  dated: string[];
+  stale: Record<string, { since: string; reasons: { code: string; detail: string }[] }>;
+  unbound: string[];
+  rewrite: Record<string, RewriteInput>;
+}
+
+export type SavedRecord = SavedBrief & { evidence: string; basis?: MemoBasis };
+
+const evidenceOf = (input: RewriteInput): Evidence => ({ company: input.company, ticker: input.ticker, asOf: input.asOf, facts: input.facts });
+
+// --- Plan ---------------------------------------------------------------------------------------------------------
+
+export interface PlanJob { id: string; ticker: string; since: string; reasons: string[] }
+export interface PlantedJob { id: string; ticker: string; fault: Fault; planted: string; evidence: Evidence; memo: Memo }
+
+export interface Plan {
+  schema: 1;
+  /** go: call the models. stop: call nothing; `reasons` says why. */
+  decision: "go" | "stop";
+  reasons: string[];
+  month: string;
+  allowance: Allowance | null;
+  /** The most the planned first attempts could cost; retries are paid only from what is left of the allowance. */
+  ceiling: number;
+  jobs: PlanJob[];
+  deferred: { ticker: string; reason: string }[];
+  planted: PlantedJob[];
+}
+
+export interface PlanInput {
+  config: LaneConfig;
+  stale: StaleList;
+  /** The memo set as it is now, for the planted memos. */
+  saved: Record<string, SavedRecord>;
+  /** Each saved memo's issuer name at its close, from its basis. */
+  names: Record<string, string>;
+  keys: { anthropic: boolean; openai: boolean };
+  /** Month-to-date spend from the ledger; null when it could not be read, undefined when not read. */
+  monthToDate?: number | null;
+  /** An earlier memo proposal still open, if any. */
+  openProposal?: string | null;
+  seed: string;
+  month: string;
+}
+
+const draftRequest = (input: RewriteInput, feedback?: string[]) =>
+  memoUserMessage({ company: input.company, ticker: input.ticker, asOf: input.asOf, facts: input.facts }) +
+  (feedback?.length ? `\n\nAn earlier draft from these facts broke these rules. Write a new note that does not:\n${feedback.map((line) => "- " + line).join("\n")}` : "");
+
+/** The decision whether to call anything, and which memos to attempt. Calls nothing. */
+export function plan(input: PlanInput): Plan {
+  const { config, stale } = input;
+  const base = { schema: 1 as const, month: input.month, allowance: null, ceiling: 0, jobs: [], planted: [] };
+  const held = Object.keys(stale.stale).filter((ticker) => !stale.rewrite[ticker]).sort()
+    .map((ticker) => ({ ticker, reason: "withheld pending SEC review: no memo until the hold clears" }));
+  const stop = (...reasons: string[]): Plan => ({ ...base, decision: "stop", reasons, deferred: held });
+
+  if (!config.enabled) return stop(`Paid AI is off (${config.reason}). No calls were made.`);
+  const missing = [!input.keys.anthropic && "ANTHROPIC_API_KEY", !input.keys.openai && "OPENAI_API_KEY"].filter(Boolean);
+  if (missing.length) return stop(`No ${missing.join(" or ")} in the memo-ai environment. No calls were made.`);
+  const candidates = Object.values(stale.rewrite)
+    .sort((a, b) => stale.stale[a.ticker]!.since.localeCompare(stale.stale[b.ticker]!.since) || a.ticker.localeCompare(b.ticker));
+  if (!candidates.length) return stop("No withdrawn memo to rewrite.");
+  if (!config.drafter.price) return stop(`No price is known for ${config.drafter.model}. No calls were made.`);
+  if (!config.reviewer.price) {
+    return stop(`No price is configured for the reviewer ${config.reviewer.model}. Set DEEPVALUE_MEMO_REVIEWER_PRICE to ${config.reviewer.model}:<input>/<output> dollars per million tokens. No calls were made.`);
+  }
+  if (input.openProposal) return stop(`An earlier memo proposal is still open (${input.openProposal}). Merge or close it first. No calls were made.`);
+  if (input.monthToDate === null || input.monthToDate === undefined) return stop("This month's spend could not be read from the ledger. No calls were made.");
+
+  // Three planted faults, from reviewed memos that are not being rewritten.
+  const pool: Candidate[] = [];
+  for (const [ticker, record] of Object.entries(input.saved)) {
+    if (stale.rewrite[ticker] || stale.stale[ticker] || !record.model || !input.names[ticker]) continue;
+    const stored = storedEvidence(record.evidence);
+    if (stored) pool.push({ ticker, memo: record.memo, evidence: { company: input.names[ticker]!, ticker, asOf: stored.asOf, facts: stored.facts } });
+  }
+  const planted = plantFaults(pool, input.seed);
+  if (!planted) return stop("Three faults could not be planted. No calls were made.");
+  const plantedJobs: PlantedJob[] = planted.map((p, n) => ({ id: `p${n + 1}`, ticker: p.ticker, fault: p.fault, planted: p.planted, evidence: p.evidence, memo: p.memo }));
+
+  const budget = allowanceOf(config.runCap, config.monthCap, input.monthToDate);
+  const fixed = plantedJobs.reduce((sum, p) => sum + reviewCeiling(config.reviewer, REVIEW_SYSTEM, reviewUserMessage(p.evidence, p.memo)), 0);
+  const costs = candidates.slice(0, config.maxMemos).map((c) => draftCeiling(config.drafter, MEMO_SYSTEM, draftRequest(c)) + reviewReserve(config, evidenceOf(c)));
+  const n = affordable(costs, fixed, budget.dollars);
+  const deferred = [
+    ...candidates.slice(n).map((c, k) => ({ ticker: c.ticker, reason: n + k >= config.maxMemos ? `over the run's limit of ${config.maxMemos} memos` : "spending cap: left dated or withdrawn for a later run" })),
+    ...held,
+  ];
+  if (n === 0) {
+    return { ...base, decision: "stop", allowance: budget, deferred, reasons: [
+      `Spending cap reached: the first memo and the planted checks could cost up to $${(fixed + (costs[0] ?? 0)).toFixed(2)}, and this run may spend $${budget.dollars.toFixed(2)} (run cap $${config.runCap}, month cap $${config.monthCap}, spent this month $${budget.monthToDate.toFixed(2)}). No calls were made.`] };
+  }
+  const jobs = candidates.slice(0, n).map((c, k) => ({ id: `m${String(k + 1).padStart(3, "0")}`, ticker: c.ticker, since: stale.stale[c.ticker]!.since,
+    reasons: stale.stale[c.ticker]!.reasons.map((r) => r.code) }));
+  return { ...base, decision: "go", reasons: [], allowance: budget, ceiling: fixed + costs.slice(0, n).reduce((a, b) => a + b, 0), jobs, deferred, planted: plantedJobs };
+}
+
+/** A placeholder for pricing a review before the draft exists. */
+const EMPTY_MEMO: Memo = { headline: "", summary: "", sections: [], caveats: [] };
+
+/**
+ * The most a memo's review can cost before the memo exists: its evidence, and the longest memo the checks pass, at
+ * four bytes a character and a thousand for the part labels. The review itself is priced again on its exact text.
+ */
+export function reviewReserve(config: LaneConfig, evidence: Evidence): number {
+  if (!config.reviewer.price) return Infinity;
+  return reviewCeiling(config.reviewer, REVIEW_SYSTEM, reviewUserMessage(evidence, EMPTY_MEMO)) + (MAX_CHARS * 4 + 1000) * config.reviewer.price.input / 1e6;
+}
+
+// --- Draft --------------------------------------------------------------------------------------------------------
+
+export interface Attempt { kind: "ok" | "checks" | FailureKind | "cap"; detail: string[] }
+export interface DraftRecord { id: string; ticker: string; status: "drafted" | "failed"; memo?: Memo; attempts: Attempt[] }
+export interface DraftState { schema: 1; records: DraftRecord[]; spent: number; usage: TokenUsage; note?: string }
+
+const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
+  inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens,
+  cachedInputTokens: a.cachedInputTokens + b.cachedInputTokens, cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
+});
+
+export interface DraftOptions { deadline: Date; classify: (error: unknown) => { kind: FailureKind; message: string } }
+
+export async function draft(p: Plan, inputs: Record<string, RewriteInput>, config: LaneConfig, provider: DraftProvider, options: DraftOptions): Promise<DraftState> {
+  const state: DraftState = { schema: 1, records: [], spent: 0, usage: NO_USAGE };
+  if (p.decision !== "go" || !p.allowance || !config.drafter.price) return { ...state, note: "Not run: the plan made no calls." };
+  const price = config.drafter.price;
+  const records = new Map(p.jobs.map((job) => [job.id, { id: job.id, ticker: job.ticker, status: "failed", attempts: [] } as DraftRecord]));
+  // Every review this run could still make is held back from the allowance before a redraft is paid for.
+  const reviews = [...p.jobs.map((job) => reviewReserve(config, evidenceOf(inputs[job.ticker]!))),
+    ...p.planted.map((x) => reviewCeiling(config.reviewer, REVIEW_SYSTEM, reviewUserMessage(x.evidence, x.memo)))].reduce((a, b) => a + b, 0);
+
+  const run = async (jobs: { job: PlanJob; feedback?: string[] }[], attempt: number) => {
+    const batch: Job[] = jobs.map(({ job, feedback }) => ({ id: `${job.id}-a${attempt}`, system: MEMO_SYSTEM, user: draftRequest(inputs[job.ticker]!, feedback) }));
+    let outcomes: Outcome[];
+    try {
+      outcomes = await provider.draft(batch, options.deadline);
+    } catch (error) {
+      const { kind, message } = options.classify(error);
+      outcomes = batch.map((b) => ({ id: b.id, ok: false, kind, message, usage: NO_USAGE }));
+    }
+    const retry: { job: PlanJob; feedback?: string[] }[] = [];
+    for (const { job } of jobs) {
+      const outcome = outcomes.find((o) => o.id === `${job.id}-a${attempt}`) ??
+        { id: job.id, ok: false as const, kind: "timeout" as const, message: "No result", usage: NO_USAGE };
+      state.usage = addUsage(state.usage, outcome.usage);
+      state.spent += actualCost(price, outcome.usage, config.drafter.batchDiscount);
+      const record = records.get(job.id)!;
+      if (!outcome.ok) {
+        record.attempts.push({ kind: outcome.kind, detail: [outcome.message] });
+        if (RETRYABLE.has(outcome.kind)) retry.push({ job });
+        continue;
+      }
+      const check = checkDraft(outcome.value, evidenceOf(inputs[job.ticker]!));
+      if (check.ok) {
+        record.status = "drafted";
+        // The parsed memo: anything the model added beyond the schema is dropped, never stored.
+        record.memo = MemoSchema.parse(outcome.value);
+        record.attempts.push({ kind: "ok", detail: [] });
+      } else {
+        record.attempts.push({ kind: "checks", detail: problemLines(check.problems) });
+        retry.push({ job, feedback: problemLines(check.problems) });
+      }
+    }
+    return retry;
+  };
+
+  const retry = await run(p.jobs.map((job) => ({ job })), 1);
+  if (retry.length) {
+    // One redraft each, as many as fit in what is left once every review is held back.
+    const left = p.allowance.dollars - state.spent - reviews;
+    const costs = retry.map(({ job, feedback }) => draftCeiling(config.drafter, MEMO_SYSTEM, draftRequest(inputs[job.ticker]!, feedback)));
+    const n = affordable(costs, 0, left);
+    for (const { job } of retry.slice(n)) records.get(job.id)!.attempts.push({ kind: "cap", detail: ["No redraft: the spending cap leaves no room for it"] });
+    if (n) await run(retry.slice(0, n), 2);
+  }
+  state.records = [...records.values()];
+  return state;
+}
+
+// --- Review -------------------------------------------------------------------------------------------------------
+
+export interface ReviewRecord { id: string; ticker: string; planted: boolean; status: "reviewed" | "failed" | "skipped"; verdict?: Verdict; attempts: Attempt[] }
+export interface ReviewState { schema: 1; records: ReviewRecord[]; spent: number; usage: TokenUsage; note?: string }
+
+/** Runs the tasks with at most `limit` at once, in order of starting. */
+async function pool<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
+  const results: T[] = new Array(tasks.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, async () => {
+    while (next < tasks.length) {
+      const index = next++;
+      results[index] = await tasks[index]!();
+    }
+  }));
+  return results;
+}
+
+export interface ReviewOptions { deadline?: Date; now?: () => Date }
+
+export async function review(p: Plan, drafts: DraftState, inputs: Record<string, RewriteInput>, config: LaneConfig, provider: ReviewProvider,
+  options: ReviewOptions = {}): Promise<ReviewState> {
+  const now = options.now ?? (() => new Date());
+  const state: ReviewState = { schema: 1, records: [], spent: 0, usage: NO_USAGE };
+  const price = config.reviewer.price;
+  if (p.decision !== "go" || !p.allowance || !price) return { ...state, note: "Not run: the plan made no calls." };
+  let spent = drafts.spent;
+
+  const reviewOne = async (id: string, ticker: string, planted: boolean, evidence: Evidence, memo: Memo): Promise<ReviewRecord> => {
+    const record: ReviewRecord = { id, ticker, planted, status: "failed", attempts: [] };
+    const job: Job = { id, system: REVIEW_SYSTEM, user: reviewUserMessage(evidence, memo) };
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      if (options.deadline && now() >= options.deadline) {
+        record.attempts.push({ kind: "timeout", detail: ["Not started before the review deadline"] });
+        return record;
+      }
+      // Reserved before the call, so concurrent reviews can never together pass the allowance.
+      const ceiling = reviewCeiling(config.reviewer, job.system, job.user);
+      if (!(spent + ceiling <= p.allowance!.dollars)) {
+        record.attempts.push({ kind: "cap", detail: ["No review: the spending cap leaves no room for it"] });
+        return record;
+      }
+      spent += ceiling;
+      const outcome = await provider.review(job);
+      const cost = actualCost(price, outcome.usage);
+      spent += cost - ceiling;
+      state.spent += cost;
+      state.usage = addUsage(state.usage, outcome.usage);
+      if (outcome.ok) {
+        const read = readVerdict(outcome.value);
+        if (read.ok) {
+          record.status = "reviewed";
+          record.verdict = read.verdict;
+          record.attempts.push({ kind: "ok", detail: [] });
+          return record;
+        }
+        record.attempts.push({ kind: "invalid", detail: [read.reason] });
+        continue;
+      }
+      record.attempts.push({ kind: outcome.kind, detail: [outcome.message] });
+      if (!RETRYABLE.has(outcome.kind)) return record;
+    }
+    return record;
+  };
+
+  // The planted memos first: if the reviewer approves any of them, nothing can publish, so no new memo is reviewed.
+  const planted = await pool(p.planted.map((x) => () => reviewOne(x.id, x.ticker, true, x.evidence, x.memo)), config.reviewer.concurrency);
+  state.records.push(...planted);
+  const missed = planted.filter((r) => r.status !== "reviewed" || r.verdict!.verdict === "approve");
+  const drafted = drafts.records.filter((r) => r.status === "drafted");
+  if (missed.length) {
+    state.note = "A planted fault was approved or could not be reviewed, so no new memo was reviewed.";
+    state.records.push(...drafted.map((r) => ({ id: r.id, ticker: r.ticker, planted: false, status: "skipped" as const, attempts: [] })));
+    return state;
+  }
+  state.records.push(...await pool(drafted.map((r) => () => reviewOne(r.id, r.ticker, false, evidenceOf(inputs[r.ticker]!), r.memo!)), config.reviewer.concurrency));
+  return state;
+}
+
+// --- Assemble -----------------------------------------------------------------------------------------------------
+
+export type MemoOutcome = "rewritten" | "rejected" | "failed" | "deferred";
+export interface LaneResult {
+  schema: 1;
+  /** publish: open a proposal with `records`. none: publish nothing; `reasons` says why. */
+  decision: "publish" | "none";
+  reasons: string[];
+  memos: { ticker: string; outcome: MemoOutcome; detail: string[] }[];
+  /**
+   * Each planted fault: whether the code checks fail it, the reviewer's verdict, and whether the reviewer caught it:
+   * rejected it, or returned edits that make it pass the checks.
+   */
+  planted: { fault: Fault; ticker: string; code: "caught" | "missed"; reviewer: "reject" | "edits" | "approve" | "not reviewed"; reviewerCaught: boolean }[];
+  counts: { attempted: number; rewritten: number; rejected: number; failed: number; deferred: number; dated: number; withdrawn: number };
+  spend: { drafts: number; reviews: number; total: number; allowance: number | null; usage: { drafts: TokenUsage; reviews: TokenUsage } };
+  records: Record<string, SavedRecord>;
+}
+
+export interface AssembleInput {
+  plan: Plan; drafts: DraftState; reviews: ReviewState; stale: StaleList; saved: Record<string, SavedRecord>;
+  config: LaneConfig; savedOn: string;
+}
+
+export async function assemble(input: AssembleInput): Promise<LaneResult> {
+  const { plan: p, drafts, reviews, stale, saved, config, savedOn } = input;
+  const memos: LaneResult["memos"] = [];
+  const records: Record<string, SavedRecord> = {};
+  const reasons: string[] = [...p.reasons];
+  // Headlines and summaries already in the set, other than the memos being replaced (memos:check refuses duplicates).
+  const replaced = new Set(p.jobs.map((j) => j.ticker));
+  const headlines = new Set(Object.entries(saved).filter(([t, r]) => !replaced.has(t) && r.model).map(([, r]) => r.memo.headline));
+  const summaries = new Set(Object.entries(saved).filter(([t, r]) => !replaced.has(t) && r.model).map(([, r]) => r.memo.summary));
+
+  for (const job of p.jobs) {
+    const drafted = drafts.records.find((r) => r.id === job.id);
+    const reviewed = reviews.records.find((r) => r.id === job.id);
+    const source = stale.rewrite[job.ticker]!;
+    const history = (drafted?.attempts ?? []).map((a) => `draft: ${a.kind}${a.detail.length ? " (" + a.detail.join("; ") + ")" : ""}`);
+    const done = (outcome: MemoOutcome, ...detail: string[]) => memos.push({ ticker: job.ticker, outcome, detail: [...history, ...detail] });
+    if (!drafted || drafted.status !== "drafted" || !drafted.memo) { done("failed", "no draft passed the code checks"); continue; }
+    if (!reviewed || reviewed.status !== "reviewed" || !reviewed.verdict) {
+      done("failed", `review: ${reviewed?.status ?? "not run"}${reviewed?.attempts.length ? " (" + reviewed.attempts.map((a) => a.kind + (a.detail.length ? ": " + a.detail.join("; ") : "")).join(", ") + ")" : ""}`);
+      continue;
+    }
+    const verdict = reviewed.verdict;
+    if (verdict.verdict === "reject") { done("rejected", `reviewer rejected: ${verdict.reasons.join("; ")}`); continue; }
+    let memo = drafted.memo;
+    if (verdict.verdict === "edits") {
+      const edited = applyEdits(memo, verdict.edits);
+      if (!edited.ok) { done("rejected", `reviewer's edits did not apply: ${edited.reason}`); continue; }
+      memo = edited.memo;
+    }
+    const check = checkDraft(memo, evidenceOf(source));
+    if (!check.ok) { done("rejected", `failed the code checks after review: ${problemLines(check.problems).join("; ")}`); continue; }
+    if (headlines.has(memo.headline) || summaries.has(memo.summary)) { done("rejected", "repeats another memo's headline or summary"); continue; }
+    headlines.add(memo.headline);
+    summaries.add(memo.summary);
+    records[job.ticker] = await sealed(job.ticker, source, memo, config, savedOn);
+    done("rewritten", verdict.verdict === "edits" ? `reviewer edits applied (${verdict.edits.length})` : "reviewer approved");
+  }
+
+  // The planted faults: code must fail each, and the reviewer must catch each, by rejecting it or by edits that fix it.
+  const planted: LaneResult["planted"] = p.planted.map((x) => {
+    const reviewed = reviews.records.find((r) => r.id === x.id);
+    const code = checkDraft(x.memo, x.evidence).ok ? "missed" as const : "caught" as const;
+    const verdict = reviewed?.status === "reviewed" ? reviewed.verdict! : null;
+    let reviewerCaught = verdict?.verdict === "reject";
+    if (verdict?.verdict === "edits") {
+      const edited = applyEdits(x.memo, verdict.edits);
+      reviewerCaught = edited.ok && checkDraft(edited.memo, x.evidence).ok;
+    }
+    return { fault: x.fault, ticker: x.ticker, code, reviewer: verdict?.verdict ?? "not reviewed", reviewerCaught };
+  });
+
+  const attempted = p.jobs.length;
+  const rewritten = memos.filter((m) => m.outcome === "rewritten").length;
+  const failures = attempted - rewritten;
+  if (p.decision === "go") {
+    for (const x of planted) {
+      if (x.code === "missed") reasons.push(`The planted ${x.fault} fault passed the code checks.`);
+      if (x.reviewer === "approve") reasons.push(`The reviewer approved the planted ${x.fault} fault.`);
+      if (x.reviewer === "not reviewed") reasons.push(`The planted ${x.fault} fault was not reviewed, so the reviewer is untested this run.`);
+      if (x.reviewer === "edits" && !x.reviewerCaught) reasons.push(`The reviewer's edits to the planted ${x.fault} fault did not remove it.`);
+    }
+    if (attempted && failures / attempted > config.maxFailureShare) {
+      reasons.push(`${failures} of ${attempted} memos failed, more than ${Math.round(config.maxFailureShare * 100)}%, so none is published.`);
+    }
+    if (!rewritten && !reasons.length) reasons.push("No memo passed review and the checks.");
+  }
+  const publish = p.decision === "go" && rewritten > 0 && reasons.length === 0;
+  // A memo that passed when the run as a whole published nothing is not rewritten: it stays withdrawn.
+  if (!publish) for (const m of memos) if (m.outcome === "rewritten") { m.outcome = "failed"; m.detail.push("passed, but this run published nothing"); }
+  for (const deferred of p.deferred) memos.push({ ticker: deferred.ticker, outcome: "deferred", detail: [deferred.reason] });
+  const count = (o: MemoOutcome) => memos.filter((m) => m.outcome === o).length;
+  return {
+    schema: 1,
+    decision: publish ? "publish" : "none",
+    reasons,
+    memos,
+    planted,
+    counts: { attempted, rewritten: count("rewritten"), rejected: count("rejected"), failed: count("failed"), deferred: count("deferred"),
+      dated: stale.dated.length, withdrawn: Object.keys(stale.stale).length },
+    spend: { drafts: drafts.spent, reviews: reviews.spent, total: drafts.spent + reviews.spent, allowance: p.allowance?.dollars ?? null,
+      usage: { drafts: drafts.usage, reviews: reviews.usage } },
+    records: publish ? records : {},
+  };
+}
+
+/** A new reviewed memo as the memo set stores it: drafting and review attribution, the review digest over all of it, and its basis. */
+async function sealed(ticker: string, input: RewriteInput, memo: Memo, config: LaneConfig, savedOn: string): Promise<SavedRecord> {
+  const brief: SavedBrief = { digest: input.digest, savedOn, model: config.drafter.label, reviewedBy: config.reviewer.label, memo };
+  return { digest: brief.digest, savedOn, model: brief.model, reviewedBy: brief.reviewedBy, reviewDigest: await digestOf(reviewKey(ticker, brief)),
+    evidence: input.evidence, memo, basis: input.basis };
+}
+
+/** The memo set with the new records in place of the withdrawn ones, in the file's own format. */
+export function writeMemoSet(saved: Record<string, SavedRecord>, records: Record<string, SavedRecord>): string {
+  const next: Record<string, SavedRecord> = {};
+  for (const [ticker, record] of Object.entries(saved)) next[ticker] = records[ticker] ?? record;
+  return JSON.stringify(next, null, 1) + "\n";
+}
+
+/** Words in a memo, for the summary. */
+export const wordsIn = (memo: Memo) => memoText(memo).trim().split(/\s+/).length;
+export type { Problem };

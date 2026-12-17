@@ -1,0 +1,99 @@
+// =============================================================================
+// MEMO LANE: THE WEEKLY STATUS AND A RUN'S SUMMARY
+// What the owner reads: the switches, the month's spend from the ledger, the
+// memos (current, dated, withdrawn, and what the last run rewrote or rejected),
+// the issuers withheld pending SEC review and the releases published with a
+// note. Posted as one GitHub issue, updated weekly, or as the job summary when
+// issues are unavailable. Nothing is sent anywhere else. Pure.
+// =============================================================================
+
+import type { FilingCitation, FilingRegister } from "../../src/data/universe/filingHolds";
+import { monthToDate, type ArtifactEntry } from "./budget";
+import type { LaneConfig } from "./config";
+import type { LaneResult, StaleList } from "./lane";
+
+const plantedLine = (planted: LaneResult["planted"]) =>
+  planted.map((x) => `${x.fault} on ${x.ticker}: code checks ${x.code}, reviewer ${x.reviewer}${x.reviewerCaught ? " (caught)" : " (not caught)"}`).join("; ");
+
+const money = (dollars: number) => "$" + dollars.toFixed(2);
+const cell = (text: string) => text.replaceAll("|", "/").replaceAll("\n", " ");
+
+export function resultSummary(result: LaneResult): string {
+  const lines = [`**Memo lane: ${result.decision === "publish" ? `proposing ${result.counts.rewritten} rewritten memo(s)` : "nothing published"}.**`, ...result.reasons];
+  const c = result.counts;
+  lines.push(`Attempted ${c.attempted}: rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}. Deferred ${c.deferred}. Dated and still shown ${c.dated}; withdrawn ${c.withdrawn}.`);
+  if (result.planted.length) lines.push(`Planted faults: ${plantedLine(result.planted)}.`);
+  lines.push(`Spend from the APIs' usage: drafts ${money(result.spend.drafts)}, reviews ${money(result.spend.reviews)}, total ${money(result.spend.total)}${result.spend.allowance !== null ? ` of an allowance of ${money(result.spend.allowance)}` : ""}.`);
+  const notable = result.memos.filter((m) => m.outcome !== "rewritten" && m.outcome !== "deferred");
+  if (notable.length) lines.push("| Issuer | Outcome | Why |\n|---|---|---|\n" + notable.map((m) => `| ${m.ticker} | ${m.outcome} | ${cell(m.detail.join("; ")).slice(0, 400)} |`).join("\n"));
+  return lines.join("\n\n");
+}
+
+export interface StatusInput {
+  stale: StaleList;
+  /** src/data/universe/pending-filings.json. */
+  register: FilingRegister;
+  /** The repository's artifact names, or null when they could not be read. */
+  artifacts: ArtifactEntry[] | null;
+  /** The latest lane run's result, if any. */
+  last: LaneResult | null;
+  /** Null when a repository variable is malformed. */
+  config: LaneConfig | null;
+  /** Which keys the latest lane run found in the memo-ai environment; null when no lane run is on record. */
+  keys: { anthropic: boolean; openai: boolean } | null;
+  /** Issuers whose memo is pinned as current. */
+  current?: number;
+  month: string;
+}
+
+const filing = (e: FilingCitation) => `${e.form}${e.items.length ? " items " + e.items.join(", ") : ""} filed ${e.filed} (SEC ${e.accession})`;
+
+export function statusReport(input: StatusInput): string {
+  const { stale, register, config, keys } = input;
+  const out: string[] = [`## Memo lane status, ${input.month}`];
+
+  out.push("### Switches");
+  if (!config) out.push("A memo lane repository variable is malformed: the lane makes no calls until it is fixed.");
+  else {
+    out.push([
+      `- Paid AI: **${config.enabled ? "on" : "off"}** (${config.reason}).`,
+      keys ? `- Keys in the memo-ai environment at the last lane run: Anthropic ${keys.anthropic ? "present" : "missing"}, OpenAI ${keys.openai ? "present" : "missing"}.`
+        : "- Keys in the memo-ai environment: not yet checked (no lane run is on record).",
+      `- Drafts: ${config.drafter.label}, ${config.drafter.effort} effort, through Batches. Reviews: ${config.reviewer.label} (${config.reviewer.model}), ${config.reviewer.effort} effort; price ${config.reviewer.price ? `${money(config.reviewer.price.input)} in / ${money(config.reviewer.price.output)} out per million tokens` : "**not configured**, so the lane will not call it"}.`,
+      `- Caps: ${money(config.runCap)} a run, ${money(config.monthCap)} a month.`,
+    ].join("\n"));
+  }
+
+  out.push("### Spend");
+  if (!input.artifacts) out.push("The ledger could not be read. The lane spends nothing while it cannot read it.");
+  else {
+    const spent = monthToDate(input.artifacts, input.month);
+    out.push(`${money(spent.dollars)} this month across ${spent.runs} run(s), from the ledger (actual spend from the APIs' usage; a run that never recorded it counts its full allowance).`);
+  }
+  if (input.last) out.push(`Last run: ${money(input.last.spend.total)} (drafts ${money(input.last.spend.drafts)}, reviews ${money(input.last.spend.reviews)}).`);
+
+  out.push("### Memos");
+  const withdrawn = Object.entries(stale.stale).sort(([a], [b]) => a.localeCompare(b));
+  out.push(`${input.current !== undefined ? `Current: ${input.current}. ` : ""}Dated and still shown: ${stale.dated.length}. Withdrawn: ${withdrawn.length}. Not attached because the ticker now names another issuer: ${stale.unbound.length}.`);
+  if (input.last) {
+    const c = input.last.counts;
+    out.push(`Last run: attempted ${c.attempted}, rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}, deferred ${c.deferred}.${input.last.reasons.length ? " " + input.last.reasons.join(" ") : ""}`);
+    if (input.last.planted.length) out.push(`Planted faults: ${plantedLine(input.last.planted)}.`);
+  } else out.push("No memo lane run is on record.");
+  if (withdrawn.length) {
+    out.push("| Issuer | Withdrawn since | Reasons |\n|---|---|---|\n" +
+      withdrawn.map(([ticker, s]) => `| ${ticker} | ${s.since} | ${cell(s.reasons.map((r) => r.code).join(", "))} |`).join("\n"));
+  }
+
+  out.push("### Withheld issuers");
+  out.push(register.issuers.length
+    ? "| Issuer | Last published valuation | Filings pending review |\n|---|---|---|\n" + register.issuers.map((h) =>
+      `| ${h.ticker} | ${h.held ? h.held.asOf : "none (outside peer)"} | ${cell(h.events.map((e) => (e.symbol !== h.ticker ? e.symbol + ": " : "") + filing(e.event)).join("; "))} |`).join("\n")
+    : `None at the ${register.asOf} close.`);
+
+  out.push("### Notes");
+  out.push(register.releases.length
+    ? "Earnings releases published on the filed statements, with a cited note:\n\n| Issuer | Release |\n|---|---|\n" + register.releases.map((r) => `| ${r.ticker} | ${cell(filing(r.event))} |`).join("\n")
+    : "No release is published with a note.");
+  return out.join("\n\n") + "\n";
+}

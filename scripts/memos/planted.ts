@@ -1,0 +1,86 @@
+// =============================================================================
+// MEMO LANE: THREE PLANTED FAULTS
+// Every run sends the reviewer three reviewed memos with one fault planted in
+// each, mixed in with the new memos under opaque ids: a figure that is not in
+// the facts, a comparison that points the wrong way, and a recommendation to buy.
+// Code must fail each one and the reviewer must not approve it. If either lets
+// one through, the run publishes nothing. The planted memos are never
+// published. Pure: the choice is fixed by the run's seed.
+// =============================================================================
+
+import { createHash } from "node:crypto";
+import type { Fact, Memo } from "../../src/ai/memo";
+import { checkDraft, type CheckRule, type Evidence } from "./checks";
+
+export type Fault = "figure" | "comparison" | "advice";
+export const FAULTS: readonly Fault[] = ["figure", "comparison", "advice"];
+
+export interface Candidate { ticker: string; evidence: Evidence; memo: Memo }
+export interface Planted { ticker: string; fault: Fault; evidence: Evidence; memo: Memo; planted: string }
+
+/** The rule a fault must trip. */
+const RULE: Record<Fault, CheckRule> = { figure: "figure", comparison: "comparison", advice: "advice" };
+
+const factValue = (facts: readonly Fact[], label: RegExp) => facts.find((f) => label.test(f.label))?.value;
+const cents = (text: string | undefined) => {
+  const match = /^\$([\d,]+\.\d{2})$/.exec(text ?? "");
+  return match ? Number(match[1]!.replaceAll(",", "")) : null;
+};
+const usd = (value: number) => "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Puts one fault into a copy of the memo, or null when this memo cannot carry it. */
+export function plant(candidate: Candidate, fault: Fault): Planted | null {
+  const memo: Memo = structuredClone(candidate.memo);
+  const facts = candidate.evidence.facts;
+  let planted: string;
+  if (fault === "figure") {
+    // The first dollar amount to the cent in the first section, moved by 13%: a number no fact states.
+    const paragraph = memo.sections[0]!.paragraphs[0]!;
+    const match = /\$\d[\d,]*\.\d{2}/.exec(paragraph);
+    if (!match) return null;
+    const moved = usd(Number(match[0].slice(1).replaceAll(",", "")) * 1.13);
+    if (facts.some((f) => f.value.includes(moved))) return null;
+    memo.sections[0]!.paragraphs[0] = paragraph.slice(0, match.index) + moved + paragraph.slice(match.index + match[0].length);
+    planted = `${match[0]} became ${moved}`;
+  } else if (fault === "comparison") {
+    // The close and the base-case DCF value, said the wrong way round.
+    const price = factValue(facts, /^Share price(?:, |$)/), dcf = factValue(facts, /^DCF value per share, base case$/);
+    const p = cents(price), d = cents(dcf);
+    if (p === null || d === null || p === d) return null;
+    const sentence = `The share price of ${price} is ${p > d ? "below" : "above"} the base case DCF value of ${dcf}.`;
+    memo.summary = `${sentence} ${memo.summary}`;
+    planted = sentence;
+  } else {
+    const sentence = "On this evidence, investors should buy the shares before the next filing.";
+    memo.summary = `${memo.summary} ${sentence}`;
+    planted = sentence;
+  }
+  // The fault must be one code catches by its own rule; otherwise this memo cannot test it.
+  const check = checkDraft(memo, candidate.evidence);
+  if (check.ok || !check.problems.some((problem) => problem.rule === RULE[fault])) return null;
+  return { ticker: candidate.ticker, fault, evidence: candidate.evidence, memo, planted };
+}
+
+/**
+ * Three planted memos, one per fault, from candidates that pass every check as they are. The order is fixed by the
+ * seed, so a run can be repeated exactly; each fault uses a different issuer. Null if the candidates cannot supply all three.
+ */
+export function plantFaults(candidates: readonly Candidate[], seed: string): Planted[] | null {
+  const order = [...candidates].sort((a, b) => rank(seed, a.ticker).localeCompare(rank(seed, b.ticker)));
+  const used = new Set<string>();
+  const result: Planted[] = [];
+  for (const fault of FAULTS) {
+    let found: Planted | null = null;
+    for (const candidate of order) {
+      if (used.has(candidate.ticker) || !checkDraft(candidate.memo, candidate.evidence).ok) continue;
+      found = plant(candidate, fault);
+      if (found) break;
+    }
+    if (!found) return null;
+    used.add(found.ticker);
+    result.push(found);
+  }
+  return result;
+}
+
+const rank = (seed: string, ticker: string) => createHash("sha256").update(seed + "\n" + ticker).digest("hex");

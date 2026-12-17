@@ -1,0 +1,303 @@
+// The memo lane end to end on saved data with mock drafting and reviewing services: no key, no network, no spend.
+import { createHash } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { MEMO_SYSTEM, memoUserMessage } from "../../src/ai/memo";
+import { digestOf, reviewKey } from "../../src/workspace/brief";
+import { actualCost, draftCeiling } from "../../scripts/memos/budget";
+import { assemble, draft, plan, review, reviewReserve, writeMemoSet, type Plan } from "../../scripts/memos/lane";
+import { batchFailure } from "../../scripts/memos/providers/anthropic";
+import { checkMemoSet } from "../../scripts/memos/allowed.mjs";
+import {
+  approve, BASIS, config, fail, KEYS, mockDrafter, mockReviewer, NAMES, reject, SAVED, savedMemo, staleList, tickerOf, usage,
+} from "../helpers/memoLane";
+
+const TICKERS = ["A", "AAPL", "ABBV", "ABNB", "ABT", "ACGL", "ACN", "ADBE", "ADI", "ADM"];
+const later = () => new Date(Date.now() + 3_600_000);
+const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+
+function planFor(tickers: readonly string[], options: { env?: Record<string, string>; keys?: typeof KEYS; monthToDate?: number | null; open?: string | null; held?: string[] } = {}) {
+  const stale = staleList(tickers, options.held);
+  const cfg = config(options.env);
+  const p = plan({ config: cfg, stale, saved: SAVED, names: NAMES, keys: options.keys ?? KEYS,
+    monthToDate: options.monthToDate === undefined ? 0 : options.monthToDate, openProposal: options.open ?? null, seed: "test-seed", month: "2026-12" });
+  return { stale, cfg, p };
+}
+
+async function runLane(tickers: readonly string[], drafter = mockDrafter(), reviewer = mockReviewer(), options: Parameters<typeof planFor>[1] & { mutate?: (p: Plan) => Plan } = {}) {
+  const planned = planFor(tickers, options);
+  const p = options.mutate ? options.mutate(planned.p) : planned.p;
+  const { stale, cfg } = planned;
+  const drafts = await draft(p, stale.rewrite, cfg, drafter.provider, { deadline: later(), classify: batchFailure });
+  const reviews = await review(p, drafts, stale.rewrite, cfg, reviewer.provider);
+  const result = await assemble({ plan: p, drafts, reviews, stale, saved: SAVED, config: cfg, savedOn: "2026-12-19" });
+  return { p, drafts, reviews, result, drafter, reviewer, cfg, stale };
+}
+
+describe("memo lane: the plan calls nothing unless every switch allows it", () => {
+  it.each([
+    ["paid AI is off", { env: { DEEPVALUE_MEMO_AI: "false" } }, /Paid AI is off/],
+    ["the operator stop is on", { env: { DEEPVALUE_STOP: "true" } }, /DEEPVALUE_STOP is true/],
+    ["no Anthropic key", { keys: { anthropic: false, openai: true } }, /No ANTHROPIC_API_KEY in the memo-ai environment/],
+    ["no keys at all", { keys: { anthropic: false, openai: false } }, /No ANTHROPIC_API_KEY or OPENAI_API_KEY/],
+    ["no reviewer price", { env: { DEEPVALUE_MEMO_REVIEWER_PRICE: "" } }, /No price is configured for the reviewer gpt-6\.3-astra/],
+    ["a price for another model", { env: { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.2-astra:1/8" } }, /No price is configured for the reviewer/],
+    ["an open proposal", { open: "https://github.com/Vekbat/deepvalue/pull/99" }, /still open/],
+    ["an unreadable ledger", { monthToDate: null }, /could not be read from the ledger/],
+    ["a run cap below one memo", { env: { DEEPVALUE_MEMO_RUN_CAP_USD: "0.05" } }, /Spending cap reached/],
+    ["a spent month", { monthToDate: 199.99 }, /Spending cap reached/],
+  ] as const)("stops when %s, and no provider is called", async (_, options, reason) => {
+    const lane = await runLane(["AAPL", "ABBV"], mockDrafter(), mockReviewer(), options as Parameters<typeof planFor>[1]);
+    expect(lane.p.decision).toBe("stop");
+    expect(lane.p.reasons.join(" ")).toMatch(reason);
+    expect(lane.p.reasons.join(" ")).toMatch(/No calls were made/);
+    expect(lane.p.jobs).toEqual([]);
+    expect(lane.drafter.batches).toEqual([]);
+    expect(lane.reviewer.calls).toEqual([]);
+    expect(lane.result.decision).toBe("none");
+    expect(lane.result.records).toEqual({});
+    expect(lane.result.spend.total).toBe(0);
+  });
+
+  it("stops with nothing to rewrite", () => {
+    expect(planFor([]).p.reasons).toEqual(["No withdrawn memo to rewrite."]);
+  });
+
+  it("checks the keys before anything else that needs the network", () => {
+    // No key: the plan stops before the ledger or the open proposals would be read.
+    const { p } = planFor(["AAPL"], { keys: { anthropic: false, openai: false }, monthToDate: null, open: "x" });
+    expect(p.reasons).toEqual(["No ANTHROPIC_API_KEY or OPENAI_API_KEY in the memo-ai environment. No calls were made."]);
+  });
+
+  it("refuses a malformed cap rather than reading it as no cap", () => {
+    expect(() => config({ DEEPVALUE_MEMO_RUN_CAP_USD: "sixty" })).toThrow(/plain dollar amount/);
+    expect(() => config({ DEEPVALUE_MEMO_MONTH_CAP_USD: "-5" })).toThrow(/plain dollar amount/);
+  });
+
+  it("attempts what the caps allow, oldest first, and defers the rest with reasons", () => {
+    const tickers = ["AAPL", "ABBV", "ABNB", "ABT", "ACGL"];
+    const open = planFor(tickers);
+    expect(open.p.decision).toBe("go");
+    const costs = tickers.map((t) => draftCeiling(open.cfg.drafter, MEMO_SYSTEM, memoUserMessage(open.stale.rewrite[t]!)) +
+      reviewReserve(open.cfg, { company: NAMES[t]!, ticker: t, asOf: open.stale.rewrite[t]!.asOf, facts: open.stale.rewrite[t]!.facts }));
+    const fixed = open.p.ceiling - costs.reduce((a, b) => a + b, 0);
+    expect(fixed).toBeGreaterThan(0);
+    const cap = Math.ceil((fixed + costs[0]! + costs[1]!) * 100) / 100;
+    const capped = planFor(tickers, { env: { DEEPVALUE_MEMO_RUN_CAP_USD: cap.toFixed(2) }, held: ["ACN"] });
+    expect(capped.p.decision).toBe("go");
+    expect(capped.p.jobs.map((j) => j.ticker)).toEqual(["AAPL", "ABBV"]);
+    expect(capped.p.ceiling).toBeLessThanOrEqual(capped.p.allowance!.dollars);
+    expect(capped.p.deferred).toEqual([
+      ...["ABNB", "ABT", "ACGL"].map((ticker) => ({ ticker, reason: "spending cap: left dated or withdrawn for a later run" })),
+      { ticker: "ACN", reason: "withheld pending SEC review: no memo until the hold clears" },
+    ]);
+    // The month cap binds the same way: $200 less what the ledger shows.
+    const month = planFor(tickers, { monthToDate: 200 - cap });
+    expect(month.p.allowance!.dollars).toBeCloseTo(cap, 6);
+    expect(month.p.jobs).toHaveLength(2);
+  });
+
+  it("plants three faults in memos that are not being rewritten", () => {
+    const { p } = planFor(TICKERS, { held: ["ADP"] });
+    expect(p.planted.map((x) => x.fault).sort()).toEqual(["advice", "comparison", "figure"]);
+    expect(p.planted.map((x) => x.id)).toEqual(["p1", "p2", "p3"]);
+    for (const x of p.planted) expect([...TICKERS, "ADP"]).not.toContain(x.ticker);
+    expect(new Set(p.planted.map((x) => x.ticker)).size).toBe(3);
+  });
+});
+
+describe("memo lane: drafting, review and the gates with mock providers", () => {
+  it("rewrites approved memos as complete records that re-pin on their evidence", async () => {
+    const tickers = TICKERS.slice(0, 5);
+    const lane = await runLane(tickers);
+    expect(lane.p.decision).toBe("go");
+    expect(lane.drafter.batches).toHaveLength(1);
+    expect(lane.drafter.batches[0]!.map((job) => job.system)).toEqual(tickers.map(() => MEMO_SYSTEM));
+    // The planted memos are reviewed before any new memo.
+    expect(lane.reviewer.calls.slice(0, 3).map((c) => c.id).sort()).toEqual(["p1", "p2", "p3"]);
+    expect(lane.reviewer.calls).toHaveLength(8);
+    const { result } = lane;
+    expect(result.decision).toBe("publish");
+    expect(result.reasons).toEqual([]);
+    expect(result.planted.every((x) => x.code === "caught" && x.reviewer === "reject" && x.reviewerCaught)).toBe(true);
+    expect(Object.keys(result.records).sort()).toEqual([...tickers].sort());
+    for (const ticker of tickers) {
+      const record = result.records[ticker]!;
+      expect(Object.keys(record)).toEqual(["digest", "savedOn", "model", "reviewedBy", "reviewDigest", "evidence", "memo", "basis"]);
+      expect(sha(record.evidence)).toBe(record.digest);
+      expect(record).toMatchObject({ savedOn: "2026-12-19", model: "Claude Sonnet 5.5", reviewedBy: "Astra 6.3", basis: BASIS[ticker] });
+      expect(record.reviewDigest).toBe(await digestOf(reviewKey(ticker, { digest: record.digest, savedOn: record.savedOn, model: record.model, reviewedBy: record.reviewedBy, memo: record.memo })));
+    }
+    expect(result.counts).toMatchObject({ attempted: 5, rewritten: 5, rejected: 0, failed: 0 });
+    // Spend from the usage fields: drafts at half the list price, reviews at the configured price.
+    expect(result.spend.drafts).toBeCloseTo(5 * actualCost({ input: 2, output: 10 }, usage(5000, 3000), 0.5), 9);
+    expect(result.spend.reviews).toBeCloseTo(8 * actualCost({ input: 1.25, output: 10 }, usage(6000, 2000)), 9);
+    expect(result.spend.total).toBeLessThanOrEqual(result.spend.allowance!);
+
+    // The new memo set changes only the rewritten issuers, in the file's own format.
+    const before = JSON.stringify(SAVED, null, 1) + "\n";
+    const after = writeMemoSet(SAVED, result.records);
+    const parsed = JSON.parse(after) as typeof SAVED;
+    expect(Object.keys(parsed)).toEqual(Object.keys(SAVED));
+    const changed = Object.keys(SAVED).filter((t) => JSON.stringify(SAVED[t]) !== JSON.stringify(parsed[t]));
+    expect(changed.sort()).toEqual([...tickers].sort());
+    // Here the "fresh" evidence is the old evidence, which the proposal guard refuses: a new memo needs new evidence.
+    expect(() => checkMemoSet(before, after, tickers)).toThrow(/on the evidence of the memo it replaces/);
+  });
+
+  it("retries a partial batch failure once, with feedback, and publishes when 20% or fewer fail", async () => {
+    const [errored, refused, invalid, advice, timeout, truncated, expired, figure] = TICKERS;
+    const drafter = mockDrafter((job, attempt, ticker) => {
+      if (attempt === 1 && ticker === errored) return fail(job.id, "errored");
+      if (ticker === refused) return fail(job.id, "refused", usage(5000, 40));
+      if (attempt === 1 && ticker === invalid) return { id: job.id, ok: true, value: { headline: "Not a memo" }, usage: usage(5000, 100) };
+      if (attempt === 1 && ticker === advice) {
+        const memo = savedMemo(ticker!);
+        memo.summary += " Investors should buy the shares.";
+        return { id: job.id, ok: true, value: memo, usage: usage(5000, 3000) };
+      }
+      if (ticker === timeout) return fail(job.id, "timeout");
+      if (attempt === 1 && ticker === truncated) return fail(job.id, "truncated", usage(5000, 16000));
+      if (attempt === 1 && ticker === expired) return fail(job.id, "expired");
+      if (attempt === 1 && ticker === figure) {
+        const memo = savedMemo(ticker!);
+        memo.sections[0]!.paragraphs[0] += " The model's value is $9,876.54 per share.";
+        return { id: job.id, ok: true, value: memo, usage: usage(5000, 3000) };
+      }
+      return "memo";
+    });
+    const lane = await runLane(TICKERS, drafter);
+    expect(drafter.batches).toHaveLength(2);
+    const retried = drafter.batches[1]!;
+    expect(retried.map((j) => j.id)).toEqual(["m001-a2", "m003-a2", "m004-a2", "m005-a2", "m006-a2", "m007-a2", "m008-a2"]);
+    // A refusal is not retried. A draft that failed the checks is redrafted, told what failed.
+    const adviceRetry = retried.find((j) => j.user.includes(`(${advice})`))!;
+    expect(adviceRetry.user).toMatch(/An earlier draft from these facts broke these rules/);
+    expect(adviceRetry.user).toMatch(/- advice: /);
+    expect(retried.find((j) => j.user.includes(`(${figure})`))!.user).toMatch(/- figure: /);
+    expect(retried.find((j) => j.user.includes(`(${errored})`))!.user).not.toMatch(/broke these rules/);
+
+    const { result } = lane;
+    expect(result.decision).toBe("publish");
+    const outcome = Object.fromEntries(result.memos.map((m) => [m.ticker, m]));
+    expect(outcome[refused!]!.outcome).toBe("failed");
+    expect(outcome[refused!]!.detail.join(" ")).toMatch(/draft: refused/);
+    expect(outcome[timeout!]!.outcome).toBe("failed");
+    expect(outcome[timeout!]!.detail.join(" ")).toMatch(/draft: timeout.*draft: timeout/);
+    for (const t of [errored, invalid, advice, truncated, expired, figure]) expect(outcome[t!]!.outcome).toBe("rewritten");
+    expect(outcome[invalid!]!.detail.join(" ")).toMatch(/draft: checks \(shape: /);
+    expect(result.counts).toMatchObject({ attempted: 10, rewritten: 8, failed: 2 });
+    expect(Object.keys(result.records)).toHaveLength(8);
+    // Billed failures count: the refusal's and the truncation's usage are in the spend.
+    // Attempt 1: the refusal (40), the invalid draft (100), the truncation (16,000) and four memos of 3,000 (two
+    // failed the checks); attempt 2: six memos of 3,000 and one timeout.
+    expect(lane.drafts.usage.outputTokens).toBe(40 + 100 + 16000 + 4 * 3000 + 6 * 3000);
+  });
+
+  it("publishes nothing when more than 20% fail", async () => {
+    const refuse = new Set(TICKERS.slice(0, 3));
+    const lane = await runLane(TICKERS, mockDrafter((job, _a, ticker) => (refuse.has(ticker) ? fail(job.id, "refused") : "memo")));
+    expect(lane.result.decision).toBe("none");
+    expect(lane.result.reasons).toEqual(["3 of 10 memos failed, more than 20%, so none is published."]);
+    expect(lane.result.records).toEqual({});
+    expect(lane.result.counts).toMatchObject({ rewritten: 0, failed: 10 });
+  });
+
+  it.each([
+    ["approves a planted fault", (job: { id: string }) => (job.id === "p2" ? approve() : undefined), /The reviewer approved the planted/],
+    ["cannot review a planted fault", (job: { id: string }) => (job.id === "p1" ? fail(job.id, "timeout") : undefined), /was not reviewed, so the reviewer is untested/],
+    ["refuses a planted fault", (job: { id: string }) => (job.id === "p3" ? fail(job.id, "refused") : undefined), /was not reviewed/],
+  ])("publishes nothing, and reviews no new memo, when the reviewer %s", async (_, script, reason) => {
+    const reviewer = mockReviewer((job) => script(job) ?? (job.id.startsWith("p") ? reject() : approve()));
+    const lane = await runLane(TICKERS.slice(0, 4), mockDrafter(), reviewer);
+    expect(lane.result.decision).toBe("none");
+    expect(lane.result.reasons.join(" ")).toMatch(reason);
+    expect(reviewer.calls.every((c) => c.id.startsWith("p"))).toBe(true);
+    expect(lane.reviews.records.filter((r) => !r.planted).every((r) => r.status === "skipped")).toBe(true);
+    expect(lane.result.records).toEqual({});
+  });
+
+  it("does not count edits that leave a planted fault in place as catching it", async () => {
+    const reviewer = mockReviewer((job) => job.id.startsWith("p")
+      ? { verdict: "edits", reasons: ["Tidy"], edits: [{ part: "headline", section: null, paragraph: null, find: job.user.match(/\[headline\] (\S+)/)![1]!, replace: "Note:" }] }
+      : approve());
+    const lane = await runLane(TICKERS.slice(0, 3), mockDrafter(), reviewer);
+    expect(lane.result.planted.every((x) => x.reviewer === "edits" && !x.reviewerCaught)).toBe(true);
+    expect(lane.result.decision).toBe("none");
+    expect(lane.result.reasons.join(" ")).toMatch(/edits to the planted .* fault did not remove it/);
+  });
+
+  it("applies a reviewer's exact edits, checks again, and rejects what fails", async () => {
+    const [edited, broken, missing, rejected] = TICKERS;
+    const firstWords = (t: string) => savedMemo(t).summary.split(" ").slice(0, 3).join(" ");
+    const reviewer = mockReviewer((job) => {
+      if (job.id.startsWith("p")) return reject();
+      const ticker = tickerOf(job);
+      if (ticker === edited) return { verdict: "edits", reasons: ["Plainer opening"], edits: [{ part: "summary", section: null, paragraph: null, find: firstWords(edited!), replace: firstWords(edited!) }] };
+      if (ticker === broken) return { verdict: "edits", reasons: ["Adds a figure"], edits: [{ part: "summary", section: null, paragraph: null, find: firstWords(broken!), replace: "At $1,234.56, " + firstWords(broken!) }] };
+      if (ticker === missing) return { verdict: "edits", reasons: ["Fix"], edits: [{ part: "caveat", section: null, paragraph: 1, find: "text that is not there", replace: "" }] };
+      if (ticker === rejected) return reject();
+      return approve();
+    });
+    const lane = await runLane(TICKERS.slice(0, 5), mockDrafter(), reviewer);
+    const outcome = Object.fromEntries(lane.result.memos.map((m) => [m.ticker, m]));
+    // The edited memo passed, but the run publishes nothing (below), so it is not rewritten.
+    expect(outcome[edited!]).toMatchObject({ outcome: "failed" });
+    expect(outcome[edited!]!.detail.slice(-2)).toEqual(["reviewer edits applied (1)", "passed, but this run published nothing"]);
+    expect(outcome[broken!]!.outcome).toBe("rejected");
+    expect(outcome[broken!]!.detail.join(" ")).toMatch(/failed the code checks after review: figure: /);
+    expect(outcome[missing!]!.outcome).toBe("rejected");
+    expect(outcome[missing!]!.detail.join(" ")).toMatch(/edits did not apply: .*not in that part/);
+    expect(outcome[rejected!]!.outcome).toBe("rejected");
+    // Three of five fail: more than 20%, so nothing publishes.
+    expect(lane.result.decision).toBe("none");
+  });
+
+  it("retries an invalid verdict once, then fails that memo", async () => {
+    const target = TICKERS[0]!;
+    const reviewer = mockReviewer((job) => job.id.startsWith("p") ? reject()
+      : tickerOf(job) === target ? { id: job.id, ok: true, value: { verdict: "approve", reasons: [], edits: [] }, usage: usage(6000, 50) } : approve());
+    const lane = await runLane(TICKERS.slice(0, 6), mockDrafter(), reviewer);
+    const record = lane.reviews.records.find((r) => r.ticker === target && !r.planted)!;
+    expect(record.status).toBe("failed");
+    expect(record.attempts.map((a) => a.kind)).toEqual(["invalid", "invalid"]);
+    expect(lane.result.memos.find((m) => m.ticker === target)!.outcome).toBe("failed");
+    expect(lane.result.decision).toBe("publish");
+    expect(lane.result.counts).toMatchObject({ rewritten: 5, failed: 1 });
+  });
+
+  it("never lets reviews pass the allowance: a review that would is not made", async () => {
+    const reviewer = mockReviewer();
+    const lane = await runLane(TICKERS.slice(0, 2), mockDrafter(), reviewer, { mutate: (p) => ({ ...p, allowance: { ...p.allowance!, dollars: 0.12 } }) });
+    expect(reviewer.calls).toEqual([]);
+    expect(lane.reviews.records.filter((r) => r.planted).every((r) => r.attempts[0]!.kind === "cap")).toBe(true);
+    expect(lane.result.decision).toBe("none");
+    expect(lane.result.spend.total).toBeLessThanOrEqual(0.12);
+  });
+
+  it("stores only the memo schema's fields from a draft", async () => {
+    const lane = await runLane(["AAPL", "ABBV"], mockDrafter((job, _a, ticker) => ({ id: job.id, ok: true, value: { ...savedMemo(ticker), injected: "x" }, usage: usage(5000, 3000) })));
+    expect(lane.result.decision).toBe("publish");
+    expect(Object.keys(lane.result.records.AAPL!.memo)).toEqual(["headline", "summary", "sections", "caveats"]);
+  });
+
+  it("starts no review after the review deadline, and records why", async () => {
+    const { p, stale, cfg } = planFor(TICKERS.slice(0, 2));
+    const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: later(), classify: batchFailure });
+    const reviewer = mockReviewer();
+    const reviews = await review(p, drafts, stale.rewrite, cfg, reviewer.provider, { deadline: new Date(0) });
+    expect(reviewer.calls).toEqual([]);
+    expect(reviews.records.filter((r) => r.planted).map((r) => r.attempts)).toEqual(Array(3).fill([{ kind: "timeout", detail: ["Not started before the review deadline"] }]));
+    const result = await assemble({ plan: p, drafts, reviews, stale, saved: SAVED, config: cfg, savedOn: "2026-12-19" });
+    expect(result.decision).toBe("none");
+  });
+
+  it("classifies a batch that cannot be sent as one failure for every memo", async () => {
+    const drafter = { batches: [] as unknown[], provider: { draft: async () => { throw new Error("socket hang up"); } } };
+    const lane = await runLane(TICKERS.slice(0, 2), drafter as unknown as ReturnType<typeof mockDrafter>);
+    expect(lane.drafts.records.every((r) => r.status === "failed" && r.attempts.map((a) => a.kind).join() === "errored,errored")).toBe(true);
+    expect(lane.result.decision).toBe("none");
+  });
+});

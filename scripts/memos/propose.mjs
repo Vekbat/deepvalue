@@ -1,0 +1,107 @@
+// =============================================================================
+// MEMO LANE: THE PROPOSAL (the only step with write access)
+// Runs from the trusted default branch in .github/workflows/memos.yml, job
+// `propose`, with contents, pull-requests and actions write and no API key. It
+// never checks out the proposal, installs packages or runs application code:
+// plain Node, importing only ./allowed.mjs. It re-checks the lane's patch from
+// scratch, commits the exact checked tree on the base as the bot, pushes a
+// memos/ branch, opens a pull request and dispatches the required CI against
+// the bound snapshot and tree. It never merges: the owner reviews and merges.
+// =============================================================================
+
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFileSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { BRIEFS, MEMO_SET, checkBriefs, checkMemoSet, checkPaths } from "./allowed.mjs";
+
+const env = process.env;
+const repo = "Vekbat/deepvalue";
+const BOT = "github-actions[bot]";
+
+assert(env.GITHUB_ACTIONS === "true" && env.GITHUB_REPOSITORY === repo && env.GITHUB_REF === "refs/heads/main", "Runs only on the default branch of " + repo);
+assert(["workflow_run", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME), "Runs only after a data release or by dispatch");
+assert(env.DEEPVALUE_STOP !== "true", "Stopped by DEEPVALUE_STOP");
+assert(env.DEEPVALUE_MEMO_AI === "true", "DEEPVALUE_MEMO_AI is not set to true");
+const { BASE: base, TREE: tree, SNAPSHOT: snapshot, PATCH: patchSha, RESULT: resultSha, GITHUB_SHA: sha } = env;
+for (const value of [base, tree]) assert.match(value ?? "", /^[a-f0-9]{40}$/);
+for (const value of [snapshot, patchSha, resultSha]) assert.match(value ?? "", /^[a-f0-9]{64}$/);
+assert.equal(base, sha, "The lane ran on another base than this job's checkout");
+
+const home = join(env.RUNNER_TEMP ?? tmpdir(), "proposal");
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const git = (...args) => execFileSync("git", args, { encoding: "utf8", timeout: 120_000, maxBuffer: 64e6 }).trim();
+const api = (path, body, method = "POST") => {
+  const args = ["api", "repos/" + repo + "/" + path];
+  if (body) args.push("--method", method, "--input", "-");
+  const out = execFileSync("gh", args, { encoding: "utf8", stdio: "pipe", input: body ? JSON.stringify(body) : undefined, maxBuffer: 12e6, timeout: 45_000 });
+  return out.trim() ? JSON.parse(out) : null;
+};
+const note = (text) => { console.log(text); if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, text + "\n\n"); };
+const output = (key, value) => { if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, key + "=" + value + "\n"); };
+const money = (dollars) => "$" + Number(dollars).toFixed(2);
+
+// 1. The artifacts are the ones the lane checked and bound by hash.
+const patchFile = join(home, "memo.patch"), resultFile = join(home, "result.json");
+assert.equal(hash(readFileSync(patchFile)), patchSha, "The patch is not the one the lane checked");
+assert.equal(hash(readFileSync(resultFile)), resultSha, "The result is not the one the lane wrote");
+const result = JSON.parse(readFileSync(resultFile, "utf8"));
+assert.equal(result.decision, "publish", "The lane did not decide to publish");
+assert(result.planted.length === 3 && result.planted.every((p) => p.code === "caught" && p.reviewerCaught === true),
+  "A planted fault was not rejected");
+const rewritten = result.memos.filter((m) => m.outcome === "rewritten").map((m) => m.ticker);
+assert(rewritten.length > 0 && rewritten.every((t) => /^[A-Z][A-Z0-9.-]{0,9}$/.test(t)), "No rewritten memo");
+
+// 2. The patch on the base gives exactly the bound tree, in a throwaway index.
+const index = join(mkdtempSync(join(tmpdir(), "memo-propose-")), "index");
+const indexed = (...args) => execFileSync("git", args, { encoding: "utf8", env: { ...env, GIT_INDEX_FILE: index } }).trim();
+indexed("read-tree", base);
+indexed("apply", "--cached", "--whitespace=nowarn", patchFile);
+assert.equal(indexed("write-tree"), tree, "The patch does not give the bound tree");
+
+// 3. The tree changes only the memo set and the index, and in them only the rewritten records.
+checkPaths(git("diff", "--name-status", base, tree), git("diff", "--summary", base, tree));
+const at = (rev, path) => execFileSync("git", ["cat-file", "blob", rev + ":" + path], { encoding: "utf8", maxBuffer: 64e6 });
+const memoSet = at(tree, MEMO_SET);
+checkMemoSet(at(base, MEMO_SET), memoSet, rewritten);
+checkBriefs(at(base, BRIEFS), at(tree, BRIEFS), memoSet, rewritten);
+const savedOn = [...new Set(rewritten.map((t) => JSON.parse(memoSet)[t].savedOn))];
+assert.equal(savedOn.length, 1, "The rewritten memos carry more than one date");
+
+// 4. Nothing has moved, and no earlier proposal is open.
+const guard = () => {
+  assert.equal(api("commits/main").sha, base, "Main has changed since the lane ran; the next release reruns it");
+  const open = api("pulls?state=open&base=main&per_page=100").filter((p) => p.head.ref.startsWith("memos/") && p.user.login === BOT);
+  assert.equal(open.length, 0, "A memo proposal is already open: " + open.map((p) => p.html_url).join(", "));
+};
+guard();
+
+// 5. The bot's commit of the exact tree on the base, pushed to a fresh branch. No credentials persist.
+const branch = "memos/" + savedOn[0] + "-" + tree.slice(0, 16);
+const exists = (() => { try { api("git/ref/heads/" + branch); return true; } catch { return false; } })();
+assert(!exists, "Branch " + branch + " already exists");
+const title = `Rewrite ${rewritten.length} withdrawn memo${rewritten.length === 1 ? "" : "s"} (${savedOn[0]})`;
+const head = git("-c", "user.name=" + BOT, "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+  "commit-tree", tree, "-p", base, "-m", title + "\n\nMemo lane run " + (env.GITHUB_RUN_ID ?? "") + ". Snapshot " + snapshot + ".");
+guard();
+git("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", "push", "origin", head + ":refs/heads/" + branch);
+
+// 6. The pull request, for the owner to review and merge, and the required CI on the bound tree.
+const run = `https://github.com/${repo}/actions/runs/${env.GITHUB_RUN_ID}`;
+const planted = result.planted.map((p) => `${p.fault}: code ${p.code}, reviewer ${p.reviewer}`).join("; ");
+const body = [
+  `Memo lane run ${run}. Memos only: ${MEMO_SET} and ${BRIEFS}.`,
+  `Rewritten from the current evidence, drafted by ${result.records[rewritten[0]].model} and reviewed by ${result.records[rewritten[0]].reviewedBy}: ${rewritten.join(", ")}.`,
+  `Planted faults, all rejected: ${planted}.`,
+  `Not rewritten: ${result.memos.filter((m) => m.outcome !== "rewritten").map((m) => `${m.ticker} (${m.outcome})`).join(", ") || "none"}.`,
+  `Spend from the APIs' usage: ${money(result.spend.total)} (drafts ${money(result.spend.drafts)}, reviews ${money(result.spend.reviews)}).`,
+  `Snapshot ${snapshot}. Tree ${tree}. Patch SHA-256 ${patchSha}.`,
+  "Nothing merges automatically. Review the memos and merge once CI passes.",
+].join("\n\n");
+const pr = api("pulls", { head: branch, base: "main", title, body });
+api("actions/workflows/ci.yml/dispatches", { ref: branch, inputs: { snapshot, tree } });
+note(`Memo proposal ${pr.html_url} (${rewritten.length} memo(s)). CI dispatched on ${branch} for tree ${tree}.`);
+output("pr", pr.html_url);
+output("head", head);

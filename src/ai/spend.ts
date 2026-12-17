@@ -7,11 +7,18 @@
 
 import { AI_LABEL } from "./modelName";
 
+export interface ListPrice { input: number; output: number; cachedInput: number; cacheWrite: number }
+
 /** Cache writes (five-minute) are billed at 1.25 times the input price. */
-const PRICE_PER_MILLION: Record<string, { input: number; output: number; cachedInput: number; cacheWrite: number }> = {
+const PRICE_PER_MILLION: Record<string, ListPrice> = {
   "claude-sonnet-5-5": { input: 2, output: 10, cachedInput: 0.1, cacheWrite: 2.5 },
   "claude-opus-5-5": { input: 4, output: 20, cachedInput: 0.2, cacheWrite: 5 },
 };
+
+/** The list price per million tokens for a model, or null when it is not known. Batches are billed at half of it. */
+export function listPrice(model: string): ListPrice | null {
+  return Object.hasOwn(PRICE_PER_MILLION, model) ? PRICE_PER_MILLION[model]! : null;
+}
 
 export interface Usage {
   inputTokens: number;

@@ -1,0 +1,341 @@
+// What a memo proposal may change, the spending guard and its ledger, the paid-AI switch, the weekly status and the
+// workflow's permissions. Offline: git runs only in a throwaway repository, and no step reaches the network.
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { ALLOWED_PATHS, BRIEFS, MEMO_SET, checkBriefs, checkMemoSet, checkPaths } from "../../scripts/memos/allowed.mjs";
+import { actualCost, affordable, allowance, draftCeiling, ledgerName, monthToDate, reviewCeiling, upCents } from "../../scripts/memos/budget";
+import { dollars, reviewerPrice } from "../../scripts/memos/config";
+import { resultSummary, statusReport } from "../../scripts/memos/status";
+import type { LaneResult } from "../../scripts/memos/lane";
+import { controls, MEMO_AI_SWITCH, paidAI } from "../../scripts/refresh/policy";
+import { listPrice } from "../../src/ai/spend";
+import { config, SAVED, staleList, usage } from "../helpers/memoLane";
+
+const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv;
+
+// --- A proposal changes only the memo set and the index, and only the rewritten records ------------------------
+
+const TICKERS = ["AAPL", "ABBV"];
+const before = JSON.stringify(SAVED, null, 1) + "\n";
+const briefsBefore = readFileSync(BRIEFS, "utf8");
+function rewritten(edit: (records: Record<string, Record<string, unknown>>) => void = () => undefined) {
+  const next = JSON.parse(before) as Record<string, Record<string, unknown>>;
+  for (const ticker of TICKERS) {
+    const evidence = (next[ticker]!.evidence as string).replace("Dec 11, 2026", "Dec 18, 2026");
+    const digest = sha(evidence);
+    next[ticker] = { digest, savedOn: "2026-12-19", model: "Claude Sonnet 5.5", reviewedBy: "Astra 6.3", reviewDigest: sha("review " + ticker),
+      evidence, memo: next[ticker]!.memo, basis: { digest, company: ticker } };
+  }
+  edit(next);
+  const memoSet = JSON.stringify(next, null, 1) + "\n";
+  const briefs = JSON.parse(briefsBefore) as Record<string, unknown>;
+  for (const ticker of TICKERS) briefs[ticker] = { digest: next[ticker]!.digest, reviewDigest: next[ticker]!.reviewDigest };
+  return { memoSet, briefs: JSON.stringify(briefs, null, 2) + "\n" };
+}
+
+describe("memo lane: the proposal guard", () => {
+  it("names the files the memo system serves", () => {
+    expect(ALLOWED_PATHS).toEqual(["src/ai/saved/memos-2026-12-11.json", "src/data/briefs.json"]);
+    // The same memo set the site and memos:check read.
+    expect(readFileSync("src/workspace/savedMemos.ts", "utf8")).toContain(`SAVED_MEMOS = "${MEMO_SET}"`);
+    expect(readFileSync("scripts/briefs.ts", "utf8")).toContain(`SAVED_MEMOS = "${MEMO_SET}"`);
+  });
+
+  it("accepts the rewritten records, complete and re-pinned", () => {
+    const { memoSet, briefs } = rewritten();
+    expect(checkMemoSet(before, memoSet, TICKERS)).toEqual(TICKERS);
+    expect(() => checkBriefs(briefsBefore, briefs, memoSet, TICKERS)).not.toThrow();
+  });
+
+  it.each([
+    ["another issuer's record", (r: Record<string, Record<string, unknown>>) => { r.ABT = { ...r.ABT!, savedOn: "2026-12-19" }; }, /ABT was not rewritten/],
+    ["a record without its basis", (r: Record<string, Record<string, unknown>>) => { delete r.AAPL!.basis; }, /does not have exactly/],
+    ["evidence that does not hash to its digest", (r: Record<string, Record<string, unknown>>) => { r.AAPL!.evidence += " "; }, /does not match its digest/],
+    ["a basis bound to other evidence", (r: Record<string, Record<string, unknown>>) => { r.AAPL!.basis = { digest: "0".repeat(64) }; }, /basis is not bound/],
+    ["no reviewer", (r: Record<string, Record<string, unknown>>) => { r.AAPL!.reviewedBy = ""; }, /attribution/],
+    ["a new issuer", (r: Record<string, Record<string, unknown>>) => { r.ZZZZ = r.AAPL!; }, /gains, loses or reorders/],
+  ])("refuses %s", (_, edit, reason) => {
+    expect(() => checkMemoSet(before, rewritten(edit).memoSet, TICKERS)).toThrow(reason);
+  });
+
+  it("refuses a memo on the evidence it replaces, a reformatted file and an unrewritten issuer", () => {
+    const same = JSON.parse(before);
+    same.AAPL.savedOn = "2026-12-19";
+    same.AAPL.basis = { digest: same.AAPL.digest };
+    same.AAPL.reviewedBy = "Astra 6.3";
+    expect(() => checkMemoSet(before, JSON.stringify(same, null, 1) + "\n", ["AAPL"])).toThrow(/evidence of the memo it replaces/);
+    expect(() => checkMemoSet(before, JSON.stringify(JSON.parse(rewritten().memoSet), null, 2) + "\n", TICKERS)).toThrow(/own format/);
+    expect(() => checkMemoSet(before, rewritten().memoSet, ["AAPL"])).toThrow(/ABBV was not rewritten/);
+    expect(() => checkMemoSet(before, before, TICKERS)).toThrow(/no memo changed/);
+  });
+
+  it("refuses an index that leaves a rewritten memo unpinned or changes another entry", () => {
+    const { memoSet } = rewritten();
+    expect(() => checkBriefs(briefsBefore, briefsBefore, memoSet, TICKERS)).toThrow(/AAPL is not pinned to its new memo/);
+    const other = JSON.parse(rewritten().briefs);
+    other.ABT = { digest: "f".repeat(64), reviewDigest: "f".repeat(64) };
+    expect(() => checkBriefs(briefsBefore, JSON.stringify(other, null, 2) + "\n", memoSet, TICKERS)).toThrow(/ABT's entry changed/);
+  });
+
+  it("refuses a patch that touches any other path, adds, deletes, renames or changes a mode", () => {
+    expect(() => checkPaths(`M\t${MEMO_SET}\nM\t${BRIEFS}`, "")).not.toThrow();
+    expect(() => checkPaths(`M\t${MEMO_SET}\nM\tsrc/ai/client.ts`, "")).toThrow(/src\/ai\/client.ts is outside/);
+    expect(() => checkPaths(`M\t${MEMO_SET}\nA\tsrc/ai/saved/extra.json`, "")).toThrow(/is added/);
+    expect(() => checkPaths(`D\t${BRIEFS}\nM\t${MEMO_SET}`, "")).toThrow(/is deleted/);
+    expect(() => checkPaths(`R100\t${MEMO_SET}\tsrc/ai/saved/other.json`, "")).toThrow(/not a plain modification/);
+    expect(() => checkPaths(`M\t${MEMO_SET}`, ` mode change 100644 => 100755 ${MEMO_SET}`)).toThrow(/mode or name/);
+    expect(() => checkPaths(`M\t${BRIEFS}`, "")).toThrow(/does not change the memo set/);
+    expect(() => checkPaths("", "")).toThrow(/changes nothing/);
+  });
+
+  it("refuses, through git, a real patch that also touches a workflow", () => {
+    const repo = mkdtempSync(join(tmpdir(), "memo-guard-"));
+    const git = (...args: string[]) => {
+      const out = spawnSync("git", args, { cwd: repo, encoding: "utf8", env: { NODE_ENV: "test", PATH: process.env.PATH, HOME: repo, GIT_CONFIG_NOSYSTEM: "1",
+        GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" } });
+      expect(out.status, out.stderr).toBe(0);
+      return out.stdout;
+    };
+    git("init", "-q");
+    for (const [path, text] of [[MEMO_SET, before], [BRIEFS, briefsBefore], [".github/workflows/ci.yml", "name: CI\n"]] as const) {
+      mkdirSync(join(repo, path, ".."), { recursive: true });
+      writeFileSync(join(repo, path), text);
+    }
+    git("add", "-A");
+    git("commit", "-qm", "base");
+    const { memoSet, briefs } = rewritten();
+    writeFileSync(join(repo, MEMO_SET), memoSet);
+    writeFileSync(join(repo, BRIEFS), briefs);
+    expect(() => checkPaths(git("diff", "--name-status", "HEAD"), git("diff", "--summary", "HEAD"))).not.toThrow();
+    writeFileSync(join(repo, ".github/workflows/ci.yml"), "name: CI\npermissions: write-all\n");
+    expect(() => checkPaths(git("diff", "--name-status", "HEAD"), git("diff", "--summary", "HEAD"))).toThrow(/\.github\/workflows\/ci\.yml is outside/);
+  });
+});
+
+// --- Spending -------------------------------------------------------------------------------------------------------
+
+describe("memo lane: the spending guard", () => {
+  const cfg = config();
+
+  it("prices drafts at the in-app list price, halved for Batches, and refuses an unknown model", () => {
+    expect(listPrice("claude-sonnet-5-5")).toMatchObject({ input: 2, output: 10 });
+    expect(listPrice("gpt-6.3-astra")).toBeNull();
+    expect(listPrice("constructor")).toBeNull();
+    // 1,000 bytes in at $2 and 16,000 tokens out at $10 per million, halved.
+    expect(draftCeiling(cfg.drafter, "x".repeat(400), "y".repeat(600))).toBeCloseTo((1000 * 2 + 16000 * 10) / 1e6 / 2, 12);
+    expect(draftCeiling({ ...cfg.drafter, price: null }, "", "")).toBe(Infinity);
+    expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo((1000 * 1.25 + 12000 * 10) / 1e6, 12);
+    expect(actualCost({ input: 2, output: 10 }, { inputTokens: 1e6, outputTokens: 1e6, cachedInputTokens: 1e6, cacheWriteTokens: 1e6 }, 0.5))
+      .toBeCloseTo((2 + 10 + 0.2 + 2.5) / 2, 9);
+  });
+
+  it("takes the reviewer's price only for exactly its model, and caps only as plain dollar amounts", () => {
+    expect(reviewerPrice("gpt-6.3-astra:5/40", "gpt-6.3-astra")).toEqual({ input: 5, output: 40 });
+    expect(reviewerPrice("gpt-6.3-astra:0/40", "gpt-6.3-astra")).toBeNull();
+    expect(reviewerPrice("gpt-6.3:5/40", "gpt-6.3-astra")).toBeNull();
+    expect(reviewerPrice(undefined, "gpt-6.3-astra")).toBeNull();
+    expect(dollars(undefined, 60)).toBe(60);
+    expect(dollars(" 75.50 ", 60)).toBe(75.5);
+    for (const bad of ["1e9", "60 USD", "$60", "-1", "Infinity"]) expect(() => dollars(bad, 60)).toThrow();
+    expect(config()).toMatchObject({ runCap: 60, monthCap: 200, maxFailureShare: 0.2 });
+    expect(config({ DEEPVALUE_MEMO_RUN_CAP_USD: "25", DEEPVALUE_MEMO_MONTH_CAP_USD: "80" })).toMatchObject({ runCap: 25, monthCap: 80 });
+  });
+
+  it("allows the smaller of the run cap and what is left of the month, and fits items in order", () => {
+    expect(allowance(60, 200, 0).dollars).toBe(60);
+    expect(allowance(60, 200, 170).dollars).toBe(30);
+    expect(allowance(60, 200, 230).dollars).toBe(0);
+    expect(affordable([1, 1, 1], 0.5, 2.6)).toBe(2);
+    expect(affordable([1], 3, 2)).toBe(0);
+    expect(affordable([Infinity], 0, 100)).toBe(0);
+    expect(upCents(0.101)).toBe(11);
+    expect(upCents(0.1)).toBe(10);
+  });
+
+  it("reads the month's spend from the ledger: actual where recorded, else the whole reserve", () => {
+    const names = [
+      ledgerName("2026-12", "100", "1", "reserve", 6000), ledgerName("2026-12", "100", "1", "actual", 1234),
+      ledgerName("2026-12", "101", "1", "reserve", 6000), // stopped before recording: counts in full
+      ledgerName("2026-12", "102", "2", "reserve", 2500), ledgerName("2026-12", "102", "2", "actual", 0),
+      ledgerName("2026-11", "90", "1", "actual", 9999), "memo-result-100-1", "memo-ledger-2026-12-rX-a1-actual-5",
+    ];
+    expect(monthToDate(names.map((name) => ({ name })), "2026-12")).toEqual({ dollars: 72.34, runs: 3 });
+    expect(monthToDate([], "2026-12")).toEqual({ dollars: 0, runs: 0 });
+  });
+});
+
+describe("memo lane: the paid-AI switch", () => {
+  it("is off unless the memo switch is exactly true and the operator stop is not", () => {
+    expect(MEMO_AI_SWITCH).toBe("DEEPVALUE_MEMO_AI");
+    expect(paidAI(env({})).memos).toBe(false);
+    expect(paidAI(env({ DEEPVALUE_MEMO_AI: "TRUE" })).memos).toBe(false);
+    expect(paidAI(env({ DEEPVALUE_MEMO_AI: "1" })).memos).toBe(false);
+    expect(paidAI(env({ DEEPVALUE_MEMO_AI: "true" })).memos).toBe(true);
+    expect(paidAI(env({ DEEPVALUE_MEMO_AI: "true", DEEPVALUE_STOP: "true" }))).toEqual({ memos: false, reason: "DEEPVALUE_STOP is true" });
+    // The weekly refresh itself never makes a paid call, whatever the memo switch says.
+    expect(controls(env({ DEEPVALUE_MEMO_AI: "true" })).paidAI).toBe(false);
+  });
+});
+
+// --- Status ---------------------------------------------------------------------------------------------------------
+
+const last: LaneResult = {
+  schema: 1, decision: "none", reasons: ["The reviewer approved the planted advice fault."],
+  memos: [{ ticker: "ABBV", outcome: "rejected", detail: ["reviewer rejected: wrong | direction"] }, { ticker: "ACN", outcome: "deferred", detail: ["withheld"] }],
+  planted: [{ fault: "advice", ticker: "KO", code: "caught", reviewer: "approve", reviewerCaught: false }],
+  counts: { attempted: 2, rewritten: 0, rejected: 1, failed: 1, deferred: 1, dated: 4, withdrawn: 3 },
+  spend: { drafts: 0.1, reviews: 0.25, total: 0.35, allowance: 60, usage: { drafts: usage(1, 1), reviews: usage(1, 1) } },
+  records: {},
+};
+
+describe("memo lane: status", () => {
+  it("reports the switches, spend, memo counts, withheld issuers and notes", () => {
+    const citation = { cik: "1", accession: "0000000001-26-000001", form: "8-K", filed: "2026-12-16", items: ["4.02"], classification: "restatement" };
+    const text = statusReport({
+      stale: { ...staleList(["AAPL"], ["ACN"]), dated: ["MSFT", "KO"], unbound: ["XYZ"] },
+      register: { schema: 1, asOf: "2026-12-18", issuers: [{ ticker: "ACN", held: { asOf: "2026-12-11", price: 1, value: 1, method: "dcf", gap: 0 }, events: [{ symbol: "ACN", event: citation }] }],
+        releases: [{ ticker: "KO", symbol: "KO", event: { ...citation, items: ["2.02"] } }] },
+      artifacts: [{ name: ledgerName("2026-12", "7", "1", "actual", 35) }],
+      last, config: config({ DEEPVALUE_MEMO_AI: "false" }), keys: { anthropic: false, openai: true }, current: 497, month: "2026-12",
+    });
+    expect(text).toContain("Paid AI: **off** (DEEPVALUE_MEMO_AI is not set to true)");
+    expect(text).toContain("Anthropic missing, OpenAI present");
+    expect(text).toContain("price $1.25 in / $10.00 out per million tokens");
+    expect(text).toContain("Caps: $60.00 a run, $200.00 a month.");
+    expect(text).toContain("$0.35 this month across 1 run(s)");
+    expect(text).toContain("Current: 497. Dated and still shown: 2. Withdrawn: 2. Not attached because the ticker now names another issuer: 1.");
+    expect(text).toContain("attempted 2, rewritten 0, rejected 1, failed 1, deferred 1");
+    expect(text).toContain("advice on KO: code checks caught, reviewer approve (not caught)");
+    expect(text).toContain("| ACN | 2026-12-11 | 8-K items 4.02 filed 2026-12-16 (SEC 0000000001-26-000001) |");
+    expect(text).toContain("| KO | 8-K items 2.02 filed 2026-12-16 (SEC 0000000001-26-000001) |");
+  });
+
+  it("says plainly when the ledger cannot be read, the price is missing, or no run is on record", () => {
+    const text = statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] }, artifacts: null, last: null,
+      config: config({ DEEPVALUE_MEMO_REVIEWER_PRICE: "" }), keys: null, month: "2026-12" });
+    expect(text).toContain("The ledger could not be read. The lane spends nothing while it cannot read it.");
+    expect(text).toContain("**not configured**, so the lane will not call it");
+    expect(text).toContain("not yet checked (no lane run is on record)");
+    expect(text).toContain("None at the 2026-12-18 close.");
+    expect(text).toContain("No memo lane run is on record.");
+    expect(statusReport({ stale: staleList([]), register: { schema: 1, asOf: "x", issuers: [], releases: [] }, artifacts: [], last: null, config: null, keys: null, month: "2026-12" }))
+      .toContain("A memo lane repository variable is malformed");
+  });
+
+  it("summarises a run without breaking its table on a reviewer's text", () => {
+    const text = resultSummary(last);
+    expect(text).toContain("**Memo lane: nothing published.**");
+    expect(text).toContain("| ABBV | rejected | reviewer rejected: wrong / direction |");
+    expect(text).not.toContain("| ACN |");
+  });
+});
+
+// --- The run.ts plan step with no keys: green, a clear summary, no network ----------------------------------------
+
+describe("memo lane: the plan step with no keys", () => {
+  it("exits green with a summary and makes no call", () => {
+    const dir = mkdtempSync(join(tmpdir(), "memo-plan-"));
+    const shims = join(dir, "bin");
+    mkdirSync(shims);
+    for (const cmd of ["gh", "curl", "git"]) writeFileSync(join(shims, cmd), `#!/bin/sh\ntouch "${join(dir, "attempted")}"\nexit 1\n`, { mode: 0o700 });
+    writeFileSync(join(dir, "stale.json"), JSON.stringify(staleList(["AAPL", "ABBV"])));
+    const out = spawnSync(process.execPath, ["--conditions=react-server", "--import", "tsx", "scripts/memos/run.ts", "plan"], {
+      encoding: "utf8", timeout: 120_000,
+      env: { NODE_ENV: "test", PATH: `${shims}:${process.env.PATH}`, HOME: dir, MEMO_LANE_DIR: join(dir, "lane"), STALE_FILE: join(dir, "stale.json"),
+        GITHUB_OUTPUT: join(dir, "output"), GITHUB_STEP_SUMMARY: join(dir, "summary"), GITHUB_REPOSITORY: "Vekbat/deepvalue",
+        DEEPVALUE_MEMO_AI: "true", DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:1.25/10", HAS_ANTHROPIC_KEY: "false", HAS_OPENAI_KEY: "false" },
+    });
+    expect(out.status, out.stderr).toBe(0);
+    expect(existsSync(join(dir, "attempted"))).toBe(false);
+    expect(readFileSync(join(dir, "output"), "utf8")).toBe("go=false\n");
+    const summary = readFileSync(join(dir, "summary"), "utf8");
+    expect(summary).toContain("**Memo lane plan: no calls.**");
+    expect(summary).toContain("No ANTHROPIC_API_KEY or OPENAI_API_KEY in the memo-ai environment. No calls were made.");
+    expect(JSON.parse(readFileSync(join(dir, "lane", "plan.json"), "utf8"))).toMatchObject({ decision: "stop", jobs: [], keys: { anthropic: false, openai: false } });
+    expect(existsSync(join(dir, "lane", "reserve.json"))).toBe(false);
+  }, 120_000);
+});
+
+// --- The workflow -----------------------------------------------------------------------------------------------
+
+const workflow = readFileSync(".github/workflows/memos.yml", "utf8");
+function job(name: string): string {
+  const start = workflow.indexOf(`\n  ${name}:\n`);
+  expect(start, name).toBeGreaterThan(0);
+  const rest = workflow.slice(start + 1);
+  const end = rest.slice(1).search(/\n {2}[a-z][\w-]*:\n/);
+  return end < 0 ? rest : rest.slice(0, end + 1);
+}
+const permissions = (block: string) => /\n {4}permissions:\n((?: {6}.+\n)+)/.exec(block)?.[1]?.trim().split("\n").map((l) => l.trim()).sort() ?? [];
+function step(block: string, name: string): string {
+  const start = block.indexOf(`- name: ${name}\n`);
+  expect(start, name).toBeGreaterThan(0);
+  const rest = block.slice(start);
+  const end = rest.slice(1).search(/\n {6}- /);
+  return end < 0 ? rest : rest.slice(0, end + 1);
+}
+
+describe("memo lane: the workflow", () => {
+  it("runs after a data release, weekly and by dispatch, with no default permissions", () => {
+    expect(workflow).toMatch(/workflow_run:\n {4}workflows: \["Refresh S&P 500 data"\]\n {4}types: \[completed\]\n {4}branches: \[main\]/);
+    expect(readFileSync(".github/workflows/refresh.yml", "utf8")).toMatch(/^name: Refresh S&P 500 data$/m);
+    expect(workflow).toMatch(/\npermissions: \{\}\n/);
+    expect(workflow).toContain("options: [status, rewrite]");
+  });
+
+  it("gives each job only what it needs", () => {
+    expect(permissions(job("lane"))).toEqual(["actions: read", "contents: read", "pull-requests: read"]);
+    expect(permissions(job("propose"))).toEqual(["actions: write", "contents: write", "pull-requests: write"]);
+    expect(permissions(job("status"))).toEqual(["actions: read", "contents: read"]);
+    expect(permissions(job("post-status"))).toEqual(["actions: read", "issues: write"]);
+  });
+
+  it("exposes each key to one step only, in the one job with the environment", () => {
+    for (const [secret, name] of [["ANTHROPIC_API_KEY", "Draft (Anthropic Batches)"], ["OPENAI_API_KEY", "Review (OpenAI)"]]) {
+      expect(workflow.split(`\${{ secrets.${secret} }}`)).toHaveLength(2);
+      expect(step(job("lane"), name!)).toContain(`${secret}: \${{ secrets.${secret} }}`);
+    }
+    expect(workflow.match(/environment:/g)).toHaveLength(1);
+    expect(job("lane")).toContain("environment: memo-ai");
+    for (const name of ["propose", "status", "post-status"]) expect(job(name)).not.toMatch(/secrets\.|environment:/);
+    expect(workflow).not.toMatch(/echo .*secrets\.|set -x/);
+  });
+
+  it("reserves the allowance before the first call and records actual spend even after a failure", () => {
+    const lane = job("lane");
+    expect(lane.indexOf("Reserve this run's allowance")).toBeLessThan(lane.indexOf("Draft (Anthropic Batches)"));
+    expect(step(lane, "Reserve this run's allowance in the ledger")).toContain("if-no-files-found: error");
+    expect(step(lane, "Record actual spend")).toContain("always()");
+    expect(lane).toMatch(/concurrency:\n {6}group: deepvalue-memo-lane\n {6}cancel-in-progress: false/);
+  });
+
+  it("proposes from the trusted branch only, never checking out the proposal, installing packages or merging", () => {
+    const propose = job("propose");
+    expect(propose).toContain("needs.lane.outputs.publish == 'true'");
+    expect(propose).toContain("vars.DEEPVALUE_MEMO_AI == 'true' && vars.DEEPVALUE_STOP != 'true'");
+    expect(propose).not.toMatch(/npm |ref:|merge/);
+    expect(propose).toContain("node scripts/memos/propose.mjs");
+    const script = readFileSync("scripts/memos/propose.mjs", "utf8");
+    expect(script.match(/^import .*$/gm)).toEqual([
+      'import assert from "node:assert/strict";', 'import { execFileSync } from "node:child_process";', 'import { createHash } from "node:crypto";',
+      'import { appendFileSync, mkdtempSync, readFileSync } from "node:fs";', 'import { tmpdir } from "node:os";', 'import { join } from "node:path";',
+      'import { BRIEFS, MEMO_SET, checkBriefs, checkMemoSet, checkPaths } from "./allowed.mjs";',
+    ]);
+    expect(script).not.toMatch(/\/merge|merge_method/);
+    expect(readFileSync("scripts/memos/allowed.mjs", "utf8").match(/^import .*$/gm)).toEqual(['import { createHash } from "node:crypto";']);
+  });
+
+  it("pins every action and never persists checkout credentials", () => {
+    for (const uses of workflow.match(/uses: \S+/g)!) expect(uses).toMatch(/@[a-f0-9]{40}$/);
+    expect(workflow.match(/uses: actions\/checkout@/g)!.length).toBe(workflow.match(/persist-credentials: false/g)!.length);
+    expect(job("post-status")).not.toContain("actions/checkout");
+  });
+});
