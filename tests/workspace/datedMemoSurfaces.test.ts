@@ -197,7 +197,9 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
     for (const stale of [[], ["not-a-rule"], ["age", "not-a-rule"]]) {
       expect((await served("APD", refreshed("APD", stale))).result, JSON.stringify(stale)).toBeUndefined();
     }
-    for (const withdrawn of ["", "Dec 18, 2026", REVIEWED, "2026-12-10"]) {
+    expect((await served("APD", refreshed("APD", ["filing-hold"], REVIEWED))).result)
+      .toEqual({ refresh: { asOf: REVIEWED, since: REVIEWED, reasons: ["filing-hold"] } });
+    for (const withdrawn of ["", "Dec 18, 2026", "2026-12-10"]) {
       expect((await served("APD", refreshed("APD", ["age"], withdrawn))).result, withdrawn).toBeUndefined();
     }
     const entry = refreshed("APD", ["age"]);

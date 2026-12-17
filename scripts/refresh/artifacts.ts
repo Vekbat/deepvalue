@@ -42,10 +42,10 @@ const brief = z.union([
   z.strictObject({digest:hash,reviewDigest:hash}),
   z.strictObject({digest:hash,savedOn:day,model:z.null(),reviewReasons:z.array(label).optional(),
     // The reviewed memo this brief replaces, kept as dated research or withdrawn by rule (src/workspace/datedMemo.ts):
-    // a withdrawal names its reasons and the later close it was first made at, both or neither.
+    // a withdrawal names its reasons and the first close it was made at, both or neither.
     // It names the issuer the memo is about (cik, and its name then): a page for another issuer never shows it.
     dated:z.strictObject({digest:hash,reviewDigest:hash,asOf:day,cik:filingID,company:label,stale:z.array(z.enum(STALE_CODES)).min(1).optional(),
-      withdrawn:day.optional()}).refine(p=>(p.stale===undefined)===(p.withdrawn===undefined)&&(p.withdrawn===undefined||p.withdrawn>p.asOf))
+      withdrawn:day.optional()}).refine(p=>(p.stale===undefined)===(p.withdrawn===undefined)&&(p.withdrawn===undefined||p.withdrawn>=p.asOf))
       .optional(),
     memo:z.strictObject({headline:label,
     summary:z.string().min(1),sections:z.array(z.strictObject({heading:label,paragraphs:z.array(z.string().min(1)).min(1)})),

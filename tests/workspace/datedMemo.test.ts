@@ -306,7 +306,7 @@ describe("withdrawal, which only a new reviewed memo undoes", () => {
   it("refuses a published withdrawal it cannot read rather than drop it", () => {
     for (const change of [{ stale: ["not-a-rule"], withdrawn: "2026-12-18" }, { stale: [], withdrawn: "2026-12-18" },
       { stale: ["age"] }, { withdrawn: "2026-12-18" }, { stale: ["age"], withdrawn: "Dec 18, 2026" },
-      { stale: ["age"], withdrawn: "2026-12-31" }]) {
+      { stale: ["age"], withdrawn: "2026-12-10" }, { stale: ["age"], withdrawn: "2026-12-31" }]) {
       expect(withdrawal(pin(change), memo, [], "2026-12-24"), JSON.stringify(change)).toBeNull();
     }
   });

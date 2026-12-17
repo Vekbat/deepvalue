@@ -321,7 +321,7 @@ export function withdrawal(prior: DatedPin | undefined, memo: { digest: string; 
   let since: string | undefined;
   if (same && (prior.stale !== undefined || prior.withdrawn !== undefined)) {
     const codes = prior.stale === undefined ? undefined : staleCodes(prior.stale);
-    if (!codes || prior.withdrawn === undefined || !ISO.test(prior.withdrawn) || prior.withdrawn > asOf) return null;
+    if (!codes || prior.withdrawn === undefined || !ISO.test(prior.withdrawn) || prior.withdrawn < prior.asOf || prior.withdrawn > asOf) return null;
     carried = codes;
     since = prior.withdrawn;
   }

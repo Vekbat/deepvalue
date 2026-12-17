@@ -51,7 +51,7 @@ export async function datedMemoFor(ticker: string, cik: string, index: Record<st
     // A withdrawn memo shows only why and since when; reasons or a close that cannot be read show nothing.
     const reasons = pin.stale === undefined ? undefined : staleCodes(pin.stale);
     const since = pin.withdrawn;
-    return reasons && since && /^\d{4}-\d{2}-\d{2}$/.test(since) && since > pin.asOf ? { refresh: { asOf: pin.asOf, since, reasons } } : undefined;
+    return reasons && since && /^\d{4}-\d{2}-\d{2}$/.test(since) && since >= pin.asOf ? { refresh: { asOf: pin.asOf, since, reasons } } : undefined;
   }
   const request = { company: pin.company, asOf: stored.asOf, facts: stored.facts };
   const text = memoText(brief.memo);

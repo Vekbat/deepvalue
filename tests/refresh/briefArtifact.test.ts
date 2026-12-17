@@ -32,12 +32,12 @@ it("admits a dated pin to the reviewed memo a brief replaces, shown or withdrawn
   const dated = { digest: "d".repeat(64), reviewDigest: "e".repeat(64), asOf: "2026-12-11", cik: "0000002969", company: "Air Products" };
   const rows = (pin: unknown) => ({ APD: { ...local, dated: pin }, HCA: local });
   const since = { withdrawn: "2026-12-18" };
-  for (const pin of [dated, { ...dated, ...since, stale: ["price-move"] }, { ...dated, ...since, stale: ["filing-hold", "new-report", "age"] }])
+  for (const pin of [dated, { ...dated, stale: ["filing-hold"], withdrawn: dated.asOf }, { ...dated, ...since, stale: ["price-move"] }, { ...dated, ...since, stale: ["filing-hold", "new-report", "age"] }])
     expect(() => parseArtifact("briefs", rows(pin), issuers)).not.toThrow();
   for (const pin of [{ ...dated, ...since, stale: [] }, { ...dated, ...since, stale: ["price moved"] }, { ...dated, asOf: "Dec 11" },
     { ...dated, reviewDigest: undefined }, { ...dated, memo: local.memo },
-    // A withdrawal names its reasons and the later close it was first made at: both or neither.
-    { ...dated, stale: ["price-move"] }, { ...dated, ...since }, { ...dated, stale: ["age"], withdrawn: "2026-12-11" },
+    // A withdrawal names its reasons and the first close it was made at: both or neither.
+    { ...dated, stale: ["price-move"] }, { ...dated, ...since }, { ...dated, stale: ["age"], withdrawn: "2026-12-10" },
     { ...dated, stale: ["age"], withdrawn: "Dec 18" },
     // It names the issuer the memo is about.
     { ...dated, cik: undefined }, { ...dated, cik: "2969" }, { ...dated, company: "" }, { ...dated, company: undefined }])
