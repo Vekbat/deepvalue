@@ -49,8 +49,10 @@ describe("the AI filing reader in the weekly workflow", () => {
       expect(stepOf(collect, name)).not.toContain("continue-on-error");
   });
 
-  it("sends the reads with the proposal, for the verifier to recompute every decision", () => {
+  it("sends the reads and the screened documents with the proposal, for the verifier to recompute every decision and replay the review", () => {
     expect(stepOf(collect, "Upload normalized candidate and evidence")).toContain("${{ runner.temp }}/filing-reads.json");
+    expect(stepOf(collect, "Upload normalized candidate and evidence")).toContain("${{ runner.temp }}/filing-documents.json");
+    expect(readFileSync("scripts/refresh/verifyProposal.ts", "utf8")).toContain('join(home,"proposal","filing-documents.json")');
     // The publish job downloads the whole artifact, and the proposal verifier reads the reads from it.
     expect(stepOf(jobOf(workflow, "publish"), "Retrieve only this run's proposal")).toContain('-n "proposal-$GITHUB_RUN_ATTEMPT" -D "$RUNNER_TEMP/proposal"');
     expect(readFileSync("scripts/refresh/verifyProposal.ts", "utf8")).toContain('join(home,"proposal","filing-reads.json")');

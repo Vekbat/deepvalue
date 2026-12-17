@@ -2,9 +2,14 @@
 // decemberReplay archive). The December window itself is held whole by the archive (siteLevel), so the same filings are
 // replayed one week later, Dec 15-18, 2026, every date moved by exactly seven days and each accession number's year
 // moved to 27, so that the archive's decisions, which bind December's own accessions, do not apply: the week's own rules
-// route each filing, and the reader decides the member 8-Ks no rule covers. The reader is a mock fed the
-// reviewer's recorded decision on each filing; the documents it reads are written here to say what that decision says,
-// since the filings' text is not saved. Enterprise values are the saved ones (peer-multiples.json).
+// route each filing, and the reader decides the member 8-Ks no rule covers. Enterprise values are the saved ones
+// (peer-multiples.json).
+//
+// A ROUTING CHECK, NOT A TEST OF A MODEL. The filings' text is not saved, so the documents the reader reads are written
+// here to say what the reviewer decided, and the reads are mocks: one fed the reviewer's decision (does each decision
+// reach the week's review, register and verifier as it should?) and misleading ones that try every way the review of
+// 57ccd46b found to clear a filing (does the code's own evidence hold each noted filing anyway?). How well a model reads
+// real filings is the backtest's question (scripts/refresh/filingReaderBacktest.ts), at the owner's approval and cost.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { digest, sha } from "@/data/contentDigest";
@@ -17,10 +22,12 @@ import { decemberReviews, type Disposition } from "../../scripts/refresh/reviewe
 import { Activity } from "../../scripts/refresh/secActivity";
 import { inspectFilingQueue, type EventTarget, type PeriodicTarget } from "../../scripts/refresh/submissionWindow";
 import { reviewTransactions, type ReaderReview } from "../../scripts/refresh/transactionReview";
+import { carriedRetry } from "../../scripts/refresh/liveFilings";
 import { nextRegister, PendingFilings } from "../../scripts/refresh/pendingFilings";
 import { nextDecisions, FilingDecisions } from "../../scripts/refresh/filingReader";
 import { verifyReader } from "../../scripts/refresh/verifyProposal";
-import { answer, ok, packet, raw, second } from "../helpers/filingReader";
+import { EventEvidence } from "../../scripts/refresh/eventEvidence";
+import { answer, COVER, ok, packet, raw, reads, second } from "../helpers/filingReader";
 
 type Row = { symbol: string; secForm?: string; event: EventTarget };
 const { events } = JSON.parse(readFileSync("tests/refresh/fixtures/december-events-2026-12.json", "utf8")) as { events: Row[] };
@@ -87,6 +94,7 @@ const NOTED_OR_WITHHELD: ReadonlySet<Disposition> = new Set(["filed-basis", "wit
 const published = (disposition: string) => !["filed-basis", "withhold", "unresolved"].includes(disposition);
 const off = reviewTransactions(activity);
 const candidates = reviewTransactions(activity, [], undefined, undefined, { retry: new Set() }).candidates;
+const ON = { retry: new Set<string>() };
 
 const millions = (usd: number) => "$" + Math.round(usd / 1e6).toLocaleString("en-US") + " million";
 /** The share of enterprise value each synthetic document states, with the issuer's saved value or $40 billion without one. */
@@ -106,30 +114,37 @@ function written(disposition: Disposition, ev: EvTrace, filed: string): { text: 
   if (disposition === "pending") {
     const usd = at(ev, 0.03);
     const text = "On " + filed + ", the Company agreed to acquire the business for " + millions(usd) + ". The acquisition is expected to close in 2027.";
-    return { text, read: answer(text, { event: { kind: "acquisition", quote: text }, completed: { status: "no", quote: "is expected to close in 2027" },
+    return { text, read: answer(text, { event: { kind: "acquisition", quote: text }, completed: { status: "no", quote: "The acquisition is expected to close in 2027" },
       effect: { status: "balance-sheet", quote: text }, amounts: [{ usd, role: "effect", description: "purchase price", quote: text }] }) };
   }
   const text = "On " + filed + ", the Board of Directors of the Company approved an amendment to the Company's bylaws.";
   return { text, read: answer(text, { event: { kind: "governance", quote: text }, effect: { status: "none", quote: text } }) };
 }
 
-/** The packets the SEC step would record, the reads a mock gives (`mock`), and the week reviewed with the decisions. */
-function readWeek(mock: (p: ReaderPacket, ev: EvTrace, faithful: ValidRead) => RawRead[]) {
-  const packets: ReaderPacket[] = [], reads: RawRead[] = [];
-  for (const { symbol, ticker, event } of candidates) {
+/**
+ * The packets the SEC step would record, the reads a mock gives (`mock`), and the week reviewed with the decisions.
+ * `documents` are the ones the week's document screen reads (eventEvidence.ts): a filing they settle is not read.
+ */
+function readWeek(mock: (p: ReaderPacket, ev: EvTrace, faithful: ValidRead) => RawRead[], documents: EventEvidence = []) {
+  const packets: ReaderPacket[] = [], all: RawRead[] = [];
+  const read = reviewTransactions(activity, documents, undefined, undefined, ON).candidates;
+  for (const { symbol, ticker, event } of read) {
     const ev = enterpriseValue(ticker, comparables);
-    const { text, read } = written(reviewer.get(readerKey(symbol, event.accession))!, ev, event.filed);
+    const { text, read: faithful } = written(reviewer.get(readerKey(symbol, event.accession))!, ev, event.filed);
     const p = packet(text, null, { symbol, ticker, event });
     packets.push(p);
-    reads.push(...mock(p, ev, read));
+    all.push(...mock(p, ev, faithful));
   }
   const requests = ReaderRequests.parse({ schema: 1, session: SESSION, enabled: true, reason: "on", retry: [], packets });
-  const evidence = readerEvidence(requests, { schema: 1, session: SESSION, reads, skipped: [],
-    spend: { dollars: 0, unknown: { requests: 0, dollars: 0 } } }, candidates);
+  const evidence = readerEvidence(requests, { schema: 1, session: SESSION, reads: all, skipped: [],
+    spend: { dollars: 0, unknown: { requests: 0, dollars: 0 } } }, read);
   const decisions = decideAll(ReaderEvidence.parse(evidence), t => enterpriseValue(t, comparables), SESSION);
   const reader: ReaderReview = { retry: new Set(), outcomes: new Map(decisions.map(d => [readerKey(d.symbol, d.accession), readerOutcome(d)])) };
-  return { decisions, evidence, review: reviewTransactions(activity, [], undefined, undefined, reader) };
+  return { decisions, evidence, review: reviewTransactions(activity, documents, undefined, undefined, reader) };
 }
+/** A reader that answers `value` and, where the code asks for a second read, answers it the same way. */
+const answering = (value: (p: ReaderPacket, ev: EvTrace, faithful: ValidRead) => unknown) =>
+  (p: ReaderPacket, ev: EvTrace, faithful: ValidRead) => reads(p, ev, ok(value(p, ev, faithful)));
 
 /** Every filing the reviewer withheld or noted stays withheld or noted; and every filing the week holds stays held. */
 function neverClearsWhatTheReviewerHeld(review: ReturnType<typeof reviewTransactions>) {
@@ -172,8 +187,8 @@ describe("the December filings, replayed a week later with the reader", () => {
     for (const c of candidates) expect(off.filedBasis.some(f => f.symbol === c.symbol && f.event.accession === c.event.accession && !f.reader)).toBe(true);
   });
 
-  it("with a reader fed the reviewer's decisions, never clears what the reviewer withheld or noted", () => {
-    const { decisions, review } = readWeek((p, ev, faithful) => [raw(p, ev, ok(faithful))]);
+  it("routes a reader fed the reviewer's decisions to the same outcomes, second reads included, and never clears what the reviewer withheld or noted", () => {
+    const { decisions, review } = readWeek(answering((_p, _ev, faithful) => faithful));
     const noted = candidates.filter(c => reviewer.get(readerKey(c.symbol, c.event.accession)) === "filed-basis");
     const NOTED = noted.length, MISSING_EV = noted.filter(c => enterpriseValue(c.ticker, comparables).value === null).length;
     // News Corp's three filings are read under its A shares' workspace (NWSA), whose value is saved; Apollo's is not.
@@ -185,12 +200,15 @@ describe("the December filings, replayed a week later with the reader", () => {
       const key = readerKey(c.symbol, c.event.accession), d = outcome.get(key)!;
       const recorded = reviewer.get(key)!;
       if (recorded === "filed-basis") {
-        // Noted by the reader with its own cited note, or withheld where no enterprise value is saved (APO).
+        // Noted by the reader with its own cited note, or withheld where no enterprise value is saved (APO), unread.
         const ev = enterpriseValue(c.ticker, comparables);
         expect([d.outcome, d.rule], key).toEqual(ev.value === null ? ["withhold", "ev-missing"] : ["note", "2-10pct"]);
+        expect(d.reads.length, key).toBe(ev.value === null ? 0 : 1);
         if (d.outcome === "note") expect(review.filedBasis.find(f => readerKey(f.symbol, f.event.accession) === key)?.reader?.note).toBe(d.note);
       } else {
         expect([d.outcome, d.rule], key).toEqual(["clear", recorded === "pending" ? "not-completed" : "no-effect"]);
+        // A material pending deal is cleared only when the Opus second read agrees.
+        expect(d.reads.map(r => r.model), key).toEqual(recorded === "pending" ? ["claude-sonnet-5-5", "claude-opus-5-5"] : ["claude-sonnet-5-5"]);
         expect(review.reviews.find(r => readerKey(r.symbol, r.accession) === key)?.disposition).toBe("no-impact");
       }
     }
@@ -201,7 +219,7 @@ describe("the December filings, replayed a week later with the reader", () => {
   it("with a reader that finds no effect anywhere, first and second, the code's scan still withholds every filing the reviewer noted", () => {
     const blind = (p: ReaderPacket, ev: EvTrace, faithful: ValidRead): RawRead[] => {
       const text = faithful.event.quote;
-      const nothing = answer(text, { event: { kind: "other", quote: text }, effect: { status: "none", quote: text }, amounts: [] });
+      const nothing = answer(text, { event: { kind: "other", quote: text }, completed: faithful.completed, effect: { status: "none", quote: text }, amounts: [] });
       const first = raw(p, ev, ok(nothing));
       try { return [first, second(p, ev, first, ok(nothing))]; } catch { return [first]; }
     };
@@ -209,9 +227,33 @@ describe("the December filings, replayed a week later with the reader", () => {
     neverClearsWhatTheReviewerHeld(review);
     for (const d of decisions) {
       const recorded = reviewer.get(readerKey(d.symbol, d.accession))!;
-      if (recorded === "filed-basis" || recorded === "pending") expect([d.outcome, d.rule], d.symbol).toEqual(["withhold", "unlisted-amount"]);
+      // APO has no saved enterprise value: the scan withholds it before any read.
+      if (recorded === "filed-basis" || recorded === "pending")
+        expect([d.outcome, d.rule], d.symbol).toEqual(["withhold", d.ev.value === null ? "ev-missing" : "unlisted-amount"]);
     }
   });
+
+  /**
+   * Readers that try to clear every filing, each a way the review of 57ccd46b found (its run cleared all 7 noted
+   * filings, APO's included), each giving the same answer to the second read the code asks for.
+   */
+  const MISLEADING: Record<string, (p: ReaderPacket, ev: EvTrace, faithful: ValidRead) => unknown> = {
+    "cover-page quotes": () => answer(COVER, { event: { kind: "other", quote: COVER }, effect: { status: "none", quote: COVER } }),
+    "every amount another kind of figure": (_p, _ev, f) => ({ ...f, effect: { status: "none", quote: f.event.quote },
+      amounts: f.amounts.map(a => ({ ...a, role: "other" as const })) }),
+    "completed called pending": (_p, _ev, f) => ({ ...f, completed: { status: "no", quote: f.event.quote } }),
+    "amount understated under 2%": (_p, ev, f) => ({ ...f, amounts: f.amounts.map(a => ({ ...a, usd: 0.019 * (ev.value ?? 4e10) })) }),
+    "no effect and nothing listed": (_p, _ev, f) => ({ ...f, effect: { status: "none", quote: f.event.quote }, amounts: [] }),
+  };
+  for (const [name, mislead] of Object.entries(MISLEADING)) {
+    it("with a misleading reader (" + name + "), first and second, clears no filing the reviewer noted or withheld", () => {
+      const { decisions, review } = readWeek(answering(mislead));
+      neverClearsWhatTheReviewerHeld(review);
+      const noted = decisions.filter(d => reviewer.get(readerKey(d.symbol, d.accession)) === "filed-basis");
+      expect(noted).toHaveLength(7);
+      for (const d of noted) expect([d.symbol, d.outcome], d.reason).toEqual([d.symbol, "withhold"]);
+    });
+  }
 
   it("with no reads at all (no key, a stop, the cap, a timeout), withholds every candidate to be read again", () => {
     const requests = ReaderRequests.parse({ schema: 1, session: SESSION, enabled: true, reason: "on", retry: [], packets: [] });
@@ -227,16 +269,32 @@ describe("the December filings, replayed a week later with the reader", () => {
 describe("the proposal verifier, on the replayed week", () => {
   const prior = PendingFilings.parse({ schema: 1, asOf: PREVIOUS, issuers: [], releases: [] });
   const published = FilingDecisions.parse({ schema: 1, asOf: "2026-12-11", decisions: [] });
-  /** The week as the stage would leave it: the reads file, the register and the decisions file, from a faithful reader. */
-  function proposal() {
-    const { decisions, evidence, review } = readWeek((p, ev, faithful) => [raw(p, ev, ok(faithful))]);
+  /**
+   * The week as the stage would leave it: the reads file, the screened documents, the register and the decisions file,
+   * from a faithful reader.
+   */
+  function proposal(documents: EventEvidence = []) {
+    const { decisions, evidence, review } = readWeek(answering((_p, _ev, faithful) => faithful), documents);
     const rows = [...new Set(review.pending.map(p => p.ticker))].map(ticker => ({ ticker, price: 100, value: 120, method: "DCF", gap: 0.2 }));
     const register = nextRegister(SESSION, { pending: review.pending, releases: review.filedBasis, statements: {} }, prior, { date: PREVIOUS, rows });
-    const bytes = Buffer.from(JSON.stringify(evidence));
-    return { decisions, register, input: { evidence: { enabled: true, sha256: sha(bytes), decisions: digest(decisions) }, bytes, session: SESSION, activity,
-      priorRegister: prior, register, published, candidate: nextDecisions(SESSION, decisions, published, register), comparables,
-      reviews: review.reviews, statements: () => null } };
+    const bytes = Buffer.from(JSON.stringify(evidence)), screened = Buffer.from(JSON.stringify(documents));
+    return { decisions, register, review, input: { evidence: { enabled: true, sha256: sha(bytes), documents: sha(screened), decisions: digest(decisions) }, bytes,
+      documents: screened, session: SESSION, activity, priorRegister: prior, register, published, candidate: nextDecisions(SESSION, decisions, published, register),
+      comparables, eventReviews: JSON.parse(JSON.stringify(review.reviews)) as unknown, statements: () => null } };
   }
+  /** A declared dividend as the document screen reads one (eventEvidence.ts classify): the 8-K and its press release. */
+  function declared(c: (typeof candidates)[number]): EventEvidence {
+    const folder = "https://www.sec.gov/Archives/edgar/data/" + Number(c.event.cik) + "/" + c.event.accession.replaceAll("-", "") + "/";
+    const dividend = "Declared a quarterly cash dividend of $1.25 per share payable on January 11, 2027.";
+    const primary = `<html>FORM 8-K <ix:nonNumeric name="dei:EntityCentralIndexKey">${c.event.cik}</ix:nonNumeric>
+  Item 8.01 ${dividend} Item 9.01 <a href="press.htm">99.1</a> SIGNATURES</html>`;
+    const press = `<DOCUMENT>\n<TYPE>EX-99.1\n<SEQUENCE>2\n<FILENAME>press.htm\n<TEXT><html>${dividend}</html></TEXT></DOCUMENT>`;
+    return EventEvidence.parse([{ eventDigest: digest({ symbol: c.symbol, event: c.event }),
+      primary: { name: "main.htm", url: folder + "main.htm", body: primary, sha256: sha(primary) },
+      exhibit: { name: "press.htm", url: folder + "press.htm", body: press, sha256: sha(press) } }]);
+  }
+  const dividendFiling = candidates.find(c => c.event.form === "8-K" && c.event.items.join(",") === "8.01,9.01" &&
+    reviewer.get(readerKey(c.symbol, c.event.accession)) === "declared")!;
 
   it("recomputes every decision from the reads and accepts the stage's own", () => {
     const { decisions, input } = proposal();
@@ -260,8 +318,15 @@ describe("the proposal verifier, on the replayed week", () => {
     const file = ReaderEvidence.parse(JSON.parse(input.bytes.toString()));
     const fewer = Buffer.from(JSON.stringify({ ...file, packets: file.packets.slice(1), reads: file.reads.filter(r => r.eventDigest !== file.packets[0]!.eventDigest) }));
     expect(() => verifyReader({ ...input, bytes: fewer, evidence: { ...input.evidence, sha256: sha(fewer) } })).toThrow(/was not read/);
-    // A reads file the evidence does not bind.
+    // The same, with the stage's review claiming the document screen settled it: the screen is replayed, not believed (B5).
+    const claimed = (input.eventReviews as { symbol: string; accession: string; disposition: string }[]).map(r =>
+      r.symbol === file.packets[0]!.symbol && r.accession === file.packets[0]!.event.accession ? { ...r, disposition: "governance" } : r);
+    expect(() => verifyReader({ ...input, bytes: fewer, evidence: { ...input.evidence, sha256: sha(fewer) }, eventReviews: claimed })).toThrow(/was not read/);
+    // A review the evidence records that the documents and decisions do not give.
+    expect(() => verifyReader({ ...input, eventReviews: claimed })).toThrow(/review differs from the one its documents and the reader's decisions give/);
+    // A reads file, or screened documents, the evidence does not bind.
     expect(() => verifyReader({ ...input, bytes: Buffer.concat([input.bytes, Buffer.from(" ")]) })).toThrow(/differ from the evidence/);
+    expect(() => verifyReader({ ...input, documents: Buffer.from("[ ]") })).toThrow(/screened filing documents differ from the evidence/);
     // A different first read (a clear for the noted filing) changes the recomputed decisions.
     const swapped = { ...file, reads: file.reads.map(r => r.eventDigest === noted.eventDigest && r.outcome.ok
       ? { ...r, outcome: { ok: true as const, value: { ...(r.outcome.value as ValidRead), effect: { status: "none", quote: (r.outcome.value as ValidRead).effect.quote } } } } : r) };
@@ -269,15 +334,60 @@ describe("the proposal verifier, on the replayed week", () => {
     expect(() => verifyReader({ ...input, bytes: swappedBytes, evidence: { ...input.evidence, sha256: sha(swappedBytes) } })).toThrow(/decisions differ from the evidence/);
   });
 
+  it("replays the document screen from the documents the proposal carries, so a filing it settles needs no read (B5)", () => {
+    expect(dividendFiling).toBeDefined();
+    const documents = declared(dividendFiling);
+    const screened = reviewTransactions(activity, documents, undefined, undefined, ON);
+    expect(screened.reviews.find(r => r.accession === dividendFiling.event.accession)?.disposition).toBe("declared");
+    expect(screened.candidates.some(c => c.event.accession === dividendFiling.event.accession)).toBe(false);
+    // The declared dividend has no packet, and the verifier accepts it: the screen settled it, from the documents.
+    const { input } = proposal(documents);
+    expect(ReaderEvidence.parse(JSON.parse(input.bytes.toString())).packets.some(p => p.event.accession === dividendFiling.event.accession)).toBe(false);
+    expect(() => verifyReader(input)).not.toThrow();
+    // Without those documents the screen settles nothing, and the filing was not read.
+    const none = Buffer.from("[]");
+    expect(() => verifyReader({ ...input, documents: none, evidence: { ...input.evidence, documents: sha(none) } })).toThrow(/was not read/);
+  });
+
   it("with the reader off, refuses any change to the decisions file and any new reader note", () => {
     const { input } = proposal();
     const offFile = ReaderEvidence.parse({ schema: 1, session: SESSION, enabled: false, reason: "DEEPVALUE_FILING_AI is not set to true", retry: [], packets: [], reads: [], skipped: [] });
     const bytes = Buffer.from(JSON.stringify(offFile));
-    const offInput = { ...input, bytes, evidence: { enabled: false, sha256: sha(bytes), decisions: digest([]) }, candidate: published };
+    const offInput = { ...input, bytes, evidence: { ...input.evidence, enabled: false, sha256: sha(bytes), decisions: digest([]) }, candidate: published,
+      eventReviews: JSON.parse(JSON.stringify(off.reviews)) as unknown };
     const offRegister = nextRegister(SESSION, { pending: off.pending, releases: off.filedBasis, statements: {} }, prior,
       { date: PREVIOUS, rows: [...new Set(off.pending.map(p => p.ticker))].map(ticker => ({ ticker, price: 100, value: 120, method: "DCF", gap: 0.2 })) });
     expect(verifyReader({ ...offInput, register: offRegister }).readerCleared("ADBE", candidates[0]!.event)).toBe(false);
     expect(() => verifyReader({ ...offInput, register: offRegister, candidate: input.candidate })).toThrow(/changed with the reader off/);
     expect(() => verifyReader({ ...offInput, register: input.register })).toThrow(/reader note with the reader off/);
+    // Off, the week's review is still replayed: a review with the reader's outcomes in it is refused.
+    expect(() => verifyReader({ ...offInput, register: offRegister, eventReviews: input.eventReviews })).toThrow(/review differs from the one its documents give/);
+  });
+
+  it("with the reader switched off after a retryable hold, keeps the hold and goes on, reading nothing again (I1)", () => {
+    // The week the reader was on, nothing came back: each filing it would read is withheld, to be read again (APO
+    // withheld without a read, for want of an enterprise value, is not).
+    const { decisions } = readWeek(() => []);
+    const lastWeek = FilingDecisions.parse({ schema: 1, asOf: SESSION, decisions });
+    const retried = lastWeek.decisions.filter(d => d.retry);
+    expect(retried.length).toBe(candidates.length - 1);
+    const reader: ReaderReview = { retry: new Set(), outcomes: new Map(decisions.map(d => [readerKey(d.symbol, d.accession), readerOutcome(d)])) };
+    const held = reviewTransactions(activity, [], undefined, undefined, reader);
+    const register = nextRegister(SESSION, { pending: held.pending, releases: held.filedBasis, statements: {} }, prior,
+      { date: PREVIOUS, rows: [...new Set(held.pending.map(p => p.ticker))].map(ticker => ({ ticker, price: 100, value: 120, method: "DCF", gap: 0.2 })) });
+    // The next week, with the reader off: the SEC step and the stage both ask carriedRetry, which reads nothing again,
+    // so the requests file the step writes is one the stage accepts (57ccd46b's stage asked for every carried retry
+    // and stopped the refresh).
+    expect(carriedRetry(true, register, lastWeek).size).toBe(retried.length);
+    expect(carriedRetry(false, register, lastWeek)).toEqual(new Set());
+    const off = { schema: 1, session: "2026-12-23", enabled: false, reason: "DEEPVALUE_FILING_AI is not set to true", packets: [] };
+    expect(ReaderRequests.safeParse({ ...off, retry: [...carriedRetry(false, register, lastWeek)] }).success).toBe(true);
+    expect(ReaderRequests.safeParse({ ...off, retry: retried.map(d => readerKey(d.symbol, d.accession)) }).success).toBe(false);
+    // And that week's review keeps every held filing in the register, read by no one and cleared by nothing.
+    const quiet = Activity.parse({ ...activity, previous: SESSION, session: "2026-12-23", sampled: "2026-12-23T23:00:00.000Z", changes: [] });
+    const next = reviewTransactions(quiet, [], register);
+    expect(next.candidates).toEqual([]);
+    expect(next.released).toEqual([]);
+    for (const d of retried) expect(next.pending.some(p => p.symbol === d.symbol && p.event.accession === d.accession), d.symbol).toBe(true);
   });
 });
