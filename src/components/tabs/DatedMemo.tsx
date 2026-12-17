@@ -68,7 +68,8 @@ export function DatedMemoSection({ dated, company }: { dated: DatedMemo; company
     return (
       <button
         type="button"
-        className="cell cell-inline figures"
+        // Focus scrolls a figure clear of the company bar and the dated label that stick above it.
+        className="cell cell-inline figures scroll-mt-[calc(var(--sheet-sticky-top,0px)+3rem)]"
         data-cell-id={key}
         data-source="stored"
         aria-pressed={selected === key}
@@ -86,11 +87,18 @@ export function DatedMemoSection({ dated, company }: { dated: DatedMemo; company
       id={DATED_MEMO_ID}
       aria-labelledby={DATED_MEMO_ID + "-label"}
       data-dated-memo={dated.asOf}
-      className="scroll-mt-[calc(var(--sheet-sticky-top,0px)+1rem)] border-t border-ink pt-3 pb-8"
+      className="scroll-mt-[calc(var(--sheet-sticky-top,0px)+1rem)] border-t border-ink pt-1.5 pb-8"
     >
-      {/* The close comes first, before any figure, so nothing in the memo reads as current. */}
-      <p id={DATED_MEMO_ID + "-label"} className="font-semibold text-claret">Reviewed memo · {close}</p>
-      <h2 className="mt-1 max-w-[78ch] text-head leading-snug font-semibold text-balance text-ink [overflow-wrap:anywhere]">
+      {/* The close comes first, before any figure, so nothing in the memo reads as current. It stays in view under the
+          company bar for as long as any of the dated memo is, so no figure in it is ever read beside the latest price alone. */}
+      <p
+        id={DATED_MEMO_ID + "-label"}
+        data-dated-memo-label=""
+        className="sticky top-[var(--sheet-sticky-top,0px)] z-[1] border-b border-rule bg-paper py-1.5 font-semibold text-claret"
+      >
+        Reviewed memo · {close}
+      </p>
+      <h2 className="mt-2 max-w-[78ch] text-head leading-snug font-semibold text-balance text-ink [overflow-wrap:anywhere]">
         {prose(dated.memo.headline, "title")}
       </h2>
       <p className="mt-1 mb-4 max-w-[78ch] text-ink-2">

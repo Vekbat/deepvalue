@@ -211,6 +211,21 @@ for (const [driver, width, height, ticker] of [
         assert(order.slice(firstDated).some(x => x.startsWith("dated:Stored evidence")), ticker + " stored evidence unreachable by keyboard");
         assert(order.filter(x => x.startsWith("dated:dated/")).length >= labels.length, ticker + " dated figures unreachable by keyboard");
       }
+      // The close stays in view for as long as any of the dated memo is: deep in its last section the label is still
+      // on screen, under the company bar where that sticks, and nothing covers it.
+      await page.keyboard.press("Escape");
+      await section.locator("article > section").last().locator("p").last().scrollIntoViewIfNeeded();
+      const stuck = await page.evaluate(() => {
+        const label = document.querySelector("[data-dated-memo-label]");
+        const box = label.getBoundingClientRect();
+        const bar = parseFloat(getComputedStyle(label).getPropertyValue("--sheet-sticky-top")) || 0;
+        const hit = document.elementFromPoint(box.left + 8, box.top + box.height / 2);
+        const article = label.parentElement.querySelector("article").getBoundingClientRect();
+        return { top: Math.round(box.top), bottom: Math.round(box.bottom), bar, height: innerHeight, covered: !label.contains(hit),
+          articleTop: Math.round(article.top) };
+      });
+      assert(stuck.top >= stuck.bar - 1 && stuck.bottom <= stuck.height && !stuck.covered, ticker + " dated label out of view " + JSON.stringify(stuck));
+      if (shots) await page.screenshot({ path: join(shots, ticker + "-" + width + "x" + height + "-dated-deep.png") });
       await section.scrollIntoViewIfNeeded();
       await fits();
     } else {
