@@ -10,11 +10,14 @@ import { evidenceKey, matchingMemo, type PublishedBrief, type SavedBrief, type S
 import { memoFacts } from "@/workspace/memoFacts";
 import { loadWorkspace } from "@/workspace/load";
 import { savedMemoFor } from "@/workspace/savedMemos";
+import { HISTORICAL_MEMOS, readMemoSet } from "@/workspace/memoSet";
 
 vi.mock("server-only", () => ({}));
 type Draft = SavedBrief & { evidence: string };
 const index = archive as Record<string, PublishedBrief>;
-const drafts: Record<string, Draft> = JSON.parse(readFileSync("src/ai/saved/memos-2026-12-11.json", "utf8"));
+// Fixtures from the fixed Dec 11 set; the published index is checked against the memos actually served (memoSet.ts).
+const drafts: Record<string, Draft> = JSON.parse(readFileSync(HISTORICAL_MEMOS, "utf8"));
+const servedSet = readMemoSet().memos;
 // Keep a real reviewed fixture even when a later close replaces every pin.
 const draft = drafts.APD!;
 const pin = { digest: draft.digest, reviewDigest: draft.reviewDigest! };
@@ -54,8 +57,8 @@ describe("reviewed memos for the current snapshot", () => {
         expect(entry.model, ticker).toBeNull();
         expect(served, ticker).toBeUndefined();
       } else {
-        expect(served, ticker).toMatchObject({ model: "AI", reviewedBy: "AI", digest: entry.digest, evidence: drafts[ticker]!.evidence });
-        expect(served!.memo, ticker).toEqual(drafts[ticker]!.memo);
+        expect(served, ticker).toMatchObject({ model: "AI", reviewedBy: "AI", digest: entry.digest, evidence: servedSet[ticker]!.evidence });
+        expect(served!.memo, ticker).toEqual(servedSet[ticker]!.memo);
       }
     }
   });

@@ -4,10 +4,11 @@ import { checkMemo, MemoRequestSchema, memoSegments, type Memo } from "@/ai/memo
 import archive from "@/data/briefs.json";
 import analyst from "@/ai/saved/analyst.json";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readMemoSet } from "@/workspace/memoSet";
 
-// Memos reviewed on the current evidence. The Dec 8 drafts stay with the historical research.
-const current: Record<string, SavedBrief & { evidence: string }> = JSON.parse(readFileSync("src/ai/saved/memos-2026-12-11.json", "utf8"));
+// The reviewed memos served with the published index: the fixed Dec 11 set with any memo the lane rewrote in place
+// (src/workspace/memoSet.ts). The Dec 8 drafts stay with the historical research.
+const current: Record<string, SavedBrief & { evidence: string }> = readMemoSet().memos;
 
 const example = {
   company: "Example", ticker: "EX", asOf: "2026-12-08",

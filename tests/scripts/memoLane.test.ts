@@ -7,10 +7,10 @@ vi.mock("server-only", () => ({}));
 import { MEMO_SYSTEM, memoUserMessage } from "../../src/ai/memo";
 import { digestOf, reviewKey } from "../../src/workspace/brief";
 import { actualCost, draftCeiling, NO_USAGE, reviewCeiling } from "../../scripts/memos/budget";
-import { assemble, draft, plan, review, reviewReserve, writeMemoSet, type Plan } from "../../scripts/memos/lane";
+import { assemble, draft, plan, review, reviewReserve, writeRewritten, type Plan } from "../../scripts/memos/lane";
 import { REVIEW_SYSTEM } from "../../scripts/memos/review";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
-import { checkMemoSet } from "../../scripts/memos/allowed.mjs";
+import { checkRewritten } from "../../scripts/memos/allowed.mjs";
 import {
   approve, BASIS, config, fail, KEYS, mockDrafter, mockReviewer, NAMES, reject, SAVED, savedMemo, staleList, tickerOf, usage,
 } from "../helpers/memoLane";
@@ -137,15 +137,16 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
     expect(result.spend.reviews).toBeCloseTo(8 * actualCost({ input: 1.25, output: 10 }, usage(6000, 2000)), 9);
     expect(result.spend.total).toBeLessThanOrEqual(result.spend.allowance!);
 
-    // The new memo set changes only the rewritten issuers, in the file's own format.
-    const before = JSON.stringify(SAVED, null, 1) + "\n";
-    const after = writeMemoSet(SAVED, result.records);
+    // The rewritten set holds exactly the new records, in the historical set's order and the file's own format; the
+    // historical set is never written.
+    const historical = JSON.stringify(SAVED, null, 1) + "\n";
+    const after = writeRewritten(SAVED, {}, result.records);
     const parsed = JSON.parse(after) as typeof SAVED;
-    expect(Object.keys(parsed)).toEqual(Object.keys(SAVED));
-    const changed = Object.keys(SAVED).filter((t) => JSON.stringify(SAVED[t]) !== JSON.stringify(parsed[t]));
-    expect(changed.sort()).toEqual([...tickers].sort());
+    expect(Object.keys(parsed)).toEqual(Object.keys(SAVED).filter((t) => tickers.includes(t)));
+    expect(parsed).toEqual(result.records);
+    expect(after).toBe(JSON.stringify(parsed, null, 1) + "\n");
     // Here the "fresh" evidence is the old evidence, which the proposal guard refuses: a new memo needs new evidence.
-    expect(() => checkMemoSet(before, after, tickers)).toThrow(/on the evidence of the memo it replaces/);
+    expect(() => checkRewritten(historical, null, after, tickers)).toThrow(/on the evidence of the memo it replaces/);
   });
 
   it("retries a partial batch failure once, with feedback, and publishes when 20% or fewer fail", async () => {

@@ -19,6 +19,7 @@ import { MEMO_SYSTEM, MemoSchema, memoUserMessage, type Fact, type Memo } from "
 import { memoText } from "../../src/ai/memoText";
 import { digestOf, reviewKey, type SavedBrief } from "../../src/workspace/brief";
 import type { MemoBasis } from "../../src/workspace/datedMemo";
+import type { SavedRecord } from "../../src/workspace/memoSet";
 import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
 import { monthOf } from "./ledger";
 import { checkDraft, MAX_CHARS, problemLines, type Evidence, type Problem } from "./checks";
@@ -39,7 +40,9 @@ export interface RewriteInput {
 
 /** The output of `npm run --silent memos:stale`. */
 export interface StaleList {
+  /** The historical memo set and the rewritten set served in its place (src/workspace/memoSet.ts). */
   memos: string;
+  rewritten?: string;
   reviewedClose: string | null;
   dated: string[];
   stale: Record<string, { since: string; reasons: { code: string; detail: string }[] }>;
@@ -47,7 +50,7 @@ export interface StaleList {
   rewrite: Record<string, RewriteInput>;
 }
 
-export type SavedRecord = SavedBrief & { evidence: string; basis?: MemoBasis };
+export type { SavedRecord };
 
 const evidenceOf = (input: RewriteInput): Evidence => ({ company: input.company, ticker: input.ticker, asOf: input.asOf, facts: input.facts });
 
@@ -461,10 +464,19 @@ async function sealed(ticker: string, input: RewriteInput, memo: Memo, config: L
     evidence: input.evidence, memo, basis: input.basis };
 }
 
-/** The memo set with the new records in place of the withdrawn ones, in the file's own format. */
-export function writeMemoSet(saved: Record<string, SavedRecord>, records: Record<string, SavedRecord>): string {
+/**
+ * The rewritten set (src/workspace/memoSet.ts) with the new records added or in place of earlier rewrites, in the
+ * historical set's issuer order and the file's own format. The historical set itself is never written.
+ */
+export function writeRewritten(historical: Record<string, SavedRecord>, rewritten: Record<string, SavedRecord>, records: Record<string, SavedRecord>): string {
   const next: Record<string, SavedRecord> = {};
-  for (const [ticker, record] of Object.entries(saved)) next[ticker] = records[ticker] ?? record;
+  for (const ticker of Object.keys(historical)) {
+    const record = records[ticker] ?? rewritten[ticker];
+    if (record) next[ticker] = record;
+  }
+  for (const ticker of [...Object.keys(rewritten), ...Object.keys(records)]) {
+    if (!Object.hasOwn(historical, ticker)) throw new Error(`${ticker} has no historical memo to rewrite`);
+  }
   return JSON.stringify(next, null, 1) + "\n";
 }
 

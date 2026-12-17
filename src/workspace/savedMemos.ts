@@ -1,25 +1,22 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import published from "@/data/briefs.json";
-import { publicBrief, resolveBrief, unsupportedDates, type PublishedBrief, type SavedBrief, type SavedMemo } from "./brief";
+import { publicBrief, resolveBrief, unsupportedDates, type PublishedBrief, type SavedMemo } from "./brief";
 import { memoSegments, memoText } from "@/ai/memoText";
 import { readMemoBasis } from "./memoBasis";
-import { isMemoDate, staleCodes, storedEvidence, type DatedMemo, type MemoBasis, type MemoRefresh } from "./datedMemo";
+import { readMemoSet, type SavedRecord } from "./memoSet";
+import { isMemoDate, staleCodes, storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
 
-// Reviewed memos for the current snapshot. Read from disk at request time, as
-// the company snapshots are, so the company route does not compile them in.
-// The publication index (briefs.json) pins each one by evidence and review
-// digest. A memo whose evidence, text or attribution changed is never served.
-export const SAVED_MEMOS = "src/ai/saved/memos-2026-12-11.json";
-
+// Reviewed memos: the fixed Dec 11 set with the memo lane's rewritten records in place (memoSet.ts). Read from disk at
+// request time, as the company snapshots are, so the company route does not compile them in. The publication index
+// (briefs.json) pins each one by evidence and review digest. A memo whose evidence, text or attribution changed is
+// never served.
 // A memo the memo lane rewrote carries its own basis, recorded while it was pinned (scripts/briefs.ts); the rest of
 // the set reads theirs from the checksummed basis file.
-type Draft = SavedBrief & { evidence: string; basis?: MemoBasis };
+type Draft = SavedRecord;
 let basis: ReturnType<typeof readMemoBasis> | undefined;
 let cached: Record<string, Draft> | undefined;
-const drafts = () => (cached ??= JSON.parse(readFileSync(join(process.cwd(), SAVED_MEMOS), "utf8")) as Record<string, Draft>);
+const drafts = () => (cached ??= readMemoSet().memos);
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** The published, reviewed memo for an issuer, with the evidence it was written from, or nothing. */

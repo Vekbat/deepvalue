@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BRIEFS, MEMO_SET, checkBriefs, checkMemoSet, checkPaths } from "./allowed.mjs";
+import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";
 
 const env = process.env;
 const repo = "Vekbat/deepvalue";
@@ -63,13 +63,15 @@ indexed("read-tree", base);
 indexed("apply", "--cached", "--whitespace=nowarn", patchFile);
 assert.equal(indexed("write-tree"), tree, "The patch does not give the bound tree");
 
-// 3. The tree changes only the memo set and the index, and in them only the rewritten records.
+// 3. The tree changes only the rewritten memo set and the index, and in them only the rewritten records. The
+// historical set is the base's, unchanged.
 checkPaths(git("diff", "--name-status", base, tree), git("diff", "--summary", base, tree));
 const at = (rev, path) => execFileSync("git", ["cat-file", "blob", rev + ":" + path], { encoding: "utf8", maxBuffer: 64e6 });
-const memoSet = at(tree, MEMO_SET);
-checkMemoSet(at(base, MEMO_SET), memoSet, rewritten);
-checkBriefs(at(base, BRIEFS), at(tree, BRIEFS), memoSet, rewritten);
-const savedOn = [...new Set(rewritten.map((t) => JSON.parse(memoSet)[t].savedOn))];
+const has = (rev, path) => { try { execFileSync("git", ["cat-file", "-e", rev + ":" + path], { stdio: "ignore" }); return true; } catch { return false; } };
+const rewrittenSet = at(tree, REWRITTEN_MEMOS);
+checkRewritten(at(base, HISTORICAL_MEMOS), has(base, REWRITTEN_MEMOS) ? at(base, REWRITTEN_MEMOS) : null, rewrittenSet, rewritten);
+checkBriefs(at(base, BRIEFS), at(tree, BRIEFS), rewrittenSet, rewritten);
+const savedOn = [...new Set(rewritten.map((t) => JSON.parse(rewrittenSet)[t].savedOn))];
 assert.equal(savedOn.length, 1, "The rewritten memos carry more than one date");
 
 // 4. Nothing has moved, and no earlier proposal is open.
@@ -94,7 +96,7 @@ git("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential
 const run = `https://github.com/${repo}/actions/runs/${env.GITHUB_RUN_ID}`;
 const planted = result.planted.map((p) => `${p.fault}: code ${p.code}, reviewer ${p.reviewer}`).join("; ");
 const body = [
-  `Memo lane run ${run}. Memos only: ${MEMO_SET} and ${BRIEFS}.`,
+  `Memo lane run ${run}. Memos only: ${REWRITTEN_MEMOS} and ${BRIEFS}; ${HISTORICAL_MEMOS} is unchanged.`,
   `Rewritten from the current evidence, drafted by ${result.records[rewritten[0]].model} and reviewed by ${result.records[rewritten[0]].reviewedBy}: ${rewritten.join(", ")}.`,
   `Planted faults, all rejected: ${planted}.`,
   `Not rewritten: ${result.memos.filter((m) => m.outcome !== "rewritten").map((m) => `${m.ticker} (${m.outcome})`).join(", ") || "none"}.`,

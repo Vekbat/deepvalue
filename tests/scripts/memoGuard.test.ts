@@ -9,7 +9,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { ALLOWED_PATHS, BRIEFS, MEMO_SET, checkBriefs, checkMemoSet, checkPaths } from "../../scripts/memos/allowed.mjs";
+import { ALLOWED_PATHS, BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "../../scripts/memos/allowed.mjs";
+import * as SET from "../../src/workspace/memoSet";
 import { actualCost, affordable, allowance, draftCeiling, reviewCeiling, upCents } from "../../scripts/memos/budget";
 import { LedgerError, ledgerName, mayHaveSpent, PAID_STEPS, readLedger, windowStart, type LaneJob, type LedgerRun } from "../../scripts/memos/ledger";
 import { dollars, reviewerPrice } from "../../scripts/memos/config";
@@ -25,60 +26,85 @@ import { config, SAVED, staleList, usage } from "../helpers/memoLane";
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv;
 
-// --- A proposal changes only the memo set and the index, and only the rewritten records ------------------------
+// --- A proposal changes only the rewritten set and the index, and only the rewritten records ---------------------
 
 const TICKERS = ["AAPL", "ABBV"];
-const before = JSON.stringify(SAVED, null, 1) + "\n";
+// The historical set: the fixture every proposal is checked against, never changed.
+const historical = JSON.stringify(SAVED, null, 1) + "\n";
 const briefsBefore = readFileSync(BRIEFS, "utf8");
-function rewritten(edit: (records: Record<string, Record<string, unknown>>) => void = () => undefined) {
-  const next = JSON.parse(before) as Record<string, Record<string, unknown>>;
-  for (const ticker of TICKERS) {
-    const evidence = (next[ticker]!.evidence as string).replace("Dec 11, 2026", "Dec 18, 2026");
-    const digest = sha(evidence);
-    next[ticker] = { digest, savedOn: "2026-12-19", model: "Claude Sonnet 5.5", reviewedBy: "Astra 6.3", reviewDigest: sha("review " + ticker),
-      evidence, memo: next[ticker]!.memo, basis: { digest, company: ticker } };
+type Records = Record<string, Record<string, unknown>>;
+const format = (records: unknown) => JSON.stringify(records, null, 1) + "\n";
+/** A complete rewritten record for `ticker`, on its historical evidence moved to another close. */
+function record(ticker: string, close = "Dec 18, 2026", savedOn = "2026-12-19"): Record<string, unknown> {
+  const evidence = SAVED[ticker]!.evidence.replace("Dec 11, 2026", close);
+  const digest = sha(evidence);
+  return { digest, savedOn, model: "Claude Sonnet 5.5", reviewedBy: "Astra 6.3", reviewDigest: sha("review " + ticker + close),
+    evidence, memo: SAVED[ticker]!.memo, basis: { digest, company: ticker } };
+}
+/** The rewritten set after this run rewrote TICKERS, on top of `earlier`, and the index re-pinned. */
+function rewritten(edit: (records: Records) => void = () => undefined, earlier: Records = {}) {
+  const next: Records = {};
+  for (const ticker of Object.keys(SAVED)) {
+    if (TICKERS.includes(ticker)) next[ticker] = record(ticker);
+    else if (earlier[ticker]) next[ticker] = structuredClone(earlier[ticker]!);
   }
   edit(next);
-  const memoSet = JSON.stringify(next, null, 1) + "\n";
+  const memoSet = format(next);
   const briefs = JSON.parse(briefsBefore) as Record<string, unknown>;
   for (const ticker of TICKERS) briefs[ticker] = { digest: next[ticker]!.digest, reviewDigest: next[ticker]!.reviewDigest };
   return { memoSet, briefs: JSON.stringify(briefs, null, 2) + "\n" };
 }
 
 describe("memo lane: the proposal guard", () => {
-  it("names the files the memo system serves", () => {
-    expect(ALLOWED_PATHS).toEqual(["src/ai/saved/memos-2026-12-11.json", "src/data/briefs.json"]);
-    // The same memo set the site and memos:check read.
-    expect(readFileSync("src/workspace/savedMemos.ts", "utf8")).toContain(`SAVED_MEMOS = "${MEMO_SET}"`);
-    expect(readFileSync("scripts/briefs.ts", "utf8")).toContain(`SAVED_MEMOS = "${MEMO_SET}"`);
+  it("names the files the memo system serves, and never the historical set", () => {
+    expect(ALLOWED_PATHS).toEqual(["src/ai/saved/memos-rewritten.json", "src/data/briefs.json"]);
+    expect(ALLOWED_PATHS).not.toContain(HISTORICAL_MEMOS);
+    // The same files the site and memos:check read (src/workspace/memoSet.ts).
+    expect([HISTORICAL_MEMOS, REWRITTEN_MEMOS]).toEqual([SET.HISTORICAL_MEMOS, SET.REWRITTEN_MEMOS]);
   });
 
-  it("accepts the rewritten records, complete and re-pinned", () => {
+  it("accepts the first rewrite, which adds the rewritten set, complete and re-pinned", () => {
     const { memoSet, briefs } = rewritten();
-    expect(checkMemoSet(before, memoSet, TICKERS)).toEqual(TICKERS);
+    expect(checkRewritten(historical, null, memoSet, TICKERS)).toEqual(TICKERS);
     expect(() => checkBriefs(briefsBefore, briefs, memoSet, TICKERS)).not.toThrow();
   });
 
-  it.each([
-    ["another issuer's record", (r: Record<string, Record<string, unknown>>) => { r.ABT = { ...r.ABT!, savedOn: "2026-12-19" }; }, /ABT was not rewritten/],
-    ["a record without its basis", (r: Record<string, Record<string, unknown>>) => { delete r.AAPL!.basis; }, /does not have exactly/],
-    ["evidence that does not hash to its digest", (r: Record<string, Record<string, unknown>>) => { r.AAPL!.evidence += " "; }, /does not match its digest/],
-    ["a basis bound to other evidence", (r: Record<string, Record<string, unknown>>) => { r.AAPL!.basis = { digest: "0".repeat(64) }; }, /basis is not bound/],
-    ["no reviewer", (r: Record<string, Record<string, unknown>>) => { r.AAPL!.reviewedBy = ""; }, /attribution/],
-    ["a new issuer", (r: Record<string, Record<string, unknown>>) => { r.ZZZZ = r.AAPL!; }, /gains, loses or reorders/],
-  ])("refuses %s", (_, edit, reason) => {
-    expect(() => checkMemoSet(before, rewritten(edit).memoSet, TICKERS)).toThrow(reason);
+  it("accepts a later rewrite that replaces an earlier one and keeps the others exactly", () => {
+    const earlier: Records = { AAPL: record("AAPL", "Dec 4, 2026", "2026-12-05"), ABT: record("ABT", "Dec 4, 2026", "2026-12-05") };
+    const { memoSet } = rewritten(undefined, earlier);
+    expect(checkRewritten(historical, format(earlier), memoSet, TICKERS)).toEqual(TICKERS);
+    expect(Object.keys(JSON.parse(memoSet))).toEqual(["AAPL", "ABBV", "ABT"]);
+    // On the evidence of the earlier rewrite it replaces, not the historical memo's.
+    const same = rewritten((r) => { r.AAPL = { ...earlier.AAPL!, savedOn: "2026-12-19", reviewDigest: sha("again") }; }, earlier).memoSet;
+    expect(() => checkRewritten(historical, format(earlier), same, TICKERS)).toThrow(/AAPL's new memo is on the evidence of the memo it replaces/);
+    // An earlier rewrite this run did not redo stays exactly as it was, and stays in the set.
+    expect(() => checkRewritten(historical, format(earlier), rewritten((r) => { r.ABT!.savedOn = "2026-12-19"; }, earlier).memoSet, TICKERS))
+      .toThrow(/ABT was not rewritten/);
+    expect(() => checkRewritten(historical, format(earlier), rewritten((r) => { delete r.ABT; }, earlier).memoSet, TICKERS))
+      .toThrow(/gains, loses or reorders/);
   });
 
-  it("refuses a memo on the evidence it replaces, a reformatted file and an unrewritten issuer", () => {
-    const same = JSON.parse(before);
-    same.AAPL.savedOn = "2026-12-19";
-    same.AAPL.basis = { digest: same.AAPL.digest };
-    same.AAPL.reviewedBy = "Astra 6.3";
-    expect(() => checkMemoSet(before, JSON.stringify(same, null, 1) + "\n", ["AAPL"])).toThrow(/evidence of the memo it replaces/);
-    expect(() => checkMemoSet(before, JSON.stringify(JSON.parse(rewritten().memoSet), null, 2) + "\n", TICKERS)).toThrow(/own format/);
-    expect(() => checkMemoSet(before, rewritten().memoSet, ["AAPL"])).toThrow(/ABBV was not rewritten/);
-    expect(() => checkMemoSet(before, before, TICKERS)).toThrow(/no memo changed/);
+  it.each([
+    ["another issuer's record", (r: Records) => { r.ABT = record("ABT"); }, /gains, loses or reorders/],
+    ["a record without its basis", (r: Records) => { delete r.AAPL!.basis; }, /does not have exactly/],
+    ["evidence that does not hash to its digest", (r: Records) => { r.AAPL!.evidence += " "; }, /does not match its digest/],
+    ["a basis bound to other evidence", (r: Records) => { r.AAPL!.basis = { digest: "0".repeat(64) }; }, /basis is not bound/],
+    ["no reviewer", (r: Records) => { r.AAPL!.reviewedBy = ""; }, /attribution/],
+    ["an issuer with no historical memo", (r: Records) => { r.ZZZZ = r.AAPL!; }, /gains, loses or reorders/],
+    ["issuers out of the historical order", (r: Records) => { const a = r.AAPL!; delete r.AAPL; r.AAPL = a; }, /gains, loses or reorders/],
+  ])("refuses %s", (_, edit, reason) => {
+    expect(() => checkRewritten(historical, null, rewritten(edit).memoSet, TICKERS)).toThrow(reason);
+  });
+
+  it("refuses a memo on the evidence it replaces, a reformatted file, an unrewritten issuer and a base it cannot read", () => {
+    const same = { AAPL: { ...SAVED.AAPL!, savedOn: "2026-12-19", reviewedBy: "Astra 6.3", basis: { digest: SAVED.AAPL!.digest } } };
+    expect(() => checkRewritten(historical, null, format(same), ["AAPL"])).toThrow(/evidence of the memo it replaces/);
+    expect(() => checkRewritten(historical, null, JSON.stringify(JSON.parse(rewritten().memoSet), null, 2) + "\n", TICKERS)).toThrow(/own format/);
+    expect(() => checkRewritten(historical, null, rewritten().memoSet, ["AAPL"])).toThrow(/gains, loses or reorders/);
+    expect(() => checkRewritten(historical, null, format({}), TICKERS)).toThrow(/gains, loses or reorders/);
+    expect(() => checkRewritten(historical, format({ ZZZZ: record("AAPL") }), rewritten().memoSet, TICKERS)).toThrow(/ZZZZ has no historical memo/);
+    const earlier = { AAPL: record("AAPL", "Dec 4, 2026") };
+    expect(() => checkRewritten(historical, format(earlier), format(earlier), [])).toThrow(/no memo changed/);
   });
 
   it("refuses an index that leaves a rewritten memo unpinned or changes another entry", () => {
@@ -87,20 +113,26 @@ describe("memo lane: the proposal guard", () => {
     const other = JSON.parse(rewritten().briefs);
     other.ABT = { digest: "f".repeat(64), reviewDigest: "f".repeat(64) };
     expect(() => checkBriefs(briefsBefore, JSON.stringify(other, null, 2) + "\n", memoSet, TICKERS)).toThrow(/ABT's entry changed/);
+    expect(() => checkBriefs(briefsBefore, rewritten().briefs, format({}), TICKERS)).toThrow(/AAPL is not in the rewritten memo set/);
   });
 
-  it("refuses a patch that touches any other path, adds, deletes, renames or changes a mode", () => {
-    expect(() => checkPaths(`M\t${MEMO_SET}\nM\t${BRIEFS}`, "")).not.toThrow();
-    expect(() => checkPaths(`M\t${MEMO_SET}\nM\tsrc/ai/client.ts`, "")).toThrow(/src\/ai\/client.ts is outside/);
-    expect(() => checkPaths(`M\t${MEMO_SET}\nA\tsrc/ai/saved/extra.json`, "")).toThrow(/is added/);
-    expect(() => checkPaths(`D\t${BRIEFS}\nM\t${MEMO_SET}`, "")).toThrow(/is deleted/);
-    expect(() => checkPaths(`R100\t${MEMO_SET}\tsrc/ai/saved/other.json`, "")).toThrow(/not a plain modification/);
-    expect(() => checkPaths(`M\t${MEMO_SET}`, ` mode change 100644 => 100755 ${MEMO_SET}`)).toThrow(/mode or name/);
-    expect(() => checkPaths(`M\t${BRIEFS}`, "")).toThrow(/does not change the memo set/);
+  it("refuses a patch that touches any other path, the historical set included, or deletes, renames or changes a mode", () => {
+    expect(() => checkPaths(`M\t${REWRITTEN_MEMOS}\nM\t${BRIEFS}`, "")).not.toThrow();
+    // The first rewrite adds the rewritten set, and only it.
+    expect(() => checkPaths(`A\t${REWRITTEN_MEMOS}\nM\t${BRIEFS}`, ` create mode 100644 ${REWRITTEN_MEMOS}\n`)).not.toThrow();
+    expect(() => checkPaths(`A\t${REWRITTEN_MEMOS}`, ` create mode 100755 ${REWRITTEN_MEMOS}\n`)).toThrow(/mode or name/);
+    expect(() => checkPaths(`M\t${REWRITTEN_MEMOS}\nM\t${HISTORICAL_MEMOS}`, "")).toThrow(/memos-2026-12-11.json is outside/);
+    expect(() => checkPaths(`M\t${REWRITTEN_MEMOS}\nM\tsrc/ai/client.ts`, "")).toThrow(/src\/ai\/client.ts is outside/);
+    expect(() => checkPaths(`M\t${REWRITTEN_MEMOS}\nA\t${BRIEFS}`, "")).toThrow(/is added/);
+    expect(() => checkPaths(`D\t${BRIEFS}\nM\t${REWRITTEN_MEMOS}`, "")).toThrow(/is deleted/);
+    expect(() => checkPaths(`D\t${REWRITTEN_MEMOS}`, ` delete mode 100644 ${REWRITTEN_MEMOS}`)).toThrow(/is deleted/);
+    expect(() => checkPaths(`R100\t${REWRITTEN_MEMOS}\t${BRIEFS}`, "")).toThrow(/is outside/);
+    expect(() => checkPaths(`M\t${REWRITTEN_MEMOS}`, ` mode change 100644 => 100755 ${REWRITTEN_MEMOS}`)).toThrow(/mode or name/);
+    expect(() => checkPaths(`M\t${BRIEFS}`, "")).toThrow(/does not change the rewritten memo set/);
     expect(() => checkPaths("", "")).toThrow(/changes nothing/);
   });
 
-  it("refuses, through git, a real patch that also touches a workflow", () => {
+  it("refuses, through git, a real patch that also touches the historical set or a workflow", () => {
     const repo = mkdtempSync(join(tmpdir(), "memo-guard-"));
     const git = (...args: string[]) => {
       const out = spawnSync("git", args, { cwd: repo, encoding: "utf8", env: { NODE_ENV: "test", PATH: process.env.PATH, HOME: repo, GIT_CONFIG_NOSYSTEM: "1",
@@ -109,16 +141,22 @@ describe("memo lane: the proposal guard", () => {
       return out.stdout;
     };
     git("init", "-q");
-    for (const [path, text] of [[MEMO_SET, before], [BRIEFS, briefsBefore], [".github/workflows/ci.yml", "name: CI\n"]] as const) {
+    for (const [path, text] of [[HISTORICAL_MEMOS, historical], [BRIEFS, briefsBefore], [".github/workflows/ci.yml", "name: CI\n"]] as const) {
       mkdirSync(join(repo, path, ".."), { recursive: true });
       writeFileSync(join(repo, path), text);
     }
     git("add", "-A");
     git("commit", "-qm", "base");
     const { memoSet, briefs } = rewritten();
-    writeFileSync(join(repo, MEMO_SET), memoSet);
+    writeFileSync(join(repo, REWRITTEN_MEMOS), memoSet);
     writeFileSync(join(repo, BRIEFS), briefs);
+    // As run.ts patch does for the first rewrite: the new file is intended, so the diff and the patch carry it.
+    git("add", "--intent-to-add", "--", REWRITTEN_MEMOS);
+    expect(git("diff", "--name-status", "HEAD")).toBe(`A\t${REWRITTEN_MEMOS}\nM\t${BRIEFS}\n`);
     expect(() => checkPaths(git("diff", "--name-status", "HEAD"), git("diff", "--summary", "HEAD"))).not.toThrow();
+    writeFileSync(join(repo, HISTORICAL_MEMOS), historical.replace("Dec 11, 2026", "Dec 18, 2026"));
+    expect(() => checkPaths(git("diff", "--name-status", "HEAD"), git("diff", "--summary", "HEAD"))).toThrow(/memos-2026-12-11\.json is outside/);
+    writeFileSync(join(repo, HISTORICAL_MEMOS), historical);
     writeFileSync(join(repo, ".github/workflows/ci.yml"), "name: CI\npermissions: write-all\n");
     expect(() => checkPaths(git("diff", "--name-status", "HEAD"), git("diff", "--summary", "HEAD"))).toThrow(/\.github\/workflows\/ci\.yml is outside/);
   });
@@ -414,7 +452,7 @@ describe("memo lane: the workflow", () => {
     expect(script.match(/^import .*$/gm)).toEqual([
       'import assert from "node:assert/strict";', 'import { execFileSync } from "node:child_process";', 'import { createHash } from "node:crypto";',
       'import { appendFileSync, mkdtempSync, readFileSync } from "node:fs";', 'import { tmpdir } from "node:os";', 'import { join } from "node:path";',
-      'import { BRIEFS, MEMO_SET, checkBriefs, checkMemoSet, checkPaths } from "./allowed.mjs";',
+      'import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";',
     ]);
     expect(script).not.toMatch(/\/merge|merge_method/);
     expect(readFileSync("scripts/memos/allowed.mjs", "utf8").match(/^import .*$/gm)).toEqual(['import { createHash } from "node:crypto";']);

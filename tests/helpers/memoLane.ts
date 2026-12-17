@@ -1,16 +1,17 @@
-// Offline fixtures for the memo lane (scripts/memos): saved reviewed memos posed as withdrawn ones, a lane config
-// with a test reviewer price, and mock drafting and reviewing services. No key, no network.
+// Offline fixtures for the memo lane (scripts/memos): the historical Dec 11 memos, fixed by checksum and never
+// rewritten (src/workspace/memoSet.ts), posed as withdrawn ones; a lane config with a test reviewer price; and mock
+// drafting and reviewing services. No key, no network. Nothing here reads the mutable publication files.
 import { readFileSync } from "node:fs";
 import type { Memo } from "../../src/ai/memo";
 import { storedEvidence, type MemoBasis } from "../../src/workspace/datedMemo";
-import { MEMO_SET } from "../../scripts/memos/allowed.mjs";
+import { HISTORICAL_MEMOS } from "../../scripts/memos/allowed.mjs";
 import { laneConfig, type LaneConfig } from "../../scripts/memos/config";
 import type { RewriteInput, SavedRecord, StaleList } from "../../scripts/memos/lane";
 import type { DraftProvider, FailureKind, Job, Outcome, ReviewProvider } from "../../scripts/memos/providers/types";
 import type { TokenUsage } from "../../scripts/memos/budget";
 import type { Verdict } from "../../scripts/memos/review";
 
-export const SAVED = JSON.parse(readFileSync(MEMO_SET, "utf8")) as Record<string, SavedRecord>;
+export const SAVED = JSON.parse(readFileSync(HISTORICAL_MEMOS, "utf8")) as Record<string, SavedRecord>;
 export const BASIS = (JSON.parse(readFileSync("src/data/memo-basis-2026-12-11.json", "utf8")) as { issuers: Record<string, MemoBasis> }).issuers;
 export const NAMES: Record<string, string> = Object.fromEntries(Object.entries(BASIS).map(([t, b]) => [t, b.company]));
 
@@ -26,7 +27,7 @@ export function rewriteInput(ticker: string): RewriteInput {
 export function staleList(tickers: readonly string[], held: readonly string[] = []): StaleList {
   const reason = { code: "price", detail: "The share price moved more than 10% from the reviewed close" };
   return {
-    memos: MEMO_SET, reviewedClose: "2026-12-11", dated: [],
+    memos: HISTORICAL_MEMOS, reviewedClose: "2026-12-11", dated: [],
     stale: Object.fromEntries([...tickers, ...held].map((t) => [t, { since: "2026-12-18", reasons: [reason] }])),
     unbound: [],
     rewrite: Object.fromEntries(tickers.map((t) => [t, rewriteInput(t)])),
@@ -83,3 +84,28 @@ export function mockReviewer(script?: ReviewScript) {
 }
 
 export const savedMemo = (ticker: string): Memo => structuredClone(SAVED[ticker]!.memo);
+
+// Figures a fact states plainly: a sentence can quote them and the figure reader links them back to their fact.
+const PLAIN = /^\$?[\d,]+(?:\.\d+)?(?:%|x| million| billion)?$/;
+const FILLER = [
+  "Each figure in this paragraph is quoted from the model's own facts.",
+  "The note adds no figure of its own and makes no call on the shares.",
+  "A reader can trace every amount here to its line in the facts table.",
+];
+
+/**
+ * A memo written only from the facts' own figures, in the published shape (four sections of two paragraphs, over 300
+ * words): what a compliant drafter could return for any withdrawn issuer, so an offline rewrite passes every check.
+ */
+export function compliantMemo(input: Pick<RewriteInput, "company" | "facts">): Memo {
+  const usable = input.facts.filter((f) => !/\d/.test(f.label) && PLAIN.test(f.value));
+  const sentences = usable.map((f) => `The model reports ${f.label.charAt(0).toLowerCase() + f.label.slice(1)} at ${f.value}.`);
+  const paragraph = (k: number) => [...sentences.filter((_, i) => i % 8 === k), ...FILLER].join(" ");
+  const headings = ["What the model computes", "How the methods compare", "What the discount rate carries", "What the next filing should show"];
+  return {
+    headline: `${input.company}: the valuation rests on the figures the model computes`,
+    summary: `This note restates the model's figures for ${input.company} without adding any. The question worth testing is which assumption carries the result.`,
+    sections: headings.map((heading, s) => ({ heading, paragraphs: [paragraph(2 * s), paragraph(2 * s + 1)] })),
+    caveats: ["This note uses only the figures the model computed, and it is for education, not advice."],
+  };
+}

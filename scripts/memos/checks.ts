@@ -24,8 +24,11 @@ export interface CheckResult { ok: boolean; problems: Problem[] }
 /** The facts and context a memo is checked against: the request the writer was given. */
 export type Evidence = Pick<MemoRequest, "company" | "ticker" | "asOf" | "facts">;
 
+// The published set's own shape, which the required tests hold every served memo to (tests/workspace/brief.test.ts):
+// four sections of exactly two paragraphs, at least 300 words in them.
 const MIN_WORDS = 300;
 const MAX_WORDS = 900;
+const PARAGRAPHS = 2;
 /** The longest memo, in characters of prose, that passes: the reviewed set's longest is about 3,600. Bounds a review's cost. */
 export const MAX_CHARS = 6000;
 const SECTIONS = 4;
@@ -213,10 +216,12 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
   const all = parts(memo);
   if (all.some((text) => !text.trim())) add("shape", "An empty headline, heading, paragraph or caveat");
   if (memo.sections.length !== SECTIONS) add("shape", `${memo.sections.length} sections, not ${SECTIONS}`);
-  if (memo.sections.some((s) => !s.paragraphs.length)) add("shape", "A section with no paragraphs");
+  if (memo.sections.some((s) => s.paragraphs.length !== PARAGRAPHS)) add("shape", `A section without exactly ${PARAGRAPHS} paragraphs`);
   if (!memo.caveats.length) add("shape", "No caveats");
+  const body = memo.sections.flatMap((s) => s.paragraphs).join(" ").trim().split(/\s+/).length;
+  if (body < MIN_WORDS) add("shape", `${body} words in the sections, under ${MIN_WORDS}`);
   const words = memoText(memo).trim().split(/\s+/).length;
-  if (words < MIN_WORDS || words > MAX_WORDS) add("shape", `${words} words, outside ${MIN_WORDS} to ${MAX_WORDS}`);
+  if (words > MAX_WORDS) add("shape", `${words} words, over ${MAX_WORDS}`);
   const length = all.join("\n").length;
   if (length > MAX_CHARS) add("shape", `${length} characters, over ${MAX_CHARS}`);
   if (/\*\*|^#+\s|^\s*[-•]\s/m.test(all.join("\n"))) add("shape", "Markdown, bullets or extra headings in the prose");

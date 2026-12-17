@@ -24,10 +24,11 @@ import { readMemoBasis } from "../../src/workspace/memoBasis";
 import { upCents } from "./budget";
 import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
 import { laneConfig, type LaneConfig } from "./config";
-import { assemble, draft, plan, review, writeMemoSet, type DraftState, type LaneResult, type Plan, type ReviewState, type SavedRecord, type StaleList } from "./lane";
+import { assemble, draft, plan, review, writeRewritten, type DraftState, type LaneResult, type Plan, type ReviewState, type StaleList } from "./lane";
+import { readMemoSet, type MemoSet } from "../../src/workspace/memoSet";
 import { batchDrafter, batchFailure, sdkBatches } from "./providers/anthropic";
 import { responsesReviewer } from "./providers/openai";
-import { BRIEFS, MEMO_SET, checkBriefs, checkMemoSet, checkPaths } from "./allowed.mjs";
+import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";
 import { resultSummary, statusReport } from "./status";
 
 const env = process.env;
@@ -49,15 +50,16 @@ const repo = () => {
 /** GitHub's API through the gh CLI, authenticated by GH_TOKEN from the job (read access only, except in the status job). */
 const gh = (...args: string[]) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 120_000, maxBuffer: 64e6 });
 
-function savedSet(): { saved: Record<string, SavedRecord>; names: Record<string, string> } {
-  const saved = JSON.parse(readFileSync(MEMO_SET, "utf8")) as Record<string, SavedRecord>;
+/** The memos served now (the historical set with the rewritten records in place), both files, and each issuer's name at its memo's close. */
+function savedSet(): MemoSet & { saved: MemoSet["memos"]; names: Record<string, string> } {
+  const set = readMemoSet();
   const basis = readMemoBasis().issuers;
   const names: Record<string, string> = {};
-  for (const [ticker, record] of Object.entries(saved)) {
+  for (const [ticker, record] of Object.entries(set.memos)) {
     const company = record.basis?.company ?? basis[ticker]?.company;
     if (company) names[ticker] = company;
   }
-  return { saved, names };
+  return { ...set, saved: set.memos, names };
 }
 
 /**
@@ -223,10 +225,11 @@ async function assembleStep() {
   const empty = { schema: 1 as const, records: [], spent: 0, usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 }, unknown: { requests: 0, dollars: 0 } };
   const drafts = stateOf<DraftState>("drafts.json") ?? empty;
   const reviews = stateOf<ReviewState>("reviews.json") ?? empty;
-  const { saved } = savedSet();
-  const result = await assemble({ plan: p, drafts, reviews, stale, saved, config: p.config, savedOn: new Date().toISOString().slice(0, 10) });
+  const set = savedSet();
+  const result = await assemble({ plan: p, drafts, reviews, stale, saved: set.saved, config: p.config, savedOn: new Date().toISOString().slice(0, 10) });
   write("result.json", { ...result, base: env.GITHUB_SHA ?? null, run: env.GITHUB_RUN_ID ?? null });
-  if (result.decision === "publish") writeFileSync(MEMO_SET, writeMemoSet(saved, result.records));
+  // Only the rewritten set is written; the historical set never changes.
+  if (result.decision === "publish") writeFileSync(REWRITTEN_MEMOS, writeRewritten(set.historical, set.rewritten, result.records));
   summary(resultSummary(result));
   output("publish", result.decision === "publish" ? "true" : "false");
   // A planted fault getting through, or too many failures, stops the run red so the owner hears of it.
@@ -239,11 +242,14 @@ async function patchStep() {
   if (result.decision !== "publish") throw new Error("Nothing to propose");
   const rewritten = result.memos.filter((m) => m.outcome === "rewritten").map((m) => m.ticker);
   const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64e6 });
+  const tracked = (() => { try { git("cat-file", "-e", `HEAD:${REWRITTEN_MEMOS}`); return true; } catch { return false; } })();
+  // The first rewrite adds the rewritten set: marked as intended, so the diff and the patch include it.
+  if (!tracked) git("add", "--intent-to-add", "--", REWRITTEN_MEMOS);
   checkPaths(git("diff", "--name-status", "HEAD"), git("diff", "--summary", "HEAD"));
-  const memoSet = readFileSync(MEMO_SET, "utf8");
-  checkMemoSet(git("show", `HEAD:${MEMO_SET}`), memoSet, rewritten);
-  checkBriefs(git("show", `HEAD:${BRIEFS}`), readFileSync(BRIEFS, "utf8"), memoSet, rewritten);
-  const patch = git("diff", "--binary", "--full-index", "HEAD", "--", MEMO_SET, BRIEFS);
+  const rewrittenSet = readFileSync(REWRITTEN_MEMOS, "utf8");
+  checkRewritten(git("show", `HEAD:${HISTORICAL_MEMOS}`), tracked ? git("show", `HEAD:${REWRITTEN_MEMOS}`) : null, rewrittenSet, rewritten);
+  checkBriefs(git("show", `HEAD:${BRIEFS}`), readFileSync(BRIEFS, "utf8"), rewrittenSet, rewritten);
+  const patch = git("diff", "--binary", "--full-index", "HEAD", "--", REWRITTEN_MEMOS, BRIEFS);
   writeFileSync(file("memo.patch"), patch);
   // The tree the proposal commit will have: the base tree with the patch applied, in a throwaway index.
   const index = join(mkdtempSync(join(tmpdir(), "memo-index-")), "index");
@@ -258,7 +264,7 @@ async function patchStep() {
   output("tree", tree);
   output("snapshot", snapshot);
   output("base", git("rev-parse", "HEAD").trim());
-  summary(`Proposal patch checked: ${rewritten.length} memo(s) in ${MEMO_SET} and ${BRIEFS} only. Tree ${tree}.`);
+  summary(`Proposal patch checked: ${rewritten.length} memo(s) in ${REWRITTEN_MEMOS} and ${BRIEFS} only. Tree ${tree}.`);
 }
 
 /**
