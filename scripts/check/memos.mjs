@@ -101,7 +101,7 @@ for (const [driver, width, height, ticker] of [
     // An operating company's tab remounts once during hydration, so wait for the article rather than count it at once.
     // The live brief's article comes first; a dated memo's follows it in its own section.
     await page.locator("article section").first().waitFor({state:"visible"});
-    if (reviewed) await page.waitForFunction(() => document.querySelectorAll("article")[0].querySelectorAll("section").length === 5);
+    if (reviewed) await page.waitForFunction(() => document.querySelector("article")?.querySelectorAll("section").length === 5);
     // A dated memo carries its own attribution, inside its own section only.
     else if (pin && !pin.stale) assert.doesNotMatch(await page.locator("article").first().innerText(), /Reviewed by AI/);
     else assert.doesNotMatch(await page.locator("body").innerText(), /Reviewed by AI/);
