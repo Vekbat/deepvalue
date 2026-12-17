@@ -57,18 +57,19 @@ interface Amount { start: number; end: number; text: string; unit: Unit; value: 
 
 const MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
 const DATE = new RegExp(`\\d{4}-\\d{2}-\\d{2}|\\b${MONTH} \\d{1,2}, \\d{4}`, "g");
-const AMOUNT = /(\()?([-−]?)([$£€¥₹₩])?([-−]?)(\d+(?:,\d{3})*(?:\.\d+)?)(%|[x×](?![a-z]))?(\))?(?:\s*(thousand|million|billion|trillion|bn|mm|mn|tn)\b)?/gi;
-const SCALE: Record<string, number> = { thousand: 1e3, million: 1e6, mm: 1e6, mn: 1e6, billion: 1e9, bn: 1e9, trillion: 1e12, tn: 1e12 };
+const AMOUNT = /(?:([$£€¥₹₩])?(\())?([-−]?)([$£€¥₹₩])?([-−]?)(\d+(?:,\d{3})*(?:\.\d+)?)(%|[x×](?![a-z]))?(\))?(?:\s*(thousand|million|billion|trillion|bn|mm|mn|tn|k|m|b)\b)?/gi;
+const SCALE: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9, thousand: 1e3, million: 1e6, mm: 1e6, mn: 1e6, billion: 1e9, bn: 1e9, trillion: 1e12, tn: 1e12 };
 
 /** The amounts with a unit in a sentence: money, percentages and multiples. Bare numbers, years and dates are words. */
 export function amounts(sentence: string): Amount[] {
   const masked = sentence.replace(DATE, (date) => "#".repeat(date.length));
   const found: Amount[] = [];
   for (const match of masked.matchAll(AMOUNT)) {
-    const [text, open, sign1, currency, sign2, digits, suffix, close, scale] = match;
-    const unit: Unit | null = suffix === "%" ? "percent" : suffix ? "multiple" : currency ? "money" : null;
+    const [text, outerCurrency, open, sign1, currency, sign2, digits, suffix, close, scale] = match;
+    const unit: Unit | null = suffix === "%" ? "percent" : suffix ? "multiple" : currency || outerCurrency ? "money" : null;
     if (!unit) continue;
-    const negative = Boolean(sign1 || sign2) || Boolean(open && close);
+    // As in memoText.keysOf, only a standalone accounting amount uses parentheses for a loss.
+    const negative = Boolean(sign1 || sign2 || (open && close && masked.trim() === text));
     let value = Number(digits!.replaceAll(",", "")) * (scale ? SCALE[scale.toLowerCase()]! : 1);
     if (negative) value = -value;
     found.push({ start: match.index, end: match.index + text.length, text: text.trim(), unit, value });
@@ -112,7 +113,7 @@ const PREMIUM = /\b(?:at\s+)?(?:a|an|its|the)\s+(?:(?:wide|wider|steep|large|lar
  * ("$338.65 is 138% above $142.03"). Returns the comparisons whose direction the figures contradict, or that compare
  * two equal figures.
  */
-export function wrongComparisons(sentence: string): string[] {
+export function wrongComparisons(sentence: string, issuer?: Pick<Evidence, "ticker" | "company">): string[] {
   const found = amounts(sentence);
   const wrong: string[] = [];
   for (let i = 0; i < found.length; i++) {
@@ -124,7 +125,13 @@ export function wrongComparisons(sentence: string): string[] {
     let gap = sentence.slice(a.end, b.start);
     for (const other of found.slice(i + 1, j)) gap = gap.replace(sentence.slice(other.start, other.end), " ");
     gap = gap.replace(PREMIUM, (_, kind: string) => (kind.toLowerCase() === "premium" ? " above " : " below "));
-    const intro = INTRO_BEFORE.test(sentence.slice(0, a.start)) ? INTRO.exec(gap) : null;
+    // Treat the named issuer like "the stock" only in an opening price phrase.
+    const opening = INTRO_BEFORE.test(sentence.slice(0, a.start));
+    if (opening && issuer) {
+      const subject = issuerNames(issuer);
+      gap = gap.replace(new RegExp(`^(${PER_SHARE}\\s*,\\s*)${subject}(?=\\s)`), "$1it");
+    }
+    const intro = opening ? INTRO.exec(gap) : null;
     const appositive = intro ? null : APPOSITIVE.exec(gap);
     if (intro) gap = gap.slice(intro[0].length);
     else if (appositive && !NOT_A_COMPARISON.test(appositive[1]!)) gap = gap.slice(appositive[0].length);
@@ -243,13 +250,15 @@ const ADVICE: [RegExp, string][] = [
   [/\b(?:we|i)\s+(?:would\s+|now\s+)?(?:recommend|advise|suggest)\s+(?:buying|selling|holding|investors|that investors|clients)\b/i, "a recommendation"],
   [/\b(?:recommend|recommends|recommended|recommendation)\s+(?:buying|selling|holding|the shares|the stock)\b/i, "a recommendation"],
   [/\binvestors\s+should\b/i, "advice to investors"],
+  [/\bshould\s+(?:now\s+)?(?:buy|sell|short|accumulate|trim|hold(?=\s*(?:$|[.,;:!?)]|(?:it|them|here|now|today|for now)\b))|exit)\b(?![-\w])/i, "a trading instruction"],
+  [/\b(?:avoid\s+(?:buying|selling|holding|shorting)|short\s+(?:it|them))\b/i, "a trading instruction"],
   [/\b(?:price|share price)\s+target\b|\btarget\s+price\b|\bfair value target\b/i, "a price target"],
   [/\b(?:the\s+)?(?:shares|stock|share price|price)\s+(?:will|is likely to|should|is set to|is poised to|is expected to)\s+(?:rise|fall|climb|drop|decline|increase|recover|rebound|rally|re-rate|rerate|double|halve)\b/i, "a forecast of the share price"],
   [/\b(?:attractive|compelling)\s+(?:entry|buying)\s+(?:point|opportunity)\b|\bbuying opportunity\b/i, "a call to buy"],
   [/\b(?:upside|downside)\s+(?:potential|target)\b/i, "a return forecast"],
   // A rating stated as what the stock is ("the stock is a sell", "remains a strong buy"), and an order at the start of
   // a sentence ("Buy AAPL now", "Sell into strength"). "Sell-side", "buyback" and "a holding company" are other words.
-  [/\b(?:is|remains|looks\s+like|stays|was|becomes|became|rates\s+as)\s+(?:a|an)\s+(?:(?:strong|clear|outright|compelling|definite)\s+)?(?:buy|sell|hold)\b(?![-\w])/i, "a rating"],
+  [new RegExp(`\\b(?:is|remains|looks\\s+like|stays|was|becomes|became|rates\\s+as)\\s+an?\\s+(?:(?:strong|clear|outright|compelling|definite)\\s+)?${RATINGS}`, "i"), "a rating"],
   [/^\s*["“(]?(?:buy|sell|accumulate)\b(?![-\w])/i, "a trading instruction"],
   // A rating named as one ("Our rating is Strong Buy", "the recommendation: Hold", "upgraded to Outperform", "rated a
   // buy", "a buy-rated stock", "a strong buy"). "Hold" and "neutral" are ratings only after a word that names one.
@@ -262,6 +271,10 @@ const ADVICE: [RegExp, string][] = [
 
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function issuerNames(issuer: Pick<Evidence, "ticker" | "company">): string {
+  const { ticker, company } = issuer;
+  return `(?:${[ticker, company, ticker + "/" + company, company + "/" + ticker].filter(name => name.trim()).map(escape).join("|")})`;
+}
 /** A word in either case at its first letter, the rest as written: "[Hh]old". */
 const either = (word: string) => `[${word[0]!.toUpperCase()}${word[0]!.toLowerCase()}]${word.slice(1)}`;
 /** What may follow the issuer's name in an order: the end of the clause, or a word of trading. */
@@ -278,12 +291,13 @@ const IMPERATIVE = ["hold", "own", "keep", "trim", "avoid", "reduce", "exit", "a
  */
 export function adviceIn(sentence: string, issuer?: Pick<Evidence, "ticker" | "company">): string[] {
   const found = [...new Set(ADVICE.filter(([pattern]) => pattern.test(sentence)).map(([, kind]) => `${kind}: "${sentence.trim().slice(0, 160)}"`))];
-  const names = issuer ? [issuer.ticker, issuer.company].filter((name) => name.trim()).map(escape) : [];
-  const name = `(?:(?:more|some|shares|stock)\\s+(?:of|in)\\s+)?(?:the\\s+)?(?:${names.join("|")})${AFTER_NAME}`;
-  const order = names.length > 0 && (new RegExp(`\\b(?:[Bb]uy|[Ss]ell|[Ss]hort|[Aa]ccumulate)(?:ing)?\\s+${name}`).test(sentence) ||
+  const names = issuer ? issuerNames(issuer) : "";
+  const name = `(?:(?:more|some|shares|stock)\\s+(?:of|in)\\s+)?(?:the\\s+)?${names}${AFTER_NAME}`;
+  const order = names.length > 0 && (new RegExp(`\\b[Rr]ecommend(?:s|ed|ing)?\\s+${name}`).test(sentence) ||
+    new RegExp(`\\b(?:[Bb]uy|[Ss]ell|[Ss]hort|[Aa]ccumulate)(?:ing)?\\s+${name}`).test(sentence) ||
     new RegExp(`${IMPERATIVE_START}(?:${IMPERATIVE.map(either).join("|")})\\s+${name}`).test(sentence));
   if (order && !found.some((line) => line.startsWith("a trading instruction"))) found.push(`a trading instruction: "${sentence.trim().slice(0, 160)}"`);
-  const rated = names.length > 0 && new RegExp(`\\b[Rr]at(?:e|es|ed|ing)\\s+(?:the\\s+)?(?:${names.join("|")})(?:['’]s\\s+(?:shares|stock))?\\s+(?:as\\s+)?(?:an?\\s+)?(?:[Ss]trong\\s+)?(?:${RATING_WORDS.map(either).join("|")})\\b(?![-\\w])`).test(sentence);
+  const rated = names.length > 0 && new RegExp(`\\b[Rr]at(?:e|es|ed|ing)\\s+(?:the\\s+)?${names}(?:['’]s\\s+(?:shares|stock))?\\s+(?:as\\s+)?(?:an?\\s+)?(?:[Ss]trong\\s+)?(?:${RATING_WORDS.map(either).join("|")})\\b(?![-\\w])`).test(sentence);
   if (rated && !found.some((line) => line.startsWith("a rating"))) found.push(`a rating: "${sentence.trim().slice(0, 160)}"`);
   return found;
 }
@@ -295,12 +309,13 @@ const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "ei
 const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 const WORD_NUMBER = `(?:(?:${TENS.slice(2).join("|")})(?:[- ](?:${ONES.slice(1, 10).join("|")}))?|${ONES.join("|")}|a\\s+hundred|one\\s+hundred)`;
 /** A number in digits or words, then a word for percent, percentage points or basis points: "9 percent", "nine per cent", "150 bps". */
-const SPELLED = new RegExp(`(?<![\\w$£€¥.,-])(\\d+(?:,\\d{3})*(?:\\.\\d+)?|${WORD_NUMBER})(?:\\s*-\\s*|\\s+|(?=pct|bps?\\b))` +
+const SPELLED = new RegExp(`(?<![\\w$£€¥.,-])((?:(?:minus|negative)\\s+|[-−])?(?:\\d+(?:,\\d{3})*(?:\\.\\d+)?|${WORD_NUMBER}))(?:\\s*-\\s*|\\s+|(?=pct|bps?\\b))` +
   `(percent(?:age[- ]points?)?|per\\s+cent|pct|percentage[- ]points?|basis[- ]points?|bps|bp)\\b`, "gi");
 
 /** A number written in words, or in digits: "twenty-five" is 25. */
 function numberOf(text: string): number {
   const word = text.toLowerCase().replace(/\s+/g, " ");
+  if (/^(?:minus |negative |[-−])/.test(word)) return -numberOf(word.replace(/^(?:minus |negative |[-−])/, ""));
   if (/^\d/.test(word)) return Number(word.replaceAll(",", ""));
   if (/hundred$/.test(word)) return 100;
   const [tens, ones] = word.split(/[- ]/);
@@ -437,9 +452,9 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
   for (const date of unsupportedDates(memoText(memo), evidence)) add("date", `${date} is neither the close nor in a fact`);
   for (const date of laneDates(all.join("\n"), evidence)) add("date", `${date} is neither the close nor in a fact`);
 
-  for (const text of all) {
+  for (const text of parts(figures)) {
     for (const sentence of sentences(text)) {
-      for (const wrong of wrongComparisons(sentence)) add("comparison", `${wrong} contradicts the figures`);
+      for (const wrong of wrongComparisons(sentence, evidence)) add("comparison", `${wrong} contradicts the figures`);
       for (const wrong of wrongUniversalClaims(sentence, evidence)) add("every-method", wrong);
       for (const advice of adviceIn(sentence, evidence)) add("advice", advice);
     }

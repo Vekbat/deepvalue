@@ -185,8 +185,10 @@ async function run() {
         unbound.push(ticker);
       } else if (draft) {
         basis[ticker] = fixed;
-        reviewedClose ??= anchor.asOf;
-        if (anchor.asOf !== reviewedClose) errors.push([ticker, "Reviewed memos were written on different closes"]);
+        if (basisMode) {
+          reviewedClose ??= anchor.asOf;
+          if (anchor.asOf !== reviewedClose) errors.push([ticker, "Reviewed memos were written on different closes"]);
+        }
         // The basis names the figures the rules compare; they must be the model's own, as the memo was written with them.
         const shown = (value: number | null) => (value === null ? null : cents(perShare(value)));
         if (anchor.asOf !== asOf || anchor.price !== shown(quote.price) || anchor.headline !== shown(headline) ||

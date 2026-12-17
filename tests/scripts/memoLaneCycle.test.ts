@@ -49,10 +49,10 @@ const git = (...args: string[]) => run("git", ["-c", "user.name=t", "-c", "user.
 const refreshMemos = () => JSON.parse(script("scripts/briefs.ts", "--write", "--stale")) as StaleList;
 const checkMemos = () => script("scripts/briefs.ts");
 
-/** A data release: every saved quote moved to `asOf`, the subject's price set. */
-function release(asOf: string, subject: string, price: number) {
+/** Move the subject or all quotes to the release date and set the subject’s price. */
+function release(asOf: string, subject: string, price: number, subjectOnly = false) {
   for (const name of readdirSync(at("src/data/demo"))) {
-    if (name === "peers.json" || !name.endsWith(".json")) continue;
+    if (name === "peers.json" || !name.endsWith(".json") || (subjectOnly && name !== subject + ".json")) continue;
     const path = join("src/data/demo", name);
     const snapshot = json<{ quote: { asOf: string; price: number } }>(path);
     snapshot.quote.asOf = asOf;
@@ -162,9 +162,9 @@ describe("the memo lane, refresh to refresh", () => {
       memoAnchor(storedEvidence(record.evidence)!, record.basis ?? basis[subject]!)!.price / 100;
     const close = json<{ quote: { asOf: string } }>(`src/data/demo/${subject}.json`).quote.asOf;
 
-    // 1. A release moves every quote a week on and the subject's price 25% from its memo's close: withdrawn, listed to rewrite.
+    // 1. Move one quote forward a week and up 25% to trigger a withdrawal. Other pins keep their original close.
     const week1 = addDays(close, 7), price1 = Math.round(anchorPrice(start.memos[subject]!) * 125) / 100;
-    release(week1, subject, price1);
+    release(week1, subject, price1, true);
     const stale1 = refreshMemos();
     expect(Object.keys(stale1.rewrite).sort()).toEqual(withSubject);
     expect(stale1.stale[subject]!.reasons.map((r) => r.code)).toContain("price-move");
@@ -180,6 +180,10 @@ describe("the memo lane, refresh to refresh", () => {
     expect(record1).toEqual(first.result.records[subject]);
     expect(storedEvidence(record1.evidence)!.asOf).toBe(week1);
     expect(index()[subject]).toEqual({ digest: record1.digest, reviewDigest: record1.reviewDigest });
+    // Normal checks just passed with two closes pinned. The historical basis still requires one close.
+    const pins = index();
+    expect(Object.keys(pins).some(t => t !== subject && pins[t]!.digest === start.historical[t]?.digest)).toBe(true);
+    expect(() => script("scripts/briefs.ts", "--basis")).toThrow(/Reviewed memos were written on different closes/);
     fixed();
 
     // 3. The site serves it as the current memo.

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { adviceIn, checkDraft, laneDates, spelledPercents, wrongComparisons, wrongUniversalClaims, type Evidence } from "../../scripts/memos/checks";
+import { amounts, adviceIn, checkDraft, laneDates, spelledPercents, wrongComparisons, wrongUniversalClaims, type Evidence } from "../../scripts/memos/checks";
 import { FAULTS, plant, plantFaults, type Candidate } from "../../scripts/memos/planted";
 import { applyEdits, readVerdict, REVIEW_PREAMBLE, reviewUserMessage, type Edit } from "../../scripts/memos/review";
 import { rewriteInput, SAVED, savedMemo } from "../helpers/memoLane";
@@ -81,6 +81,42 @@ describe("memo lane: code checks", () => {
     expect(wrongComparisons("The base case DCF of $142.03, below the $338.65 quote, sets the bar.")).toEqual([]);
     // A comma that does open another clause is still not read as a comparison.
     expect(wrongComparisons("The quote is $338.65, and below that sits the $559.18 deal value.")).toEqual([]);
+  });
+
+  it("distinguishes parenthetical details from standalone accounting losses", () => {
+    expect(amounts("($338.65)")[0]?.value).toBe(-338.65);
+    expect(amounts("(28.5%)")[0]?.value).toBe(-28.5);
+    expect(amounts("$(125) million")[0]?.value).toBe(-125e6);
+    for (const pair of ["The share price ($338.65) is above the $142.03 DCF value.", "(28.5%) is above the 15.0% margin."]) {
+      expect(wrongComparisons(pair)).toEqual([]);
+      expect(wrongComparisons(pair.replace("above", "below"))).toHaveLength(1);
+    }
+  });
+
+  it("compares the issuer's opening price and abbreviated scales", () => {
+    for (const subject of ["Apple", "AAPL", "Apple/AAPL"]) {
+      const memo = savedMemo("AAPL");
+      memo.caveats.push(`At $338.65, ${subject} trades below the $142.03 DCF value.`);
+      expect(checkDraft(memo, aapl).problems.map(p => p.rule), subject).toContain("comparison");
+    }
+    expect(wrongComparisons("$1.2B is below the $500M.")).toHaveLength(1);
+    expect(wrongComparisons("$500k is above $1m.")).toHaveLength(1);
+  });
+
+  it("preserves negative percentages in the figure check and comparison", () => {
+    for (const phrase of ["minus 5 percent", "negative 5 percent", "minus five percent", "-5 percent"]) {
+      expect(spelledPercents(phrase, aapl).text).toBe("-5%");
+      const memo = savedMemo("AAPL");
+      memo.caveats.push(`Growth of ${phrase} is above 2.50%.`);
+      expect(checkDraft(memo, aapl).problems.map(p => p.rule)).toEqual(expect.arrayContaining(["figure", "comparison"]));
+    }
+  });
+
+  it("rejects ratings and trading recommendations for any subject", () => {
+    expect(adviceIn("Margin should hold near 19.0%.", aapl)).toEqual([]);
+    for (const line of ["Shareholders should hold.", "The stock is an Outperform.", "AAPL is an Overweight.", "We recommend AAPL.", "We recommend Apple.",
+      "We recommend AAPL/Apple.", "Analysts recommend Apple.", "Shareholders should sell.", "Clients should buy.",
+      "Short it now.", "Avoid buying at this level."]) expect(adviceIn(line, aapl), line).not.toEqual([]);
   });
 
   it("reads a comparison whose opening phrase gives the price, and a premium or discount (re-review finding #8)", () => {
