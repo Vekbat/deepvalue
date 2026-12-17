@@ -119,3 +119,17 @@ it("holds a lagged original until its mapped period catches up without reopening
   periods.set(cik,"2026-10-31");
   expect((await inspectActivity(previous,session,load,undefined,periods)).failures).toEqual([]);
 });
+
+it("does not hold an issuer contained for the report it lags on (plan P4), only one it is not contained for",async()=>{
+  const cik = "0000745732";
+  const input = JSON.parse(page(cik,"10-Q").toString());
+  Object.assign(input.filings.recent,{ accessionNumber:["0000745732-26-000050"],reportDate:["2026-10-31"],
+    filingDate:["2026-12-07"],acceptanceDateTime:["2026-12-07T21:43:33Z"] });
+  const load=async (id:string)=>id===cik?Buffer.from(JSON.stringify(input)):page(id);
+  const periods=new Map(directory.map(r=>[String(r.cik_str).padStart(10,"0"),"2026-08-01"]));
+  // The published register contains ROST for this report, which its statements never read: the lag is that hold's.
+  const contained=await inspectActivity(previous,session,load,undefined,periods,new Set(["0000745732-26-000050"]));
+  expect(contained.failures).toEqual([]);
+  // A contained report that is not the one it lags on is still a gap in this week's coverage.
+  expect((await inspectActivity(previous,session,load,undefined,periods,new Set(["0000745732-26-000049"]))).failures).toEqual(["ROST"]);
+});

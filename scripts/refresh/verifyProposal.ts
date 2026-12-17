@@ -15,6 +15,10 @@ import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
 import { PendingFilings, publishedHeadlines, verifyRegister } from "./pendingFilings";
+import { reviewChanges } from "./liveStage";
+import { type Unmapped, unmappedIssue, verifyContainment, verifyGates } from "./containment";
+import { PeriodicEntry } from "./submissionWindow";
+import { z } from "zod";
 import { verifyCleared } from "./transactionReview";
 import { statementBasis, type StatementBasis } from "../../src/data/universe/filingHolds";
 
@@ -38,6 +42,24 @@ export async function verifyHeld(register:PendingFilings,priorRegister:PendingFi
   const { screenRows } = await import("../../src/components/landing/screenData");
   verifyRegister(register,priorRegister,publishedHeadlines(await screenRows()));
   verifyCleared(register,priorRegister,statements);
+}
+
+/**
+ * The week's periodic reports against what the mapping read: every report is reviewed, every one read (`filings`) tied
+ * and was its issuer's only report, and every other one names its issuer among the reports not read (`unmapped`).
+ */
+export function verifyReports(reports:readonly {ticker:string;accession:string;review:string}[],
+  filings:readonly {accession:string}[],unmapped:readonly Unmapped[],periodic:number) {
+  assert.equal(reports.length,periodic,"Periodic reports differ from the window");
+  const read=new Set(filings.map(f=>f.accession));
+  const notRead=new Set(unmapped.map(u=>u.ticker));
+  for(const {ticker,accession,review} of reports) {
+    if(read.has(accession)) {
+      assert(review==="tied" && reports.filter(r=>r.ticker===ticker).length===1 && !notRead.has(ticker),ticker+" "+accession+" read without tying");
+    } else assert(notRead.has(ticker),ticker+" "+accession+" was neither read nor contained");
+  }
+  for(const {ticker,report} of unmapped)
+    assert(reports.some(r=>r.ticker===ticker && r.accession===report.accession),ticker+" contained for a report not in this window");
 }
 
 // Runs on the unmodified trusted main checkout, without a write token.
@@ -76,7 +98,14 @@ async function main() {
   assert.equal(report.quotes,snapshot.companies+snapshot.outsidePeers);
   assert.equal(report.issuers,report.quotes+3);
   assert.equal(report.minorityClaims.length,6);
-  assert.equal(report.details.counts.tied,report.counts.periodic);
+  // Every periodic report this week was reviewed; each one the mapping did not read contains its issuer (plan P4).
+  const containment=z.object({
+    unmapped:z.array(z.object({ticker:z.string(),subject:z.enum(["tie","mapping","multiple"]),report:PeriodicEntry})),
+    reports:z.array(z.object({ticker:z.string(),accession:z.string(),review:z.string()})),
+    gates:z.record(z.string(),z.array(z.string())),
+  }).parse(report.containment);
+  const unmapped:Unmapped[]=containment.unmapped;
+  verifyReports(containment.reports,report.filings,unmapped,report.counts.periodic);
   assert.equal(report.rows.length,snapshot.companies);
   assert.deepEqual(report.rows.map((r:{ticker:string})=>r.ticker).sort(),members.sort());
   // The withheld issuers in the evidence must be exactly the register the candidate publishes.
@@ -95,6 +124,16 @@ async function main() {
     const company=outside[ticker];
     return company ? statementBasis(company) : null;
   });
+  // Containment, rebuilt from the comparison the evidence records: a reason for every issuer entering, staying in and
+  // leaving it, the limit, and no shared failure (containment.ts). A report the mapping did not read is not in the
+  // candidate's statements.
+  const statements=(ticker:string)=>members.includes(ticker) ? statementBasis(show("src/data/demo/"+ticker+".json").financials) : null;
+  for(const {ticker,report:filing} of unmapped) if(members.includes(ticker))
+    assert(!show("src/data/demo/"+ticker+".json").financials.filings.some((f:{accession:string})=>f.accession===filing.accession),
+      ticker+" saved statements read a report the evidence says was not read");
+  verifyGates(priorRegister,register,containment.gates,report.coverageChanges);
+  verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
+    report.withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue)],{gates:containment.gates,statements},members.length);
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
     const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],

@@ -1,17 +1,17 @@
 import type { Candidate, Finding } from "./contract";
 import { type compare, type compareCoverage, HEADLINE_MOVE, moveBase } from "./moves";
 import { overrideHolds } from "./overrideGuards";
-import { betaLimit, explainChanges, isRiskField, riskNoise, slopeNoise } from "./liveStage";
+import { betaLimit, isRiskField, reviewChanges, riskNoise, slopeNoise } from "./liveStage";
 import { type RiskReview, reviewed } from "./riskReviews";
-import { PendingFilings, withheldAnomaly } from "./pendingFilings";
-import { filingLabel, filingLink, heldValuation, noteTitle } from "../../src/data/universe/filingHolds";
+import { checkKey, PendingFilings, withheldAnomaly } from "./pendingFilings";
+import { containmentText, filingLabel, filingLink, heldFor, heldValuation, noteTitle } from "../../src/data/universe/filingHolds";
 
 export type ReviewInput = {
   rows: ReturnType<typeof compare>;
   coverageChanges: ReturnType<typeof compareCoverage>;
   withheld: string[];
   holds: string[];
-  /** Issuers withheld pending SEC review. Their model rows above are still checked. */
+  /** Issuers withheld pending SEC review or a failed model check (plan P4). Their model rows above are still checked. */
   register?: unknown;
   /** The register the published release carries, for the week-over-week anomaly line. */
   priorRegister?: unknown;
@@ -26,15 +26,22 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
     old: Finding["old"]=null, next: Finding["next"]=null, severity: "hold"|"info"="hold") {
     findings.push({step,security,source:"proposal",reason:reason.slice(0,300),old,next,severity,retryable:false});
   }
-  for(const reason of new Set([...report.holds,...explainChanges({moves:rows,coverageChanges},withheld,reviews)]))
-    add("moves",reason);
+  const register=report.register===undefined ? undefined : PendingFilings.parse(report.register);
+  // An issuer's own failure is informational where the register contains the issuer for exactly that check (plan P4;
+  // verifyProposal rebuilds the containment itself). Any other failure, and every shared one, holds.
+  const checks=new Map((register?.issuers ?? []).map(i=>[i.ticker,new Set((i.checks ?? []).map(checkKey))]));
+  const contained=(ticker:string|null)=>!!ticker && !!checks.get(ticker)?.size;
+  // A contained issuer's failure is named below in words, never with the value this run computed (audit N3).
+  const open=reviewChanges({moves:rows,coverageChanges},withheld,reviews)
+    .filter(issue=>!(issue.containment && checks.get(issue.ticker)?.has(checkKey(issue.containment)))).map(issue=>issue.text);
+  for(const reason of new Set([...report.holds,...open])) add("moves",reason);
   for(const reason of overrideHolds(periods)) add("financials",reason);
   // Name every withheld issuer, the value it is held at and each filing that
   // holds it, one finding per filing so no citation is cut, with the SEC symbol
   // its clearing row in reviewedEvents.ts uses (NWS for News Corp's NWSA page).
-  const register=report.register===undefined ? undefined : PendingFilings.parse(report.register);
-  for(const {ticker,held,events} of register?.issuers ?? []) {
-    add("filings","withheld pending SEC review. "+heldValuation(held),ticker,held?.value ?? null,null,"info");
+  for(const {ticker,held,events,checks:failed} of register?.issuers ?? []) {
+    add("filings","withheld pending "+heldFor({events,checks:failed})+". "+heldValuation(held),ticker,held?.value ?? null,null,"info");
+    for(const check of failed ?? []) add("moves","contained: "+containmentText(check),ticker,null,null,"info");
     for(const {symbol,event} of events) {
       const clear="; clear with a "+symbol+" row";
       const full="pending SEC review: "+filingLabel(event)+" "+filingLink(event)+clear;
@@ -50,11 +57,18 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
   if(anomaly) add("filings",anomaly,null,null,null,"info");
   for(const row of rows) {
     const {ticker,before,after,contributions:c}=row;
+    const parts=["quotes, actions and filings","rates","betas","minority claims","residual"].map(key=>c[key]);
+    // Dollar-per-share rounding tolerance matches the collector's residual test.
+    const unreconciled=before!==null && after!==null &&
+      (!parts.every(Number.isFinite) || Math.abs(after-before-parts.reduce((a,b)=>a+b,0))>1e-6);
+    // A contained issuer's own failures are the register's, named above in words: its findings carry no value this run
+    // computed (audit N3). Its attribution still has to reconcile, like every issuer's.
+    if(contained(ticker)) {
+      if(unreconciled) add("moves","attribution does not reconcile",ticker);
+      continue;
+    }
     if(before!==null && after!==null) {
-      const parts=["quotes, actions and filings","rates","betas","minority claims","residual"].map(key=>c[key]);
-      // Dollar-per-share rounding tolerance matches the collector's residual test.
-      if(!parts.every(Number.isFinite) || Math.abs(after-before-parts.reduce((a,b)=>a+b,0))>1e-6)
-        add("moves","attribution does not reconcile",ticker,before,after);
+      if(unreconciled) add("moves","attribution does not reconcile",ticker,before,after);
       if(Math.abs(c.betas)>betaLimit({before,priorPrice:row.priorPrice}))
         add("betas","beta contribution over 10% of prior valuation",ticker,before,before+c.betas,
           reviewed(reviews,ticker,"valuation",before,after,c.betas)?"info":"hold");
@@ -66,6 +80,7 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
   }
   for(const c of coverageChanges) {
     const {ticker,field,before,after,reason}=c;
+    if(contained(ticker)) continue;
     // Risk-pool inputs hold unless reviewed at exactly these values or the
     // move leaves the headline within 2% (riskNoise). A single security's
     // slope is recorded for the audit trail only (see slopeNoise).

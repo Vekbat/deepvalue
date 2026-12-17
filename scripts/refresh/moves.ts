@@ -4,7 +4,9 @@ type Row = Pick<Snapshot["rows"][number],"ticker"|"value"|"method"|"price"|"stat
 /** One issuer's headline from the published release to the candidate, with each input group's contribution. */
 export type Move = {ticker:string;before:number|null;after:number|null;change:number|null;quote:number|null;
   /** The prior release's close: a headline far below it has its beta limit measured on a tenth of it (betaLimit). */
-  priorPrice?:number|null;reasons:string[];contributions:Record<string,number>};
+  priorPrice?:number|null;reasons:string[];contributions:Record<string,number>;
+  /** The headline's method on each side, recorded only when it changed on a security present on both. */
+  methods?:[string|null,string|null]};
 /**
  * What a headline's move is measured against: the prior headline, or a tenth of the prior close where that is larger.
  * A headline far below its price (Freeport-McMoRan's $3.13 DCF against a $51.04 close on Dec 11, 2026) would otherwise
@@ -53,7 +55,8 @@ export function compare(before: Row[], after: Row[], intermediate: {group:string
     }
     const quote = old?.price && current?.price ? current.price/old.price-1 : null;
     if (quote!=null && Math.abs(quote)>0.1) reasons.push("price move over 10%");
-    return {ticker,before:a,after:b,change,quote,priorPrice:old?.price ?? null,reasons,contributions};
+    const methods:Move["methods"]=old && current && old.method!==current.method ? [old.method ?? null,current.method ?? null] : undefined;
+    return {ticker,before:a,after:b,change,quote,priorPrice:old?.price ?? null,reasons,contributions,...(methods?{methods}:{})};
   }).sort((x,y)=>Math.abs(y.change??0)-Math.abs(x.change??0));
 }
 

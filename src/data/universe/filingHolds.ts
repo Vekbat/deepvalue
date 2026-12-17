@@ -2,11 +2,13 @@ import { filingUrl } from "../model";
 import { noteKind } from "./filingRules";
 import register from "./pending-filings.json";
 
-// SEC filings the Friday refresh's standing rules withhold (filingRules.ts). Each issuer named here keeps its last
-// published valuation, marked as held, until a reviewer records a decision in scripts/refresh/reviewedEvents.ts or its
-// saved statements include its own 10-Q or 10-K for a period that ended on or after the filing (filingReflected). No new
-// valuation is published for it in the meantime. Written only by the refresh stage (scripts/refresh/stageData.ts) and
-// validated there and in manifest.ts.
+// SEC filings the Friday refresh's standing rules withhold (filingRules.ts), and issuers whose own model or periodic
+// report failed a weekly check (`checks`, plan P4, owner decision D2). Each issuer named here keeps its last published
+// valuation, marked as held. A filing holds it until a reviewer records a decision in scripts/refresh/reviewedEvents.ts
+// or its saved statements include its own 10-Q or 10-K for a period that ended on or after the filing (filingReflected);
+// a failed check until a later weekly run's checks pass for it (scripts/refresh/containment.ts). No new valuation is
+// published for it in the meantime. Written only by the refresh stage (scripts/refresh/stageData.ts) and validated there
+// and in manifest.ts.
 
 export type FilingCitation = {
   cik: string;
@@ -26,11 +28,38 @@ export type HeldValuation = {
   method: string | null;
   gap: number | null;
 };
+/** The periodic report a contained issuer's statements could not read: its form, accession, dates and period. */
+export type ReportCitation = { cik: string; accession: string; form: string; filed: string; accepted: string; period: string };
+/**
+ * What a weekly run found wrong with one issuer's own model or periodic report (plan P4, owner decision D2): the issuer
+ * is withheld at its last published value instead of the whole release. Never carries a value the run computed.
+ * - method: the headline's valuation method changed (`from` and `to`, the prior run's model and this one's);
+ * - check: a model check it passed at the prior run fails (`subject`, the check's id);
+ * - availability: the model gained or lost its value per share (`subject` "value", `from`/`to` "available" or
+ *   "unavailable") or what it can value changed (`subject`, the field);
+ * - sign: the value per share changed sign or left zero;
+ * - beta: a beta input moved the value or a peer beta beyond the review limit (`subject`, the input);
+ * - report: a newly filed 10-Q or 10-K did not tie, could not be read, or came with a second report (`subject` "tie",
+ *   "mapping" or "multiple"; `report`).
+ */
+export type ContainmentKind = "method" | "check" | "availability" | "sign" | "beta" | "report";
+export type Containment = {
+  kind: ContainmentKind;
+  /** The Friday session whose weekly run first withheld the issuer for this reason. */
+  since: string;
+  subject: string;
+  from?: string | null;
+  to?: string | null;
+  report?: ReportCitation;
+};
 export type FilingHold = {
   ticker: string;
   /** Null only for an outside peer, which has no published valuation of its own. */
   held: HeldValuation | null;
+  /** Filings awaiting review; empty when only a failed check holds the issuer. */
   events: { symbol: string; event: FilingCitation }[];
+  /** Checks the issuer's own model or report failed (plan P4); absent when only filings hold it. */
+  checks?: Containment[];
 };
 /**
  * A filing the refresh's standing rules routed to the filed statements (disposition "filed-basis", filingRules.ts): an
@@ -45,8 +74,26 @@ const saved = register as FilingRegister;
 
 /** Every Terminal, company page, memo and workbook surface reads its note from here. */
 export const HOLD_REASON = "Pending SEC review.";
+/** An issuer held only because its own model or report failed a weekly check (plan P4). */
+export const CHECK_REASON = "Pending model review.";
+/** Held for both. */
+export const BOTH_REASON = "Pending SEC and model review.";
 /** The start of a held issuer's Terminal note, as every withheld valuation's: "Valuation withheld. " and its reason. */
 export const HOLD_PREFIX = "Valuation withheld. " + HOLD_REASON;
+/** Every held issuer's Terminal note starts with one of these, whichever held it. */
+export const HOLD_PREFIXES: readonly string[] = [HOLD_REASON, CHECK_REASON, BOTH_REASON].map(reason => "Valuation withheld. " + reason);
+export const isHoldNote = (note: string | null | undefined): boolean => !!note && HOLD_PREFIXES.some(prefix => note.startsWith(prefix));
+/** Whether a hold names a failed check (plan P4) and whether it names a filing. */
+export const contained = (hold: Pick<FilingHold, "checks">): boolean => !!hold.checks?.length;
+const filed = (hold: Pick<FilingHold, "events">): boolean => hold.events.length > 0;
+/** What the hold waits on, for headings and sentences: "SEC review", "model review" or "SEC and model review". */
+export function heldFor(hold: Pick<FilingHold, "events" | "checks">): string {
+  return contained(hold) ? (filed(hold) ? "SEC and model review" : "model review") : "SEC review";
+}
+/** The hold's reason, as the Terminal note and every surface open it: "Pending SEC review." and the rest. */
+export function pendingReason(hold: Pick<FilingHold, "events" | "checks">): string {
+  return contained(hold) ? (filed(hold) ? BOTH_REASON : CHECK_REASON) : HOLD_REASON;
+}
 
 export function filingHold(ticker: string, from: FilingRegister = saved): FilingHold | undefined {
   return from.issuers.find(row => row.ticker === ticker);
@@ -159,6 +206,67 @@ export function heldValuation(held: HeldValuation | null): string {
   return "Last published " + at + ": " + usd(held.value) + " per share" + method + close + ".";
 }
 
+/** A check's id in words: "specialist:combinedRatio" is "combined ratio (specialist:combinedRatio)". */
+export function checkName(id: string): string {
+  const name = id.replace(/^[a-z]+:/, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").toLowerCase();
+  return name + " (" + id + ")";
+}
+const BETA_INPUTS: Record<string, string> = {
+  valuation: "Beta inputs moved the model's value per share by more than 10% of the prior value",
+  peerBetaMedian: "The peers' median beta changed beyond the weekly review limit",
+  startingBeta: "The starting beta changed beyond the weekly review limit",
+  peerRiskPool: "The peers that set the beta changed",
+  "debt basis": "The debt basis used to unlever the beta changed",
+};
+/** A report's citation: "10-Q for the period ended Sep 30, 2026, filed Dec 15, 2026 (SEC 0001757898-26-000901)". */
+export const reportLabel = (report: ReportCitation): string =>
+  report.form + " for the period ended " + day(report.period) + ", filed " + day(report.filed) + " (SEC " + report.accession + ")";
+/**
+ * One failed check in words, dated by the run that found it, never with a value the run computed. The company page,
+ * the Terminal note, the memo evidence and the workbook all read it.
+ */
+export function containmentText(check: Containment): string {
+  const at = " at the " + day(check.since) + " run";
+  switch (check.kind) {
+    case "method":
+      return "The model changed its valuation method from " + (check.from ?? "no method") + " to " + (check.to ?? "no method") + at + ".";
+    case "check":
+      return "The model has failed the " + checkName(check.subject) + " check since the " + day(check.since) + " run.";
+    case "availability":
+      if (check.subject !== "value") return "What the model can value (" + check.subject + ") changed" + at + ".";
+      return check.to === "available"
+        ? "The model gave a value per share" + at + ", where the last release published none."
+        : "The model gave no value per share" + at + ".";
+    case "sign":
+      return "The model's value per share changed sign or moved from zero" + at + ".";
+    case "beta":
+      return (BETA_INPUTS[check.subject] ?? "A beta input (" + check.subject + ") changed beyond the weekly review limit") + at + ".";
+    case "report": {
+      const report = check.report ? "The " + reportLabel(check.report) : "A periodic report";
+      if (check.subject === "tie") return report + " does not tie: its total assets and total liabilities and equity differ or " +
+        "are not both reported. It is not read into the statements.";
+      if (check.subject === "multiple") return report + " came in the same week as another periodic report. Neither is read " +
+        "into the statements.";
+      return report + " could not be read into the statements.";
+    }
+  }
+}
+/** What ends a hold, in words: each filing's review or report, and each failed check's rule (containment.ts). */
+export function holdExpiry(hold: Pick<FilingHold, "events" | "checks">): string {
+  return "No new valuation is published until " + holdEnds(hold) + ".";
+}
+/** The clause holdExpiry ends with: "a reviewer records a decision …, and a later weekly run's checks pass for it". */
+export function holdEnds(hold: Pick<FilingHold, "events" | "checks">): string {
+  const ends: string[] = [];
+  if (filed(hold)) ends.push("a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after " +
+    (hold.events.length > 1 ? "each filing" : "the filing"));
+  const checks = hold.checks ?? [];
+  if (checks.some(c => c.kind !== "report")) ends.push("a later weekly run's checks pass for it");
+  for (const c of checks) if (c.kind === "report" && c.report)
+    ends.push("a 10-Q or 10-K for a period ending on or after " + day(c.report.period) + " is read into the statements");
+  return ends.join(", and ");
+}
+
 /** Filings a hold's reason cites by name. The company page and the register list every one. */
 export const CITED_FILINGS = 3;
 /**
@@ -171,12 +279,12 @@ export function holdReason(hold: FilingHold): string {
   const filings = hold.events.slice(0, CITED_FILINGS).map(({ event }) => filingLabel(event) + " " + filingLink(event));
   const more = hold.events.length - filings.length;
   return [
-    HOLD_REASON,
+    pendingReason(hold),
     heldValuation(hold.held),
-    "Awaiting review: " + filings.join("; ") + (more ? "; and " + more + " more SEC " + (more > 1 ? "filings" : "filing") +
-      ", each listed on the company page" : "") + ".",
-    "No new valuation is published until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending " +
-      "on or after " + (hold.events.length > 1 ? "each filing" : "the filing") + ".",
+    ...(filed(hold) ? ["Awaiting review: " + filings.join("; ") + (more ? "; and " + more + " more SEC " + (more > 1 ? "filings" : "filing") +
+      ", each listed on the company page" : "") + "."] : []),
+    ...(hold.checks ?? []).map(containmentText),
+    holdExpiry(hold),
   ].join(" ");
 }
 
@@ -235,8 +343,16 @@ export function holdSummary(hold: FilingHold): string {
   const form = hold.events[0] ? formName(hold.events[0].event.form) : "SEC filing";
   // "an SEC filing", "an SEC filing amendment" (an unfamiliar form's), "an SEC 8-K/A filing".
   const one = form.startsWith("SEC filing") ? "an " + form : "an SEC " + form + " filing";
-  return value + " pending review of " + (count > 1 ? count + " SEC filings" : one) + ".";
+  const filings = count ? "review of " + (count > 1 ? count + " SEC filings" : one) : "";
+  // A failed check names what failed, never what the model now says: "a method change", "a failed check".
+  const kinds = [...new Set((hold.checks ?? []).map(c => CHECK_WORDS[c.kind]))];
+  const checks = kinds.length ? "model review (" + kinds.join(", ") + ")" : "";
+  return value + " pending " + [filings, checks].filter(Boolean).join(" and ") + ".";
 }
+const CHECK_WORDS: Record<ContainmentKind, string> = {
+  method: "a method change", check: "a failed check", availability: "an availability change", sign: "a sign change",
+  beta: "a beta change", report: "a report not read into the statements",
+};
 
 /**
  * The published Terminal row for a held issuer: the model's valuation fields blanked and the cited note in their

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { digest } from "../../src/data/contentDigest";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
-import { filingLabel, filingLink, filingReflected, heldValuation, noteTitle, type FilingRegister, type StatementBasis } from "../../src/data/universe/filingHolds";
-import { EventEntry, type EventTarget } from "./submissionWindow";
+import { containmentText, filingLabel, filingLink, filingReflected, heldValuation, noteTitle, type Containment, type FilingRegister, type StatementBasis } from "../../src/data/universe/filingHolds";
+import { EventEntry, PeriodicEntry, type EventTarget } from "./submissionWindow";
 import { noteKind } from "../../src/data/universe/filingRules";
 import baseline from "./issuer-baseline.json";
 import members from "../../src/data/universe/manifest.json";
@@ -26,6 +26,8 @@ export const pendingPath = "universe/pending-filings";
 export const PERIODIC_AMENDMENT = /^(?:10-(?:K|Q|KT|QT)|20-F|40-F)\/A$/;
 
 const primary = new Map(members.entries.map(e => [e.cik, e.ticker]));
+/** The SEC directory's first symbol for a CIK, as the submissions window names its issuer. */
+export const symbolFor = (cik: string) => baseline.find(row => row.cik_str === Number(cik))?.ticker ?? "";
 /** The company workspace an SEC issuer symbol belongs to: NWS files as News Corp, saved under NWSA. Outside peers keep their own. */
 export function workspaceTicker(symbol: string, cik: string) {
   const match = baseline.find(row => row.cik_str === Number(cik) && row.ticker === symbol);
@@ -37,10 +39,45 @@ export const isMember = (ticker: string) => members.entries.some(e => e.ticker =
 const day = z.iso.date();
 const money = z.number().finite().nullable();
 const Held = z.strictObject({ asOf: day, price: money, value: money, method: z.string().min(1).max(80).nullable(), gap: money });
+export const CONTAINMENT_KINDS = ["method", "check", "availability", "sign", "beta", "report"] as const;
+/** A beta input a containment may name (liveStage.ts reviewChanges): the value's beta step, a risk input or a regression. */
+export const BETA_SUBJECT = /^(?:valuation|peerBetaMedian|startingBeta|peerRiskPool|debt basis|(?:weekly|monthly)(?:\.(?:raw|unlevered))?)$/;
+const availability = z.enum(["available", "unavailable"]);
+/**
+ * One check an issuer's own model or report failed (filingHolds.ts Containment, plan P4). Only the fields its kind uses,
+ * and never a value: a method's name, a check's id, a field's name, a beta input's name or the report's SEC metadata.
+ */
+export const Check = z.strictObject({
+  kind: z.enum(CONTAINMENT_KINDS),
+  since: day,
+  subject: z.string().regex(/^[A-Za-z][A-Za-z0-9 :._-]{0,79}$/),
+  from: z.string().min(1).max(80).nullable().optional(),
+  to: z.string().min(1).max(80).nullable().optional(),
+  report: PeriodicEntry.optional(),
+}).superRefine((c, ctx) => {
+  const fail = (message: string) => ctx.addIssue({ code: "custom", message: c.kind + " " + c.subject + ": " + message });
+  const paired = c.from !== undefined && c.to !== undefined;
+  const none = c.from === undefined && c.to === undefined;
+  if ((c.kind === "report") !== (c.report !== undefined)) fail("a report is cited only for a report check");
+  if (c.kind === "method" && (c.subject !== "method" || !paired || c.from === c.to)) fail("a method change names both methods");
+  if (c.kind === "availability") {
+    if (c.subject === "value" ? !(paired && availability.safeParse(c.from).success && availability.safeParse(c.to).success && c.from !== c.to) : !none)
+      fail("the value's availability names both states, a field's neither");
+  } else if (c.kind !== "method" && !none) fail("only a method or availability change names states");
+  if (c.kind === "check" && !/^[a-z]+:[A-Za-z0-9-]+$/.test(c.subject)) fail("a check is named by its id");
+  if (c.kind === "sign" && c.subject !== "value") fail("a sign change is the value's");
+  if (c.kind === "beta" && !BETA_SUBJECT.test(c.subject)) fail("unknown beta input");
+  if (c.kind === "report" && !["tie", "mapping", "multiple"].includes(c.subject)) fail("unknown report failure");
+});
+export type Check = z.infer<typeof Check>;
+/** A check's identity within its issuer: the same failure carried from week to week keeps the run that found it. */
+export const checkKey = (c: Pick<Containment, "kind" | "subject">) => c.kind + "/" + c.subject;
 const Issuer = z.strictObject({
   ticker: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/),
   held: Held.nullable(),
-  events: z.array(z.strictObject({ symbol: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/), event: EventEntry })).min(1).max(200),
+  events: z.array(z.strictObject({ symbol: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/), event: EventEntry })).max(200),
+  /** Checks its own model or report failed (plan P4). Absent, never empty, when only filings hold the issuer. */
+  checks: z.array(Check).min(1).max(20).optional(),
 });
 const Release = z.strictObject({
   ticker: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/),
@@ -64,8 +101,20 @@ export const PendingFilings = z.strictObject({
   if (tickers.join() !== [...tickers].sort().join()) fail("Unsorted withheld issuers");
   const ids = issuers.flatMap(i => i.events.map(e => e.symbol + "/" + e.event.accession));
   if (new Set(ids).size !== ids.length) fail("Duplicate pending filing");
-  for (const { ticker, held, events } of issuers) {
+  for (const { ticker, held, events, checks } of issuers) {
     if (RECEIPT_ISSUERS.includes(ticker)) fail(ticker + " anchors the public receipt and cannot be withheld");
+    if (!events.length && !checks) fail(ticker + " is withheld for nothing");
+    if (checks) {
+      // Only a member has a published value to keep, and a check dates from a run after the value it keeps.
+      if (!held) fail(ticker + " failed checks for an issuer with no published valuation");
+      const keys = checks.map(checkKey);
+      if (new Set(keys).size !== keys.length || keys.join() !== [...keys].sort().join()) fail(ticker + " duplicate or unsorted checks");
+      for (const c of checks) {
+        if (c.since > asOf || (held && held.asOf >= c.since)) fail(ticker + " " + checkKey(c) + " is not dated between its held value and this release");
+        if (c.report && (c.report.filed > asOf || c.report.accepted > end || workspaceTicker(symbolFor(c.report.cik), c.report.cik) !== ticker))
+          fail(ticker + " " + checkKey(c) + " cites another issuer's or a later report");
+      }
+    }
     // A member always carries what was last published, even when that was no value. An outside peer never does.
     if ((held === null) === isMember(ticker)) fail(ticker + " held valuation does not match membership");
     if (held && held.asOf >= asOf) fail(ticker + " held valuation is not from an earlier release");
@@ -125,7 +174,7 @@ export const carriedReview = (register: PendingFilings): FilingReview => ({
 });
 
 export function nextRegister(session: string, review: FilingReview, prior: PendingFilings,
-  published: { date: string; rows: readonly Row[] }): PendingFilings {
+  published: { date: string; rows: readonly Row[] }, containment: Readonly<Record<string, readonly Check[]>> = {}): PendingFilings {
   // A filing the issuer's saved statements now reflect leaves the register: its hold or note has expired (plan P3).
   const reflected = (row: PendingEvent) => filingReflected(row.event, review.statements[row.ticker]);
   const pending = review.pending.filter(row => !reflected(row));
@@ -133,7 +182,10 @@ export function nextRegister(session: string, review: FilingReview, prior: Pendi
   assert(session > prior.asOf, "Register session must advance");
   const byTicker = new Map<string, PendingEvent[]>();
   for (const row of pending) byTicker.set(row.ticker, [...byTicker.get(row.ticker) ?? [], row]);
-  const issuers = [...byTicker.keys()].sort().map(ticker => {
+  // An issuer whose own model or report failed a check this run is held beside them (plan P4, containment.ts).
+  const checked = Object.entries(containment).filter(([, checks]) => checks.length);
+  const tickers = [...new Set([...byTicker.keys(), ...checked.map(([ticker]) => ticker)])].sort();
+  const issuers = tickers.map(ticker => {
     const carried = prior.issuers.find(i => i.ticker === ticker);
     let held: PendingFilings["issuers"][number]["held"] = null;
     if (carried) held = carried.held;
@@ -142,9 +194,10 @@ export function nextRegister(session: string, review: FilingReview, prior: Pendi
       assert(row, ticker + " missing from the published release");
       held = { asOf: published.date, price: row.price, value: row.value, method: row.method, gap: row.gap };
     }
-    const events = byTicker.get(ticker)!.map(({ symbol, event }) => ({ symbol, event }))
+    const events = (byTicker.get(ticker) ?? []).map(({ symbol, event }) => ({ symbol, event }))
       .sort((a, b) => (a.symbol + "/" + a.event.accession).localeCompare(b.symbol + "/" + b.event.accession, "en-US"));
-    return { ticker, held, events };
+    const checks = [...containment[ticker] ?? []].sort((a, b) => checkKey(a).localeCompare(checkKey(b)));
+    return { ticker, held, events, ...(checks.length ? { checks } : {}) };
   });
   // A filing stays noted until the saved statements reflect it.
   const id = (r: { symbol: string; event: { accession: string } }) => r.symbol + "/" + r.event.accession;
@@ -214,23 +267,26 @@ export const pendingEvents = (register: PendingFilings): PendingEvent[] =>
 
 const clean = (text: string) => text.replace(/[^a-zA-Z0-9 $/.,:;()_+&%'-]/g, " ");
 /** Markdown for the GitHub step summary: who is withheld, at what, why, and how to clear each one. */
-type Listed = { ticker: string; held?: FilingRegister["issuers"][number]["held"]; events: readonly { symbol: string; event: EventTarget }[] };
+type Listed = { ticker: string; held?: FilingRegister["issuers"][number]["held"]; events: readonly { symbol: string; event: EventTarget }[];
+  checks?: readonly Containment[] };
 export function registerSummary(register: { issuers: readonly Listed[]; releases?: FilingRegister["releases"] },
   released: readonly string[] = [], anomaly: string | null = null) {
   const count = register.issuers.length;
   const lines = ["### Withheld issuers · " + count, ""];
   if (anomaly) lines.push("**" + clean(anomaly) + "**", "");
   if (!count) lines.push("None. Every issuer publishes this week's valuation.", "");
-  for (const { ticker, held, events } of register.issuers) {
+  for (const { ticker, held, events, checks } of register.issuers) {
     // Before staging, a new hold's values are not yet read from the published release.
     lines.push("- **" + ticker + "** · " + clean(held === undefined ? "Newly withheld. Keeps its last published valuation." : heldValuation(held)));
     for (const { symbol, event } of events)
       lines.push("  - [" + clean(filingLabel(event)) + "](" + filingLink(event) + ") · " + event.classification +
         " · clear with `" + clearanceRow(symbol, event) + "` in scripts/refresh/reviewedEvents.ts");
+    for (const check of checks ?? []) lines.push("  - Model review · " + clean(containmentText(check)));
   }
-  if (count) lines.push("", "Withheld by the filing rules. The issuer keeps its last published valuation, marked as held, " +
-    "until a reviewer records a decision or its saved statements include a 10-Q or 10-K for a period ending on or after " +
-    "the filing. See docs/market-refresh.md, Withheld issuers.", "");
+  if (count) lines.push("", "Withheld by the filing rules or a failed model check. The issuer keeps its last published " +
+    "valuation, marked as held, until a reviewer records a decision or its saved statements include a 10-Q or 10-K for a " +
+    "period ending on or after the filing, and a later weekly run's checks pass for it. See docs/market-refresh.md, " +
+    "Withheld issuers and Contained issuers.", "");
   if (released.length) lines.push("Released after review or by saved statements: " + released.join(", ") + ".", "");
   const notes = register.releases ?? [];
   if (notes.length) {

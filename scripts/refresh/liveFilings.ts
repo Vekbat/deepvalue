@@ -18,7 +18,10 @@ import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
-import { PendingFilings, registerSummary, withheldAnomaly } from "./pendingFilings";
+import { PendingFilings, registerSummary, withheldAnomaly, workspaceTicker } from "./pendingFilings";
+import type { Activity } from "./secActivity";
+import type { Unmapped } from "./containment";
+import { ProviderUnavailableError } from "../../src/data/providers/types";
 import savedRegister from "../../src/data/universe/pending-filings.json";
 import filingBasis from "./filingBasis.json";
 
@@ -32,7 +35,8 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
     "Incomplete SEC submissions window");
   const counts=activityCounts(a);
   const details=reviewCounts(a);
-  assert.equal(counts.periodic,details.counts.tied,"Unreconciled periodic reports");
+  // A report whose facts were not read (a timeout or no request) is a gap in this week's coverage: retried, never contained.
+  assert(!details.counts.interrupted && !details.counts["not-requested"],"Unreconciled periodic reports: a review was interrupted or not requested");
   const events=reviewTransactions(a,documents,prior);
   const listed=[...new Set(events.pending.map(p=>p.ticker))].map(ticker=>({
     ticker,held:prior.issuers.find(i=>i.ticker===ticker)?.held,
@@ -48,11 +52,39 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
   if(events.site.length)throw new ReviewHold(events.site.join("\n"));
   // Carried filings are reviewed again each week, alongside this week's.
   assert.equal(events.reviews.length,counts.events+events.carried);
-  const reports=a.changes.filter(c=>c.reports.length);
-  for(const {reports:rows,symbol} of reports)
-    if(rows.length!==1 || !/^(10-Q|10-K)$/.test(rows[0].target.form))
+  const {reports,unmapped,reviewed}=readableReports(a.changes);
+  return {reports,unmapped,reviewed,events,counts,details};
+}
+
+/**
+ * This week's periodic reports, split into those the mapping step reads and those it does not (plan P4). An amended
+ * periodic report still holds the whole release (owner decision D1). A 10-Q or 10-K whose balance sheet totals do not tie
+ * in the SEC's Company Facts, or whose facts could not be read, and an issuer with more than one report in the week, are
+ * not read: the issuer keeps its saved statements and is contained (containment.ts) until a later report is read.
+ */
+export function readableReports(changes:Activity["changes"]) {
+  const reports=changes.filter(c=>c.reports.length);
+  const readable:typeof reports=[];
+  const unmapped:Unmapped[]=[];
+  // Every report and its review, for the proposal verifier (verifyProposal.ts verifyReports).
+  const reviewed=reports.flatMap(({symbol,reports:rows})=>rows.map(({target,review})=>({ticker:workspaceTicker(symbol,target.cik),
+    accession:target.accession,review:typeof review==="string"?review:review.balance})));
+  for(const change of reports) {
+    const {reports:rows,symbol}=change;
+    if(rows.some(r=>!/^(10-Q|10-K)$/.test(r.target.form)))
       throw new ReviewHold(symbol+" amendment or multiple reports require review");
-  return {reports,events,counts,details};
+    const latest=rows.map(r=>r.target).toSorted((x,y)=>y.accepted.localeCompare(x.accepted))[0];
+    const ticker=workspaceTicker(symbol,latest.cik);
+    const review=rows[0].review;
+    // Facts that could not be read ("invalid", or conflicting values: "exception") are a mapping failure; totals that
+    // differ or are not both reported ("failed", "missing"), a failed tie.
+    if(rows.length>1) unmapped.push({ticker,subject:"multiple",report:latest});
+    else if(typeof review==="string" || review.balance==="exception")
+      unmapped.push({ticker,subject:"mapping",report:latest});
+    else if(review.balance!=="tied") unmapped.push({ticker,subject:"tie",report:latest});
+    else readable.push(change);
+  }
+  return {reports:readable,unmapped,reviewed};
 }
 
 export type Updates = Record<string,CompanyFinancials>;
@@ -111,18 +143,28 @@ async function main() {
   const client=new RefreshEdgarClient({contactEmail:z.email().parse(process.env.SEC_CONTACT_EMAIL),
     cacheDir:join(home,"filings"),minIntervalMs:310,maxAttempts:3});
   const documents=await collectEventEvidence(sec.activity,client);
-  const {reports,events,counts}=checkActivity(sec,base.date,session,documents,process.env.GITHUB_STEP_SUMMARY);
+  const {reports,unmapped,events,counts}=checkActivity(sec,base.date,session,documents,process.env.GITHUB_STEP_SUMMARY);
   console.log("SEC coverage",sec.matched,sec.activity.checked,counts,"Withheld",events.withheld,
-    "Pending review",[...new Set(events.pending.map(p=>p.ticker))]);
+    "Pending review",[...new Set(events.pending.map(p=>p.ticker))],"Reports not read",unmapped.map(u=>u.ticker+" "+u.subject));
   const provider=new EdgarProvider(client);
   const updates:Updates={};
+  // A report the mapping cannot read contains its issuer (plan P4); a source outage stops the step, to be retried.
+  const failed:Unmapped[]=[];
   for(const {symbol,queue,reports:periodics} of reports) {
     const reviewedEvents=mappingReviews(symbol,queue,events);
     console.log("Mapping periodic report",symbol);
-    updates[symbol]=await provider.getFinancials(symbol,{session,previousSession:base.date,reviewedEvents});
-    await collectFunding(updates[symbol],periodics[0].target,client);
+    try {
+      const mapped=await provider.getFinancials(symbol,{session,previousSession:base.date,reviewedEvents});
+      await collectFunding(mapped,periodics[0].target,client);
+      updates[symbol]=mapped;
+    } catch(error) {
+      if(error instanceof ProviderUnavailableError || error instanceof ReviewHold) throw error;
+      const message=error instanceof Error?error.message:"mapping failed";
+      console.error(symbol,"report not read:",message.includes("@")||message.includes("://")?"mapping failed":message.slice(0,400));
+      failed.push({ticker:workspaceTicker(symbol,periodics[0].target.cik),subject:"mapping",report:periodics[0].target});
+    }
   }
-  writeFileSync(join(home,"mapped.json"),JSON.stringify({sec,updates,documents}),{mode:0o600,flag:"wx"});
+  writeFileSync(join(home,"mapped.json"),JSON.stringify({sec,updates,documents,failed}),{mode:0o600,flag:"wx"});
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) void main().catch(e=>{
   recordHold(e);

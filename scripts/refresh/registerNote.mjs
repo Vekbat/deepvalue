@@ -34,17 +34,36 @@ function heldText(held) {
     : value + (held.method ? " (" + held.method + ")" : "") + " published " + held.asOf + (price ? " against a " + price + " close" : "");
 }
 
-/** The register as blocks of Markdown lines: a heading, then one block per withheld issuer (its line and a line per
- * filing with the exact row that clears it), then a heading and a line per cited filing on the filed statements. */
+/**
+ * A failed weekly check that contains one issuer (plan P4), in a line: what failed and since which run. Each ends by rule
+ * (scripts/refresh/containment.ts), so no clearing row is written for it.
+ */
+const KINDS = ["method", "check", "availability", "sign", "beta", "report"];
+const word = v => (assert(typeof v === "string" && /^[A-Za-z0-9 /().,&%'+:-]{1,80}$/.test(v), "Invalid check field"), v);
+function check({ kind, since, subject, from, to, report }) {
+  assert(KINDS.includes(kind), "Invalid check kind");
+  assert.match(since, /^\d{4}-\d\d-\d\d$/);
+  const change = from !== undefined || to !== undefined ? " from " + (from === null || from === undefined ? "none" : word(from)) +
+    " to " + (to === null || to === undefined ? "none" : word(to)) : "";
+  const cited = report ? " · " + filing({ form: report.form, accession: report.accession, filed: report.filed }) + " for the period ended " +
+    (assert.match(report.period, /^\d{4}-\d\d-\d\d$/), report.period) : "";
+  return "  - model review: " + (kind === subject ? kind : kind + " " + word(subject)) + change + cited + " · since the " + since + " run, ends by rule";
+}
+
+/** The register as blocks of Markdown lines: a heading, then one block per withheld issuer (its line, a line per filing
+ * with the exact row that clears it and a line per failed check), then a heading and a line per cited filing on the
+ * filed statements. */
 function registerBlocks(register) {
   const { issuers, releases } = register ?? {};
   assert(Array.isArray(issuers) && Array.isArray(releases), "Missing withheld issuer register");
-  const blocks = [{ lines: ["Withheld pending SEC review, at last published values: " + (issuers.length ? issuers.length + " issuers." : "none.")] }];
-  for (const { ticker, held, events } of issuers) {
+  const blocks = [{ lines: ["Withheld pending SEC or model review, at last published values: " + (issuers.length ? issuers.length + " issuers." : "none.")] }];
+  for (const { ticker, held, events, checks = [] } of issuers) {
+    assert(Array.isArray(checks), "Invalid checks");
     const lines = ["- " + symbolOf(ticker) + " held at " + heldText(held)];
     for (const { symbol, event } of events)
       lines.push("  - " + filing(event) + " · clear with `[\"" + symbolOf(symbol) + "\", \"" + event.accession +
         "\", <disposition>, \"" + eventDigest(event) + "\", <sec.gov sources>]` in scripts/refresh/reviewedEvents.ts");
+    for (const c of checks) lines.push(check(c));
     blocks.push({ issuer: true, filings: events.length, lines });
   }
   blocks.push({ lines: ["Filings published on the filed statements, with a cited note (earnings releases, pending deals, unreviewed filings): " + (releases.length ? releases.length + "." : "none.")] });

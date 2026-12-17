@@ -92,8 +92,19 @@ function savedPeriods() {
   return periods;
 }
 
+/**
+ * The periodic reports the published register's issuers are contained for because the mapping did not read them (plan
+ * P4, containment.ts): by accession. Each stays behind its issuer's saved statements until a later report is read.
+ */
+export function unreadReports(): ReadonlySet<string> {
+  const register = JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")) as
+    { issuers: { checks?: { kind: string; report?: { accession: string } }[] }[] };
+  return new Set(register.issuers.flatMap(i => i.checks ?? []).flatMap(c => c.kind === "report" && c.report ? [c.report.accession] : []));
+}
+
 type Reader = (cik: string) => Promise<Uint8Array>;
-export async function inspectActivity(previous: string, session: string, load: Reader, loadFacts?: Reader, mapped: ReadonlyMap<string, string> = savedPeriods()): Promise<Activity> {
+export async function inspectActivity(previous: string, session: string, load: Reader, loadFacts?: Reader,
+  mapped: ReadonlyMap<string, string> = savedPeriods(), unread: ReadonlySet<string> = unreadReports()): Promise<Activity> {
   if (closeInstant(previous) >= closeInstant(session) || Date.parse(closeInstant(session)) > Date.now())
     throw Error("SEC observation window has not closed");
   const deadline = Date.now() + 30 * 60_000;
@@ -110,8 +121,9 @@ export async function inspectActivity(previous: string, session: string, load: R
       const through = mapped.get(cik);
       const window = inspectFilingQueue(body,cik,previous,session,through);
       // A pre-window report cannot be certified as fresh activity. Hold the
-      // issuer until its missing period has been mapped and reconciled.
-      if (!through || window.catchUp?.length) {
+      // issuer until its missing period has been mapped and reconciled, unless
+      // the published register already contains the issuer for that report.
+      if (!through || window.catchUp?.some(report => !unread.has(report.accession))) {
         failures.push(symbols[0]);
         continue;
       }
