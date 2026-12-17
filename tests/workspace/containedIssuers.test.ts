@@ -31,7 +31,7 @@ import type { KindWorkspaceData } from "@/workspace/kinds/data";
 import { Inspector } from "@/terminal/Inspector";
 import type { ScreenRow } from "@/terminal/catalog";
 import { reviewSummary } from "@/terminal/reviewSummary";
-import { acceptanceWeek, session } from "../helpers/containmentWeek";
+import { acceptanceWeek, published, session } from "../helpers/containmentWeek";
 import { modelSnapshot } from "../helpers/modelData";
 
 vi.mock("server-only", () => ({}));
@@ -63,7 +63,10 @@ describe("the acceptance week's two contained issuers", async () => {
 
   it("publishes every other issuer unchanged", () => {
     const contained = register.issuers.filter((i) => i.checks?.length).map((i) => i.ticker);
-    expect(contained).toEqual([changer, "PGR"].sort());
+    expect(contained).toEqual(expect.arrayContaining([changer, "PGR"]));
+    // Any other contained issuer is carried from the published register, with its checks unchanged.
+    for (const ticker of contained.filter((t) => t !== changer && t !== "PGR"))
+      expect(register.issuers.find((i) => i.ticker === ticker)!.checks).toEqual(published.issuers.find((i) => i.ticker === ticker)!.checks);
     for (const row of models) if (!contained.includes(row.ticker) && !filingHold(row.ticker, register))
       expect(publishedRow(row, filingHold(row.ticker, register))).toBe(row);
   });

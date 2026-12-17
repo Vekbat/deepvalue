@@ -57,6 +57,20 @@ export function week(audit: Audit, edit: (next: Next) => void = () => {}, groups
 /** The levels a carried check is measured against: this week's failing checks, and each issuer's statements. */
 export const levels = (gates: Record<string, readonly string[]>, statements: Levels["statements"] = () => null): Levels => ({ gates, statements });
 
+/**
+ * The published register's checks as a week that raises nothing carries them: what contain() keeps and releases on its
+ * own rule. The register may contain other issuers (another issuer's unread report, a check it still fails), so a test
+ * asserts its own issuers and that every other one is carried exactly as this, never that the register holds nothing else.
+ */
+export const quiet = (gates: Record<string, readonly string[]>, prior: PendingFilings = published, at = session,
+  statements: Levels["statements"] = () => null) => contain(at, [], prior, levels(gates, statements), members);
+/** A decision's checks for `tickers` (or, with `keep` false, for every other issuer). */
+export const only = <T>(checks: Record<string, T>, tickers: readonly string[], keep = true) =>
+  Object.fromEntries(Object.entries(checks).filter(([t]) => tickers.includes(t) === keep));
+/** Placed rows (entered, kept, released) for `tickers`, or for every other issuer. */
+export const placed = <T extends { ticker: string }>(rows: readonly T[], tickers: readonly string[], keep = true) =>
+  rows.filter((r) => tickers.includes(r.ticker) === keep);
+
 /** An issuer's companies row in a week. */
 export const company = (next: Next, ticker: string) => next.companies.find((c) => c.ticker === ticker)!;
 export const headline = (next: Next, ticker: string) => next.headlines.find((h) => h.ticker === ticker)!;
