@@ -34,12 +34,12 @@ async function download(p, during) {
   };
 }
 
-// A view this release withholds pending SEC review (src/data/universe/pending-filings.json): it says so, shows no value
+// A view this release withholds pending SEC or model review (src/data/universe/pending-filings.json): it says so, shows no value
 // per share and opens the filed statements, from the keyboard.
 async function heldView(p, ticker, view) {
   await go(p, "/company/" + ticker + "?view=" + view);
   const section = p.locator('[data-held-view="' + view + '"]');
-  await section.getByRole("heading", { name: /withheld pending SEC review/ }).waitFor();
+  await section.getByRole("heading", { name: /withheld pending (SEC|model|SEC and model) review/ }).waitFor();
   assert.equal(await p.locator('[data-cell-id*="perShare"]').count(), 0, ticker + " " + view);
   await section.getByRole("button", { name: "Open the filed statements" }).press("Enter");
   await section.waitFor({ state: "detached" });

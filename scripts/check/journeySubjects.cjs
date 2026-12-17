@@ -1,4 +1,4 @@
-// Which issuer each release journey runs on. A weekly release may withhold any issuer pending SEC review
+// Which issuer each release journey runs on. A weekly release may withhold any issuer pending SEC or model review
 // (src/data/universe/pending-filings.json), members and outside peers alike, so no journey depends on a fixed issuer:
 // each runs on its usual subject unless the release withholds it, then on the next published issuer that has what the
 // journey needs (its kind and the saved data its steps read), and fails only when no published issuer has it.
@@ -26,7 +26,7 @@ const OMIT = { DIS: "LYV", APD: "LIN" };
 function choose(journey, candidates, eligible) {
   const ticker = candidates.find(eligible);
   if (!ticker) throw new Error("No published issuer can carry the " + journey + " journey: " +
-    "each candidate is withheld pending SEC review or lacks the data it needs (" + candidates.slice(0, 12).join(", ") +
+    "each candidate is withheld pending SEC or model review or lacks the data it needs (" + candidates.slice(0, 12).join(", ") +
     (candidates.length > 12 ? ", …" : "") + ")");
   return ticker;
 }
@@ -96,7 +96,10 @@ function checkHeld(register, rows, date) {
     if (!row) { fail("Missing withheld member " + ticker); continue; }
     if ([row.value, row.gap, row.method].some((v) => v !== null) || row.state !== "review") fail(ticker + ": row is not masked");
     for (const field of ["dcf", "evEbitda", "priceEarnings"]) if ((row.valuation?.[field] ?? null) !== null) fail(ticker + ": " + field + " published");
-    if (!row.note?.startsWith("Valuation withheld.") || !row.note.includes(issuer.events[0].event.accession)) fail(ticker + ": note does not cite its filing");
+    // A filing hold cites its first filing; a contained issuer (plan P4) says it is pending model review.
+    const reason = issuer.checks?.length ? (issuer.events.length ? "Pending SEC and model review." : "Pending model review.") : "Pending SEC review.";
+    if (!row.note?.startsWith("Valuation withheld. " + reason)) fail(ticker + ": note does not give its hold's reason");
+    else if (issuer.events.length && !row.note.includes(issuer.events[0].event.accession)) fail(ticker + ": note does not cite its filing");
   }
   return failures;
 }

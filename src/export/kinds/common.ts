@@ -14,9 +14,9 @@ import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SourceLine } from "../market";
 import type { RateRisk } from "@/workspace/kinds/rateRisk";
-import { filingLabel, filingLink, heldValuation, holdReason, releaseNote, statementBasis, type FiledRelease, type FilingHold } from "@/data/universe/filingHolds";
+import { contained, filingLink, heldFor, heldValuation, holdReason, releaseNote, statementBasis, type FiledRelease, type FilingHold } from "@/data/universe/filingHolds";
 import { moneyUnit } from "@/workspace/format";
-import { FORMAT, HELD_SHEETS_NOTE, label, section, title, type ReferenceLine } from "../build";
+import { FORMAT, heldLines, heldSheetsNote, label, section, title, type ReferenceLine } from "../build";
 import { evaluateWorkbook } from "../formulas";
 import { address, columnLetter, createSheet, onSheet, setFormula, setValue, type CellRole, type SheetModel, type WorkbookModel } from "../model";
 
@@ -107,7 +107,7 @@ export function buildKindCover(input: CoverInput): SheetModel {
   let row = R.notes;
   // Held: the value last published, dated, and why no sheet values the company. The headline's fallback and caveat
   // describe this week's value, so they are left out with it.
-  const held = hold ? [heldValuation(hold.held), HELD_SHEETS_NOTE] : [];
+  const held = hold ? [heldValuation(hold.held), heldSheetsNote(hold)] : [];
   const releases = hold ? [] : (input.filedReleases ?? []).map(release => releaseNote(release, statementBasis(company)) + " " + filingLink(release.event));
   for (const note of [...held, ...releases, ...(hold ? [] : [headline.fellBack, headline.caveat])].filter((text): text is string => Boolean(text))) {
     setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
@@ -155,8 +155,8 @@ export interface HeldKindInput extends KindExportSources {
 }
 
 /**
- * A specialist held for an unresolved SEC filing: the cover (the value last published, dated, and the filings), the
- * filed sheets its page keeps, and the sources. No sheet computes a value per share, so none can appear as a value, a
+ * A specialist held for an unresolved SEC filing or a failed weekly check (plan P4): the cover (the value last published,
+ * dated, and the filings or checks), the filed sheets its page keeps, and the sources. No sheet computes a value per share, so none can appear as a value, a
  * formula or a cached result until a reviewer records a decision.
  */
 export function buildHeldKindWorkbook(input: HeldKindInput, filed: [sheet: SheetModel, purpose: string][], notesName: string): WorkbookModel {
@@ -164,16 +164,16 @@ export function buildHeldKindWorkbook(input: HeldKindInput, filed: [sheet: Sheet
   const notes = createSheet(notesName, [44, 110]);
   title(notes, "Sources and notes", `${company.identity.name} (${company.identity.ticker})`);
   let row = writeSources(notes, 4, { company, quote: input.quote, savedData: input.savedData ?? true, marketSources: input.marketSources, referenceNotes: input.referenceNotes }, 2);
-  section(notes, row, "Valuation withheld pending SEC review", 2);
+  section(notes, row, "Valuation withheld pending " + heldFor(hold), 2);
   row += 1;
-  const lines = [heldValuation(hold.held), ...hold.events.map(({ event }) => "Awaiting review: " + filingLabel(event) + " " + filingLink(event)), HELD_SHEETS_NOTE, "Educational tool. Not investment advice."];
+  const lines = [...heldLines(hold), "Educational tool. Not investment advice."];
   for (const line of lines) {
     setValue(notes, `A${row}`, line, { role: "note", wrap: true });
     row += 1;
   }
   const cover = buildKindCover({
     ...input, liveHeadline: null,
-    sheets: [...filed.map(([sheet, purpose]): [string, string] => [sheet.name, purpose]), [notesName, "Sources and the filings awaiting review."]],
+    sheets: [...filed.map(([sheet, purpose]): [string, string] => [sheet.name, purpose]), [notesName, contained(hold) ? "Sources and why the valuation is withheld." : "Sources and the filings awaiting review."]],
   });
   return evaluateWorkbook({ title: `${company.identity.name} valuation`, sheets: [cover, ...filed.map(([sheet]) => sheet), notes] });
 }

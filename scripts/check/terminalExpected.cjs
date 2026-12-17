@@ -190,5 +190,7 @@ module.exports = {
   // The Terminal journey leads with Air Products and the acceptance flows with Disney, each the other's stand-in first.
   terminalSubject: peerSubject("APD"), flowsSubject: peerSubject("DIS"), touch: subjects.touch(),
   heldFilings: Object.fromEntries(register.issuers.map(i => [i.ticker, i.events.map(e => e.event.accession)])),
+  // Each contained issuer's failed checks (plan P4), by kind and subject.
+  heldChecks: Object.fromEntries(register.issuers.map(i => [i.ticker, (i.checks ?? []).map(c => c.kind + "/" + c.subject)])),
   bank: { ticker: bankTicker, cost: bankCost(rawBeta(bankTicker), RISK_FREE_RATE_SNAPSHOT.value, EQUITY_RISK_PREMIUM.value) },
 };

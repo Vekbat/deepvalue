@@ -119,7 +119,7 @@ async function run() {
       // A held specialist states no current value (the operating lens is withheld by loadCompany already).
       headline = w.data.filingHold ? null : choice.perShare;
       range = !w.data.filingHold && choice.low != null && choice.high != null ? [choice.low, choice.high] : null;
-      memo = specialistBrief(w.kind, choice, quote.price, facts, Boolean(w.data.filingHold));
+      memo = specialistBrief(w.kind, choice, quote.price, facts, w.data.filingHold);
     }
     const key = w.kind === "operating" ? ticker : JSON.stringify([ticker, quote.price, quote.asOf]);
     const digest = await digestOf(evidenceKey(key, facts));

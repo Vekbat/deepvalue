@@ -39,7 +39,7 @@ import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { PeerFigures } from "@/workspace/peers";
 import { headlineOn, type Headline } from "@/workspace/headlineBand";
 import type { CompanyLens } from "@/workspace/lens";
-import { filingLabel, filingLink, heldValuation, releaseNote, statementBasis } from "@/data/universe/filingHolds";
+import { contained, containmentText, filingLabel, filingLink, heldFor, heldValuation, holdExpiry, releaseNote, statementBasis, type FilingHold } from "@/data/universe/filingHolds";
 import type { CompsFigures, CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
 import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
@@ -1213,11 +1213,12 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
 
   section(sheet, row, "Sheets", 4);
   row += 1;
-  const held = Boolean(input.lens?.filingHold);
-  const sheets: [string, string][] = held ? [
+  const hold = input.lens?.filingHold;
+  const sheets: [string, string][] = hold ? [
     [SHEET.assumptions, "Operating assumptions for every model, and the case. Inputs."],
     [SHEET.financials, "Five fiscal years and the last twelve months, from SEC filings. Values."],
-    [SHEET.notes, "Sources, the filing awaiting review, and what to know about this company's data."],
+    [SHEET.notes, contained(hold) ? "Sources, why the valuation is withheld, and what to know about this company's data."
+      : "Sources, the filing awaiting review, and what to know about this company's data."],
   ] : [
     [SHEET.assumptions, "Operating assumptions for every model, and the case. Inputs."],
     [SHEET.dcf, "The discounted cash flow, in formulas. Recalculates."],
@@ -1233,8 +1234,8 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
     setValue(sheet, `A${row}`, `${name}: ${purpose}`, { role: "label" });
     row += 1;
   }
-  if (held) {
-    setValue(sheet, `A${row}`, HELD_SHEETS_NOTE, { role: "note", wrap: true, span: 4 });
+  if (hold) {
+    setValue(sheet, `A${row}`, heldSheetsNote(hold), { role: "note", wrap: true, span: 4 });
     row += 1;
   }
   row += 1;
@@ -1245,6 +1246,21 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
 /** Why a held issuer's workbook has no valuation sheets: the words on its cover and in its notes. */
 export const HELD_SHEETS_NOTE =
   "The valuation sheets are left out while the valuation is withheld pending SEC review: no current value per share, range or implied price is exported until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after the filing.";
+/** The same for any hold: a contained issuer's (plan P4) names the model review and the rule that ends it. */
+export function heldSheetsNote(hold: FilingHold): string {
+  if (!contained(hold)) return HELD_SHEETS_NOTE;
+  return "The valuation sheets are left out while the valuation is withheld pending " + heldFor(hold) +
+    ": no current value per share, range or implied price is exported. " + holdExpiry(hold);
+}
+/** A hold's lines for a workbook's notes: the value last published, each filing awaiting review and each failed check. */
+export function heldLines(hold: FilingHold): string[] {
+  return [
+    heldValuation(hold.held),
+    ...hold.events.map(({ event }) => "Awaiting review: " + filingLabel(event) + " " + filingLink(event)),
+    ...(hold.checks ?? []).map(check => "Model review: " + containmentText(check)),
+    heldSheetsNote(hold),
+  ];
+}
 
 function buildNotes(input: WorkbookInput): SheetModel {
   const { company, quote } = input;
@@ -1299,16 +1315,13 @@ function buildNotes(input: WorkbookInput): SheetModel {
 
   const hold = input.lens?.filingHold;
   if (hold) {
-    section(sheet, row, "Valuation withheld pending SEC review", 4);
+    section(sheet, row, "Valuation withheld pending " + heldFor(hold), 4);
     row += 1;
-    setValue(sheet, `A${row}`, heldValuation(hold.held), { role: "note", wrap: true, span: 4 });
-    row += 1;
-    for (const { event } of hold.events) {
-      setValue(sheet, `A${row}`, "Awaiting review: " + filingLabel(event) + " " + filingLink(event), { role: "note", wrap: true, span: 4 });
+    for (const line of heldLines(hold)) {
+      setValue(sheet, `A${row}`, line, { role: "note", wrap: true, span: 4 });
       row += 1;
     }
-    setValue(sheet, `A${row}`, HELD_SHEETS_NOTE, { role: "note", wrap: true, span: 4 });
-    row += 2;
+    row += 1;
   }
 
   section(sheet, row, "Method", 4);

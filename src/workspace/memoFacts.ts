@@ -18,6 +18,7 @@ import type { PeerFigures } from "./peers";
 import type { CompsView } from "./relative";
 import type { FigureSource } from "./store";
 import { caseValuationNotice } from "./valuationNotice";
+import { heldFor } from "@/data/universe/filingHolds";
 
 /** Where a fact belongs in the list shown beside the memo. */
 export type FactGroup = "company" | "dcf" | "lbo" | "comps" | "precedents" | "notes";
@@ -112,10 +113,12 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   if (withheld) say("Caveat", withheld);
   if (lens?.review && !withheld?.includes(lens.review)) say("Caveat on valuation reliability", lens.review);
   if (lens?.differentLens) say("Caveat on valuation method", lens.differentLens);
-  // Held for an unresolved SEC filing: no view values the company, so the memo states no model output at all.
+  // Held for an unresolved SEC filing or a failed weekly check (plan P4): no view values the company, so the memo states
+  // no model output at all.
   const held = Boolean(lens?.filingHold);
+  const pending = lens?.filingHold ? `Withheld pending ${heldFor(lens.filingHold)}.` : "";
   if (held) {
-    say("DCF", "Withheld pending SEC review.");
+    say("DCF", pending);
   } else if (withheld) {
     say("DCF", "Withheld with the valuation. The DCF tab shows its cash flows as diagnostics only.");
   } else if (base.projectedFinancials.length > 0 && !base.errors.length) {
@@ -160,7 +163,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   // ── Leveraged buyout ──────────────────────────────────────────────────────
   group = "lbo";
   const lbo = results.lbo.base;
-  if (held) say("Leveraged buyout", "Withheld pending SEC review.");
+  if (held) say("Leveraged buyout", pending);
   else if (lbo.ok) {
     for (const c of VALUATION_CASES) {
       const result = results.lbo[c];
@@ -188,7 +191,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
 
   // ── Trading comparables ───────────────────────────────────────────────────
   group = "comps";
-  if (held || withheld) say("Trading comparables", held ? "Withheld pending SEC review." : "Withheld with the valuation.");
+  if (held || withheld) say("Trading comparables", held ? pending : "Withheld with the valuation.");
   else if (comps.result.implied.length > 0) {
     say("Trading comparables: peers", comps.peers.map((peer) => peer.name).join(", "));
     if (comps.peers.some((peer) => peer.price === null)) {
@@ -213,7 +216,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   // ── Precedent transactions ────────────────────────────────────────────────
   group = "precedents";
   const sample = inputs.deals.some((deal) => deal.sample);
-  if (held || withheld) say("Precedent transactions", held ? "Withheld pending SEC review." : "Withheld with the valuation.");
+  if (held || withheld) say("Precedent transactions", held ? pending : "Withheld with the valuation.");
   else if (sample || inputs.deals.length === 0 || precedents.implied.length === 0) {
     say("Precedent transactions", sample ? "No result: only sample deals are loaded, which are invented and must not be used." : "No result: too few real deals were entered.");
   } else {
