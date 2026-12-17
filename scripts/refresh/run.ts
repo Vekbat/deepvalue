@@ -137,7 +137,7 @@ async function main() {
   const disposition = !holds.length ? "diagnostic" : retry && holds.length===1 ? "retry" : "hold";
   const read=(path:string)=>JSON.parse(readFileSync("src/data/reference/"+path+".json","utf8"));
   const rates=z.record(z.string(),z.object({asOf:z.iso.date()})).parse(read("yields"));
-  const claims=z.record(z.string(),z.object({priceDate:z.iso.date(),currency:z.string(),fxDate:z.iso.date().optional()}))
+  const claims=z.record(z.string(),z.object({priceDate:z.iso.date(),currency:z.string(),fxDate:z.iso.date().nullish()}))
     .parse(read("listedMinorities").parents);
   const series=z.record(z.string(),z.object({monthly:z.object({end:z.string()}).optional()})).parse(read("betas").betas);
   const coverage={quotes:saved.companies+saved.outsidePeers,weekly:data.betaCount,
