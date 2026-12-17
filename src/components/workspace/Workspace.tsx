@@ -209,7 +209,7 @@ function Frame({ initialView }: { initialView: string }) {
           {view === "financials" && <FinancialsTab />}
           {/* A held issuer shows no current valuation on any view: the valuation views wait for a reviewer's decision. */}
           {lens?.filingHold && view !== "overview" && HELD_VIEWS.has(view) ? (
-            <HeldView name={company.identity.name} label={VIEWS.find((entry) => entry.id === view)!.label} view={view} onOpen={selectView} />
+            <HeldView name={company.identity.name} label={VIEWS.find((entry) => entry.id === view)!.label} view={view} hold={lens.filingHold} onOpen={selectView} />
           ) : (
             <>
               {view === "comps" && <CompsTab />}

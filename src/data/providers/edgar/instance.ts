@@ -11,7 +11,7 @@
 // =============================================================================
 
 import { SaxesParser } from "saxes";
-import type { EdgarClient } from "./client";
+import { type EdgarClient, unlessMissing } from "./client";
 
 /** One fact of a filing's instance. */
 export interface InstanceFact {
@@ -91,6 +91,9 @@ export function parseInstance(xml: string): InstanceFact[] {
 
   parser.on("opentag", (node) => {
     depth += 1;
+    // A service page can be well-formed XML. Treating it as an empty instance would
+    // turn an outage into pending facts for just this issuer.
+    if (depth === 1 && (node.uri !== XBRLI || node.local !== "xbrl")) throw new Error("Expected an XBRL instance");
     for (const [prefix, uri] of Object.entries(node.ns ?? {})) if (prefix) declared.set(prefix, uri);
     const uri = node.uri;
     const local = node.local;
@@ -255,20 +258,14 @@ export class FilingInstanceReader {
 
   async read(filing: FilingToRead, keep: (fact: InstanceFact) => boolean = () => true): Promise<FilingFacts | null> {
     const base = folderUrl(filing.cik, filing.accession);
-    let listing: DirectoryListing;
-    try {
-      listing = await this.client.getJson<DirectoryListing>(`${base}/index.json`, FILING_MAX_AGE);
-    } catch {
-      return null;
-    }
+    // A filing the SEC has no folder or instance for is read as none; an outage or a page that is not the listing stops
+    // the read (review of 7290d3c3: three 503s here read as a missing instance, then as an issuer's pending facts).
+    const listing = await unlessMissing(this.client.getJson<DirectoryListing>(`${base}/index.json`, FILING_MAX_AGE));
+    if (!listing) return null;
     const name = instanceFileName((listing.directory?.item ?? []).map((item) => item.name));
     if (!name) return null;
-    let xml: string;
-    try {
-      xml = await this.client.getText(`${base}/${name}`, FILING_MAX_AGE);
-    } catch {
-      return null;
-    }
+    const xml = await unlessMissing(this.client.getText(`${base}/${name}`, FILING_MAX_AGE));
+    if (xml === null) return null;
     return { ...filing, facts: parseInstance(xml).filter(keep) };
   }
 }

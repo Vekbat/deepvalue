@@ -10,12 +10,14 @@ import { YieldTable } from "../../src/data/reference/yields";
 import { readManifest } from "../universe/manifest";
 import { calculateSecurities,read } from "./construct";
 import { type MarketHistory } from "./marketData";
-import { checkActivity,checkMapped,type Updates } from "./liveFilings";
+import { applyReports,checkActivity,reportTicker,type Updates } from "./liveFilings";
+import { contain,containmentSummary,type Decision,type Levels,type Unmapped,unmappedIssue,verifyContainment } from "./containment";
+import { PeriodicEntry } from "./submissionWindow";
 import { liveRun,readJson } from "./liveMarket";
 import { savedVintages } from "./vintages";
 import { verifyRegressions } from "./verifyRegressions";
 import { stageData } from "./stageData";
-import { moveBase, PRICE_FLOOR } from "./moves";
+import { moveBase, operatorFindings, PRICE_FLOOR, requiredReasons } from "./moves";
 import { candidateTree } from "./tree";
 import { Run } from "./contract";
 import baseline from "./issuer-baseline.json";
@@ -24,7 +26,7 @@ import { ReviewHold,recordHold } from "./holds";
 import { overrideHolds } from "./overrideGuards";
 import { weeklyPolicy } from "./policy";
 import { RISK_FIELDS,type RiskReview,reviewed,reviewsFor,shown } from "./riskReviews";
-import { registerSummary, verifyRegister, withheldAnomaly } from "./pendingFilings";
+import { BETA_SUBJECT, type Check, isMember, PendingFilings, pendingPath, RECEIPT_ISSUERS, registerSummary, verifyRegister, withheldAnomaly } from "./pendingFilings";
 import { verifyCleared } from "./transactionReview";
 import { statementBasis } from "../../src/data/universe/filingHolds";
 
@@ -73,13 +75,24 @@ export function riskNoise(c:Pick<Coverage,"ticker"|"field"|"reason">,
   return Number.isFinite(betas) && Math.abs(betas)<=Math.abs(m.before)*RISK_MATERIALITY;
 }
 
-export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,withheld:string[],
-  reviews:readonly RiskReview[]=[]) {
-  const holds:string[]=[];
+/**
+ * One reason this run's comparison raises, in the words the step summary and the proposal print. `containment` is the
+ * check the issuer's own model failed, which withholds that issuer at its last published value (plan P4, owner decision
+ * D2, containment.ts). It is null where the reason holds the whole release: a shared or integrity failure (an attribution
+ * that does not reconcile, a withheld issuer displayed, a membership change), anything about an outside peer, which has
+ * no published value of its own but feeds the peer medians, and anything about the issuer the public receipt values.
+ */
+export type Issue = { ticker: string; text: string; containment: Omit<Check,"since"> | null };
+export function reviewChanges(stage: Pick<Staged,"coverageChanges"|"moves">,withheld:string[],
+  reviews:readonly RiskReview[]=[]):Issue[] {
+  const issues:Issue[]=[];
+  const add=(ticker:string,text:string,containment:Issue["containment"]=null)=>issues.push({ticker,text,
+    containment:containment && isMember(ticker) && !RECEIPT_ISSUERS.includes(ticker) ? containment : null});
   const open=(c:Coverage)=>!(isRiskField(c.field) && reviewed(reviews,c.ticker,c.field,c.before,c.after));
   const values=(before:string|number|null,after:string|number|null)=>" ("+shown(before)+" -> "+shown(after)+")";
   // A valuation acknowledgement names the beta contribution printed here.
   const attributed=(m:Move)=>values(m.before,m.after)+" betas "+shown(m.contributions.betas);
+  const beta=(subject:string)=>({kind:"beta" as const,subject});
   // These transitions have independent statement, OLS and prior-close checks.
   // Changes to method, unsupported coverage losses and unexplained residuals
   // are never auto-cleared by a large-move threshold or an acknowledgement.
@@ -87,30 +100,40 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
     const valuation=m.before!==null && m.after!==null &&
       reviewed(reviews,m.ticker,"valuation",m.before,m.after,m.contributions.betas);
     if(Math.abs(m.contributions.residual??0)>1e-6 || (m.before!=null && m.after!=null &&
-        Object.keys(m.contributions).length!==5)) holds.push(m.ticker+" incomplete attribution");
-    if(m.before!==null && m.after!==null && Math.abs(m.contributions.betas)>betaLimit({...m,before:m.before}) && !valuation)
-      holds.push(m.ticker+" beta contribution over 10%"+attributed(m));
-    if(withheld.includes(m.ticker) && m.after!==null)holds.push(m.ticker+" unresolved transaction displayed");
-    for(const reason of m.reasons) {
+        Object.keys(m.contributions).length!==5)) add(m.ticker,m.ticker+" incomplete attribution");
+    const overLimit=m.before!==null && m.after!==null && Math.abs(m.contributions.betas)>betaLimit({...m,before:m.before}) && !valuation;
+    if(overLimit) add(m.ticker,m.ticker+" beta contribution over 10%"+attributed(m),beta("valuation"));
+    // An integrity check, which holds the release: an issuer a reviewed decision withholds (a `withhold` row and its note)
+    // whose model still shows a value. An unresolved filing is not one: it withholds only its issuer (the register).
+    if(withheld.includes(m.ticker) && m.after!==null)add(m.ticker,m.ticker+" valued though a reviewed decision withholds it");
+    // Every reason the move's own figures require (moves.ts requiredReasons), whatever reasons it was supplied with: a
+    // comparison that leaves one out cannot leave out its containment.
+    for(const reason of new Set([...m.reasons,...requiredReasons(m)])) {
       if(["price move over 10%","coverage state"].includes(reason))continue;
       // OLS verification proves the slopes, not the composition of the risk pool.
-      // Hold if the beta step accounts for at least half the absolute headline
-      // move, or an unreviewed starting or peer median beta moved it materially.
+      // Hold if the beta step, in the move's direction, accounts for at least half
+      // the headline move, or an unreviewed starting or peer median beta moved it materially.
       if(reason==="headline move over 10%" && m.before!==null && m.after!==null) {
-        const risk=stage.coverageChanges.some(c=>c.ticker===m.ticker && c.blocking &&
+        const risk=stage.coverageChanges.find(c=>c.ticker===m.ticker && c.blocking &&
           (c.field==="peerBetaMedian" || c.field==="startingBeta") && open(c) && !riskNoise(c,stage.moves));
-        const betaDriven=Math.abs(m.contributions.betas) >= Math.abs(m.after-m.before)/2;
+        // Driven by the beta inputs: a beta step in the move's own direction, at least half of it. A step the other way
+        // offset the move rather than drove it (review of 7290d3c3: $100 to $112 with -$7 from the betas).
+        const betaDriven=Math.sign(m.contributions.betas)===Math.sign(m.after-m.before) &&
+          Math.abs(m.contributions.betas) >= Math.abs(m.after-m.before)/2;
         if(!risk && (!betaDriven || valuation))continue;
-        holds.push(m.ticker+" "+reason+attributed(m));
+        // The release reviews this hold on its own; a contained issuer gets one check per cause, worded for it: a beta
+        // step over its own limit (the same check as above), a move over 10% the beta inputs drove though the step is
+        // within its limit, or the open starting or peer median beta change (the same check as that change's).
+        add(m.ticker,m.ticker+" "+reason+attributed(m),beta(overLimit?"valuation":betaDriven && !valuation?"headline":risk!.field));
         continue;
       }
       if(withheld.includes(m.ticker) && m.after===null && ["availability","method"].includes(reason))continue;
-      holds.push(m.ticker+" "+reason);
+      add(m.ticker,m.ticker+" "+reason,modelCheck(m,reason));
     }
   }
   for(const c of stage.coverageChanges) {
     if(isRiskField(c.field)) {
-      if(open(c) && !riskNoise(c,stage.moves))holds.push(c.ticker+" "+c.field+" "+c.reason+values(c.before,c.after));
+      if(open(c) && !riskNoise(c,stage.moves))add(c.ticker,c.ticker+" "+c.field+" "+c.reason+values(c.before,c.after),beta(c.field));
       continue;
     }
     if(slopeNoise(c))continue;
@@ -123,9 +146,33 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
     if(withheld.includes(c.ticker) && note?.withhold && c.field==="valuation" && c.before===null &&
       c.reason==="availability or reason changed" && c.after===citedNote(note) &&
       stage.moves.some(m=>m.ticker===c.ticker && m.after===null))continue;
-    holds.push(c.ticker+" "+c.field+" "+c.reason);
+    add(c.ticker,c.ticker+" "+c.field+" "+c.reason,coverageCheck(c));
   }
-  return holds;
+  return issues;
+}
+/** The check a headline transition fails, or null where it is not the issuer's own (an addition, a removal, an attribution). */
+function modelCheck(m:Move,reason:string):Issue["containment"] {
+  const state=(v:number|null)=>v===null?"unavailable":"available";
+  if(reason==="availability") return {kind:"availability",subject:"value",from:state(m.before),to:state(m.after)};
+  if(reason==="method" && m.methods && m.methods[0]!==m.methods[1])
+    return {kind:"method",subject:"method",from:m.methods[0],to:m.methods[1]};
+  if(reason==="sign reversal" || reason==="zero baseline") return {kind:"sign",subject:"value"};
+  return null;
+}
+/** The check a blocking coverage change fails: a newly failed model check, a field the model can no longer value, a beta
+ * regression or leverage basis. Anything else holds the release. */
+function coverageCheck(c:Coverage):Issue["containment"] {
+  if(c.field==="gate" && typeof c.after==="string" && c.reason==="new failed check" && /^[a-z]+:[A-Za-z0-9-]+$/.test(c.after))
+    return {kind:"check",subject:c.after};
+  if(c.reason==="availability or reason changed" && /^[A-Za-z][A-Za-z0-9 :._-]{0,79}$/.test(c.field))
+    return {kind:"availability",subject:c.field};
+  if(BETA_SUBJECT.test(c.field)) return {kind:"beta",subject:c.field};
+  return null;
+}
+/** Every reason this run raises, in words: the whole-release holds and the contained issuers' failures alike. */
+export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,withheld:string[],
+  reviews:readonly RiskReview[]=[]) {
+  return reviewChanges(stage,withheld,reviews).map(i=>i.text);
 }
 
 export function priorClose(history:MarketHistory,prior:string,oldPrice:number) {
@@ -143,8 +190,9 @@ async function main() {
   const collected=Run.parse(inputs.run);
   assert.deepEqual({...collected,collected:run.collected},run);
   assert.deepEqual(inputs.vintages,savedVintages());
-  const {sec,updates,documents}:{sec:unknown;updates:Updates;documents:import("./eventEvidence").EventEvidence}=readJson(join(home,"mapped.json"));
-  const {reports,events,counts,details}=checkActivity(sec,prior.date,session,documents);
+  const {sec,updates,documents,failed}:{sec:unknown;updates:Updates;documents:import("./eventEvidence").EventEvidence;
+    failed:Unmapped[]}=readJson(join(home,"mapped.json"));
+  const {reports:filed,unmapped:untied,events,counts,details}=checkActivity(sec,prior.date,session,documents);
   const previous=await readManifest();
   const members:typeof previous=inputs.members;
   const tickers=previous.entries.map(e=>e.ticker);
@@ -152,13 +200,13 @@ async function main() {
   const peers=read<SavedPeers>("demo/peers").peers;
   const before=Object.fromEntries(tickers.map(t=>[t,read<CompanySnapshot>("demo/"+t)]));
   const snapshots=Object.fromEntries(tickers.map(t=>[t,before[t].financials]));
-  assert.deepEqual(Object.keys(updates).sort(),reports.map(r=>r.symbol).sort());
+  // Each report the mapping step read is applied, under its issuer's workspace; one it could not read, or that does not
+  // match its filing here, leaves the issuer's saved statements as they were and contains the issuer (plan P4).
+  const {reports,unmapped}=applyReports(filed,updates,
+    z.array(z.object({ticker:z.string(),subject:z.literal("mapping"),report:PeriodicEntry})).parse(failed),untied,snapshots,filingData,session);
   for(const report of reports) {
-    const t=report.symbol, f=updates[t], rows=snapshots[t]?snapshots:filingData;
-    checkMapped(t,f,rows[t],report,session);
-    rows[t]=f;
-    const member=members.entries.find(e=>e.ticker===t);
-    if(member) member.capturedAt=f.source.retrievedAt;
+    const member=members.entries.find(e=>e.ticker===reportTicker(report));
+    if(member) member.capturedAt=snapshots[member.ticker].source.retrievedAt;
   }
   const periods=Object.fromEntries(Object.entries(snapshots).map(([ticker,f])=>[ticker,f.source.latestFiledPeriod]));
   const expired=overrideHolds(periods);
@@ -187,9 +235,24 @@ async function main() {
   // A hold or note retires once this week's saved statements reflect its filing (filingReflected, plan P3): the issuer's
   // own 10-Q or 10-K whose figures run to a period ending on or after it, members' and outside peers' alike.
   const statements=Object.fromEntries(Object.entries({...filingData,...snapshots}).map(([t,f])=>[t,statementBasis(f)]));
-  const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>r.symbol in filingData)?filingData:undefined,
-    {pending:events.pending,releases:events.filedBasis,statements});
-  const {afterManifest:snapshot,financials,findings,coverageChanges,steps}=staged;
+  // Containment (plan P4): this run's failures in an issuer's own model or report withhold that issuer; a shared or
+  // integrity failure, or more than 10 issuers or 3% of members newly contained, holds the release.
+  const levelsFor=(gates:Record<string,string[]>):Levels=>({gates,statements:t=>statements[t] ?? null});
+  const issuesFor=(compared:Pick<Staged,"moves"|"coverageChanges">)=>
+    [...reviewChanges(compared,events.withheld,reviewsFor(session)),...unmapped.map(unmappedIssue)];
+  let decision:Decision|undefined, gates:Record<string,string[]>={};
+  const published=PendingFilings.parse(read(pendingPath));
+  const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>reportTicker(r) in filingData)?filingData:undefined,
+    {pending:events.pending,releases:events.filedBasis,statements},compared=>{
+      gates=compared.gates;
+      decision=contain(session,issuesFor(compared),published,levelsFor(gates),tickers.length);
+      if(decision.release.length) throw new ReviewHold("Unresolved moves: "+decision.release.join(", "));
+      return decision.checks;
+    });
+  const {afterManifest:snapshot,financials,coverageChanges,steps}=staged;
+  // The operator's findings name no value this run computed for a withheld or contained issuer (audit N3); the unmasked
+  // comparison is the evidence's `rows`, for the proposal verifier.
+  const findings=operatorFindings(staged.moves,new Set(staged.register.issuers.map(i=>i.ticker)));
   // Every held value is the prior register's or the prior release's own headline, and every filing that left the
   // register was cleared (both rebuilt again in verifyProposal, from main's own release).
   verifyRegister(staged.register,staged.priorRegister,staged.priorHeadlines);
@@ -197,10 +260,12 @@ async function main() {
   // Issuers that left the register: by a reviewed decision or by their saved statements.
   const released=staged.priorRegister.issuers.map(i=>i.ticker).filter(t=>!staged.register.issuers.some(i=>i.ticker===t)).sort();
   const anomaly=withheldAnomaly(staged.register,staged.priorRegister);
-  // Withheld issuers' models are compared too (stageData), so every valuation
-  // hold below still applies to them. Only reviewed transaction withholds blank.
-  const holds=explainChanges(staged,events.withheld,reviewsFor(session));
-  if(holds.length) throw new ReviewHold("Unresolved moves: "+holds.join(", "));
+  // Withheld issuers' models are compared too (stageData), so every check below still applies to them. Only reviewed
+  // transaction withholds blank. The containment the register carries is rebuilt from the comparison, as verifyProposal
+  // rebuilds it from the evidence: every issuer entering, staying in or leaving containment has its reason.
+  const contained=verifyContainment(staged.register,staged.priorRegister,issuesFor(staged),levelsFor(gates),tickers.length);
+  assert.deepEqual(contained,decision,"Containment differs from the stage's");
+  const holds=contained.release;
   const tree=candidateTree(process.cwd(),base,tickers);
   assert(tree.changes.length>0 && snapshot.date===session && snapshot.key!==prior.key);
   const evidence={durationMs:Date.now()-Date.parse(collected.collected),run:collected,snapshot,prior,...tree,counts,details,regression,withheld:events.withheld,events:events.digest,
@@ -210,7 +275,8 @@ async function main() {
     splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),
     providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
     financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds,
-    register:staged.register,released};
+    register:staged.register,released,containment:{...containmentEvidence(contained,unmapped,gates,staged.priorRegister,staged.register),
+      failed:unmapped.slice(untied.length),sec}};
   writeFileSync(join(home,"evidence.json"),JSON.stringify(evidence,null,2));
   const patch=execFileSync("git",["diff","--binary","--full-index","--no-ext-diff",base,tree.tree],{maxBuffer:350*1024*1024});
   writeFileSync(join(home,"data.patch"),patch,{flag:"wx"});
@@ -221,12 +287,27 @@ async function main() {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY!,[
     "### Friday "+session,"",market.size-1+" closes plus the index, "+regression.weekly+" weekly and "+regression.monthly+" monthly regressions.",
     counts.periodic+" periodic reports, "+details.distinctFilings+" event filings, "+counts.deferred+" deferred. Withheld for transactions "+(events.withheld.join(", ")||"none")+".",
-    staged.register.issuers.length+" issuers withheld pending SEC review; "+staged.register.releases.length+" filings noted on the filed statements (listed below).",
+    staged.register.issuers.length+" issuers withheld ("+Object.keys(contained.checks).length+" for a failed model check, "+
+      contained.newly.length+" newly); "+staged.register.releases.length+" filings noted on the filed statements (listed below).",
     Object.entries(rates).map(([k,v])=>k+" "+v.asOf).join(", ")+".",
     financials.counts.companies+" reconciled companies, "+financials.limitations.length+" known limitations.",
     snapshot.reviewed+" reviewed briefs, "+snapshot.local+" rule-based updates. "+findings.length+" explained moves.",
     "Staged candidate "+snapshot.id+". The collection outcome below says what happens to it.","",
     registerSummary(staged.register,released,anomaly),
+    containmentSummary(contained),
   ].join("\n"));
+}
+
+/**
+ * What the proposal verifier needs to rebuild this run's containment besides the comparison (verifyProposal.ts): the
+ * reports the mapping did not read, and each failing check of every issuer a check containment names on either side.
+ */
+export function containmentEvidence(decision:Decision,unmapped:readonly Unmapped[],gates:Readonly<Record<string,readonly string[]>>,
+  prior:PendingFilings,register:PendingFilings) {
+  const named=[...new Set([...prior.issuers,...register.issuers].filter(i=>i.checks?.some(c=>c.kind==="check")).map(i=>i.ticker))].sort();
+  // Who entered, stayed and left, with the rule that applied: never the comparison's text, which names this run's values.
+  return {newly:decision.newly,entered:decision.entered.map(({ticker,check})=>({ticker,check})),
+    kept:decision.kept.map(({ticker,check,reason})=>({ticker,check,reason:reason.startsWith("raised again") ? "raised again this run" : reason})),
+    released:decision.released,unmapped,gates:Object.fromEntries(named.map(t=>[t,gates[t] ?? []]))};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))void main().catch(error=>{recordHold(error); throw error;});

@@ -39,9 +39,9 @@ describe("a held specialist's brief", () => {
     // scripts/briefs.ts: the saved brief's evidence and paragraph.
     const evidence = specialistEvidence(facts, data.filingHold);
     expect(evidence).toEqual(heldFacts(hold));
-    const saved = underwriting(specialistBrief(data.kind, head, data.quote!.price, evidence, true));
+    const saved = underwriting(specialistBrief(data.kind, head, data.quote!.price, evidence, hold));
     // Regression: the page chose its paragraph from this week's model facts, so it differed from the saved brief.
-    const model = underwriting(specialistBrief(data.kind, head, data.quote!.price, facts, true));
+    const model = underwriting(specialistBrief(data.kind, head, data.quote!.price, facts, hold));
     expect(model).not.toBe(saved);
     const page = renderToStaticMarkup(createElement(KindWorkspace, { data, initialView: "memo" }));
     expect(page).toContain("The underwriting test");

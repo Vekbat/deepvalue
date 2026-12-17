@@ -61,7 +61,7 @@ export interface MemoNow {
   multiple: MemoBasis["multiple"];
   report: MemoBasis["report"];
   transaction: string | null;
-  /** Withheld for an unresolved SEC filing (src/data/universe/pending-filings.json). */
+  /** Withheld for an unresolved SEC filing or a failed weekly model check (src/data/universe/pending-filings.json). */
   held: boolean;
 }
 
@@ -76,7 +76,8 @@ export interface StaleReason { code: StaleCode; detail: string }
 /** For the page: words only. The figures behind a reason are in the refresh report (npm run memos:stale), never on the page. */
 export const STALE_TEXT: Record<StaleCode, string> = {
   // Past tense throughout: a withdrawal outlasts the change that caused it, such as a hold that has since cleared.
-  "filing-hold": "an SEC filing was held for review",
+  // The code predates model holds (plan P4); it covers an issuer withheld for either.
+  "filing-hold": "the valuation was withheld pending review",
   "new-report": "a new 10-Q or 10-K reached the statements",
   method: "the headline method changed",
   "price-move": "the share price moved more than 10%",
@@ -279,7 +280,7 @@ const unrounded = (amount: number) => (amount < 0 ? "-" : "") + dollars(Math.abs
 export function staleReasons(basis: MemoBasis, anchor: MemoAnchor, now: MemoNow): StaleReason[] {
   const reasons: StaleReason[] = [];
   const add = (code: StaleCode, detail: string) => reasons.push({ code, detail });
-  if (now.held) add("filing-hold", "Withheld pending SEC review");
+  if (now.held) add("filing-hold", "Withheld pending review");
   if ((basis.report?.accession ?? null) !== (now.report?.accession ?? null)) {
     const was = basis.report ? `${basis.report.form} filed ${basis.report.filed} (SEC ${basis.report.accession})` : "none";
     const is = now.report ? `${now.report.form} filed ${now.report.filed} (SEC ${now.report.accession})` : "none";

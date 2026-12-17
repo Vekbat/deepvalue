@@ -6,6 +6,7 @@ import baseline from "./issuer-baseline.json";
 import { EventEntry, inspectFilingQueue, PeriodicEntry } from "./submissionWindow";
 import { FactReview, periodicFacts } from "./periodicFacts";
 import { Transient } from "./sources";
+import { IssuerDataError } from "../../src/data/providers/types";
 
 // One submission page per issuer, even for multiple listed share classes.
 // The directory check has already validated the symbol-to-CIK relationships.
@@ -92,8 +93,21 @@ function savedPeriods() {
   return periods;
 }
 
+/**
+ * The periodic reports the published register's issuers are contained for because the mapping did not read them (plan
+ * P4, containment.ts): by accession. Each stays behind its issuer's saved statements until a later report is read.
+ */
+type Register = { issuers: { checks?: { kind: string; report?: { cik: string; accession: string } }[] }[] };
+/** A periodic report's identity: its issuer and accession, since co-registrants file one accession under each CIK. */
+export const reportKey = (report: { cik: string; accession: string }): string => report.cik + "/" + report.accession;
+export function unreadReports(register: Register =
+  JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")) as Register): ReadonlySet<string> {
+  return new Set(register.issuers.flatMap(i => i.checks ?? []).flatMap(c => c.kind === "report" && c.report ? [reportKey(c.report)] : []));
+}
+
 type Reader = (cik: string) => Promise<Uint8Array>;
-export async function inspectActivity(previous: string, session: string, load: Reader, loadFacts?: Reader, mapped: ReadonlyMap<string, string> = savedPeriods()): Promise<Activity> {
+export async function inspectActivity(previous: string, session: string, load: Reader, loadFacts?: Reader,
+  mapped: ReadonlyMap<string, string> = savedPeriods(), unread: ReadonlySet<string> = unreadReports()): Promise<Activity> {
   if (closeInstant(previous) >= closeInstant(session) || Date.parse(closeInstant(session)) > Date.now())
     throw Error("SEC observation window has not closed");
   const deadline = Date.now() + 30 * 60_000;
@@ -110,8 +124,9 @@ export async function inspectActivity(previous: string, session: string, load: R
       const through = mapped.get(cik);
       const window = inspectFilingQueue(body,cik,previous,session,through);
       // A pre-window report cannot be certified as fresh activity. Hold the
-      // issuer until its missing period has been mapped and reconciled.
-      if (!through || window.catchUp?.length) {
+      // issuer until its missing period has been mapped and reconciled, unless
+      // the published register already contains the issuer for that report.
+      if (!through || window.catchUp?.some(report => !unread.has(reportKey(report)))) {
         failures.push(symbols[0]);
         continue;
       }
@@ -133,15 +148,19 @@ export async function inspectActivity(previous: string, session: string, load: R
   if (loadFacts && !interrupted) for (const { reports } of changes) {
     if (!reports.length) continue;
     if (Date.now() >= deadline) break;
+    // Only a condition of the issuer's own facts is a review result: "invalid", and its issuer is contained (plan P4).
+    // Anything else, an outage, a page that is not this issuer's Company Facts or an error in this code, leaves this and
+    // every later review interrupted, which stops the stage to be retried (review of 7290d3c3: an HTML page served with
+    // a 200 read as ROST's invalid facts, and contained ROST).
     try {
       const bytes = await loadFacts(reports[0].target.cik);
-      for (const item of reports) {
-        try { item.review = periodicFacts(bytes, item.target, session); }
-        catch { item.review = "invalid"; }
-      }
-    } catch (error) {
-      if (error instanceof Transient) break;
-      for (const item of reports) item.review = "invalid";
+      const reviews = reports.map(item => {
+        try { return periodicFacts(bytes, item.target, session); }
+        catch (error) { if (error instanceof IssuerDataError) return "invalid" as const; throw error; }
+      });
+      reports.forEach((item, i) => { item.review = reviews[i]; });
+    } catch {
+      break;
     }
   }
   return Activity.parse({schema:2,previous,session,sampled:new Date().toISOString(),expected:issuers.size,checked,

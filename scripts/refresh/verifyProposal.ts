@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
-import { readFileSync,writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync } from "node:fs";
+import { dirname,join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { sha,digest } from "../../src/data/contentDigest";
@@ -15,7 +16,16 @@ import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
 import { PendingFilings, publishedHeadlines, verifyRegister } from "./pendingFilings";
-import { verifyCleared } from "./transactionReview";
+import { reviewChanges } from "./liveStage";
+import { type Unmapped, unmappedIssue, verifyContainment, verifyGates } from "./containment";
+import { PeriodicEntry } from "./submissionWindow";
+import { readableReports, reportTicker } from "./liveFilings";
+import { type Activity, activityCounts, reportKey, reviewCounts } from "./secActivity";
+import { SecProbeReport } from "./secProbe";
+import { compare, compareCoverage, coverageReasons, type Move, requiredReasons } from "./moves";
+import { isDeepStrictEqual } from "node:util";
+import { z } from "zod";
+import { reviewTransactions, verifyCleared } from "./transactionReview";
 import { statementBasis, type StatementBasis } from "../../src/data/universe/filingHolds";
 
 // A review verdict is final for this Friday: record it so the catch-up crons
@@ -38,6 +48,135 @@ export async function verifyHeld(register:PendingFilings,priorRegister:PendingFi
   const { screenRows } = await import("../../src/components/landing/screenData");
   verifyRegister(register,priorRegister,publishedHeadlines(await screenRows()));
   verifyCleared(register,priorRegister,statements);
+}
+
+/**
+ * The week's periodic reports, classified here from the SEC activity the evidence carries (its digest is the evidence's
+ * `sec`), never from the stage's own classification: each report once, by accession; none interrupted or not requested;
+ * each the mapping could read either read (`read`: in the candidate's saved statements) or among the mapping step's
+ * failures (`failed`); every other one not read and not in the saved statements. Returns every report not read, from
+ * which the containment is rebuilt. `saved` gives the accessions an issuer's candidate statements cite, or null for an
+ * issuer the candidate saves no statements for.
+ */
+export function verifyReports(activity:Activity,read:readonly {cik:string;accession:string}[],failed:readonly Unmapped[],
+  saved:(ticker:string)=>ReadonlySet<string>|null):Unmapped[] {
+  const {counts}=reviewCounts(activity);
+  assert(!counts.interrupted && !counts["not-requested"],"Unreconciled periodic reports: a review was interrupted or not requested");
+  const {reports:readable,unmapped:untied,reviewed}=readableReports(activity.changes);
+  const keys=reviewed.map(r=>r.ticker+"/"+r.accession);
+  assert.equal(new Set(keys).size,keys.length,"Duplicate periodic report");
+  assert.equal(reviewed.length,activityCounts(activity).periodic,"Periodic reports differ from the window");
+  // Every report by its issuer and accession: co-registrants file one accession under each of their CIKs.
+  const readableBy=new Map(readable.map(r=>[reportKey(r.reports[0].target),r]));
+  // The mapping step's failures: each one of this window's readable reports, once.
+  const failures=new Map<string,Unmapped>();
+  for(const row of failed) {
+    const id=reportKey(row.report), report=readableBy.get(id);
+    assert(report && reportTicker(report)===row.ticker && row.subject==="mapping" && isDeepStrictEqual(row.report,report.reports[0].target) &&
+      !failures.has(id),row.ticker+" "+row.report.accession+" is not a readable report of this window");
+    failures.set(id,row);
+  }
+  // Read: exactly the readable reports that did not fail, each once.
+  const reading=new Set(read.map(reportKey));
+  assert.equal(reading.size,read.length,"A report is read twice");
+  assert.deepEqual([...reading].sort(),[...readableBy.keys()].filter(a=>!failures.has(a)).sort(),"Reports read differ from the window's readable reports");
+  for(const [id,report] of readableBy) {
+    const ticker=reportTicker(report), {accession}=report.reports[0].target;
+    const cites=saved(ticker)?.has(accession) ?? false;
+    if(reading.has(id)) assert(cites,ticker+" "+accession+" read but not in the saved statements");
+    else assert(!cites,ticker+" "+accession+" in the saved statements but not read");
+  }
+  for(const {ticker,report} of untied) assert(!saved(ticker)?.has(report.accession),ticker+" "+report.accession+" in the saved statements without tying");
+  return [...untied,...failures.values()];
+}
+
+type Headline = Parameters<typeof compare>[0][number] & { gap?: number | null };
+type Company = Parameters<typeof compareCoverage>[0][number];
+/** A release's models as reconcile.ts audits them (each member's headline and checks), and its beta regressions. */
+export type Models = { headlines: readonly Headline[]; companies: readonly Company[]; betas: Parameters<typeof compareCoverage>[2] };
+
+const OFFLINE = join(dirname(fileURLToPath(import.meta.url)), "offline.cjs");
+/**
+ * reconcile.ts over the checkout at `root`, in its own process with the network off, as the stage runs it on each side
+ * (stageData.ts): every member's unmasked headline and failing checks, and the beta regressions saved there.
+ */
+export function reconciledModels(root: string, scratch: string): Models {
+  const out = join(scratch, "financials-" + randomUUID() + ".json");
+  execFileSync(process.execPath, ["--conditions=react-server", "--import", "tsx", "scripts/refresh/reconcile.ts", "--out", out], {
+    cwd: root, stdio: ["ignore", "ignore", "inherit"], timeout: 10 * 60 * 1000,
+    // Only what reconcile needs, as the stage runs it: no token or contact reaches it, and it reads no network.
+    env: Object.fromEntries(Object.entries({ PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: process.env.NODE_ENV,
+      DATA_MODE: "demo", NEXT_TELEMETRY_DISABLED: "1", NODE_OPTIONS: "--require " + OFFLINE }).filter(([, v]) => v !== undefined)) as unknown as NodeJS.ProcessEnv,
+  });
+  const report = JSON.parse(readFileSync(out, "utf8"));
+  assert(report.ok, "The models do not reconcile");
+  return { headlines: report.headlines, companies: report.companies,
+    betas: JSON.parse(readFileSync(join(root, "src/data/reference/betas.json"), "utf8")).betas };
+}
+
+/**
+ * The candidate tree, checked out on its own under `scratch` (here it is only in the index), with this checkout's
+ * packages. verifyTree has already required that it changes data paths alone, so its code is this checkout's.
+ */
+export function checkoutTree(tree: string, scratch: string): string {
+  const root = join(scratch, "candidate");
+  const env = { ...process.env, GIT_INDEX_FILE: join(scratch, "candidate.index") };
+  execFileSync("git", ["read-tree", tree], { env });
+  execFileSync("git", ["checkout-index", "--all", "--force", "--prefix=" + root + "/"], { env });
+  symlinkSync(join(process.cwd(), "node_modules"), join(root, "node_modules"), "dir");
+  return root;
+}
+
+/** The models main publishes from and the candidate tree computes, each reconciled on its own tree. */
+export function releaseModels(tree: string, home: string): { prior: Models; candidate: Models } {
+  const scratch = mkdtempSync(join(home, "models-"));
+  try {
+    return { prior: reconciledModels(process.cwd(), scratch), candidate: reconciledModels(checkoutTree(tree, scratch), scratch) };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The comparison the evidence carries, rebuilt here from the models main and the candidate compute (`prior` and
+ * `candidate`, releaseModels): every member is in it once; each move starts from main's own unmasked headline and price,
+ * a held issuer's included, and ends at the candidate's, with each side's method, and names every reason those figures
+ * require; the coverage comparison is the one their checks and betas give. Only the attribution is the stage's, and
+ * reviewChanges and the proposal review check it. Returns each member's failing checks in the candidate, which
+ * containment is measured against. (Review of 7290d3c3: a comparison that dropped GOOGL's change from DCF to peer
+ * EV/EBITDA and its reason passed, and so did one that set 15 members unavailable.)
+ */
+export function verifyComparison(rows:readonly Move[],coverageChanges:readonly {ticker:string;field:string;before:unknown;after:unknown;reason:string;blocking:boolean}[],
+  prior:Models,candidate:Models):Record<string,string[]> {
+  const derived=new Map(compare([...prior.headlines],[...candidate.headlines]).map(m=>[m.ticker,m]));
+  assert.deepEqual(rows.map(m=>m.ticker).sort(),[...derived.keys()].sort(),"The comparison's issuers differ from the models");
+  for(const m of rows) {
+    const d=derived.get(m.ticker)!;
+    assert(m.before===d.before && (m.priorPrice ?? null)===d.priorPrice,m.ticker+" comparison does not start from main's model");
+    assert(m.after===d.after && m.change===d.change && m.quote===d.quote && isDeepStrictEqual(m.methods,d.methods),
+      m.ticker+" comparison does not end at the candidate's model");
+    const missing=[...new Set([...d.reasons,...requiredReasons(m)])].filter(r=>!m.reasons.includes(r));
+    assert(!missing.length,m.ticker+" comparison omits "+missing.join(", "));
+  }
+  for(const c of coverageChanges) {
+    const allowed=coverageReasons(c as never);
+    assert(allowed.some(a=>a.reason===c.reason && a.blocking===c.blocking),
+      c.ticker+" "+c.field+" "+c.reason+" does not match its values");
+  }
+  assert.deepEqual(coverageChanges,compareCoverage([...prior.companies],[...candidate.companies],prior.betas,candidate.betas),
+    "The coverage comparison differs from the models");
+  return Object.fromEntries(candidate.companies.map(c=>[c.ticker,[...c.warnings]]));
+}
+
+/**
+ * The issuers a reviewed decision withholds, from the SEC activity and the decisions on main (transactionReview.ts), never
+ * the evidence's list (`listed`), which must agree: a listed issuer's availability and method changes are excused
+ * (Gemini review of 7290d3c3: 15 members listed as withheld, with an empty register, set no value and passed).
+ */
+export function verifyWithheld(activity:Activity,prior:PendingFilings,listed:readonly string[]):string[] {
+  const withheld=reviewTransactions(activity,[],prior).withheld;
+  assert.deepEqual([...listed].sort(),withheld,"Withheld issuers differ from the decisions on record");
+  return withheld;
 }
 
 // Runs on the unmodified trusted main checkout, without a write token.
@@ -76,7 +215,15 @@ async function main() {
   assert.equal(report.quotes,snapshot.companies+snapshot.outsidePeers);
   assert.equal(report.issuers,report.quotes+3);
   assert.equal(report.minorityClaims.length,6);
-  assert.equal(report.details.counts.tied,report.counts.periodic);
+  // Every periodic report this week, classified here from the SEC activity itself (plan P4).
+  const unread=z.object({ticker:z.string(),subject:z.enum(["tie","mapping","multiple"]),report:PeriodicEntry});
+  const containment=z.object({unmapped:z.array(unread),failed:z.array(unread),sec:z.unknown(),
+    gates:z.record(z.string(),z.array(z.string()))}).parse(report.containment);
+  assert.equal(digest(containment.sec),report.sec,"SEC activity differs from the evidence");
+  const sec=SecProbeReport.parse(containment.sec);
+  assert(sec.success && sec.activity && sec.activity.previous===previous.date && sec.activity.session===snapshot.date &&
+    !sec.activity.interrupted && sec.activity.checked===sec.activity.expected && !sec.activity.failures.length,"Incomplete SEC submissions window");
+  assert.deepEqual(activityCounts(sec.activity),report.counts,"SEC counts differ from the activity");
   assert.equal(report.rows.length,snapshot.companies);
   assert.deepEqual(report.rows.map((r:{ticker:string})=>r.ticker).sort(),members.sort());
   // The withheld issuers in the evidence must be exactly the register the candidate publishes.
@@ -95,6 +242,31 @@ async function main() {
     const company=outside[ticker];
     return company ? statementBasis(company) : null;
   });
+  // Each report read is in the candidate's saved statements and each one not read is not; the reports not read are
+  // classified here, and the stage's list must agree.
+  const company=(ticker:string):{filings:readonly {accession:string}[]}|undefined=>{
+    if(members.includes(ticker)) return show("src/data/demo/"+ticker+".json").financials;
+    outside??=show("src/data/reference/outside-filings.json") as Record<string,Parameters<typeof statementBasis>[0]>;
+    return outside[ticker];
+  };
+  const unmapped=verifyReports(sec.activity,report.filings,containment.failed,ticker=>{
+    const saved=company(ticker);
+    return saved ? new Set(saved.filings.map(f=>f.accession)) : null;
+  });
+  assert.deepEqual(containment.unmapped,unmapped,"The reports not read differ from the SEC activity's");
+  // The comparison, rebuilt from the models main and the candidate tree compute, each reconciled on its own tree; the
+  // failing checks containment is measured against are the candidate's own.
+  const models=releaseModels(tree,home);
+  const gates=verifyComparison(report.rows,report.coverageChanges,models.prior,models.candidate);
+  for(const [ticker,failing] of Object.entries(containment.gates))
+    assert(isDeepStrictEqual(failing,gates[ticker] ?? []),ticker+" failed checks differ from the candidate's model");
+  const withheld=verifyWithheld(sec.activity,priorRegister,report.withheld);
+  // Containment, rebuilt from that comparison: a reason for every issuer entering, staying in and leaving it, the limit,
+  // and no shared failure (containment.ts).
+  const statements=(ticker:string)=>members.includes(ticker) ? statementBasis(show("src/data/demo/"+ticker+".json").financials) : null;
+  verifyGates(priorRegister,register,gates,report.coverageChanges);
+  verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
+    withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue)],{gates,statements},members.length);
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
     const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],
@@ -118,7 +290,7 @@ async function main() {
   const requiredProviders=[...weeklyPolicy.required];
   const decision=verdict({run,snapshot,previous,tree,pathsHash,origin:"live",partial:false,
     requiredProviders,approvedProviders:report.providers,reviewRequired:true,
-    ...proposalReview({...report,priorRegister},periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
+    ...proposalReview({...report,withheld,priorRegister},periods,snapshot.id,[receipts.financials.evidence,receipts.moves.evidence,receipts.test.evidence],
       reviewsFor(snapshot.date)),
     checks:checks.map(step=>({step,snapshot:snapshot.id,tree,result:"passed",...receipts[step],
       attempts:step in checked?ci.run_attempt:1}))},weeklyPolicy);

@@ -50,6 +50,19 @@ export class CompanyNotFoundError extends Error {
   }
 }
 
+/**
+ * An issuer's own SEC data fails a check: its filing's instance does not balance or reconcile its cash, its facts
+ * conflict or contradict its submissions, or its report's facts are not yet published. The weekly refresh withholds that
+ * issuer at its last published value (plan P4, scripts/refresh/liveFilings.ts containedFailure). Never an outage, a
+ * response that is not the document asked for, or a programming error: those stop the refresh, to be fixed or retried.
+ */
+export class IssuerDataError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "IssuerDataError";
+  }
+}
+
 /** The source could not be reached or refused the request; the message says which and why. */
 export class ProviderUnavailableError extends Error {
   constructor(

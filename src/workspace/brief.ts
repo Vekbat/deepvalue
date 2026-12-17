@@ -9,7 +9,7 @@ import type { KindHeadline } from "./kinds/types";
 import type { MemoFactsInput } from "./memoFacts";
 import { longDate, percent, perShare } from "./format";
 import { caseValuationNotice } from "./valuationNotice";
-import { heldValuation, holdReason, type FilingHold } from "@/data/universe/filingHolds";
+import { contained, heldFor, heldValuation, holdParts, holdReason, type FilingHold } from "@/data/universe/filingHolds";
 import type { DatedPin, MemoBasis } from "./datedMemo";
 
 export interface SavedBrief {
@@ -126,15 +126,20 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
   const ticker = company.identity.ticker;
   // Withheld exactly as the evidence below it, the Overview and the workbook's Cover: no value per share by any method.
   const withheld = caseValuationNotice(company, lens, subject.ebitda, base, comps.result.implied);
-  // Held for an unresolved SEC filing: the brief states no value. The filing notice beside it carries the value last
-  // published and the filing awaiting review. A reporting discrepancy, when there is one too, keeps its own caveat.
+  // Held for an unresolved SEC filing, or contained because its own model or report failed a weekly check (plan P4): the
+  // brief states no value. The notice beside it carries the value last published and why it is withheld. A reporting
+  // discrepancy, when there is one too, keeps its own caveat.
   if (lens?.filingHold) {
-    const basis = lens.withheld !== undefined && lens.withheld !== holdReason(lens.filingHold);
-    return { headline: `${name}'s valuation is withheld pending SEC review`,
+    const hold = lens.filingHold;
+    const basis = lens.withheld !== undefined && lens.withheld !== holdReason(hold);
+    return { headline: `${name}'s valuation is withheld pending ${heldFor(hold)}`,
       // The release gate admits a memo without sections only under this opening.
-      summary: "The model cannot support a base case while a recent SEC filing awaits review. No current value per share is stated until a reviewer records a decision.",
-      sections, caveats: ["Valuation withheld pending SEC review. The filing notice gives the value last published and the filing awaiting review.",
-        ...(basis ? ["The reporting basis also differs from the filing. See the reporting discrepancy in the evidence below."] : [])] };
+      summary: "The model cannot support a base case while " + heldWhile(hold) + ". No current value per share is stated until " +
+        (contained(hold) ? "the hold ends." : "a reviewer records a decision."),
+      sections, caveats: [contained(hold)
+        ? `Valuation withheld pending ${heldFor(hold)}. The notice gives the value last published and why it is withheld.`
+        : "Valuation withheld pending SEC review. The filing notice gives the value last published and the filing awaiting review.",
+      ...(basis ? ["The reporting basis also differs from the filing. See the reporting discrepancy in the evidence below."] : [])] };
   }
   if (withheld && !lens?.withheld) {
     return { headline: `Resolve the review before valuing ${name}`,
@@ -216,11 +221,25 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
  * shows none of the model evidence while the hold stands, and no memo is written from it (src/app/api/ai/memo).
  */
 export function heldFacts(hold: FilingHold): { group: string; label: string; value: string }[] {
+  // A filing hold keeps its group and labels; a contained issuer's (plan P4) name the model review instead.
+  const group = contained(hold) ? "Valuation hold" : "Filing hold";
+  // The reason in bounded parts (holdParts), so no fact exceeds the memo request's limit however many filings and checks
+  // hold the issuer; the first part repeats the values last published, stated above.
+  const parts = holdParts(hold).slice(1);
+  const checks = parts.filter((part) => part.label === "Model review").length;
+  let check = 0;
   return [
-    { group: "Filing hold", label: "Valuation", value: "Withheld pending SEC review." },
-    { group: "Filing hold", label: "Value last published", value: heldValuation(hold.held) },
-    { group: "Filing hold", label: "Filings awaiting review", value: holdReason(hold) },
+    { group, label: "Valuation", value: `Withheld pending ${heldFor(hold)}.` },
+    { group, label: "Value last published", value: heldValuation(hold.held) },
+    ...parts.map((part) => ({ group, value: part.text,
+      label: part.label === "Model review" ? (checks > 1 ? "Why it is withheld, " + ++check + " of " + checks : "Why it is withheld") : part.label })),
   ];
+}
+
+/** What a held issuer's brief waits on, in a clause: "a recent SEC filing awaits review" and the rest. */
+function heldWhile(hold: FilingHold): string {
+  if (!contained(hold)) return "a recent SEC filing awaits review";
+  return hold.events.length ? "a recent SEC filing and the weekly model review are unresolved" : "the weekly model review is unresolved";
 }
 
 /**
@@ -233,10 +252,11 @@ export function specialistEvidence(facts: readonly Fact[], hold: FilingHold | nu
 }
 
 /**
- * The local brief for a specialist. withheld: the issuer is held for an unresolved SEC filing, so the brief states no
- * value and no comparison with the price; the page's filing notice carries the last published value and the citations.
+ * The local brief for a specialist. hold: the issuer is held for an unresolved SEC filing or contained by a failed weekly
+ * check (plan P4), so the brief states no value and no comparison with the price; the page's notice carries the last
+ * published value and the citations.
  */
-export function specialistBrief(kind: SectorKind, head: KindHeadline, price: number | null, facts: Fact[], withheld = false): Memo {
+export function specialistBrief(kind: SectorKind, head: KindHeadline, price: number | null, facts: Fact[], hold?: FilingHold | null): Memo {
   const has = (pattern: RegExp) => facts.some(f => pattern.test(f.label));
   const [headline, test] = {
     bank: ["What return can the bank earn after retaining capital?", has(/ROTCE the price implies/) ? "Compare the return on tangible equity implied by the price with the terminal return on equity held at the same capital target. Using the reported return on all equity would mix operating performance with the size of the capital buffer. Stress credit losses before counting on buybacks." : "Check the earnings left after rebuilding required capital. A larger balance sheet adds value only if the incremental return covers the cost of equity."],
@@ -244,7 +264,9 @@ export function specialistBrief(kind: SectorKind, head: KindHeadline, price: num
     reit: ["What would support the implied property yield?", has(/outside NOI/) ? "The property valuation omits revenue outside rental income. Estimate the recurring earnings behind those fees before attributing the full difference to property cap rates." : "Compare the cap rate implied by the price with yields on similar properties after adjusting for lease terms. Deduct recurring leasing costs and maintenance spending before treating funds from operations as distributable cash."],
     parts: ["Which parts can support the group valuation?", has(/performance fees/i) ? "Separate fee-related earnings from carried interest. Test the effect of slower fundraising on recurring fees before giving any credit for future realizations." : "Reconcile segment values with corporate costs, holding company debt and minority interests. Check whether distributions from the largest businesses can actually reach the parent before applying a group discount."],
   }[kind] as [string, string];
-  const summary = withheld ? "The valuation is withheld pending SEC review of a recent filing. No current value per share is stated until a reviewer records a decision."
+  const summary = hold ? (contained(hold)
+      ? `The valuation is withheld pending ${heldFor(hold)}. No current value per share is stated until the hold ends.`
+      : "The valuation is withheld pending SEC review of a recent filing. No current value per share is stated until a reviewer records a decision.")
     : head.perShare == null || price == null ? "A direct price comparison is unavailable. Resolve the missing inputs before interpreting any discount."
     : `At ${perShare(price)}, the shares trade ` + (head.low != null && head.high != null && price >= head.low && price <= head.high
       ? "inside the modeled range. The midpoint alone offers little evidence of mispricing."

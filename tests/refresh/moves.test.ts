@@ -1,5 +1,5 @@
 import { expect,it,vi } from "vitest";
-import { compare,compareCoverage } from "../../scripts/refresh/moves";
+import { compare,compareCoverage,operatorFindings,type Move } from "../../scripts/refresh/moves";
 import { applySplit } from "@/data/mapping/splits";
 import { loadSnapshot } from "@/data/providers/demo";
 vi.mock("server-only",()=>({}));
@@ -48,4 +48,18 @@ it("withholds a specialist split before mutating any historical or sector share 
   const previous=structuredClone(company);
   expect(()=>applySplit(company,{date:"2026-12-18",numerator:2,denominator:1})).toThrow("specialist split");
   expect(company).toEqual(previous);
+});
+
+it("names a withheld or contained issuer's reasons in the operator's findings, never a value this run computed (review 7)",()=>{
+  const move=(ticker:string,before:number,after:number,reasons:string[]):Move=>({ticker,before,after,change:(after-before)/before,quote:0,
+    priorPrice:null,reasons,contributions:{"quotes, actions and filings":0,rates:0,betas:after-before,"minority claims":0,residual:0}});
+  // The Dec 18 rehearsal printed Freeport's and Alphabet's current values in the findings.
+  const moves=[move("FCX",3.13135761324,5.3891113066,["headline move over 10%"]),move("GOOGL",310.2,264.6696462261,["method"]),
+    move("ITW",250,280,["headline move over 10%"]),move("MSFT",400,401,[])];
+  const findings=operatorFindings(moves,new Set(["FCX","GOOGL"]));
+  expect(findings).toEqual([{ticker:"FCX",reasons:["headline move over 10%"],withheld:true},{ticker:"GOOGL",reasons:["method"],withheld:true},moves[2]]);
+  const text=JSON.stringify(findings);
+  for(const value of ["5.389","3.131","264.66","310.2"]) expect(text).not.toContain(value);
+  // The unmasked comparison stays whole, for the proposal verifier.
+  expect(moves[0].after).toBe(5.3891113066);
 });

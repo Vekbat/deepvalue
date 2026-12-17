@@ -8,6 +8,7 @@ import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { atKindDefaults } from "@/workspace/kinds/store";
 import { industryName, perShare } from "@/workspace/format";
 import { dateFormat, IconButton, RangeBar } from "./CompanyBar";
+import { heldFor } from "@/data/universe/filingHolds";
 
 /** The company in view, its price, the method it is valued on, and undo: the operating bar without the cases. */
 /** "Net asset value" → "net asset value", but "EV/EBITDA against peers" and "P/E against peers" keep their capitals. */
@@ -48,7 +49,7 @@ export function KindCompanyBar() {
         </p>
         <p className="text-note leading-snug text-shell-ink-2 max-[47.5rem]:hidden">
           {filingHold ? (
-            <span className="font-semibold text-shell-ink">Valuation withheld pending SEC review</span>
+            <span className="font-semibold text-shell-ink">Valuation withheld pending {heldFor(filingHold)}</span>
           ) : (
             <><span className="font-semibold text-shell-ink">Valued on:</span> {lowerFirst(spec.headline(results).method)}</>
           )}

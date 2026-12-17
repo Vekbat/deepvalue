@@ -125,7 +125,7 @@ const receipt = {
   tree: validated.tree, pathsHash: validated.pathsHash, files: validated.changes.length,
   frozen: proof, independentTree: proofOfTree.localDataTree, prior: MarketManifest.parse(summary.beforeManifest),
   actual: MarketManifest.parse(summary.afterManifest), coverage: summary.coverage, financials: summary.financials,
-  review: summary.findings.length, coverageHolds: summary.holds, elapsedMs: Date.now() - started,
+  review: summary.findings.length, coverageHolds: summary.holds, contained: summary.contained, elapsedMs: Date.now() - started,
 };
 writeFileSync(join(home, "receipt.json"), JSON.stringify(receipt, null, 2), { flag: "wx" });
 const report = [
@@ -133,6 +133,8 @@ const report = [
   "Base " + base + " · tree " + receipt.tree + " · " + receipt.files + " files",
   "Snapshot " + receipt.actual.id + " · Terminal " + receipt.actual.key,
   receipt.review + " moves for review · " + receipt.coverageHolds + " coverage holds",
+  receipt.contained.newly.length + " issuers newly contained · " + (receipt.contained.applied
+    ? receipt.contained.issuers.length + " contained in the tree" : "a live run would hold the release (" + receipt.contained.release.length + " reasons)"),
   full ? "Identical replay in " + duplicateMs + " ms. Restored " + receipt.prior.key + " after the loopback 503." : "Construction check only.",
   "Fixture checks complete. No publication. " + receipt.elapsedMs + " ms", "",
 ].join("\n\n");
