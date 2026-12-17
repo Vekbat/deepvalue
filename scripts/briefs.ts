@@ -22,7 +22,7 @@ import { filingHold, latestPeriodic } from "../src/data/universe/filingHolds";
 import { reviewChanges } from "./universe/briefReview";
 import { readArchive, verifyResearch } from "../src/workspace/research";
 import { createHash } from "node:crypto";
-import { STALE_TEXT, cents, memoAnchor, staleReasons, storedEvidence, withdrawal, type DatedPin, type MemoBasis, type MemoNow, type StaleReason } from "../src/workspace/datedMemo";
+import { STALE_TEXT, cents, hasWithdrawal, memoAnchor, staleReasons, storedEvidence, withdrawal, type DatedPin, type MemoBasis, type MemoNow, type StaleReason } from "../src/workspace/datedMemo";
 import { MEMO_BASIS, readMemoBasis, type MemoBasisFile } from "../src/workspace/memoBasis";
 
 // Reviewed memos for the current snapshot (the Dec 8 drafts stay with the
@@ -146,13 +146,15 @@ async function run() {
     // historical review. Otherwise the reasons queue a fresh review.
     // An issuer held for an unresolved SEC filing never keeps a reviewed memo: it described a valuation that is
     // not published while the hold stands (src/data/universe/pending-filings.json).
-    const draft = !held && drafts[ticker]?.digest === digest ? drafts[ticker] : undefined;
+    const before = previous[ticker];
+    const priorPin = before && "memo" in before ? before.dated : undefined;
+    const review = drafts[ticker];
+    const draft = !held && review?.digest === digest && !hasWithdrawal(priorPin, review) ? review : undefined;
     if (held) reasons.push("filing hold");
     if (!draft && reasons.length) reviewQueue[ticker] = reasons;
     // Dated research. A memo pinned on this evidence fixes its basis, which must agree with the model it was reviewed
     // on. A memo the evidence has moved away from keeps its own evidence and close: it stays, dated, unless a rule
     // withdraws it (src/workspace/datedMemo.ts). Neither changes the memo or what the page shows as current.
-    const review = drafts[ticker];
     const report = latestPeriodic(company.filings, company.identity.cik);
     const now: MemoNow = {
       asOf, price: quote.price, headline, range, method, multiple, held,
@@ -195,8 +197,7 @@ async function run() {
           errors.push([ticker, "Dated memo does not verify against its stored evidence"]);
         } else {
           const found = staleReasons(fixed, anchor, now);
-          const before = previous[ticker];
-          const withdrawn = withdrawal(before && "memo" in before ? before.dated : undefined,
+          const withdrawn = withdrawal(priorPin,
             { digest: review.digest, reviewDigest: review.reviewDigest }, found.map(r => r.code), asOf);
           if (withdrawn === null) errors.push([ticker, "The published withdrawal of this memo cannot be read"]);
           dated = { digest: review.digest, reviewDigest: review.reviewDigest, asOf: anchor.asOf, cik: fixed.cik, company: fixed.company, ...(withdrawn ?? {}) };

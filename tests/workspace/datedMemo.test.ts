@@ -4,7 +4,7 @@ import { memoSegments, memoText } from "@/ai/memoText";
 import type { Memo } from "@/ai/memo";
 import { evidenceKey, unsupportedDates } from "@/workspace/brief";
 import {
-  STALE_AFTER_DAYS, STALE_CODES, STALE_TEXT, anchorLabels, cents, closeLabel, closePeriod, daysBetween, isoDate, memoAnchor, movedOver10,
+  STALE_AFTER_DAYS, STALE_CODES, STALE_TEXT, anchorLabels, cents, closeLabel, closePeriod, daysBetween, hasWithdrawal, isoDate, memoAnchor, movedOver10,
   staleCodes, staleReasons, staleSentence, storedEvidence, withdrawal, type DatedPin, type MemoAnchor, type MemoBasis, type MemoNow,
 } from "@/workspace/datedMemo";
 import { MEMO_BASIS, readMemoBasis } from "@/workspace/memoBasis";
@@ -272,6 +272,18 @@ describe("the staleness rules", () => {
 describe("withdrawal, which only a new reviewed memo undoes", () => {
   const memo = { digest: "a".repeat(64), reviewDigest: "b".repeat(64) };
   const pin = (change: Partial<DatedPin> = {}): DatedPin => ({ ...memo, asOf: "2026-12-11", cik: "0000000001", company: "Example", ...change });
+
+  it("blocks a matching evidence pin until a new review, even when the previous withdrawal is unreadable", () => {
+    const held = pin({ stale: ["filing-hold"], withdrawn: "2026-12-11" });
+    expect(hasWithdrawal(held, memo)).toBe(true);
+    expect(withdrawal(held, memo, [], held.asOf)).toEqual({ stale: held.stale, withdrawn: held.asOf });
+    expect(hasWithdrawal(pin({ withdrawn: "2026-12-18" }), memo)).toBe(true);
+    const future = { ...held, withdrawn: "2026-12-18" };
+    expect(hasWithdrawal(future, memo)).toBe(true);
+    expect(withdrawal(future, memo, [], held.asOf)).toBeNull();
+    expect(hasWithdrawal(held, { ...memo, reviewDigest: "c".repeat(64) })).toBe(false);
+    expect(hasWithdrawal(pin(), memo)).toBe(false);
+  });
 
   it("starts at the close a rule first fires", () => {
     expect(withdrawal(undefined, memo, [], "2026-12-18")).toBeUndefined();

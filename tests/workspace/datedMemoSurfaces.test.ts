@@ -145,11 +145,17 @@ const snapshot = (ticker: string): Snapshot => (snapshots ??= new Map(Object.key
   [t, JSON.parse(readFileSync(`src/data/demo/${t}.json`, "utf8")) as Snapshot]))).get(ticker)!;
 
 describe("the published index on the snapshot under test", () => {
-  it("pins every unheld memo while the snapshot is still at the close the memos were reviewed on", () => {
+  it("pins every unheld, never-withdrawn memo while the snapshot is still at the close the memos were reviewed on", async () => {
     // Unchanged evidence serves exactly what it served before: the reviewed memo as the current one, nothing dated.
     for (const ticker of Object.keys(drafts)) {
       if (snapshot(ticker).quote.asOf !== REVIEWED || held(ticker)) continue;
       const entry = index[ticker]!;
+      if ("memo" in entry && entry.dated?.withdrawn) {
+        expect(entry.dated.withdrawn, ticker).toBe(REVIEWED);
+        expect(entry.dated.stale, ticker).toContain("filing-hold");
+        expect(await savedMemoFor(ticker), ticker).toBeUndefined();
+        continue;
+      }
       expect("reviewDigest" in entry && !("memo" in entry), ticker).toBe(true);
     }
   });

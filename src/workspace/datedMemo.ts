@@ -307,6 +307,12 @@ export function staleReasons(basis: MemoBasis, anchor: MemoAnchor, now: MemoNow)
   return reasons;
 }
 
+/** Matching evidence cannot restore a withdrawn review. Even a malformed withdrawal must go through withdrawal(). */
+export function hasWithdrawal(prior: DatedPin | undefined, memo: { digest: string; reviewDigest?: string }): boolean {
+  return prior !== undefined && prior.digest === memo.digest && prior.reviewDigest === memo.reviewDigest &&
+    (prior.stale !== undefined || prior.withdrawn !== undefined);
+}
+
 /**
  * Whether a dated memo is withdrawn at this close, and since when. Withdrawal is one-way: the prior index's pin carries
  * its reasons and its first close forward for as long as it belongs to exactly the same reviewed memo (both digests),
@@ -316,10 +322,9 @@ export function staleReasons(basis: MemoBasis, anchor: MemoAnchor, now: MemoNow)
  */
 export function withdrawal(prior: DatedPin | undefined, memo: { digest: string; reviewDigest: string }, reasons: readonly StaleCode[],
   asOf: string): { stale: StaleCode[]; withdrawn: string } | undefined | null {
-  const same = prior !== undefined && prior.digest === memo.digest && prior.reviewDigest === memo.reviewDigest;
   let carried: StaleCode[] = [];
   let since: string | undefined;
-  if (same && (prior.stale !== undefined || prior.withdrawn !== undefined)) {
+  if (prior && hasWithdrawal(prior, memo)) {
     const codes = prior.stale === undefined ? undefined : staleCodes(prior.stale);
     if (!codes || prior.withdrawn === undefined || !ISO.test(prior.withdrawn) || prior.withdrawn < prior.asOf || prior.withdrawn > asOf) return null;
     carried = codes;
