@@ -4,14 +4,15 @@
 // the reviewer's edits are applied. Each is a rule code can prove:
 // - the memo has the shape the in-app writer asks for (src/ai/memo.ts);
 // - every figure is one of the facts, and every date is the close or in a fact
-//   (the same readers the site and memos:check use, src/ai/memoText.ts);
+//   (the same readers the site and memos:check use, src/ai/memoText.ts), and,
+//   for a new memo, every other way of writing a date, a month or a year too;
 // - a comparison written between two figures of the same unit points the way
 //   the figures do ("$142.03 is below the $338.65 quote", "$338.65, above the
 //   $142.03 DCF value");
 // - a claim about every method against the price holds for each method the
 //   facts give a value for, and no method in it was withheld, unless the claim
 //   itself names an exception;
-// - no recommendation, price target or forecast of the share price.
+// - no recommendation, rating, price target or forecast of the share price.
 // Pure: no network, no files.
 // =============================================================================
 
@@ -219,11 +220,78 @@ const ADVICE: [RegExp, string][] = [
   [/\b(?:the\s+)?(?:shares|stock|share price|price)\s+(?:will|is likely to|should|is set to|is poised to|is expected to)\s+(?:rise|fall|climb|drop|decline|increase|recover|rebound|rally|re-rate|rerate|double|halve)\b/i, "a forecast of the share price"],
   [/\b(?:attractive|compelling)\s+(?:entry|buying)\s+(?:point|opportunity)\b|\bbuying opportunity\b/i, "a call to buy"],
   [/\b(?:upside|downside)\s+(?:potential|target)\b/i, "a return forecast"],
+  // A rating stated as what the stock is ("the stock is a sell", "remains a strong buy"), and an order at the start of
+  // a sentence ("Buy AAPL now", "Sell into strength"). "Sell-side", "buyback" and "a holding company" are other words.
+  [/\b(?:is|remains|looks\s+like|stays|was|becomes|became|rates\s+as)\s+(?:a|an)\s+(?:(?:strong|clear|outright|compelling|definite)\s+)?(?:buy|sell|hold)\b(?![-\w])/i, "a rating"],
+  [/^\s*["“(]?(?:buy|sell|accumulate)\b(?![-\w])/i, "a trading instruction"],
 ];
 
 
-export function adviceIn(sentence: string): string[] {
-  return ADVICE.filter(([pattern]) => pattern.test(sentence)).map(([, kind]) => `${kind}: "${sentence.trim().slice(0, 160)}"`);
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Advice in a sentence. With the issuer, also an order that names it: "buy AAPL now", "sell Apple shares". The name
+ * must be written as the facts write it (so Agilent's ticker A is not the article "a") and be followed by the end of
+ * the clause or a word of trading, so "customers buy Apple devices" is not an order.
+ */
+export function adviceIn(sentence: string, issuer?: Pick<Evidence, "ticker" | "company">): string[] {
+  const found = ADVICE.filter(([pattern]) => pattern.test(sentence)).map(([, kind]) => `${kind}: "${sentence.trim().slice(0, 160)}"`);
+  const names = issuer ? [issuer.ticker, issuer.company].filter((name) => name.trim()).map(escape) : [];
+  const order = names.length && new RegExp(`\\b(?:[Bb]uy|[Ss]ell|[Ss]hort|[Aa]ccumulate)(?:ing)?\\s+(?:(?:more|some|shares|stock)\\s+(?:of|in)\\s+)?(?:the\\s+)?(?:${names.join("|")})` +
+    `(?=\\s*(?:$|[.,;:!?)]|(?:['’]s\\s+)?(?:shares?|stock|equity|now|here|today|at|on|into|before|after|ahead)\\b))`).test(sentence);
+  if (order && !found.some((line) => line.startsWith("a trading instruction"))) found.push(`a trading instruction: "${sentence.trim().slice(0, 160)}"`);
+  return found;
+}
+
+// --- Dates the shared reader does not see ----------------------------------------------------------------------------
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** Capitalized, as a date is written: "may" and "march" in prose are not months. */
+const MONTH_NAME = "(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\\.?";
+const monthNumber = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
+
+/** Every date in the facts and the close, as year-month-day, year-month and month-day keys, and every year in them. */
+function knownDates(evidence: Pick<Evidence, "asOf" | "facts">) {
+  const text = [evidence.asOf, ...evidence.facts.flatMap((f) => [f.label, f.value])].join("\n");
+  const keys = new Set<string>();
+  const add = (y: number | null, m: number, d: number | null) => {
+    if (y && d) keys.add(`${y}-${m}-${d}`);
+    if (y) keys.add(`${y}-${m}`);
+    if (d) keys.add(`${m}/${d}`);
+  };
+  for (const x of text.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) add(Number(x[1]), Number(x[2]), Number(x[3]));
+  for (const x of text.matchAll(new RegExp(`\\b(${MONTH_NAME}) (\\d{1,2})(?:, (\\d{4}))?\\b`, "g"))) add(x[3] ? Number(x[3]) : null, monthNumber(x[1]!), Number(x[2]));
+  for (const x of text.matchAll(new RegExp(`\\b(\\d{1,2}) (${MONTH_NAME}),? (\\d{4})\\b`, "g"))) add(Number(x[3]), monthNumber(x[2]!), Number(x[1]));
+  for (const x of text.matchAll(new RegExp(`\\b(${MONTH_NAME}),? (\\d{4})\\b`, "g"))) add(Number(x[2]), monthNumber(x[1]!), null);
+  const years = new Set([...text.matchAll(/\b(?:19|20)\d{2}\b/g)].map((x) => x[0]));
+  return { text, keys, years };
+}
+
+/**
+ * Dates written in a form the shared reader (`unsupportedDates`, which reads "Mar 3, 2027" and 2027-03-03) does not
+ * see, each of which must be in the facts or be the close: "1 April 2099", "April 2099", "April 1", 4/1/2099, and a
+ * bare year ("in 2099"). A month or a year counts when a date in the facts has it.
+ */
+export function laneDates(text: string, evidence: Pick<Evidence, "asOf" | "facts">): string[] {
+  const known = knownDates(evidence);
+  const wrong: string[] = [];
+  let rest = text;
+  const take = (pattern: RegExp, supported: (x: RegExpMatchArray) => boolean) => {
+    rest = rest.replace(pattern, (...args) => {
+      const match = args.slice(0, -2) as unknown as RegExpMatchArray;
+      if (!supported(match)) wrong.push(match[0]);
+      return "#".repeat(match[0].length);
+    });
+  };
+  // What the shared reader checks, so it is not read twice.
+  take(new RegExp(`\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b${MONTH_NAME} \\d{1,2}, \\d{4}\\b`, "gi"), () => true);
+  take(new RegExp(`\\b(\\d{1,2}) (${MONTH_NAME}),? (\\d{4})\\b`, "g"), (x) => known.keys.has(`${Number(x[3])}-${monthNumber(x[2]!)}-${Number(x[1])}`));
+  take(/\b\d{1,4}[/.]\d{1,2}[/.]\d{2,4}\b/g, (x) => known.text.includes(x[0]));
+  take(new RegExp(`\\b(${MONTH_NAME}),? (\\d{4})\\b`, "g"), (x) => known.keys.has(`${Number(x[2])}-${monthNumber(x[1]!)}`));
+  take(new RegExp(`\\b(${MONTH_NAME}) (\\d{1,2})(?:st|nd|rd|th)?\\b(?![\\d%]|[.,]\\d)`, "g"), (x) => known.keys.has(`${monthNumber(x[1]!)}/${Number(x[2])}`));
+  // A year standing alone: not an amount ($2,026, 2026%, 20.26x) or part of a longer number.
+  take(/(?<![$£€¥\d.,])\b(?:19|20)\d{2}\b(?![\d%×]|[.,]\d|x\b)/g, (x) => known.years.has(x[0]));
+  return wrong;
 }
 
 // --- All checks ---------------------------------------------------------------------------------------------------
@@ -253,12 +321,13 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
   const check = checkMemo(memo, evidence);
   for (const figure of check.unsupported) add("figure", `${figure} is not in the facts`);
   for (const date of unsupportedDates(memoText(memo), evidence)) add("date", `${date} is neither the close nor in a fact`);
+  for (const date of laneDates(all.join("\n"), evidence)) add("date", `${date} is neither the close nor in a fact`);
 
   for (const text of all) {
     for (const sentence of sentences(text)) {
       for (const wrong of wrongComparisons(sentence)) add("comparison", `${wrong} contradicts the figures`);
       for (const wrong of wrongUniversalClaims(sentence, evidence)) add("every-method", wrong);
-      for (const advice of adviceIn(sentence)) add("advice", advice);
+      for (const advice of adviceIn(sentence, evidence)) add("advice", advice);
     }
   }
   return { ok: problems.length === 0, problems };

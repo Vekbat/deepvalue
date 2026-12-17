@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { adviceIn, checkDraft, wrongComparisons, wrongUniversalClaims, type Evidence } from "../../scripts/memos/checks";
+import { adviceIn, checkDraft, laneDates, wrongComparisons, wrongUniversalClaims, type Evidence } from "../../scripts/memos/checks";
 import { FAULTS, plant, plantFaults, type Candidate } from "../../scripts/memos/planted";
 import { applyEdits, readVerdict, REVIEW_PREAMBLE, reviewUserMessage, type Edit } from "../../scripts/memos/review";
 import { rewriteInput, SAVED, savedMemo } from "../helpers/memoLane";
@@ -45,6 +45,20 @@ describe("memo lane: code checks", () => {
     const dated = savedMemo("AAPL");
     dated.caveats.push("The next filing is due on Mar 3, 2027.");
     expect(checkDraft(dated, aapl).problems.map((p) => p.rule)).toContain("date");
+  });
+
+  it("catches a date in any other form that is not in the facts, and a bare year the facts never mention (review finding #6)", () => {
+    // Passed before: the shared reader sees only "Mar 3, 2027" and 2027-03-03.
+    const memo = savedMemo("AAPL");
+    memo.caveats.push("The company filed on 1 April 2099.");
+    expect(checkDraft(memo, aapl).problems).toContainEqual({ rule: "date", detail: "1 April 2099 is neither the close nor in a fact" });
+    expect(laneDates("It filed in April 2099, on 4/1/2099, and by 2099 the plan ends. Results come on April 1.", aapl))
+      .toEqual(["4/1/2099", "April 2099", "April 1", "2099"]);
+    // The close, written another way, and a year the facts give, pass; so do amounts that look like years.
+    expect(laneDates("At the 11 December 2026 close, in December 2026, on December 11, the 2026 figures stand.", aapl)).toEqual([]);
+    expect(laneDates("Revenue of $2,026 million, a 2026% move, 20.26x earnings and 1,999 stores.", aapl)).toEqual([]);
+    // "may" and "march" in prose are not months.
+    expect(laneDates("Margins may 12 months on march 3 steps ahead.", aapl)).toEqual([]);
   });
 
   it("reads the direction of a comparison between two figures of one unit", () => {
@@ -96,6 +110,23 @@ describe("memo lane: code checks", () => {
     for (const sentence of ["The terminal growth assumption deserves the most scrutiny.", "The price implies 25.9% growth a year.",
       "A buyer would hold the cash flows for five years."]) {
       expect(adviceIn(sentence), sentence).toEqual([]);
+    }
+  });
+
+  it("finds a rating stated as what the stock is and an order naming the issuer (review finding #6)", () => {
+    // Passed before.
+    for (const sentence of ["Buy AAPL now.", "The stock is a sell.", "It remains a strong buy at this price.", "Sell into the rally.",
+      "Investors could buy AAPL at $338.65.", "We would be selling Apple shares here."]) {
+      expect(adviceIn(sentence, aapl), sentence).not.toEqual([]);
+    }
+    const memo = savedMemo("AAPL");
+    memo.caveats.push("Buy AAPL now.");
+    expect(checkDraft(memo, aapl).problems.map((p) => p.rule)).toContain("advice");
+    // Words that only look like advice.
+    const agilent = { ticker: "A", company: "Agilent" };
+    for (const sentence of ["Sell-side estimates assume 8.0% growth.", "Buyback spending is not in the facts.", "Short interest is not in the facts.",
+      "The gap remains a short distance.", "Customers buy Apple devices on contract.", "The parent is a holding company.", "A buyer would buy a stake."]) {
+      expect(adviceIn(sentence, sentence.includes("stake") ? agilent : aapl), sentence).toEqual([]);
     }
   });
 });
