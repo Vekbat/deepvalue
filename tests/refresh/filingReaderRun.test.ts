@@ -13,7 +13,7 @@ import {
 } from "../../scripts/refresh/filingReader";
 import { FILING_LEDGER, FIRST_SHARE, nothingRead, readFilings, READ_STEP } from "../../scripts/refresh/filingReaderRun";
 import { ledgerName, readLedger } from "../../scripts/memos/ledger";
-import type { BatchClient } from "../../scripts/memos/providers/anthropic";
+import { runBatch, type BatchClient } from "../../scripts/memos/providers/anthropic";
 import { answer, COMPARABLES, event, packet, SESSION } from "../helpers/filingReader";
 import { sha } from "@/data/contentDigest";
 import { EdgarNotFoundError } from "@/data/providers/edgar/client";
@@ -36,24 +36,29 @@ const filing = (n: number, text: string, filed = "2026-12-15") =>
   packet(text, null, { event: event({ accession: "0000796343-26-0002" + String(n).padStart(2, "0"), filed, period: filed }) });
 const requestsOf = (packets: ReaderPacket[], retry: string[] = []) =>
   ReaderRequests.parse({ schema: 1, session: SESSION, enabled: true, reason: "on", retry, packets });
-const firstId = (p: ReaderPacket) => readerRequest(p, EV, prepare(p), FIRST_READ).custom_id;
-const ceilingOf = (p: ReaderPacket) => readCeiling(readerRequest(p, EV, prepare(p), FIRST_READ), FIRST_READ);
+const SENDER = { run: "400", attempt: "1" };
+const firstId = (p: ReaderPacket) => readerRequest(p, EV, prepare(p), FIRST_READ, [], SENDER).custom_id;
+const ceilingOf = (p: ReaderPacket) => readCeiling(readerRequest(p, EV, prepare(p), FIRST_READ, [], SENDER), FIRST_READ);
 
 const USAGE = { input_tokens: 6000, output_tokens: 1500, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
-const message = (text: string, stop: Anthropic.Messages.StopReason = "end_turn", usage: object | undefined = USAGE) => ({
-  id: "msg", type: "message", role: "assistant", model: "claude-sonnet-5-5", stop_reason: stop, stop_sequence: null,
-  content: [{ type: "text", text, citations: null }], usage,
+/** An answer as the API returns it, from the model the request asked for (or `model`, when a test says otherwise). */
+const message = (model: string, text: string, stop: string = "end_turn", usage: object | null = USAGE) => ({
+  id: "msg", type: "message", role: "assistant", model, stop_reason: stop, stop_sequence: null,
+  content: [{ type: "text", text, citations: null }], ...usage ? { usage } : {},
 }) as unknown as Anthropic.Messages.Message;
 
-type Fate = ValidRead | "refused" | "truncated" | "not-json" | "invalid-request" | "api-error" | "expired" | "canceled" | "missing" | "malformed";
-function row(id: string, fate: Fate): Row | null {
+type Fate = ValidRead | "refused" | "truncated" | "not-json" | "invalid-request" | "api-error" | "expired" | "canceled" | "missing" | "malformed" |
+  { value: ValidRead; model?: string; stop?: string; usage?: object | null };
+function row(id: string, fate: Fate, model: string): Row | null {
   const succeeded = (m: Anthropic.Messages.Message): Row => ({ custom_id: id, result: { type: "succeeded", message: m } });
   const errored = (type: string): Row => ({ custom_id: id, result: { type: "errored", error: { type: "error", error: { type, message: "x" } } } } as unknown as Row);
-  if (typeof fate === "object") return succeeded(message(JSON.stringify(fate)));
+  if (typeof fate === "object" && "value" in fate)
+    return succeeded(message(fate.model ?? model, JSON.stringify(fate.value), fate.stop, fate.usage === undefined ? USAGE : fate.usage));
+  if (typeof fate === "object") return succeeded(message(model, JSON.stringify(fate)));
   switch (fate) {
-    case "refused": return succeeded(message("", "refusal"));
-    case "truncated": return succeeded(message("{\"event\":", "max_tokens"));
-    case "not-json": return succeeded(message("I read the filing."));
+    case "refused": return succeeded(message(model, "", "refusal"));
+    case "truncated": return succeeded(message(model, "{\"event\":", "max_tokens"));
+    case "not-json": return succeeded(message(model, "I read the filing."));
     case "invalid-request": return errored("invalid_request_error");
     case "api-error": return errored("api_error");
     case "expired": return { custom_id: id, result: { type: "expired" } } as Row;
@@ -63,28 +68,36 @@ function row(id: string, fate: Fate): Row | null {
   }
 }
 
-/** A Message Batches API that ends each batch `endsAfter` ms after it is created (never, with `never`), answering by fate. */
+/**
+ * A Message Batches API that ends each batch `endsAfter` ms after it is created (never, with `never`), answering by fate.
+ * `id` renames the batch it creates, `polled` the batch a poll returns, `extra` adds result rows and `twice` repeats them.
+ */
 function fakeBatches(c: ReturnType<typeof clock>, fate: (customId: string, request: Anthropic.Messages.BatchCreateParams.Request) => Fate,
-  options: { endsAfter?: number; never?: boolean; create?: () => never } = {}) {
+  options: { endsAfter?: number; never?: boolean; create?: () => never; id?: string; polled?: string; extra?: Row[]; twice?: boolean } = {}) {
   const calls = { create: [] as Anthropic.Messages.BatchCreateParams[], cancel: 0 };
   const created: number[] = [];
-  const view = (n: number) => ({ id: "msgbatch_" + n, processing_status: !options.never && c.now().getTime() - created[n] >= (options.endsAfter ?? 20 * MIN) ? "ended" : "in_progress" }) as Anthropic.Messages.MessageBatch;
+  const view = (n: number, id = "msgbatch_" + n) => ({ id, processing_status: !options.never && c.now().getTime() - created[n] >= (options.endsAfter ?? 20 * MIN) ? "ended" : "in_progress" }) as Anthropic.Messages.MessageBatch;
   const client: BatchClient = {
-    async create(body) { options.create?.(); calls.create.push(body); created.push(c.now().getTime()); return view(created.length - 1); },
-    async retrieve(id) { return view(Number(id.split("_")[1])); },
-    async cancel(id) { calls.cancel++; return view(Number(id.split("_")[1])); },
+    async create(body) { options.create?.(); calls.create.push(body); created.push(c.now().getTime()); return view(created.length - 1, options.id); },
+    async retrieve(id) { return view(Number(id.split("_")[1]), options.polled ?? id); },
+    async cancel(id) { calls.cancel++; return view(Number(id.split("_")[1]), id); },
     async results(id) {
       const body = calls.create[Number(id.split("_")[1])]!;
       return (async function* () {
-        for (const request of [...body.requests].reverse()) { const r = row(request.custom_id, fate(request.custom_id, request)); if (r) yield r; }
+        for (const request of [...body.requests].reverse()) {
+          const r = row(request.custom_id, fate(request.custom_id, request), request.params.model);
+          if (r) { yield r; if (options.twice) yield r; }
+        }
+        for (const r of options.extra ?? []) yield r;
       })();
     },
   };
   return { client, calls };
 }
 
-const options = (c: ReturnType<typeof clock>, first = 35, second = 65) => ({ now: c.now, first: new Date(START + first * MIN), second: new Date(START + second * MIN),
-  minimumToSendMs: 10 * MIN, batch: { now: c.now, sleep: c.sleep, pollMs: MIN, cancelGraceMs: 5 * MIN } });
+const options = (c: ReturnType<typeof clock>, first = 35, second = 65, start = START) => ({ now: c.now, first: new Date(start + first * MIN),
+  second: new Date(start + second * MIN), minimumToSendMs: 10 * MIN, batch: { now: c.now, sleep: c.sleep, pollMs: MIN, cancelGraceMs: 5 * MIN },
+  ...SENDER, month: c.now().toISOString().slice(0, 7) });
 const decided = (requests: ReaderRequests, reads: ReaderReads) => {
   const candidates = requests.packets.map(p => ({ symbol: p.symbol, ticker: p.ticker, event: p.event }));
   return new Map(decideAll(ReaderEvidence.parse(readerEvidence(requests, reads, candidates)), t => enterpriseValue(t, COMPARABLES), SESSION)
@@ -110,7 +123,7 @@ describe("the reads, through a fake Message Batches API", () => {
     for (const r of calls.create.flatMap(b => b.requests)) {
       expect(r.params).not.toHaveProperty("thinking");
       expect(r.params).not.toHaveProperty("fallbacks");
-      expect(r.custom_id).toMatch(/^r[12]-[0-9a-f]{56}$/);
+      expect(r.custom_id).toMatch(/^r[12]-400-1-[0-9a-f]{36}$/);
     }
     const usage = { inputTokens: 6000, outputTokens: 1500, cachedInputTokens: 0, cacheWriteTokens: 0 };
     expect(reads.spend.dollars).toBeCloseTo(3 * readCost(FIRST_READ, usage) + readCost(SECOND_READ, usage), 10);
@@ -205,6 +218,100 @@ describe("the reads, through a fake Message Batches API", () => {
     expect(secondReadFor(loan, EV, prepare(loan), reads.reads[0]).map(a => a.usd)).toEqual([3e9]);
     expect(reads.skipped).toEqual([{ pass: "second", eventDigest: loan.eventDigest, reason: expect.stringContaining("too little time") }]);
     expect(decided(requests, reads).get(loan.event.accession)).toMatchObject({ outcome: "withhold", rule: "second-read-missing" });
+  });
+});
+
+describe("what comes back is the answer to what was sent (I2)", () => {
+  const read = async (fate: (id: string) => Fate, extra: Parameters<typeof fakeBatches>[2] = {}, packets = [filing(1, BOARD), filing(2, NOTES)]) => {
+    const c = clock();
+    const requests = requestsOf(packets);
+    const reads = await readFilings(requests, COMPARABLES, 8, fakeBatches(c, id => fate(id), extra).client, options(c));
+    return { reads, decisions: decided(requests, reads), packets };
+  };
+  const board = answer(BOARD, { event: { kind: "governance", quote: BOARD }, effect: { status: "none", quote: BOARD } });
+  const kinds = (reads: ReaderReads) => reads.reads.map(r => r.outcome.ok ? "ok" : r.outcome.kind);
+
+  it("trusts an answer only from the model asked, with its usage, stopped for a known reason", async () => {
+    const other = await read(() => ({ value: board, model: "claude-sonnet-5" }), {}, [filing(1, BOARD)]);
+    expect(kinds(other.reads)).toEqual(["mismatch"]);
+    // Billed, but not provably ours: counted at its ceiling, withheld and never read again on its word.
+    expect(other.reads.spend.unknown.requests).toBe(1);
+    expect(other.decisions.get(filing(1, BOARD).event.accession)).toMatchObject({ outcome: "withhold", rule: "read-failed", retry: false });
+    // A dated snapshot of the model asked is the model asked.
+    expect(kinds((await read(() => ({ value: board, model: "claude-sonnet-5-5-20261201" }), {}, [filing(1, BOARD)])).reads)).toEqual(["ok"]);
+    const noUsage = await read(() => ({ value: board, usage: null }), {}, [filing(1, BOARD)]);
+    expect(kinds(noUsage.reads)).toEqual(["errored"]);
+    expect(noUsage.reads.spend.unknown).toEqual({ requests: 1, dollars: ceilingOf(filing(1, BOARD)) });
+    expect(noUsage.decisions.get(filing(1, BOARD).event.accession)).toMatchObject({ outcome: "withhold", rule: "read-failed", retry: true });
+    const stopped = await read(() => ({ value: board, stop: "tool_use" }), {}, [filing(1, BOARD)]);
+    expect(kinds(stopped.reads)).toEqual(["invalid"]);
+    expect(stopped.reads.spend.unknown.requests).toBe(0);
+    expect(stopped.decisions.get(filing(1, BOARD).event.accession)).toMatchObject({ outcome: "withhold", rule: "invalid-output" });
+  });
+
+  it("trusts no row of a batch with a result it did not send, another batch's id, or a poll of another batch", async () => {
+    const stray = { custom_id: "r1-399-1-" + "a".repeat(36), result: { type: "succeeded", message: message("claude-sonnet-5-5", JSON.stringify(board)) } } as Row;
+    for (const extra of [{ extra: [stray] }, { id: "batch_1" }, { polled: "msgbatch_7" }]) {
+      const { reads, decisions } = await read(() => board, extra);
+      expect(kinds(reads), JSON.stringify(extra)).toEqual(["mismatch", "mismatch"]);
+      expect(reads.spend.unknown.requests).toBe(2);
+      for (const d of decisions.values()) expect([d.outcome, d.rule, d.retry]).toEqual(["withhold", "read-failed", false]);
+    }
+  });
+
+  it("trusts neither of two results for one request", async () => {
+    const { reads } = await read(() => board, { twice: true });
+    expect(kinds(reads)).toEqual(["mismatch", "mismatch"]);
+    expect(reads.spend.unknown.requests).toBe(2);
+  });
+
+  it("sends each read under a custom_id of its own run, attempt and exact request, so an earlier attempt's result matches nothing", async () => {
+    const p = filing(1, BOARD);
+    const ids = ["400", "401"].flatMap(run => ["1", "2"].map(attempt => readerRequest(p, EV, prepare(p), FIRST_READ, [], { run, attempt }).custom_id));
+    expect(new Set(ids).size).toBe(4);
+    // Another enterprise value is another request, under another custom_id.
+    const moved = enterpriseValue("ADBE", { ...COMPARABLES, companies: { ADBE: { ...COMPARABLES.companies.ADBE, price: 101 } } });
+    expect(readerRequest(p, moved, prepare(p), FIRST_READ, [], SENDER).custom_id).not.toBe(firstId(p));
+    const earlier = { custom_id: readerRequest(p, EV, prepare(p), FIRST_READ, [], { run: "400", attempt: "0" }).custom_id,
+      result: { type: "succeeded", message: message("claude-sonnet-5-5", JSON.stringify(board)) } } as Row;
+    expect(kinds((await read(() => board, { extra: [earlier] }, [p])).reads)).toEqual(["mismatch"]);
+  });
+
+  it("leaves the memo lane's drafts as they were: no identity checks unless asked", async () => {
+    const c = clock();
+    const { client } = fakeBatches(c, () => ({ value: board, model: "claude-sonnet-5" }));
+    const outcomes = await runBatch(client, [{ custom_id: "memo-1", params: { model: "claude-sonnet-5-5", max_tokens: 10, messages: [] } }],
+      new Date(START + 35 * MIN), { now: c.now, sleep: c.sleep, pollMs: MIN });
+    expect(outcomes.map(o => o.ok)).toEqual([true]);
+  });
+});
+
+describe("the month and the deadline, checked right before each batch (I3)", () => {
+  const LAST = Date.parse("2026-12-31T23:50:00Z");
+  it("sends nothing under December's allowance once January has begun", async () => {
+    const c = clock(LAST);
+    const loan = filing(1, LOAN);
+    const requests = requestsOf([loan]);
+    // The first batch goes at 23:50 on Dec 31 and ends at 00:10 on Jan 1: the second read it leads to is not sent.
+    const { client, calls } = fakeBatches(c, () => nothing(LOAN));
+    const reads = await readFilings(requests, COMPARABLES, 8, client, options(c, 35, 65, LAST));
+    expect(calls.create).toHaveLength(1);
+    expect(reads.skipped).toEqual([{ pass: "second", eventDigest: loan.eventDigest, reason: "the month changed after this run's allowance was reserved under 2026-12" }]);
+    expect(decided(requests, reads).get(loan.event.accession)).toMatchObject({ outcome: "withhold", rule: "second-read-missing", retry: true });
+    // Planned in December, read in January: nothing is sent at all.
+    const late = clock(Date.parse("2027-01-01T00:05:00Z"));
+    const none = fakeBatches(late, () => nothing(LOAN));
+    const skipped = await readFilings(requests, COMPARABLES, 8, none.client, { ...options(late, 35, 65, Date.parse("2027-01-01T00:05:00Z")), month: "2026-12" });
+    expect(none.calls.create).toEqual([]);
+    expect(skipped.skipped.map(s => s.pass + " " + s.reason)).toEqual(["first the month changed after this run's allowance was reserved under 2026-12"]);
+  });
+
+  it("sends no first batch without the minimum time left", async () => {
+    const c = clock();
+    const { client, calls } = fakeBatches(c, () => nothing(BOARD));
+    const reads = await readFilings(requestsOf([filing(1, BOARD)]), COMPARABLES, 8, client, options(c, 5));
+    expect(calls.create).toEqual([]);
+    expect(reads.skipped[0]!.reason).toContain("too little time");
   });
 });
 

@@ -3,8 +3,8 @@
 // recomputes. No network, key or model: every answer is written here.
 import { digest, sha } from "@/data/contentDigest";
 import {
-  FIRST_READ, prepare, ReaderPacket, readerRequest, SECOND_READ, secondReadFor, type Amount, type EvTrace, type RawRead, type ReadModel,
-  type SavedComparables, type ValidRead,
+  FIRST_READ, prepare, ReaderPacket, readerRequest, SECOND_READ, secondReadFor, type Amount, type EvTrace, type FilingPacket, type RawRead,
+  type ReadModel, type SavedComparables, type ValidRead,
 } from "../../scripts/refresh/filingReader";
 import { EventEntry, type EventTarget } from "../../scripts/refresh/submissionWindow";
 
@@ -20,17 +20,30 @@ export function event(overrides: Partial<EventTarget> = {}): EventTarget {
 const folder = (e: EventTarget) => "https://www.sec.gov/Archives/edgar/data/" + Number(e.cik) + "/" + e.accession.replaceAll("-", "") + "/";
 const doc = (e: EventTarget, name: string, body: string) => ({ name, url: folder(e) + name, body, sha256: sha(body) });
 
+/** The 8-K's cover page, as filers write it: no quote may rest on it (filingReaderText.ts boilerplateRegions). */
+export const COVER = "Check the appropriate box below if the Form 8-K filing is intended to simultaneously satisfy the filing obligation of the registrant under any of the following provisions";
+/** Its signature block. */
+export const SIGNATURE = "the registrant has duly caused this report to be signed on its behalf by the undersigned hereunto duly authorized";
+
 /** An 8-K whose Item 8.01 says `text`, linking its exhibit, and that exhibit (a press release) saying `release`. */
 export function packet(text: string, release: string | null, options: { symbol?: string; ticker?: string; event?: EventTarget } = {}): ReaderPacket {
+  return ReaderPacket.parse(anyPacket(text, release, options));
+}
+/** The same for any 8-K, one the weekly reader would not read included (the backtest's `--all`). */
+export function anyPacket(text: string, release: string | null, options: { symbol?: string; ticker?: string; event?: EventTarget } = {}): FilingPacket {
   const e = options.event ?? event();
   const symbol = options.symbol ?? "ADBE", ticker = options.ticker ?? symbol;
   const primary = doc(e, "adbe-20261215.htm", `<html><body><div style="display:none"><ix:header>hidden</ix:header></div>
-<p>UNITED STATES SECURITIES AND EXCHANGE COMMISSION. FORM 8-K. CURRENT REPORT.</p>
+<p>UNITED STATES SECURITIES AND EXCHANGE COMMISSION</p><p>Washington, D.C. 20549</p><p>FORM 8-K</p>
+<p>CURRENT REPORT Pursuant to Section 13 or 15(d) of the Securities Exchange Act of 1934</p>
+<p>Date of Report (Date of earliest event reported): ${e.filed}</p><p>${ticker} Inc. (Exact name of registrant as specified in its charter)</p>
+<p>${COVER}:</p>
 <p>Item 8.01 Other Events.</p><p>${text}</p>
 <p>Item 9.01 Financial Statements and Exhibits.</p>${release === null ? "" : `<p><a href="ex991-20261215.htm">Exhibit 99.1</a> Press release.</p>`}
+<p>SIGNATURES</p><p>Pursuant to the requirements of the Securities Exchange Act of 1934, ${SIGNATURE}.</p>
 </body></html>`);
   const exhibit = release === null ? undefined : doc(e, "ex991-20261215.htm", `<html><body><p>FOR IMMEDIATE RELEASE</p><p>${release}</p></body></html>`);
-  return ReaderPacket.parse({ symbol, ticker, event: e, eventDigest: digest({ symbol, event: e }), primary, ...(exhibit ? { exhibit } : {}) });
+  return { symbol, ticker, event: e, eventDigest: digest({ symbol, event: e }), primary, ...(exhibit ? { exhibit } : {}) };
 }
 
 /** Saved comparables with one issuer whose enterprise value is exactly $100 billion (1bn shares at $100, no net debt). */
@@ -52,19 +65,25 @@ export function answer(text: string, over: Partial<ValidRead> = {}): ValidRead {
 }
 
 /** One read as the paid step records it: the answer (or failure) to exactly the request the stage recomputes. */
-export function raw(p: ReaderPacket, ev: EvTrace, outcome: RawRead["outcome"], options: { read?: ReadModel; unlisted?: readonly Amount[];
+export function raw(p: FilingPacket, ev: EvTrace, outcome: RawRead["outcome"], options: { read?: ReadModel; followUp?: readonly Amount[];
   usage?: RawRead["usage"] } = {}): RawRead {
   const read = options.read ?? FIRST_READ;
-  const request = readerRequest(p, ev, prepare(p), read, options.unlisted ?? []);
-  return { pass: read.pass, eventDigest: p.eventDigest, model: read.model, effort: read.effort, requestDigest: digest(request.params), ceiling: 0.1,
-    outcome, usage: options.usage === undefined ? { inputTokens: 5000, outputTokens: 1500, cachedInputTokens: 0, cacheWriteTokens: 0 } : options.usage };
+  const request = readerRequest(p, ev, prepare(p), read, options.followUp ?? [], { run: "17", attempt: "1" });
+  return { pass: read.pass, eventDigest: p.eventDigest, model: read.model, effort: read.effort, requestDigest: digest(request.params),
+    customId: request.custom_id, ceiling: 0.1, outcome,
+    usage: options.usage === undefined ? { inputTokens: 5000, outputTokens: 1500, cachedInputTokens: 0, cacheWriteTokens: 0 } : options.usage };
 }
 export const ok = (value: unknown): RawRead["outcome"] => ({ ok: true, value });
 export const failed = (kind: Extract<RawRead["outcome"], { ok: false }>["kind"], message = "failed"): RawRead["outcome"] => ({ ok: false, kind, message });
 
-/** The second read a first read leads to, answered with `value`, bound to the amounts the first left unlisted. */
-export function second(p: ReaderPacket, ev: EvTrace, first: RawRead, value: RawRead["outcome"]): RawRead {
-  const unlisted = secondReadFor(p, ev, prepare(p), first);
-  if (!unlisted.length) throw Error("No second read follows this first read");
-  return raw(p, ev, value, { read: SECOND_READ, unlisted });
+/** The second read a first read leads to, answered with `value`, bound to the material amounts it is asked to account for. */
+export function second(p: FilingPacket, ev: EvTrace, first: RawRead, value: RawRead["outcome"]): RawRead {
+  const followUp = secondReadFor(p, ev, prepare(p), first);
+  if (!followUp.length) throw Error("No second read follows this first read");
+  return raw(p, ev, value, { read: SECOND_READ, followUp });
+}
+/** A first read and, where the code asks for one, the second read with the same answer. */
+export function reads(p: FilingPacket, ev: EvTrace, value: RawRead["outcome"], secondValue: RawRead["outcome"] = value): RawRead[] {
+  const first = raw(p, ev, value);
+  return secondReadFor(p, ev, prepare(p), first).length ? [first, second(p, ev, first, secondValue)] : [first];
 }

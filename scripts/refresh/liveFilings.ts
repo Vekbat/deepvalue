@@ -20,7 +20,7 @@ import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
 import { PendingFilings, pendingEvents, secReviewSummary, withheldAnomaly, workspaceTicker, type PendingEvent } from "./pendingFilings";
-import { FilingDecisions, firstExhibit, ReaderPacket, ReaderRequests, retryKeys } from "./filingReader";
+import { FilingDecisions, type FilingPacket, firstExhibit, ReaderPacket, ReaderRequests, retryKeys } from "./filingReader";
 import { filingAI } from "./policy";
 import type { Activity } from "./secActivity";
 import type { Unmapped } from "./containment";
@@ -202,18 +202,25 @@ export function applyReports(filed:readonly Readable[],updates:Updates,failed:re
 export function readerRetry(prior:PendingFilings=PendingFilings.parse(savedRegister),published:unknown=savedDecisions) {
   return new Set(retryKeys(FilingDecisions.parse(published),pendingEvents(prior)));
 }
+/**
+ * The carried filings this run reads again: none with the reader off, so a filing an earlier read withheld to be read
+ * again stays withheld (transactionReview.ts) and the refresh goes on. Both the SEC step and the stage ask this.
+ */
+export const carriedRetry=(enabled:boolean,prior?:PendingFilings,published?:unknown)=>enabled ? readerRetry(prior,published) : new Set<string>();
 
 const READER_DOCUMENT_LIMIT=1_000_000;
 /**
  * The documents the AI filing reader reads for each candidate (plan Q1): the 8-K the SEC's submissions listing names as
  * the filing's primary document, and the first exhibit it links to in the filing's own folder (filingReader.ts
  * firstExhibit), as sec.gov serves them. A candidate whose documents cannot be read gets a packet saying why, and is
- * withheld. After three failures that are not a missing document, sec.gov is not asked again this run.
+ * withheld. After three failures that are not a missing document, sec.gov is not asked again this run. `schema` is the
+ * weekly reader's (ReaderPacket) unless the backtest collects every 8-K (FilingPacket).
  */
-export async function collectReaderPackets(candidates:readonly PendingEvent[],client:Pick<RefreshEdgarClient,"getJson"|"getText">):Promise<ReaderPacket[]> {
-  const packets:ReaderPacket[]=[];
+export async function collectReaderPackets(candidates:readonly PendingEvent[],client:Pick<RefreshEdgarClient,"getJson"|"getText">,
+  schema:{parse(value:unknown):FilingPacket}=ReaderPacket):Promise<FilingPacket[]> {
+  const packets:FilingPacket[]=[];
   let failures=0;
-  const missing=(c:PendingEvent,reason:string)=>packets.push(ReaderPacket.parse({symbol:c.symbol,ticker:c.ticker,event:c.event,
+  const missing=(c:PendingEvent,reason:string)=>packets.push(schema.parse({symbol:c.symbol,ticker:c.ticker,event:c.event,
     eventDigest:digest({symbol:c.symbol,event:c.event}),missing:reason}));
   const byCik=new Map<string,PendingEvent[]>();
   for(const c of candidates) byCik.set(c.event.cik,[...byCik.get(c.event.cik) ?? [],c]);
@@ -243,7 +250,7 @@ export async function collectReaderPackets(candidates:readonly PendingEvent[],cl
         const primary=await load(name);
         const linked=firstExhibit(primary.body,c.event,name);
         const exhibit=linked?await load(linked):undefined;
-        packets.push(ReaderPacket.parse({symbol:c.symbol,ticker:c.ticker,event:c.event,eventDigest:digest({symbol:c.symbol,event:c.event}),
+        packets.push(schema.parse({symbol:c.symbol,ticker:c.ticker,event:c.event,eventDigest:digest({symbol:c.symbol,event:c.event}),
           primary,...(exhibit?{exhibit}:{})}));
       } catch(error) {
         if(error instanceof RangeError) missing(c,"a document is longer than the reader takes ("+READER_DOCUMENT_LIMIT+" characters)");
@@ -271,7 +278,7 @@ async function main() {
   // The AI filing reader (plan Q1), when on: until the stage applies its decisions every filing it reads is unresolved,
   // which maps a periodic report as withheld, and the summary lists it as withheld.
   const ai=filingAI(process.env);
-  const retry=ai.on?readerRetry():new Set<string>();
+  const retry=carriedRetry(ai.on);
   const {reports,unmapped,events,counts}=checkActivity(sec,base.date,session,documents,process.env.GITHUB_STEP_SUMMARY,undefined,
     ai.on?{retry,outcomes:new Map()}:undefined);
   const packets=ai.on?await collectReaderPackets(events.candidates,client):[];

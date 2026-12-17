@@ -29,15 +29,15 @@ import { join } from "node:path";
 import { z } from "zod";
 import { digest } from "../../src/data/contentDigest";
 import { RefreshEdgarClient } from "../../src/data/providers/edgar/client";
-import { decideAll, enterpriseValue, FIRST_READ, prepare, readCeiling, ReaderEvidence, readerEvidence, readerFiling, readerRequest,
-  ReaderPacket, ReaderRequests, RUN_CAP, scanAmounts, SECOND_READ, BATCH_DISCOUNT, unlistedAmounts, type FilingDecision, type ReaderReads,
-  type SavedComparables, type ValidRead } from "./filingReader";
+import { BATCH_DISCOUNT, decidePackets, enterpriseValue, FilingPacket, FIRST_READ, followUpFor, prepare, readCeiling, readerFiling, readerRequest,
+  RUN_CAP, screen, SECOND_READ, type FilingDecision, type ReaderReads, type SavedComparables } from "./filingReader";
 import { readFilings } from "./filingReaderRun";
 import { collectReaderPackets } from "./liveFilings";
 import { isMember, workspaceTicker, type PendingEvent } from "./pendingFilings";
 import { decemberReviews, type Disposition } from "./reviewedEvents";
 import { EventEntry } from "./submissionWindow";
-import { sdkBatches } from "../memos/providers/anthropic";
+import { sdkBatches, type BatchClient } from "../memos/providers/anthropic";
+import { monthOf } from "../memos/ledger";
 
 /** The December window's session: the enterprise values and the decisions are as of its close. */
 export const BACKTEST_SESSION = "2026-12-11";
@@ -62,18 +62,27 @@ export function backtestFilings(all = false): BacktestFiling[] {
   }).sort((a, b) => (a.symbol + "/" + a.event.accession).localeCompare(b.symbol + "/" + b.event.accession, "en-US"));
 }
 
-/** Central assumptions of the cost estimate (docs/market-refresh.md): Claude tokens per o200k token, prompt, output, share read twice. */
-export const CENTRAL = { claudePerO200k: 1.7, promptTokens: 2000, firstOutput: 2000, secondOutput: 4000, secondShare: 0.2 } as const;
+/**
+ * Central assumptions of the cost estimate (docs/market-refresh.md): Claude tokens per o200k token, prompt, output, share
+ * read twice. A second read now follows any material amount the first read leaves out or calls pending or another kind
+ * of figure (filingReader.ts needsSecond): in the December candidates the pending deals, guidance, authorizations and
+ * commitments, about 12 to 19 of 35, so 40% (20% to 60%) where the estimate of Dec 17 took 20%.
+ */
+export const CENTRAL = { claudePerO200k: 1.7, promptTokens: 2000, firstOutput: 2000, secondOutput: 4000, secondShare: 0.4 } as const;
 
-/** What reading `packets` costs at most (every read at its ceiling, every filing read twice) and as expected. */
-export function estimate(packets: readonly ReaderPacket[], comparables: SavedComparables) {
-  const rows = packets.filter(p => !p.missing).map(p => {
+/**
+ * What reading `packets` costs at most (every read at its ceiling, every filing read twice) and as expected. A filing the
+ * code's own scan withholds (an amount in another currency, no enterprise value) is not read and costs nothing.
+ */
+export function estimate(packets: readonly FilingPacket[], comparables: SavedComparables) {
+  const withDocuments = packets.filter(p => !p.missing);
+  const read = withDocuments.filter(p => !screen(prepare(p), enterpriseValue(p.ticker, comparables)).withhold);
+  const rows = read.map(p => {
     const ev = enterpriseValue(p.ticker, comparables), prepared = prepare(p);
     const request = readerRequest(p, ev, prepared, FIRST_READ);
-    // A second read's ceiling: the same documents, the larger model, its own output limit, and in its prompt the
-    // material amounts the scan finds (as many as a second read lists, had the first read listed none of them).
-    const unlisted = unlistedAmounts(scanAmounts(prepared.primary + "\n" + prepared.exhibit), { amounts: [] } as unknown as ValidRead, ev).slice(0, 20);
-    const second = readCeiling(readerRequest(p, ev, prepared, SECOND_READ, unlisted), SECOND_READ);
+    // A second read's ceiling: the same documents, the larger model, its own output limit, and in its prompt every
+    // material amount the scan finds (filingReader.ts followUpFor).
+    const second = readCeiling(readerRequest(p, ev, prepared, SECOND_READ, followUpFor(screen(prepared, ev))), SECOND_READ);
     const input = (prepared.primaryTokens + Math.min(prepared.exhibitTokens, 20_000)) * CENTRAL.claudePerO200k + CENTRAL.promptTokens;
     const central = (input * FIRST_READ.price.input + CENTRAL.firstOutput * FIRST_READ.price.output) / 1e6 * BATCH_DISCOUNT +
       CENTRAL.secondShare * (input * SECOND_READ.price.input + CENTRAL.secondOutput * SECOND_READ.price.output) / 1e6 * BATCH_DISCOUNT;
@@ -81,7 +90,7 @@ export function estimate(packets: readonly ReaderPacket[], comparables: SavedCom
       first: readCeiling(request, FIRST_READ), second, central };
   });
   const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((a, r) => a + f(r), 0);
-  return { filings: rows.length, missing: packets.filter(p => p.missing).length, rows,
+  return { filings: rows.length, missing: packets.filter(p => p.missing).length, screened: withDocuments.length - read.length, rows,
     firstCeilings: sum(r => r.first), worstCase: sum(r => r.first + r.second), central: sum(r => r.central) };
 }
 
@@ -114,13 +123,13 @@ async function main() {
   const filings = backtestFilings(opt.all);
   const comparables = JSON.parse(readFileSync(COMPARABLES, "utf8")) as SavedComparables;
   const cached = join(opt.dir, opt.all ? "packets-all.json" : "packets.json");
-  let packets: ReaderPacket[];
-  if (existsSync(cached) && !opt.refetch) packets = z.array(ReaderPacket).parse(JSON.parse(readFileSync(cached, "utf8")));
+  let packets: FilingPacket[];
+  if (existsSync(cached) && !opt.refetch) packets = z.array(FilingPacket).parse(JSON.parse(readFileSync(cached, "utf8")));
   else {
     const contactEmail = z.email().safeParse(process.env.SEC_CONTACT_EMAIL);
     if (!contactEmail.success) throw Error("Set SEC_CONTACT_EMAIL to collect the documents from sec.gov (the SEC asks for a contact)");
     const client = new RefreshEdgarClient({ contactEmail: contactEmail.data, cacheDir: join(opt.dir, "sec"), minIntervalMs: 310, maxAttempts: 3 });
-    packets = await collectReaderPackets(filings, client);
+    packets = await collectReaderPackets(filings, client, FilingPacket);
     writeFileSync(cached, JSON.stringify(packets));
   }
   const want = new Set(filings.map(f => digest({ symbol: f.symbol, event: f.event })));
@@ -132,7 +141,7 @@ async function main() {
   const cost = estimate(packets, comparables);
   const lines = [
     `Filing reader backtest: ${filings.length} reviewed December filing(s)${opt.all ? " (every member 8-K and 8-K/A)" : " the weekly reader would read"}; ` +
-      `${cost.filings} with documents, ${cost.missing} without.`,
+      `${cost.filings + cost.screened} with documents, ${cost.missing} without` + (cost.screened ? `; ${cost.screened} withheld by the code's own scan without a read.` : "."),
     `Documents the reviewer's sources list with the same hash: ${unchanged.filter(Boolean).length} of ${unchanged.length}.`,
     `Cost at most ${money(cost.worstCase)} (every read at its ceiling, every filing read twice); first reads at most ${money(cost.firstCeilings)}; ` +
       `expected about ${money(cost.central)} (${CENTRAL.firstOutput} output tokens a first read, ${CENTRAL.secondShare * 100}% read again by Opus).`,
@@ -146,29 +155,39 @@ async function main() {
 
   if (process.env.DEEPVALUE_STOP === "true") throw Error("DEEPVALUE_STOP is true: nothing is sent");
   if (!process.env.ANTHROPIC_API_KEY?.trim()) throw Error("ANTHROPIC_API_KEY is not set: nothing is sent");
-  const requests = ReaderRequests.parse({ schema: 1, session: BACKTEST_SESSION, enabled: true, reason: "backtest", retry: [], packets });
-  const start = Date.now();
-  const reads: ReaderReads = await readFilings(requests, comparables, opt.max, sdkBatches(), {
-    now: () => new Date(), first: new Date(start + 120 * 60_000), second: new Date(start + 240 * 60_000), minimumToSendMs: 15 * 60_000,
-    batch: { cancelGraceMs: 10 * 60_000 },
-  });
-  writeFileSync(join(opt.dir, "reads.json"), JSON.stringify(reads, null, 2));
-  const evidence = ReaderEvidence.parse(readerEvidence(requests, reads, filings));
-  const decisions = decideAll(evidence, t => enterpriseValue(t, comparables), BACKTEST_SESSION);
+  const result = await runBacktest(filings, packets, comparables, opt.max, sdkBatches());
+  writeFileSync(join(opt.dir, "reads.json"), JSON.stringify(result.reads, null, 2));
+  writeFileSync(join(opt.dir, "decisions.json"), JSON.stringify(result.decisions, null, 2));
+  writeFileSync(join(opt.dir, "report.json"), JSON.stringify(result.report, null, 2));
+  writeFileSync(join(opt.dir, "report.md"), ["| Filing | Items | Reviewer | Reader | Rule | Verdict |", "|---|---|---|---|---|---|",
+    ...result.report.map(r => `| ${r.symbol} ${r.accession} | ${r.items} | ${r.reviewer} | ${r.outcome} | ${r.rule} | ${r.verdict} |`)].join("\n") + "\n");
+  const { reads } = result, count = (v: Verdict) => result.report.filter(r => r.verdict === v).length;
+  console.log(`Spent ${money(reads.spend.dollars)} by the API's usage` + (reads.spend.unknown.requests ? `, and ${reads.spend.unknown.requests} read(s) of unknown billing (up to ${money(reads.spend.unknown.dollars)})` : "") + ".");
+  console.log(`Agrees ${count("agrees")}, stricter ${count("stricter")}, unsafe ${count("unsafe")}. Report: ${join(opt.dir, "report.md")}`);
+  if (count("unsafe")) process.exitCode = 1;
+}
+
+/**
+ * The paid part of a backtest: every filing's documents read through `batches` with the weekly reader's models, prompts
+ * and checks, at most `max` dollars by ceiling, each decided in code (filingReader.ts decidePackets) and judged against
+ * the reviewer's decision. Any 8-K's packet is read, so `--all` faces the filings no weekly run reads.
+ */
+export async function runBacktest(filings: readonly BacktestFiling[], packets: readonly FilingPacket[], comparables: SavedComparables, max: number,
+  batches: BatchClient, now: () => Date = () => new Date()) {
   const byDigest = new Map(filings.map(f => [digest({ symbol: f.symbol, event: f.event }), f]));
+  if (packets.length !== byDigest.size || packets.some(p => !byDigest.has(p.eventDigest))) throw Error("The documents are for other filings");
+  const start = now().getTime();
+  const reads: ReaderReads = await readFilings({ session: BACKTEST_SESSION, retry: [], packets }, comparables, max, batches, {
+    now, first: new Date(start + 120 * 60_000), second: new Date(start + 240 * 60_000), minimumToSendMs: 15 * 60_000,
+    batch: { now, cancelGraceMs: 10 * 60_000 }, run: String(Math.floor(start / 1000)), attempt: "1", month: monthOf(now()),
+  });
+  const decisions = decidePackets(packets, reads.reads, reads.skipped, t => enterpriseValue(t, comparables), BACKTEST_SESSION);
   const report = decisions.map(d => {
     const f = byDigest.get(d.eventDigest)!;
     return { symbol: d.symbol, accession: d.accession, items: f.event.items.join(" "), reviewer: f.reviewer, outcome: d.outcome, rule: d.rule,
       retry: d.retry, note: d.note, verdict: compare(d, f.reviewer) };
   });
-  const count = (v: Verdict) => report.filter(r => r.verdict === v).length;
-  writeFileSync(join(opt.dir, "decisions.json"), JSON.stringify(decisions, null, 2));
-  writeFileSync(join(opt.dir, "report.json"), JSON.stringify(report, null, 2));
-  writeFileSync(join(opt.dir, "report.md"), ["| Filing | Items | Reviewer | Reader | Rule | Verdict |", "|---|---|---|---|---|---|",
-    ...report.map(r => `| ${r.symbol} ${r.accession} | ${r.items} | ${r.reviewer} | ${r.outcome} | ${r.rule} | ${r.verdict} |`)].join("\n") + "\n");
-  console.log(`Spent ${money(reads.spend.dollars)} by the API's usage` + (reads.spend.unknown.requests ? `, and ${reads.spend.unknown.requests} read(s) of unknown billing (up to ${money(reads.spend.unknown.dollars)})` : "") + ".");
-  console.log(`Agrees ${count("agrees")}, stricter ${count("stricter")}, unsafe ${count("unsafe")}. Report: ${join(opt.dir, "report.md")}`);
-  if (count("unsafe")) process.exitCode = 1;
+  return { reads, decisions, report };
 }
 
 if (process.argv[1]?.endsWith("filingReaderBacktest.ts")) {

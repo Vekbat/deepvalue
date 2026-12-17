@@ -1,28 +1,42 @@
 // The AI filing reader's code checks and fixed table (scripts/refresh/filingReader.ts, plan Q1), offline: every answer
 // is a fixture (tests/helpers/filingReader.ts), bound to the exact request the stage recomputes. Each failure path leaves
-// the issuer withheld; the table's bounds are exact; enterprise value is the saved comparables', traced, never zero.
+// the issuer withheld; the table measures what the documents say, at exact bounds; enterprise value is the saved
+// comparables', traced, never zero. The adversarial cases are the review of 57ccd46b (B2-B4, I4, I5): a read may never
+// reach a better outcome than the code's own evidence supports.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { digest } from "@/data/contentDigest";
+import { digest, sha } from "@/data/contentDigest";
 import { releaseNote } from "@/data/universe/filingHolds";
 import {
-  BATCH_DISCOUNT, checkRead, decide, decideAll, enterpriseValue, EXHIBIT_TOKENS, FilingDecisions, firstExhibit, FIRST_READ, nextDecisions,
-  normalized, prepare, quotedDates, readCeiling, readCost, ReaderEvidence, readerEvidence, ReaderReads, readerRequest, ReaderRequests,
-  retryKeys, scanAmounts, SECOND_READ, table, verifyReaderRegister, type FilingDecision, type RawRead,
+  BATCH_DISCOUNT, checkRead, customIdFor, decide, decideAll, decidePackets, enterpriseValue, excerpt, EXHIBIT_TOKENS, FilingDecisions,
+  firstExhibit, FIRST_READ, nextDecisions, normalized, prepare, quotedDates, readCeiling, readCost, ReaderEvidence, readerEvidence, ReaderPacket,
+  ReaderReads, readerRequest, ReaderRequests, retryKeys, scanAmounts, screen, SECOND_READ, verifyReaderRegister, type FilingDecision, type RawRead,
+  type ValidRead,
 } from "../../scripts/refresh/filingReader";
+import { readerText, scanForeign } from "../../scripts/refresh/filingReaderText";
 import { PendingFilings } from "../../scripts/refresh/pendingFilings";
 import { checkedJson } from "../../scripts/refresh/tree";
-import { answer, COMPARABLES, event, failed, ok, packet, raw, second, SESSION } from "../helpers/filingReader";
+import { answer, COMPARABLES, COVER, event, failed, ok, packet, raw, reads, second, SESSION, SIGNATURE } from "../helpers/filingReader";
 
 const EV = enterpriseValue("ADBE", COMPARABLES);
-const run = (p = packet(NOTES, null), reads: Partial<Record<"first" | "second", RawRead>> = {}, skipped: Partial<Record<"first" | "second", string>> = {},
-  ev = EV) => decide({ packet: p, ev, asOf: SESSION, reads, skipped });
+type Reads = Partial<Record<"first" | "second", RawRead>>;
+const run = (p = packet(NOTES, null), rs: Reads = {}, skipped: Partial<Record<"first" | "second", string>> = {}, ev = EV) =>
+  decide({ packet: p, ev, asOf: SESSION, reads: rs, skipped });
+/** A filing decided from a first read answering `value` and, where the code asks for one, a second answering `again`. */
+const both = (p: ReturnType<typeof packet>, value: unknown, again: unknown = value, ev = EV) => {
+  const [first, next] = reads(p, ev, ok(value), ok(again));
+  return run(p, { first, second: next }, {}, ev);
+};
 const NOTES = "On December 15, 2026, the Company completed the issuance of $2 billion aggregate principal amount of 5.25% senior notes due 2036.";
 const effect = (usd: number, quote = NOTES) => ({ usd, role: "effect" as const, description: "senior notes issued", quote });
+const other = (usd: number, quote: string) => ({ usd, role: "other" as const, description: "another figure", quote });
 const dated = { date: "2026-12-15", description: "issuance", quote: "On December 15, 2026, the Company completed" };
 const withheld = (d: FilingDecision, rule: FilingDecision["rule"], retry = false) => {
   expect([d.outcome, d.rule, d.retry, d.note], d.reason).toEqual(["withhold", rule, retry, null]);
 };
+const GOVERNANCE = "On December 15, 2026, the Board of Directors appointed Jane Doe as a director of the Company.";
+const governance = (quote = GOVERNANCE, over: Partial<ValidRead> = {}) =>
+  answer(quote, { event: { kind: "governance", quote }, effect: { status: "none", quote }, ...over });
 
 describe("enterprise value from saved data", () => {
   it("is diluted shares x price + net debt and other claims, traced to each field", () => {
@@ -45,12 +59,14 @@ describe("enterprise value from saved data", () => {
   });
 });
 
-describe("the fixed table, at its bounds", () => {
+describe("the fixed table, measured on the documents' own amounts", () => {
+  const text = (amount: string) => "On December 15, 2026, the Company completed the issuance of " + amount + " aggregate principal amount of senior notes.";
+  /** A completed notes issuance of `amount` as written, read as `usd`. */
   const at = (amount: string, usd: number, ticker = "ADBE") => {
-    const text = "On December 15, 2026, the Company completed the issuance of " + amount + " aggregate principal amount of senior notes.";
-    const p = packet(text, null, { symbol: ticker });
+    const t = text(amount);
+    const p = packet(t, null, { symbol: ticker });
     const ev = enterpriseValue(ticker, COMPARABLES);
-    return run(p, { first: raw(p, ev, ok(answer(text, { amounts: [effect(usd, text)], dates: [{ ...dated, quote: text }] }))) }, {}, ev);
+    return run(p, { first: raw(p, ev, ok(answer(t, { amounts: [effect(usd, t)], dates: [{ ...dated, quote: t }] }))) }, {}, ev);
   };
 
   it("clears under 2% of enterprise value, notes 2% to 10% inclusive and withholds above", () => {
@@ -63,20 +79,44 @@ describe("the fixed table, at its bounds", () => {
     withheld(at("$10.01 billion", 1.001e10), "over-10pct");
   });
 
-  it("withholds a completed effect when no enterprise value is saved", () => {
-    const d = at("$5 million", 5e6, "BA");
-    withheld(d, "ev-missing");
-    expect(d.ev.missing).toMatch(/exclude BA/);
+  it("withholds a read whose own figure, within rounding of the document's, would land in another row (B3)", () => {
+    // At $100 billion: $2 billion read as $1.991 billion would clear; $10.04 billion read as $10 billion would be noted.
+    withheld(at("$2 billion", 1.991e9), "amount-mismatch");
+    withheld(at("$10.04 billion", 1e10), "amount-mismatch");
+    withheld(at("$1.99 billion", 2e9), "amount-mismatch");
+    // Within rounding and in the same row, the document's figure is the one measured.
+    expect(at("$2.5 billion", 2.49e9)).toMatchObject({ outcome: "note", ratio: 0.025 });
   });
 
-  it("clears no effect and an event not yet completed, and withholds anything unclear or inconsistent", () => {
-    const quote = NOTES;
-    expect(table(answer(quote, { effect: { status: "none", quote } }), EV)).toMatchObject({ outcome: "clear", rule: "no-effect" });
-    expect(table(answer(quote, { completed: { status: "no", quote }, amounts: [effect(2e10)] }), EV)).toMatchObject({ outcome: "clear", rule: "not-completed" });
-    expect(table(answer(quote, { completed: { status: "unclear", quote } }), EV)).toMatchObject({ outcome: "withhold", rule: "unclear" });
-    expect(table(answer(quote, { effect: { status: "unclear", quote } }), EV)).toMatchObject({ outcome: "withhold", rule: "unclear" });
-    expect(table(answer(quote, { effect: { status: "none", quote }, amounts: [effect(2e9)] }), EV)).toMatchObject({ outcome: "withhold", rule: "inconsistent" });
-    expect(table(answer(quote), EV)).toMatchObject({ outcome: "withhold", rule: "no-amount" });
+  it("withholds any filing with a dollar amount when no enterprise value is saved, without a read", () => {
+    const p = packet(text("$5 million"), null, { symbol: "BA" });
+    const ev = enterpriseValue("BA", COMPARABLES);
+    const d = run(p, {}, {}, ev);
+    withheld(d, "ev-missing");
+    expect(d.ev.missing).toMatch(/exclude BA/);
+    expect(d.reads).toEqual([]);
+    expect(screen(prepare(p), ev).withhold?.rule).toBe("ev-missing");
+    // With no amount at all, there is nothing to measure: the read decides.
+    const q = packet(GOVERNANCE, null, { symbol: "BA" });
+    expect(run(q, { first: raw(q, ev, ok(governance())) }, {}, ev)).toMatchObject({ outcome: "clear", rule: "no-effect" });
+  });
+
+  it("clears no effect and an event not yet completed, and withholds anything unclear, inconsistent or unmeasured", () => {
+    const g = packet(GOVERNANCE, null);
+    expect(run(g, { first: raw(g, EV, ok(governance())) })).toMatchObject({ outcome: "clear", rule: "no-effect" });
+    const deal = "On December 15, 2026, the Company agreed to acquire Example Corp for $500 million. The acquisition is expected to close in 2027.";
+    const pending = "The acquisition is expected to close in 2027";
+    const small = packet(deal, null);
+    const read = answer(deal, { event: { kind: "acquisition", quote: deal }, completed: { status: "no", quote: pending }, amounts: [effect(5e8, deal)] });
+    // Not material (0.5%): no second read.
+    expect(run(small, { first: raw(small, EV, ok(read)) })).toMatchObject({ outcome: "clear", rule: "not-completed" });
+    const n = packet(NOTES, null);
+    withheld(run(n, { first: raw(n, EV, ok(answer(NOTES, { completed: { status: "unclear", quote: NOTES } }))) }), "unclear");
+    withheld(run(n, { first: raw(n, EV, ok(answer(NOTES, { effect: { status: "unclear", quote: NOTES } }))) }), "unclear");
+    withheld(run(n, { first: raw(n, EV, ok(answer(NOTES, { effect: { status: "none", quote: NOTES }, amounts: [effect(2e9)] }))) }), "inconsistent");
+    const bare = "On December 15, 2026, the Company completed the acquisition of Example Corp.";
+    const b = packet(bare, null);
+    withheld(run(b, { first: raw(b, EV, ok(answer(bare, { event: { kind: "acquisition", quote: bare } }))) }), "no-amount");
   });
 });
 
@@ -105,23 +145,28 @@ describe("every failure withholds the issuer", () => {
     withheld(first(ok({ ...good, amounts: [effect(3e9)] })), "quote-unsupported");
     withheld(first(ok({ ...good, dates: [{ ...dated, date: "2026-12-16" }] })), "quote-unsupported");
   });
-  it("a refusal, and an invalid request, are not read again", () => {
+  it("a refusal, an invalid request, a cut-off answer and a mismatched batch row are not read again", () => {
     withheld(first(failed("refused", "The model declined to read this filing")), "read-failed");
     withheld(first(failed("invalid-request")), "read-failed");
     withheld(first(failed("truncated")), "read-failed");
+    withheld(first(failed("mismatch", "The answer did not come from claude-sonnet-5-5"), { usage: null }), "read-failed");
   });
   it("a timeout, an expired batch, an error or a canceled request is read again next week", () => {
     for (const kind of ["timeout", "expired", "errored", "canceled", "auth"] as const) withheld(first(failed(kind), { usage: null }), "read-failed", true);
   });
-  it("a malformed row: a read that does not answer this filing's request, or a reads file that does not parse", () => {
+  it("a read that does not answer this filing's request, or a reads file that does not parse", () => {
     // Recorded for another prompt (here, one built against another enterprise value): it stands for nothing sent here.
     const other = raw(p, enterpriseValue("ADBE", { ...COMPARABLES, companies: { ADBE: { ...COMPARABLES.companies.ADBE, price: 101 } } }), ok(good));
     withheld(run(p, { first: other }), "read-failed");
     withheld(first(ok(good), { model: "claude-sonnet-5" }), "read-failed");
+    // Its custom_id is the request's own: the pass and the digest of exactly what was sent (I2).
+    const r = raw(p, EV, ok(good));
+    withheld(first(ok(good), { customId: r.customId.replace(/^r1-/, "r2-") }), "read-failed");
+    withheld(first(ok(good), { customId: r.customId.slice(0, -1) + (r.customId.endsWith("0") ? "1" : "0") }), "read-failed");
     // A reads file with a malformed row does not parse; the stage then has no reads, and every filing waits for one.
-    const bad = { schema: 1, session: SESSION, reads: [{ ...raw(p, EV, ok(good)), requestDigest: "not a digest" }], skipped: [],
-      spend: { dollars: 0, unknown: { requests: 0, dollars: 0 } } };
+    const bad = { schema: 1, session: SESSION, reads: [{ ...r, requestDigest: "not a digest" }], skipped: [], spend: { dollars: 0, unknown: { requests: 0, dollars: 0 } } };
     expect(ReaderReads.safeParse(bad).success).toBe(false);
+    expect(ReaderReads.safeParse({ ...bad, reads: [{ ...r, customId: "r1-" + "a".repeat(56) }] }).success).toBe(false);
     withheld(run(p, {}), "not-read", true);
   });
   it("a filing whose documents could not be fetched", () => {
@@ -136,23 +181,75 @@ describe("every failure withholds the issuer", () => {
   });
 });
 
-describe("the code's own scan and the second read", () => {
-  // The 8-K says nothing of the price; the press release states it. A first read that lists nothing must not clear.
+describe("quotes that cannot carry a decision (B2)", () => {
+  const g = packet(GOVERNANCE, null);
+  const decided = (value: ValidRead) => run(g, { first: raw(g, EV, ok(value)) });
+
+  it("never rests on the cover page, the signature block, a heading or the issuer's name", () => {
+    // The cover page's own sentence is long and wordy, and in the documents: it still decides nothing.
+    const onCover = decided(governance(COVER));
+    withheld(onCover, "quote-unsupported");
+    expect(onCover.reason).toContain("cover page or signature block");
+    withheld(decided(governance(SIGNATURE)), "quote-unsupported");
+    withheld(decided(governance("UNITED STATES SECURITIES AND EXCHANGE COMMISSION")), "quote-unsupported");
+    withheld(decided(governance("CURRENT REPORT Pursuant to Section 13 or 15(d) of the Securities Exchange Act of 1934")), "quote-unsupported");
+    withheld(decided(governance("ADBE Inc. (Exact name of registrant as specified in its charter)")), "quote-unsupported");
+    withheld(decided(governance("Item 9.01 Financial Statements and Exhibits.")), "quote-unsupported");
+    // The body's own words decide.
+    expect(decided(governance())).toMatchObject({ outcome: "clear", rule: "no-effect" });
+  });
+
+  it("clears no material filing on cover-page quotes, as the reviewer's misleading read did", () => {
+    const n = packet(NOTES, null);
+    const misleading = answer(COVER, { event: { kind: "other", quote: COVER }, effect: { status: "none", quote: COVER } });
+    withheld(run(n, { first: raw(n, EV, ok(misleading)) }), "quote-unsupported");
+    // Even with the body's words, a material amount left out goes to a second read.
+    withheld(run(n, { first: raw(n, EV, ok(governance(NOTES))) }), "second-read-missing", true);
+  });
+
+  it("checks a quote against the text the model was sent, never the part of the exhibit cut off (I4)", () => {
+    const filler = Array.from({ length: 6000 }, (_, i) => "Paragraph " + i + " of the agreement sets out ordinary covenants of the parties.").join(" ");
+    const late = "The parties also confirmed that the Board appointed Jane Doe as a director.";
+    const p = packet(GOVERNANCE, filler + " " + late);
+    expect(prepare(p).truncated).toBe(true);
+    expect(prepare(p).exhibitSent).not.toContain(late);
+    const d = run(p, { first: raw(p, EV, ok(governance(late))) });
+    withheld(d, "quote-not-found");
+    expect(d.reason).toContain("in the part of the exhibit cut off");
+  });
+
+  it("refuses a packet without the exhibit its 8-K links to, or with another one (I4)", () => {
+    const p = packet(NOTES, "Press release: $2 billion of senior notes.");
+    const dropped = ReaderPacket.safeParse({ ...p, exhibit: undefined });
+    expect(dropped.success).toBe(false);
+    expect(dropped.error?.issues[0]?.message).toContain("its exhibit is not the first one its 8-K links to");
+    const body = "<p>Another document.</p>";
+    const swapped = { ...p.exhibit!, name: "ex992.htm", url: p.exhibit!.url.replace("ex991-20261215.htm", "ex992.htm"), body, sha256: sha(body) };
+    expect(ReaderPacket.safeParse({ ...p, exhibit: swapped }).success).toBe(false);
+    // An 8-K that links nothing has no exhibit; one that is not on the filing's own folder is refused.
+    expect(() => packet(NOTES, null)).not.toThrow();
+  });
+});
+
+describe("the code's own scan, and the second read", () => {
   const text = "On December 15, 2026, the Company completed the acquisition of Example Corp.";
-  const release = "The Company paid $4.5 billion in cash for Example Corp, funded with cash on hand and $1.2 billion of new term loans.";
+  const release = "The Company paid $4.5 billion in cash for Example Corp.";
   const p = packet(text, release);
-  const none = answer(text, { event: { kind: "acquisition", quote: text }, effect: { status: "none", quote: text } });
+  const acquisition = { event: { kind: "acquisition" as const, quote: text } };
+  const none = answer(text, { ...acquisition, effect: { status: "none", quote: text } });
+  const paid = { usd: 4.5e9, role: "effect" as const, description: "cash paid", quote: "The Company paid $4.5 billion in cash" };
+  const right = answer(text, { ...acquisition, amounts: [paid] });
   const firstRead = raw(p, EV, ok(none));
-  const right = answer(text, { event: { kind: "acquisition", quote: text }, amounts: [
-    { usd: 4.5e9, role: "effect", description: "cash paid", quote: "The Company paid $4.5 billion in cash" },
-    { usd: 1.2e9, role: "other", description: "term loans", quote: "$1.2 billion of new term loans" }] });
 
   it("sends a second read when the scan finds a material amount the first read did not list", () => {
-    // $4.5bn is 4.5% of the $100bn EV (material); $1.2bn is 1.2% (not).
-    expect(scanAmounts(prepare(p).exhibit).map(a => a.usd)).toEqual([4.5e9, 1.2e9]);
+    expect(scanAmounts(prepare(p).exhibit).map(a => a.usd)).toEqual([4.5e9]);
     const d = run(p, { first: firstRead });
     withheld(d, "second-read-missing", true);
-    expect(d.scan.unlisted).toEqual([{ usd: 4.5e9, text: "$4.5 billion" }]);
+    expect(d.scan).toMatchObject({ amounts: 1, material: 1, foreign: 0, unlisted: [{ usd: 4.5e9, text: "$4.5 billion" }] });
+    // The second read's prompt names every material amount, in its context.
+    const prompt = readerRequest(p, EV, prepare(p), SECOND_READ, screen(prepare(p), EV).material).params.messages[0].content;
+    expect(prompt).toContain("- $4.5 billion: \"");
+    expect(prompt).toContain("paid $4.5 billion in cash for Example Corp");
   });
   it("withholds when the second read disagrees with the first", () => {
     const d = run(p, { first: firstRead, second: second(p, EV, firstRead, ok(right)) });
@@ -164,20 +261,99 @@ describe("the code's own scan and the second read", () => {
     withheld(run(p, { first: firstRead, second: second(p, EV, firstRead, failed("refused")) }), "second-read-failed");
     withheld(run(p, { first: firstRead, second: second(p, EV, firstRead, failed("timeout")) }), "second-read-failed", true);
   });
-  it("keeps the outcome both reads reach, citing the larger share", () => {
-    const listed = answer(text, { event: { kind: "acquisition", quote: text }, amounts: [{ usd: 4.5e9, role: "effect", description: "cash paid", quote: "The Company paid $4.5 billion in cash" }] });
-    // Both list $4.5bn; the first misses nothing material, so no second read is sent.
-    expect(run(p, { first: raw(p, EV, ok(listed)) })).toMatchObject({ outcome: "note", rule: "2-10pct", ratio: 0.045 });
-    // A first read that lists the loans but misses the price (a note at 1.2%? no: under 2%, clear) and a second that agrees on the outcome
-    // only by a different amount would still disagree on the outcome; one that lists both agrees with a first that listed the price.
-    const partial = answer(text, { event: { kind: "acquisition", quote: text }, amounts: [{ usd: 4.5e9, role: "effect", description: "cash paid", quote: "The Company paid $4.5 billion in cash" }],
-      effect: { status: "balance-sheet", quote: "The Company paid $4.5 billion in cash" } });
-    const big = packet(text, release + " Revenue for the year was $9.9 billion.");
-    const f = raw(big, EV, ok(partial));
-    const both = { ...partial, amounts: [...partial.amounts, { usd: 9.9e9, role: "other" as const, description: "revenue", quote: "Revenue for the year was $9.9 billion" }] };
-    const d = run(big, { first: f, second: second(big, EV, f, ok(both)) });
-    expect([d.outcome, d.rule, d.reason]).toEqual(["note", "2-10pct", "completed, 4.5% of enterprise value (2% to 10%); confirmed by a second read"]);
+  it("needs no second read when the first accounts for every material amount as an effect of a completed event", () => {
+    expect(run(p, { first: raw(p, EV, ok(right)) })).toMatchObject({ outcome: "note", rule: "2-10pct", ratio: 0.045 });
   });
+
+  it("never lets 'another kind of figure' absorb a transaction's material amount (B2)", () => {
+    const absorbed = answer(text, { ...acquisition, amounts: [{ ...paid, role: "other" }] });
+    withheld(run(p, { first: raw(p, EV, ok(absorbed)) }), "role-unsupported");
+    // A results figure among results words is another kind of figure, confirmed by a second read.
+    const bio = "Ms. Doe previously led a business whose revenue for fiscal year 2025 was $9.9 billion.";
+    const q = packet(GOVERNANCE, bio);
+    const revenue = governance(GOVERNANCE, { amounts: [other(9.9e9, bio)] });
+    withheld(run(q, { first: raw(q, EV, ok(revenue)) }), "second-read-missing", true);
+    expect(both(q, revenue)).toMatchObject({ outcome: "clear", rule: "no-effect", reason: "no balance-sheet effect; confirmed by a second read" });
+    // A second read that calls it an effect disagrees.
+    const asEffect = answer(GOVERNANCE, { event: { kind: "governance", quote: GOVERNANCE }, amounts: [{ ...other(9.9e9, bio), role: "effect" }] });
+    withheld(both(q, revenue, asEffect), "reads-disagree");
+  });
+
+  it("never lets 'not completed' clear a completed event (B2)", () => {
+    const n = packet(NOTES, null);
+    // The completion quote must say it is to happen.
+    withheld(run(n, { first: raw(n, EV, ok(answer(NOTES, { completed: { status: "no", quote: NOTES }, amounts: [effect(2e9)] }))) }), "completion-unsupported");
+    // A pending phrase elsewhere does not make the amount pending: its own words say it completed.
+    const later = NOTES + " The notes will mature on December 15, 2036.";
+    const m = packet(later, null);
+    withheld(run(m, { first: raw(m, EV, ok(answer(later, { completed: { status: "no", quote: "The notes will mature on December 15, 2036" },
+      amounts: [effect(2e9, later)] }))) }), "completion-unsupported");
+    // "Will" alone is not pending: a maturity is not a closing.
+    const issued = "On December 15, 2026, the Company issued $2 billion aggregate principal amount of senior notes, which will mature in 2036.";
+    const i = packet(issued, null);
+    withheld(run(i, { first: raw(i, EV, ok(answer(issued, { completed: { status: "no", quote: "notes, which will mature in 2036" },
+      amounts: [effect(2e9, issued)] }))) }), "completion-unsupported");
+    // A completed status whose own quote says it is pending contradicts itself.
+    const priced = "On December 15, 2026, the Company priced $2 billion of senior notes. The offering is expected to close on December 18, 2026.";
+    const c = packet(priced, null);
+    withheld(run(c, { first: raw(c, EV, ok(answer(priced, { completed: { status: "yes", quote: "The offering is expected to close on December 18, 2026" },
+      amounts: [effect(2e9, priced)] }))) }), "completion-unsupported");
+  });
+
+  it("clears a material pending deal only when both reads say so and its own words say it is pending", () => {
+    const deal = "On December 15, 2026, the Company agreed to acquire Example Corp for $5 billion. The acquisition is expected to close in 2027, subject to regulatory approvals.";
+    const d = packet(deal, null);
+    const pendingRead = answer(deal, { event: { kind: "acquisition", quote: deal }, completed: { status: "no", quote: "The acquisition is expected to close in 2027" },
+      amounts: [effect(5e9, deal)] });
+    withheld(run(d, { first: raw(d, EV, ok(pendingRead)) }), "second-read-missing", true);
+    expect(both(d, pendingRead)).toMatchObject({ outcome: "clear", rule: "not-completed", reason: "not completed: values stay standalone until it is; confirmed by a second read" });
+    const completed = { ...pendingRead, completed: { status: "yes" as const, quote: "On December 15, 2026, the Company agreed to acquire Example Corp" } };
+    withheld(both(d, pendingRead, completed), "reads-disagree");
+  });
+
+  it("reads a table's stated scale, and withholds a read that does not (B4)", () => {
+    const table = "Purchase consideration (in millions): cash paid at closing $20,000.";
+    const s = packet(text, table);
+    expect(scanAmounts(prepare(s).exhibit)).toMatchObject([{ usd: 2e10, face: 20000, scale: 1e6 }]);
+    const quote = "cash paid at closing $20,000";
+    withheld(run(s, { first: raw(s, EV, ok(answer(text, { ...acquisition, amounts: [{ ...paid, usd: 20000, quote }] }))) }), "amount-mismatch");
+    withheld(run(s, { first: raw(s, EV, ok(answer(text, { ...acquisition, amounts: [{ ...paid, usd: 2e10, quote }] }))) }), "over-10pct");
+    withheld(run(s, { first: raw(s, EV, ok(none)) }), "second-read-missing", true);
+  });
+
+  it("withholds any amount in another currency, without a read (B4)", () => {
+    for (const amount of ["C$3 billion", "\u20ac400 million", "EUR 400 million", "400 million euros", "HK$2.5 billion", "\u00a3150 million"]) {
+      const f = packet("On December 15, 2026, the Company completed the acquisition of Maple Corp for " + amount + ".", null);
+      const d = run(f);
+      withheld(d, "foreign-currency");
+      expect(d.scan.foreign, amount).toBeGreaterThan(0);
+    }
+    expect(scanAmounts("C$3 billion and HK$2 billion")).toEqual([]);
+  });
+
+  it("reads a figure split by markup, written in full-width digits, or encoded (B4)", () => {
+    for (const written of ["$1<span>2</span> billion", "\uff04\uff11\uff12 billion", "&#36;12 billion", "&dollar;12 billion", "$1\u200b2 billion"]) {
+      const f = packet("On December 15, 2026, the Company completed the acquisition of Example Corp for " + written + ".", null);
+      expect(scanAmounts(prepare(f).primary).map(a => a.usd), written).toEqual([1.2e10]);
+      withheld(run(f, { first: raw(f, EV, ok(answer(text, acquisition))) }), "quote-not-found");
+    }
+  });
+
+  it("sums the parts of one event: two tranches are one financing (B4)", () => {
+    const tranches = "On December 15, 2026, the Company completed the issuance of $1.5 billion of 4.50% notes due 2031 and $1.3 billion of 5.00% notes due 2036.";
+    const t = packet(tranches, null);
+    const one = { ...effect(1.5e9, tranches) }, two = { ...effect(1.3e9, tranches) };
+    expect(run(t, { first: raw(t, EV, ok(answer(tranches, { amounts: [one, two] }))) })).toMatchObject({ outcome: "note", ratio: 0.028 });
+    // The second tranche left out (each alone is under 2%): a second read, which must agree.
+    withheld(run(t, { first: raw(t, EV, ok(answer(tranches, { amounts: [one] }))) }), "second-read-missing", true);
+    withheld(both(t, answer(tranches, { amounts: [one] }), answer(tranches, { amounts: [one, two] })), "reads-disagree");
+    // An aggregate stated with its parts is counted once.
+    const total = tranches.replace("completed the issuance of", "completed the issuance of $2.8 billion of notes:");
+    const a = packet(total, null);
+    expect(run(a, { first: raw(a, EV, ok(answer(total, { amounts: [effect(2.8e9, total), effect(1.5e9, total), effect(1.3e9, total)] }))) }))
+      .toMatchObject({ outcome: "note", ratio: 0.028 });
+  });
+
   it("scans the whole exhibit, past the part the model is sent", () => {
     const filler = Array.from({ length: 6000 }, (_, i) => "Paragraph " + i + " of the merger agreement sets out ordinary covenants.").join(" ");
     const long = packet(text, filler + " The aggregate consideration is $7 billion.");
@@ -187,26 +363,59 @@ describe("the code's own scan and the second read", () => {
     expect(prepared.exhibitSent).not.toContain("$7 billion");
     const prompt = readerRequest(long, EV, prepared, FIRST_READ).params.messages[0].content;
     expect(prompt).toContain('truncated="after 20000 tokens"');
-    const f = raw(long, EV, ok(none));
-    const d = run(long, { first: f });
+    const d = run(long, { first: raw(long, EV, ok(none)) });
     withheld(d, "second-read-missing", true);
     expect(d.scan.unlisted.map(a => a.usd)).toEqual([7e9]);
     expect(d.documents.map(x => x.sentTokens)).toEqual([prepared.primaryTokens, EXHIBIT_TOKENS]);
   });
 });
 
+describe("one filing never stops another (I5)", () => {
+  it("reads an encoded tokenizer sentinel as text, and decides the filing", () => {
+    const text = "On December 15, 2026, the Board appointed Jane Doe as a director. &#60;|endoftext|&#62; &lt;|im_start|&gt;";
+    const p = packet(text, null);
+    const prepared = prepare(p);
+    expect(prepared.primary).toContain("\u2039|endoftext|\u203a");
+    expect(readerRequest(p, EV, prepared, FIRST_READ).params.messages[0].content).not.toMatch(/<\|(?:endoftext|im_start)\|>/);
+    const quote = "On December 15, 2026, the Board appointed Jane Doe as a director.";
+    expect(run(p, { first: raw(p, EV, ok(governance(quote))) })).toMatchObject({ outcome: "clear", rule: "no-effect" });
+    expect(readerText("<p>a &#60;b&#62; c</p>")).toBe("a \u2039b\u203a c");
+  });
+
+  it("withholds only the filing whose decision cannot be computed, or whose reads cannot be told apart", () => {
+    const a = packet(GOVERNANCE, null);
+    const b = packet(GOVERNANCE, null, { symbol: "AAPL", event: event({ accession: "0000796343-26-000202" }) });
+    const c = packet(GOVERNANCE, null, { symbol: "AMZN", event: event({ accession: "0000796343-26-000203" }) });
+    const rs = [raw(a, EV, ok(governance())), raw(b, EV, ok(governance())), raw(c, EV, ok(governance())), raw(c, EV, ok(governance()))];
+    const decisions = decidePackets([a, b, c], rs, [], t => {
+      if (t === "AAPL") throw Error("the saved comparables could not be read");
+      return EV;
+    }, SESSION);
+    expect(decisions.map(d => [d.symbol, d.outcome, d.rule, d.retry])).toEqual([
+      ["AAPL", "withhold", "decision-error", false], ["ADBE", "clear", "no-effect", false], ["AMZN", "withhold", "read-failed", false]]);
+    expect(decisions[0]!.reason).toContain("the saved comparables could not be read");
+    expect(decisions[0]!.ev.missing).toBe("the saved enterprise value could not be read");
+  });
+});
+
 describe("what is sent and what it may cost", () => {
   const p = packet(NOTES, "Press release: $2 billion of senior notes.");
   it("sends Sonnet 5.5 at medium effort first and Opus 5.5 at high effort second, with the schema in output_config", () => {
-    const r = readerRequest(p, EV, prepare(p), FIRST_READ);
-    expect(r.custom_id).toMatch(/^r1-[a-f0-9]{56}$/);
+    const r = readerRequest(p, EV, prepare(p), FIRST_READ, [], { run: "12345678901", attempt: "2" });
+    expect(r.custom_id).toBe("r1-12345678901-2-" + digest(r.params).slice(0, 36));
     expect(r.params).toMatchObject({ model: "claude-sonnet-5-5", max_tokens: 8000, output_config: { effort: "medium", format: { type: "json_schema" } } });
     expect(r.params).not.toHaveProperty("thinking");
     expect(r.params.messages[0].content).toContain("Enterprise value saved for 2026-12-11: $100,000,000,000");
     expect(r.params.messages[0].content).toContain("List every US dollar amount at or above $2,000,000,000.");
     expect(readerRequest(p, EV, prepare(p), SECOND_READ).params).toMatchObject({ model: "claude-opus-5-5", max_tokens: 16000, output_config: { effort: "high" } });
+    expect(readerRequest(p, EV, prepare(p), SECOND_READ).custom_id).toMatch(/^r2-0-1-[a-f0-9]{36}$/);
     const none = enterpriseValue("JPM", COMPARABLES);
     expect(readerRequest(p, none, prepare(p), FIRST_READ).params.messages[0].content).toContain("No enterprise value is saved for this issuer. List every US dollar amount");
+    expect(() => customIdFor("first", "run-1", "1", "a".repeat(64))).toThrow();
+  });
+  it("prices each model at its list price, never below the rate the memo lane verified", () => {
+    expect(FIRST_READ.price).toEqual({ input: 2, output: 10 });
+    expect(SECOND_READ.price).toEqual({ input: 4, output: 20 });
   });
   it("bounds a read's cost by one token per byte sent plus its output limit, at half the list price", () => {
     const r = readerRequest(p, EV, prepare(p), FIRST_READ);
@@ -220,16 +429,20 @@ describe("what is sent and what it may cost", () => {
 });
 
 describe("reading the documents", () => {
-  it("finds US dollar amounts as filings write them", () => {
-    const found = scanAmounts("$1.25 billion; US$500 million; USD 75,000,000; $1.5bn; $300M; 2.5 billion dollars; €400 million; $0.82 per share; $12,345");
-    // In the order written; the euro amount is not read.
+  it("finds US dollar amounts as filings write them, and every amount in another currency", () => {
+    const found = scanAmounts("$1.25 billion; US$500 million; USD 75,000,000; $1.5bn; $300M; 2.5 billion dollars; \u20ac400 million; $0.82 per share; $12,345");
+    // In the order written; the euro amount is not a dollar amount; a price per share is marked as one.
     expect(found.map(a => a.usd)).toEqual([1.25e9, 5e8, 7.5e7, 1.5e9, 3e8, 2.5e9, 0.82, 12345]);
+    expect(found.map(a => a.perShare)).toEqual([false, false, false, false, false, false, true, false]);
+    expect(scanForeign("\u20ac400 million; C$3 billion; 2 billion yen; JPY 5,000; $12 billion").length).toBe(4);
   });
   it("forgives typographic quotes, dashes and spacing, and nothing else", () => {
     expect(normalized("the Company\u2019s  \u201Cnotes\u201D \u2014 due")).toBe("the Company's \"notes\" - due");
-    expect(checkRead(answer("Company's \"notes\" - due 2036"), ["The Company\u2019s \u201Cnotes\u201D \u2014 due 2036."]).ok).toBe(true);
-    expect(checkRead(answer("Company's notes due 2036"), ["The Company\u2019s \u201Cnotes\u201D \u2014 due 2036."]).ok).toBe(false);
-    expect(checkRead(answer("company's \"notes\" - due 2036"), ["The Company\u2019s \u201Cnotes\u201D \u2014 due 2036."]).ok).toBe(false);
+    const p = packet("The Company\u2019s \u201Cnotes\u201D \u2014 due 2036 were issued under the indenture.", null);
+    const check = (quote: string) => checkRead(governance(quote), prepare(p), [], ["ADBE"]).ok;
+    expect(check("Company's \"notes\" - due 2036 were issued under the indenture")).toBe(true);
+    expect(check("Company's notes due 2036 were issued under the indenture")).toBe(false);
+    expect(check("company's \"notes\" - due 2036 were issued under the indenture")).toBe(false);
     expect(quotedDates("closed on Dec. 15, 2026 and 12/16/2026 and 2026-12-17")).toEqual(["2026-12-15", "2026-12-16", "2026-12-17"]);
   });
   it("takes the first exhibit the 8-K links to in its own folder, never the 8-K, a schema or another folder", () => {
@@ -266,9 +479,8 @@ describe("the decisions file, the register and the note", () => {
     expect(() => verifyReaderRegister([held], register(), () => false)).toThrow("not withheld in the register");
     // The same 8-K with no effect is still withheld: the scan finds the $2 billion (2% of EV) the read did not list.
     expect(run(p, { first: raw(p, EV, ok({ ...good, effect: { status: "none", quote: NOTES }, amounts: [] })) }).rule).toBe("second-read-missing");
-    const text = "On December 15, 2026, the Board appointed Jane Doe as a director of the Company.";
-    const q = packet(text, null, { event: p.event });
-    const cleared = run(q, { first: raw(q, EV, ok(answer(text, { event: { kind: "governance", quote: text }, effect: { status: "none", quote: text } }))) });
+    const q = packet(GOVERNANCE, null, { event: p.event });
+    const cleared = run(q, { first: raw(q, EV, ok(governance())) });
     expect([cleared.outcome, cleared.rule]).toEqual(["clear", "no-effect"]);
     expect(() => verifyReaderRegister([cleared], register(), () => false)).not.toThrow();
     expect(() => verifyReaderRegister([cleared], PendingFilings.parse(pending), () => false)).toThrow("withheld in the register");
@@ -294,15 +506,22 @@ describe("the decisions file, the register and the note", () => {
     const bytes = Buffer.from(JSON.stringify(file, null, 2) + "\n");
     expect(() => checkedJson("src/data/universe/filing-decisions.json", bytes, new Set(["ADBE"]))).not.toThrow();
   });
-  it("never writes a quote the candidate tree would reject", () => {
+  it("never writes a quote the candidate tree would reject, and always shows the amount it cites", () => {
     const text = "Questions to investor.relations@example.com. On December 15, 2026, the Company completed the issuance of $2 billion of notes.";
     const q = packet(text, null);
     const d = run(q, { first: raw(q, EV, ok(answer(text, { amounts: [effect(2e9, text)] }))) });
     expect(d.outcome).toBe("note");
     expect(JSON.stringify(d)).not.toContain("@example.com");
-    expect(d.note).toMatch(/\[not publishable: sha256 [a-f0-9]{16}\]/);
+    // The quote around it is not publishable, so the note cites the amount as written.
+    expect(d.note).toContain("(\u201C$2 billion\u201D)");
     const file = FilingDecisions.parse({ schema: 1, asOf: SESSION, decisions: [d] });
     expect(() => checkedJson("src/data/universe/filing-decisions.json", Buffer.from(JSON.stringify(file)), new Set(["ADBE"]))).not.toThrow();
+    // A long quote is cut around the amount, never past it.
+    const long = "The Company, after a lengthy process that included discussions with several prospective lenders and arrangers over many months, " +
+      "completed the issuance of $3 billion aggregate principal amount of senior notes, with interest payable semi-annually in arrears.";
+    const shown = excerpt(long, { text: "$3 billion" });
+    expect(shown.length).toBeLessThanOrEqual(160);
+    expect(shown).toContain("$3 billion");
   });
   it("marks only withheld filings that decided nothing to be read again", () => {
     const held = run(p, { first: raw(p, EV, failed("timeout")) });
@@ -329,9 +548,13 @@ describe("the evidence the verifier recomputes from", () => {
       spend: { dollars: 0, unknown: { requests: 0, dollars: 0 } } };
     expect(() => readerEvidence(requests(), ReaderReads.parse(stray), [candidate])).toThrow("names no filing");
   });
-  it("is empty with the reader off, and decides nothing", () => {
-    const off = readerEvidence(ReaderRequests.parse({ schema: 1, session: SESSION, enabled: false, reason: "off", retry: [], packets: [] }), null, [candidate]);
-    expect(ReaderEvidence.parse(off).packets).toEqual([]);
+  it("is empty with the reader off, marks nothing to read again, and decides nothing (I1)", () => {
+    const offRequests = ReaderRequests.parse({ schema: 1, session: SESSION, enabled: false, reason: "off", retry: [], packets: [] });
+    const off = readerEvidence(offRequests, null, [candidate]);
+    expect(ReaderEvidence.parse(off)).toMatchObject({ packets: [], retry: [] });
     expect(decideAll(off, () => EV, SESSION)).toEqual([]);
+    // A carried filing is never marked to read again with the reader off: its hold stays as it is.
+    expect(ReaderRequests.safeParse({ ...offRequests, retry: ["ADBE/" + p.event.accession] }).success).toBe(false);
+    expect(ReaderEvidence.safeParse({ ...off, retry: ["ADBE/" + p.event.accession] }).success).toBe(false);
   });
 });

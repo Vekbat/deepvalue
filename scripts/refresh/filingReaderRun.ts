@@ -23,8 +23,8 @@ import { affordable, allowance as allowanceOf, NO_USAGE, upCents, type Allowance
 import { ledgerName, LedgerError, monthOf, readLedger, windowStart, type LaneJob, type LedgerRun, type LedgerSpec } from "../memos/ledger";
 import { batchFailure, runBatch, sdkBatches, type BatchClient, type BatchOptions } from "../memos/providers/anthropic";
 import type { Outcome } from "../memos/providers/types";
-import { enterpriseValue, FIRST_READ, MONTH_CAP, prepare, RawRead, readCeiling, readCost, ReaderReads, ReaderRequests, readerRequest, RUN_CAP,
-  SECOND_READ, secondReadFor, type EvTrace, type Prepared, type ReaderPacket, type ReadModel, type SavedComparables, type Skipped } from "./filingReader";
+import { enterpriseValue, FIRST_READ, type FilingPacket, MONTH_CAP, prepare, RawRead, readCeiling, readCost, ReaderReads, ReaderRequests, readerRequest, RUN_CAP,
+  screen, SECOND_READ, secondReadFor, type EvTrace, type Prepared, type ReadModel, type SavedComparables, type Skipped } from "./filingReader";
 import { filingAI } from "./policy";
 
 /** The step of the collect job that calls the API, as the ledger knows it. */
@@ -54,8 +54,14 @@ const money = (dollars: number) => "$" + dollars.toFixed(2);
 
 // --- The reads ----------------------------------------------------------------------------------------------------------
 
-type Planned = { packet: ReaderPacket; ev: EvTrace; prepared: Prepared; request: ReturnType<typeof readerRequest>; ceiling: number };
-export interface ReadOptions { now: () => Date; first: Date; second: Date; minimumToSendMs: number; batch?: BatchOptions }
+type Planned = { packet: FilingPacket; ev: EvTrace; prepared: Prepared; request: ReturnType<typeof readerRequest>; ceiling: number };
+export interface ReadOptions {
+  now: () => Date; first: Date; second: Date; minimumToSendMs: number; batch?: BatchOptions;
+  /** The run and attempt sending the reads, in every custom_id, and the month whose allowance they are reserved under. */
+  run: string; attempt: string; month: string;
+}
+/** What readFilings reads: this week's requests, or any 8-K's documents (the backtest's `--all`). */
+export type ReadInput = { session: string; retry: readonly string[]; packets: readonly FilingPacket[] };
 const MESSAGES: Partial<Record<string, string>> = {
   refused: "The model declined to read this filing", truncated: "The read was cut off at its output limit", invalid: "The answer was not JSON",
 };
@@ -63,11 +69,13 @@ const MESSAGES: Partial<Record<string, string>> = {
 /**
  * Every read of one run: first reads for every filing with documents, oldest filing first, as many as fit in the first
  * share of the allowance by ceiling; then a second read for each filing whose first read passed its checks and left a
- * material amount the scan found unlisted (filingReader.ts secondReadFor), as many as fit in what is left. A batch that
+ * material amount the scan found unlisted, pending, another kind of figure or of no effect (filingReader.ts
+ * secondReadFor), as many as fit in what is left. A filing the scan withholds on its own is not read. Right before each
+ * batch the month must still be the one its allowance was reserved in, with time left to finish. A batch that
  * cannot be created, or does not end by its deadline, fails its reads; a read whose billing is unknown counts at its
  * ceiling. Never throws for a batch's failure. The reads are recorded as the API returned them; the stage decides.
  */
-export async function readFilings(requests: ReaderRequests, comparables: SavedComparables, allowance: number, batches: BatchClient,
+export async function readFilings(requests: ReadInput, comparables: SavedComparables, allowance: number, batches: BatchClient,
   options: ReadOptions): Promise<ReaderReads> {
   const reads: RawRead[] = [];
   const skipped: Skipped[] = [];
@@ -75,33 +83,42 @@ export async function readFilings(requests: ReaderRequests, comparables: SavedCo
   const evs = new Map<string, EvTrace>();
   const evFor = (ticker: string) => evs.get(ticker) ?? evs.set(ticker, enterpriseValue(ticker, comparables)).get(ticker)!;
   const carried = new Set(requests.retry);
-  const planned: Planned[] = requests.packets.filter(p => !p.missing)
+  const sender = { run: options.run, attempt: options.attempt };
+  // A filing the code's own scan withholds (an amount in another currency, no enterprise value) is decided without a read.
+  const planned: Planned[] = requests.packets.filter(p => !p.missing && !screen(prepare(p), evFor(p.ticker)).withhold)
     .sort((a, b) => Number(carried.has(b.symbol + "/" + b.event.accession)) - Number(carried.has(a.symbol + "/" + a.event.accession)) ||
       a.event.filed.localeCompare(b.event.filed) || a.eventDigest.localeCompare(b.eventDigest))
     .map(packet => {
-      const ev = evFor(packet.ticker), prepared = prepare(packet), request = readerRequest(packet, ev, prepared, FIRST_READ);
+      const ev = evFor(packet.ticker), prepared = prepare(packet), request = readerRequest(packet, ev, prepared, FIRST_READ, [], sender);
       return { packet, ev, prepared, request, ceiling: readCeiling(request, FIRST_READ) };
     });
   const skip = (items: readonly Planned[], read: ReadModel, reason: string) =>
     items.forEach(p => skipped.push({ pass: read.pass, eventDigest: p.packet.eventDigest, reason }));
 
+  /** Checked right before each batch is sent: the month its allowance was reserved in, and time to finish. */
+  const blocked = (deadline: Date) => monthOf(options.now()) !== options.month
+    ? "the month changed after this run's allowance was reserved under " + options.month
+    : deadline.getTime() - options.now().getTime() < options.minimumToSendMs ? "too little time was left in the job to send this read" : null;
   const send = async (items: readonly Planned[], read: ReadModel, deadline: Date) => {
+    const answered = new Map<string, RawRead>();
+    const reason = blocked(deadline);
+    if (reason) { skip(items, read, reason); return answered; }
     let outcomes: Outcome[];
     try {
-      outcomes = await runBatch(batches, items.map(i => i.request as Anthropic.Messages.BatchCreateParams.Request), deadline, options.batch, "filing reader");
+      outcomes = await runBatch(batches, items.map(i => i.request as Anthropic.Messages.BatchCreateParams.Request), deadline,
+        { ...options.batch, strict: { model: read.model } }, "filing reader");
     } catch (error) {
       const failure = batchFailure(error);
       outcomes = items.map(i => ({ id: i.request.custom_id, ok: false, kind: failure.kind, message: failure.message, usage: failure.billing === "unknown" ? null : NO_USAGE }));
     }
     const byId = new Map(outcomes.map(o => [o.id, o]));
-    const answered = new Map<string, RawRead>();
     for (const item of items) {
       const outcome = byId.get(item.request.custom_id) ?? { id: item.request.custom_id, ok: false as const, kind: "timeout" as const,
         message: "No result was read for this request", usage: null };
       if (outcome.usage === null) { spend.unknown.requests++; spend.unknown.dollars += item.ceiling; }
       else spend.dollars += readCost(read, outcome.usage);
       const raw = RawRead.parse({ pass: read.pass, eventDigest: item.packet.eventDigest, model: read.model, effort: read.effort,
-        requestDigest: digest(item.request.params), ceiling: item.ceiling,
+        requestDigest: digest(item.request.params), customId: item.request.custom_id, ceiling: item.ceiling,
         outcome: outcome.ok ? { ok: true, value: outcome.value } : { ok: false, kind: outcome.kind, message: (MESSAGES[outcome.kind] ?? outcome.message).slice(0, 300) },
         usage: outcome.usage === null ? null : { inputTokens: outcome.usage.inputTokens, outputTokens: outcome.usage.outputTokens,
           cachedInputTokens: outcome.usage.cachedInputTokens, cacheWriteTokens: outcome.usage.cacheWriteTokens } });
@@ -117,14 +134,12 @@ export async function readFilings(requests: ReaderRequests, comparables: SavedCo
   const first = n ? await send(planned.slice(0, n), FIRST_READ, options.first) : new Map<string, RawRead>();
 
   const seconds: Planned[] = planned.slice(0, n).flatMap(p => {
-    const unlisted = secondReadFor(p.packet, p.ev, p.prepared, first.get(p.packet.eventDigest));
-    if (!unlisted.length) return [];
-    const request = readerRequest(p.packet, p.ev, p.prepared, SECOND_READ, unlisted);
+    const followUp = secondReadFor(p.packet, p.ev, p.prepared, first.get(p.packet.eventDigest));
+    if (!followUp.length) return [];
+    const request = readerRequest(p.packet, p.ev, p.prepared, SECOND_READ, followUp, sender);
     return [{ ...p, request, ceiling: readCeiling(request, SECOND_READ) }];
   });
-  if (seconds.length && options.second.getTime() - options.now().getTime() < options.minimumToSendMs)
-    skip(seconds, SECOND_READ, "too little time was left in the job to send the second reads");
-  else if (seconds.length) {
+  if (seconds.length) {
     const m = affordable(seconds.map(p => p.ceiling), 0, left());
     skip(seconds.slice(m), SECOND_READ, "what is left of this run's allowance does not cover this read by its ceiling");
     if (m) await send(seconds.slice(0, m), SECOND_READ, options.second);
@@ -133,7 +148,7 @@ export async function readFilings(requests: ReaderRequests, comparables: SavedCo
 }
 
 /** Every filing with documents skipped on the first pass for one reason: what the stage sees when nothing was called. */
-export const nothingRead = (requests: ReaderRequests, reason: string): ReaderReads => ReaderReads.parse({ schema: 1, session: requests.session, reads: [],
+export const nothingRead = (requests: ReadInput, reason: string): ReaderReads => ReaderReads.parse({ schema: 1, session: requests.session, reads: [],
   skipped: requests.packets.filter(p => !p.missing).map(p => ({ pass: "first", eventDigest: p.eventDigest, reason: reason.slice(0, 300) })),
   spend: { dollars: 0, unknown: { requests: 0, dollars: 0 } } });
 
@@ -270,6 +285,7 @@ async function readStep() {
   const result = await readFilings(requests, comparables, plan.allowance.dollars, sdkBatches(), {
     now: clock, first: at(DEADLINES.first), second: at(DEADLINES.second), minimumToSendMs: DEADLINES.minimumToSend * 60_000,
     batch: { now: clock, cancelGraceMs: DEADLINES.graceMinutes * 60_000 },
+    run: env.GITHUB_RUN_ID ?? "0", attempt: env.GITHUB_RUN_ATTEMPT ?? "1", month: plan.month,
   });
   write("reads.json", result);
   writeFileSync(file("reads.done"), clock().toISOString() + "\n");
