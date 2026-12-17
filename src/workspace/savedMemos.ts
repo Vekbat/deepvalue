@@ -6,7 +6,7 @@ import published from "@/data/briefs.json";
 import { publicBrief, resolveBrief, unsupportedDates, type PublishedBrief, type SavedBrief, type SavedMemo } from "./brief";
 import { memoSegments, memoText } from "@/ai/memoText";
 import { readMemoBasis } from "./memoBasis";
-import { isMemoDate, staleCodes, storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
+import { isMemoDate, staleCodes, storedEvidence, type DatedMemo, type MemoBasis, type MemoRefresh } from "./datedMemo";
 
 // Reviewed memos for the current snapshot. Read from disk at request time, as
 // the company snapshots are, so the company route does not compile them in.
@@ -14,7 +14,9 @@ import { isMemoDate, staleCodes, storedEvidence, type DatedMemo, type MemoRefres
 // digest. A memo whose evidence, text or attribution changed is never served.
 export const SAVED_MEMOS = "src/ai/saved/memos-2026-12-11.json";
 
-type Draft = SavedBrief & { evidence: string };
+// A memo the memo lane rewrote carries its own basis, recorded while it was pinned (scripts/briefs.ts); the rest of
+// the set reads theirs from the checksummed basis file.
+type Draft = SavedBrief & { evidence: string; basis?: MemoBasis };
 let basis: ReturnType<typeof readMemoBasis> | undefined;
 let cached: Record<string, Draft> | undefined;
 const drafts = () => (cached ??= JSON.parse(readFileSync(join(process.cwd(), SAVED_MEMOS), "utf8")) as Record<string, Draft>);
@@ -45,7 +47,7 @@ export async function datedMemoFor(ticker: string, cik: string, index: Record<st
   if (!pin || typeof pin.cik !== "string" || pin.cik !== cik || typeof pin.company !== "string" || !pin.company.trim()) return undefined;
   const draft = memos[ticker]!;
   if (typeof draft.evidence !== "string" || sha(draft.evidence) !== draft.digest) return undefined;
-  const fixed = (basis ??= readMemoBasis()).issuers[ticker];
+  const fixed = draft.basis !== undefined ? draft.basis : (basis ??= readMemoBasis()).issuers[ticker];
   if (!fixed || fixed.cik !== pin.cik || fixed.company !== pin.company || fixed.digest !== pin.digest) return undefined;
   const stored = storedEvidence(draft.evidence);
   if (!stored || stored.ticker !== ticker || stored.asOf !== pin.asOf) return undefined;
