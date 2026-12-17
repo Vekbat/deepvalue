@@ -48,6 +48,22 @@ export const isRiskField=(field:string):field is typeof RISK_FIELDS[number]=>(RI
  * ticker without a finite attribution still hold. */
 export const RISK_MATERIALITY=0.02;
 type Move=Staged["moves"][number];
+/**
+ * The beta step's limit: 10% of the prior headline, or 10% of a tenth of the prior close where that is larger. A
+ * headline far below the price (Freeport-McMoRan's $3.13 DCF against a $51.04 close on Dec 11, 2026) would otherwise
+ * hold on a beta step over $0.31; measured on a tenth of the close it holds over $0.51. A move without a finite,
+ * positive prior close keeps the headline alone. proposalReview applies the same limit.
+ */
+export const BETA_LIMIT=0.1, BETA_PRICE_FLOOR=0.1;
+export function betaLimit(m:{before:number;priorPrice?:number|null}) {
+  const close=m.priorPrice;
+  const floor=typeof close==="number" && Number.isFinite(close) && close>0 ? BETA_PRICE_FLOOR*close : 0;
+  return Math.max(Math.abs(m.before),floor)*BETA_LIMIT;
+}
+/** Specialist and operating checks of a valued headline against the price. Each stays on the page and in the audit;
+ * neither holds the release while the headline and the quote are present on both sides. A specialist's value against
+ * its price (Progressive at 0.52x, Robinhood at 0.50x on Dec 11, 2026, against a 0.5x floor) moves with the quote alone. */
+export const PRICE_CHECKS:readonly string[]=["output:dcfToPrice","specialist:valueToPrice"];
 export function riskNoise(c:Pick<Coverage,"ticker"|"field"|"reason">,
   moves:readonly Pick<Move,"ticker"|"before"|"after"|"contributions">[]) {
   if(!(c.field==="peerBetaMedian" || c.field==="startingBeta") || c.reason!=="beta move over 10%")return false;
@@ -72,7 +88,7 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
       reviewed(reviews,m.ticker,"valuation",m.before,m.after,m.contributions.betas);
     if(Math.abs(m.contributions.residual??0)>1e-6 || (m.before!=null && m.after!=null &&
         Object.keys(m.contributions).length!==5)) holds.push(m.ticker+" incomplete attribution");
-    if(m.before!==null && m.after!==null && Math.abs(m.contributions.betas)>Math.abs(m.before)*0.1 && !valuation)
+    if(m.before!==null && m.after!==null && Math.abs(m.contributions.betas)>betaLimit({...m,before:m.before}) && !valuation)
       holds.push(m.ticker+" beta contribution over 10%"+attributed(m));
     if(withheld.includes(m.ticker) && m.after!==null)holds.push(m.ticker+" unresolved transaction displayed");
     for(const reason of m.reasons) {
@@ -101,7 +117,7 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
     if(!c.blocking)continue;
     if(c.reason==="availability or reason changed" && c.after===null) continue;
     if(c.reason==="coverage changed" && c.before===null && c.after!==null)continue;
-    if(c.field==="gate" && c.after==="output:dcfToPrice" &&
+    if(c.field==="gate" && typeof c.after==="string" && PRICE_CHECKS.includes(c.after) &&
       stage.moves.some(m=>m.ticker===c.ticker && m.after!==null && m.before!==null && m.quote!==null)) continue;
     const note=limitations[c.ticker];
     if(withheld.includes(c.ticker) && note?.withhold && c.field==="valuation" && c.before===null &&

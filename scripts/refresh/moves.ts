@@ -1,7 +1,11 @@
 import type { Snapshot } from "../../src/terminal/data";
 
 type Row = Pick<Snapshot["rows"][number],"ticker"|"value"|"method"|"price"|"state">;
-export function compare(before: Row[], after: Row[], intermediate: {group:string;rows:Row[]}[] = []) {
+/** One issuer's headline from the published release to the candidate, with each input group's contribution. */
+export type Move = {ticker:string;before:number|null;after:number|null;change:number|null;quote:number|null;
+  /** The prior release's close: a headline far below it has its beta limit measured on a tenth of it (betaLimit). */
+  priorPrice?:number|null;reasons:string[];contributions:Record<string,number>};
+export function compare(before: Row[], after: Row[], intermediate: {group:string;rows:Row[]}[] = []): Move[] {
   const index = (rows:Row[]) => {
     const result = new Map(rows.map(x=>[x.ticker,x]));
     if (result.size !== rows.length || !result.size) throw Error("Duplicate or empty comparison");
@@ -36,7 +40,7 @@ export function compare(before: Row[], after: Row[], intermediate: {group:string
     }
     const quote = old?.price && current?.price ? current.price/old.price-1 : null;
     if (quote!=null && Math.abs(quote)>0.1) reasons.push("price move over 10%");
-    return {ticker,before:a,after:b,change,quote,reasons,contributions};
+    return {ticker,before:a,after:b,change,quote,priorPrice:old?.price ?? null,reasons,contributions};
   }).sort((x,y)=>Math.abs(y.change??0)-Math.abs(x.change??0));
 }
 
