@@ -1,5 +1,6 @@
 // Regressions from the independent review of withheld issuers (Dec 16, 2026), one block per finding: amendments keep
-// their identity and hold the release (6), a decision clears only the filing its note was written for (7), the
+// their identity, so an amended event filing withholds its issuer under its own form and a periodic report's amendment
+// holds the release (6, as revised by owner decision D1, Dec 17 2026), a decision clears only the filing its note was written for (7), the
 // register is rebuilt independently and a filing is never both pending and noted (8), only a periodic report retires
 // a release note (12), a hold's evidence note is bounded however many filings wait (5), the proposal, the pull request
 // and the coverage export cite every filing with the row that clears it (11), and an unusual count is flagged without
@@ -57,8 +58,8 @@ const submissions = (form: string, n: number, tagged = true) => {
     reportDate: ["2026-09-30"], items: [""], primaryDocDescription: [""], isXBRL: [tagged ? 1 : 0], isInlineXBRL: [0],
   } } } };
 };
-it("keeps an unfamiliar amendment's identity, so it holds the release instead of withholding one issuer (6)", () => {
-  // Regression: an unknown /A form was normalized to OTHER and became an issuer hold.
+it("keeps an unfamiliar amendment's identity, so the register and every surface name the amendment (6)", () => {
+  // Regression: an unknown /A form was normalized to OTHER and became an issuer hold, cited as an original filing.
   for (const [n, form] of [[1, "11-K/A"], [2, "13F-HR/A"], [3, "S-3 MEF/A"]] as const) {
     const { cik, input } = submissions(form, n);
     expect(inspectFilingQueue(input, cik, "2026-12-18", "2026-12-24").events.map(e => e.form)).toEqual(["OTHER/A"]);
@@ -69,21 +70,28 @@ it("keeps an unfamiliar amendment's identity, so it holds the release instead of
   const amended = filing("STE", 1, { form: "OTHER/A", items: [] });
   const passive = filing("ITW", 2, { form: "SCHEDULE 13G/A", items: [] });
   const original = filing("APD", 3, { form: "SCHEDULE 13G", items: [] });
+  const annual = filing("PNW", 6, { form: "20-F/A", items: [], period: "2025-12-31" });
   const result = reviewTransactions(week([{ symbol: "STE", queue: [amended] }, { symbol: "ITW", queue: [passive] },
-    { symbol: "APD", queue: [original] }]), [], empty("2026-12-11"), []);
-  expect(result.site).toEqual([
-    "ITW/" + passive.accession + " unresolved SEC event (SCHEDULE 13G/A ): unreviewed amendment",
-    "STE/" + amended.accession + " unresolved SEC event (OTHER/A ): unreviewed amendment",
-  ]);
-  expect(result.pending).toEqual([]);
+    { symbol: "APD", queue: [original] }, { symbol: "PNW", queue: [annual] }]), [], empty("2026-12-11"), []);
+  // An amended event filing withholds only its issuer, as its original does (D1); a periodic report's amendment
+  // holds the release.
+  expect(result.site).toEqual(["PNW/" + annual.accession + " unresolved SEC event (20-F/A ): unreviewed periodic report amendment"]);
+  expect(result.pending).toEqual([{ symbol: "ITW", ticker: "ITW", event: passive }, { symbol: "STE", ticker: "STE", event: amended }]);
   expect(result.reviews.find(r => r.symbol === "APD")?.disposition).toBe("historical");
-  // An unfamiliar original still withholds only its issuer (owner decision, Dec 16 2026).
+  // An unfamiliar original withholds only its issuer too (owner decision, Dec 16 2026).
   const unknown = filing("STE", 4, { form: "OTHER", items: [] });
   expect(reviewTransactions(week([{ symbol: "STE", queue: [unknown] }]), [], empty("2026-12-11"), []).pending
     .map(p => p.ticker)).toEqual(["STE"]);
-  expect(() => PendingFilings.parse({ ...empty("2026-12-18"), issuers: [{ ticker: "STE",
-    held: { asOf: "2026-12-11", price: 1, value: 1, method: "DCF", gap: 0 }, events: [{ symbol: "STE", event: amended }] }] }))
-    .toThrow(/unsupported form OTHER\/A/);
+  // The register keeps the amendment's form, and every surface says it is an amendment.
+  const held = (event: EventTarget, ticker = "STE") => ({ ...empty("2026-12-18"), issuers: [{ ticker,
+    held: { asOf: "2026-12-11", price: 1, value: 1, method: "DCF", gap: 0 }, events: [{ symbol: ticker, event }] }] });
+  const register = PendingFilings.parse(held(amended));
+  expect(register.issuers[0].events[0].event.form).toBe("OTHER/A");
+  const label = "SEC filing amendment filed Dec 15, 2026 (SEC " + amended.accession + ")";
+  expect(holdReason(register.issuers[0])).toContain("Awaiting review: " + label + " " + filingLink(amended) + ".");
+  expect(registerSummary(register)).toContain("[" + label + "](" + filingLink(amended) + ")");
+  expect(registerLines(register).join("\n")).toContain("  - SEC filing amendment " + amended.accession + " filed 2026-12-15 · clear with");
+  expect(() => PendingFilings.parse(held(annual, "PNW"))).toThrow(/PNW unsupported form 20-F\/A/);
 });
 
 // ── 7. A decision clears only the filing its note was written for ──────────────

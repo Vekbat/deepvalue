@@ -15,6 +15,15 @@ import members from "../../src/data/universe/manifest.json";
 export const RECEIPT_ISSUERS: readonly string[] = ["HCA"];
 export const pendingPath = "universe/pending-filings";
 
+/**
+ * An amended periodic report: a 10-K, 10-Q or transition report, or a foreign issuer's annual 20-F or 40-F. It can
+ * restate the statements every model rests on, so left unresolved it holds the whole release and never enters the
+ * register. Any other amendment is an amended event filing (8-K/A, 6-K/A, an amended schedule, proxy or registration,
+ * OTHER/A for an unfamiliar form): like its original it withholds only its issuer (owner decision D1, Dec 17 2026),
+ * under its own "/A" form, so every surface names the amendment.
+ */
+export const PERIODIC_AMENDMENT = /^(?:10-(?:K|Q|KT|QT)|20-F|40-F)\/A$/;
+
 const primary = new Map(members.entries.map(e => [e.cik, e.ticker]));
 /** The company workspace an SEC issuer symbol belongs to: NWS files as News Corp, saved under NWSA. Outside peers keep their own. */
 export function workspaceTicker(symbol: string, cik: string) {
@@ -59,8 +68,8 @@ export const PendingFilings = z.strictObject({
     if ((held === null) === isMember(ticker)) fail(ticker + " held valuation does not match membership");
     if (held && held.asOf >= asOf) fail(ticker + " held valuation is not from an earlier release");
     for (const { symbol, event } of events) {
-      // Amendments hold the whole release. They never enter the register.
-      if (event.form.endsWith("/A")) fail(ticker + " unsupported form " + event.form);
+      // A periodic amendment holds the whole release. It never enters the register; an amended event filing does.
+      if (PERIODIC_AMENDMENT.test(event.form)) fail(ticker + " unsupported form " + event.form);
       if (event.accepted > end || event.filed > asOf) fail(ticker + " filing after the close");
       if (workspaceTicker(symbol, event.cik) !== ticker) fail(ticker + " issuer mismatch");
     }

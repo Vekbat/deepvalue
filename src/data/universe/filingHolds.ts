@@ -161,7 +161,9 @@ export function holdSummary(hold: FilingHold): string {
     : "Valuation withheld";
   const count = hold.events.length;
   const form = hold.events[0] ? formName(hold.events[0].event.form) : "SEC filing";
-  return value + " pending review of " + (count > 1 ? count + " SEC filings" : form === "SEC filing" ? "an SEC filing" : "an SEC " + form + " filing") + ".";
+  // "an SEC filing", "an SEC filing amendment" (an unfamiliar form's), "an SEC 8-K/A filing".
+  const one = form.startsWith("SEC filing") ? "an " + form : "an SEC " + form + " filing";
+  return value + " pending review of " + (count > 1 ? count + " SEC filings" : one) + ".";
 }
 
 /**

@@ -174,7 +174,8 @@ export function inspectFilingQueue(input: unknown, cik: string, previousSession:
       if (!target.success) throw Error("Invalid SEC report period");
       if (!deferred) changes.periodic.push(target.data);
     } else {
-      // An unfamiliar form keeps whether it amends something: "OTHER/A" holds the release like any amendment.
+      // An unfamiliar form keeps whether it amends something: "OTHER/A" withholds its issuer as an amendment, so every
+      // surface says so ("SEC filing amendment"), like any event amendment.
       const label = eventForms.has(baseForm(form)) ? form : form.endsWith("/A") ? "OTHER/A" : "OTHER";
       const items = normalizedItems(label, rawItems);
       const target = EventEntry.safeParse({ ...entry, form: label, items, classification: classify(label, items) });

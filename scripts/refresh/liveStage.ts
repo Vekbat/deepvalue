@@ -206,7 +206,7 @@ async function main() {
     Object.entries(rates).map(([k,v])=>k+" "+v.asOf).join(", ")+".",
     financials.counts.companies+" reconciled companies, "+financials.limitations.length+" known limitations.",
     snapshot.reviewed+" reviewed briefs, "+snapshot.local+" rule-based updates. "+findings.length+" explained moves.",
-    "Prepared "+snapshot.id+" for CI. Publication still pending.","",
+    "Staged candidate "+snapshot.id+". The collection outcome below says what happens to it.","",
     registerSummary(staged.register,events.released,anomaly),
   ].join("\n"));
 }

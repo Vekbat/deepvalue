@@ -1,7 +1,7 @@
 // Holding the company, not the site: an unresolved SEC filing withholds only its issuer, at the values last
-// published, until a reviewed decision clears it. Unreconciled periodic reports, amendments, unknown forms, the receipt
-// issuer, a stale review and a backlog over the cap still hold the whole release, and every valuation hold still
-// applies to a withheld issuer's model.
+// published, until a reviewed decision clears it, an amended event filing (8-K/A) and an unknown form included.
+// Unreconciled periodic reports, a periodic report's amendment, the receipt issuer and a stale review still hold the
+// whole release, and every valuation hold still applies to a withheld issuer's model.
 
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -104,10 +104,14 @@ it("holds the whole release for an unreconciled periodic report, with or without
     [], undefined, empty("2026-12-11"))).toThrow("Unreconciled periodic reports");
 });
 
-it("holds the whole release for amendments, the receipt issuer and a review that no longer matches", () => {
+it("holds the whole release for a periodic report's amendment, the receipt issuer and a review that no longer matches", () => {
+  const amended = (form: string) => filing("STE", 2, { form, items: [], classification: "other", period: "2025-12-31" });
   const cases: [Change, string][] = [
-    [{ symbol: "STE", queue: [filing("STE", 2, { form: "8-K/A", items: ["5.02"], classification: "other" })] }, "unreviewed amendment"],
+    [{ symbol: "STE", queue: [amended("20-F/A")] }, "unreviewed periodic report amendment"],
+    [{ symbol: "STE", queue: [amended("40-F/A")] }, "unreviewed periodic report amendment"],
     [{ symbol: "HCA", queue: [filing("HCA", 4)] }, "issuer anchors the public receipt"],
+    // An amended event filing for the receipt issuer still holds the release, as its original does.
+    [{ symbol: "HCA", queue: [filing("HCA", 5, { form: "8-K/A", items: ["5.02"], classification: "other" })] }, "issuer anchors the public receipt"],
   ];
   for (const [change, reason] of cases) {
     const result = reviewTransactions(week([change]));
@@ -151,9 +155,57 @@ it("withholds any number of issuers, and an unknown form withholds only its issu
   expect(held.issuers.map(i => i.ticker)).toEqual(["STE"]);
   expect(PendingFilings.safeParse(held).success).toBe(true);
   expect(registerSummary(held)).toContain("[SEC filing filed ");
-  // An amendment still never enters the register.
-  const amended = { ...held, issuers: held.issuers.map(i => ({ ...i, events: i.events.map(e => ({ ...e, event: { ...e.event, form: "8-K/A" } })) })) };
-  expect(PendingFilings.safeParse(amended).success).toBe(false);
+  // A periodic report's amendment never enters the register; an amended event filing does, under its own form.
+  const as = (form: string, change: Partial<EventTarget> = {}) =>
+    ({ ...held, issuers: held.issuers.map(i => ({ ...i, events: i.events.map(e => ({ ...e, event: { ...e.event, form, ...change } })) })) });
+  for (const form of ["20-F/A", "40-F/A"]) {
+    const parsed = PendingFilings.safeParse(as(form, { period: "2025-12-31" }));
+    expect(parsed.success, form).toBe(false);
+    expect(parsed.error?.issues.map(i => i.message), form).toContain("STE unsupported form " + form);
+  }
+  for (const form of ["8-K/A", "6-K/A", "SCHEDULE 13D/A", "OTHER/A"]) expect(PendingFilings.safeParse(as(form)).success, form).toBe(true);
+});
+
+it("withholds only the issuer of an unresolved amended event filing, under its own form, until a decision clears it", () => {
+  // Owner decision D1 (Dec 17 2026): the six amendments of Dec 11-15 (8-K/A for APD, BJ, ERIE, NDAQ and WM, and PNW's
+  // Form D/A queued as OTHER/A) withhold their issuers instead of holding the release.
+  const officer = filing("STE", 30, { form: "8-K/A", items: ["5.02", "9.01"], classification: "other" });
+  const unknown = filing("ITW", 31, { form: "OTHER/A", items: [], classification: "other" });
+  const activity = week([{ symbol: "STE", queue: [officer] }, { symbol: "ITW", queue: [unknown] }]);
+  const summary = summaryFile();
+  const { events } = checkActivity(probe(activity), "2026-12-11", "2026-12-18", [], summary, empty("2026-12-11"));
+  expect(events.site).toEqual([]);
+  expect(events.pending).toEqual([{ symbol: "ITW", ticker: "ITW", event: unknown }, { symbol: "STE", ticker: "STE", event: officer }]);
+  expect(events.holds).toEqual([
+    "ITW/" + unknown.accession + " unresolved SEC event (OTHER/A ): withholds ITW",
+    "STE/" + officer.accession + " unresolved SEC event (8-K/A 5.02,9.01): withholds STE",
+  ]);
+  const text = readFileSync(summary, "utf8");
+  expect(text).toContain("### Withheld issuers · 2\n");
+  expect(text).toContain("[8-K/A items 5.02, 9.01 filed Dec 15, 2026 (SEC " + officer.accession + ")](" + filingLink(officer) + ")");
+  expect(text).toContain("[SEC filing amendment filed Dec 15, 2026 (SEC " + unknown.accession + ")](" + filingLink(unknown) + ")");
+  expect(text).toContain("clear with `" + clearanceRow("STE", officer) + "`");
+
+  const register = nextRegister("2026-12-18", review(events), empty("2026-12-11"), published([
+    { ticker: "ITW", price: 260.12, value: 275.5, method: "DCF", gap: 275.5 / 260.12 - 1 },
+    { ticker: "STE", price: 210.5, value: 250.25, method: "DCF", gap: 250.25 / 210.5 - 1 }]));
+  expect(PendingFilings.parse(register)).toEqual(register);
+  expect(register.issuers.map(i => [i.ticker, i.events.map(e => e.event.form)])).toEqual([["ITW", ["OTHER/A"]], ["STE", ["8-K/A"]]]);
+  // The held row names the amendment, with its link, and states no current value.
+  const [itw, ste] = register.issuers;
+  const row = { ticker: "STE", state: "ok", note: null as string | null, value: 262.1, method: "DCF", gap: 0.18, price: 214 };
+  expect(publishedRow(row, ste)).toMatchObject({ state: "review", value: null, method: null, gap: null, note: holdNote(ste) });
+  expect(holdNote(ste)).toContain("Awaiting review: 8-K/A items 5.02, 9.01 filed Dec 15, 2026 (SEC " + officer.accession + ") " + filingLink(officer) + ".");
+  expect(holdNote(itw)).toContain("Awaiting review: SEC filing amendment filed Dec 15, 2026 (SEC " + unknown.accession + ")");
+  expect(holdNote(ste)).not.toContain("262.1");
+
+  // Carried the next week, never re-routed by that week's rules, and released only by a reviewed decision.
+  const quiet = week([], "2026-12-18", "2026-12-24");
+  expect(reviewTransactions(quiet, [], register, [])).toMatchObject({ site: [], carried: 2, released: [],
+    pending: [{ ticker: "ITW", event: unknown }, { ticker: "STE", event: officer }] });
+  const decided: ReviewedEvent = ["STE", officer.accession, "governance", digest(officer), source(officer)];
+  const cleared = reviewTransactions(quiet, [], register, [decided]);
+  expect(cleared).toMatchObject({ site: [], released: ["STE"], pending: [{ ticker: "ITW", event: unknown }] });
 });
 
 function source(event: EventTarget): ReviewedEvent[4] {
