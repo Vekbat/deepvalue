@@ -205,7 +205,7 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
     }
     expect((await served("APD", refreshed("APD", ["filing-hold"], REVIEWED))).result)
       .toEqual({ refresh: { asOf: REVIEWED, since: REVIEWED, reasons: ["filing-hold"] } });
-    for (const withdrawn of ["", "Dec 18, 2026", "2026-12-10"]) {
+    for (const withdrawn of ["", "Dec 18, 2026", "2026-12-10", "2027-02-29", "2026-13-01"]) {
       expect((await served("APD", refreshed("APD", ["age"], withdrawn))).result, withdrawn).toBeUndefined();
     }
     const entry = refreshed("APD", ["age"]);
@@ -221,6 +221,8 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
     expect((await served("APD", withPin({ reviewDigest: "0".repeat(64) }))).result).toBeUndefined();
     expect((await served("APD", withPin({ digest: "0".repeat(64) }))).result).toBeUndefined();
     expect((await served("APD", withPin({ asOf: "2026-12-10" }))).result).toBeUndefined();
+    expect((await served("APD", withPin({ company: "Unrelated issuer" }))).result).toBeUndefined();
+    expect((await served("APD", withPin({ cik: "0000000001" }), drafts, "0000000001")).result).toBeUndefined();
     const tampered = (change: Partial<Draft>) => served("APD", entry, { APD: { ...draft, ...change } });
     expect((await tampered({ evidence: draft.evidence + " " })).result).toBeUndefined();
     expect((await tampered({ memo: { ...draft.memo, summary: draft.memo.summary + " Revised." } })).result).toBeUndefined();
@@ -285,6 +287,7 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
       const dated = (result as { dated: DatedMemo }).dated;
       const html = await kindHtml(ticker, { datedMemo: dated });
       expect(html, ticker).toContain(await liveLabel(ticker));
+      expectScaled(html, "memo/", ticker);
       expectDated(html, dated, ticker);
     }
   });

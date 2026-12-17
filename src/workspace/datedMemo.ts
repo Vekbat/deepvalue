@@ -133,6 +133,12 @@ export function staleCodes(stale: readonly string[]): StaleCode[] | undefined {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+export function isMemoDate(iso: unknown): iso is string {
+  if (typeof iso !== "string" || !ISO.test(iso)) return false;
+  const time = Date.parse(iso + "T00:00:00Z");
+  return Number.isFinite(time) && new Date(time).toISOString().startsWith(iso);
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** "Dec 11, 2026" as the evidence labels write it, back to 2026-12-11. Null for anything else. */
@@ -140,8 +146,7 @@ export function isoDate(text: string): string | null {
   const match = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4})$/.exec(text);
   if (!match) return null;
   const iso = `${match[3]}-${pad(MONTHS.indexOf(match[1]!) + 1)}-${pad(Number(match[2]))}`;
-  const time = Date.parse(iso + "T00:00:00Z");
-  return Number.isFinite(time) && new Date(time).toISOString().startsWith(iso) ? iso : null;
+  return isMemoDate(iso) ? iso : null;
 }
 
 /** A dollar amount as the evidence writes it, "$1,048.88" or "($55.19)", in cents. */
@@ -250,6 +255,7 @@ export function memoAnchor(stored: StoredEvidence, basis: MemoBasis): MemoAnchor
  * tenths of a cent, so a boundary written as a decimal compares as written. An amount of zero moves on any change.
  */
 export function movedOver10(thenCents: number, now: number): boolean {
+  if (!Number.isFinite(now)) return true;
   const a = (thenCents * 9) / 1000, b = (thenCents * 11) / 1000;
   return now < Math.min(a, b) || now > Math.max(a, b);
 }
@@ -326,7 +332,7 @@ export function withdrawal(prior: DatedPin | undefined, memo: { digest: string; 
   let since: string | undefined;
   if (prior && hasWithdrawal(prior, memo)) {
     const codes = prior.stale === undefined ? undefined : staleCodes(prior.stale);
-    if (!codes || prior.withdrawn === undefined || !ISO.test(prior.withdrawn) || prior.withdrawn < prior.asOf || prior.withdrawn > asOf) return null;
+    if (!codes || !isMemoDate(prior.withdrawn) || prior.withdrawn < prior.asOf || prior.withdrawn > asOf) return null;
     carried = codes;
     since = prior.withdrawn;
   }

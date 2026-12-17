@@ -7,7 +7,7 @@ import {
   STALE_AFTER_DAYS, STALE_CODES, STALE_TEXT, anchorLabels, cents, closeLabel, closePeriod, daysBetween, hasWithdrawal, isoDate, memoAnchor, movedOver10,
   staleCodes, staleReasons, staleSentence, storedEvidence, withdrawal, type DatedPin, type MemoAnchor, type MemoBasis, type MemoNow,
 } from "@/workspace/datedMemo";
-import { MEMO_BASIS, readMemoBasis } from "@/workspace/memoBasis";
+import { readMemoBasis } from "@/workspace/memoBasis";
 
 vi.mock("server-only", () => ({}));
 
@@ -97,7 +97,7 @@ describe("the stored evidence of the Dec 11, 2026 memos", () => {
   });
 
   it("is fixed by its checksum", () => {
-    expect(() => readMemoBasis(MEMO_BASIS, "0".repeat(64))).toThrow("Memo basis checksum mismatch");
+    expect(() => readMemoBasis("0".repeat(64))).toThrow("Memo basis checksum mismatch");
   });
 
   it("names the issuer each memo is about by CIK, as the Dec 8 research archive does independently", () => {
@@ -165,6 +165,10 @@ describe("the staleness rules", () => {
 
   it("withdraws when the headline method changes", () => {
     expect(codes({ method: "evEbitda" })).toEqual(["method"]);
+  });
+
+  it("never treats non-finite observations as inside the tolerance", () => {
+    for (const value of [NaN, Infinity, -Infinity]) expect(movedOver10(100, value)).toBe(true);
   });
 
   it("withdraws on a price move over 10%, never at exactly 10%", () => {
@@ -316,6 +320,8 @@ describe("withdrawal, which only a new reviewed memo undoes", () => {
   });
 
   it("refuses a published withdrawal it cannot read rather than drop it", () => {
+    expect(withdrawal(pin({ stale: ["age"], withdrawn: "2027-02-29" }), memo, [], "2027-03-01")).toBeNull();
+    expect(withdrawal(pin({ stale: ["age"], withdrawn: "2028-02-29" }), memo, [], "2028-03-01")?.withdrawn).toBe("2028-02-29");
     for (const change of [{ stale: ["not-a-rule"], withdrawn: "2026-12-18" }, { stale: [], withdrawn: "2026-12-18" },
       { stale: ["age"] }, { withdrawn: "2026-12-18" }, { stale: ["age"], withdrawn: "Dec 18, 2026" },
       { stale: ["age"], withdrawn: "2026-12-10" }, { stale: ["age"], withdrawn: "2026-12-31" }]) {

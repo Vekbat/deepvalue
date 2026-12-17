@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { MemoArticle, renderMemoProse } from "./MemoArticle";
+import { MemoArticle, memoAmount, renderMemoProse } from "./MemoArticle";
 import { memoSegments, memoText } from "@/ai/memoText";
 import { Exhibit } from "@/components/ui/Exhibit";
 import { MemoEvidence } from "./MemoEvidence";
@@ -38,7 +38,7 @@ function SpecialistProse({ text, id, facts }: { text: string; id: string; facts:
         data-cell-id={key}
         data-source={source.kind}
         aria-pressed={selected === key}
-        aria-label={`${segment.text} · ${fact.label}. Show source.`}
+        aria-label={`${memoAmount(segments, index)}: ${fact.label}. Show source.`}
         onClick={() => store.getState().select({ id: key, label: fact.label, period: fact.group, display: fact.value, source })}
       >
         {segment.text}

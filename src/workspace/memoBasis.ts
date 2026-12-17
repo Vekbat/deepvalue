@@ -22,8 +22,8 @@ export interface MemoBasisFile {
 }
 
 /** The checked basis file. Throws if it is not exactly the file recorded for the memo set. */
-export function readMemoBasis(path = MEMO_BASIS, checksum = MEMO_BASIS_SHA256): MemoBasisFile {
-  const text = readFileSync(join(process.cwd(), path), "utf8");
+export function readMemoBasis(checksum = MEMO_BASIS_SHA256): MemoBasisFile {
+  const text = readFileSync(join(process.cwd(), MEMO_BASIS), "utf8");
   if (createHash("sha256").update(text).digest("hex") !== checksum) throw new Error("Memo basis checksum mismatch");
   return JSON.parse(text) as MemoBasisFile;
 }

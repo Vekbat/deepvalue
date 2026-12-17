@@ -5,7 +5,8 @@ import { join } from "node:path";
 import published from "@/data/briefs.json";
 import { publicBrief, resolveBrief, unsupportedDates, type PublishedBrief, type SavedBrief, type SavedMemo } from "./brief";
 import { memoSegments, memoText } from "@/ai/memoText";
-import { staleCodes, storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
+import { readMemoBasis } from "./memoBasis";
+import { isMemoDate, staleCodes, storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
 
 // Reviewed memos for the current snapshot. Read from disk at request time, as
 // the company snapshots are, so the company route does not compile them in.
@@ -14,6 +15,7 @@ import { staleCodes, storedEvidence, type DatedMemo, type MemoRefresh } from "./
 export const SAVED_MEMOS = "src/ai/saved/memos-2026-12-11.json";
 
 type Draft = SavedBrief & { evidence: string };
+let basis: ReturnType<typeof readMemoBasis> | undefined;
 let cached: Record<string, Draft> | undefined;
 const drafts = () => (cached ??= JSON.parse(readFileSync(join(process.cwd(), SAVED_MEMOS), "utf8")) as Record<string, Draft>);
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -43,6 +45,8 @@ export async function datedMemoFor(ticker: string, cik: string, index: Record<st
   if (!pin || typeof pin.cik !== "string" || pin.cik !== cik || typeof pin.company !== "string" || !pin.company.trim()) return undefined;
   const draft = memos[ticker]!;
   if (typeof draft.evidence !== "string" || sha(draft.evidence) !== draft.digest) return undefined;
+  const fixed = (basis ??= readMemoBasis()).issuers[ticker];
+  if (!fixed || fixed.cik !== pin.cik || fixed.company !== pin.company || fixed.digest !== pin.digest) return undefined;
   const stored = storedEvidence(draft.evidence);
   if (!stored || stored.ticker !== ticker || stored.asOf !== pin.asOf) return undefined;
   const brief = publicBrief(await resolveBrief(ticker, { digest: pin.digest, reviewDigest: pin.reviewDigest }, draft));
@@ -51,7 +55,7 @@ export async function datedMemoFor(ticker: string, cik: string, index: Record<st
     // A withdrawn memo shows only why and since when; reasons or a close that cannot be read show nothing.
     const reasons = pin.stale === undefined ? undefined : staleCodes(pin.stale);
     const since = pin.withdrawn;
-    return reasons && since && /^\d{4}-\d{2}-\d{2}$/.test(since) && since >= pin.asOf ? { refresh: { asOf: pin.asOf, since, reasons } } : undefined;
+    return reasons && isMemoDate(since) && since >= pin.asOf ? { refresh: { asOf: pin.asOf, since, reasons } } : undefined;
   }
   const request = { company: pin.company, asOf: stored.asOf, facts: stored.facts };
   const text = memoText(brief.memo);
