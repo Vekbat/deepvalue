@@ -80,6 +80,14 @@ it("never requests a deferred report or accepts a broken instance bridge", async
   await expect(fixture(550,-5,99).provider.getFinancials("FIX",window)).rejects.toThrow("cash balances");
 });
 
+it("stops recovery when the instance URL serves a well-formed HTML error page", async () => {
+  const { provider, getText } = fixture();
+  getText.mockResolvedValueOnce("<html>Service unavailable</html>");
+  const error = await provider.getFinancials("FIX", window).then(() => null, (e: unknown) => e);
+  expect(error).toBeInstanceOf(Error);
+  expect(containedFailure(error)).toBe(false);
+});
+
 it("contains the issuer only for a condition of its own data, never for an outage or an error in the code (review of 7290d3c3)", async () => {
   const failure = (listing = listed, balance = 550, at = window) =>
     fixture(balance, -5, 100, listing).provider.getFinancials("FIX", at).then(() => null, (error: unknown) => error);

@@ -91,6 +91,9 @@ export function parseInstance(xml: string): InstanceFact[] {
 
   parser.on("opentag", (node) => {
     depth += 1;
+    // A service page can be well-formed XML. Treating it as an empty instance would
+    // turn an outage into pending facts for just this issuer.
+    if (depth === 1 && (node.uri !== XBRLI || node.local !== "xbrl")) throw new Error("Expected an XBRL instance");
     for (const [prefix, uri] of Object.entries(node.ns ?? {})) if (prefix) declared.set(prefix, uri);
     const uri = node.uri;
     const local = node.local;
