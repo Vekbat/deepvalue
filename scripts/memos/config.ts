@@ -64,6 +64,11 @@ export interface LaneConfig {
   overrides: string[];
   /** A small first run that measures the reviewer: the run cap at most PILOT_RUN_CAP and at most PILOT_MEMOS memos. */
   pilot: boolean;
+  /**
+   * A comparison pilot: each memo is also reviewed at this effort, in the same batch, recorded and never acted on. Null
+   * outside one. Only a batch pilot takes it, and never at the reviewer's own effort.
+   */
+  compare: Effort | null;
   drafter: Drafter;
   reviewer: Reviewer;
   /** Dollars. A run stops before any call that could take it past either cap. */
@@ -161,6 +166,30 @@ function choice<T extends string>(text: string | undefined, allowed: readonly T[
   return value as T;
 }
 
+/** The one comparison the pilot runs: medium effort decides publication, and low is reviewed alongside, for comparison only. */
+export const PILOT_COMPARISON = { decides: "medium", compared: "low" } as const;
+
+/**
+ * DEEPVALUE_MEMO_PILOT_COMPARE: the second effort a comparison pilot reviews each memo at, or null when unset. Parsed as
+ * strictly as the pilot switch, and refused outside a batch pilot and for any pair but low compared against a medium
+ * reviewer: a comparison never runs, runs the other way round, or silently stops running, by accident.
+ */
+function comparison(env: NodeJS.ProcessEnv, pilot: boolean, mode: ReviewMode, effort: Effort): Effort | null {
+  const value = env.DEEPVALUE_MEMO_PILOT_COMPARE?.trim();
+  if (!value) return null;
+  const compare = choice(value, EFFORTS, effort, "DEEPVALUE_MEMO_PILOT_COMPARE");
+  if (!pilot) throw new Error("DEEPVALUE_MEMO_PILOT_COMPARE is only valid in a pilot: set DEEPVALUE_MEMO_PILOT to true, or clear it");
+  if (mode !== "batch") throw new Error("DEEPVALUE_MEMO_PILOT_COMPARE needs batch reviews: both efforts go in the same batch");
+  if (compare !== PILOT_COMPARISON.compared || effort !== PILOT_COMPARISON.decides) {
+    throw new Error(`DEEPVALUE_MEMO_PILOT_COMPARE compares ${PILOT_COMPARISON.compared} effort against a ${PILOT_COMPARISON.decides}-effort reviewer only: set it to ${PILOT_COMPARISON.compared}, with DEEPVALUE_MEMO_REVIEWER_EFFORT ${PILOT_COMPARISON.decides} or unset (it is ${effort})`);
+  }
+  return compare;
+}
+
+/** The efforts each memo is reviewed at: the reviewer's own, which governs publication, then any comparison effort. */
+export const reviewEfforts = (config: Pick<LaneConfig, "reviewer" | "compare">): Effort[] =>
+  config.compare ? [config.reviewer.effort, config.compare] : [config.reviewer.effort];
+
 export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
   const policy = paidAI(env);
   const drafterPrice = listPrice(DRAFTER_MODEL);
@@ -168,6 +197,7 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
   const effort = choice(env.DEEPVALUE_MEMO_REVIEWER_EFFORT, EFFORTS, DEFAULT_REVIEWER_EFFORT, "DEEPVALUE_MEMO_REVIEWER_EFFORT");
   // Like a cap, a malformed pilot switch is never read as off.
   const pilot = choice(env.DEEPVALUE_MEMO_PILOT, ["true", "false"] as const, "false", "DEEPVALUE_MEMO_PILOT") === "true";
+  const compare = comparison(env, pilot, mode, effort);
   const runCap = dollars(env.DEEPVALUE_MEMO_RUN_CAP_USD, DEFAULT_RUN_CAP, "DEEPVALUE_MEMO_RUN_CAP_USD");
   // DEEPVALUE_MEMO_REVIEWER_PRICE is always the Batch price, whatever the mode, so switching to synchronous reviews
   // can never price them at the Batch discount: they reserve and count at twice it.
@@ -190,6 +220,7 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
     reason: policy.reason,
     overrides,
     pilot,
+    compare,
     drafter: {
       model: DRAFTER_MODEL, label: "Claude Sonnet 5.5", effort: "medium", maxTokens: 16_000,
       // Cache reads and writes as the app's own list prices give them (src/ai/spend.ts): for Sonnet 5.5, 5% and 1.25 times.

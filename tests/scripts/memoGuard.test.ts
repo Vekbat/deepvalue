@@ -164,7 +164,12 @@ describe("memo lane: the proposal guard", () => {
     git("remote", "add", "origin", at("remote.git"));
     git("add", "src");
     const base = git("rev-parse", "HEAD").trim(), tree = git("write-tree").trim(), patch = git("diff", "--cached", "--binary");
-    const result = JSON.stringify({ decision: "publish", records: JSON.parse(memoSet), spend: { total: 1, reviews: 0.8, drafts: 0.2 },
+    // A comparison pilot's run: its review spend split by effort, which the settle record must keep.
+    const byEffort = [
+      { effort: "medium", requests: 13, spent: 0.5, usage: { inputTokens: 1, outputTokens: 1, cachedInputTokens: 0, cacheWriteTokens: 0 }, unknown: { requests: 0, dollars: 0 } },
+      { effort: "low", requests: 13, spent: 0.3, usage: { inputTokens: 1, outputTokens: 1, cachedInputTokens: 0, cacheWriteTokens: 0 }, unknown: { requests: 1, dollars: 0.1 } },
+    ];
+    const result = JSON.stringify({ decision: "publish", records: JSON.parse(memoSet), spend: { total: 1, reviews: 0.8, drafts: 0.2, byEffort },
       planted: ["advice", "comparison", "figure"].map(fault => ({ fault, code: "caught", reviewer: "reject", reviewerCaught: true })),
       memos: TICKERS.map(ticker => ({ ticker, outcome: "rewritten" })), review: { batch: "batch_77", collected: { run: "200", attempt: "1" } } });
     mkdirSync(at("proposal"));
@@ -203,7 +208,7 @@ else if (path === "pulls" && !fs.existsSync("settle/settle.json")) {
     expect(git("rev-parse", head + "^").trim()).toBe(base);
     expect(json("pull.json")).toMatchObject({ head: branch, base: "main" });
     expect(json("dispatch.json")).toEqual({ ref: branch, inputs: { snapshot, tree } });
-    expect(json("settle/settle.json")).toMatchObject({ name: settle, settled, cents: 100 });
+    expect(json("settle/settle.json")).toEqual({ name: settle, settled, cents: 100, note: "collected and proposed in https://example.invalid/pr", byEffort });
     expect(readFileSync(at("out"), "utf8")).toBe(`pr=https://example.invalid/pr\nhead=${head}\nsettle=${settle}\n`);
   }, 30_000);
 
@@ -495,6 +500,9 @@ describe("memo lane: status", () => {
     expect(text).toContain("not yet checked (no lane run is on record)");
     expect(text).toContain("None at the 2026-12-18 close.");
     expect(text).toContain("No memo lane run is on record.");
+    const pilot = statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] },
+      last: null, config: config({ DEEPVALUE_MEMO_PILOT: "true", DEEPVALUE_MEMO_PILOT_COMPARE: "low" }), keys: null, month: "2026-12" });
+    expect(pilot).toContain("Caps: $25.00 a run, $120.00 a month. **Pilot**: at most 25 memos a run, each also reviewed at low effort for comparison (recorded only).");
     expect(statusReport({ stale: staleList([]), register: { schema: 1, asOf: "x", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] }, last: null, config: null, keys: null, month: "2026-12" }))
       .toContain("A memo lane repository variable is malformed");
   });
@@ -568,6 +576,17 @@ describe("memo lane: the plan step with no keys", () => {
     expect(output).toBe("go=false\n");
     expect(summary).toContain("**Memo lane: no calls.** DEEPVALUE_MEMO_RUN_CAP_USD");
   }, 120_000);
+
+  it("a comparison pilot switch outside a pilot fails the run when the lane is on, and is named when it is idle", () => {
+    const on = planWith({ DEEPVALUE_MEMO_RUN_CAP_USD: "", DEEPVALUE_MEMO_PILOT_COMPARE: "low", DEEPVALUE_MEMO_AI: "true", HAS_ANTHROPIC_KEY: "true", HAS_OPENAI_KEY: "true" });
+    expect(on.out.status).toBe(1);
+    expect(on.attempted).toBe(false);
+    expect(on.output).toBe("go=false\n");
+    expect(on.summary).toContain("**Memo lane: no calls.** DEEPVALUE_MEMO_PILOT_COMPARE is only valid in a pilot: set DEEPVALUE_MEMO_PILOT to true, or clear it.");
+    const idle = planWith({ DEEPVALUE_MEMO_RUN_CAP_USD: "", DEEPVALUE_MEMO_PILOT_COMPARE: "low", HAS_ANTHROPIC_KEY: "true", HAS_OPENAI_KEY: "true" });
+    expect(idle.out.status, idle.out.stderr).toBe(0);
+    expect(idle.summary).toContain("Fix this setting before turning the lane on: DEEPVALUE_MEMO_PILOT_COMPARE is only valid in a pilot");
+  }, 120_000);
 });
 
 // --- The workflow -----------------------------------------------------------------------------------------------
@@ -628,6 +647,14 @@ describe("memo lane: the workflow", () => {
     expect(step(lane, "Record actual spend")).toContain("always()");
   });
 
+  it("passes the comparison pilot switch to the lane and the status, and keeps the pilot report with the run's record", () => {
+    for (const name of ["lane", "status"]) expect(job(name)).toContain("      DEEPVALUE_MEMO_PILOT_COMPARE: ${{ vars.DEEPVALUE_MEMO_PILOT_COMPARE }}\n");
+    const record = step(job("lane"), "Upload the lane's record for the status report");
+    expect(record).toContain("${{ runner.temp }}/memo-lane/pilot-report.json");
+    expect(record).toContain("${{ runner.temp }}/memo-lane/pilot-report.md");
+    expect(record).toContain("if-no-files-found: ignore");
+  });
+
   it("holds one workflow lock through proposal and settlement, independent of weekly status", () => {
     const [header, jobs] = workflow.split("\njobs:\n");
     expect(header).toContain("concurrency:\n  group: ${{ (github.event.schedule == '0 14 * * 1' || inputs.mode == 'status') && 'deepvalue-memo-status' || 'deepvalue-memo-lane' }}\n  cancel-in-progress: false");
@@ -657,10 +684,10 @@ describe("memo lane: the workflow", () => {
       { fault: "comparison", ticker: "PEP", code: "caught", reviewer: "reject", reviewerCaught: true },
       { fault: "advice", ticker: "MO", code: "caught", reviewer: "reject", reviewerCaught: true, ...over },
     ];
-    const attempt = (plants: unknown[], extra: { event?: string; review?: unknown; settle?: string } = {}) => {
+    const attempt = (plants: unknown[], extra: { event?: string; review?: unknown; settle?: string; spend?: unknown } = {}) => {
       const temp = mkdtempSync(join(tmpdir(), "memo-propose-test-"));
       mkdirSync(join(temp, "proposal"));
-      const result = JSON.stringify({ decision: "publish", planted: plants, memos: [{ ticker: "AAPL", outcome: "rewritten", detail: [] }],
+      const result = JSON.stringify({ decision: "publish", planted: plants, memos: [{ ticker: "AAPL", outcome: "rewritten", detail: [] }], ...(extra.spend ? { spend: extra.spend } : {}),
         review: extra.review ?? { mode: "batch", model: "gpt-6.3-astra", effort: "medium", batch: "batch_1", collected: null } });
       writeFileSync(join(temp, "proposal", "result.json"), result);
       writeFileSync(join(temp, "proposal", "memo.patch"), "not a patch\n");
@@ -696,6 +723,18 @@ describe("memo lane: the workflow", () => {
       expect(attempt(planted(), { event: "schedule", review: collected, settle: wrong }).stderr, wrong).toMatch(/The settle record does not name this run and the review batch it collected/);
     }
     expect(attempt(planted(), { settle: good }).stderr).toMatch(/A settle record for a run that collected no review batch/);
+
+    // A comparison's spend by effort is medium and low once each, and adds up to the reviews' spend; else nothing is proposed.
+    const share = (effort: unknown, spent: unknown, requests: unknown = 10) => ({ effort, requests, spent });
+    const split = (...byEffort: unknown[]) => attempt(planted(), { event: "schedule", review: collected, settle: good, spend: { total: 1, reviews: 0.8, drafts: 0.2, byEffort } });
+    const fine = split(share("medium", 0.5), share("low", 0.3));
+    expect(fine.stderr).not.toMatch(/AssertionError/);
+    expect(fine.stderr).toMatch(/ENOENT|spawnSync git/);
+    for (const bad of [[share("medium", 0.8)], [share("medium", 0.5), share("medium", 0.3)], [share("high", 0.5), share("medium", 0.3)], [share("medium", 0.5), share("low", 0.3, 1.5)],
+      [share("medium", 0.9), share("low", -0.1)], [share("medium", 0.5), share("low", "0.3")], [share("medium", 0.5), null]]) {
+      expect(split(...bad).stderr, JSON.stringify(bad)).toMatch(/The result's spend by effort is malformed/);
+    }
+    expect(split(share("medium", 0.5), share("low", 0.2)).stderr).toMatch(/The result's spend by effort does not add up to its review spend/);
   });
 
   it("settles a collected batch only once its memos are in a pull request, or found to publish nothing", () => {

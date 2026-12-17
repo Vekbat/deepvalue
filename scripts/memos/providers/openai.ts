@@ -20,11 +20,14 @@
 // once the batch has ended are unknown.
 // A batch or a line that is not the lane's (another batch id, input file,
 // endpoint, run, attempt or month; a request id this run did not send; a
-// response from another model) is a mismatch: every request it touches counts
-// at its ceiling and has no verdict.
+// response from another model, or run at another reasoning effort than its
+// request asked for) is a mismatch: every request it touches counts at its
+// ceiling and has no verdict. A response whose output cannot be read (not a
+// list of items, or an item or part that is not an object) has no verdict
+// either, and counts at its ceiling.
 // =============================================================================
 
-import type { Reviewer } from "../config";
+import type { Effort, Reviewer } from "../config";
 import { NO_USAGE } from "../budget";
 import { VERDICT_JSON_SCHEMA } from "../review";
 import type { Billing, FailureKind, Job, Outcome, ReviewProvider, Usage } from "./types";
@@ -45,8 +48,33 @@ export interface ResponseBody {
   status?: string;
   incomplete_details?: { reason?: string } | null;
   error?: { code?: string } | null;
-  output?: { type?: string; content?: { type?: string; text?: string; refusal?: string }[] }[];
+  /** A list of items, each a message with a list of parts; read as untrusted (`messageParts`). */
+  output?: unknown;
+  /** The reasoning settings the response ran with, as the API reports them. */
+  reasoning?: { effort?: unknown } | null;
   usage?: ResponseUsage | null;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * The parts of a response's messages, or null when its output cannot be read: not a list of items, or an item, a
+ * message's content or a part that is not what the API returns. No output at all is no parts.
+ */
+function messageParts(output: unknown): { type?: unknown; text?: unknown }[] | null {
+  if (output === undefined || output === null) return [];
+  if (!Array.isArray(output)) return null;
+  const parts: { type?: unknown; text?: unknown }[] = [];
+  for (const item of output) {
+    if (!isObject(item)) return null;
+    if (item.type !== "message" || item.content === undefined || item.content === null) continue;
+    if (!Array.isArray(item.content)) return null;
+    for (const part of item.content) {
+      if (!isObject(part)) return null;
+      parts.push(part);
+    }
+  }
+  return parts;
 }
 
 const count = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
@@ -78,9 +106,11 @@ export function readResponse(id: string, body: ResponseBody): Outcome {
     return reason === "content_filter" ? fail("refused", "The reviewer declined") : fail("truncated", `The review was incomplete (${reason ?? "no reason given"})`);
   }
   if (body.status !== "completed") return fail("errored", `The review ended with status ${body.status ?? "none"}`);
-  const content = (body.output ?? []).filter((item) => item.type === "message").flatMap((item) => item.content ?? []);
+  const content = messageParts(body.output);
+  // Malformed output is not a response the lane can read, so its usage is not trusted either: counted at the ceiling.
+  if (!content) return { id, ok: false, kind: "invalid", message: "The review's output could not be read", usage: null };
   if (content.some((part) => part.type === "refusal")) return fail("refused", "The reviewer declined");
-  const text = content.filter((part) => part.type === "output_text").map((part) => part.text ?? "").join("");
+  const text = content.filter((part) => part.type === "output_text").map((part) => typeof part.text === "string" ? part.text : "").join("");
   try {
     return { id, ok: true, value: JSON.parse(text), usage };
   } catch {
@@ -150,6 +180,7 @@ export function responsesReviewer(reviewer: Reviewer, apiKey: string, fetchImpl:
         return { id: job.id, ok: false, kind: "invalid", message: "The reviewer's response was not JSON", usage: null };
       }
       if (!fromModel(body, reviewer.model)) return unknown(job.id, "mismatch", `The review did not come from ${reviewer.model}`);
+      if (!atEffort(body, reviewer.effort)) return unknown(job.id, "mismatch", `The review did not run at ${reviewer.effort} effort`);
       return readResponse(job.id, body);
     },
   };
@@ -196,6 +227,12 @@ export function batchMismatch(found: OpenAIBatch, sent: SentBatch): string | nul
 
 /** Whether a response came from the configured model: the model itself or one of its dated snapshots. */
 export const fromModel = (body: ResponseBody, model: string) => typeof body.model === "string" && (body.model === model || body.model.startsWith(model + "-"));
+/**
+ * Whether a response says it ran at the reasoning effort its request asked for. The effort is part of each request's
+ * digest, so a verdict from another effort (a comparison pilot's other review of the same memo, say) is not the one
+ * that request's custom_id names.
+ */
+export const atEffort = (body: ResponseBody, effort: Effort) => isObject(body.reasoning) && body.reasoning.effort === effort;
 
 export interface ReviewBatchClient {
   /** Uploads the requests, one JSON object per line, as a file for a batch. */
@@ -266,13 +303,15 @@ export interface BatchRows { outcomes: Map<string, Outcome>; mismatch: string | 
 const unknown = (id: string, kind: FailureKind, message: string): Outcome => ({ id, ok: false, kind, message, usage: null });
 
 /**
- * The result lines of an ended batch (its output and error files) as outcomes, by request id (the custom_id). Lines
- * arrive in any order and are matched by custom_id. A line that cannot be read is skipped: its request then has no
- * line. A request with no line is not in the map, and the caller counts it as unknown. A second line for a request
- * makes it unknown, with no verdict, whatever either says. A line for a request this run did not send means the
- * files are not this batch's (`mismatch`): the caller then trusts none of them.
+ * The result lines of an ended batch (its output and error files) as outcomes, by request id (the custom_id), each
+ * request sent at the effort `sent` gives for it. Lines arrive in any order and are matched by custom_id. A line that
+ * cannot be read as JSON is skipped: its request then has no line. A request with no line is not in the map, and the
+ * caller counts it as unknown. A second line for a request makes it unknown, with no verdict, whatever either says.
+ * A line for a request this run did not send means the files are not this batch's (`mismatch`): the caller then
+ * trusts none of them. A line for one of this run's requests that is malformed in any other way fails that request
+ * alone, at its ceiling: it never stops the rest from being read.
  */
-export function readBatchRows(files: readonly string[], ids: ReadonlySet<string>, model: string): BatchRows {
+export function readBatchRows(files: readonly string[], sent: ReadonlyMap<string, Effort>, model: string): BatchRows {
   const outcomes = new Map<string, Outcome>();
   const twice = new Set<string>();
   let mismatch: string | null = null;
@@ -284,29 +323,33 @@ export function readBatchRows(files: readonly string[], ids: ReadonlySet<string>
       if (!row || typeof row !== "object") continue;
       const id = typeof row.custom_id === "string" ? row.custom_id : null;
       if (!id) continue;
-      if (!ids.has(id)) { mismatch ??= "a result line names a request this run did not send"; continue; }
+      const effort = sent.get(id);
+      if (!effort) { mismatch ??= "a result line names a request this run did not send"; continue; }
       if (outcomes.has(id)) { twice.add(id); continue; }
-      outcomes.set(id, readRow(id, row, model));
+      let outcome: Outcome;
+      try { outcome = readRow(id, row, model, effort); } catch { outcome = unknown(id, "invalid", "The review's result line could not be read"); }
+      outcomes.set(id, outcome);
     }
   }
   for (const id of twice) outcomes.set(id, unknown(id, "mismatch", "Two result lines for this review"));
   return { outcomes, mismatch };
 }
 
-/** One result line as an outcome. */
-function readRow(id: string, row: BatchRow, model: string): Outcome {
+/** One result line as an outcome: a response must come from the model, at the effort its request was sent at. */
+function readRow(id: string, row: BatchRow, model: string, effort: Effort): Outcome {
   const response = row.response;
-  if (response && typeof response === "object" && typeof response.status_code === "number") {
-    const body = (response.body && typeof response.body === "object" ? response.body : {}) as ResponseBody;
+  if (isObject(response) && typeof response.status_code === "number") {
+    const body = (isObject(response.body) ? response.body : {}) as ResponseBody;
     if (response.status_code === 200) {
       if (!fromModel(body, model)) return unknown(id, "mismatch", `The review did not come from ${model}`);
+      if (!atEffort(body, effort)) return unknown(id, "mismatch", `The review did not run at ${effort} effort`);
       return readResponse(id, body);
     }
     // A request the API refused (HTTP 4xx) was not billed unless it reports usage; any other answer may have run.
     const refused = response.status_code >= 400 && response.status_code < 500;
     return { id, ok: false, kind: statusKind(response.status_code), message: `The reviewer returned HTTP ${response.status_code}`, usage: usageOf(body) ?? (refused ? NO_USAGE : null) };
   }
-  const code = typeof row.error?.code === "string" ? row.error.code : "";
+  const code = isObject(row.error) && typeof row.error.code === "string" ? row.error.code : "";
   // Only an expired or cancelled request is known not to have run; any other error, or none given, is unknown.
   if (code === "batch_expired") return { id, ok: false, kind: "expired", message: "The batch expired before this review ran", usage: NO_USAGE };
   if (code === "batch_cancelled") return { id, ok: false, kind: "canceled", message: "The batch was cancelled before this review ran", usage: NO_USAGE };

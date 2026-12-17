@@ -10,6 +10,7 @@ import { batchClient, batchDrafter, batchFailure, readResult, type BatchClient }
 import { batchCreateFailure, batchLine, batchMismatch, fetchBatches, OpenAIError, readBatchRows, readResponse, responsesReviewer, usageOf } from "../../scripts/memos/providers/openai";
 import { actualCost, NO_USAGE } from "../../scripts/memos/budget";
 import { VERDICT_JSON_SCHEMA, VerdictSchema } from "../../scripts/memos/review";
+import type { Effort } from "../../scripts/memos/config";
 import { config, REVIEW_SNAPSHOT, savedMemo } from "../helpers/memoLane";
 
 type Row = Anthropic.Messages.MessageBatchIndividualResponse;
@@ -190,10 +191,13 @@ describe("memo lane: Anthropic batch drafter", () => {
 const verdict = { verdict: "approve", rules: [], reasons: ["Supported"], edits: [] };
 const body = (overrides: object = {}) => ({
   status: "completed",
+  reasoning: { effort: "medium", summary: null },
   output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text: JSON.stringify(verdict) }] }],
   usage: { input_tokens: 6000, output_tokens: 2000 },
   ...overrides,
 });
+/** Request ids as a batch sends them, each at the reviewer's medium effort. */
+const sentAt = (ids: string[], effort: Effort = "medium") => new Map(ids.map((id) => [id, effort]));
 const respond = (status: number, json: unknown) => new Response(typeof json === "string" ? json : JSON.stringify(json), { status, headers: { "content-type": "application/json" } });
 
 describe("memo lane: OpenAI Responses reviewer", () => {
@@ -204,6 +208,25 @@ describe("memo lane: OpenAI Responses reviewer", () => {
       const reviewer = responsesReviewer(cfg.reviewer, "mock", async () => respond(200, body({ model })));
       expect(await reviewer.review(job)).toMatchObject({ ok: false, kind: "mismatch", usage: null });
     }
+  });
+
+  it("rejects a synchronous answer at another effort than the one asked for, or none reported, with unknown billing", async () => {
+    for (const reasoning of [{ effort: "low" }, { effort: "high" }, { effort: null }, {}, null, "medium", undefined]) {
+      const reviewer = responsesReviewer(cfg.reviewer, "mock", async () => respond(200, { ...body({ model: REVIEW_SNAPSHOT }), reasoning }));
+      expect(await reviewer.review(job)).toEqual({ id: "m001", ok: false, kind: "mismatch", message: "The review did not run at medium effort", usage: null });
+    }
+  });
+
+  it("reads an output that is not a list of items, or holds an item or part that is not one, as no verdict at its ceiling, never a throw", () => {
+    const malformed = [{}, "text", 7, [null], [7], [{ type: "message", content: {} }], [{ type: "message", content: [null] }], [{ type: "message", content: ["x"] }]];
+    for (const output of malformed) {
+      expect(readResponse("m001", body({ output }) as never)).toEqual({ id: "m001", ok: false, kind: "invalid", message: "The review's output could not be read", usage: null });
+    }
+    // No output at all is an answer with no text, as before: not JSON, billed by its usage.
+    expect(readResponse("m001", body({ output: undefined }) as never)).toMatchObject({ ok: false, kind: "invalid", message: "The review was not JSON", usage: { inputTokens: 6000 } });
+    // Items that are not messages are skipped; a message with no content is no text.
+    expect(readResponse("m001", body({ output: [{ type: "reasoning", content: {} }, { type: "message" }, { type: "message", content: [{ type: "output_text", text: JSON.stringify(verdict) }] }] }) as never))
+      .toMatchObject({ ok: true, value: verdict });
   });
 
   it("sends the configured model and effort, strict structured output, nothing stored, and the key only as a header", async () => {
@@ -376,7 +399,7 @@ describe("memo lane: OpenAI Batch API", () => {
       JSON.stringify({ custom_id: "m005", response: null, error: { code: "server_error", message: "x" } }),
       JSON.stringify({ custom_id: "m007", response: { status_code: 500, body: { error: {} } }, error: null }),
     ];
-    const ids = new Set(["m001", "m002", "m003", "m004", "m005", "m006", "m007"]);
+    const ids = sentAt(["m001", "m002", "m003", "m004", "m005", "m006", "m007"]);
     const read = readBatchRows([lines.slice(0, 4).join("\n"), lines.slice(4).join("\n")], ids, model);
     expect(read.mismatch).toBeNull();
     const rows = read.outcomes;
@@ -395,7 +418,7 @@ describe("memo lane: OpenAI Batch API", () => {
     const model = "gpt-6.3-astra";
     const line = (id: string, extra: object) => JSON.stringify({ custom_id: id, ...extra });
     const ok = (bodyModel: unknown, text: object = verdict) => ({ response: { status_code: 200, body: body({ model: bodyModel, output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(text) }] }] }) }, error: null });
-    const ids = new Set(["m001", "m002", "m003", "m004", "m005", "m006", "m007"]);
+    const ids = sentAt(["m001", "m002", "m003", "m004", "m005", "m006", "m007"]);
     const { outcomes: rows, mismatch } = readBatchRows([[
       // Only a custom_id; an error with no code; an error with an unknown code.
       line("m001", {}), line("m002", { response: null, error: {} }), line("m003", { response: null, error: { code: "weird_code" } }),
@@ -410,8 +433,46 @@ describe("memo lane: OpenAI Batch API", () => {
     for (const id of ["m005", "m006"]) expect(rows.get(id)).toEqual({ id, ok: false, kind: "mismatch", message: "The review did not come from gpt-6.3-astra", usage: null });
     expect(rows.get("m007")).toMatchObject({ ok: true });
     // A line for a request this run never sent: the files are not this batch's.
-    const foreign = readBatchRows([line("m001", ok(REVIEW_SNAPSHOT)) + "\n" + line("r9-a1-m001-" + "0".repeat(32), ok(REVIEW_SNAPSHOT))], new Set(["m001"]), model);
+    // (Its malformed neighbours below do not change that: identity is checked before a line is read.)
+    const foreign = readBatchRows([line("m001", ok(REVIEW_SNAPSHOT)) + "\n" + line("r9-a1-m001-" + "0".repeat(32), ok(REVIEW_SNAPSHOT))], sentAt(["m001"]), model);
     expect(foreign.mismatch).toBe("a result line names a request this run did not send");
+    const garbled = { response: { status_code: 200, body: body({ model: REVIEW_SNAPSHOT, output: [null] }) }, error: null };
+    expect(readBatchRows([line("m001", garbled) + "\n" + line("r9-a1-m001-" + "0".repeat(32), garbled)], sentAt(["m001"]), model).mismatch)
+      .toBe("a result line names a request this run did not send");
+  });
+
+  it("binds each line to the effort its request was sent at: an answer at the other effort, or none reported, is a mismatch at its ceiling", () => {
+    const model = "gpt-6.3-astra";
+    const line = (id: string, reasoning: unknown) => JSON.stringify({ custom_id: id, response: { status_code: 200, body: { ...body({ model: REVIEW_SNAPSHOT }), reasoning } }, error: null });
+    const sent = new Map<string, Effort>([["m001", "medium"], ["m001-low", "low"], ["m002", "medium"], ["m003", "medium"], ["m004", "medium"]]);
+    const { outcomes: rows, mismatch } = readBatchRows([[
+      // Each answer under the other's custom_id: medium's slot holds low's answer, and low's holds medium's.
+      line("m001", { effort: "low" }), line("m001-low", { effort: "medium" }),
+      line("m002", null), line("m003", { effort: "medium" }), line("m004", "medium"),
+    ].join("\n")], sent, model);
+    expect(mismatch).toBeNull();
+    expect(rows.get("m001")).toEqual({ id: "m001", ok: false, kind: "mismatch", message: "The review did not run at medium effort", usage: null });
+    expect(rows.get("m001-low")).toEqual({ id: "m001-low", ok: false, kind: "mismatch", message: "The review did not run at low effort", usage: null });
+    for (const id of ["m002", "m004"]) expect(rows.get(id)).toMatchObject({ ok: false, kind: "mismatch", usage: null });
+    expect(rows.get("m003")).toMatchObject({ ok: true, value: verdict });
+  });
+
+  it("fails a malformed result line alone, at its ceiling, and reads every other line of the file", () => {
+    const model = "gpt-6.3-astra";
+    const line = (id: string, response: unknown, error: unknown = null) => JSON.stringify({ custom_id: id, response, error });
+    const ok = (extra: object = {}) => ({ status_code: 200, body: body({ model: REVIEW_SNAPSHOT, ...extra }) });
+    const sent = sentAt(["m001", "m002", "m003", "m004", "m005", "m006"]);
+    const { outcomes: rows, mismatch } = readBatchRows([[
+      line("m001", ok({ output: {} })), line("m002", ok({ output: [null] })), line("m003", ok()),
+      // A response or error that is not an object, and a body that is not one: read as what they are, never a throw.
+      line("m004", "garbage", 7), line("m005", { status_code: 200, body: [1, 2] }), line("m006", ok({ incomplete_details: "x", status: "incomplete" })),
+    ].join("\n")], sent, model);
+    expect(mismatch).toBeNull();
+    for (const id of ["m001", "m002"]) expect(rows.get(id)).toEqual({ id, ok: false, kind: "invalid", message: "The review's output could not be read", usage: null });
+    expect(rows.get("m003")).toMatchObject({ ok: true, value: verdict });
+    expect(rows.get("m004")).toMatchObject({ ok: false, kind: "errored", usage: null });
+    expect(rows.get("m005")).toMatchObject({ ok: false, kind: "mismatch", usage: null });
+    expect(rows.get("m006")).toMatchObject({ ok: false, kind: "truncated" });
   });
 
   it("tells a batch that is not the one sent by its id, input file, endpoint, run, attempt or month", () => {
