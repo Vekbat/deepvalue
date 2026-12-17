@@ -173,7 +173,7 @@ Across the two efforts it gives:
 
 - the agreement rate over the memos both efforts returned a verdict for. A verdict whose digest does not match the memo published from is left out, and the memo counts as not compared;
 - every memo where they disagree: its ticker, both verdicts and the rule numbers each cited (1 figures, 2 comparisons, 3 invented events, 4 caveats, 5 advice, 6 form);
-- how many memos low approved and medium rejected;
+- how many memos low approved or returned edits for that medium rejected;
 - the projected monthly OpenAI cost of memo reviews at each effort: its mean cost per memo review times 376 memos (an average month) and 625 (a peak month), and what the three planted reviews add to each run. The projection is an estimate from the pilot's memos, not a cap.
 
 The report names memos by ticker and rules by number, and carries nothing of a memo's text: no reasons, edits or figures.
@@ -181,9 +181,9 @@ The report names memos by ticker and rules by number, and carries nothing of a m
 The decision rule: `low` becomes the default effort only if both hold in the pilot.
 
 1. Low catches 3 of the 3 planted faults.
-2. Low agrees with medium on at least 95% of the memo verdicts compared, and approves no memo that medium rejects.
+2. Low agrees with medium on at least 95% of the memo verdicts compared, and never approves or returns edits for a memo that medium rejects. Edits count as approval here: either would let through a memo medium would not publish.
 
-The report checks both and ends with **Rule met: yes** or **no**. With 14 memos, 95% means every verdict compared must agree, since 13 of 14 is 92.9%. A memo low returns with edits that medium rejects is not an approval under the rule, but it is listed with the disagreements; read those before deciding. If the rule is met, set `DEEPVALUE_MEMO_REVIEWER_EFFORT=low`; otherwise keep medium.
+With 14 memos, 95% means 14 of 14 must agree, since 13 of 14 is 92.9%. The report says how many must agree for the memos it compared. It ends with **low eligible: yes** or **low eligible: no**, followed by the reasons: each condition that failed, or all three when low is eligible. If low is eligible, set `DEEPVALUE_MEMO_REVIEWER_EFFORT=low`; otherwise keep medium.
 
 ### Weekly status
 

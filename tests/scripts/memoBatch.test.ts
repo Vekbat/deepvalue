@@ -10,9 +10,9 @@ import { actualCost, affordable, draftCeiling, reviewCeiling, upCents } from "..
 import { DEFAULT_REVIEWER_PRICE, laneConfig, reviewEfforts } from "../../scripts/memos/config";
 import {
   assemble, BATCH_WINDOW_MS, batchRecordProblem, batchReviews, collectReviewBatch, draft, pendingResult, plan, reviewBatchRequests, reviewReserve, submitReviewBatch,
-  type DraftState, type Plan, type ReviewBatch, type StaleList,
+  type DraftState, type Plan, type ReviewBatch, type ReviewRecord, type StaleList,
 } from "../../scripts/memos/lane";
-import { canaryWarning, MONTHLY_MEMOS, pilotMarkdown, stats } from "../../scripts/memos/pilot";
+import { canaryWarning, MONTHLY_MEMOS, pilotMarkdown, pilotReport, requiredAgreement, stats } from "../../scripts/memos/pilot";
 import { PendingBatchRecord } from "../../scripts/memos/records";
 import { resultSummary } from "../../scripts/memos/status";
 import { ledgerName, readLedger, settleName, type LedgerRun } from "../../scripts/memos/ledger";
@@ -658,7 +658,7 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     expect(again.records).toEqual(expected.records);
     // What the comparison said is only reported.
     expect(result.pilot!.comparison).toMatchObject({ effort: "low", canaries: { caught: 0, of: 3 } });
-    expect(result.pilot!.rule.met).toBe(false);
+    expect(result.pilot!.rule.eligible).toBe(false);
   });
 
   it("does not block on a comparison canary miss, says it first, and still blocks on a reviewer's own miss", async () => {
@@ -729,13 +729,17 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
       { effort: "low", perMemo: expect.closeTo(0.039, 12), average: expect.closeTo(14.664, 9), peak: expect.closeTo(24.375, 9), canariesPerRun: expect.closeTo(0.126, 12) },
     ] });
     // m006 has no low verdict (truncated), so five memos are compared: m002 and m004 differ.
-    expect(report.agreement).toEqual({ compared: 5, agreed: 3, rate: 0.6, notCompared: 1 });
+    expect(report.agreement).toEqual({ compared: 5, agreed: 3, rate: 0.6, required: 5, notCompared: 1 });
     expect(report.disagreements).toEqual([
       { ticker: ticker(2), primary: { verdict: "reject", rules: [3] }, comparison: { verdict: "approve", rules: [] } },
       { ticker: ticker(4), primary: { verdict: "approve", rules: [] }, comparison: { verdict: "reject", rules: [6] } },
     ]);
-    expect(report.approvedOverRejected).toBe(1);
-    expect(report.rule).toEqual({ canaries: false, agreement: false, noApprovalOverRejection: false, met: false });
+    expect(report.lenientOverRejected).toBe(1);
+    expect(report.rule).toEqual({ canaries: false, agreement: false, neverLenientOverRejected: false, eligible: false, reasons: [
+      `missed 1 of 3 planted faults (${lane.p.planted[1]!.fault})`,
+      "agreed with medium on 3 of 5 memos (60.0%), below the 5 of 5 that 95% requires",
+      `approved or edited 1 memo(s) medium rejected (${ticker(2)})`,
+    ] });
     // The Markdown: every measure, every disagreement, the projection and the rule.
     const md = pilotMarkdown(report);
     expect(md).toContain("| Reasoning tokens, mean / p90 / max | 3,667 / 6,000 / 6,000 | 333 / 600 / 600 |");
@@ -745,8 +749,9 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     expect(md).toContain(`| ${ticker(2)} | reject (rules 3 (invented events)) | approve (no rule cited) |`);
     expect(md).toContain("| medium | $0.1040 | $39.10 | $65.00 | $0.35 |");
     expect(md).toContain("| low | $0.0390 | $14.66 | $24.38 | $0.13 |");
-    expect(md).toContain("- Never approves a memo medium rejects: **no** (1).");
-    expect(md).toContain("**Rule met: no.**");
+    expect(md).toContain("- Agrees with medium on at least 95% of verdicts: **no** (3 of 5, 60.0%). With 5 memos, 95% means 5 of 5 must agree.");
+    expect(md).toContain("- Never approves or edits a memo medium rejects: **no** (1).");
+    expect(md).toContain(`**low eligible: no.** Low missed 1 of 3 planted faults (${lane.p.planted[1]!.fault}); agreed with medium on 3 of 5 memos (60.0%), below the 5 of 5 that 95% requires; approved or edited 1 memo(s) medium rejected (${ticker(2)}).`);
     // Nothing of a memo's text: no headline, summary, reason or edit, and no figure beyond the measures.
     const written = JSON.stringify(report) + md;
     for (const job of lane.p.jobs) {
@@ -755,6 +760,50 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
       expect(written).not.toContain(memo.summary.slice(0, 40));
     }
     for (const reason of ["Breaks a rule", "Supported by the facts"]) expect(written).not.toContain(reason);
+  });
+
+  it("fails the rule when low returns edits for a memo medium rejects, as when it approves one, even with 95% agreement", async () => {
+    // In the lane: low's edits on a memo medium rejects are never applied, and count against low.
+    const lane = await drafted(TICKERS, COMPARE);
+    const edits: Verdict = { verdict: "edits", rules: [3], reasons: ["x"], edits: [{ part: "summary", section: null, paragraph: null, find: "the", replace: "a" }] };
+    const c = clock(), api = fakeOpenAI(c, { endsAfter: 20 * MIN, fate: (id) => (id === "m003" ? reject([3]) : id === "m003-low" ? edits : id.startsWith("p") ? "reject" : "approve") });
+    const { reviews } = await submit(lane.p, lane.drafts, lane.stale, lane.cfg, api.client, c);
+    const result = await assemble({ plan: lane.p, drafts: lane.drafts, reviews: reviews!, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2026-12-18" });
+    const rejected = lane.p.jobs[2]!.ticker;
+    expect(result.decision).toBe("publish");
+    expect(result.memos.find((m) => m.ticker === rejected)!.outcome).toBe("rejected");
+    expect(result.records[rejected]).toBeUndefined();
+    expect(result.pilot!.disagreements).toEqual([{ ticker: rejected, primary: { verdict: "reject", rules: [3] }, comparison: { verdict: "edits", rules: [3] } }]);
+    expect(result.pilot!.lenientOverRejected).toBe(1);
+    expect(result.pilot!.rule).toMatchObject({ canaries: true, neverLenientOverRejected: false, eligible: false });
+    expect(result.pilot!.rule.reasons).toContain(`approved or edited 1 memo(s) medium rejected (${rejected})`);
+
+    // On its own: twenty memos, nineteen agreeing (95%, the most one disagreement allows), and every planted fault caught.
+    // The one disagreement decides: low edits or approves what medium rejects fails the rule; low rejecting what
+    // medium passed does not.
+    const record = (id: number, effort: "medium" | "low", verdict: Verdict): ReviewRecord => ({ id: `m${String(id).padStart(3, "0")}`, ticker: `T${id}`, planted: false,
+      status: "reviewed", verdict, attempts: [{ kind: "ok", detail: [] }], effort, cost: 0.1, usage: { inputTokens: 6000, outputTokens: 2000, cachedInputTokens: 0, cacheWriteTokens: 0, reasoningTokens: 1500 } });
+    const report = (medium: Verdict, low: Verdict) => {
+      const memos = Array.from({ length: 20 }, (_, n) => n === 0
+        ? { ticker: "T1", primary: record(1, "medium", medium), comparison: record(1, "low", low) }
+        : { ticker: `T${n + 1}`, primary: record(n + 1, "medium", approve()), comparison: record(n + 1, "low", approve()) });
+      return pilotReport({ efforts: { primary: "medium", comparison: "low" }, records: { primary: memos.map((m) => m.primary), comparison: memos.map((m) => m.comparison) }, memos,
+        canaries: (["figure", "comparison", "advice"] as const).map((fault) => ({ fault, primary: true, comparison: true })) });
+    };
+    expect(requiredAgreement(20)).toBe(19);
+    expect(requiredAgreement(14)).toBe(14);
+    for (const low of [edits, approve()]) {
+      const r = report(reject([3]), low);
+      expect(r.agreement).toEqual({ compared: 20, agreed: 19, rate: 0.95, required: 19, notCompared: 0 });
+      expect(r.lenientOverRejected).toBe(1);
+      expect(r.rule).toEqual({ canaries: true, agreement: true, neverLenientOverRejected: false, eligible: false,
+        reasons: ["approved or edited 1 memo(s) medium rejected (T1)"] });
+      expect(pilotMarkdown(r)).toContain("**low eligible: no.** Low approved or edited 1 memo(s) medium rejected (T1).");
+    }
+    // Stricter than medium, on one memo of twenty: still eligible.
+    const stricter = report(approve(), reject([3]));
+    expect(stricter.lenientOverRejected).toBe(0);
+    expect(stricter.rule).toMatchObject({ agreement: true, neverLenientOverRejected: true, eligible: true });
   });
 
   it("takes the 90th percentile by nearest rank", () => {
@@ -795,7 +844,11 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     const result = await assemble({ plan: lane.p, drafts: lane.drafts, reviews: reviews!, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2027-01-01",
       collected: { run: "101", attempt: "1" } });
     expect(result.decision).toBe("publish");
-    expect(result.pilot!.agreement).toEqual({ compared: 6, agreed: 6, rate: 1, notCompared: 0 });
-    expect(result.pilot!.rule.met).toBe(true);
+    expect(result.pilot!.agreement).toEqual({ compared: 6, agreed: 6, rate: 1, required: 6, notCompared: 0 });
+    expect(result.pilot!.rule).toEqual({ canaries: true, agreement: true, neverLenientOverRejected: true, eligible: true,
+      reasons: ["caught 3 of 3 planted faults", "agreed with medium on 6 of 6 memos (100.0%)", "approved or edited no memo medium rejected"] });
+    const md = pilotMarkdown(result.pilot!);
+    expect(md).toContain("(6 of 6, 100.0%). With 6 memos, 95% means 6 of 6 must agree.");
+    expect(md).toContain("**low eligible: yes.** Low caught 3 of 3 planted faults; agreed with medium on 6 of 6 memos (100.0%); approved or edited no memo medium rejected.");
   });
 });

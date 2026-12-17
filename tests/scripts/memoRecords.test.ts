@@ -401,7 +401,7 @@ describe("memo lane: the collect step", () => {
       expect(assembled.output).toBe("publish=false\ndiscard=true\n");
       expect(existsSync(REWRITTEN_MEMOS)).toBe(false);
       const report = assembled.lane("pilot-report.json");
-      expect(report).toMatchObject({ run: "400", attempt: "1", collected: { run: "200", attempt: "1" }, agreement: { compared: 2, agreed: 0, rate: 0 }, approvedOverRejected: 2,
+      expect(report).toMatchObject({ run: "400", attempt: "1", collected: { run: "200", attempt: "1" }, agreement: { compared: 2, agreed: 0, rate: 0, required: 2 }, lenientOverRejected: 2,
         primary: { effort: "medium", sent: 5, canaries: { caught: 3 } }, comparison: { effort: "low", sent: 5, canaries: { caught: 3 } } });
       expect(report.disagreements).toEqual(["AAPL", "ABBV"].map((ticker) => ({ ticker, primary: { verdict: "reject", rules: [4] }, comparison: { verdict: "approve", rules: [] } })));
       const markdown = readFileSync(join(root, "lane", "pilot-report.md"), "utf8");
