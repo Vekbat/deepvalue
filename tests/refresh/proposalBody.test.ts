@@ -45,6 +45,27 @@ describe("the pull request body", () => {
     expect(body).toContain("Snapshot " + "e".repeat(64) + ".");
   });
 
+  it("preserves a hold and separate cited filings for the same issuer when the list is capped", () => {
+    const mixed = register(1, 1, 1500);
+    const held = mixed.issuers[0];
+    held.ticker = held.events[0].symbol = "IP";
+    Object.assign(held.events[0].event, { unreadItems: true, items: [] });
+    const [generic, deal, earnings] = mixed.releases;
+    Object.assign(generic.event, { form: "OTHER/A", items: [] });
+    deal.ticker = "IP";
+    Object.assign(deal.event, { form: "425", items: [], cik: held.events[0].event.cik });
+    const body = proposalBody(mixed, frame);
+    expect(bytes(body)).toBeLessThan(BODY_LIMIT);
+    expect(body).toContain("- IP held at $98.76");
+    expect(body).toContain("8-K (item list unreadable) " + held.events[0].event.accession);
+    expect(body).toContain("earnings releases, pending deals, unreviewed filings");
+    expect(body).toContain("SEC filing amendment " + generic.event.accession);
+    expect(body).toContain("- IP · 425 " + deal.event.accession);
+    expect(body).toContain("8-K " + earnings.event.accession);
+    expect(body).toMatch(/1 of 1 withheld issuers .* and \d+ of 1500 noted filings/);
+    for (const link of frame.full) expect(body).toContain(link);
+  });
+
   it("keeps a 300-filing register under 60,000 characters and links the full register", () => {
     const big = register(150, 2, 40);
     // Reproduced: the uncapped body is far over GitHub's 65,536-character limit.
