@@ -1,5 +1,5 @@
-// Which review batches the collect step reads: only those this repository's memo lane runs on main left running,
-// from every page of GitHub's listings, and only records that pass their schema and name their own run. run.ts is driven with
+// Which lane records the status and the collect step read: only this repository's memo lane runs on main, every
+// page of GitHub's listings, and only records that pass their schema and name their own run. run.ts is driven with
 // a fake `gh` (canned API pages and artifacts) and a fake `fetch` for the OpenAI Batch API: no network, no key.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -9,11 +9,11 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { draft, plan, submitReviewBatch, type ReviewBatch } from "../../scripts/memos/lane";
+import { assemble, draft, plan, submitReviewBatch, type ReviewBatch } from "../../scripts/memos/lane";
 import { ledgerName, LedgerError, readLedger, settleName, type LedgerRun } from "../../scripts/memos/ledger";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import type { ReviewBatchClient } from "../../scripts/memos/providers/openai";
-import { pendingArtifact, pendingBatches } from "../../scripts/memos/records";
+import { latestResult, pendingArtifact, pendingBatches, ResultRecord, resultArtifact } from "../../scripts/memos/records";
 import { approve, config, KEYS, mockDrafter, NAMES, reject, SAVED, staleList } from "../helpers/memoLane";
 
 const REPO = "Vekbat/deepvalue";
@@ -21,7 +21,20 @@ const MONTH = new Date().toISOString().slice(0, 7);
 const run = (id: number, artifacts: string[], extra: Partial<LedgerRun> = {}): LedgerRun & { live?: string[] } =>
   ({ id, attempts: 1, created: `2026-12-${String(10 + (id % 10)).padStart(2, "0")}T10:00:00Z`, lane: [], artifacts, main: true, ...extra });
 
-describe("memo lane: which review batches are left to collect", () => {
+describe("memo lane: which run's record is read", () => {
+  it("takes the newest run on main, its latest attempt with a record, and nothing from other branches or forks", () => {
+    const runs = [
+      run(300, [resultArtifact(300, 1), resultArtifact(300, 2)], { attempts: 3, created: "2026-12-15T10:00:00Z" }),
+      run(310, [resultArtifact(310, 1)], { created: "2026-12-16T10:00:00Z", main: false }),
+      run(290, [resultArtifact(290, 1)], { created: "2026-12-14T10:00:00Z" }),
+      run(320, [], { created: "2026-12-17T10:00:00Z" }),
+    ];
+    expect(latestResult(runs)).toEqual({ run: 300, attempt: 2, artifact: "memo-result-300-2", created: "2026-12-15T10:00:00Z" });
+    // An expired record is skipped for the next one on main.
+    expect(latestResult([{ ...runs[0]!, live: [] }, ...runs.slice(1)])).toMatchObject({ run: 290, attempt: 1 });
+    expect(latestResult([runs[1]!])).toBeNull();
+  });
+
   it("lists the review batches left running that no run on main has settled, oldest first", () => {
     const a = run(200, [pendingArtifact(200, 1)], { created: "2026-12-12T10:00:00Z" });
     const b = run(205, [pendingArtifact(205, 1)], { created: "2026-12-13T10:00:00Z" });
@@ -39,6 +52,19 @@ describe("memo lane: which review batches are left to collect", () => {
     expect(pendingBatches([a, backwards]).map((p) => p.run)).toEqual([200]);
   });
 
+  it("accepts a lane result only in the form the lane writes it", async () => {
+    const stale = staleList(["AAPL"]);
+    const cfg = config();
+    const p = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "r", month: "2026-12" });
+    const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: new Date(Date.now() + 3_600_000), classify: batchFailure });
+    const result = await assemble({ plan: p, drafts, reviews: { schema: 1, records: [], spent: 0, usage: drafts.usage, unknown: { requests: 0, dollars: 0 } },
+      stale, saved: SAVED, config: cfg, savedOn: "2026-12-18" });
+    const written = { ...result, base: "abc", run: "300" };
+    expect(ResultRecord.safeParse(written).success).toBe(true);
+    expect(ResultRecord.safeParse({ ...written, counts: { ...written.counts, pending: "0" } }).success).toBe(false);
+    expect(ResultRecord.safeParse({ ...written, review: { ...written.review, effort: "turbo" } }).success).toBe(false);
+    expect(ResultRecord.safeParse({ ...written, spend: { ...written.spend, total: -1 } }).success).toBe(false);
+  });
 });
 
 // --- run.ts against a fake GitHub and a fake OpenAI -----------------------------------------------------------------
@@ -103,6 +129,48 @@ function runStep(root: string, bin: string, step: string[], env: Record<string, 
   const read = (name: string) => { try { return readFileSync(join(root, name), "utf8"); } catch { return ""; } };
   return { out, output: read("output"), summary: read("summary"), lane: (name: string) => JSON.parse(readFileSync(join(root, "lane", name), "utf8")) };
 }
+
+const resultFor = (id: number, reasons: string[]) => ({
+  schema: 1, decision: "none", reasons, memos: [], planted: [], run: String(id), base: "abc",
+  counts: { attempted: 0, rewritten: 0, rejected: 0, failed: 0, deferred: 0, pending: 0, dated: 0, withdrawn: 0 },
+  spend: { drafts: 0, reviews: 0, total: 0, allowance: null, usage: { drafts: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 },
+    reviews: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 } }, unknown: { requests: 0, dollars: 0 } },
+  reserved: 0, review: { mode: "batch", model: "gpt-6.3-astra", effort: "medium", batch: null, collected: null },
+  rates: { reviewed: 0, reject: null, redraft: null }, reasoning: null,
+});
+
+describe("memo lane: the weekly status reads only a verified record of a run on main", () => {
+  it("pages through every run, skips branch and fork runs, and refuses a record that names another run", () => {
+    const root = mkdtempSync(join(tmpdir(), "memo-status-"));
+    const gh = fakeGitHub(root);
+    const day = (n: number) => `${MONTH}-${String(n).padStart(2, "0")}T06:41:00Z`;
+    // 150 daily runs with nothing in them (two pages), then the runs with records.
+    const filler = Array.from({ length: 150 }, (_, n) => ({ id: 1000 + n, created: day(1), artifacts: [] }));
+    gh.runs([...filler,
+      { id: 3000, created: day(2), attempts: 2, artifacts: [resultArtifact(3000, 1), resultArtifact(3000, 2)] },
+      { id: 3100, created: day(3), branch: "feature", artifacts: [resultArtifact(3100, 1)] },
+      { id: 3200, created: day(4), fork: true, artifacts: [resultArtifact(3200, 1)] },
+    ]);
+    gh.artifact(3000, "memo-result-3000-2", { "result.json": resultFor(3000, ["THE MAIN RECORD."]), "plan.json": { keys: { anthropic: true, openai: false } } });
+    gh.artifact(3000, "memo-result-3000-1", { "result.json": resultFor(3000, ["AN OLDER ATTEMPT."]) });
+    gh.artifact(3100, "memo-result-3100-1", { "result.json": resultFor(3100, ["A BRANCH RECORD."]) });
+    gh.artifact(3200, "memo-result-3200-1", { "result.json": resultFor(3200, ["A FORK RECORD."]) });
+    writeFileSync(join(root, "stale.json"), JSON.stringify(staleList([])));
+    const { out, summary } = runStep(root, gh.bin, ["status"], { STALE_FILE: join(root, "stale.json") });
+    expect(out.status, out.stderr).toBe(0);
+    expect(summary).toContain("THE MAIN RECORD.");
+    expect(summary).toContain("Anthropic present, OpenAI missing");
+    for (const other of ["AN OLDER ATTEMPT.", "A BRANCH RECORD.", "A FORK RECORD."]) expect(summary).not.toContain(other);
+    expect(summary).toContain("across 0 run attempt(s)");
+
+    // The same record claiming another run is not shown.
+    gh.artifact(3000, "memo-result-3000-2", { "result.json": resultFor(2999, ["THE MAIN RECORD."]) });
+    const forged = runStep(mkdtempSync(join(tmpdir(), "memo-status-")), gh.bin, ["status"], { STALE_FILE: join(root, "stale.json") });
+    expect(forged.out.status, forged.out.stderr).toBe(0);
+    expect(forged.summary).toContain("The latest lane record (run 3000) could not be read or verified, so it is not shown.");
+    expect(forged.summary).not.toContain("THE MAIN RECORD.");
+  }, 120_000);
+});
 
 describe("memo lane: the collect step", () => {
   /** Run 200's pending record, from a real plan, drafts and batch submission against a fake Batch API. */

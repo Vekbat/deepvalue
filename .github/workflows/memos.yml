@@ -303,21 +303,11 @@ jobs:
         run: |
           npm run prebuild
           npm run --silent memos:stale > "$RUNNER_TEMP/stale.json"
-      - name: Retrieve the latest lane record
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
-            --jq '[.artifacts[] | select((.name | startswith("memo-result-")) and (.expired | not))] | sort_by(.created_at) | last | select(. != null) | "\(.workflow_run.id) \(.name)"')
-          if [ -n "$latest" ]; then
-            read -r run name <<< "$latest"
-            gh run download "$run" -n "$name" -D "$RUNNER_TEMP/last"
-          fi
+      # The latest lane record is chosen in run.ts: this workflow's runs on main, every page, checked before use.
       - name: Write the status report
         env:
           GH_TOKEN: ${{ github.token }}
           STALE_FILE: ${{ runner.temp }}/stale.json
-          LAST_DIR: ${{ runner.temp }}/last
         run: node --conditions=react-server --import tsx scripts/memos/run.ts status
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

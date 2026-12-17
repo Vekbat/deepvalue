@@ -32,7 +32,7 @@ import { assemble, BATCH_WINDOW_MS, collectReviewBatch, draft, pendingResult, pl
 import { readMemoSet, type MemoSet } from "../../src/workspace/memoSet";
 import { batchDrafter, batchFailure, sdkBatches } from "./providers/anthropic";
 import { fetchBatches, responsesReviewer } from "./providers/openai";
-import { PendingBatchRecord, pendingBatches, type ListedRun } from "./records";
+import { latestResult, PendingBatchRecord, pendingBatches, PlanKeys, ResultRecord, type ListedRun } from "./records";
 import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";
 import { resultSummary, statusReport } from "./status";
 
@@ -492,25 +492,39 @@ async function guardStep() {
   if (reason) summary(`**Memo lane: no further calls.** ${reason}.`);
 }
 
+/**
+ * The latest lane run's record (its memo-result artifact): the newest run of this repository's workflow on main that
+ * has one listed under it, checked against the result's schema and the run it names. Never an artifact from another
+ * workflow, branch or fork, and never the newest of a truncated listing.
+ */
+function lastRecord(runs: ListedRun[]): { last: LaneResult | null; keys: { anthropic: boolean; openai: boolean } | null; note: string | null } {
+  const ref = latestResult(runs);
+  if (!ref) return { last: null, keys: null, note: null };
+  const folder = download(ref.run, ref.artifact);
+  const result = folder ? readChecked(folder, "result.json", ResultRecord) : null;
+  if (!folder || !result || result.run !== String(ref.run)) return { last: null, keys: null, note: `The latest lane record (run ${ref.run}) could not be read or verified, so it is not shown.` };
+  const plan = readChecked(folder, "plan.json", PlanKeys);
+  return { last: result as unknown as LaneResult, keys: plan?.keys ?? null, note: null };
+}
+
 async function statusStep() {
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
   const month = monthOf(new Date());
   let runs: ListedRun[] | null = null;
   try { runs = ledgerRuns(month); } catch { runs = null; }
   const spend = runs ? ledger(month, undefined, () => runs!) : { error: "GitHub's run, job or artifact listings could not be read" };
+  const record = runs ? lastRecord(runs) : { last: null, keys: null, note: "This workflow's runs could not be read, so the latest lane record is not shown." };
   let pending: { run: number; created: string }[] = [];
   try { pending = runs ? pendingBatches(runs).map((p) => ({ run: p.run, created: p.created })) : []; } catch { pending = []; }
-  // The latest lane run's files (memo-result-* artifact): its result, and its plan for which keys it found.
-  const lastFile = (name: string) => (env.LAST_DIR && existsSync(join(env.LAST_DIR, name)) ? JSON.parse(readFileSync(join(env.LAST_DIR, name), "utf8")) : null);
-  const last = lastFile("result.json") as LaneResult | null;
-  const lastPlan = lastFile("plan.json") as { keys?: { anthropic: boolean; openai: boolean } } | null;
+  const last = record.last;
+  const lastPlan = { keys: record.keys };
   let config: LaneConfig | null = null;
   try { config = laneConfig(env); } catch { config = null; }
   const register = JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")) as FilingRegister;
   const briefs = JSON.parse(readFileSync(BRIEFS, "utf8")) as Record<string, { reviewDigest?: string; dated?: unknown }>;
   const current = Object.values(briefs).filter((b) => b.reviewDigest && !b.dated).length;
   const text = statusReport({ stale, register, ledger: spend, last, config, current, month,
-    keys: lastPlan?.keys ?? null, pending });
+    keys: lastPlan?.keys ?? null, lastNote: record.note, pending });
   writeFileSync(file("status.md"), text);
   summary(text);
 }

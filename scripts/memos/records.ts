@@ -1,11 +1,11 @@
 // =============================================================================
 // MEMO LANE: WHICH RUN'S RECORDS TO READ
-// Every lane run first looks for a review batch an earlier run left running.
-// It reads only artifacts of this repository's memo lane runs on main, each
-// listed under the run its name gives, from GitHub's paginated run listing
-// (run.ts), and checks what it downloads before using it: a record another
-// workflow, branch or person uploaded is never read. Pure: run.ts lists and
-// downloads.
+// The weekly status reads the latest lane run's record, and every lane run
+// first looks for a review batch an earlier run left running. Both read only
+// artifacts of this repository's memo lane runs on main, each listed under the
+// run its name gives, from GitHub's paginated run listing (run.ts), and check
+// what they download before using it: a record another workflow, branch or
+// person uploaded is never read. Pure: run.ts lists and downloads.
 // =============================================================================
 
 import { z } from "zod";
@@ -21,6 +21,18 @@ export type ListedRun = LedgerRun & { live?: string[] };
 
 /** Runs on main, newest first. */
 const onMain = (runs: readonly ListedRun[]) => runs.filter((run) => run.main).sort((a, b) => b.created.localeCompare(a.created) || b.id - a.id);
+const has = (run: ListedRun, name: string) => (run.live ?? run.artifacts).includes(name);
+
+/** The newest run on main with a result record listed under it, and its latest attempt that has one. */
+export function latestResult(runs: readonly ListedRun[]): { run: number; attempt: number; artifact: string; created: string } | null {
+  for (const run of onMain(runs)) {
+    for (let attempt = run.attempts; attempt >= 1; attempt--) {
+      const artifact = resultArtifact(run.id, attempt);
+      if (has(run, artifact)) return { run: run.id, attempt, artifact, created: run.created };
+    }
+  }
+  return null;
+}
 
 export interface PendingRef { run: number; attempt: number; artifact: string; created: string }
 
@@ -41,7 +53,31 @@ export function pendingBatches(runs: readonly ListedRun[]): PendingRef[] {
 // --- What a downloaded record must hold -------------------------------------------------------------------------
 
 const money = z.number().finite().nonnegative();
+const tokens = z.object({ inputTokens: z.number(), outputTokens: z.number(), cachedInputTokens: z.number(), cacheWriteTokens: z.number(), reasoningTokens: z.number().optional() });
 const effort = z.enum(["low", "medium", "high"]);
+
+/** The fields of a lane result the status reads. */
+export const ResultRecord = z.object({
+  schema: z.literal(1),
+  decision: z.enum(["publish", "none"]),
+  reasons: z.array(z.string()),
+  memos: z.array(z.object({ ticker: z.string(), outcome: z.enum(["rewritten", "rejected", "failed", "deferred", "pending"]), detail: z.array(z.string()) })),
+  planted: z.array(z.object({ fault: z.enum(["figure", "comparison", "advice"]), ticker: z.string(), code: z.enum(["caught", "missed"]),
+    reviewer: z.enum(["reject", "edits", "approve", "not reviewed"]), reviewerCaught: z.boolean() })),
+  counts: z.object({ attempted: z.number(), rewritten: z.number(), rejected: z.number(), failed: z.number(), deferred: z.number(), pending: z.number(), dated: z.number(), withdrawn: z.number() }),
+  spend: z.object({ drafts: money, reviews: money, total: money, allowance: money.nullable(), usage: z.object({ drafts: tokens, reviews: tokens }),
+    unknown: z.object({ requests: z.number(), dollars: money }) }),
+  reserved: money,
+  review: z.object({ mode: z.enum(["batch", "sync"]), model: z.string(), effort, batch: z.string().nullable(),
+    collected: z.object({ run: z.string(), attempt: z.string() }).nullable() }),
+  rates: z.object({ reviewed: z.number(), reject: z.number().nullable(), redraft: z.number().nullable() }),
+  reasoning: z.object({ reviews: z.number(), total: z.number(), max: z.number() }).nullable(),
+  run: z.string().nullable(),
+});
+export type ResultRecord = z.infer<typeof ResultRecord>;
+
+/** The part of a lane run's plan the status reads: which keys it found. */
+export const PlanKeys = z.object({ keys: z.object({ anthropic: z.boolean(), openai: z.boolean() }) });
 
 /** The review batch a run left running, as it saved it (scripts/memos/lane.ts, ReviewBatch). */
 export const PendingBatchRecord = z.object({

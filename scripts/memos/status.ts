@@ -59,6 +59,8 @@ export interface StatusInput {
   /** Issuers whose memo is pinned as current. */
   current?: number;
   month: string;
+  /** Why the latest lane record is not shown, when it could not be read or verified. */
+  lastNote?: string | null;
   /** Review batches runs on main left running and no run has settled. */
   pending?: { run: number; created: string }[];
 }
@@ -91,6 +93,7 @@ export function statusReport(input: StatusInput): string {
     out.push(`Last run: ${money(input.last.spend.total)} (drafts ${money(input.last.spend.drafts)}, reviews ${money(input.last.spend.reviews)}).`);
     out.push(measuresLine(input.last));
   }
+  if (input.lastNote) out.push(input.lastNote);
   if (input.pending?.length) out.push(`Review batches left running and not yet collected: ${input.pending.map((p) => `run ${p.run} (${p.created})`).join(", ")}. Each counts at its ceiling until a run collects it; no new memo is planned until then.`);
 
   out.push("### Memos");
