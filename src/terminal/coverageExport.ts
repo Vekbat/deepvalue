@@ -63,7 +63,7 @@ export function coverageWorkbook(
   const fields = Array.from(new Set<Metric>([...columns, "price", "value", "gap", "dispersion", "evEbitda"]));
   const [header, ...values] = coverageRows(rows, fields, origin);
   const eligible = screen?.eligible ?? rows.filter((r) => position(r) !== null).length;
-  // Withheld issuers and earnings releases on the filed statements, by accession, whenever any exported row has one.
+  // Withheld issuers and filings noted on the filed statements, by accession, whenever any exported row has one.
   const sec = rows.some((r) => heldFilings(r, register) || releaseFilings(r, register));
   const crossings = screen?.groups.split ?? rows.filter((r) => position(r) === "split");
   const format: Record<string, string> = {
@@ -91,7 +91,7 @@ export function coverageWorkbook(
       "Accession",
       "Latest SEC filing",
       ...(fields.includes("priceToFfo") ? ["FFO annual filing"] : []),
-      ...(sec ? ["Withheld pending SEC review", "Earnings release not yet reflected"] : []),
+      ...(sec ? ["Withheld pending SEC review", "SEC filing not yet reflected"] : []),
       "Snapshot",
     ],
     ...rows.map((r, i) => [

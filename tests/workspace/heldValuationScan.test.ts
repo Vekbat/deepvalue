@@ -258,7 +258,7 @@ describe("the Terminal on a populated register", () => {
       const hold = REGISTER.issuers.find((h) => h.ticker === ticker);
       const release = REGISTER.releases.find((r) => r.ticker === ticker);
       expect(record[column("Withheld pending SEC review")] ?? null, ticker).toBe(hold ? hold.events.map(({ event }) => filingLabel(event) + " " + filingLink(event)).join("; ") : null);
-      expect(record[column("Earnings release not yet reflected")] ?? null, ticker).toBe(release ? filingLabel(release.event) + " " + filingLink(release.event) : null);
+      expect(record[column("SEC filing not yet reflected")] ?? null, ticker).toBe(release ? filingLabel(release.event) + " " + filingLink(release.event) : null);
       if (hold) {
         const model = models.get(ticker)!;
         const values = [model.value, model.valuation?.dcf, model.valuation?.evEbitda].filter((v): v is number => typeof v === "number");

@@ -21,7 +21,10 @@ const current = (notice: string) => `<html>FORM 8-K <ix:nonNumeric name="dei:Ent
 
 async function collect(form: string, content: string, items: string[] = [], press = "",
   file = "main.htm", listed = form) {
-  const event = { cik, accession, filed:day, accepted, period:"", form, items, classification:items.includes("2.02")?"results":"other" };
+  // The queue's classification (submissionWindow.ts classify): a tripwire item can be a transaction or a financing.
+  const classification = items.some(i=>["2.01","5.01"].includes(i)) ? "transaction" :
+    items.some(i=>["2.03","2.04","3.02","3.03"].includes(i)) ? "financing" : items.includes("2.02") ? "results" : "other";
+  const event = { cik, accession, filed:day, accepted, period:"", form, items, classification };
   const activity = Activity.parse({ schema:2, previous:"2026-12-11", session:"2026-12-18",
     sampled:"2026-12-18T23:00:00.000Z", expected, checked:expected, interrupted:false, failures:[],
     digest:"a".repeat(64), changes:[{ symbol:"JPM", periodic:none, deferred:none, reports:[],
@@ -45,6 +48,12 @@ async function collect(form: string, content: string, items: string[] = [], pres
   return { activity, documents:replay, urls, result:reviewTransactions(activity,replay) };
 }
 
+// Owner decision D6 (Dec 17 2026): a filing no rule covers and no document clears publishes on the filed statements
+// with the generic cited note, never cleared and never a hold. A screen that rejects a document therefore notes it.
+type Review = ReturnType<typeof reviewTransactions>;
+const unreviewed = (result: Review) => [result.reviews[0].disposition, result.holds, result.filedBasis.map(f => f.ticker)];
+const NOTED = ["filed-basis", [], ["JPM"]];
+
 it("replays JPM index updates only for the exact event and primary bytes", async () => {
   const { activity, documents, result } = await collect("424B3",index);
   expect(result.holds).toEqual([]);
@@ -53,9 +62,9 @@ it("replays JPM index updates only for the exact event and primary bytes", async
   expect(() => reviewTransactions(activity,documents.concat(documents))).toThrow(/Duplicate/);
   const other = structuredClone(activity);
   other.changes[0].queue[0].accepted = day + "T17:00:01.000Z";
-  expect(reviewTransactions(other,documents).holds).toHaveLength(1);
+  expect(unreviewed(reviewTransactions(other,documents))).toEqual(NOTED);
   documents[0].primary.url = folder.replace("/19617/","/1/") + "main.htm";
-  expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
+  expect(unreviewed(reviewTransactions(activity,documents))).toEqual(NOTED);
   documents[0].primary.body += "changed";
   expect(() => reviewTransactions(activity,documents)).toThrow(/digest/);
 });
@@ -64,7 +73,7 @@ it("rejects an unconfirmed primary, amended forms, unsafe links and a mixed pros
   expect((await collect("424B3",index,[],"","../main.htm")).urls).toEqual([]);
   expect((await collect("424B3",index,[],"","main.htm","424B3/A")).urls).toEqual([]);
   expect((await collect("424B3/A",index)).urls).toEqual([]);
-  expect((await collect("424B3",index + " Mer<span>ger</span> consideration")).result.holds).toHaveLength(1);
+  expect(unreviewed((await collect("424B3",index + " Mer<span>ger</span> consideration")).result)).toEqual(NOTED);
   const external = current("Item 8.01 " + dividend).replace("press.htm","https://example.org/press.htm");
   expect((await collect("8-K",external,["8.01","9.01"],dividend)).urls).toEqual([folder + "main.htm"]);
 });
@@ -78,7 +87,7 @@ it("requires the linked release to confirm the sole, matching declaration", asyn
     dividend.replace("11,","12,"),dividend+" Stock repurchase approved.",
     dividend+" The company also agreed to purchase XYZ for $2 billion in cash.",
     dividend+" A tender offer was completed.",dividend+" We purchased XYZ.",dividend+" The transaction closed.",dividend+" We paid $4,000,000 in cash."])
-    expect((await check(release)).result.holds).toHaveLength(1);
+    expect(unreviewed((await check(release)).result)).toEqual(NOTED);
 });
 
 it("distinguishes meeting and officer notices from mixed corporate actions", async () => {
@@ -92,7 +101,7 @@ it("distinguishes meeting and officer notices from mixed corporate actions", asy
   const appointment = current("Item 5.02 Officer appointment. Item 7.01 Press release announcing appointment.");
   const check = (text: string) => collect("8-K",appointment,["5.02","7.01","9.01"],text);
   expect((await check("Officer appointment")).result.reviews[0].disposition).toBe("governance");
-  expect((await check("Officer appointment and buyback")).result.holds).toHaveLength(1);
+  expect(unreviewed((await check("Officer appointment and buyback")).result)).toEqual(NOTED);
 });
 
 it.each(["DEF 14A","DEFA14A","PRE 14A","PX14A6G"])("clears a %s by its form alone, never reading its agenda",async form=>{
@@ -117,7 +126,7 @@ it.each(["S-8 POS"])("requires affirmative deregistration for %s",async form=>{
   expect((await collect(form,notice)).result.reviews[0].disposition).toBe("registration");
   for(const t of ["Form S-4 is effective","Form S-8 employee benefit plan",notice+" Offering of common stock",
     notice+" New shares",notice+" Share issuance",notice+" Proposed merger"])
-    expect((await collect(form,t)).result.holds).toHaveLength(1);
+    expect(unreviewed((await collect(form,t)).result)).toEqual(NOTED);
 });
 
 it.each(["8-K","8-K/A"])("clears an original %s officer notice by rule and screens an amendment's entire text",async form=>{
@@ -131,28 +140,31 @@ it.each(["8-K","8-K/A"])("clears an original %s officer notice by rule and scree
     // Plan P1: an original 8-K with Item 5.02 alone (and its 9.01 exhibit) clears by its items, unread. A capital
     // change it mentions is reported under its own item, which the rules read (2.03, 3.02, 2.01, 8.01).
     if (form==="8-K") expect([urls,result.reviews[0].disposition],extra).toEqual([[],"governance"]);
-    else expect(result.holds,extra).toHaveLength(1);
+    else expect(unreviewed(result),extra).toEqual(NOTED);
   }
 });
 
-it.each([[],["7.01"],["8.01"]])("keeps Item 2.02 off the model and holds mixed releases (%j)",async(...extra)=>{
+it.each([[],["7.01"],["8.01"]])("keeps Item 2.02 off the model and notes mixed releases (%j)",async(...extra)=>{
   // The filing items decide whether to retain the last statements. No exhibit
   // or guidance language is allowed to update them or prove reconciliation.
+  // A release with another item is a filing no rule covers: the generic note (D6), never cleared.
   const items=["2.02",...extra.flat(),"9.01"];
   const body=current("Item 2.02 Quarterly financial results."+extra.flat().map(item=>" Item "+item+" Release.").join(""));
   const press=(text:string)=>collect("8-K",body,items,"Fourth quarter financial results for the fiscal year."+text);
   const {activity,documents,urls,result}=await press("");
-  const disposition = extra.length ? "unresolved" : "filed-basis";
+  const disposition = "filed-basis";
   expect(result.reviews[0]).toMatchObject({ disposition, sources: [], periodicAccession: null });
-  expect(result.holds).toHaveLength(extra.length ? 1 : 0);
+  expect(result.reviews[0].note).toMatch(extra.length ? /^Filing not yet reviewed \(8-K items / : /^Results announcement only \(8-K items /);
+  expect(result.holds).toEqual([]);
   // Nothing is fetched or kept for an automatic decision.
   expect(urls).toEqual([]);
   expect(documents).toEqual([]);
-  // Paired with a sole same-day 10-Q, it still holds.
+  // Paired with a sole same-day 10-Q, a plain release still holds; a mixed one keeps the generic note.
   const target={cik,accession:"0000019617-26-654322",form:"10-Q",filed:day,accepted,period:"2026-10-31"};
   activity.changes[0].reports=[{target,review:"not-requested"}];
   activity.changes[0].periodic={count:1,example:target.accession};
-  expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
+  if (extra.length) expect(unreviewed(reviewTransactions(activity,documents))).toEqual(NOTED);
+  else expect(reviewTransactions(activity,documents).holds).toHaveLength(1);
   for(const signal of [" We expect diluted EPS of $5.10 to $5.20 next fiscal year.",
     " We placed $500 million of Senior Notes1 with institutional investors."," We closed a $300 million term-loan facility.",
     " We raised US$500 million in a private sale."," We expect dilu<!-- break -->ted EPS of $5.10."])
@@ -174,7 +186,7 @@ it("distinguishes existing exchange listings and historical agreements from new 
     "We placed $500 million of Senior Notes1.","We placed a new unsecured note due 2033.","We closed a $300 million term-loan facility.",
     "We raised US$500 million.","We will borrow $100 million.","Shares is<span>sued</span> to the director.",
     "Shares is<!-- -->sued to the director.","A quarterly divi<b>dend</b>."]) {
-    expect((await inspect(conflict)).result.holds,conflict).toHaveLength(1);
+    expect(unreviewed((await inspect(conflict)).result),conflict).toEqual(NOTED);
     const original=await inspect(conflict,"8-K");
     expect([original.urls,original.result.reviews[0].disposition],conflict).toEqual([[],"governance"]);
   }
@@ -183,8 +195,8 @@ it("distinguishes existing exchange listings and historical agreements from new 
   const listing=(text:string)=>collect("8-K/A",amend(current(text+" Item 5.02 The board appointed a director. "+old)
     .replace('Item 9.01 <a href="press.htm">99.1</a>',"")),["5.02"]);
   // A biography that names an equity desk is not a share grant, but an amendment names no equity at all.
-  expect((await listing(cover+" He co-led the equity research department of a bank listed on the New York Stock Exchange."))
-    .result.holds).toHaveLength(1);
+  expect(unreviewed((await listing(cover+" He co-led the equity research department of a bank listed on the New York Stock Exchange."))
+    .result)).toEqual(NOTED);
   expect((await listing(cover+" He co-led the research department of a bank listed on the New York Stock Exchange."))
     .result.reviews[0].disposition).toBe("governance");
   for(const text of [cover.replace("Senior Notes","Notes"),
@@ -197,7 +209,7 @@ it("distinguishes existing exchange listings and historical agreements from new 
     " The Company is<span>sued</span>, as a signing bonus, 2,000,000 shares of common stock to the director.",
     " The Company issues 2,000,000 shares to the director."," 2,000,000 shares were issued; the director joins the board."])
     for(const text of [adjacent,cover])
-      expect((await listing(text+issue)).result.holds,issue).toHaveLength(1);
+      expect(unreviewed((await listing(text+issue)).result),issue).toEqual(NOTED);
   // Any share count or equity grant in the items holds, whatever the verb or markup.
   const appointment=(text:string,grant:string)=>collect("8-K/A",amend(current(text+" Item 5.02 The board appointed a director."+grant+" "+old)
     .replace('Item 9.01 <a href="press.htm">99.1</a>',"")),["5.02"]);
@@ -206,35 +218,36 @@ it("distinguishes existing exchange listings and historical agreements from new 
     " He will receive an initial grant of restricted stock units."," She was awarded options to purchase common stock.",
     " He receives 2,0<span>00,000</span> shares."," The director was gr<b>anted</b> stock options."])
     for(const text of [adjacent,cover])
-      expect((await appointment(text,grant)).result.holds,grant).toHaveLength(1);
+      expect(unreviewed((await appointment(text,grant)).result),grant).toEqual(NOTED);
   // An amendment that names a salary, an equity desk or an award holds; a share count on the cover alone does not.
   for(const text of [" He will receive an annual base salary."," He served 12 years in the equity research department.",
     " She was awarded an MBA in 2019 and later joined the New York Stock Exchange."])
-    expect((await appointment(cover,text)).result.holds,text).toHaveLength(1);
+    expect(unreviewed((await appointment(cover,text)).result),text).toEqual(NOTED);
   expect((await appointment(cover.replace("Indicate","Common Stock 1,000 shares outstanding. Indicate"),""))
     .result.reviews[0].disposition).toBe("governance");
 });
 
-it("clears a governance-only 8-K/A on its evidence and withholds only its issuer for any other unresolved amendment",async()=>{
-  // Policy (Dec 16 2026, docs/market-refresh.md): an 8-K/A clears only as governance, by its items alone for vote
-  // results, blackout notices and nomination deadlines (5.04, 5.07, 5.08, with 9.01), or on the evidence screen for an
-  // officer or director change under Item 5.02 that states no money, share count or pay. Every other amendment left
-  // unresolved withholds its issuer under its own form, as its original would, never the release (owner decision D1,
-  // Dec 17 2026).
+it("clears a governance-only 8-K/A on its evidence, notes any other amendment and withholds only a tripwire's issuer",async()=>{
+  // An 8-K/A clears only as governance, by its items alone for vote results, blackout notices and nomination deadlines
+  // (5.04, 5.07, 5.08, with 9.01), or on the evidence screen for an officer or director change under Item 5.02 that
+  // states no money, share count or pay. Any other amendment no rule covers takes the generic note on the filed
+  // statements (owner decision D6, Dec 17 2026); one listing a tripwire item withholds its issuer under its own form,
+  // never the release (owner decision D1).
   const officer=current("Item 5.02 The board appointed an officer.").replace("FORM 8-K","FORM 8-K/A")
     .replace('<a href="press.htm">99.1</a>',"104 Cover page");
   const cleared=(await collect("8-K/A",officer,["5.02","9.01"])).result;
   expect(cleared.reviews[0].disposition).toBe("governance");
-  expect([cleared.holds,cleared.site,cleared.pending]).toEqual([[],[],[]]);
-  const site=(result: ReturnType<typeof reviewTransactions>)=>{
-    expect(result.site).toEqual([]);
-    return result.pending.map(p=>[p.ticker,p.event.form,p.event.accession]);
+  expect([cleared.holds,cleared.site,cleared.pending,cleared.filedBasis]).toEqual([[],[],[],[]]);
+  const noted=(result: Review)=>{
+    expect([result.site,result.pending]).toEqual([[],[]]);
+    expect(result.reviews[0].note).toMatch(/^Filing not yet reviewed \(8-K\/A items /);
+    return result.filedBasis.map(p=>[p.ticker,p.event.form,p.event.accession]);
   };
-  const held=[["JPM","8-K/A","0000019617-26-654321"]];
+  const amended=[["JPM","8-K/A","0000019617-26-654321"]];
   // A 5.02 amendment the screen rejects.
-  expect(site((await collect("8-K/A",officer.replace("SIGNATURES","Debt issuance SIGNATURES"),["5.02","9.01"])).result)).toEqual(held);
+  expect(noted((await collect("8-K/A",officer.replace("SIGNATURES","Debt issuance SIGNATURES"),["5.02","9.01"])).result)).toEqual(amended);
   // Regression: an amended officer notice that pays or grants cleared as governance. Any amount of money, share count
-  // or pay wording now fails an amendment's screen, so it withholds its issuer.
+  // or pay wording now fails an amendment's screen, so it is noted, never cleared.
   for(const terms of ["The company will pay the director a $4,000,000 signing bonus.",
     "The director will receive ten million common shares.","The director will receive four million dollars.",
     "Her annual salary is unchanged.","He was granted restricted units.",
@@ -246,28 +259,33 @@ it("clears a governance-only 8-K/A on its evidence and withholds only its issuer
     "The officer is entitled to a car allowance.","She will remain under her offer letter.",
     "an annualized rate of 500000","500 a day","500 per diem","50000 biweekly",
     "deferred 401(k) matching","medical and dental coverage"])
-    expect(site((await collect("8-K/A",officer.replace("SIGNATURES",terms+" SIGNATURES"),["5.02","9.01"])).result),terms).toEqual(held);
+    expect(noted((await collect("8-K/A",officer.replace("SIGNATURES",terms+" SIGNATURES"),["5.02","9.01"])).result),terms).toEqual(amended);
   // A biography, the annual meeting and a lower-case word that spells a currency code do not hold on their own.
   for(const text of ["She will stand for election at the 2027 annual meeting.","He served on the board for 12 years.",
     "We try to keep the board independent."]){
-    const amended=(await collect("8-K/A",officer.replace("SIGNATURES",text+" SIGNATURES"),["5.02","9.01"])).result;
-    expect([amended.reviews[0].disposition,amended.pending],text).toEqual(["governance",[]]);
+    const result=(await collect("8-K/A",officer.replace("SIGNATURES",text+" SIGNATURES"),["5.02","9.01"])).result;
+    expect([result.reviews[0].disposition,result.pending,result.filedBasis],text).toEqual(["governance",[],[]]);
   }
   // Governance-only amendments (vote results, e.g. the say-on-pay frequency decision) publish like the original.
   for(const items of [["5.07"],["5.07","9.01"],["5.04"],["5.08"]]){
     const notice=current(items.map(item=>"Item "+item+" Amended disclosure.").join(" ")).replace("FORM 8-K","FORM 8-K/A");
-    const amended=(await collect("8-K/A",notice,items)).result;
-    expect([amended.reviews[0].disposition,amended.site,amended.pending],items.join()).toEqual(["governance",[],[]]);
+    const result=(await collect("8-K/A",notice,items)).result;
+    expect([result.reviews[0].disposition,result.site,result.pending],items.join()).toEqual(["governance",[],[]]);
   }
   // Any other item, routine on an original 8-K or not, including an earnings release, or vote results mixed with another item.
   for(const items of [["1.01","9.01"],["2.02","9.01"],["5.02","8.01","9.01"],["5.07","8.01"],["7.01","9.01"],["8.01","9.01"]]){
     const notice=current(items.map(item=>"Item "+item+" Amended disclosure.").join(" ")).replace("FORM 8-K","FORM 8-K/A");
-    expect(site((await collect("8-K/A",notice,items)).result),items.join()).toEqual(held);
+    expect(noted((await collect("8-K/A",notice,items)).result),items.join()).toEqual(amended);
   }
-  // The originals: vote results clear on their items, and an unresolved 8.01 withholds only its issuer.
+  // A tripwire item withholds the issuer in an amendment as in an original, whatever else it lists.
+  for(const items of [["2.01","9.01"],["3.02","5.02"],["4.02"]]){
+    const notice=current(items.map(item=>"Item "+item+" Amended disclosure.").join(" ")).replace("FORM 8-K","FORM 8-K/A");
+    const result=(await collect("8-K/A",notice,items)).result;
+    expect([result.site,result.filedBasis,result.pending.map(p=>[p.ticker,p.event.form])],items.join()).toEqual([[],[],[["JPM","8-K/A"]]]);
+  }
+  // The originals: vote results clear on their items, and an 8.01 takes the generic note.
   expect((await collect("8-K",current("Item 5.07 Vote results."),["5.07"])).result.reviews[0].disposition).toBe("governance");
-  const original=(await collect("8-K",current("Item 8.01 Amended disclosure."),["8.01","9.01"])).result;
-  expect([original.site,original.pending.map(p=>p.ticker)]).toEqual([[],["JPM"]]);
+  expect(unreviewed((await collect("8-K",current("Item 8.01 Amended disclosure."),["8.01","9.01"])).result)).toEqual(NOTED);
 });
 
 // Plan P1: a Schedule 13D or a Form 25 is read from its own structured XML (primary_doc.xml), never its rendered view.

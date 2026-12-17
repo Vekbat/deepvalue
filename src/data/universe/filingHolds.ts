@@ -32,8 +32,9 @@ export type FilingHold = {
 };
 /**
  * A filing the refresh's standing rules routed to the filed statements (disposition "filed-basis", filingRules.ts): an
- * earnings release or a pending-deal filing. The issuer publishes on its last filed 10-Q or 10-K and none of the
- * filing's figures is used. It stays listed until a periodic report that reflects it reaches the saved statements.
+ * earnings release, a pending-deal filing or a filing no rule covers (D6). The issuer publishes on its last filed 10-Q
+ * or 10-K and none of the filing's figures is used. It stays listed until a periodic report that reflects it reaches
+ * the saved statements.
  */
 export type FiledRelease = { ticker: string; symbol: string; event: FilingCitation };
 export type FilingRegister = { schema: 1; asOf: string; issuers: FilingHold[]; releases: FiledRelease[] };
@@ -141,9 +142,10 @@ export function rowHold(row: { ticker: string; note: string | null }, from: Fili
   return hold && row.note === holdNote(hold) ? hold : undefined;
 }
 
-/** What a noted filing is, for headings and summaries: "Earnings release", "Pending transaction". */
+/** What a noted filing is, for headings and summaries: "Earnings release", "Pending transaction", "SEC filing". */
 export function noteTitle(event: FilingCitation): string {
-  return noteKind(event) === "deal" ? "Pending transaction" : "Earnings release";
+  const kind = noteKind(event);
+  return kind === "deal" ? "Pending transaction" : kind === "filing" ? "SEC filing" : "Earnings release";
 }
 
 /**
@@ -153,6 +155,8 @@ export function noteTitle(event: FilingCitation): string {
  *   use the filed statements for the period ended Sep 30, 2026, last filed Nov 5, 2026 (10-Q, SEC …)."
  * - A pending deal: "Pending transaction: 425 filed Dec 14, 2026 (SEC …). Values are standalone and use the filed
  *   statements for the period ended …, last filed … (10-Q, SEC …). They include no effect of the transaction."
+ * - A filing no rule covers (D6): "8-K items 8.01, 9.01 filed Dec 15, 2026 (SEC …) has not been reviewed. Values use
+ *   the filed statements for the period ended …, last filed … (10-Q, SEC …), and do not reflect it."
  */
 export function releaseNote(release: FiledRelease, basis: StatementBasis): string {
   const period = basis.period ? " for the period ended " + day(basis.period) : "";
@@ -162,6 +166,9 @@ export function releaseNote(release: FiledRelease, basis: StatementBasis): strin
   if (noteKind(release.event) === "deal")
     return "Pending transaction: " + filingLabel(release.event) + ". Values are standalone and use the filed statements" + period +
       filing + ". They include no effect of the transaction.";
+  if (noteKind(release.event) === "filing")
+    return filingLabel(release.event) + " has not been reviewed. Values use the filed statements" + period + filing +
+      ", and do not reflect it.";
   return "Earnings release " + filingLabel(release.event) + " is not yet reflected. Values use the filed statements" + period + filing + ".";
 }
 

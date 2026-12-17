@@ -2,7 +2,8 @@ import { Notice } from "@/components/ui/Notice";
 import { filingLink, noteTitle, releaseNote, type FiledRelease, type StatementBasis } from "@/data/universe/filingHolds";
 
 /**
- * Filings the weekly refresh routed to the filed statements (an earnings release, a pending-deal filing): the company
+ * Filings the weekly refresh routed to the filed statements (an earnings release, a pending-deal filing, a filing no
+ * rule covers): the company
  * publishes normally on this week's prices, and the note names each filing its figures do not yet include. A note,
  * not a hold, so it is set apart from the withheld warning by tone and wording. Shown on every view of the company page.
  */

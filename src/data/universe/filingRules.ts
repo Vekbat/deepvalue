@@ -1,12 +1,15 @@
 // Standing rules for SEC filings, by form and 8-K item alone (plan P1, Dec 17 2026). A rule never reads a filing's
 // text: the form, its items and, for an earnings release, the issuer's own periodic reports in the same window decide.
+// A filing no rule covers publishes on the filed statements with a generic cited note (owner decision D6, Dec 17 2026)
+// unless the evidence screen clears it; the tripwire items and withheld forms below still withhold.
 // Three filing families need one structured document, never prose: a Schedule 13D's filer and subject, and the class a
 // Form 25 removes (scripts/refresh/eventEvidence.ts). The weekly review (scripts/refresh/transactionReview.ts), the
 // pending-filings register and every surface that words a note read the same table, so a note's kind is always the
 // rule that published the filing.
 
-/** A filing the rules route to the filed statements is published with one of these cited notes. */
-export type NoteKind = "release" | "deal";
+/** A filing the rules route to the filed statements is published with one of these cited notes: an earnings release,
+ * a pending deal, or a filing no rule covers (D6). */
+export type NoteKind = "release" | "deal" | "filing";
 export type Route =
   /** No valuation input: the filing publishes with no note. */
   | { kind: "clear"; disposition: "governance" | "historical" | "registration" }
@@ -18,7 +21,8 @@ export type Route =
   | { kind: "withhold"; rule: string }
   /** One structured document decides; without it, or when it does not clear, the fallback applies. */
   | { kind: "document"; fallback: "review" | "withhold" }
-  /** No rule covers it: it withholds its issuer until a reviewer decides, unless the evidence screen clears it. */
+  /** No rule covers it: unless the evidence screen clears it, it publishes on the filed statements with a generic
+   * cited note (D6). The review keeps the whole release held where an issuer hold is not safe (siteLevel). */
   | { kind: "review" };
 
 /** Items that always withhold the issuer, in any current report or amendment, whatever else it lists. */
@@ -78,8 +82,9 @@ export function filingRoute(event: Filing): Route {
     }
     if (form === "8-K" && event.classification === "results" && items.join(",") === "2.02") return { kind: "release" };
   }
-  // No rule covers it. The evidence screen may still clear a few shapes outright (eventEvidence.ts: officer notices
-  // with a release, declared dividends, product supplements, deregistering S-8 amendments).
+  // No rule covers it: mostly Items 7.01, 8.01, 1.01 and 2.03, prospectus supplements and amendments. The evidence
+  // screen may still clear a few shapes outright (eventEvidence.ts: officer notices with a release, declared dividends,
+  // product supplements, deregistering S-8 amendments); the rest take the generic note (D6).
   return { kind: "review" };
 }
 
@@ -88,5 +93,6 @@ export function noteKind(event: Filing): NoteKind | null {
   const route = filingRoute(event);
   if (route.kind === "release") return "release";
   if (route.kind === "note") return route.note;
+  if (route.kind === "review" || (route.kind === "document" && route.fallback === "review")) return "filing";
   return null;
 }

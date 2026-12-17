@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { digest } from "@/data/contentDigest";
 import { screenRows } from "@/components/landing/screenData";
+import { noteTitle } from "@/data/universe/filingHolds";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import { PendingFilings, pendingEvents, verifyRegister } from "../../scripts/refresh/pendingFilings";
 import { reviewedEvents, type ReviewedEvent } from "../../scripts/refresh/reviewedEvents";
@@ -101,13 +102,21 @@ describe("an entry the register keeps is the published entry exactly", () => {
   });
 });
 
-describe("only a plain earnings release is listed on the filed statements (c)", () => {
-  const listed = (items: string[]) => ({ ...published, releases: [{ ticker: "AAPL", symbol: "AAPL",
-    event: filing("AAPL", 2, { classification: "results", items, filed: "2026-12-10", accepted: "2026-12-10T20:00:00.000Z", period: "2026-12-10" }) }] });
-  it("accepts Item 2.02 alone or with its 9.01 exhibit, and nothing else", () => {
-    for (const items of [["2.02"], ["2.02", "9.01"]]) expect(() => PendingFilings.parse(listed(items)), items.join()).not.toThrow();
-    // Regression: a release that also carried 7.01 (or any other item) was accepted.
-    for (const items of [["2.02", "7.01", "9.01"], ["2.02", "8.01"], ["2.02", "5.02", "9.01"], ["7.01", "9.01"]])
-      expect(() => PendingFilings.parse(listed(items)), items.join()).toThrow(/is not a filing the rules publish with a note/);
+describe("a filing is listed on the filed statements only under the note its rule gives (c)", () => {
+  const listed = (items: string[], classification: EventTarget["classification"] = "results") => ({ ...published, releases: [{ ticker: "AAPL", symbol: "AAPL",
+    event: filing("AAPL", 2, { classification, items, filed: "2026-12-10", accepted: "2026-12-10T20:00:00.000Z", period: "2026-12-10" }) }] });
+  it("titles only Item 2.02 alone or with its 9.01 exhibit as an earnings release, notes the residue and lists no tripwire", () => {
+    for (const items of [["2.02"], ["2.02", "9.01"]]) {
+      expect(() => PendingFilings.parse(listed(items)), items.join()).not.toThrow();
+      expect(noteTitle(listed(items).releases[0].event), items.join()).toBe("Earnings release");
+    }
+    // Regression: a release that also carried another item was listed, and worded, as a plain earnings release. Since
+    // D6 it is listed as a filing no rule covers, under the generic note.
+    for (const items of [["2.02", "7.01", "9.01"], ["2.02", "8.01"], ["2.02", "5.02", "9.01"]]) {
+      expect(() => PendingFilings.parse(listed(items)), items.join()).not.toThrow();
+      expect(noteTitle(listed(items).releases[0].event), items.join()).toBe("SEC filing");
+    }
+    for (const [items, classification] of [[["2.01", "2.02"], "transaction"], [["2.02", "3.02"], "financing"], [["4.02"], "other"]] as const)
+      expect(() => PendingFilings.parse(listed([...items], classification)), items.join()).toThrow(/is not a filing the rules publish with a note/);
   });
 });

@@ -51,7 +51,8 @@ const Release = z.strictObject({
  * The committed register of unresolved SEC filings (src/data/universe/pending-filings.json). One entry per withheld
  * issuer, each with the headline the site published before the hold and every filing still awaiting review. Beside
  * them, `releases`: filings the standing rules route to the filed statements (an earnings release, a pending-deal
- * filing), whose issuers publish normally with a cited note until a periodic report reflects them.
+ * filing, a filing no rule covers), whose issuers publish normally with a cited note until a periodic report reflects
+ * them.
  */
 export const PendingFilings = z.strictObject({
   schema: z.literal(1), asOf: day, issuers: z.array(Issuer).max(1000), releases: z.array(Release).max(1000),
@@ -85,7 +86,11 @@ export const PendingFilings = z.strictObject({
   for (const { ticker, symbol, event } of releases) {
     // Only a filing a standing rule publishes with a note is listed (src/data/universe/filingRules.ts, the rules
     // transactionReview's route applies), and only a member has a page to note it on.
-    if (noteKind(event) === null) fail(ticker + " " + event.form + " is not a filing the rules publish with a note");
+    const kind = noteKind(event);
+    if (kind === null) fail(ticker + " " + event.form + " is not a filing the rules publish with a note");
+    // A filing no rule covers is noted only where an issuer hold would be safe (transactionReview.ts siteLevel).
+    if (kind === "filing" && (PERIODIC_AMENDMENT.test(event.form) || RECEIPT_ISSUERS.includes(ticker)))
+      fail(ticker + " " + event.form + " holds the release and cannot be noted");
     if (!isMember(ticker)) fail(ticker + " filed-basis release for a non-member");
     if (event.accepted > end || event.filed > asOf) fail(ticker + " release after the close");
     if (workspaceTicker(symbol, event.cik) !== ticker) fail(ticker + " release issuer mismatch");
@@ -103,7 +108,7 @@ type Row = { ticker: string; price: number | null; value: number | null; method:
 export type FilingReview = {
   /** This week's unresolved filings, carried ones included (reviewTransactions' `pending`). */
   pending: readonly PendingEvent[];
-  /** This week's earnings releases routed automatically to the filed statements (reviewTransactions' `filedBasis`). */
+  /** This week's filings routed automatically to the filed statements with a note (reviewTransactions' `filedBasis`). */
   releases: readonly PendingEvent[];
   /** Each issuer's most recent periodic report in this week's saved statements: a release filed on or before it is reflected. */
   latestFiled: Readonly<Record<string, string | null>>;

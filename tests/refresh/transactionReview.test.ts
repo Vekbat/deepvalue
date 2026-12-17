@@ -8,6 +8,7 @@ import directory from "../../scripts/refresh/issuer-baseline.json";
 import { decemberReviews, reviewedEvents, type ReviewedEvent } from "../../scripts/refresh/reviewedEvents";
 import { Activity } from "../../scripts/refresh/secActivity";
 import { reviewTransactions } from "../../scripts/refresh/transactionReview";
+import { filingLabel } from "@/data/universe/filingHolds";
 import { inspectFilingQueue, type EventTarget } from "../../scripts/refresh/submissionWindow";
 
 const expected = new Set(directory.map(r => r.cik_str)).size;
@@ -118,7 +119,7 @@ it("preserves Costco's reviewed dividend exclusion even though the filing lists 
   expect(reviewed.reviews[0]).toMatchObject({ disposition: "withhold", note: expect.stringContaining("special dividend") });
 });
 
-it("routes later routine filings but stops on opaque, mixed, amended or unreviewed material events", () => {
+it("routes later routine filings, notes the residue and stops on tripwire, unknown or unread material events", () => {
   const future = { ...steris, accession: "0001757898-26-654321", accepted: "2026-12-15T20:00:00.000Z",
     filed: "2026-12-15", period: "2026-12-15", classification: "other" as const };
   const next = (event: EventTarget) => activity(event, "2026-12-11", "2026-12-18");
@@ -126,15 +127,25 @@ it("routes later routine filings but stops on opaque, mixed, amended or unreview
   const routine = next({ ...future, items: ["5.02", "9.01"] });
   expect(reviewTransactions(routine)).toMatchObject({ holds: [], reviews: [{ disposition: "governance" }] });
   expect(reviewTransactions({ ...routine, interrupted: true, checked: expected - 1 }).holds).toHaveLength(1);
+  // Withheld by rule, or a Schedule 13D whose document is not read: the issuer is held.
   for (const change of [
-    { items: ["5.02", "7.01", "9.01"] }, { items: ["8.01"] }, { items: ["5.02"], form: "8-K/A" },
-    { items: [], form: "OTHER" }, { items: [], form: "SCHEDULE 13D" }, { items: [], form: "424B3" },
+    { items: [], form: "OTHER" }, { items: [], form: "SCHEDULE 13D" },
     { items: ["2.01", "2.02"], classification: "transaction" as const },
-    { items: ["2.02", "2.03", "9.01"], classification: "financing" as const },
-    { items: ["2.02"], form: "8-K/A", classification: "results" as const },
+    { items: ["2.02", "2.03", "3.02", "9.01"], classification: "financing" as const },
     { items: ["3.02"], classification: "financing" as const },
   ]) {
     expect(reviewTransactions(next({ ...future, ...change })).holds.join(" ")).toContain(future.accession);
+  }
+  // No rule covers these (owner decision D6): published on the filed statements with the generic cited note, no hold.
+  for (const change of [
+    { items: ["5.02", "7.01", "9.01"] }, { items: ["8.01"] }, { items: ["5.02"], form: "8-K/A" },
+    { items: [], form: "424B3" }, { items: ["2.02", "2.03", "9.01"], classification: "financing" as const },
+    { items: ["2.02"], form: "8-K/A", classification: "results" as const },
+  ]) {
+    const event = { ...future, ...change };
+    expect(reviewTransactions(next(event)), JSON.stringify(change)).toMatchObject({ holds: [], pending: [],
+      filedBasis: [{ ticker: "STE" }], reviews: [{ disposition: "filed-basis", note: "Filing not yet reviewed (" + filingLabel(event) +
+        "). Values stay on the filed statements and do not reflect it." }] });
   }
 });
 
@@ -193,9 +204,9 @@ it("keeps December's share-record decision for a proxy and clears a new DEF 14A 
   const next: EventTarget = { ...proxy, accession: "0001308179-26-000999", filed: "2026-12-16", accepted: "2026-12-16T11:00:54.000Z" };
   const cleared = reviewTransactions(activity(next, "2026-12-11", "2026-12-18", "APD"));
   expect(cleared).toMatchObject({ holds: [], pending: [], filedBasis: [], reviews: [{ disposition: "governance" }] });
-  // An amended proxy is not on the rule's list: it stays with review.
+  // An amended proxy is not on the rule's list: no rule covers it, so it takes the generic note (D6).
   const amended = reviewTransactions(activity({ ...next, form: "DEF 14A/A" }, "2026-12-11", "2026-12-18", "APD"));
-  expect(amended.holds.join(" ")).toContain(next.accession);
+  expect(amended).toMatchObject({ holds: [], filedBasis: [{ ticker: "APD" }], reviews: [{ disposition: "filed-basis" }] });
 });
 
 it("opens no review for untagged 13F-HR, 11-K and ARS filings and none for a plain results release", () => {
@@ -255,13 +266,17 @@ it("preserves historical accounts, excludes only invalid headlines and removes n
   expect(limitations.NWSA.text).toContain((11741 + 12422 + 12422).toLocaleString("en-US"));
 });
 
-it("holds unreviewed capital changes, mixed officer votes and corporate actions regardless of issuer",()=>{
+it("holds an unregistered equity sale, notes mixed officer votes and corporate actions regardless of issuer",()=>{
   const event={...steris,accession:"0001757898-27-123456",filed:"2026-12-16",accepted:"2026-12-16T16:00:00.000Z"};
+  // Item 3.02 is a tripwire: the issuer is withheld by rule.
+  expect(reviewTransactions(activity({...event,classification:"financing" as const,items:["2.03","3.02"]},"2026-12-11","2026-12-18")).holds)
+    .toEqual([expect.stringContaining(event.accession + " unresolved SEC event (8-K 2.03,3.02): withholds STE by rule (Item 3.02, unregistered sale of equity)")]);
+  // No rule covers these: the generic cited note (owner decision D6), never a clearance.
   for(const row of [
-    {...event,classification:"financing" as const,items:["2.03","3.02"]},
     {...event,classification:"other" as const,items:["5.02","5.07","9.01"]},
     {...event,classification:"results" as const,items:["2.02","8.01","9.01"]},
-  ]) expect(reviewTransactions(activity(row,"2026-12-11","2026-12-18")).holds[0]).toContain(event.accession);
+  ]) expect(reviewTransactions(activity(row,"2026-12-11","2026-12-18")),row.items.join()).toMatchObject({ holds: [],
+    reviews: [{ disposition: "filed-basis", note: expect.stringMatching(/^Filing not yet reviewed /) }] });
   // A merger communication is a pending deal: published on standalone values with a cited note (plan P1).
   const deal=reviewTransactions(activity({...event,form:"425",items:[]},"2026-12-11","2026-12-18"));
   expect(deal).toMatchObject({ holds: [], pending: [], reviews: [{ disposition: "filed-basis",

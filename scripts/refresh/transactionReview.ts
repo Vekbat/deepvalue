@@ -124,17 +124,17 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
         // A carried filing is never re-routed by this week's classifier or
         // periodic reports. Only an explicit, evidence-bound review clears it.
         //
-        // Amendments (policy, Dec 16 2026) clear on exactly two routes, both `governance`. route() clears an 8-K/A
-        // whose only items are 5.04, 5.07 or 5.08 (with 9.01), as it does the original: vote results, blackout notices
-        // and nomination deadlines carry no valuation input. The evidence screen clears an 8-K/A whose only items are
-        // 5.02 (with 7.01 and 9.01 at most) when its full text, explanatory note and exhibit describe an officer or
-        // director change and state no transaction, money amount, share count or pay (eventEvidence.ts). Any other
-        // amendment, and any 5.02 amendment the screen rejects, stays unresolved. An amended event filing then
-        // withholds only its issuer, under its "/A" form, as its original would (owner decision D1, Dec 17 2026);
-        // siteLevel holds the whole release only for a periodic report's amendment (20-F/A, 40-F/A). Some amendments
-        // never reach this queue (submissionWindow.ts), like their originals: insider forms 3, 4, 5 and 144 and pricing
-        // supplements 424B2 and FWP (the latter queued when the description names a transaction), and untagged 13F-HR,
-        // 11-K and ARS filings, none a valuation input.
+        // Amendments follow the standing rules like originals (filingRules.ts): an 8-K/A whose only items are 5.04,
+        // 5.07 or 5.08 (with 9.01) clears as `governance`, a Schedule 13G/A as `historical`, an amended deal filing
+        // takes the deal note, and a Schedule 13D/A or Form 25 amendment is read from its XML. An 8-K/A whose only
+        // item is 5.02 clears only when the evidence screen finds its full text, explanatory note and exhibit describe
+        // an officer or director change and state no transaction, money amount, share count or pay (eventEvidence.ts).
+        // An amendment listing a tripwire item, or an unknown form's (OTHER/A), withholds only its issuer, under its
+        // "/A" form (owner decision D1, Dec 17 2026); any other takes the generic note (D6). siteLevel holds the whole
+        // release for a periodic report's amendment (20-F/A, 40-F/A). Some amendments never reach this queue
+        // (submissionWindow.ts), like their originals: insider forms 3, 4, 5 and 144 and pricing supplements 424B2 and
+        // FWP (the latter queued when the description names a transaction), and untagged 13F-HR, 11-K and ARS filings,
+        // none a valuation input.
         row.disposition = route(event, reports);
         // A document may settle only a filing no rule withholds: never a tripwire item, a withheld form or an unknown one.
         const settles = ["document", "review"].includes(filingRoute(event).kind);
@@ -145,12 +145,15 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
             row.sources=decision.sources;
           } else if(decision) Object.assign(row,decision);
         }
+        // A filing no rule covers and no document cleared publishes on the filed statements with a generic cited note
+        // (owner decision D6, Dec 17 2026), except where an issuer hold is the only safe outcome: a periodic report's
+        // amendment, the receipt issuer and the December archive window keep the whole release held (siteLevel).
+        if (row.disposition === "unresolved" && noteKind(event) === "filing" && !siteLevel(event, ticker, coversArchive))
+          row.disposition = "filed-basis";
         if (row.disposition === "reconciled") row.periodicAccession = reports[0].accession;
         if (row.disposition === "filed-basis") {
           // Cited, so the page, the Terminal, the memo and the workbook name the filing they do not yet reflect.
-          row.note = noteKind(event) === "deal"
-            ? "Pending transaction filing (" + filingLabel(event) + "). Values stay standalone on the filed statements."
-            : "Results announcement only (" + filingLabel(event) + "). Retain filed statements until reconciled.";
+          row.note = filedBasisNote(event);
           if (isMember(ticker)) filedBasis.push({ symbol, ticker, event });
         }
       }
@@ -257,6 +260,14 @@ export function verifyCleared(register: PendingFilings, prior: PendingFilings,
     if (!releaseReflected(release, latestFiled(release.ticker)))
       throw Error(release.ticker + " " + release.event.accession + " release note removed before a periodic report reflects it");
   }
+}
+
+/** The review's note for a filing on the filed statements, by the rule that put it there (filingRules.ts noteKind). */
+function filedBasisNote(event: EventTarget) {
+  const kind = noteKind(event);
+  if (kind === "deal") return "Pending transaction filing (" + filingLabel(event) + "). Values stay standalone on the filed statements.";
+  if (kind === "filing") return "Filing not yet reviewed (" + filingLabel(event) + "). Values stay on the filed statements and do not reflect it.";
+  return "Results announcement only (" + filingLabel(event) + "). Retain filed statements until reconciled.";
 }
 
 const unresolved = (id: string, event: EventTarget) => id + " unresolved SEC event (" + event.form + " " + event.items.join(",") + "): ";
