@@ -129,7 +129,9 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
       expect(Object.keys(record)).toEqual(["digest", "savedOn", "model", "reviewedBy", "reviewDigest", "evidence", "memo", "basis"]);
       expect(sha(record.evidence)).toBe(record.digest);
       expect(record).toMatchObject({ savedOn: "2026-12-19", model: "Claude Sonnet 5.5", reviewedBy: "Astra 6.3", basis: BASIS[ticker] });
-      expect(record.reviewDigest).toBe(await digestOf(reviewKey(ticker, { digest: record.digest, savedOn: record.savedOn, model: record.model, reviewedBy: record.reviewedBy, memo: record.memo })));
+      // The review digest binds the whole basis too, so no field of it can change without a fresh review.
+      expect(record.reviewDigest).toBe(await digestOf(reviewKey(ticker, { digest: record.digest, savedOn: record.savedOn, model: record.model, reviewedBy: record.reviewedBy, memo: record.memo, basis: record.basis })));
+      expect(record.reviewDigest).not.toBe(await digestOf(reviewKey(ticker, { digest: record.digest, savedOn: record.savedOn, model: record.model, reviewedBy: record.reviewedBy, memo: record.memo })));
     }
     expect(result.counts).toMatchObject({ attempted: 5, rewritten: 5, rejected: 0, failed: 0 });
     // Spend from the usage fields: drafts at half the list price, reviews at the configured price.

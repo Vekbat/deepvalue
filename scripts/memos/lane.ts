@@ -457,9 +457,9 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
   };
 }
 
-/** A new reviewed memo as the memo set stores it: drafting and review attribution, the review digest over all of it, and its basis. */
+/** A new reviewed memo as the memo set stores it: drafting and review attribution, its basis, and the review digest over all of them. */
 async function sealed(ticker: string, input: RewriteInput, memo: Memo, config: LaneConfig, savedOn: string): Promise<SavedRecord> {
-  const brief: SavedBrief = { digest: input.digest, savedOn, model: config.drafter.label, reviewedBy: config.reviewer.label, memo };
+  const brief: SavedBrief & { basis: MemoBasis } = { digest: input.digest, savedOn, model: config.drafter.label, reviewedBy: config.reviewer.label, memo, basis: input.basis };
   return { digest: brief.digest, savedOn, model: brief.model, reviewedBy: brief.reviewedBy, reviewDigest: await digestOf(reviewKey(ticker, brief)),
     evidence: input.evidence, memo, basis: input.basis };
 }
