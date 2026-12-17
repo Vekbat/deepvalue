@@ -1,4 +1,4 @@
-import { HOLD_PREFIX, holdSummary, rowHold, type FilingRegister } from "@/data/universe/filingHolds";
+import { holdSummary, isHoldNote, rowHold, type FilingRegister } from "@/data/universe/filingHolds";
 import type { ScreenRow } from "./catalog";
 
 /**
@@ -7,10 +7,11 @@ import type { ScreenRow } from "./catalog";
  */
 export function reviewSummary(row: ScreenRow, register?: FilingRegister): string {
   if (row.state !== "review") return "";
-  if (row.note?.startsWith(HOLD_PREFIX)) {
-    // A filing hold: the last published value and the filing count, in one line. The full note keeps the citations.
+  if (isHoldNote(row.note)) {
+    // A filing hold or a contained issuer (plan P4): the last published value and what it waits on, in one line. The full
+    // note keeps the citations.
     const hold = rowHold(row, register);
-    return hold ? holdSummary(hold) : HOLD_PREFIX;
+    return hold ? holdSummary(hold) : row.note!.slice(0, row.note!.indexOf(".", "Valuation withheld. ".length) + 1);
   }
   const reason = row.valuation?.review ?? row.note ?? "";
   if (row.note?.startsWith("Valuation withheld")) {

@@ -18,6 +18,7 @@ import { derived } from "../../mapping/build";
 import { acquisitionSinceYearEnd } from "../../mapping/acquisitions";
 import {
   CompanyNotFoundError,
+  IssuerDataError,
   type CompanySearchResult,
   type FinancialsProvider,
 } from "../types";
@@ -42,7 +43,7 @@ import { joinStubs, type StubJoin } from "../../mapping/successions";
 import { CLASS_AXIS, SHARE_CLASS_CONCEPTS } from "../../mapping/shareClasses";
 import { SEGMENT_PREDECESSORS, supplementsFor, type SupplementRule } from "../../mapping/supplements";
 import { applyStatedWriteDowns, statedWriteDownsFor, type StatedWriteDown } from "../../mapping/statedWriteDowns";
-import type { EdgarClient } from "./client";
+import { type EdgarClient, unlessMissing } from "./client";
 import { FilingInstanceReader, type FilingFacts, type FilingToRead } from "./instance";
 import { precisionOf, sameFigure } from "./precision";
 import { assertFilingBasis, factsAtClose, filingsAtClose, periodic, type FilingWindow } from "./eligibility";
@@ -369,25 +370,25 @@ function validateInstanceStatements(part: CompanyFactsJson, accession: string, p
     .filter(r => r.accn === accession && r.end === period);
   const value = (tag: string, start?: string) => {
     const matches = rows(tag).filter(r => r.start === start);
-    if (matches.length !== 1 || !Number.isSafeInteger(matches[0].val)) throw Error("Missing or ambiguous instance " + tag);
+    if (matches.length !== 1 || !Number.isSafeInteger(matches[0].val)) throw new IssuerDataError("Missing or ambiguous instance " + tag);
     return matches[0].val;
   };
   const assets = value("Assets");
-  if (assets <= 0 || assets !== value("LiabilitiesAndStockholdersEquity")) throw Error("Unbalanced instance " + accession);
+  if (assets <= 0 || assets !== value("LiabilitiesAndStockholdersEquity")) throw new IssuerDataError("Unbalanced instance " + accession);
   const cash = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
   const change = cash + "PeriodIncreaseDecreaseIncludingExchangeRateEffect";
   const start = rows(change).flatMap(r => r.start ? [r.start] : []).sort()[0];
-  if (!start || start >= period) throw Error("Missing instance cash period " + accession);
+  if (!start || start >= period) throw new IssuerDataError("Missing instance cash period " + accession);
   const sum = ["Operating", "Investing", "Financing"]
     .reduce((n, section) => n + value("NetCashProvidedByUsedIn" + section + "Activities", start), 0);
   const fx = "EffectOfExchangeRateOn" + cash;
   const movement = value(change, start);
   if (rows(fx).some(r => r.start === start) ? sum + value(fx, start) !== movement : sum !== movement)
-    throw Error("Unreconciled instance cash movement " + accession);
+    throw new IssuerDataError("Unreconciled instance cash movement " + accession);
   const opening = new Date(Date.parse(start) - 86400000).toISOString().slice(0, 10);
   const prior = part.facts["us-gaap"]?.[cash]?.units?.USD?.filter(r => r.accn === accession && !r.start && r.end === opening);
   if (prior?.length !== 1 || !Number.isSafeInteger(prior[0].val) || value(cash) - prior[0].val !== movement)
-    throw Error("Unreconciled instance cash balances " + accession);
+    throw new IssuerDataError("Unreconciled instance cash balances " + accession);
 }
 
 /** How many of a filing's figures the company's own filings also state, and how many agree (for a refusal's note). */
@@ -842,12 +843,8 @@ export class EdgarProvider implements FinancialsProvider {
     // nearest later annual report of the same company: the statement's lines rarely change from year to year.
     let later: ReturnType<typeof cashFlowStructure> = null;
     for (const filing of [...annual, ...quarterly]) {
-      let meta: MetaLinks | null = null;
-      try {
-        meta = await this.client.getJson<MetaLinks>(`${folderUrl(filing.cik, filing.accession)}/MetaLinks.json`, FILING_MAX_AGE);
-      } catch {
-        meta = null;
-      }
+      // A filing without MetaLinks is skipped; one that could not be read stops the mapping.
+      const meta = await unlessMissing(this.client.getJson<MetaLinks>(`${folderUrl(filing.cik, filing.accession)}/MetaLinks.json`, FILING_MAX_AGE));
       const own = meta && typeof meta === "object" ? cashFlowStructure(meta) : null;
       if (own && !filing.form.startsWith("10-Q")) later = own;
       const structure = own ?? (!filing.form.startsWith("10-Q") ? later : null);
@@ -951,20 +948,13 @@ export class EdgarProvider implements FinancialsProvider {
       const form = recent.form?.[i] ?? "";
       if (!PERIODIC_FORM.test(form) || !recent.isXBRL?.[i] || (dates[i] ?? "") < since || have.has(accession)) continue;
       const filer = recent.cik?.[i] ?? cik;
-      let header: string;
-      try {
-        header = await this.client.getText(headerUrl(filer, accession), FILING_MAX_AGE);
-      } catch {
-        continue;
-      }
+      // A filing without a header page is skipped; one that could not be read stops the mapping, never reads as no co-filer.
+      const header = await unlessMissing(this.client.getText(headerUrl(filer, accession), FILING_MAX_AGE));
+      if (header === null) continue;
       const coFilers = [...new Set([...header.matchAll(/CENTRAL INDEX KEY:\s*(\d+)/g)].map((m) => m[1]!.padStart(10, "0")))].filter((other) => other !== cik && other !== filer);
       for (const other of coFilers) {
-        let theirs: CompanyFactsJson;
-        try {
-          theirs = await this.client.getJson<CompanyFactsJson>(companyFactsUrl(other), COMPANY_MAX_AGE);
-        } catch {
-          continue;
-        }
+        const theirs = await unlessMissing(this.client.getJson<CompanyFactsJson>(companyFactsUrl(other), COMPANY_MAX_AGE));
+        if (!theirs) continue;
         const found = factsOfFiling(accession, theirs, merged);
         if (!found) continue;
         merged = mergeFacts(found.facts, merged);

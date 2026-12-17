@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,13 +11,18 @@ import { MarketManifest } from "../../src/data/marketStatus";
 import { target } from "../../src/data/reference/exchangeCalendar";
 import { digest } from "../../src/data/contentDigest";
 import { probeSec, probeActivity, SecProbeReport } from "./secProbe";
-import { activityCounts, reviewCounts } from "./secActivity";
+import { activityCounts, reportKey, reviewCounts } from "./secActivity";
 import { reviewTransactions } from "./transactionReview";
+import type { EventTarget } from "./submissionWindow";
+import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
 import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
-import { PendingFilings, registerSummary, withheldAnomaly } from "./pendingFilings";
+import { PendingFilings, secReviewSummary, withheldAnomaly, workspaceTicker } from "./pendingFilings";
+import type { Activity } from "./secActivity";
+import type { Unmapped } from "./containment";
+import { IssuerDataError } from "../../src/data/providers/types";
 import savedRegister from "../../src/data/universe/pending-filings.json";
 import filingBasis from "./filingBasis.json";
 
@@ -30,14 +36,15 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
     "Incomplete SEC submissions window");
   const counts=activityCounts(a);
   const details=reviewCounts(a);
-  assert.equal(counts.periodic,details.counts.tied,"Unreconciled periodic reports");
+  // A report whose facts were not read (a timeout or no request) is a gap in this week's coverage: retried, never contained.
+  assert(!details.counts.interrupted && !details.counts["not-requested"],"Unreconciled periodic reports: a review was interrupted or not requested");
   const events=reviewTransactions(a,documents,prior);
   const listed=[...new Set(events.pending.map(p=>p.ticker))].map(ticker=>({
     ticker,held:prior.issuers.find(i=>i.ticker===ticker)?.held,
     events:events.pending.filter(p=>p.ticker===ticker).map(({symbol,event})=>({symbol,event}))}));
-  if(summary) appendFileSync(summary,registerSummary({issuers:listed,
-    releases:events.filedBasis.map(({ticker,symbol,event})=>({ticker,symbol,event}))},events.released,
-    withheldAnomaly({issuers:listed},prior))+"\n");
+  // SEC review only: containment is settled by the stage, so nothing here says who publishes.
+  if(summary) appendFileSync(summary,secReviewSummary(listed,events.filedBasis.map(({ticker,symbol,event})=>({ticker,symbol,event})),
+    events.released,withheldAnomaly({issuers:listed},{issuers:prior.issuers.filter(i=>i.events.length)}))+"\n");
   // Only a site-level condition holds the release; an issuer's own unresolved filing withholds that issuer (pending).
   if(summary && events.site.length) {
     const rows=events.site.map(s=>"    "+s.replace(/[^a-zA-Z0-9 /.,():_-]/g," ").slice(0,220));
@@ -46,22 +53,143 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
   if(events.site.length)throw new ReviewHold(events.site.join("\n"));
   // Carried filings are reviewed again each week, alongside this week's.
   assert.equal(events.reviews.length,counts.events+events.carried);
-  const reports=a.changes.filter(c=>c.reports.length);
-  for(const {reports:rows,symbol} of reports)
-    if(rows.length!==1 || !/^(10-Q|10-K)$/.test(rows[0].target.form))
+  const {reports,unmapped,reviewed}=readableReports(a.changes);
+  return {reports,unmapped,reviewed,events,counts,details};
+}
+
+/**
+ * This week's periodic reports, split into those the mapping step reads and those it does not (plan P4). An amended
+ * periodic report still holds the whole release (owner decision D1). A 10-Q or 10-K whose balance sheet totals do not tie
+ * in the SEC's Company Facts, or whose facts could not be read, and an issuer with more than one report in the week, are
+ * not read: the issuer keeps its saved statements and is contained (containment.ts) until a later report is read.
+ */
+export function readableReports(changes:Activity["changes"]) {
+  const reports=changes.filter(c=>c.reports.length);
+  const readable:typeof reports=[];
+  const unmapped:Unmapped[]=[];
+  // Every report and its review, for the proposal verifier (verifyProposal.ts verifyReports).
+  const reviewed=reports.flatMap(({symbol,reports:rows})=>rows.map(({target,review})=>({ticker:workspaceTicker(symbol,target.cik),
+    accession:target.accession,review:typeof review==="string"?review:review.balance})));
+  for(const change of reports) {
+    const {reports:rows,symbol}=change;
+    if(rows.some(r=>!/^(10-Q|10-K)$/.test(r.target.form)))
       throw new ReviewHold(symbol+" amendment or multiple reports require review");
-  return {reports,events,counts,details};
+    const ticker=workspaceTicker(symbol,rows[0].target.cik);
+    const review=rows[0].review;
+    // Two or more reports in a week: none is read, and each is kept, oldest first, so the next week's coverage finds every
+    // one it lags on contained (secActivity.ts unreadReports). Facts that could not be read ("invalid", or conflicting
+    // values: "exception") are a mapping failure; totals that differ or are not both reported ("failed", "missing"), a
+    // failed tie.
+    if(rows.length>1) for(const report of rows.map(r=>r.target).toSorted((x,y)=>x.accepted.localeCompare(y.accepted) ||
+      x.accession.localeCompare(y.accession))) unmapped.push({ticker,subject:"multiple",report});
+    else if(typeof review==="string" || review.balance==="exception")
+      unmapped.push({ticker,subject:"mapping",report:rows[0].target});
+    else if(review.balance!=="tied") unmapped.push({ticker,subject:"tie",report:rows[0].target});
+    else readable.push(change);
+  }
+  return {reports:readable,unmapped,reviewed};
+}
+/** The workspace a report's issuer is saved under, by its CIK: Alphabet files as GOOG and is saved as GOOGL, Fox as FOX
+ * and News Corp as NWS, saved as FOXA and NWSA (workspaceTicker). An outside peer keeps its own symbol. */
+export const reportTicker=(report:{symbol:string;reports:readonly {target:{cik:string}}[]})=>
+  workspaceTicker(report.symbol,report.reports[0].target.cik);
+
+/**
+ * A mapping failure the step contains its issuer for (plan P4): only a condition of the issuer's own SEC data, raised as
+ * IssuerDataError (an unbalanced instance, conflicting facts, a report's facts not yet published). Anything else stops the
+ * step to be fixed or retried: an outage or exhausted retries, a response that is not the document asked for, a review
+ * hold, and any other error, a plain Error included (review of 7290d3c3: a reversed filing window was contained).
+ */
+export function containedFailure(error:unknown):boolean {
+  return error instanceof IssuerDataError;
 }
 
 export type Updates = Record<string,CompanyFinancials>;
-export function checkMapped(symbol:string,f:CompanyFinancials,old:CompanyFinancials,
-  report:ReturnType<typeof checkActivity>["reports"][number],session:string) {
+type Mapped = NonNullable<FilingWindow["reviewedEvents"]>[number];
+/**
+ * How a periodic report's mapping reads each event filing queued in its window (EdgarProvider's reviewedEvents). An
+ * unresolved event, or one a decision withholds, maps as withheld: enough evidence to map the statements, never clearance
+ * to publish a valuation. A reconciliation on file (filingBasis.json) is used as recorded. Any other decision this week's
+ * review holds, by a standing rule, the document screen or a reviewer's row in reviewedEvents.ts (guidance, share-record,
+ * pending, no-impact and the rest), settles the event for mapping: none feeds a figure to the statements the report maps,
+ * so it maps as no impact, or as reconciled where the review names the superseding report (audit I4: only a fixed list of
+ * dispositions was accepted, so a valid recorded decision stopped the mapping step with "requires filing reconciliation").
+ */
+export function mappingReviews(symbol:string,queue:readonly EventTarget[],
+  events:Pick<ReturnType<typeof reviewTransactions>,"reviews"|"pending">,
+  reviewed:readonly {accession:string;items:string;evidence:string;disposition:string}[]=Object.values(filingBasis).flat()):Mapped[] {
+  return queue.map(e=>{
+    const result=events.reviews.find(r=>r.symbol===symbol&&r.accession===e.accession);
+    assert(result,symbol+" "+e.accession+" has no review this week");
+    const {cik,form,filed,accepted,period}=e;
+    const withheld={accession:e.accession,items:e.items.join(","),evidence:digest(result),disposition:"withheld" as const,
+      cik,form,filed,accepted,period};
+    if(result.disposition==="unresolved") {
+      // A report can still be mapped while its issuer is withheld. The
+      // valuation stays held until the event itself is reviewed.
+      assert(events.pending.some(p=>p.symbol===symbol&&p.event.accession===e.accession),symbol+" unresolved event");
+      return withheld;
+    }
+    const known=reviewed.find(r=>r.accession===e.accession);
+    if(known) return {...known,disposition:z.enum(["no-impact","reconciled"]).parse(known.disposition)};
+    if(result.disposition==="withhold") return withheld;
+    return {accession:e.accession,items:e.items.join(","),evidence:digest(result),
+      disposition:result.periodicAccession?"reconciled" as const:"no-impact" as const};
+  });
+}
+/**
+ * Whether the statements the mapping step read (`f`) are this report's, for the issuer's workspace `ticker`: the same
+ * company, currency and filing basis as its saved statements (`old`), or the stage stops. Returns why they do not reflect
+ * the report itself (its period or accession is not the one read), which leaves the saved statements as they were and
+ * contains the issuer, or null when they do.
+ */
+export function checkMapped(ticker:string,f:CompanyFinancials,old:CompanyFinancials,
+  report:ReturnType<typeof checkActivity>["reports"][number],session:string):string|null {
   const row=report.reports[0].target;
   assertFilingBasis(f,session);
-  assert(f.identity.ticker===symbol && f.identity.cik===old.identity.cik && f.identity.cik===row.cik &&
-    f.currency===old.currency && f.source.latestFiledPeriod===row.period && f.ltm.incomeStatement?.date===row.period &&
-    f.filings.some(x=>x.accession===row.accession && x.form===row.form && "accepted" in x && x.accepted===row.accepted),
-    symbol+" filing source, date, identity or currency mismatch");
+  assert(f.identity.ticker===ticker && f.identity.cik===old.identity.cik && f.identity.cik===row.cik && f.currency===old.currency,
+    ticker+" mapped statements are another issuer's or in another currency");
+  if(f.source.latestFiledPeriod!==row.period || f.ltm.incomeStatement?.date!==row.period) return ticker+" mapped statements end on another period";
+  if(!f.filings.some(x=>x.accession===row.accession && x.form===row.form && "accepted" in x && x.accepted===row.accepted))
+    return ticker+" mapped statements do not cite the report";
+  return null;
+}
+
+type Readable=ReturnType<typeof checkActivity>["reports"][number];
+/**
+ * Apply each report the mapping step read to the issuer's saved statements (`snapshots` for members, `outside` for
+ * outside peers, both keyed by workspace ticker and changed in place), by CIK, never by the SEC's first symbol. A report
+ * the step could not map (`failed`), or whose mapped statements do not reflect it, leaves the saved statements as they
+ * were and is returned among `unmapped`, beside the reports that were not read at all (`untied`). Anything else, such
+ * as statements missing for a report or mapped for another issuer, stops the stage.
+ */
+export function applyReports(filed:readonly Readable[],updates:Updates,failed:readonly Unmapped[],untied:readonly Unmapped[],
+  snapshots:Updates,outside:Updates,session:string) {
+  const unmapped:Unmapped[]=[...untied];
+  for(const row of failed) {
+    // By issuer and accession: co-registrants file one accession under each of their CIKs.
+    const report=filed.find(r=>reportKey(r.reports[0].target)===reportKey(row.report));
+    assert(report && !(reportTicker(report) in updates) && reportTicker(report)===row.ticker && row.subject==="mapping" &&
+      isDeepStrictEqual(row.report,report.reports[0].target),row.ticker+" mapping failure names no report this week");
+    unmapped.push(row);
+  }
+  const reports=filed.filter(r=>reportTicker(r) in updates);
+  assert.deepEqual(Object.keys(updates).sort(),reports.map(reportTicker).sort(),"Mapped statements differ from the reports read");
+  assert.equal(reports.length+unmapped.length-untied.length,filed.length,"A report this week was neither mapped nor failed");
+  const applied:Readable[]=[];
+  for(const report of reports) {
+    const t=reportTicker(report), f=updates[t], rows=t in snapshots?snapshots:outside;
+    assert(rows[t],t+" has no saved statements to map a report into");
+    const mismatch=checkMapped(t,f,rows[t],report,session);
+    if(mismatch) {
+      console.error(t,"mapped report not applied:",mismatch);
+      unmapped.push({ticker:t,subject:"mapping",report:report.reports[0].target});
+      continue;
+    }
+    rows[t]=f;
+    applied.push(report);
+  }
+  return {reports:applied,unmapped};
 }
 
 // The workflow supplies the SEC contact to this process alone. The live reader
@@ -77,39 +205,31 @@ async function main() {
   const client=new RefreshEdgarClient({contactEmail:z.email().parse(process.env.SEC_CONTACT_EMAIL),
     cacheDir:join(home,"filings"),minIntervalMs:310,maxAttempts:3});
   const documents=await collectEventEvidence(sec.activity,client);
-  const {reports,events,counts}=checkActivity(sec,base.date,session,documents,process.env.GITHUB_STEP_SUMMARY);
+  const {reports,unmapped,events,counts}=checkActivity(sec,base.date,session,documents,process.env.GITHUB_STEP_SUMMARY);
   console.log("SEC coverage",sec.matched,sec.activity.checked,counts,"Withheld",events.withheld,
-    "Pending review",[...new Set(events.pending.map(p=>p.ticker))]);
+    "Pending review",[...new Set(events.pending.map(p=>p.ticker))],"Reports not read",unmapped.map(u=>u.ticker+" "+u.subject));
   const provider=new EdgarProvider(client);
   const updates:Updates={};
-  const reviewed=Object.values(filingBasis).flat();
-  for(const {symbol,queue,reports:periodics} of reports) {
-    const reviewedEvents=queue.map(e=>{
-      const result=events.reviews.find(r=>r.symbol===symbol&&r.accession===e.accession);
-      assert(result);
-      if(result.disposition==="unresolved") {
-        // A report can still be mapped while its issuer is withheld. The
-        // valuation stays held until the event itself is reviewed.
-        assert(events.pending.some(p=>p.symbol===symbol&&p.event.accession===e.accession),symbol+" unresolved event");
-        const {cik,form,filed,accepted,period}=e;
-        return {accession:e.accession,items:e.items.join(","),evidence:digest(result),disposition:"withheld" as const,
-          cik,form,filed,accepted,period};
-      }
-      const known=reviewed.find(r=>r.accession===e.accession);
-      if(known)return {...known,disposition:z.enum(["no-impact","reconciled"]).parse(known.disposition)};
-      // A filing published on the filed statements with a cited note (filed-basis: a pending deal or a filing no rule
-      // covers, D6) feeds no figure to the statements this report maps, so it maps as no impact, like a routine one, and
-      // so does a Schedule 13G the issuer files about another company (no-impact, filingRules.ts).
-      const routine = ["governance","product","declared","historical","registration","filed-basis","no-impact"].includes(result.disposition);
-      assert(routine || result.periodicAccession, symbol+" requires filing reconciliation");
-      return {accession:e.accession,items:e.items.join(","),evidence:digest(result),
-        disposition:result.periodicAccession?"reconciled" as const:"no-impact" as const};
-    });
-    console.log("Mapping periodic report",symbol);
-    updates[symbol]=await provider.getFinancials(symbol,{session,previousSession:base.date,reviewedEvents});
-    await collectFunding(updates[symbol],periodics[0].target,client);
+  // A report the mapping cannot read contains its issuer (plan P4); a source outage stops the step, to be retried.
+  const failed:Unmapped[]=[];
+  for(const report of reports) {
+    const {symbol,queue,reports:periodics}=report;
+    // Mapped and saved under the issuer's workspace (GOOGL for Alphabet's GOOG): its saved statements carry that symbol.
+    const ticker=reportTicker(report);
+    const reviewedEvents=mappingReviews(symbol,queue,events);
+    console.log("Mapping periodic report",symbol,ticker);
+    try {
+      const mapped=await provider.getFinancials(ticker,{session,previousSession:base.date,reviewedEvents});
+      await collectFunding(mapped,periodics[0].target,client);
+      updates[ticker]=mapped;
+    } catch(error) {
+      if(!containedFailure(error)) throw error;
+      const message=(error as Error).message;
+      console.error(ticker,"report not read:",message.includes("@")||message.includes("://")?"mapping failed":message.slice(0,400));
+      failed.push({ticker,subject:"mapping",report:periodics[0].target});
+    }
   }
-  writeFileSync(join(home,"mapped.json"),JSON.stringify({sec,updates,documents}),{mode:0o600,flag:"wx"});
+  writeFileSync(join(home,"mapped.json"),JSON.stringify({sec,updates,documents,failed}),{mode:0o600,flag:"wx"});
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) void main().catch(e=>{
   recordHold(e);

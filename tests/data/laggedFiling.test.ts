@@ -1,6 +1,8 @@
 import { expect, it, vi } from "vitest";
-import type { EdgarClient } from "@/data/providers/edgar/client";
+import { EdgarClient, EdgarNotFoundError } from "@/data/providers/edgar/client";
 import { EdgarProvider } from "@/data/providers/edgar/provider";
+import { IssuerDataError, ProviderUnavailableError } from "@/data/providers/types";
+import { containedFailure } from "../../scripts/refresh/liveFilings";
 
 // Synthetic Q1 filing. Company Facts stops at the previous December 10-K.
 // The overlapping asset total establishes agreement with the registrant.
@@ -21,7 +23,9 @@ const facts = { cik: Number(cik), facts: { "us-gaap": {
   OperatingIncomeLoss: annual(150,true), LiabilitiesAndStockholdersEquity: annual(500),
 } } };
 const cash = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
-function fixture(balance = 550, financing = -5, opening = 100) {
+type Listing = (url: string) => Promise<unknown>;
+const listed: Listing = async () => ({ directory:{item:[{name:"fixture_htm.xml"}]} });
+function fixture(balance = 550, financing = -5, opening = 100, listing = listed) {
   const amount = (name: string, val: number, context = "ytd", unit = "usd") =>
     `<g:${name} contextRef="${context}" unitRef="${unit}" decimals="INF">${val}</g:${name}>`;
   const xml = `<x:xbrl xmlns:x="http://www.xbrl.org/2003/instance" xmlns:g="http://fasb.org/us-gaap/2026">
@@ -47,7 +51,9 @@ function fixture(balance = 550, financing = -5, opening = 100) {
       if (url.includes("company_tickers")) return {0:{ticker:"FIX",cik_str:Number(cik),title:"Fixture"}};
       if (url.includes("submissions")) return {cik, filings:{recent}};
       if (url.includes("companyfacts")) return facts;
-      if (url.endsWith("/000012345626000002/index.json")) return { directory:{item:[{name:"fixture_htm.xml"}]} };
+      if (url.endsWith("/000012345626000002/index.json")) return listing(url);
+      // The other filings' folders hold no listing or MetaLinks here: the SEC answers 404.
+      if (url.includes("/Archives/edgar/data/")) throw new EdgarNotFoundError(url);
       throw Error("Unexpected SEC request");
     },
   } as unknown as EdgarClient);
@@ -72,4 +78,39 @@ it("never requests a deferred report or accepts a broken instance bridge", async
   await expect(fixture(551).provider.getFinancials("FIX",window)).rejects.toThrow("Unbalanced instance");
   await expect(fixture(550,-4).provider.getFinancials("FIX",window)).rejects.toThrow("cash movement");
   await expect(fixture(550,-5,99).provider.getFinancials("FIX",window)).rejects.toThrow("cash balances");
+});
+
+it("stops recovery when the instance URL serves a well-formed HTML error page", async () => {
+  const { provider, getText } = fixture();
+  getText.mockResolvedValueOnce("<html>Service unavailable</html>");
+  const error = await provider.getFinancials("FIX", window).then(() => null, (e: unknown) => e);
+  expect(error).toBeInstanceOf(Error);
+  expect(containedFailure(error)).toBe(false);
+});
+
+it("contains the issuer only for a condition of its own data, never for an outage or an error in the code (review of 7290d3c3)", async () => {
+  const failure = (listing = listed, balance = 550, at = window) =>
+    fixture(balance, -5, 100, listing).provider.getFinancials("FIX", at).then(() => null, (error: unknown) => error);
+  // The instance does not balance: the issuer's own data, so the issuer is contained.
+  const unbalanced = await failure(listed, 551);
+  expect([unbalanced instanceof IssuerDataError, containedFailure(unbalanced)]).toEqual([true, true]);
+  // The SEC has no folder listing for the report (404): its facts are pending, the issuer's own condition.
+  const pending = await failure(async (url) => { throw new EdgarNotFoundError(url); });
+  expect([(pending as Error).message, containedFailure(pending)]).toEqual(["Pending SEC facts for " + ids[2], true]);
+  // The folder listing answers 503 three times: an outage, never read as a missing instance, and the step stops.
+  const fetchImpl = vi.fn<typeof fetch>(async () => new Response(null, { status: 503 }));
+  const sec = new EdgarClient({ contactEmail: "fixture@example.invalid", fetchImpl, sleep: async () => {},
+    cacheDir: "/nonexistent/deepvalue-test-cache" });
+  const outage = await failure((url) => sec.getJson(url, 0));
+  expect(fetchImpl).toHaveBeenCalledTimes(3);
+  expect([outage instanceof ProviderUnavailableError, (outage as Error).message, containedFailure(outage)])
+    .toEqual([true, "The SEC's data service returned an error (HTTP 503). Try again shortly.", false]);
+  // A page that is not the listing (HTML served with a 200) stops the step too.
+  const html = vi.fn<typeof fetch>(async () => new Response("<html>Service unavailable</html>", { status: 200, headers: { "content-type": "text/html" } }));
+  const page = await failure((url) => new EdgarClient({ contactEmail: "fixture@example.invalid", fetchImpl: html, sleep: async () => {},
+    cacheDir: "/nonexistent/deepvalue-test-cache" }).getJson(url, 0));
+  expect([page instanceof SyntaxError, containedFailure(page)]).toEqual([true, false]);
+  // A reversed filing window is an error in the caller, a plain Error: the step stops.
+  const reversed = await failure(listed, 550, { previousSession: "2026-05-01", session: "2026-04-24" });
+  expect([(reversed as Error).message, containedFailure(reversed)]).toEqual(["Reversed filing window", false]);
 });

@@ -6,15 +6,21 @@ import { MarketManifest } from "../../src/data/marketStatus";
 import type { Snapshot } from "../../src/terminal/data";
 import { type calculateSecurities, read, write } from "./construct";
 import { compare, compareCoverage } from "./moves";
-import { carriedReview, nextRegister, PendingFilings, pendingPath, type FilingReview } from "./pendingFilings";
+import { isDeepStrictEqual } from "node:util";
+import { carriedReview, type Check, nextRegister, PendingFilings, pendingPath, type FilingReview } from "./pendingFilings";
 
 // Re-evaluate every input group in a separate process so module caches cannot
 // carry a prior quote, share count, discount rate or multiple into the next run.
 // `review` is this week's SEC filing review (liveFilings): unresolved filings,
 // automatic filed-basis earnings releases and each issuer's latest filing. A
 // rehearsal supplies none and carries the published register forward.
+// `contain` decides this run's containment (plan P4, containment.ts) from the unmasked comparison and each member's
+// failing checks, or throws to hold the release. Without it the published register's checks are carried unchanged.
+export type Containing = (staged:{moves:ReturnType<typeof compare>;coverageChanges:ReturnType<typeof compareCoverage>;
+  gates:Record<string,string[]>}) => Record<string,Check[]>;
 export function stageData(home:string, result:ReturnType<typeof calculateSecurities> & {rates:unknown},
-  beforeManifest:ReturnType<typeof MarketManifest.parse>,session:string, outside?:unknown, review?:FilingReview) {
+  beforeManifest:ReturnType<typeof MarketManifest.parse>,session:string, outside?:unknown, review?:FilingReview,
+  contain?:Containing) {
   assert(process.env.DATA_MODE==="demo" && process.env.NODE_OPTIONS?.includes("offline.cjs"));
   const steps:Record<string,number> = {};
   const completed:{script:string;ms:number}[]=[];
@@ -38,7 +44,11 @@ export function stageData(home:string, result:ReturnType<typeof calculateSecurit
   const prior=PendingFilings.parse(read(pendingPath));
   assert(prior.asOf===beforeManifest.date && before.date===beforeManifest.date,"Register is not from the published release");
   assert(review || process.env.DEEP_REHEARSAL,"Missing SEC filing review");
-  const register=nextRegister(session,review ?? carriedReview(prior),prior,{date:beforeManifest.date,rows:before.rows});
+  const filings=review ?? carriedReview(prior);
+  const published={date:beforeManifest.date,rows:before.rows};
+  // Checks the published register carries stay while the stage measures; `contain` settles them once it has compared.
+  const carried=Object.fromEntries(prior.issuers.filter(i=>i.checks).map(i=>[i.ticker,i.checks!]));
+  let register=nextRegister(session,filings,prior,published,carried);
   write(pendingPath,register,2);
   if (outside) write("reference/outside-filings",outside);
   const measurements:{group:string;rows:Snapshot["rows"]}[] = [];
@@ -64,23 +74,39 @@ export function stageData(home:string, result:ReturnType<typeof calculateSecurit
   run("universe/lens-figures","--multiples-only");
   run("universe/report","--values",join(home,"values.json"));
   run("universe/share-figures");
-  run("briefs","--write");
-  run("briefs");
-  run("buildTerminal");
-  run("refresh/reconcile","--out",join(home,"financials.json"));
-  const after = screen();
-  const financials=JSON.parse(readFileSync(join(home,"financials.json"),"utf8"));
+  const publish=()=>{
+    run("briefs","--write");
+    run("briefs");
+    run("buildTerminal");
+    run("refresh/reconcile","--out",join(home,"financials.json"));
+    return JSON.parse(readFileSync(join(home,"financials.json"),"utf8"));
+  };
+  let financials=publish();
   // Compare model headlines, before any hold is applied, on both sides.
   const moves = compare(previous.headlines,financials.headlines,measurements);
+  const coverageChanges=compareCoverage(previous.companies,financials.companies,priorBetas,result.betas.betas);
+  if(contain) {
+    const gates=Object.fromEntries((financials.companies as {ticker:string;warnings:string[]}[]).map(c=>[c.ticker,c.warnings]));
+    const next=nextRegister(session,filings,prior,published,contain({moves,coverageChanges,gates}));
+    if(!isDeepStrictEqual(next,register)) {
+      // Contained issuers change only what is published: the memos, the Terminal rows and the reconciliation of both
+      // (containment.ts CONTAINMENT_STEPS, which the proposal's computation receipts accept).
+      register=next;
+      write(pendingPath,register,2);
+      const models=financials;
+      financials=publish();
+      for(const key of ["headlines","companies","counts"])
+        assert(isDeepStrictEqual(financials[key],models[key]),"Containment changed the models' "+key);
+    }
+  }
+  const after = screen();
   const oldBetas = before.betaCount, measured = after.betaCount;
-  const findings = moves.filter(m=>m.reasons.length);
   const afterManifest=MarketManifest.parse(JSON.parse(readFileSync(".generated/market.json","utf8")));
   assert(financials.ok && financials.snapshot===after.key && financials.counts.companies===after.rows.length,"Financial reconciliation failed");
   assert(afterManifest.id!==beforeManifest.id && after.key!==before.key && afterManifest.date===session);
-  const coverageChanges=compareCoverage(previous.companies,financials.companies,priorBetas,result.betas.betas);
   // The prior release as reconcile audited it: what an independent check rebuilds each held value from (verifyRegister).
   const priorHeadlines=(previous.headlines as {ticker:string;value:number|null;method:string|null;price:number|null;gap:number|null}[])
     .map(({ticker,value,method,price,gap})=>({ticker,value,method,price,gap}));
-  return {coverageChanges,after,before,afterManifest,measurements,financials,steps,completed,findings,moves,oldBetas,measured,register,
+  return {coverageChanges,after,before,afterManifest,measurements,financials,steps,completed,moves,oldBetas,measured,register,
     priorRegister:prior,priorHeadlines};
 }

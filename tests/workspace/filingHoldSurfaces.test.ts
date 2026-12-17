@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { resolveDataSources } from "@/data/sources";
 import {
-  filingLink, heldValuation, holdNote, holdReason, holdSummary, releaseNote, statementBasis,
+  filingLink, heldValuation, holdExpiry, holdNote, holdReason, holdSummary, releaseNote, statementBasis,
   type FilingRegister,
 } from "@/data/universe/filingHolds";
 import { buildWorkbook, SHEET } from "@/export/build";
@@ -269,5 +269,38 @@ describe("an earnings release on the filed statements", async () => {
     const html = inspect(row);
     expect(html).toContain('data-filed-release="AAPL"');
     expect(html).toContain(escape(releaseNote(aapl, { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd })));
+  });
+});
+
+describe("the hold notice's end rule (Gemini G6)", () => {
+  const itw = REGISTER.issuers[0];
+  const report = { cik: "0000049826", accession: "0000049826-26-900009", form: "10-Q", filed: "2026-12-15",
+    accepted: "2026-12-15T21:00:00.000Z", period: "2026-10-31" };
+  const notice = (hold: typeof itw) => renderToStaticMarkup(createElement(FilingHoldNotice, { hold, id: "x" }));
+
+  it("states, for a report-only hold, the period a later report must cover before a value publishes again", () => {
+    const hold = { ...itw, events: [], checks: [{ kind: "report" as const, subject: "tie", report, since: "2026-12-18" }] };
+    expect(holdExpiry(hold)).toBe("No new valuation is published until a 10-Q or 10-K for a period ending on or after Oct 31, 2026 " +
+      "is read into the statements.");
+    const html = notice(hold);
+    expect(html).toContain(escape(holdExpiry(hold)));
+    expect(html).not.toContain("a later weekly run&#x27;s checks pass");
+    expect(html).not.toContain("awaiting SEC review");
+  });
+
+  it("states every rule a hold waits on, each once: the filing, the next run's checks and the report's period", () => {
+    const check = { kind: "check" as const, subject: "specialist:book", since: "2026-12-18" };
+    for (const hold of [
+      itw,
+      { ...itw, events: [], checks: [check] },
+      { ...itw, checks: [check, { kind: "report" as const, subject: "tie", report, since: "2026-12-18" }] },
+    ]) {
+      const html = notice(hold);
+      expect(html).toContain(escape(holdExpiry(hold)));
+      expect(html.split("No new valuation is published until").length - 1).toBe(1);
+      expect(html.includes("for a period ending on or after Oct 31, 2026")).toBe(!!hold.checks?.some((c) => c.kind === "report"));
+      expect(html.includes("checks pass for it")).toBe(!!hold.checks?.some((c) => c.kind !== "report"));
+      expect(html.includes("covers a period ending on or after the filing")).toBe(hold.events.length > 0);
+    }
   });
 });

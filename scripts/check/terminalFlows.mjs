@@ -14,7 +14,7 @@ const output = process.env.TERMINAL_CHECK_DIR || mkdtempSync(join(tmpdir(), "dee
 mkdirSync(output, { recursive: true });
 const storage = "deepvalue:terminal:v1";
 const basket = "deepvalue:holdings:tab:v1";
-const { usd, day, date, universe, count, chemicalCount, chemical, dis, apd, prices, ordered, exposure, heldFilings,
+const { usd, day, date, universe, count, chemicalCount, chemical, dis, apd, prices, ordered, exposure, heldFilings, heldChecks,
   flowsSubject: subject } = expected;
 // Disney carries the peer test and Air Products the estimate steps. This release may withhold either pending SEC review
 // (src/data/universe/pending-filings.json): a withheld subject's steps check its held inspector instead, and the peer
@@ -125,16 +125,20 @@ async function profile(browser, width, height, mobile) {
   };
   const checked = (t) => page.getByLabel("Compare " + t, { exact: true });
   const omit = page.getByLabel("Omit one peer");
-  // A withheld issuer's inspector: each filing it waits on, linked and reachable, and no peer test or estimate.
+  // A withheld issuer's inspector: each filing it waits on, linked and reachable, each failed check it is contained for
+  // (plan P4), and no peer test or estimate.
   const heldInspector = async (ticker) => {
     await inspect(ticker);
     const warning = page.locator(".dv-inspector .dv-issuer-warning");
     await act(warning.locator("summary"));
     const links = warning.locator(".dv-held-filings a");
-    await links.first().waitFor();
+    if (heldFilings[ticker].length) await links.first().waitFor();
     const hrefs = await links.evaluateAll((a) => a.map((el) => el.getAttribute("href")));
     assert.equal(hrefs.length, heldFilings[ticker].length, ticker);
     heldFilings[ticker].forEach((accession, i) => assert.ok(hrefs[i].includes(accession.replaceAll("-", "")), ticker));
+    const reasons = warning.locator("[data-contained-reasons] li");
+    if (heldChecks[ticker].length) await reasons.first().waitFor();
+    assert.equal(await reasons.count(), heldChecks[ticker].length, ticker);
     assert.equal(await omit.count(), 0);
     assert.equal(await page.locator(".dv-inspector .dv-base-chart").count(), 0);
   };
@@ -611,8 +615,10 @@ async function profile(browser, width, height, mobile) {
     assert.equal(exported.getCell(headers.indexOf("Price (USD/share)")).value, apd.price);
     if (apd.held) {
       assert.equal(exported.getCell(headers.indexOf("Peer EV / EBITDA USD/share")).value, null);
-      const cited = exported.getCell(headers.indexOf("Withheld pending SEC review")).text;
-      for (const accession of heldFilings.APD.slice(0, 1)) assert.ok(cited.includes(accession), cited);
+      if (heldFilings.APD.length) {
+        const cited = exported.getCell(headers.indexOf("Withheld pending SEC review")).text;
+        for (const accession of heldFilings.APD.slice(0, 1)) assert.ok(cited.includes(accession), cited);
+      }
     } else
       assert.equal(exported.getCell(headers.indexOf("Peer EV / EBITDA USD/share")).value.toFixed(2), apd.peer.toFixed(2));
     assert.equal(exported.getCell(headers.indexOf("Close date")).value, date);

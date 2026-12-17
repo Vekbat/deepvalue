@@ -165,8 +165,9 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
   if (missing.size) site.push("Missing reviewed SEC events: " + [...missing].join(", "));
   // No limit on withheld issuers (owner decision, Dec 16 2026): the release publishes unless a site-level check fails.
   const issuers = new Set(pending.map(row => row.ticker));
-  // A held issuer leaves the register once none of its filings remains unresolved.
-  const released = register.issuers.map(i => i.ticker).filter(t => !issuers.has(t)).sort();
+  // Issuers whose filings no longer await review. Only SEC review is settled here: an issuer the register also contains
+  // for a failed check (plan P4) stays withheld until the stage settles its containment (containment.ts).
+  const released = register.issuers.filter(i => i.events.length).map(i => i.ticker).filter(t => !issuers.has(t)).sort();
   reviews.sort((a,b) => key(a.symbol,a.accession).localeCompare(key(b.symbol,b.accession), "en-US"));
   pending.sort((a,b) => key(a.symbol,a.event.accession).localeCompare(key(b.symbol,b.event.accession), "en-US"));
   filedBasis.sort((a,b) => key(a.symbol,a.event.accession).localeCompare(key(b.symbol,b.event.accession), "en-US"));

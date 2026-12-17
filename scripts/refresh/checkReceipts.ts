@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { CONTAINMENT_STEPS } from "./containment";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { digest } from "../../src/data/contentDigest";
@@ -26,9 +28,12 @@ export function ciReceipts(data:unknown,head:string) {
 
 export function computationReceipts(data:unknown) {
   const completed=z.array(z.object({script:z.string(),ms:z.number().nonnegative()})).parse(data);
-  // stageData records only subprocesses that returned successfully.
-  assert.deepEqual(completed.map(r=>r.script),["refresh/reconcile","universe/peer-multiples",
+  // stageData records only subprocesses that returned successfully. Where containment changed the register after the
+  // comparison (plan P4), the steps that read it ran once more (stageData CONTAINMENT_STEPS).
+  const steps=["refresh/reconcile","universe/peer-multiples",
     "refresh/measure","refresh/measure","refresh/measure","refresh/measure","universe/peer-multiples",
-    "universe/lens-figures","universe/report","universe/share-figures","briefs","briefs","buildTerminal","refresh/reconcile"]);
+    "universe/lens-figures","universe/report","universe/share-figures","briefs","briefs","buildTerminal","refresh/reconcile"];
+  const scripts=completed.map(r=>r.script);
+  assert(isDeepStrictEqual(scripts,steps) || isDeepStrictEqual(scripts,[...steps,...CONTAINMENT_STEPS]),"Unexpected stage steps "+scripts.join(", "));
   return digest(completed);
 }

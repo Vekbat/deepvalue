@@ -9,8 +9,8 @@ const origin = "http://127.0.0.1:" + (process.env.PORT || 3147);
 const errors = [];
 // An issuer with a memo reviewed on the current evidence opens on it; any other opens on the model brief.
 const briefs = JSON.parse(readFileSync("src/data/briefs.json", "utf8"));
-// An issuer this release withholds pending SEC review keeps no reviewed memo and states no value per share
-// (src/data/universe/pending-filings.json); its page cites each filing it waits on instead.
+// An issuer this release withholds pending SEC or model review keeps no reviewed memo and states no value per share
+// (src/data/universe/pending-filings.json); its page cites each filing it waits on, or the checks it failed, instead.
 const register = JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8"));
 const held = new Map(register.issuers.map(i => [i.ticker, i.events.map(e => e.event.accession)]));
 const archive = new Map(readFileSync("src/ai/saved/research-2026-12-08.jsonl", "utf8")
@@ -107,8 +107,18 @@ for (const [driver, width, height, ticker] of [
     const reviewed = "reviewDigest" in briefs[ticker];
     const pin = pinOf(ticker);
     const close = pin ? date(pin.asOf) + " close" : null;
-    const byline = page.getByText((reviewed ? "Saved AI memo · Reviewed by AI" : "Current model brief") + " · Price on " + date(current.asOf), { exact: true });
-    await byline.waitFor();
+    // The memo's byline, in the workspace (#work), shown. A streamed part of the page waits in a hidden
+    // <div hidden id="S:n"> outside #work until React's batched reveal moves it into place, up to 2.3 seconds after the
+    // first paint. A page whose scripts are cached can hydrate and render the tab before then, so for that time the
+    // document holds the byline twice, one copy hidden (CI on main at b5f4940e and on 7290d3c3: "resolved to 2
+    // elements", both hidden). Once the reveal has run, the page holds it exactly once.
+    const bylineText = (reviewed ? "Saved AI memo · Reviewed by AI" : "Current model brief") + " · Price on " + date(current.asOf);
+    const byline = page.locator("#work").getByText(bylineText, { exact: true });
+    const shown = async () => {
+      await byline.waitFor();
+      await page.waitForFunction(text => [...document.querySelectorAll("p")].filter(p => p.textContent === text).length === 1, bylineText);
+    };
+    await shown();
     await page.getByRole("button", { name: "Memo", exact: true }).first().waitFor();
     // An operating company's tab remounts once during hydration, so wait for the article rather than count it at once.
     // The live brief's article comes first; a dated memo's follows it in its own section.
@@ -117,14 +127,14 @@ for (const [driver, width, height, ticker] of [
     // A dated memo carries its own attribution, inside its own section only.
     else if (pin && !pin.stale) assert.doesNotMatch(await page.locator("article").first().innerText(), /Reviewed by AI/);
     else assert.doesNotMatch(await page.locator("body").innerText(), /Reviewed by AI/);
-    await byline.waitFor();
+    await shown();
     assert.doesNotMatch(await page.locator("body").innerText(), /\b(?:Claude|Sonnet|Haiku|GPT[- ]?\d+|Gemini|OpenAI)\b/i);
     assert.equal(await page.locator(".memo-unsupported").count(), 0);
     let count = 0;
     if (held.has(ticker)) {
       assert(!reviewed && briefs[ticker].model === null, ticker + " keeps a reviewed memo while withheld");
       await page.getByText("Valuation held at last published values", { exact: true }).first().waitFor();
-      await page.getByText(/No current value per share is stated until a reviewer records a decision/).first().waitFor();
+      await page.getByText(/No current value per share is stated until (?:a reviewer records a decision|the hold ends)/).first().waitFor();
       const body = await page.locator("body").innerText();
       for (const accession of held.get(ticker).slice(0, 3)) assert(body.includes(accession), ticker + " " + accession);
       assert.equal(await page.locator('article [data-cell-id^="memo/"]').count(), 0);
@@ -287,7 +297,7 @@ for (const [driver, width, height, ticker] of [
     assert.equal(await page.locator(id + " dd").first().textContent(), original.value);
     await fits();
     await press(page.getByRole("link", { name: "Current memo", exact: true }));
-    await byline.waitFor();
+    await shown();
     console.log(ticker, width, held.has(ticker) ? "withheld," : count + " current and", row.citations.length, "archived citations verified",
       pin ? pin.stale ? "· reviewed memo withdrawn: " + pin.stale.join(", ") : "· dated memo of the " + close + " verified" : "");
   } finally {

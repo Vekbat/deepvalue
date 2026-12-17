@@ -9,7 +9,7 @@ import type { OpenEvidence, SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
 import { dollarsAsMillions, longDate, signedPercent } from "@/workspace/format";
 import { reviewSummary } from "./reviewSummary";
-import { filingLabel, filingLink, heldValuation, HOLD_REASON, pendingReleases, releaseNote, rowHold, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
+import { containmentKey, containmentText, filingLabel, filingLink, heldValuation, holdExpiry, pendingReason, pendingReleases, releaseNote, rowHold, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
 import {
   comparisonText,
   finite,
@@ -205,19 +205,32 @@ function Estimate({
 
 /** Every filing a hold waits on, each a link to its SEC index: the note's bare addresses are never shown as text. */
 function HeldFilings({ hold }: { hold: FilingHold }) {
+  const checks = hold.checks ?? [];
   return (
     <>
-      <p>{heldValuation(hold.held)} Awaiting SEC review:</p>
-      <ul className="dv-held-filings">
-        {hold.events.map(({ symbol, event }) => (
-          <li key={symbol + event.accession}>
-            <a href={filingLink(event)} rel="noopener noreferrer" target="_blank">
-              {filingLabel(event)} <ExternalLink aria-hidden="true" size={11} />
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p>No new valuation is published until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after {hold.events.length > 1 ? "each filing" : "the filing"}.</p>
+      <p>{heldValuation(hold.held)}{hold.events.length > 0 && " Awaiting SEC review:"}</p>
+      {hold.events.length > 0 && (
+        <ul className="dv-held-filings">
+          {hold.events.map(({ symbol, event }) => (
+            <li key={symbol + event.accession}>
+              <a href={filingLink(event)} rel="noopener noreferrer" target="_blank">
+                {filingLabel(event)} <ExternalLink aria-hidden="true" size={11} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {checks.length > 0 && (
+        <>
+          <p>The weekly model review withheld it:</p>
+          <ul className="dv-held-filings" data-contained-reasons>
+            {checks.map((check) => (
+              <li key={containmentKey(check)}>{containmentText(check)}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p>{holdExpiry(hold)}</p>
     </>
   );
 }
@@ -611,7 +624,7 @@ function Evidence({
       {row.state === "review" &&
         (hold ? (
           <div className="dv-warn">
-            <p>Valuation withheld. {HOLD_REASON}</p>
+            <p>Valuation withheld. {pendingReason(hold)}</p>
             <HeldFilings hold={hold} />
           </div>
         ) : (

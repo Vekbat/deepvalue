@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
 import { PeriodicEntry, type PeriodicTarget } from "./submissionWindow";
+import { IssuerDataError } from "../../src/data/providers/types";
 
 export type { PeriodicTarget };
 const date = z.iso.date();
@@ -30,7 +31,9 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 /** Diagnostic only. Compare two reported USD totals at one instant, never a
- * reconstruction from other filings, even for a partial amendment. */
+ * reconstruction from other filings, even for a partial amendment. Only a malformed section of the issuer's own Company
+ * Facts throws IssuerDataError (its report is not read, and the issuer is contained); a page that is not Company Facts,
+ * or is another issuer's, and an invalid target throw a plain Error, which stops the stage. */
 export function periodicFacts(bytes: Uint8Array, target: PeriodicTarget, session: string): FactReview {
   const time = timestamp.safeParse(target?.accepted);
   const filing = PeriodicEntry.safeParse({ ...target, accepted: time.data });
@@ -47,7 +50,7 @@ export function periodicFacts(bytes: Uint8Array, target: PeriodicTarget, session
   if (!record(body) || body.cik !== Number(target.cik) || !record(body.facts))
     throw Error("Invalid SEC Company Facts or issuer");
   const gaap = body.facts["us-gaap"];
-  if (gaap !== undefined && !record(gaap)) throw Error("Invalid SEC Company Facts taxonomy");
+  if (gaap !== undefined && !record(gaap)) throw new IssuerDataError("Invalid SEC Company Facts taxonomy");
 
   let scanned = 0, evidence = 0, exception = false;
   const totals = new Map<typeof names[number], number>();
@@ -55,10 +58,10 @@ export function periodicFacts(bytes: Uint8Array, target: PeriodicTarget, session
     const entry = gaap?.[name];
     if (entry === undefined) continue;
     if (!record(entry) || !record(entry.units) || Object.keys(entry.units).length > 32)
-      throw Error("Invalid SEC Company Facts units");
+      throw new IssuerDataError("Invalid SEC Company Facts units");
     let value: number | undefined, count = 0, invalid = false;
     for (const [unit, rows] of Object.entries(entry.units)) {
-      if (!Array.isArray(rows) || (scanned += rows.length) > maxRows) throw Error("Invalid SEC Company Facts rows");
+      if (!Array.isArray(rows) || (scanned += rows.length) > maxRows) throw new IssuerDataError("Invalid SEC Company Facts rows");
       for (const row of rows) {
         if (!record(row) || row.accn !== target.accession) continue;
         if (row.form !== target.form || row.filed !== target.filed ||

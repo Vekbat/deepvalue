@@ -4,7 +4,9 @@ type Row = Pick<Snapshot["rows"][number],"ticker"|"value"|"method"|"price"|"stat
 /** One issuer's headline from the published release to the candidate, with each input group's contribution. */
 export type Move = {ticker:string;before:number|null;after:number|null;change:number|null;quote:number|null;
   /** The prior release's close: a headline far below it has its beta limit measured on a tenth of it (betaLimit). */
-  priorPrice?:number|null;reasons:string[];contributions:Record<string,number>};
+  priorPrice?:number|null;reasons:string[];contributions:Record<string,number>;
+  /** The headline's method on each side, recorded only when it changed on a security present on both. */
+  methods?:[string|null,string|null]};
 /**
  * What a headline's move is measured against: the prior headline, or a tenth of the prior close where that is larger.
  * A headline far below its price (Freeport-McMoRan's $3.13 DCF against a $51.04 close on Dec 11, 2026) would otherwise
@@ -17,6 +19,62 @@ export function moveBase(m:{before:number;priorPrice?:number|null}) {
   const close=m.priorPrice;
   const floor=typeof close==="number" && Number.isFinite(close) && close>0 ? PRICE_FLOOR*close : 0;
   return Math.max(Math.abs(m.before),floor);
+}
+/**
+ * The reasons a move's own figures require (compare): availability, a method change, a zero baseline, a sign reversal and
+ * a headline move over 10%. The proposal verifier and the review derive them from the comparison itself, never from the
+ * reasons it was supplied with (verifyProposal.ts verifyComparison). Additions, removals and coverage states need the
+ * releases themselves; attribution needs the contributions, which reviewChanges checks directly.
+ */
+export function requiredReasons(m:Pick<Move,"before"|"after"|"priorPrice"|"methods">):string[] {
+  const a=m.before, b=m.after, reasons:string[]=[];
+  if((a===null)!==(b===null)) reasons.push("availability");
+  if(m.methods && m.methods[0]!==m.methods[1]) reasons.push("method");
+  if(a===0 && b!==0) reasons.push("zero baseline");
+  if(a!==null && b!==null) {
+    if(a*b<0) reasons.push("sign reversal");
+    if(a!==0 && Math.abs(b-a)>HEADLINE_MOVE*moveBase({before:a,priorPrice:m.priorPrice})) reasons.push("headline move over 10%");
+  }
+  return reasons;
+}
+/**
+ * The reasons a coverage change's field and values allow (compareCoverage), each with whether it blocks. The proposal
+ * verifier requires the comparison it is given to name one of them, so a change cannot be relabelled as one that holds
+ * less (a newly failed check as resolved, a beta move as a short window).
+ */
+export function coverageReasons(c:Pick<Detail,"field"|"before"|"after">):{reason:string;blocking:boolean}[] {
+  const {field,before:a,after:b}=c;
+  const hold=(reason:string)=>[{reason,blocking:true}];
+  // A short window is recorded every week it stays short; every other change has two different values.
+  if(field==="weekly" || field==="monthly") {
+    if(a===null || b===null) return a===b ? [] : hold("coverage changed");
+    if(typeof a==="string" && typeof b==="string") return hold("window regressed");
+    return typeof a==="number" && typeof b==="number" ? hold("short regression window") : [];
+  }
+  if(a===b) return [];
+  if(field==="gate") {
+    if(a===null && typeof b==="string") return hold("new failed check");
+    return typeof a==="string" && b===null ? [{reason:"resolved check",blocking:false}] : [];
+  }
+  if(field==="peerRiskPool") return hold("peer membership changed");
+  if(field==="debt basis") return hold("leverage basis changed");
+  if(/^(peerBetaMedian|startingBeta|(weekly|monthly)\.(raw|unlevered))$/.test(field)) {
+    if(a===null || b===null) return hold("coverage changed");
+    if(typeof a!=="number" || typeof b!=="number") return [];
+    if(!a) return hold("zero baseline");
+    if(a*b<0) return hold("sign reversal");
+    return Math.abs((b-a)/a)>.1+Number.EPSILON ? hold("beta move over 10%") : [];
+  }
+  return hold("availability or reason changed");
+}
+/**
+ * The moves an operator reads (the stage's step summary, the evidence's and the rehearsal's `findings`): each move with a
+ * reason, and for an issuer that is withheld or contained only its reasons, never a value this run computed for it
+ * (audit N3). The unmasked comparison stays apart, in `moves` and the evidence's `rows`, for verification alone.
+ */
+export type OperatorFinding = Move | { ticker: string; reasons: string[]; withheld: true };
+export function operatorFindings(moves: readonly Move[], withheld: ReadonlySet<string>): OperatorFinding[] {
+  return moves.filter(m=>m.reasons.length).map(m=>withheld.has(m.ticker) ? {ticker:m.ticker,reasons:[...m.reasons],withheld:true as const} : m);
 }
 export function compare(before: Row[], after: Row[], intermediate: {group:string;rows:Row[]}[] = []): Move[] {
   const index = (rows:Row[]) => {
@@ -53,7 +111,8 @@ export function compare(before: Row[], after: Row[], intermediate: {group:string
     }
     const quote = old?.price && current?.price ? current.price/old.price-1 : null;
     if (quote!=null && Math.abs(quote)>0.1) reasons.push("price move over 10%");
-    return {ticker,before:a,after:b,change,quote,priorPrice:old?.price ?? null,reasons,contributions};
+    const methods:Move["methods"]=old && current && old.method!==current.method ? [old.method ?? null,current.method ?? null] : undefined;
+    return {ticker,before:a,after:b,change,quote,priorPrice:old?.price ?? null,reasons,contributions,...(methods?{methods}:{})};
   }).sort((x,y)=>Math.abs(y.change??0)-Math.abs(x.change??0));
 }
 
