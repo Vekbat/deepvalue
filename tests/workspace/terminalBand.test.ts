@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { toHistoricalFinancials } from "@/data/model";
-import { adjustedFinancials } from "@/workspace/adjustments";
 import { headlineLens, headlineWithComps, TERMINAL_SHARE_BAND, TERMINAL_SHARE_LIMIT, terminalRule, type CompanyLens } from "@/workspace/lens";
 import { evaluate } from "@/workspace/model";
-import { peerFigures } from "@/workspace/peers";
-import { compsFor } from "@/workspace/relative";
+import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
+import { BAND_CANDIDATES, bandEligible, bandFigures, movesTo } from "../helpers/bandSubject";
 
 vi.mock("server-only", () => ({}));
 
 /**
  * P5 (plan of Dec 16, 2026; decision D3): a band at the 90% terminal-value switch. The comparables take the lead above
- * 90% and give it back only below 88%; from 88% to 90% the lead the last release recorded stands. Alphabet's saved
- * DCF rests 89.83% on its terminal value, and 15bp off the risk-free rate takes it to 90.03%: under the single 90%
- * line it changed method on that move, and back again on the next.
+ * 90% and give it back only below 88%; from 88% to 90% the lead the last release recorded stands. On the Dec 11, 2026
+ * release Alphabet's DCF rested 89.83% on its terminal value, and 15bp off the risk-free rate took it to 90.03%: under
+ * the single 90% line it changed method on that move, and back again on the next. Those figures are pinned below as
+ * the regression's inputs. CI runs these tests on every proposed data tree, so the engine tests take their company and
+ * rate moves from the release checked out, and assert nothing about one week's shares.
  */
 
 const none: CompanyLens = { utility: false, managedCare: false, review: null };
@@ -50,68 +50,97 @@ describe("the terminal-value rule", () => {
   });
 });
 
-describe("Alphabet across a week of rate moves", async () => {
+describe("the Dec 11, 2026 release, pinned", () => {
+  // Terminal shares recomputed independently from the saved DCFs of that release (PV of the terminal value over EV).
+  const dec11 = { GOOGL: 0.89828, DLTR: 0.8838, OKE: 0.87767, TRGP: 0.91519 };
+  const googlLowerRates = 0.90025; // Alphabet with the risk-free rate 15bp below that release's 4.88%
+
+  it("keeps the method each company published, and the comparables where the share is above 90%", () => {
+    const recorded = { GOOGL: false, DLTR: false, OKE: false, TRGP: true };
+    for (const [ticker, share] of Object.entries(dec11)) {
+      const published = recorded[ticker as keyof typeof recorded];
+      // From either prior lead the result is the same outside the band; inside it the prior stands.
+      expect(terminalRule(share, published), ticker).toBe(published);
+      expect(headlineLens({ ...none, terminalComps: published }, { ltmEbitda: 1, terminalShare: share }).lead, ticker).toBe(published ? "comps" : "dcf");
+    }
+    expect(terminalRule(dec11.OKE, true)).toBe(false);
+    expect(terminalRule(dec11.TRGP, false)).toBe(true);
+  });
+
+  it("stops Alphabet's weekly flip: a single 90% line switched on every 15bp, the band switches once", () => {
+    const shares = [dec11.GOOGL, googlLowerRates, dec11.GOOGL, googlLowerRates, dec11.GOOGL];
+    expect(shares.map((share) => (share > TERMINAL_SHARE_LIMIT ? "comps" : "dcf"))).toEqual(["dcf", "comps", "dcf", "comps", "dcf"]);
+    let recorded = false;
+    const band = shares.map((share) => (recorded = terminalRule(share, recorded)) ? "comps" : "dcf");
+    expect(band).toEqual(["dcf", "comps", "comps", "comps", "comps"]);
+  });
+});
+
+describe("one company across a week of rate moves, on the release checked out", async () => {
   process.env.DATA_MODE = "demo";
   const { loadWorkspace } = await import("@/workspace/load");
-  const loaded = await loadWorkspace("GOOGL");
-  if (!loaded.ok) throw new Error(loaded.failure.message);
-  const { data } = loaded;
-  const financials = adjustedFinancials(toHistoricalFinancials(data.company), data.defaults.ebitdaAdjustments);
-  const price = data.quote!.price;
-  const subject = peerFigures(financials, data.company.identity.name, "LTM", price);
-  const comps = compsFor(subject, data.defaults, data.peerSeed ?? {});
-  /** The base DCF and its lead with the risk-free rate moved by `bp` basis points, on the lens a release recorded. */
-  const at = (bp: number, terminalComps: boolean) => {
+  let found: { ticker: string; data: WorkspaceData } | null = null;
+  for (const candidate of BAND_CANDIDATES) {
+    const loaded = await loadWorkspace(candidate);
+    if (loaded.ok && bandEligible(loaded.data)) {
+      found = { ticker: candidate, data: loaded.data };
+      break;
+    }
+  }
+  if (!found) throw new Error("No candidate company is valued on its DCF alone in this release: " + BAND_CANDIDATES.join(", "));
+  const { ticker, data } = found;
+  const { financials, subject, comps } = bandFigures(data);
+  /** The base DCF with the risk-free rate moved by `bp` basis points, every other assumption as saved. */
+  const dcfAt = (bp: number) => {
     const inputs = { ...data.defaults, dcf: { ...data.defaults.dcf, riskFreeRate: data.defaults.dcf.riskFreeRate + bp / 10000 } };
-    const dcf = evaluate(financials, data.quote, inputs).dcf.base;
-    const share = dcf.terminalValue.tvAsPctOfEV;
-    const lead = headlineWithComps({ ...data.lens!, terminalComps }, { ltmEbitda: subject.ebitda, terminalShare: share, dcfValue: dcf.impliedSharePrice }, comps.result.implied).lead;
-    return { share, lead };
+    return evaluate(financials, data.quote, inputs).dcf.base;
   };
+  const shareAt = (bp: number) => dcfAt(bp).terminalValue.tvAsPctOfEV;
+  /** The headline's lead at that move, on the lens with the lead a release recorded. */
+  const leadAt = (bp: number, terminalComps: boolean) => {
+    const dcf = dcfAt(bp);
+    return headlineWithComps({ ...data.lens!, terminalComps }, { ltmEbitda: subject.ebitda, terminalShare: dcf.terminalValue.tvAsPctOfEV, dcfValue: dcf.impliedSharePrice }, comps.result.implied).lead;
+  };
+  /** The rate move that puts the terminal share at `share`. */
+  const to = (share: number) => movesTo(shareAt, share);
   /** A run of weekly releases from a recorded lead: each records terminalRule on its own share, as the report does. */
   const weeks = (moves: number[], start: boolean) => {
     let recorded = start;
     return moves.map((bp) => {
-      const { share } = at(bp, recorded);
+      const share = shareAt(bp);
       recorded = terminalRule(share, recorded);
-      return { bp, share, recorded, lead: at(bp, recorded).lead };
+      return { bp, share, recorded, lead: leadAt(bp, recorded) };
     });
   };
 
-  it("sits inside the band on the saved release, on the DCF, as the lens loads it", () => {
-    expect(data.lens?.terminalComps).toBeUndefined();
-    expect(data.defaults.dcf.riskFreeRate).toBe(0.0488);
-    // Independently: the present value of the terminal value over enterprise value, from the DCF's own output.
-    const dcf = evaluate(financials, data.quote, data.defaults).dcf.base;
-    expect(dcf.terminalValue.pvTerminalValue / dcf.enterpriseValue).toBeCloseTo(0.89828, 5);
-    expect(at(0, false)).toMatchObject({ lead: "dcf" });
-    expect(at(0, true)).toMatchObject({ lead: "comps" });
+  it("reads the terminal share as the terminal value's present value over enterprise value", () => {
+    const dcf = dcfAt(0);
+    expect(dcf.terminalValue.pvTerminalValue / dcf.enterpriseValue, ticker).toBeCloseTo(dcf.terminalValue.tvAsPctOfEV, 10);
   });
 
-  it("reproduces the flip under a single 90% line: 15bp lower rates take the share over it", () => {
-    expect(at(-15, false).share).toBeGreaterThan(0.9);
-    expect(at(0, false).share).toBeLessThan(0.9);
-    // Under a single line, the lead would follow the share across 90% each week.
-    const single = [0, -15, 0, -15, 0].map((bp) => (at(bp, false).share > TERMINAL_SHARE_LIMIT ? "comps" : "dcf"));
-    expect(single).toEqual(["dcf", "comps", "dcf", "comps", "dcf"]);
+  it("flips under a single 90% line on a small move, and holds within the band", () => {
+    const [below, above] = [to(0.8995), to(0.9005)];
+    expect(shareAt(below)).toBeLessThan(TERMINAL_SHARE_LIMIT);
+    expect(shareAt(above)).toBeGreaterThan(TERMINAL_SHARE_LIMIT);
+    expect(Math.abs(above - below), "a small rate move").toBeLessThan(25);
+    const path = [below, above, below, above, below];
+    expect(path.map((bp) => (shareAt(bp) > TERMINAL_SHARE_LIMIT ? "comps" : "dcf"))).toEqual(["dcf", "comps", "dcf", "comps", "dcf"]);
+    expect(weeks(path, false).map((w) => w.lead)).toEqual(["dcf", "comps", "comps", "comps", "comps"]);
   });
 
   it("does not change method between 88% and 90%, from either recorded lead", () => {
-    const inside = [0, 15, 30, 60, 0, 30];
+    const inside = [0.8995, 0.885, 0.89, 0.8805, 0.8999].map(to);
     for (const week of weeks(inside, false)) {
-      expect(week.share).toBeGreaterThanOrEqual(0.88);
-      expect(week.share).toBeLessThanOrEqual(0.9);
+      expect(week.share).toBeGreaterThanOrEqual(TERMINAL_SHARE_BAND.low);
+      expect(week.share).toBeLessThanOrEqual(TERMINAL_SHARE_BAND.high);
       expect(week).toMatchObject({ recorded: false, lead: "dcf" });
     }
     for (const week of weeks(inside, true)) expect(week).toMatchObject({ recorded: true, lead: "comps" });
   });
 
   it("switches once on the way up and stays until the share falls below 88%", () => {
-    const path = weeks([0, -15, 0, -15, 0, 60], false);
-    expect(path.map((w) => w.lead)).toEqual(["dcf", "comps", "comps", "comps", "comps", "comps"]);
-    // Below 88% the DCF leads again: find the move that takes Alphabet there (about 130bp higher).
-    const low = at(140, true);
-    expect(low.share).toBeLessThan(0.88);
-    expect(low.lead).toBe("dcf");
+    const path = weeks([0.89, 0.905, 0.895, 0.9005, 0.881, 0.8795].map(to), false);
+    expect(path.map((w) => w.lead)).toEqual(["dcf", "comps", "comps", "comps", "comps", "dcf"]);
+    expect(path.at(-1)!.share).toBeLessThan(TERMINAL_SHARE_BAND.low);
   });
 });

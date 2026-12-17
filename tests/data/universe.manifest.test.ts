@@ -87,13 +87,7 @@ describe("the universe manifest", () => {
       const share = m.terminalShare ?? null;
       return terminalRule(share, recorded) === recorded ? null : `recorded ${recorded} at a terminal share of ${share}`;
     })).toEqual([]);
-    // Dec 11, 2026: Alphabet (89.8%) and Dollar Tree (88.4%) sit inside the band on the DCF, Targa (91.5%) above it.
-    const share = (ticker: string) => walk.find((m) => m.entry.ticker === ticker)!;
-    expect(share("GOOGL").terminalShare).toBeCloseTo(0.89828, 5);
-    expect(share("DLTR").terminalShare).toBeCloseTo(0.8838, 4);
-    expect(share("OKE").terminalShare).toBeCloseTo(0.87767, 5);
-    expect(share("TRGP").terminalShare).toBeCloseTo(0.91519, 5);
-    expect(["GOOGL", "DLTR", "OKE", "TRGP"].map((t) => share(t).entry.terminalComps === true)).toEqual([false, false, false, true]);
+    // The Dec 11, 2026 shares of Alphabet, Dollar Tree, ONEOK and Targa are pinned in tests/workspace/terminalBand.test.ts.
   });
 
   it("resolves every member's starting peers to saved companies or saved peer figures", () => {

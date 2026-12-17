@@ -12,7 +12,9 @@ const { loadCompany } = await import("@/workspace/load");
 /**
  * P5 (plan of Dec 16, 2026; decision D4): a specialist's value against its price fails on the quote alone, so it is
  * shown and audited but never holds the release, as the operating DCF's check against the price already did not.
- * Reproduced on the saved Dec 11 close: Progressive at 0.516x and Robinhood at 0.495x against the 0.5x floor.
+ * Reproduced on the saved Dec 11 close: Progressive at 0.516x and Robinhood at 0.495x against the 0.5x floor. Those
+ * figures are pinned below. CI runs these tests on every proposed data tree, so the checks on the saved specialists
+ * place each one's close against its own current value rather than assume one week's ratio.
  */
 const saved = resolveDataSources({ DATA_MODE: "demo" });
 // The independent proposal review, at the pinned overrides' current periods.
@@ -31,6 +33,15 @@ async function specialistAt(ticker: string, price?: number) {
   const warnings = spec.outputChecks(results, at).filter((g) => !g.ok).map((g) => "specialist:" + g.id);
   return { ticker, kind: loaded.kind, value: headline.perShare!, method: headline.method, price: at.price, warnings };
 }
+/** The saved specialist with its close set so its value is `ratio` times the price. */
+async function atRatio(ticker: string, ratio: number) {
+  const { value } = await specialistAt(ticker);
+  expect(value, ticker + " has a positive value on this release").toBeGreaterThan(0);
+  const side = await specialistAt(ticker, value / ratio);
+  // Its own close does not move its value: only the check against the price changes.
+  expect(side.value).toBeCloseTo(value, 9);
+  return side;
+}
 
 type Side = Awaited<ReturnType<typeof specialistAt>>;
 /** The staged comparison of one issuer from one release to the next, as stageData builds it. */
@@ -41,44 +52,55 @@ function stage(before: Side, after: Side) {
   const moves = compare([row(before)], [row(after)], ["quotes, actions and filings", "rates", "betas", "minority claims"].map((group) => ({ group, rows: [row(after)] })));
   return { moves, coverageChanges: compareCoverage([company(before)], [company(after)], {}, {}) };
 }
+const gaps = (staged: ReturnType<typeof stage>) =>
+  proposalReview({ rows: staged.moves, coverageChanges: staged.coverageChanges, withheld: [], holds: [] }, periods, "id", []).review!.gaps;
 
-describe("a specialist's value against its price (D4)", () => {
-  it("Progressive at 0.49x is a new failed check, shown, that holds nothing", async () => {
-    const published = await specialistAt("PGR");
-    expect(published.kind).toBe("insurer");
-    // The saved release: 115.28 against a 223.23 close, 0.516x, inside the 0.5x floor.
-    expect(published.value / published.price).toBeCloseTo(0.5164, 4);
-    expect(published.warnings).not.toContain("specialist:valueToPrice");
-    const next = await specialistAt("PGR", published.value / 0.49);
-    expect(next.value).toBeCloseTo(published.value, 9);
-    expect(next.warnings).toContain("specialist:valueToPrice");
-    const staged = stage(published, next);
+describe("a specialist's value against its price (D4), on the Dec 11, 2026 release, pinned", () => {
+  // Progressive: 115.28 by excess return on book against a 223.23 close. Robinhood: 33.25 on peers' P/E against 67.13.
+  const side = (ticker: string, value: number, price: number, method: string): Side =>
+    ({ ticker, kind: ticker === "PGR" ? "insurer" : "bank", value, method, price, warnings: value / price < 0.5 ? ["specialist:valueToPrice"] : [] });
+  const pgr = (price: number) => side("PGR", 115.28313471, price, "excess return on book value");
+  const hood = (price: number) => side("HOOD", 33.25217547, price, "P/E against peers");
+
+  it("Progressive falling from 0.516x to 0.49x is a new failed check that holds nothing", () => {
+    expect(pgr(223.23).warnings).toEqual([]);
+    const staged = stage(pgr(223.23), pgr(115.28313471 / 0.49));
     expect(staged.coverageChanges).toEqual([{ ticker: "PGR", field: "gate", before: null, after: "specialist:valueToPrice", reason: "new failed check", blocking: true }]);
     expect(explainChanges(staged, [])).toEqual([]);
-    expect(proposalReview({ rows: staged.moves, coverageChanges: staged.coverageChanges, withheld: [], holds: [] }, periods, "id", []).review!.gaps).toEqual([]);
+    expect(gaps(staged)).toEqual([]);
   });
 
-  it("Robinhood crossing 0.5x either way holds nothing", async () => {
-    const published = await specialistAt("HOOD");
-    expect(published.kind).toBe("bank");
-    expect(published.value / published.price).toBeCloseTo(0.4953, 4);
-    expect(published.warnings).toContain("specialist:valueToPrice");
-    const recovered = await specialistAt("HOOD", published.value / 0.51);
-    expect(recovered.warnings).not.toContain("specialist:valueToPrice");
-    const relapsed = await specialistAt("HOOD", published.value / 0.49);
-    expect(relapsed.warnings).toContain("specialist:valueToPrice");
-    // Recovery resolves the check (never blocking); the relapse a week later is a new failed check.
+  it("Robinhood at 0.495x recovering past 0.5x and relapsing holds nothing", () => {
+    const [published, recovered, relapsed] = [hood(67.13), hood(33.25217547 / 0.51), hood(33.25217547 / 0.49)];
+    expect(published.warnings).toEqual(["specialist:valueToPrice"]);
     expect(stage(published, recovered).coverageChanges).toMatchObject([{ reason: "resolved check", blocking: false }]);
-    expect(explainChanges(stage(published, recovered), [])).toEqual([]);
     expect(stage(recovered, relapsed).coverageChanges).toMatchObject([{ reason: "new failed check", blocking: true }]);
-    expect(explainChanges(stage(recovered, relapsed), [])).toEqual([]);
+    for (const staged of [stage(published, recovered), stage(recovered, relapsed)]) {
+      expect(explainChanges(staged, [])).toEqual([]);
+      expect(gaps(staged)).toEqual([]);
+    }
+  });
+});
+
+describe("a specialist's value against its price (D4), on the release checked out", () => {
+  it("fails the 0.5x check on the saved insurer and bank at 0.49x and passes it at 0.51x, holding nothing", async () => {
+    for (const [ticker, kind] of [["PGR", "insurer"], ["HOOD", "bank"]] as const) {
+      const [above, below] = [await atRatio(ticker, 0.51), await atRatio(ticker, 0.49)];
+      expect(above.kind).toBe(kind);
+      expect(above.warnings).not.toContain("specialist:valueToPrice");
+      expect(below.warnings).toContain("specialist:valueToPrice");
+      expect(stage(above, below).coverageChanges).toEqual([{ ticker, field: "gate", before: null, after: "specialist:valueToPrice", reason: "new failed check", blocking: true }]);
+      expect(stage(below, above).coverageChanges).toMatchObject([{ reason: "resolved check", blocking: false }]);
+      for (const staged of [stage(above, below), stage(below, above)]) {
+        expect(explainChanges(staged, []), ticker).toEqual([]);
+        expect(gaps(staged), ticker).toEqual([]);
+      }
+    }
   });
 
   it("still holds a headline that is lost, any other failed check, and a check without a quote on both sides", async () => {
     expect(PRICE_CHECKS).toEqual(["output:dcfToPrice", "specialist:valueToPrice"]);
-    const published = await specialistAt("PGR");
-    const next = await specialistAt("PGR", published.value / 0.49);
-    const staged = stage(published, next);
+    const staged = stage(await atRatio("PGR", 0.51), await atRatio("PGR", 0.49));
     const gate = staged.coverageChanges[0]!;
     expect(explainChanges({ ...staged, coverageChanges: [{ ...gate, after: "specialist:book" }] }, [])).toEqual(["PGR gate new failed check"]);
     const [move] = staged.moves;
