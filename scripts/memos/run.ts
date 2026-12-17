@@ -1,5 +1,7 @@
 // =============================================================================
 // MEMO LANE: THE STEPS OF .github/workflows/memos.yml
+//   run.ts collect        OPENAI_API_KEY only, no paid call: a review batch an earlier run left running
+//   run.ts ledger settled no keys: the collected batch's settle record is listed under this run
 //   run.ts plan           no keys: decide, plant, name the reserve
 //   run.ts ledger confirm no keys: the reserve is listed under this run before any call
 //   run.ts guard          no keys: main has not moved and no data refresh is running
@@ -7,7 +9,7 @@
 //   run.ts review         OPENAI_API_KEY only
 //   run.ts assemble       no keys: edits, checks, gates; writes the new memos
 //   run.ts patch          no keys: the proposal patch, checked (scripts/memos/allowed.mjs)
-//   run.ts ledger actual  no keys: the name of this run's actual spend artifact
+//   run.ts ledger actual  no keys: the name of this run's actual (or pending) spend artifact
 //   run.ts status         no keys: the weekly status report
 // Every step writes its state under MEMO_LANE_DIR (default $RUNNER_TEMP/memo-lane, or the system temp folder)
 // and a plain summary to the job summary. No key is ever printed.
@@ -16,19 +18,21 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FilingRegister } from "../../src/data/universe/filingHolds";
 import { readMemoBasis } from "../../src/workspace/memoBasis";
 import { upCents } from "./budget";
-import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
+import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, recordsOf, settleName, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
 import { laneConfig, type LaneConfig } from "./config";
 import { paidAI } from "../refresh/policy";
-import { assemble, draft, plan, review, writeRewritten, type DraftState, type LaneResult, type Plan, type ReviewState, type StaleList } from "./lane";
+import { assemble, BATCH_WINDOW_MS, collectReviewBatch, draft, pendingResult, plan, review, submitReviewBatch, writeRewritten, type DraftState, type LaneResult,
+  type Plan, type ReviewBatch, type ReviewState, type StaleList } from "./lane";
 import { readMemoSet, type MemoSet } from "../../src/workspace/memoSet";
 import { batchDrafter, batchFailure, sdkBatches } from "./providers/anthropic";
-import { responsesReviewer } from "./providers/openai";
+import { fetchBatches, responsesReviewer } from "./providers/openai";
+import { PendingBatchRecord, pendingBatches, type ListedRun } from "./records";
 import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";
 import { resultSummary, statusReport } from "./status";
 
@@ -81,13 +85,17 @@ function listAll<T extends { id?: number }>(path: string, key: string): T[] {
 
 const WORKFLOW = ".github/workflows/memos.yml";
 
-interface ApiRun { id: number; run_attempt: number; path: string; created_at: string; repository?: { full_name?: string } }
+interface ApiRun { id: number; run_attempt: number; path: string; created_at: string; head_branch?: string | null; repository?: { full_name?: string };
+  head_repository?: { full_name?: string } | null }
 interface ApiJob { id: number; name: string; run_attempt: number; status: string; conclusion: string | null; started_at: string | null; completed_at: string | null;
   steps?: { name: string; status: string; conclusion: string | null }[] }
-interface ApiArtifact { id: number; name: string; workflow_run?: { id?: number } | null }
+interface ApiArtifact { id: number; name: string; expired?: boolean; workflow_run?: { id?: number } | null }
 
-/** This workflow's runs that can count in `month`, each with its lane jobs and the artifacts listed under it. */
-function ledgerRuns(month: string): LedgerRun[] {
+/**
+ * This workflow's runs that can count in `month`, each with its lane jobs, the artifacts listed under it (`live`:
+ * those not expired) and whether it is this repository's run on main. Every listing is read to its last page.
+ */
+function ledgerRuns(month: string): ListedRun[] {
   const since = encodeURIComponent(">=" + windowStart(month));
   const runs = listAll<ApiRun>(`repos/${repo()}/actions/workflows/memos.yml/runs?created=${since}`, "workflow_runs");
   return runs.map((run) => {
@@ -95,18 +103,45 @@ function ledgerRuns(month: string): LedgerRun[] {
     const jobs = listAll<ApiJob>(`repos/${repo()}/actions/runs/${run.id}/jobs?filter=all`, "jobs");
     const lane: LaneJob[] = jobs.filter((job) => job.name === LANE_JOB).map((job) => ({ attempt: job.run_attempt, status: job.status, conclusion: job.conclusion,
       started: job.started_at, completed: job.completed_at, steps: (job.steps ?? []).map((step) => ({ name: step.name, status: step.status, conclusion: step.conclusion })) }));
-    const artifacts = listAll<ApiArtifact>(`repos/${repo()}/actions/runs/${run.id}/artifacts`, "artifacts")
-      .filter((artifact) => artifact.workflow_run?.id === run.id).map((artifact) => artifact.name);
-    return { id: run.id, attempts: run.run_attempt, created: run.created_at, lane, artifacts };
+    const listed = listAll<ApiArtifact>(`repos/${repo()}/actions/runs/${run.id}/artifacts`, "artifacts").filter((artifact) => artifact.workflow_run?.id === run.id);
+    return { id: run.id, attempts: run.run_attempt, created: run.created_at, lane, artifacts: listed.map((a) => a.name),
+      live: listed.filter((a) => !a.expired).map((a) => a.name), main: run.head_branch === "main" && run.head_repository?.full_name === repo() };
   });
+}
+
+/** This workflow's runs as the collect step listed them, reused by the plan when nothing was settled in between. */
+function listedRuns(month: string): ListedRun[] {
+  const saved = stateOf<{ month: string; runs: ListedRun[] }>("runs.json");
+  return saved?.month === month ? saved.runs : ledgerRuns(month);
+}
+
+/** Downloads one artifact of one run into a fresh folder; null when it cannot be read. */
+function download(run: number, name: string): string | null {
+  const into = mkdtempSync(join(dir, "download-"));
+  try {
+    gh("run", "download", String(run), "--repo", repo(), "-n", name, "-D", into);
+    return into;
+  } catch {
+    return null;
+  }
+}
+
+/** A JSON file of a downloaded record, checked against its schema; null when missing or not in that form. */
+function readChecked<T>(folder: string, name: string, schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } }): T | null {
+  try {
+    const parsed = schema.safeParse(JSON.parse(readFileSync(join(folder, name), "utf8")));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 const self = () => ({ run: Number(env.GITHUB_RUN_ID ?? 0), attempt: Number(env.GITHUB_RUN_ATTEMPT ?? 1) });
 
 /** The month's verified ledger, or why it cannot be read: then nothing is spent. */
-function ledger(month: string, reader?: { run: number; attempt: number }): Ledger | { error: string } {
+function ledger(month: string, reader?: { run: number; attempt: number }, runs?: () => LedgerRun[]): Ledger | { error: string } {
   try {
-    return readLedger(ledgerRuns(month), month, new Date(), reader);
+    return readLedger((runs ?? (() => ledgerRuns(month)))(), month, new Date(), reader);
   } catch (error) {
     return { error: error instanceof LedgerError ? error.message : "GitHub's run, job or artifact listings could not be read" };
   }
@@ -136,6 +171,108 @@ function openProposal(): string | null {
 
 const stateOf = <T>(name: string): T | null => (existsSync(file(name)) ? read<T>(name) : null);
 
+/** A run's plan as it saved it, with the settings it ran under and the keys it found. */
+type SavedPlan = Plan & { config: LaneConfig; keys?: { anthropic: boolean; openai: boolean } };
+
+/** The plan and drafts a run left with its batch: enough to check, not a full schema (the run on main wrote them). */
+function pendingState(folder: string, ref: { run: number; attempt: number }): { plan: SavedPlan; drafts: DraftState; batch: ReviewBatch } | null {
+  const batch = readChecked(folder, "review-batch.json", PendingBatchRecord) as ReviewBatch | null;
+  if (!batch || batch.run !== String(ref.run) || batch.attempt !== String(ref.attempt)) return null;
+  try {
+    const plan = JSON.parse(readFileSync(join(folder, "plan.json"), "utf8")) as SavedPlan;
+    const drafts = JSON.parse(readFileSync(join(folder, "drafts.json"), "utf8")) as DraftState;
+    const ok = plan.decision === "go" && plan.month === batch.month && Array.isArray(plan.jobs) && Array.isArray(plan.planted) && plan.config?.reviewer?.price &&
+      Array.isArray(drafts.records) && Number.isFinite(drafts.spent) && drafts.spent >= 0 &&
+      batch.requests.every((r) => r.planted ? plan.planted.some((x) => x.id === r.id && x.ticker === r.ticker) : plan.jobs.some((j) => j.id === r.id && j.ticker === r.ticker));
+    return ok ? { plan, drafts, batch } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * First in every lane run: a review batch an earlier run on main left running and no run has settled. Ended: its
+ * reviews are read, a settle record replaces the earlier run's count with what it cost, and this run publishes those
+ * memos instead of planning new ones (mode=assemble). Still running: this run waits for it and calls nothing
+ * (mode=wait). Nothing pending: mode=plan. A batch whose record cannot be read a day after it was sent is settled
+ * at what the earlier run already counted for it. No paid call is made here.
+ */
+async function collectStep() {
+  const month = monthOf(new Date());
+  rmSync(file("runs.json"), { force: true });
+  let runs: ListedRun[];
+  try {
+    runs = ledgerRuns(month);
+  } catch {
+    summary("**Memo lane: no calls.** This workflow's runs could not be read, so a review batch left running may be unsettled.");
+    output("mode", "wait");
+    return;
+  }
+  let pending;
+  try { pending = pendingBatches(runs); } catch (error) {
+    summary(`**Memo lane: no calls.** ${error instanceof LedgerError ? error.message : "The ledger could not be read"}.`);
+    output("mode", "wait");
+    return;
+  }
+  const target = pending[0];
+  if (!target) {
+    write("runs.json", { month, runs });
+    output("mode", "plan");
+    return;
+  }
+  const settle = (cents: number, note: string, mode: "plan" | "assemble") => {
+    const name = settleName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", target, cents);
+    write("settle.json", { name, settled: { run: target.run, attempt: target.attempt }, cents, note });
+    output("settle", name);
+    output("mode", mode);
+  };
+  const folder = download(target.run, target.artifact);
+  const state = folder ? pendingState(folder, target) : null;
+  const age = Date.now() - Date.parse(state?.batch.submitted ?? target.created);
+  if (!state) {
+    if (age < BATCH_WINDOW_MS) {
+      summary(`**Memo lane: no calls.** The review batch run ${target.run} left running could not be read yet; the next run tries again.`);
+      output("mode", "wait");
+      return;
+    }
+    // Its reviews are lost; what the earlier run counted for it stands, and its memos stay withdrawn.
+    const earlier = runs.find((run) => run.id === target.run);
+    const own = earlier ? recordsOf(earlier, target.attempt) : {};
+    const cents = own.actual ?? own.pending ?? own.reserve;
+    if (cents === undefined) {
+      summary(`**Memo lane: no calls.** Run ${target.run} left a review batch with no ledger record; the ledger cannot settle it.`);
+      output("mode", "wait");
+      return;
+    }
+    summary(`**Memo lane:** the review batch run ${target.run} left running could not be read a day after it was sent. It is settled at the ${money(cents / 100)} that run counted for it; its memos stay withdrawn for the next run.`);
+    settle(cents, "unreadable a day after it was sent: settled at what the run counted", "plan");
+    return;
+  }
+  const key = env.OPENAI_API_KEY?.trim();
+  if (!key) {
+    summary(`**Memo lane: no calls.** Run ${target.run} left review batch ${state.batch.batch} running, and this run has no OPENAI_API_KEY to read it.`);
+    output("mode", "wait");
+    return;
+  }
+  const { batch, reviews } = await collectReviewBatch(state.batch, state.plan.config, fetchBatches(key));
+  if (!reviews) {
+    summary(`**Memo lane: no calls.** Review batch ${batch.batch} from run ${target.run}, sent ${batch.submitted}, is ${batch.status ?? "not readable now"}; a later run collects it. Nothing new is planned until then.`);
+    output("mode", "wait");
+    return;
+  }
+  // This run assembles the earlier run's memos against today's data (stale.json from this run).
+  const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
+  write("plan.json", state.plan);
+  write("drafts.json", state.drafts);
+  write("reviews.json", reviews);
+  write("review-batch.json", batch);
+  write("stale.json", stale);
+  write("collected.json", { run: String(target.run), attempt: String(target.attempt), batch: batch.batch });
+  const total = state.drafts.spent + reviews.spent;
+  summary(`**Memo lane: collected review batch ${batch.batch}** from run ${target.run} (sent ${batch.submitted}, ${batch.status}). That run cost ${money(total)}: drafts ${money(state.drafts.spent)}, reviews ${money(reviews.spent)}${unknownNote(reviews.unknown)}. Its ledger count is settled at that.`);
+  settle(upCents(total), "collected", "assemble");
+}
+
 async function planStep() {
   const keys = { anthropic: env.HAS_ANTHROPIC_KEY === "true", openai: env.HAS_OPENAI_KEY === "true" };
   let config: LaneConfig;
@@ -161,7 +298,7 @@ async function planStep() {
   let moved: string | null = null;
   let ledgerNote: string | null = null;
   if (ready) {
-    const read = ledger(month, self());
+    const read = ledger(month, self(), () => listedRuns(month));
     if ("error" in read) { spent = null; ledgerNote = read.error; } else spent = read.dollars;
     try { open = openProposal(); } catch { open = "the list of open pull requests could not be read"; }
     moved = unsettled();
@@ -215,20 +352,50 @@ async function reviewStep() {
   const stale = read<StaleList>("stale.json");
   const drafts = read<DraftState>("drafts.json");
   const deadline = new Date(Date.now() + p.config.reviewDeadlineMinutes * 60_000);
+  if (p.config.reviewer.mode === "batch") {
+    const run = env.GITHUB_RUN_ID ?? "0", attempt = env.GITHUB_RUN_ATTEMPT ?? "1";
+    const { batch, reviews } = await submitReviewBatch(p, drafts, stale.rewrite, p.config, fetchBatches(key),
+      { deadline, run, attempt, save: (b) => write("review-batch.json", b) });
+    write("review-batch.json", batch);
+    if (!reviews) {
+      summary(`**Review:** batch ${batch.batch} (${batch.requests.length} reviews, ${p.config.reviewer.effort} effort) had not ended by the deadline; it is left running and a later run collects it. Until then each review counts at its ceiling.`);
+      return;
+    }
+    write("reviews.json", reviews);
+    const verdicts = reviews.records.filter((r) => !r.planted && r.verdict).map((r) => r.verdict!.verdict);
+    summary(`**Review (batch ${batch.batch ?? "not created"}, ${p.config.reviewer.effort} effort):** ${verdicts.filter((v) => v === "approve").length} approved, ${verdicts.filter((v) => v === "edits").length} with edits, ${verdicts.filter((v) => v === "reject").length} rejected. Cost ${money(reviews.spent)} from the API's usage${unknownNote(reviews.unknown)}.${batch.failure ? " " + batch.failure.message + "." : ""}`);
+    return;
+  }
   const state = await review(p, drafts, stale.rewrite, p.config, responsesReviewer(p.config.reviewer, key), { deadline });
   write("reviews.json", state);
   const verdicts = state.records.filter((r) => !r.planted && r.verdict).map((r) => r.verdict!.verdict);
   summary(`**Review:** ${verdicts.filter((v) => v === "approve").length} approved, ${verdicts.filter((v) => v === "edits").length} with edits, ${verdicts.filter((v) => v === "reject").length} rejected. Cost ${money(state.spent)} from the API's usage${unknownNote(state.unknown)}.${state.note ? " " + state.note : ""}`);
 }
 
+/** A review batch this run sent that is still running: its reviews are not here, and a later run collects them. */
+const leftRunning = (): ReviewBatch | null => {
+  const batch = stateOf<ReviewBatch>("review-batch.json");
+  return batch?.created === "yes" && !existsSync(file("reviews.json")) ? batch : null;
+};
+
 async function assembleStep() {
   const p = loadPlan();
   const stale = read<StaleList>("stale.json");
   const empty = { schema: 1 as const, records: [], spent: 0, usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 }, unknown: { requests: 0, dollars: 0 } };
   const drafts = stateOf<DraftState>("drafts.json") ?? empty;
+  const running = leftRunning();
+  if (running) {
+    const result = pendingResult(p, drafts, running, stale);
+    write("result.json", { ...result, base: env.GITHUB_SHA ?? null, run: env.GITHUB_RUN_ID ?? null });
+    summary(resultSummary(result));
+    output("publish", "false");
+    return;
+  }
   const reviews = stateOf<ReviewState>("reviews.json") ?? empty;
+  const collected = stateOf<{ run: string; attempt: string }>("collected.json");
   const set = savedSet();
-  const result = await assemble({ plan: p, drafts, reviews, stale, saved: set.saved, config: p.config, savedOn: new Date().toISOString().slice(0, 10) });
+  const result = await assemble({ plan: p, drafts, reviews, stale, saved: set.saved, config: p.config, savedOn: new Date().toISOString().slice(0, 10),
+    collected: collected ? { run: collected.run, attempt: collected.attempt } : null });
   write("result.json", { ...result, base: env.GITHUB_SHA ?? null, run: env.GITHUB_RUN_ID ?? null });
   // Only the rewritten set is written; the historical set never changes.
   if (result.decision === "publish") writeFileSync(REWRITTEN_MEMOS, writeRewritten(set.historical, set.rewritten, result.records));
@@ -275,27 +442,46 @@ async function patchStep() {
  * started has recorded its spend; a paid step that started and recorded nothing leaves the reserve standing.
  */
 async function ledgerStep(kind: string) {
+  const run = env.GITHUB_RUN_ID ?? "0", attempt = env.GITHUB_RUN_ATTEMPT ?? "1";
+  const listed = (name: string | undefined) => Boolean(name) && listAll<ApiArtifact>(`repos/${repo()}/actions/runs/${run}/artifacts`, "artifacts")
+    .some((artifact) => artifact.name === name && artifact.workflow_run?.id === Number(run));
+  if (kind === "settled") {
+    // The collected batch's memos are assembled only once its settle record is in the ledger: a run that publishes
+    // them and fails to record it would leave the batch to be collected, and published, again.
+    if (!listed(read<{ name?: string }>("settle.json").name)) throw new Error("The settle record is not listed in the ledger; the collected memos are not published");
+    output("confirmed", "true");
+    return;
+  }
   const p = loadPlan();
   if (p.decision !== "go") return;
-  const run = env.GITHUB_RUN_ID ?? "0", attempt = env.GITHUB_RUN_ATTEMPT ?? "1";
   if (kind === "confirm") {
-    const reserve = read<{ name?: string }>("reserve.json").name;
-    const listed = listAll<ApiArtifact>(`repos/${repo()}/actions/runs/${run}/artifacts`, "artifacts")
-      .some((artifact) => artifact.name === reserve && artifact.workflow_run?.id === Number(run));
-    if (!reserve || !listed) throw new Error("This run's reserve is not listed in the ledger; nothing is called");
+    if (!listed(read<{ name?: string }>("reserve.json").name)) throw new Error("This run's reserve is not listed in the ledger; nothing is called");
     output("confirmed", "true");
     return;
   }
   if (kind !== "actual") throw new Error("Unknown ledger kind");
   const drafts = stateOf<DraftState>("drafts.json");
   const reviews = stateOf<ReviewState>("reviews.json");
+  const running = leftRunning();
+  const reviewer = { model: p.config.reviewer.model, effort: p.config.reviewer.effort, mode: p.config.reviewer.mode };
+  if (running && drafts) {
+    // The batch is still running: its reviews count at their ceilings until a later run collects it and settles.
+    const held = running.requests.reduce((sum, r) => sum + r.ceiling, 0);
+    const total = drafts.spent + held;
+    write("actual.json", { kind: "pending", month: p.month, run, attempt, drafts: drafts.spent, reviews: held, total, reviewer, batch: running.batch,
+      usage: { drafts: drafts.usage, reviews: null }, unknown: { drafts: drafts.unknown, reviews: { requests: running.requests.length, dollars: held } } });
+    output("actual", ledgerName(p.month, run, attempt, "pending", upCents(total)));
+    output("pending", "true");
+    return;
+  }
   if ((existsSync(file("draft.started")) && !drafts) || (existsSync(file("review.started")) && !reviews)) {
     summary("Actual spend not recorded: a paid step started and did not finish. This run's full allowance stays counted for the month.");
     return;
   }
   const total = (drafts?.spent ?? 0) + (reviews?.spent ?? 0);
-  write("actual.json", { month: p.month, run, attempt, drafts: drafts?.spent ?? 0, reviews: reviews?.spent ?? 0, total,
-    usage: { drafts: drafts?.usage ?? null, reviews: reviews?.usage ?? null }, unknown: { drafts: drafts?.unknown ?? null, reviews: reviews?.unknown ?? null } });
+  write("actual.json", { kind: "actual", month: p.month, run, attempt, drafts: drafts?.spent ?? 0, reviews: reviews?.spent ?? 0, total, reviewer,
+    batch: reviews?.batch ?? null, usage: { drafts: drafts?.usage ?? null, reviews: reviews?.usage ?? null },
+    unknown: { drafts: drafts?.unknown ?? null, reviews: reviews?.unknown ?? null } });
   output("actual", ledgerName(p.month, run, attempt, "actual", upCents(total)));
 }
 
@@ -309,7 +495,11 @@ async function guardStep() {
 async function statusStep() {
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
   const month = monthOf(new Date());
-  const spend = ledger(month);
+  let runs: ListedRun[] | null = null;
+  try { runs = ledgerRuns(month); } catch { runs = null; }
+  const spend = runs ? ledger(month, undefined, () => runs!) : { error: "GitHub's run, job or artifact listings could not be read" };
+  let pending: { run: number; created: string }[] = [];
+  try { pending = runs ? pendingBatches(runs).map((p) => ({ run: p.run, created: p.created })) : []; } catch { pending = []; }
   // The latest lane run's files (memo-result-* artifact): its result, and its plan for which keys it found.
   const lastFile = (name: string) => (env.LAST_DIR && existsSync(join(env.LAST_DIR, name)) ? JSON.parse(readFileSync(join(env.LAST_DIR, name), "utf8")) : null);
   const last = lastFile("result.json") as LaneResult | null;
@@ -320,17 +510,17 @@ async function statusStep() {
   const briefs = JSON.parse(readFileSync(BRIEFS, "utf8")) as Record<string, { reviewDigest?: string; dated?: unknown }>;
   const current = Object.values(briefs).filter((b) => b.reviewDigest && !b.dated).length;
   const text = statusReport({ stale, register, ledger: spend, last, config, current, month,
-    keys: lastPlan?.keys ?? null });
+    keys: lastPlan?.keys ?? null, pending });
   writeFileSync(file("status.md"), text);
   summary(text);
 }
 
 const steps: Record<string, (arg?: string) => Promise<void>> = {
-  plan: planStep, guard: guardStep, draft: draftStep, review: reviewStep, assemble: assembleStep, patch: patchStep, ledger: (kind) => ledgerStep(kind ?? ""), status: statusStep,
+  collect: collectStep, plan: planStep, guard: guardStep, draft: draftStep, review: reviewStep, assemble: assembleStep, patch: patchStep, ledger: (kind) => ledgerStep(kind ?? ""), status: statusStep,
 };
 const [step, arg] = process.argv.slice(2);
 if (!step || !steps[step]) {
-  console.error("Usage: run.ts plan|ledger confirm|guard|draft|review|assemble|patch|ledger actual|status");
+  console.error("Usage: run.ts collect|ledger settled|plan|ledger confirm|guard|draft|review|assemble|patch|ledger actual|status");
   process.exit(2);
 }
 // The package is CommonJS to tsx, so no top-level await. Only the error's message is printed: never a request or header.

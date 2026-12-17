@@ -17,15 +17,28 @@ const plantedLine = (planted: LaneResult["planted"]) =>
 
 const money = (dollars: number) => "$" + dollars.toFixed(2);
 const cell = (text: string) => text.replaceAll("|", "/").replaceAll("\n", " ");
+const share = (rate: number | null) => (rate === null ? "n/a" : `${Math.round(rate * 100)}%`);
+
+/** What the pilot measures, for every run: the reviewer's reasoning, how often it rejects, how often drafts are redone, and spend against the reservation. */
+export function measuresLine(result: LaneResult): string {
+  const r = result.review, reasoning = result.reasoning;
+  return [
+    `Reviews: ${r.mode === "batch" ? `OpenAI Batch${r.batch ? ` (${r.batch})` : ""}` : "synchronous Responses"}, ${r.model} at ${r.effort} effort${r.collected ? `, collected by this run for run ${r.collected.run}` : ""}.`,
+    `Reasoning tokens: ${reasoning ? `${reasoning.total.toLocaleString("en-US")} over ${reasoning.reviews} review(s), ${Math.round(reasoning.total / reasoning.reviews).toLocaleString("en-US")} on average, at most ${reasoning.max.toLocaleString("en-US")}` : "none reported"}.`,
+    `Reject rate ${share(result.rates.reject)} of ${result.rates.reviewed} reviewed draft(s); redraft rate ${share(result.rates.redraft)}.`,
+    `Actual ${money(result.spend.total)} against ${money(result.reserved)} reserved for the first attempts${result.spend.allowance !== null ? ` (allowance ${money(result.spend.allowance)})` : ""}.`,
+  ].join(" ");
+}
 
 export function resultSummary(result: LaneResult): string {
   const lines = [`**Memo lane: ${result.decision === "publish" ? `proposing ${result.counts.rewritten} rewritten memo(s)` : "nothing published"}.**`, ...result.reasons];
   const c = result.counts;
-  lines.push(`Attempted ${c.attempted}: rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}. Deferred ${c.deferred}. Dated and still shown ${c.dated}; withdrawn ${c.withdrawn}.`);
+  lines.push(`Attempted ${c.attempted}: rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}${c.pending ? `, awaiting review ${c.pending}` : ""}. Deferred ${c.deferred}. Dated and still shown ${c.dated}; withdrawn ${c.withdrawn}.`);
   if (result.planted.length) lines.push(`Planted faults: ${plantedLine(result.planted)}.`);
   const unknown = result.spend.unknown;
   lines.push(`Spend from the APIs' usage: drafts ${money(result.spend.drafts)}, reviews ${money(result.spend.reviews)}, total ${money(result.spend.total)}${result.spend.allowance !== null ? ` of an allowance of ${money(result.spend.allowance)}` : ""}.` +
-    (unknown?.requests ? ` That includes ${unknown.requests} request(s) whose billing is unknown (a timeout, a lost connection or missing usage), counted at their ceiling of ${money(unknown.dollars)}.` : ""));
+    (unknown?.requests ? ` That includes ${unknown.requests} request(s) whose billing is unknown (a timeout, a lost connection, missing usage or a batch still running), counted at their ceiling of ${money(unknown.dollars)}.` : ""));
+  lines.push(measuresLine(result));
   const notable = result.memos.filter((m) => m.outcome !== "rewritten" && m.outcome !== "deferred");
   if (notable.length) lines.push("| Issuer | Outcome | Why |\n|---|---|---|\n" + notable.map((m) => `| ${m.ticker} | ${m.outcome} | ${cell(m.detail.join("; ")).slice(0, 400)} |`).join("\n"));
   return lines.join("\n\n");
@@ -46,6 +59,8 @@ export interface StatusInput {
   /** Issuers whose memo is pinned as current. */
   current?: number;
   month: string;
+  /** Review batches runs on main left running and no run has settled. */
+  pending?: { run: number; created: string }[];
 }
 
 const filing = (e: FilingCitation) => `${e.form}${e.items.length ? " items " + e.items.join(", ") : ""} filed ${e.filed} (SEC ${e.accession})`;
@@ -61,8 +76,8 @@ export function statusReport(input: StatusInput): string {
       `- Paid AI: **${config.enabled ? "on" : "off"}** (${config.reason}).`,
       keys ? `- Keys in the memo-ai environment at the last lane run: Anthropic ${keys.anthropic ? "present" : "missing"}, OpenAI ${keys.openai ? "present" : "missing"}.`
         : "- Keys in the memo-ai environment: not yet checked (no lane run is on record).",
-      `- Drafts: ${config.drafter.label}, ${config.drafter.effort} effort, through Batches. Reviews: ${config.reviewer.label} (${config.reviewer.model}), ${config.reviewer.effort} effort; price ${config.reviewer.price ? `${money(config.reviewer.price.input)} in / ${money(config.reviewer.price.output)} out per million tokens` : "**not configured**, so the lane will not call it"}.`,
-      `- Caps: ${money(config.runCap)} a run, ${money(config.monthCap)} a month.`,
+      `- Drafts: ${config.drafter.label}, ${config.drafter.effort} effort, through Batches. Reviews: ${config.reviewer.label} (${config.reviewer.model}), ${config.reviewer.effort} effort, ${config.reviewer.mode === "batch" ? "through OpenAI's Batch API" : "synchronous Responses requests"}, up to ${config.reviewer.maxOutputTokens.toLocaleString("en-US")} output tokens; price ${config.reviewer.price ? `${money(config.reviewer.price.input)} in / ${money(config.reviewer.price.output)} out per million tokens` : "**not configured**, so the lane will not call it"}.`,
+      `- Caps: ${money(config.runCap)} a run, ${money(config.monthCap)} a month${config.pilot ? `. **Pilot**: at most ${config.maxMemos} memos a run` : ""}.`,
     ].join("\n"));
   }
 
@@ -72,7 +87,11 @@ export function statusReport(input: StatusInput): string {
     const spent = input.ledger;
     out.push(`${money(spent.dollars)} this month across ${spent.attempts} run attempt(s), from the ledger (actual spend from the APIs' usage, with any request of unknown billing at its ceiling; an attempt that never recorded its spend counts its full allowance).`);
   }
-  if (input.last) out.push(`Last run: ${money(input.last.spend.total)} (drafts ${money(input.last.spend.drafts)}, reviews ${money(input.last.spend.reviews)}).`);
+  if (input.last) {
+    out.push(`Last run: ${money(input.last.spend.total)} (drafts ${money(input.last.spend.drafts)}, reviews ${money(input.last.spend.reviews)}).`);
+    out.push(measuresLine(input.last));
+  }
+  if (input.pending?.length) out.push(`Review batches left running and not yet collected: ${input.pending.map((p) => `run ${p.run} (${p.created})`).join(", ")}. Each counts at its ceiling until a run collects it; no new memo is planned until then.`);
 
   out.push("### Memos");
   const withdrawn = Object.entries(stale.stale).sort(([a], [b]) => a.localeCompare(b));

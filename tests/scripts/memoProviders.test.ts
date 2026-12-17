@@ -7,8 +7,8 @@ vi.mock("server-only", () => ({}));
 
 import { MemoSchema } from "../../src/ai/memo";
 import { batchClient, batchDrafter, batchFailure, readResult, type BatchClient } from "../../scripts/memos/providers/anthropic";
-import { readResponse, responsesReviewer } from "../../scripts/memos/providers/openai";
-import { NO_USAGE } from "../../scripts/memos/budget";
+import { batchCreateFailure, batchLine, fetchBatches, OpenAIError, readBatchRows, readResponse, responsesReviewer, usageOf } from "../../scripts/memos/providers/openai";
+import { actualCost, NO_USAGE } from "../../scripts/memos/budget";
 import { VERDICT_JSON_SCHEMA, VerdictSchema } from "../../scripts/memos/review";
 import { config, savedMemo } from "../helpers/memoLane";
 
@@ -207,7 +207,8 @@ describe("memo lane: OpenAI Responses reviewer", () => {
     expect(seen[0]!.url).toBe("https://api.openai.com/v1/responses");
     const sent = JSON.parse(String(seen[0]!.init.body));
     expect(sent).toEqual({
-      model: "gpt-6.3-astra", instructions: "REVIEW", input: "MEMO", reasoning: { effort: "high" }, max_output_tokens: 12000, store: false,
+      model: "gpt-6.3-astra", instructions: "REVIEW", input: "MEMO", reasoning: { effort: "medium" }, max_output_tokens: 25000, store: false,
+      prompt_cache_options: { mode: "explicit" },
       text: { format: { type: "json_schema", name: "memo_review", strict: true, schema: VERDICT_JSON_SCHEMA } },
     });
     expect(String(seen[0]!.init.body)).not.toContain("sk-test-key");
@@ -281,5 +282,101 @@ describe("memo lane: OpenAI Responses reviewer", () => {
     const edit = VERDICT_JSON_SCHEMA.properties.edits.items;
     expect(edit.required).toEqual(Object.keys(VerdictSchema.shape.edits.element.shape));
     expect(edit.additionalProperties).toBe(false);
+  });
+});
+
+describe("memo lane: OpenAI usage, priced as OpenAI bills it", () => {
+  it("prices cached input at the cached rate, any cache write on top, and keeps the reasoning tokens", () => {
+    const usage = usageOf({ usage: { input_tokens: 10_000, output_tokens: 4_000, input_tokens_details: { cached_tokens: 3_000, cache_write_tokens: 500 },
+      output_tokens_details: { reasoning_tokens: 3_200 } } });
+    expect(usage).toEqual({ inputTokens: 7_000, outputTokens: 4_000, cachedInputTokens: 3_000, cacheWriteTokens: 500, reasoningTokens: 3_200 });
+    // At 4/20: uncached input at $4, cached at 5% of it, the write at 125%, and every output token (reasoning included) at $20.
+    expect(actualCost(cfg.reviewer.price!, usage!)).toBeCloseTo((7_000 * 1.25 + 3_000 * 1.25 * 0.05 + 500 * 1.25 * 1.25 + 4_000 * 10) / 1e6, 12);
+    const plain = usageOf({ usage: { input_tokens: 6000, output_tokens: 2000 } });
+    expect(plain).toEqual({ inputTokens: 6000, outputTokens: 2000, cachedInputTokens: 0, cacheWriteTokens: 0 });
+  });
+
+  it.each([
+    ["more cached tokens than input", { input_tokens: 100, output_tokens: 10, input_tokens_details: { cached_tokens: 101 } }],
+    ["more reasoning tokens than output", { input_tokens: 100, output_tokens: 10, output_tokens_details: { reasoning_tokens: 11 } }],
+    ["a cached count that is not a count", { input_tokens: 100, output_tokens: 10, input_tokens_details: { cached_tokens: "5" } }],
+    ["a negative cache write", { input_tokens: 100, output_tokens: 10, input_tokens_details: { cache_write_tokens: -1 } }],
+  ])("refuses usage with %s: what the review was billed is then unknown", (_, usage) => {
+    expect(usageOf({ usage })).toBeNull();
+  });
+});
+
+describe("memo lane: OpenAI Batch API", () => {
+  it("writes each review as a Responses request line, matched back by its id", () => {
+    const line = JSON.parse(batchLine(cfg.reviewer, { id: "m007", system: "REVIEW", user: "MEMO" }));
+    expect(line).toEqual({ custom_id: "m007", method: "POST", url: "/v1/responses", body: {
+      model: "gpt-6.3-astra", instructions: "REVIEW", input: "MEMO", reasoning: { effort: "medium" }, max_output_tokens: 25000, store: false,
+      prompt_cache_options: { mode: "explicit" }, text: { format: { type: "json_schema", name: "memo_review", strict: true, schema: VERDICT_JSON_SCHEMA } } } });
+  });
+
+  it("uploads the file for a batch, creates a 24-hour batch of Responses requests, and sends the key only as a header", async () => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const api = fetchBatches("sk-test-key", async (url, init) => {
+      seen.push({ url, init });
+      if (url.endsWith("/files")) return respond(200, { id: "file-in", purpose: "batch" });
+      if (url.endsWith("/content")) return new Response("line\n", { status: 200 });
+      return respond(200, { id: "batch_1", status: "validating" });
+    });
+    expect(await api.upload("{}\n")).toEqual({ id: "file-in" });
+    expect(await api.create("file-in", { run: "9", attempt: "1", month: "2026-12" })).toMatchObject({ id: "batch_1", status: "validating" });
+    await api.retrieve("batch_1");
+    await api.cancel("batch_1");
+    expect(await api.content("file-out")).toBe("line\n");
+    expect(seen.map((c) => `${c.init.method ?? "GET"} ${c.url}`)).toEqual([
+      "POST https://api.openai.com/v1/files", "POST https://api.openai.com/v1/batches", "GET https://api.openai.com/v1/batches/batch_1",
+      "POST https://api.openai.com/v1/batches/batch_1/cancel", "GET https://api.openai.com/v1/files/file-out/content"]);
+    const form = seen[0]!.init.body as FormData;
+    expect(form.get("purpose")).toBe("batch");
+    expect(await (form.get("file") as Blob).text()).toBe("{}\n");
+    expect(JSON.parse(String(seen[1]!.init.body))).toEqual({ input_file_id: "file-in", endpoint: "/v1/responses", completion_window: "24h",
+      metadata: { run: "9", attempt: "1", month: "2026-12" } });
+    for (const call of seen) {
+      expect((call.init.headers as Record<string, string>).Authorization).toBe("Bearer sk-test-key");
+      expect(String(call.init.body ?? "")).not.toContain("sk-test-key");
+      expect(call.init.signal).toBeInstanceOf(AbortSignal);
+    }
+  });
+
+  it("throws only the HTTP status, never the body, and classifies a failed create by whether a batch may exist", async () => {
+    const api = fetchBatches("sk-test-key", async () => respond(500, { error: { message: "detail sk-test-key" } }));
+    await expect(api.create("f", {})).rejects.toThrow(/^OpenAI returned HTTP 500$/);
+    const down = fetchBatches("k", async () => { throw new TypeError("fetch failed"); });
+    await expect(down.retrieve("b")).rejects.toMatchObject({ status: 0 });
+    const garbled = fetchBatches("k", async () => respond(200, "<html>"));
+    await expect(garbled.retrieve("b")).rejects.toBeInstanceOf(OpenAIError);
+    expect(batchCreateFailure(new OpenAIError(500), "upload")).toMatchObject({ billing: "none" });
+    expect(batchCreateFailure(new OpenAIError(400), "create")).toMatchObject({ kind: "invalid-request", billing: "none" });
+    expect(batchCreateFailure(new OpenAIError(429), "create")).toMatchObject({ kind: "errored", billing: "none" });
+    expect(batchCreateFailure(new OpenAIError(0), "create")).toMatchObject({ billing: "unknown" });
+    expect(batchCreateFailure(new OpenAIError(503), "create")).toMatchObject({ billing: "unknown" });
+    expect(batchCreateFailure(new Error("sk-secret"), "create").message).not.toContain("sk-secret");
+  });
+
+  it("reads result lines in any order by id: completed ones by their usage, expired, cancelled and errored ones unbilled", () => {
+    const ok = { custom_id: "m001", response: { status_code: 200, body: body() }, error: null };
+    const lines = [
+      JSON.stringify({ custom_id: "m003", response: null, error: { code: "batch_expired", message: "x" } }),
+      "not json",
+      JSON.stringify(ok),
+      JSON.stringify({ custom_id: "m002", response: { status_code: 429, body: { error: {} } }, error: null }),
+      JSON.stringify({ custom_id: "m004", response: null, error: { code: "batch_cancelled", message: "x" } }),
+      JSON.stringify({ custom_id: "m005", response: null, error: { code: "server_error", message: "x" } }),
+      JSON.stringify({ custom_id: "m001", response: { status_code: 200, body: body({ status: "failed" }) }, error: null }),
+      JSON.stringify({ custom_id: "x99", response: { status_code: 200, body: body() }, error: null }),
+    ];
+    const rows = readBatchRows([lines.slice(0, 4).join("\n"), lines.slice(4).join("\n")], new Set(["m001", "m002", "m003", "m004", "m005", "m006"]));
+    expect(rows.get("m001")).toMatchObject({ ok: true, value: verdict, usage: { inputTokens: 6000, outputTokens: 2000 } });
+    expect(rows.get("m002")).toMatchObject({ ok: false, kind: "errored", usage: NO_USAGE });
+    expect(rows.get("m003")).toMatchObject({ ok: false, kind: "expired", usage: NO_USAGE });
+    expect(rows.get("m004")).toMatchObject({ ok: false, kind: "canceled", usage: NO_USAGE });
+    expect(rows.get("m005")).toMatchObject({ ok: false, kind: "errored", usage: NO_USAGE });
+    // No line: not in the map, so the lane counts it at its ceiling. A line for a request not sent is ignored.
+    expect(rows.has("m006")).toBe(false);
+    expect(rows.has("x99")).toBe(false);
   });
 });

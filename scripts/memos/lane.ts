@@ -7,8 +7,11 @@
 //   draft    the Anthropic key only. Claude Sonnet 5.5 drafts each memo through
 //            Batches with the in-app prompt; code checks each draft; a draft
 //            that fails is redrafted once, told what failed.
-//   review   the OpenAI key only. The reviewer reads the planted memos first,
-//            then each draft that passed, and returns approve, edits or reject.
+//   review   the OpenAI key only. The reviewer reads the three planted memos
+//            and each draft that passed, and returns approve, edits or reject:
+//            by default in one OpenAI batch, at half price, which this run
+//            waits for until its deadline and a later run collects otherwise;
+//            or one synchronous request each, planted memos first.
 //   assemble no keys. Applies edits, checks again, and publishes nothing if a
 //            planted fault got through or more than 20% of the memos failed.
 // Nothing here touches the network or the disk: run.ts does, and tests drive
@@ -24,10 +27,11 @@ import type { SavedRecord } from "../../src/workspace/memoSet";
 import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
 import { monthOf } from "./ledger";
 import { checkDraft, MAX_CHARS, problemLines, type Evidence, type Problem } from "./checks";
-import type { LaneConfig } from "./config";
+import type { Effort, LaneConfig, ReviewMode } from "./config";
 import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from "./planted";
 import { applyEdits, readVerdict, REVIEW_SYSTEM, reviewUserMessage, type Verdict } from "./review";
 import { RETRYABLE, type Billing, type DraftProvider, type FailureKind, type Job, type Outcome, type ReviewProvider, type Usage } from "./providers/types";
+import { BATCH_ENDED, batchCreateFailure, batchLine, readBatchRows, type OpenAIBatch, type ReviewBatchClient } from "./providers/openai";
 import { storedEvidence } from "../../src/workspace/datedMemo";
 
 // --- Inputs -------------------------------------------------------------------------------------------------------
@@ -57,7 +61,11 @@ const evidenceOf = (input: RewriteInput): Evidence => ({ company: input.company,
 
 // --- Plan ---------------------------------------------------------------------------------------------------------
 
-export interface PlanJob { id: string; ticker: string; since: string; reasons: string[] }
+/**
+ * One memo to attempt, with the evidence digest and the basis it is drafted from: a later run that collects its review
+ * publishes it only if the data still gives exactly that evidence and basis.
+ */
+export interface PlanJob { id: string; ticker: string; since: string; reasons: string[]; digest: string; basis: string }
 export interface PlantedJob { id: string; ticker: string; fault: Fault; planted: string; evidence: Evidence; memo: Memo }
 
 export interface Plan {
@@ -139,11 +147,13 @@ export function plan(input: PlanInput): Plan {
       `Spending cap reached: the first memo and the planted checks could cost up to $${(fixed + (costs[0] ?? 0)).toFixed(2)}, and this run may spend $${budget.dollars.toFixed(2)} (run cap $${config.runCap}, month cap $${config.monthCap}, spent this month $${budget.monthToDate.toFixed(2)}). No calls were made.`] };
   }
   const jobs = candidates.slice(0, n).map((c, k) => ({ id: `m${String(k + 1).padStart(3, "0")}`, ticker: c.ticker, since: stale.stale[c.ticker]!.since,
-    reasons: stale.stale[c.ticker]!.reasons.map((r) => r.code) }));
+    reasons: stale.stale[c.ticker]!.reasons.map((r) => r.code), digest: c.digest, basis: basisKey(c) }));
   return { ...base, decision: "go", reasons: [], allowance: budget, ceiling: fixed + costs.slice(0, n).reduce((a, b) => a + b, 0), jobs, deferred, planted: plantedJobs };
 }
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+/** What a rewrite is pinned on besides its evidence: its basis, as a hash. */
+export const basisKey = (input: RewriteInput) => sha256(JSON.stringify(input.basis));
 
 /**
  * The historical memos a fault can be planted in: each one verified as it was reviewed (its evidence hashes to its
@@ -188,6 +198,7 @@ export interface DraftState extends Spend { schema: 1; records: DraftRecord[]; n
 const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
   inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens,
   cachedInputTokens: a.cachedInputTokens + b.cachedInputTokens, cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
+  ...(a.reasoningTokens !== undefined || b.reasoningTokens !== undefined ? { reasoningTokens: (a.reasoningTokens ?? 0) + (b.reasoningTokens ?? 0) } : {}),
 });
 
 /** Adds one request to the spend: its reported cost, or its ceiling when what it was billed is unknown. Returns the amount. */
@@ -280,8 +291,17 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
 
 // --- Review -------------------------------------------------------------------------------------------------------
 
-export interface ReviewRecord { id: string; ticker: string; planted: boolean; status: "reviewed" | "failed" | "skipped"; verdict?: Verdict; attempts: Attempt[] }
-export interface ReviewState extends Spend { schema: 1; records: ReviewRecord[]; note?: string }
+/**
+ * One review: its outcome, the reasoning effort it was asked for and the reasoning tokens it used, when the API
+ * reported them (all attempts together).
+ */
+export interface ReviewRecord { id: string; ticker: string; planted: boolean; status: "reviewed" | "failed" | "skipped"; verdict?: Verdict; attempts: Attempt[];
+  effort?: Effort; reasoningTokens?: number }
+export interface ReviewState extends Spend {
+  schema: 1; records: ReviewRecord[]; note?: string;
+  /** How the reviews were made: the mode, model and effort, and the batch's id in batch mode. */
+  mode?: ReviewMode; model?: string; effort?: Effort; batch?: string | null;
+}
 
 /** Runs the tasks with at most `limit` at once, in order of starting. */
 async function pool<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
@@ -301,13 +321,14 @@ export interface ReviewOptions { deadline?: Date; now?: () => Date }
 export async function review(p: Plan, drafts: DraftState, inputs: Record<string, RewriteInput>, config: LaneConfig, provider: ReviewProvider,
   options: ReviewOptions = {}): Promise<ReviewState> {
   const now = options.now ?? (() => new Date());
-  const state: ReviewState = { schema: 1, records: [], ...NO_SPEND() };
+  const effort = config.reviewer.effort;
+  const state: ReviewState = { schema: 1, records: [], ...NO_SPEND(), mode: "sync", model: config.reviewer.model, effort, batch: null };
   const price = config.reviewer.price;
   if (p.decision !== "go" || !p.allowance || !price) return { ...state, note: "Not run: the plan made no calls." };
   let spent = drafts.spent;
 
   const reviewOne = async (id: string, ticker: string, planted: boolean, evidence: Evidence, memo: Memo): Promise<ReviewRecord> => {
-    const record: ReviewRecord = { id, ticker, planted, status: "failed", attempts: [] };
+    const record: ReviewRecord = { id, ticker, planted, status: "failed", attempts: [], effort };
     const job: Job = { id, system: REVIEW_SYSTEM, user: reviewUserMessage(evidence, memo) };
     for (let attempt = 1; attempt <= 2; attempt++) {
       if (options.deadline && now() >= options.deadline) {
@@ -328,6 +349,7 @@ export async function review(p: Plan, drafts: DraftState, inputs: Record<string,
       const outcome = await provider.review(job);
       // A request whose billing is unknown keeps its whole reservation: it is never released for another review.
       spent += charge(state, price, outcome.usage, ceiling) - ceiling;
+      if (outcome.usage?.reasoningTokens !== undefined) record.reasoningTokens = (record.reasoningTokens ?? 0) + outcome.usage.reasoningTokens;
       const unknown = outcome.usage === null ? ["billing unknown, counted at its ceiling"] : [];
       if (outcome.ok) {
         const read = readVerdict(outcome.value);
@@ -365,9 +387,213 @@ export async function review(p: Plan, drafts: DraftState, inputs: Record<string,
 const rejectedFor = (record: ReviewRecord | undefined, fault: Fault) =>
   record?.status === "reviewed" && record.verdict?.verdict === "reject" && record.verdict.rules.includes(REVIEW_RULE[fault]);
 
+// --- Review through a batch ---------------------------------------------------------------------------------------
+
+/** One review in a batch: its request id (the review record's), and the most it can cost, reserved before sending. */
+export interface BatchRequest { id: string; ticker: string; planted: boolean; ceiling: number }
+
+/**
+ * A review batch as the run that sent it records it, before each call and after: enough for this run or a later one
+ * to collect it, and to count what it may have cost. `created` is "yes" once `batch` names it, and "unknown" when
+ * the create may have made a batch whose id the lane never learned (its requests then count at their ceilings).
+ */
+export interface ReviewBatch {
+  schema: 1;
+  run: string; attempt: string; month: string;
+  /** When the requests were sent (ISO). The Batch API finishes or expires a batch within 24 hours of it. */
+  submitted: string;
+  model: string; effort: Effort;
+  created: "no" | "yes" | "unknown";
+  inputFile: string | null;
+  batch: string | null;
+  /** The batch's status when last read. */
+  status: string | null;
+  requests: BatchRequest[];
+  /** The reviews not sent: over the cap, past the deadline, or the billing month changed. */
+  unsent: ReviewRecord[];
+  failure?: { kind: FailureKind; message: string };
+}
+
+/** How long after it was sent a batch can still be running: the API's 24-hour window and an hour's margin. */
+export const BATCH_WINDOW_MS = 25 * 3600_000;
+
+/**
+ * The reviews one batch sends: the three planted memos, then each draft that passed, each priced at its ceiling on
+ * its exact text and sent only while what is left of the allowance after the drafts covers it. Unless all three
+ * planted reviews fit, nothing is sent: a run that cannot test the reviewer publishes nothing.
+ */
+export function reviewBatchRequests(p: Plan, drafts: DraftState, inputs: Record<string, RewriteInput>, config: LaneConfig, now: Date):
+  { jobs: Job[]; requests: BatchRequest[]; unsent: ReviewRecord[] } {
+  const effort = config.reviewer.effort;
+  const items = [
+    ...p.planted.map((x) => ({ id: x.id, ticker: x.ticker, planted: true, evidence: x.evidence, memo: x.memo })),
+    ...drafts.records.filter((r) => r.status === "drafted" && r.memo).map((r) => ({ id: r.id, ticker: r.ticker, planted: false, evidence: evidenceOf(inputs[r.ticker]!), memo: r.memo! })),
+  ];
+  const unsentAll = (detail: string, kind: Attempt["kind"] = "cap") => ({ jobs: [], requests: [],
+    unsent: items.map((x) => ({ id: x.id, ticker: x.ticker, planted: x.planted, status: "failed" as const, attempts: [{ kind, detail: [detail] }], effort })) });
+  if (p.decision !== "go" || !p.allowance || !config.reviewer.price) return { jobs: [], requests: [], unsent: [] };
+  if (monthOf(now) !== p.month) return unsentAll("Not sent: the billing month changed during the run");
+  const left = p.allowance.dollars - drafts.spent;
+  let spent = 0;
+  const jobs: Job[] = [], requests: BatchRequest[] = [], unsent: ReviewRecord[] = [];
+  for (const x of items) {
+    const job: Job = { id: x.id, system: REVIEW_SYSTEM, user: reviewUserMessage(x.evidence, x.memo) };
+    const ceiling = reviewCeiling(config.reviewer, job.system, job.user);
+    if (spent + ceiling <= left) {
+      spent += ceiling;
+      jobs.push(job);
+      requests.push({ id: x.id, ticker: x.ticker, planted: x.planted, ceiling });
+    } else unsent.push({ id: x.id, ticker: x.ticker, planted: x.planted, status: "failed", attempts: [{ kind: "cap", detail: ["No review: the spending cap leaves no room for it"] }], effort });
+  }
+  if (requests.filter((r) => r.planted).length !== p.planted.length) return unsentAll("No review: the spending cap leaves no room for the planted reviews");
+  return { jobs, requests, unsent };
+}
+
+/**
+ * The reviews of a batch from its result lines: each request charged its reported usage, or its ceiling when it has
+ * no line (`final`: the batch ended, or will never be read again). No retry: a review that failed leaves its memo
+ * withdrawn for the next run.
+ */
+export function batchReviews(batch: ReviewBatch, outcomes: Map<string, Outcome>, config: LaneConfig, missing: string): ReviewState {
+  const state: ReviewState = { schema: 1, records: [...batch.unsent], ...NO_SPEND(), mode: "batch", model: batch.model, effort: batch.effort, batch: batch.batch };
+  const price = config.reviewer.price;
+  if (!price) throw new Error("A review batch was sent with no price");
+  for (const request of batch.requests) {
+    const outcome = outcomes.get(request.id) ?? { id: request.id, ok: false as const, kind: "timeout" as const, message: missing, usage: null };
+    charge(state, price, outcome.usage, request.ceiling);
+    const record: ReviewRecord = { id: request.id, ticker: request.ticker, planted: request.planted, status: "failed", attempts: [], effort: batch.effort };
+    if (outcome.usage?.reasoningTokens !== undefined) record.reasoningTokens = outcome.usage.reasoningTokens;
+    const unknown = outcome.usage === null ? ["billing unknown, counted at its ceiling"] : [];
+    if (outcome.ok) {
+      const read = readVerdict(outcome.value);
+      if (read.ok) {
+        record.status = "reviewed";
+        record.verdict = read.verdict;
+        record.attempts.push({ kind: "ok", detail: unknown });
+      } else record.attempts.push({ kind: "invalid", detail: [read.reason, ...unknown] });
+    } else record.attempts.push({ kind: outcome.kind, detail: [outcome.message, ...unknown] });
+    state.records.push(record);
+  }
+  // Planted first, then the memos in plan order (their ids sort so).
+  state.records.sort((a, b) => Number(b.planted) - Number(a.planted) || a.id.localeCompare(b.id));
+  return state;
+}
+
+export interface BatchTiming {
+  now?: () => Date;
+  sleep?: (ms: number) => Promise<void>;
+  pollMs?: number;
+  /** After a cancel, how long to wait for the batch to end before reading what it has. */
+  graceMs?: number;
+}
+
+/** An ended batch's result lines, or null when a file could not be read (a later read may succeed). */
+async function readEnded(client: ReviewBatchClient, ended: OpenAIBatch, ids: ReadonlySet<string>): Promise<Map<string, Outcome> | null> {
+  const files: string[] = [];
+  for (const file of [ended.output_file_id, ended.error_file_id]) {
+    if (!file) continue;
+    try { files.push(await client.content(file)); } catch { return null; }
+  }
+  const rows = readBatchRows(files, ids);
+  // A batch that failed validation ran nothing.
+  if (ended.status === "failed") for (const id of ids) if (!rows.has(id)) rows.set(id, { id, ok: false, kind: "invalid-request", message: "The batch failed validation; nothing in it ran", usage: NO_USAGE });
+  return rows;
+}
+
+/**
+ * Sends the reviews as one batch and waits for it until the deadline. `save` is called with the batch's record
+ * before every call and after it, so a step that is stopped mid-way leaves what it knew. Returns the reviews once the
+ * batch has ended and its results are read, or null with the batch still running: a later run collects it (never
+ * cancelled here, so finished work is not thrown away).
+ */
+export async function submitReviewBatch(p: Plan, drafts: DraftState, inputs: Record<string, RewriteInput>, config: LaneConfig, client: ReviewBatchClient,
+  options: BatchTiming & { deadline: Date; run: string; attempt: string; save: (batch: ReviewBatch) => void }): Promise<{ batch: ReviewBatch; reviews: ReviewState | null }> {
+  const now = options.now ?? (() => new Date());
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  const { jobs, requests, unsent } = reviewBatchRequests(p, drafts, inputs, config, now());
+  const batch: ReviewBatch = { schema: 1, run: options.run, attempt: options.attempt, month: p.month, submitted: now().toISOString(),
+    model: config.reviewer.model, effort: config.reviewer.effort, created: "no", inputFile: null, batch: null, status: null, requests, unsent };
+  const done = (outcomes: Map<string, Outcome>, missing: string) => ({ batch, reviews: batchReviews(batch, outcomes, config, missing) });
+  if (!requests.length) return done(new Map(), "Not sent");
+  if (now() >= options.deadline) {
+    // Nothing is sent once the deadline has passed.
+    batch.unsent = [...batch.unsent, ...requests.map((r) => ({ id: r.id, ticker: r.ticker, planted: r.planted, status: "failed" as const,
+      attempts: [{ kind: "timeout" as const, detail: ["Not sent: the review deadline had passed"] }], effort: batch.effort }))];
+    batch.requests = [];
+    return done(new Map(), "Not sent");
+  }
+  const ids = new Set(requests.map((r) => r.id));
+  const failed = (failure: { kind: FailureKind; message: string; billing: Billing }) => {
+    batch.failure = { kind: failure.kind, message: failure.message };
+    return new Map(requests.map((r) => [r.id, { id: r.id, ok: false as const, kind: failure.kind, message: failure.message, usage: failure.billing === "none" ? NO_USAGE : null }]));
+  };
+  options.save(batch);
+  try {
+    batch.inputFile = (await client.upload(jobs.map((job) => batchLine(config.reviewer, job)).join("\n") + "\n")).id;
+  } catch (error) {
+    return done(failed(batchCreateFailure(error, "upload")), "Not sent");
+  }
+  options.save(batch);
+  let current: OpenAIBatch;
+  try {
+    current = await client.create(batch.inputFile, { run: options.run, attempt: options.attempt, month: p.month });
+  } catch (error) {
+    const failure = batchCreateFailure(error, "create");
+    batch.created = failure.billing === "none" ? "no" : "unknown";
+    options.save(batch);
+    return done(failed(failure), failure.message);
+  }
+  batch.created = "yes";
+  batch.batch = current.id;
+  batch.status = current.status;
+  options.save(batch);
+  // From here the batch exists: a failed read is tried again at the next poll, never taken as nothing sent.
+  while (!BATCH_ENDED.has(current.status) && now() < options.deadline) {
+    await sleep(Math.max(0, Math.min(options.pollMs ?? 60_000, options.deadline.getTime() - now().getTime())));
+    try { current = await client.retrieve(batch.batch); } catch { continue; }
+    batch.status = current.status;
+  }
+  options.save(batch);
+  if (!BATCH_ENDED.has(current.status)) return { batch, reviews: null };
+  const outcomes = await readEnded(client, current, ids);
+  return outcomes ? done(outcomes, "No result line was read for this review") : { batch, reviews: null };
+}
+
+/**
+ * A later run's read of a batch an earlier run left running: the reviews once it has ended, else null to try again
+ * later. A batch still running past its window (`BATCH_WINDOW_MS`) is cancelled, and whatever has no result line by
+ * the end of the grace period counts at its ceiling: the reviews are then final either way.
+ */
+export async function collectReviewBatch(batch: ReviewBatch, config: LaneConfig, client: ReviewBatchClient, options: BatchTiming = {}):
+  Promise<{ batch: ReviewBatch; reviews: ReviewState | null }> {
+  const now = options.now ?? (() => new Date());
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  const overdue = now().getTime() - Date.parse(batch.submitted) >= BATCH_WINDOW_MS;
+  const ids = new Set(batch.requests.map((r) => r.id));
+  const final = (outcomes: Map<string, Outcome>, missing: string) => ({ batch, reviews: batchReviews(batch, outcomes, config, missing) });
+  if (batch.created !== "yes" || !batch.batch) return final(new Map(), "The batch's id was never learned");
+  let current: OpenAIBatch | null = null;
+  try { current = await client.retrieve(batch.batch); } catch { /* read again below or next run */ }
+  if (current) batch.status = current.status;
+  if (!current || !BATCH_ENDED.has(current.status)) {
+    if (!overdue) return { batch, reviews: null };
+    try { current = await client.cancel(batch.batch); batch.status = current.status; } catch { /* asked again only by its own end */ }
+    const giveUp = now().getTime() + (options.graceMs ?? 10 * 60_000);
+    while ((!current || !BATCH_ENDED.has(current.status)) && now().getTime() < giveUp) {
+      await sleep(Math.min(options.pollMs ?? 15_000, Math.max(0, giveUp - now().getTime())));
+      try { current = await client.retrieve(batch.batch); batch.status = current.status; } catch { /* tried again until the grace ends */ }
+    }
+    if (!current || !BATCH_ENDED.has(current.status)) return final(new Map(), "The batch had not ended a day after it was sent");
+  }
+  const outcomes = await readEnded(client, current, ids);
+  if (outcomes) return final(outcomes, "No result line was read for this review");
+  return overdue ? final(new Map(), "The batch's results could not be read a day after it was sent") : { batch, reviews: null };
+}
+
 // --- Assemble -----------------------------------------------------------------------------------------------------
 
-export type MemoOutcome = "rewritten" | "rejected" | "failed" | "deferred";
+/** pending: drafted, with its review in a batch still running. deferred: not attempted, or its data changed since. */
+export type MemoOutcome = "rewritten" | "rejected" | "failed" | "deferred" | "pending";
 export interface LaneResult {
   schema: 1;
   /** publish: open a proposal with `records`. none: publish nothing; `reasons` says why. */
@@ -379,17 +605,43 @@ export interface LaneResult {
    * reviewer caught it: rejected it outright, naming the rule the fault breaks. Edits never catch a planted fault.
    */
   planted: { fault: Fault; ticker: string; code: "caught" | "missed"; reviewer: "reject" | "edits" | "approve" | "not reviewed"; reviewerCaught: boolean }[];
-  counts: { attempted: number; rewritten: number; rejected: number; failed: number; deferred: number; dated: number; withdrawn: number };
+  counts: { attempted: number; rewritten: number; rejected: number; failed: number; deferred: number; pending: number; dated: number; withdrawn: number };
   /** Spend includes, at its ceiling, every request whose billing is unknown (`unknown`). */
   spend: { drafts: number; reviews: number; total: number; allowance: number | null; usage: { drafts: TokenUsage; reviews: TokenUsage };
     unknown: { requests: number; dollars: number } };
+  /** The most the planned first attempts could cost, reserved before any call: compare with `spend.total`. */
+  reserved: number;
+  /** How the reviews were made, and the run that collected them when it was not the one that drafted them. */
+  review: { mode: ReviewMode; model: string; effort: Effort; batch: string | null; collected: { run: string; attempt: string } | null };
+  /** Measured for the pilot: drafts the reviewer rejected, of those it reviewed; memos redrafted, of those attempted. */
+  rates: { reviewed: number; reject: number | null; redraft: number | null };
+  /** Reasoning tokens the reviews used, as the API reported them (null: none reported). */
+  reasoning: { reviews: number; total: number; max: number } | null;
   records: Record<string, SavedRecord>;
 }
 
 export interface AssembleInput {
   plan: Plan; drafts: DraftState; reviews: ReviewState; stale: StaleList; saved: Record<string, SavedRecord>;
   config: LaneConfig; savedOn: string;
+  /** The earlier run that drafted these memos and sent their review batch, when a later run collects it. */
+  collected?: { run: string; attempt: string } | null;
 }
+
+/** What a run measured about its reviews and drafts, for the pilot and the status. */
+function measures(p: Plan, drafts: DraftState, reviews: ReviewState, rejected: number) {
+  const memoReviews = reviews.records.filter((r) => !r.planted && r.status === "reviewed");
+  const reported = reviews.records.filter((r) => r.reasoningTokens !== undefined).map((r) => r.reasoningTokens!);
+  const redrafted = drafts.records.filter((r) => r.attempts.length > 1).length;
+  return {
+    rates: { reviewed: memoReviews.length, reject: memoReviews.length ? rejected / memoReviews.length : null, redraft: p.jobs.length ? redrafted / p.jobs.length : null },
+    reasoning: reported.length ? { reviews: reported.length, total: reported.reduce((a, b) => a + b, 0), max: Math.max(...reported) } : null,
+  };
+}
+
+const reviewOf = (reviews: ReviewState, config: LaneConfig, collected: AssembleInput["collected"]): LaneResult["review"] => ({
+  mode: reviews.mode ?? config.reviewer.mode, model: reviews.model ?? config.reviewer.model, effort: reviews.effort ?? config.reviewer.effort,
+  batch: reviews.batch ?? null, collected: collected ?? null,
+});
 
 export async function assemble(input: AssembleInput): Promise<LaneResult> {
   const { plan: p, drafts, reviews, stale, saved, config, savedOn } = input;
@@ -401,12 +653,19 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
   const headlines = new Set(Object.entries(saved).filter(([t, r]) => !replaced.has(t) && r.model).map(([, r]) => r.memo.headline));
   const summaries = new Set(Object.entries(saved).filter(([t, r]) => !replaced.has(t) && r.model).map(([, r]) => r.memo.summary));
 
+  let changed = 0;
   for (const job of p.jobs) {
     const drafted = drafts.records.find((r) => r.id === job.id);
     const reviewed = reviews.records.find((r) => r.id === job.id);
-    const source = stale.rewrite[job.ticker]!;
     const history = (drafted?.attempts ?? []).map((a) => `draft: ${a.kind}${a.detail.length ? " (" + a.detail.join("; ") + ")" : ""}`);
     const done = (outcome: MemoOutcome, ...detail: string[]) => memos.push({ ticker: job.ticker, outcome, detail: [...history, ...detail] });
+    // Published only on exactly the evidence and basis it was drafted from (a later run may collect its review).
+    const source = stale.rewrite[job.ticker];
+    if (!source || source.digest !== job.digest || basisKey(source) !== job.basis) {
+      changed++;
+      done("deferred", "the data changed after it was drafted: it stays withdrawn for the next run");
+      continue;
+    }
     if (!drafted || drafted.status !== "drafted" || !drafted.memo) { done("failed", "no draft passed the code checks"); continue; }
     if (!reviewed || reviewed.status !== "reviewed" || !reviewed.verdict) {
       done("failed", `review: ${reviewed?.status ?? "not run"}${reviewed?.attempts.length ? " (" + reviewed.attempts.map((a) => a.kind + (a.detail.length ? ": " + a.detail.join("; ") : "")).join(", ") + ")" : ""}`);
@@ -437,7 +696,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     return { fault: x.fault, ticker: x.ticker, code, reviewer: verdict?.verdict ?? "not reviewed", reviewerCaught: rejectedFor(reviewed, x.fault) };
   });
 
-  const attempted = p.jobs.length;
+  const attempted = p.jobs.length - changed;
   const rewritten = memos.filter((m) => m.outcome === "rewritten").length;
   const failures = attempted - rewritten;
   if (p.decision === "go") {
@@ -452,25 +711,64 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     if (attempted && failures / attempted > config.maxFailureShare) {
       reasons.push(`${failures} of ${attempted} memos failed, more than ${Math.round(config.maxFailureShare * 100)}%, so none is published.`);
     }
-    if (!rewritten && !reasons.length) reasons.push("No memo passed review and the checks.");
+    if (!rewritten && !reasons.length) reasons.push(attempted ? "No memo passed review and the checks." : "The data changed for every memo after it was drafted.");
   }
   const publish = p.decision === "go" && rewritten > 0 && reasons.length === 0;
   // A memo that passed when the run as a whole published nothing is not rewritten: it stays withdrawn.
   if (!publish) for (const m of memos) if (m.outcome === "rewritten") { m.outcome = "failed"; m.detail.push("passed, but this run published nothing"); }
   for (const deferred of p.deferred) memos.push({ ticker: deferred.ticker, outcome: "deferred", detail: [deferred.reason] });
   const count = (o: MemoOutcome) => memos.filter((m) => m.outcome === o).length;
+  const rejectedByReviewer = reviews.records.filter((r) => !r.planted && r.status === "reviewed" && r.verdict?.verdict === "reject").length;
   return {
     schema: 1,
     decision: publish ? "publish" : "none",
     reasons,
     memos,
     planted,
-    counts: { attempted, rewritten: count("rewritten"), rejected: count("rejected"), failed: count("failed"), deferred: count("deferred"),
+    counts: { attempted, rewritten: count("rewritten"), rejected: count("rejected"), failed: count("failed"), deferred: count("deferred"), pending: 0,
       dated: stale.dated.length, withdrawn: Object.keys(stale.stale).length },
     spend: { drafts: drafts.spent, reviews: reviews.spent, total: drafts.spent + reviews.spent, allowance: p.allowance?.dollars ?? null,
       usage: { drafts: drafts.usage, reviews: reviews.usage },
       unknown: { requests: (drafts.unknown?.requests ?? 0) + (reviews.unknown?.requests ?? 0), dollars: (drafts.unknown?.dollars ?? 0) + (reviews.unknown?.dollars ?? 0) } },
+    reserved: p.ceiling,
+    review: reviewOf(reviews, config, input.collected),
+    ...measures(p, drafts, reviews, rejectedByReviewer),
     records: publish ? records : {},
+  };
+}
+
+/**
+ * A run that left its review batch running: nothing publishes, the drafted memos wait for a later run to collect
+ * their reviews, and every review sent counts at its ceiling until then.
+ */
+export function pendingResult(p: Plan, drafts: DraftState, batch: ReviewBatch, stale: StaleList): LaneResult {
+  const sent = new Set(batch.requests.map((r) => r.id));
+  const memos: LaneResult["memos"] = p.jobs.map((job) => {
+    const drafted = drafts.records.find((r) => r.id === job.id);
+    const history = (drafted?.attempts ?? []).map((a) => `draft: ${a.kind}${a.detail.length ? " (" + a.detail.join("; ") + ")" : ""}`);
+    if (drafted?.status === "drafted" && sent.has(job.id)) return { ticker: job.ticker, outcome: "pending" as const, detail: [...history, `review: in batch ${batch.batch}`] };
+    const unsent = batch.unsent.find((r) => r.id === job.id);
+    return { ticker: job.ticker, outcome: "failed" as const, detail: [...history, drafted?.status === "drafted" ? `review: not sent (${unsent?.attempts.map((a) => a.detail.join("; ")).join(", ") ?? "no room"})` : "no draft passed the code checks"] };
+  });
+  for (const deferred of p.deferred) memos.push({ ticker: deferred.ticker, outcome: "deferred", detail: [deferred.reason] });
+  const reserved = batch.requests.reduce((sum, r) => sum + r.ceiling, 0);
+  const count = (o: MemoOutcome) => memos.filter((m) => m.outcome === o).length;
+  return {
+    schema: 1, decision: "none",
+    reasons: [`The reviews are in OpenAI batch ${batch.batch}, sent ${batch.submitted}, which had not ended when this run stopped waiting. A later run collects them; nothing publishes until then, and each review counts at its ceiling until it is read.`],
+    memos,
+    planted: p.planted.map((x) => ({ fault: x.fault, ticker: x.ticker, code: checkDraft(x.memo, x.evidence).problems.some((problem) => problem.rule === x.fault) ? "caught" as const : "missed" as const,
+      reviewer: "not reviewed" as const, reviewerCaught: false })),
+    counts: { attempted: p.jobs.length, rewritten: 0, rejected: 0, failed: count("failed"), deferred: count("deferred"), pending: count("pending"),
+      dated: stale.dated.length, withdrawn: Object.keys(stale.stale).length },
+    spend: { drafts: drafts.spent, reviews: reserved, total: drafts.spent + reserved, allowance: p.allowance?.dollars ?? null,
+      usage: { drafts: drafts.usage, reviews: NO_USAGE },
+      unknown: { requests: (drafts.unknown?.requests ?? 0) + batch.requests.length, dollars: (drafts.unknown?.dollars ?? 0) + reserved } },
+    reserved: p.ceiling,
+    review: { mode: "batch", model: batch.model, effort: batch.effort, batch: batch.batch, collected: null },
+    rates: { reviewed: 0, reject: null, redraft: p.jobs.length ? drafts.records.filter((r) => r.attempts.length > 1).length / p.jobs.length : null },
+    reasoning: null,
+    records: {},
   };
 }
 

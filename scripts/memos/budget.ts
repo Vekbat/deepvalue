@@ -12,7 +12,11 @@
 
 import type { Drafter, Price, Reviewer } from "./config";
 
-export interface TokenUsage { inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteTokens: number }
+/**
+ * What a request used. `inputTokens` is input not read from a cache; `cachedInputTokens` was read from one and
+ * `cacheWriteTokens` written to one. `reasoningTokens`, when the provider reports them, are part of `outputTokens`.
+ */
+export interface TokenUsage { inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteTokens: number; reasoningTokens?: number }
 export const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
 
 const bytes = (text: string) => Buffer.byteLength(text, "utf8");
@@ -35,11 +39,13 @@ export function charged(price: Price, usage: TokenUsage | null, ceiling: number,
 }
 
 /**
- * What a call cost, from the usage the API reported. Cache reads and writes are priced as Anthropic lists them
- * (a tenth and 1.25 times the input price) when the provider reports them, else as plain input.
+ * What a call cost, from the usage the API reported. Cache reads and writes are priced at the price's own multiples
+ * of the input price (OpenAI: 5% and 125%), else as Anthropic lists them (a tenth and 1.25 times). Reasoning is
+ * already in the output tokens.
  */
 export function actualCost(price: Price, usage: TokenUsage, discount = 1): number {
-  const input = usage.inputTokens * price.input + usage.cachedInputTokens * price.input * 0.1 + usage.cacheWriteTokens * price.input * 1.25;
+  const cache = price.cache ?? { read: 0.1, write: 1.25 };
+  const input = usage.inputTokens * price.input + usage.cachedInputTokens * price.input * cache.read + usage.cacheWriteTokens * price.input * cache.write;
   return (input + usage.outputTokens * price.output) / 1e6 * discount;
 }
 

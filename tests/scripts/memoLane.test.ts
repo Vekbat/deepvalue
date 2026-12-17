@@ -43,7 +43,7 @@ describe("memo lane: the plan calls nothing unless every switch allows it", () =
     ["the operator stop is on", { env: { DEEPVALUE_STOP: "true" } }, /DEEPVALUE_STOP is true/],
     ["no Anthropic key", { keys: { anthropic: false, openai: true } }, /No ANTHROPIC_API_KEY in the memo-ai environment/],
     ["no keys at all", { keys: { anthropic: false, openai: false } }, /No ANTHROPIC_API_KEY or OPENAI_API_KEY/],
-    ["no reviewer price", { env: { DEEPVALUE_MEMO_REVIEWER_PRICE: "" } }, /No price is configured for the reviewer gpt-6\.3-astra/],
+    ["a malformed reviewer price", { env: { DEEPVALUE_MEMO_REVIEWER_PRICE: "astra" } }, /No price is configured for the reviewer gpt-6\.3-astra/],
     ["a price for another model", { env: { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.2-astra:1/8" } }, /No price is configured for the reviewer/],
     ["an open proposal", { open: "https://github.com/Vekbat/deepvalue/pull/99" }, /still open/],
     ["an unreadable ledger", { monthToDate: null }, /could not be read from the ledger/],
@@ -94,8 +94,8 @@ describe("memo lane: the plan calls nothing unless every switch allows it", () =
       ...["ABNB", "ABT", "ACGL"].map((ticker) => ({ ticker, reason: "spending cap: left dated or withdrawn for a later run" })),
       { ticker: "ACN", reason: "withheld pending SEC review: no memo until the hold clears" },
     ]);
-    // The month cap binds the same way: $200 less what the ledger shows.
-    const month = planFor(tickers, { monthToDate: 200 - cap });
+    // The month cap binds the same way: the month cap less what the ledger shows.
+    const month = planFor(tickers, { monthToDate: open.cfg.monthCap - cap });
     expect(month.p.allowance!.dollars).toBeCloseTo(cap, 6);
     expect(month.p.jobs).toHaveLength(2);
   });
@@ -372,8 +372,8 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
 
   it("counts every timed-out review at its ceiling, so retries cannot take the run past its allowance (the $140 month repro)", async () => {
     // $140 spent this month, a $60 run cap and a $200 month cap: $60 to spend. Every first review attempt times out,
-    // and a timed-out request may still have run and been billed; every retry succeeds.
-    const env = { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:5/40" };
+    // and a timed-out request may still have run and been billed; every retry succeeds. Synchronous reviews.
+    const env = { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:5/40", DEEPVALUE_MEMO_RUN_CAP_USD: "60", DEEPVALUE_MEMO_MONTH_CAP_USD: "200", DEEPVALUE_MEMO_REVIEW_MODE: "sync" };
     const reviewer = mockReviewer((job, attempt) => attempt === 1 ? { id: job.id, ok: false, kind: "timeout", message: "The review timed out", usage: null }
       : job.id.startsWith("p") ? reject() : approve());
     const lane = await runLane(ALL, mockDrafter(), reviewer, { env, monthToDate: 140 });
@@ -396,7 +396,7 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
   });
 
   it("stops reviewing at the cap when timed-out reviews use it up", async () => {
-    const env = { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:5/40" };
+    const env = { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:5/40", DEEPVALUE_MEMO_RUN_CAP_USD: "60", DEEPVALUE_MEMO_MONTH_CAP_USD: "200", DEEPVALUE_MEMO_REVIEW_MODE: "sync" };
     // Every attempt times out: each memo's review costs two ceilings, and the plan held back one.
     const reviewer = mockReviewer((job) => job.id.startsWith("p") ? reject()
       : { id: job.id, ok: false, kind: "timeout", message: "The review timed out", usage: null });

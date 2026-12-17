@@ -1,10 +1,12 @@
 name: Memo lane
 
 # Rewrites the memos a data release withdrew, and reports weekly. Paid AI is off
-# unless the repository variable DEEPVALUE_MEMO_AI is "true", both keys are in
-# the memo-ai environment and the reviewer's price is configured; then each run
-# reserves its allowance (run and month caps) in the ledger before any call, and
-# reads the month's spend only from this workflow's own runs.
+# unless the repository variable DEEPVALUE_MEMO_AI is "true" and both keys are
+# in the memo-ai environment; then each run reserves its allowance (run and
+# month caps) in the ledger before any call, and reads the month's spend only
+# from this workflow's own runs. Reviews go to OpenAI as one batch; one still
+# running when a run stops waiting is collected by a later run (daily, or the
+# next release or dispatch), which publishes those memos instead of new ones.
 # Only the propose job can write, and it never merges. See docs/memos.md.
 on:
   workflow_run:
@@ -14,6 +16,8 @@ on:
   schedule:
     # Weekly status, Monday morning in New York.
     - cron: "0 14 * * 1"
+    # Daily: collect a review batch an earlier run left running. Nothing new is planned on this schedule.
+    - cron: "41 6 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -29,7 +33,8 @@ jobs:
     if: >-
       github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') ||
-       (github.event_name == 'workflow_dispatch' && inputs.mode == 'rewrite'))
+       (github.event_name == 'workflow_dispatch' && inputs.mode == 'rewrite') ||
+       (github.event_name == 'schedule' && github.event.schedule == '41 6 * * *' && vars.DEEPVALUE_MEMO_AI == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 350
     environment: memo-ai
@@ -55,6 +60,9 @@ jobs:
       DEEPVALUE_MEMO_RUN_CAP_USD: ${{ vars.DEEPVALUE_MEMO_RUN_CAP_USD }}
       DEEPVALUE_MEMO_MONTH_CAP_USD: ${{ vars.DEEPVALUE_MEMO_MONTH_CAP_USD }}
       DEEPVALUE_MEMO_REVIEWER_PRICE: ${{ vars.DEEPVALUE_MEMO_REVIEWER_PRICE }}
+      DEEPVALUE_MEMO_REVIEWER_EFFORT: ${{ vars.DEEPVALUE_MEMO_REVIEWER_EFFORT }}
+      DEEPVALUE_MEMO_REVIEW_MODE: ${{ vars.DEEPVALUE_MEMO_REVIEW_MODE }}
+      DEEPVALUE_MEMO_PILOT: ${{ vars.DEEPVALUE_MEMO_PILOT }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -84,9 +92,33 @@ jobs:
         run: |
           npm run prebuild
           npm run --silent memos:stale > "$RUNNER_TEMP/stale.json"
+      # Before anything is planned: a review batch an earlier run left running. Ended, it is read and settled, and
+      # this run publishes its memos instead of planning new ones; still running, this run calls nothing.
+      - name: Collect a review batch an earlier run left running (OpenAI, no paid call)
+        id: collect
+        if: steps.release.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STALE_FILE: ${{ runner.temp }}/stale.json
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: node --conditions=react-server --import tsx scripts/memos/run.ts collect
+      - name: Record the collected batch's settle in the ledger
+        if: steps.collect.outputs.settle != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.collect.outputs.settle }}
+          path: ${{ runner.temp }}/memo-lane/settle.json
+          if-no-files-found: error
+          retention-days: 62
+      - name: Confirm the settle is in the ledger
+        id: settled
+        if: steps.collect.outputs.mode == 'assemble'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --conditions=react-server --import tsx scripts/memos/run.ts ledger settled
       - name: Plan, and stop unless every switch, key, price and cap allows it
         id: plan
-        if: steps.release.outputs.released == 'true'
+        if: steps.collect.outputs.mode == 'plan' && github.event_name != 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
           STALE_FILE: ${{ runner.temp }}/stale.json
@@ -130,14 +162,15 @@ jobs:
         run: node --conditions=react-server --import tsx scripts/memos/run.ts guard
       - name: Review (OpenAI)
         if: steps.settled-review.outputs.ok == 'true'
-        # The lane starts no review after 120 minutes, and one takes at most 10, so it records its spend in time.
+        # Batch: the step waits 120 minutes for the batch and leaves it running after that. Synchronous: no review
+        # starts after 120 minutes and one takes at most 10. Either way it records its spend in time.
         timeout-minutes: 150
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts review
       - name: Apply edits, re-check and decide
         id: assemble
-        if: ${{ !cancelled() && steps.plan.outputs.go == 'true' }}
+        if: ${{ !cancelled() && (steps.plan.outputs.go == 'true' || steps.settled.outputs.confirmed == 'true') }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts assemble
       - name: Pin the new memos and check every memo
         if: steps.assemble.outputs.publish == 'true'
@@ -161,6 +194,17 @@ jobs:
           path: ${{ runner.temp }}/memo-lane/actual.json
           if-no-files-found: error
           retention-days: 62
+      - name: Keep what a later run needs to collect the review batch
+        if: ${{ always() && steps.ledger.outputs.pending == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: memo-pending-r${{ github.run_id }}-a${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/memo-lane/plan.json
+            ${{ runner.temp }}/memo-lane/drafts.json
+            ${{ runner.temp }}/memo-lane/review-batch.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload the proposal
         if: steps.patch.outputs.tree != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -172,7 +216,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload the lane's record for the status report
-        if: ${{ always() && steps.plan.outcome != 'skipped' }}
+        if: ${{ always() && (steps.plan.outcome != 'skipped' || steps.settled.outputs.confirmed == 'true') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: memo-result-${{ github.run_id }}-${{ github.run_attempt }}
@@ -227,8 +271,11 @@ jobs:
 
   status:
     needs: lane
-    # Weekly and on dispatch; after a refresh run only when the lane ran.
-    if: ${{ always() && github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || needs.lane.result != 'skipped') }}
+    # Weekly and on dispatch; after a refresh run only when the lane ran; never on the daily collection.
+    if: >-
+      ${{ always() && github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || needs.lane.result != 'skipped') &&
+      (github.event_name != 'schedule' || github.event.schedule == '0 14 * * 1') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -241,6 +288,9 @@ jobs:
       DEEPVALUE_MEMO_RUN_CAP_USD: ${{ vars.DEEPVALUE_MEMO_RUN_CAP_USD }}
       DEEPVALUE_MEMO_MONTH_CAP_USD: ${{ vars.DEEPVALUE_MEMO_MONTH_CAP_USD }}
       DEEPVALUE_MEMO_REVIEWER_PRICE: ${{ vars.DEEPVALUE_MEMO_REVIEWER_PRICE }}
+      DEEPVALUE_MEMO_REVIEWER_EFFORT: ${{ vars.DEEPVALUE_MEMO_REVIEWER_EFFORT }}
+      DEEPVALUE_MEMO_REVIEW_MODE: ${{ vars.DEEPVALUE_MEMO_REVIEW_MODE }}
+      DEEPVALUE_MEMO_PILOT: ${{ vars.DEEPVALUE_MEMO_PILOT }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

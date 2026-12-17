@@ -178,20 +178,22 @@ describe("memo lane: the spending guard", () => {
     expect(cfg.drafter.overheadTokens).toBeGreaterThan(1500);
     expect(draftCeiling(cfg.drafter, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.drafter.overheadTokens) * 2 + 16000 * 10) / 1e6 / 2, 12);
     expect(draftCeiling({ ...cfg.drafter, price: null }, "", "")).toBe(Infinity);
-    expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.reviewer.overheadTokens) * 1.25 + 12000 * 10) / 1e6, 12);
+    // The reviewer's reservation uses its whole 25,000-token output limit, reasoning included.
+    expect(cfg.reviewer.maxOutputTokens).toBe(25_000);
+    expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.reviewer.overheadTokens) * 1.25 + 25000 * 10) / 1e6, 12);
     expect(actualCost({ input: 2, output: 10 }, { inputTokens: 1e6, outputTokens: 1e6, cachedInputTokens: 1e6, cacheWriteTokens: 1e6 }, 0.5))
       .toBeCloseTo((2 + 10 + 0.2 + 2.5) / 2, 9);
   });
 
   it("takes the reviewer's price only for exactly its model, and caps only as plain dollar amounts", () => {
-    expect(reviewerPrice("gpt-6.3-astra:5/40", "gpt-6.3-astra")).toEqual({ input: 5, output: 40 });
+    expect(reviewerPrice("gpt-6.3-astra:5/40", "gpt-6.3-astra")).toEqual({ input: 5, output: 40, cache: { read: 0.05, write: 1.25 } });
     expect(reviewerPrice("gpt-6.3-astra:0/40", "gpt-6.3-astra")).toBeNull();
     expect(reviewerPrice("gpt-6.3:5/40", "gpt-6.3-astra")).toBeNull();
     expect(reviewerPrice(undefined, "gpt-6.3-astra")).toBeNull();
     expect(dollars(undefined, 60)).toBe(60);
     expect(dollars(" 75.50 ", 60)).toBe(75.5);
     for (const bad of ["1e9", "60 USD", "$60", "-1", "Infinity"]) expect(() => dollars(bad, 60)).toThrow();
-    expect(config()).toMatchObject({ runCap: 60, monthCap: 200, maxFailureShare: 0.2 });
+    expect(config()).toMatchObject({ runCap: 100, monthCap: 120, maxFailureShare: 0.2, pilot: false, maxMemos: 300 });
     expect(config({ DEEPVALUE_MEMO_RUN_CAP_USD: "25", DEEPVALUE_MEMO_MONTH_CAP_USD: "80" })).toMatchObject({ runCap: 25, monthCap: 80 });
   });
 
@@ -305,8 +307,12 @@ const last: LaneResult = {
   schema: 1, decision: "none", reasons: ["The reviewer approved the planted advice fault."],
   memos: [{ ticker: "ABBV", outcome: "rejected", detail: ["reviewer rejected: wrong | direction"] }, { ticker: "ACN", outcome: "deferred", detail: ["withheld"] }],
   planted: [{ fault: "advice", ticker: "KO", code: "caught", reviewer: "approve", reviewerCaught: false }],
-  counts: { attempted: 2, rewritten: 0, rejected: 1, failed: 1, deferred: 1, dated: 4, withdrawn: 3 },
+  counts: { attempted: 2, rewritten: 0, rejected: 1, failed: 1, deferred: 1, pending: 0, dated: 4, withdrawn: 3 },
   spend: { drafts: 0.1, reviews: 0.25, total: 0.35, allowance: 60, usage: { drafts: usage(1, 1), reviews: usage(1, 1) }, unknown: { requests: 0, dollars: 0 } },
+  reserved: 1.6,
+  review: { mode: "batch", model: "gpt-6.3-astra", effort: "medium", batch: "batch_abc", collected: null },
+  rates: { reviewed: 1, reject: 1, redraft: 0.5 },
+  reasoning: { reviews: 4, total: 9000, max: 4000 },
   records: {},
 };
 
@@ -323,7 +329,13 @@ describe("memo lane: status", () => {
     expect(text).toContain("Paid AI: **off** (DEEPVALUE_MEMO_AI is not set to true)");
     expect(text).toContain("Anthropic missing, OpenAI present");
     expect(text).toContain("price $1.25 in / $10.00 out per million tokens");
-    expect(text).toContain("Caps: $60.00 a run, $200.00 a month.");
+    expect(text).toContain("Caps: $100.00 a run, $120.00 a month.");
+    expect(text).toContain("Reviews: Astra 6.3 (gpt-6.3-astra), medium effort, through OpenAI's Batch API, up to 25,000 output tokens");
+    // What the pilot measures, from the last run's record.
+    expect(text).toContain("Reviews: OpenAI Batch (batch_abc), gpt-6.3-astra at medium effort.");
+    expect(text).toContain("Reasoning tokens: 9,000 over 4 review(s), 2,250 on average, at most 4,000.");
+    expect(text).toContain("Reject rate 100% of 1 reviewed draft(s); redraft rate 50%.");
+    expect(text).toContain("Actual $0.35 against $1.60 reserved for the first attempts (allowance $60.00).");
     expect(text).toContain("$0.35 this month across 1 run attempt(s)");
     expect(text).toContain("Current: 497. Dated and still shown: 2. Withdrawn: 2. Not attached because the ticker now names another issuer: 1.");
     expect(text).toContain("attempted 2, rewritten 0, rejected 1, failed 1, deferred 1");
@@ -335,7 +347,7 @@ describe("memo lane: status", () => {
   it("says plainly when the ledger cannot be read, the price is missing, or no run is on record", () => {
     const text = statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] },
       ledger: { error: "Run 300 attempt 1 ran a paid step and has no ledger record" }, last: null,
-      config: config({ DEEPVALUE_MEMO_REVIEWER_PRICE: "" }), keys: null, month: "2026-12" });
+      config: config({ DEEPVALUE_MEMO_REVIEWER_PRICE: "astra" }), keys: null, month: "2026-12" });
     expect(text).toContain("The ledger could not be read or verified: Run 300 attempt 1 ran a paid step and has no ledger record. The lane spends nothing until it can be.");
     expect(text).toContain("**not configured**, so the lane will not call it");
     expect(text).toContain("not yet checked (no lane run is on record)");
@@ -450,10 +462,12 @@ describe("memo lane: the workflow", () => {
     expect(permissions(job("post-status"))).toEqual(["actions: read", "issues: write"]);
   });
 
-  it("exposes each key to one step only, in the one job with the environment", () => {
-    for (const [secret, name] of [["ANTHROPIC_API_KEY", "Draft (Anthropic Batches)"], ["OPENAI_API_KEY", "Review (OpenAI)"]]) {
-      expect(workflow.split(`\${{ secrets.${secret} }}`)).toHaveLength(2);
-      expect(step(job("lane"), name!)).toContain(`${secret}: \${{ secrets.${secret} }}`);
+  it("exposes each key only to the steps that call its service, in the one job with the environment", () => {
+    const uses = { ANTHROPIC_API_KEY: ["Draft (Anthropic Batches)"],
+      OPENAI_API_KEY: ["Collect a review batch an earlier run left running (OpenAI, no paid call)", "Review (OpenAI)"] };
+    for (const [secret, names] of Object.entries(uses)) {
+      expect(workflow.split(`\${{ secrets.${secret} }}`)).toHaveLength(names.length + 1);
+      for (const name of names) expect(step(job("lane"), name)).toContain(`${secret}: \${{ secrets.${secret} }}`);
     }
     expect(workflow.match(/environment:/g)).toHaveLength(1);
     expect(job("lane")).toContain("environment: memo-ai");
