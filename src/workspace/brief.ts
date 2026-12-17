@@ -10,6 +10,7 @@ import type { MemoFactsInput } from "./memoFacts";
 import { longDate, percent, perShare } from "./format";
 import { caseValuationNotice } from "./valuationNotice";
 import { heldValuation, holdReason, type FilingHold } from "@/data/universe/filingHolds";
+import type { DatedPin } from "./datedMemo";
 
 export interface SavedBrief {
   digest: string;
@@ -27,7 +28,9 @@ export function reviewKey(ticker: string, brief: SavedBrief) {
 
 // Keep the edited text in one place. Each refreshed snapshot either pins an
 // approved revision or stores a deterministic interpretation for that issuer.
-export type PublishedBrief = { digest: string; reviewDigest: string } | (SavedBrief & { reviewReasons?: string[] });
+// The interpretation keeps a dated pin to the reviewed memo it replaced: shown
+// beneath it as dated research, or withdrawn with its stale reasons (datedMemo.ts).
+export type PublishedBrief = { digest: string; reviewDigest: string } | (SavedBrief & { reviewReasons?: string[]; dated?: DatedPin });
 
 export async function resolveBrief(ticker: string, entry?: PublishedBrief, draft?: SavedBrief): Promise<SavedBrief | undefined> {
   if (!entry) return undefined;

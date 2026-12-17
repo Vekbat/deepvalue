@@ -39,6 +39,8 @@ export type FigureSource =
   | { kind: "input"; basis: string; overrides?: "dcf" | "lbo" }
   /** Something the analyst entered that is not a figure: a name, a date. */
   | { kind: "entry"; note: string }
+  /** A figure as stored with a reviewed memo at its close (src/workspace/datedMemo.ts): not updated after that close. */
+  | { kind: "stored"; asOf: string; note: string }
   | { kind: "model"; formula: string; terms?: Term[] }
   | { kind: "missing"; reason: string };
 

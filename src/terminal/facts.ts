@@ -3,7 +3,7 @@ import type { ScreenRow as Base } from "@/components/landing/screen";
 import type { ScreenRow } from "./catalog";
 import { savedMultiples } from "@/data/reference/peerMultiples";
 import countries from "@/data/reference/countries.json";
-import { latestPeriodic } from "@/data/universe/filingHolds";
+import { coveringReport, latestPeriodic } from "@/data/universe/filingHolds";
 const ratio = (a?: number | null, b?: number | null) => (a != null && b != null && b > 0 ? a / b : null);
 const sum = (a?: number | null, b?: number | null) => (a != null && b != null ? a + b : null);
 const diff = (a?: number | null, b?: number | null) => (a != null && b != null ? a - b : null);
@@ -35,6 +35,8 @@ export function enrich(row: Base, company: CompanyFinancials | null, cik: string
     accession: latest?.accession ?? null,
     retrievedAt: company?.source.retrievedAt ?? null,
     periodEnd: company?.ltm.incomeStatement?.date ?? null,
+    // The issuer's own 10-Q or 10-K its figures run latest from: what a hold or note expires on (filingReflected).
+    covers: company ? coveringReport(company) : null,
     revenue: m?.revenue ?? null,
     ebitda: m?.ebitda ?? null,
     enterprise: sum(market, m?.netDebtAndOtherClaims),

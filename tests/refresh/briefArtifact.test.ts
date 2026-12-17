@@ -27,6 +27,25 @@ it("admits all, some or no pins while still requiring an entry for every issuer"
   expect(() => parseArtifact("briefs", { APD: local }, issuers)).toThrow();
 });
 
+it("admits a dated pin to the reviewed memo a brief replaces, shown or withdrawn by a named rule", () => {
+  const issuers = new Set(["APD", "HCA"]);
+  const dated = { digest: "d".repeat(64), reviewDigest: "e".repeat(64), asOf: "2026-12-11", cik: "0000002969", company: "Air Products" };
+  const rows = (pin: unknown) => ({ APD: { ...local, dated: pin }, HCA: local });
+  const since = { withdrawn: "2026-12-18" };
+  for (const pin of [dated, { ...dated, stale: ["filing-hold"], withdrawn: dated.asOf }, { ...dated, ...since, stale: ["price-move"] }, { ...dated, ...since, stale: ["filing-hold", "new-report", "age"] }])
+    expect(() => parseArtifact("briefs", rows(pin), issuers)).not.toThrow();
+  for (const pin of [{ ...dated, ...since, stale: [] }, { ...dated, ...since, stale: ["price moved"] }, { ...dated, asOf: "Dec 11" },
+    { ...dated, reviewDigest: undefined }, { ...dated, memo: local.memo },
+    // A withdrawal names its reasons and the first close it was made at: both or neither.
+    { ...dated, stale: ["price-move"] }, { ...dated, ...since }, { ...dated, stale: ["age"], withdrawn: "2026-12-10" },
+    { ...dated, stale: ["age"], withdrawn: "Dec 18" },
+    // It names the issuer the memo is about.
+    { ...dated, cik: undefined }, { ...dated, cik: "2969" }, { ...dated, company: "" }, { ...dated, company: undefined }])
+    expect(() => parseArtifact("briefs", rows(pin), issuers)).toThrow();
+  // Only a local brief carries one: a current pin is the memo itself.
+  expect(() => parseArtifact("briefs", { APD: { ...pin, dated }, HCA: local }, issuers)).toThrow();
+});
+
 it("admits a memo without sections only as a withheld valuation", () => {
   type Memo = typeof local.memo;
   const memo = (changes: Partial<Memo>) => ({ ...briefs, APD: { ...local, memo: { ...local.memo, ...changes } } });

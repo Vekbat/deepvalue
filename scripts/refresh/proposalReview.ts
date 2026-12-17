@@ -4,7 +4,7 @@ import { overrideHolds } from "./overrideGuards";
 import { betaLimit, explainChanges, isRiskField, riskNoise, slopeNoise } from "./liveStage";
 import { type RiskReview, reviewed } from "./riskReviews";
 import { PendingFilings, withheldAnomaly } from "./pendingFilings";
-import { filingLabel, filingLink, heldValuation } from "../../src/data/universe/filingHolds";
+import { filingLabel, filingLink, heldValuation, noteTitle } from "../../src/data/universe/filingHolds";
 
 export type ReviewInput = {
   rows: ReturnType<typeof compare>;
@@ -43,9 +43,9 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
         ticker,null,null,"info");
     }
   }
-  // Published normally, with a cited note until a periodic report reflects the release.
+  // Published normally, with a cited note until a periodic report reflects the filing.
   for(const {ticker,event} of register?.releases ?? [])
-    add("filings","earnings release on the filed statements: "+filingLabel(event)+" "+filingLink(event),ticker,null,null,"info");
+    add("filings",noteTitle(event).toLowerCase()+" on the filed statements: "+filingLabel(event)+" "+filingLink(event),ticker,null,null,"info");
   const anomaly=register && report.priorRegister!==undefined ? withheldAnomaly(register,PendingFilings.parse(report.priorRegister)) : null;
   if(anomaly) add("filings",anomaly,null,null,null,"info");
   for(const row of rows) {

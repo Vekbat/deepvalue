@@ -4,7 +4,8 @@ import { decemberReviews, reviewedEvents, type Disposition, type Evidence, type 
 import { EventEvidence, reviewEventEvidence } from "./eventEvidence";
 import { Activity } from "./secActivity";
 import type { EventTarget, PeriodicTarget } from "./submissionWindow";
-import { filingLabel, releaseReflected } from "../../src/data/universe/filingHolds";
+import { filingLabel, filingReflected, type StatementBasis } from "../../src/data/universe/filingHolds";
+import { filingRoute, noteKind } from "../../src/data/universe/filingRules";
 import { isMember, PendingFilings, pendingEvents, PERIODIC_AMENDMENT, RECEIPT_ISSUERS, workspaceTicker, type PendingEvent } from "./pendingFilings";
 
 const previousClose = "2026-12-08";
@@ -23,38 +24,34 @@ type EventReview = EventTarget & {
   periodicAccession: string | null;
 };
 
-// Only narrow, single-purpose metadata can use a standing route. In particular
-// 7.01 / 8.01 can cover acquisitions and buybacks, a 424B3 can cover a merger,
-// and a Schedule 13D may disclose an asset sale. Never infer a closing from a
-// registration or merger communication. An amendment gets its own review.
-function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=false) {
-  // An amendment gets its own review, a passive holder's included: only the original Schedule 13G is routine.
-  if (event.form === "SCHEDULE 13G") return "historical";
-  if (event.form !== "8-K" && event.form !== "8-K/A") return "unresolved";
-  const items = event.items.filter(x => x !== "9.01");
-  // Vote results, blackout notices and nomination deadlines carry no valuation
-  // input, in an original or an amendment: an 8-K/A for Item 5.07 commonly adds
-  // the say-on-pay frequency decision. Any other amended item stays unresolved.
-  if (items.length && items.every(x => ["5.04", "5.07", "5.08"].includes(x))) return "governance";
-  if (event.form !== "8-K") return "unresolved";
-  // A plain results announcement (Item 2.02, optionally 9.01) leaves the model
-  // on the last filed statements; no figure from the release is used. With any
-  // periodic filing for this issuer in the window, reconciliation or review is
-  // still required. The release text is never read: only the items and the
-  // window decide, so exhibit wording can neither clear nor reconcile a release.
-  if (event.classification === "results" && items.join(",") === "2.02" && !reports.length) return "filed-basis";
-  if (verifiedResults && items[0] === "2.02") {
-    // Results are an announcement, never a substitute for tagged accounts.
-    // Pair only a sole, contemporaneous original report. Mapping, period and
-    // statement checks still apply independently to every periodic accession.
-    const report = reports[0];
-    if (reports.length === 1 && /^(10-K|10-Q)$/.test(report.form) &&
-        report.accepted.slice(0, 10) === event.accepted.slice(0, 10) &&
-        report.period <= event.filed && Date.parse(event.filed) - Date.parse(report.period) <= 100 * 86400000) {
-      return "reconciled";
-    }
-  }
-  return "unresolved";
+// The standing rules by form and item (src/data/universe/filingRules.ts, plan P1). Only narrow, single-purpose
+// metadata clears: 7.01 / 8.01 can cover acquisitions and buybacks, a 424B3 can cover a merger, so neither clears by
+// rule. Never infer a closing from a registration or merger communication: a pending deal publishes standalone values
+// with a cited note, and a completion (Item 2.01 or 5.01) withholds. A Schedule 13D and a Form 25 wait for their
+// structured document (eventEvidence.ts).
+function route(event: EventTarget, reports: readonly PeriodicTarget[]) {
+  const rule = filingRoute(event);
+  if (rule.kind === "clear") return rule.disposition;
+  if (rule.kind === "note") return "filed-basis";
+  if (rule.kind !== "release") return "unresolved";
+  // An earnings release (Item 2.02, with 7.01 and 9.01 at most) never feeds a figure to the model, and its text is never
+  // read: only its items and the window decide, so exhibit wording can neither clear nor reconcile it. The issuer's own
+  // 10-Q or 10-K for the period it announces, accepted in the same window, supersedes it: that report carries the same
+  // results as filed statements, and the mapping step reconciles it on its own (plan P2, decision D5). Without one the
+  // release publishes on the last filed statements with its cited note.
+  return supersedingReport(event, reports) ? "reconciled" : "filed-basis";
+}
+
+const DAY = 86_400_000;
+/**
+ * The report that supersedes an earnings release: the issuer's own original 10-Q or 10-K in this window (same CIK), for
+ * a period that ended on or before the release and at most 100 days before it, the only such report. A 10-K/A or
+ * 10-Q/A, a report for an older period or a second candidate supersedes nothing: the release keeps its note.
+ */
+export function supersedingReport(event: EventTarget, reports: readonly PeriodicTarget[]): PeriodicTarget | undefined {
+  const own = reports.filter(report => report.cik === event.cik && /^10-[KQ]$/.test(report.form) &&
+    report.period <= event.filed && Date.parse(event.filed) - Date.parse(report.period) <= 100 * DAY);
+  return own.length === 1 ? own[0] : undefined;
 }
 
 /** An unresolved event withholds only its issuer, whatever its form and however
@@ -126,29 +123,33 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
         // A carried filing is never re-routed by this week's classifier or
         // periodic reports. Only an explicit, evidence-bound review clears it.
         //
-        // Amendments (policy, Dec 16 2026) clear on exactly two routes, both `governance`. route() clears an 8-K/A
-        // whose only items are 5.04, 5.07 or 5.08 (with 9.01), as it does the original: vote results, blackout notices
-        // and nomination deadlines carry no valuation input. The evidence screen clears an 8-K/A whose only items are
-        // 5.02 (with 7.01 and 9.01 at most) when its full text, explanatory note and exhibit describe an officer or
-        // director change and state no transaction, money amount, share count or pay (eventEvidence.ts). Any other
-        // amendment, and any 5.02 amendment the screen rejects, stays unresolved. An amended event filing then
-        // withholds only its issuer, under its "/A" form, as its original would (owner decision D1, Dec 17 2026);
-        // siteLevel holds the whole release only for a periodic report's amendment (20-F/A, 40-F/A). Some amendments
-        // never reach this queue (submissionWindow.ts), like their originals: insider forms 3, 4, 5 and 144 and pricing
-        // supplements 424B2 and FWP (the latter queued when the description names a transaction), and untagged 13F-HR,
-        // 11-K and ARS filings, none a valuation input.
+        // Amendments follow the standing rules like originals (filingRules.ts): an 8-K/A whose only items are 5.04,
+        // 5.07 or 5.08 (with 9.01) clears as `governance`, a Schedule 13G/A as `historical`, an amended deal filing
+        // takes the deal note, and a Schedule 13D/A or Form 25 amendment is read from its XML. An 8-K/A whose only
+        // item is 5.02 (with at most 7.01 and 9.01) withholds unless the evidence screen finds its full text, explanatory note and exhibit describe
+        // an officer or director change and state no transaction, money amount, share count or pay (eventEvidence.ts).
+        // An amendment listing a tripwire item, or an unknown form's (OTHER/A), withholds only its issuer, under its
+        // "/A" form (owner decision D1, Dec 17 2026); any other takes the generic note (D6). siteLevel holds the whole
+        // release for a periodic report's amendment (20-F/A, 40-F/A). Some amendments never reach this queue
+        // (submissionWindow.ts), like their originals: insider forms 3, 4, 5 and 144 and pricing supplements 424B2 and
+        // FWP (the latter queued when the description names a transaction), and untagged 13F-HR, 11-K and ARS filings,
+        // none a valuation input.
         row.disposition = route(event, reports);
-        if (row.disposition === "unresolved" && documents.length) {
+        // A document may settle only a filing no rule withholds: never a tripwire item, a withheld form or an unknown one.
+        const settles = ["document", "review"].includes(filingRoute(event).kind);
+        if (row.disposition === "unresolved" && settles && documents.length) {
           const decision = reviewEventEvidence(symbol, event, documents);
-          if (decision?.disposition==="results") {
-            row.disposition=route(event,reports,true);
-            row.sources=decision.sources;
-          } else if(decision) Object.assign(row,decision);
+          if (decision) Object.assign(row, decision);
         }
-        if (row.disposition === "reconciled") row.periodicAccession = reports[0].accession;
+        // A filing no rule covers and no document cleared publishes on the filed statements with a generic cited note
+        // (owner decision D6, Dec 17 2026), except where an issuer hold is the only safe outcome: a periodic report's
+        // amendment, the receipt issuer and the December archive window keep the whole release held (siteLevel).
+        if (row.disposition === "unresolved" && noteKind(event) === "filing" && !siteLevel(event, ticker, coversArchive))
+          row.disposition = "filed-basis";
+        if (row.disposition === "reconciled") row.periodicAccession = supersedingReport(event, reports)!.accession;
         if (row.disposition === "filed-basis") {
-          // Cited, so the page, the Terminal, the memo and the workbook name the release they do not yet reflect.
-          row.note = "Results announcement only (" + filingLabel(event) + "). Retain filed statements until reconciled.";
+          // Cited, so the page, the Terminal, the memo and the workbook name the filing they do not yet reflect.
+          row.note = filedBasisNote(event);
           if (isMember(ticker)) filedBasis.push({ symbol, ticker, event });
         }
       }
@@ -171,7 +172,8 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
   filedBasis.sort((a,b) => key(a.symbol,a.event.accession).localeCompare(key(b.symbol,b.event.accession), "en-US"));
   withheld.sort();
   site.sort();
-  const holds = [...site, ...pending.map(p => unresolved(key(p.symbol, p.event.accession), p.event) + "withholds " + p.ticker)].sort();
+  const holds = [...site, ...pending.map(p => unresolved(key(p.symbol, p.event.accession), p.event) + "withholds " + p.ticker +
+    withholdRule(p.event))].sort();
   return { reviews, holds, site, withheld, pending, filedBasis, released, carried: pendingEvents(register).length,
     digest: digest({ previous: a.previous, session: a.session, reviews, holds: site, withheld, pending }) };
 }
@@ -223,14 +225,16 @@ export function carriedClearance(symbol: string, event: EventTarget, session: st
 }
 
 /**
- * Completeness of a new register against the published one: every filing that leaves it was cleared by a reviewed
- * decision on record (carriedClearance), and every earnings release note that leaves it is reflected by a 10-Q or
- * 10-K for that issuer filed on or after the release, in the statements this release saves (`latestFiled`, the
- * issuer's own latest periodic report). An empty register after a populated one therefore needs evidence for each
- * filing, and an entry it keeps must match the published entry in every field. Throws on the first gap.
+ * Completeness of a new register against the published one. Every filing that leaves it has a recorded reason: a
+ * reviewed decision on record that clears it (carriedClearance), or the statements this release saves for its issuer
+ * reflect it (`statements`: the issuer's own 10-Q or 10-K whose figures run latest, for a period ending on or after the
+ * filing; filingReflected, plan P3). Every note that leaves it is reflected the same way. Neither the date the last
+ * twelve months end nor a report's filing date is evidence, and a report for an older period clears nothing (audit I8). An empty register after a populated one therefore needs
+ * evidence for each filing, and an entry it keeps must match the published entry in every field. Throws on the first gap.
  */
 export function verifyCleared(register: PendingFilings, prior: PendingFilings,
-  latestFiled: (ticker: string) => string | null, decisions: readonly ReviewedEvent[] = reviewedEvents) {
+  statements: (ticker: string) => Pick<StatementBasis, "covers"> | null,
+  decisions: readonly ReviewedEvent[] = reviewedEvents) {
   // An entry the register keeps must be the published one exactly: its issuer and every field of the filing (the event
   // digest), so a changed filing date cannot retire a note, or a changed form or item re-route a filing, unseen.
   const kept = (rows: readonly { symbol: string; ticker: string; event: EventTarget }[]) =>
@@ -244,19 +248,34 @@ export function verifyCleared(register: PendingFilings, prior: PendingFilings,
     const { symbol, ticker, event } = row;
     const retained = listed.get(key(symbol, event.accession));
     if (retained) { unchanged(row, retained); continue; }
+    if (filingReflected(event, statements(ticker))) continue;
     const reason = carriedClearance(symbol, event, register.asOf, decisions);
-    if (reason) throw Error(ticker + " " + event.accession + " left the register without clearance: " + reason);
+    if (reason) throw Error(ticker + " " + event.accession + " left the register without clearance: " + reason +
+      ", and the saved statements include no 10-Q or 10-K for a period ending on or after " + event.filed);
   }
   const noted = kept(register.releases);
   for (const release of prior.releases) {
     const retained = noted.get(key(release.symbol, release.event.accession));
     if (retained) { unchanged(release, retained); continue; }
-    if (!releaseReflected(release, latestFiled(release.ticker)))
+    if (!filingReflected(release.event, statements(release.ticker)))
       throw Error(release.ticker + " " + release.event.accession + " release note removed before a periodic report reflects it");
   }
 }
 
+/** The review's note for a filing on the filed statements, by the rule that put it there (filingRules.ts noteKind). */
+function filedBasisNote(event: EventTarget) {
+  const kind = noteKind(event);
+  if (kind === "deal") return "Pending transaction filing (" + filingLabel(event) + "). Values stay standalone on the filed statements.";
+  if (kind === "filing") return "Filing not yet reviewed (" + filingLabel(event) + "). Values stay on the filed statements and do not reflect it.";
+  return "Results announcement only (" + filingLabel(event) + "). Retain filed statements until reconciled.";
+}
+
 const unresolved = (id: string, event: EventTarget) => id + " unresolved SEC event (" + event.form + " " + event.items.join(",") + "): ";
+/** The standing rule that withholds a filing, when one does: " by rule (Item 2.01, completed acquisition or disposition)". */
+function withholdRule(event: EventTarget) {
+  const rule = filingRoute(event);
+  return rule.kind === "withhold" ? " by rule (" + rule.rule + ")" : "";
+}
 
 /** A reviewed decision cites the filing's own documents on sec.gov by content hash. */
 export function validSources(accession: string, sources: Evidence[]) {

@@ -1,5 +1,5 @@
 import { reviewedAsOf } from "@/workspace/researchIndex";
-import { savedMemoFor } from "@/workspace/savedMemos";
+import { datedMemoFor, savedMemoFor } from "@/workspace/savedMemos";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CoverageProvider, type CompanyCoverage } from "@/components/shell/Coverage";
@@ -140,6 +140,12 @@ export default async function CompanyPage({ params, searchParams }: PageProps) {
   // A held issuer's reviewed memo, and the evidence it was written from, describe a valuation that is not published.
   const held = result.kind === "operating" ? Boolean(result.data.lens?.filingHold) : Boolean(result.data.filingHold);
   result.data.savedMemo = held ? undefined : await savedMemoFor(symbol).catch(() => undefined);
+  // Once the evidence has moved on, the reviewed memo as dated research beneath the live brief, or why it is being
+  // refreshed. Never for a held issuer: its page keeps no reviewed memo and states no value beyond the held one. Only
+  // for the issuer the memo is about, by CIK: a ticker given to another company shows none.
+  const dated = held ? undefined : await datedMemoFor(symbol, cik).catch(() => undefined);
+  if (dated && "dated" in dated) result.data.datedMemo = dated.dated;
+  if (dated && "refresh" in dated) result.data.memoRefresh = dated.refresh;
   // A saved company valued on a different lens says so in the company bar, with why.
   const entry = universeEntry(decodeTicker(ticker));
   const note = entry ? lensNote(entry) : null;

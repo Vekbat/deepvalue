@@ -204,7 +204,7 @@ function Frame({ initialView }: { initialView: string }) {
           {previousCases && <CaseComparison previous={previousCases} current={inputs} />}
           {/* The Overview states the hold itself; every other view repeats the cited notice. */}
           {lens?.filingHold && view !== "overview" && <FilingHoldNotice hold={lens.filingHold} id="filing-hold-heading" />}
-          {lens?.filedReleases && <FiledReleaseNotice releases={lens.filedReleases} basis={statementBasis(company)} />}
+          {!lens?.filingHold && lens?.filedReleases && <FiledReleaseNotice releases={lens.filedReleases} basis={statementBasis(company)} />}
           {view === "overview" && <OverviewTab onOpen={selectView} />}
           {view === "financials" && <FinancialsTab />}
           {/* A held issuer shows no current valuation on any view: the valuation views wait for a reviewer's decision. */}

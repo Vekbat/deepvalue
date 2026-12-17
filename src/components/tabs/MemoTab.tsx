@@ -5,8 +5,9 @@ import type { Memo } from "@/ai/memo";
 import { memoSegments, memoText, type MemoCheck } from "@/ai/memoText";
 import { matchingMemo, memoByline, modelBrief, unsupportedDates, validBriefQuote } from "@/workspace/brief";
 import { MemoEvidence } from "./MemoEvidence";
-import { MemoArticle, renderMemoProse } from "./MemoArticle";
+import { MemoArticle, memoAmount, renderMemoProse } from "./MemoArticle";
 import { ResearchLink } from "./SavedBrief";
+import { DatedMemoLink, DatedMemoSection, MemoRefreshNotice, verifiedDated } from "./DatedMemo";
 import { longDate } from "@/workspace/format";
 import { useAiStatus } from "@/components/ai/useAiStatus";
 import { Exhibit } from "@/components/ui/Exhibit";
@@ -85,7 +86,7 @@ function sourceOf(fact: ModelFact): FigureSource {
 }
 
 /** One figure in the memo's prose: selectable when it was found among the model's results, struck out when not. */
-function MemoFigure({ id, text, fact, wasUnsupported, now }: { id: string; text: string; fact: ModelFact | null; wasUnsupported: boolean; now: string | null }) {
+function MemoFigure({ id, text, amount, fact, wasUnsupported, now }: { id: string; text: string; amount: string; fact: ModelFact | null; wasUnsupported: boolean; now: string | null }) {
   const { store } = useWorkspace();
   const selected = useWorkspaceState((state) => state.selected?.id === id);
   if (!fact) {
@@ -109,8 +110,9 @@ function MemoFigure({ id, text, fact, wasUnsupported, now }: { id: string; text:
       data-cell-id={id}
       data-source={source.kind}
       aria-pressed={selected}
-      aria-label={`${text}: ${fact.label}. Show where it comes from.`}
-      onClick={() => store.getState().select({ id, label: fact.label, period: "As stated in the memo", display: text, source })}
+      aria-label={`${amount}: ${fact.label}. Show where it comes from.`}
+      // With its scale, as written: "$1,340 million", never "$1,340".
+      onClick={() => store.getState().select({ id, label: fact.label, period: "As stated in the memo", display: amount, source })}
     >
       {text}
     </button>
@@ -119,10 +121,12 @@ function MemoFigure({ id, text, fact, wasUnsupported, now }: { id: string; text:
 
 /** Prose with every figure in it traced to the fact it came from. */
 function Prose({ id, text, reading }: { id: string; text: string; reading: Reading }): ReactNode {
-  return renderMemoProse(memoSegments(text, reading), (segment, i) => (
+  const segments = memoSegments(text, reading);
+  return renderMemoProse(segments, (segment, i) => (
     <MemoFigure
       id={`memo/${id}/${i}`}
       text={segment.text}
+      amount={memoAmount(segments, i)}
       fact={segment.fact === null ? null : reading.facts[segment.fact]!}
       wasUnsupported={reading.unsupportedAtWriting.includes(segment.text)}
       now={segment.fact === null && !reading.unsupportedAtWriting.includes(segment.text) ? nowValue(segment.text, reading) : null}
@@ -134,7 +138,7 @@ const plural = (count: number, one: string, many: string): string => (count === 
 
 /** The reviewed memo while the model still matches its evidence, else the current model interpretation; optional custom AI prose after edits. */
 export function MemoTab() {
-  const { company, subject, quote, results, comps, precedents, notes, store, lens, edited, reviewedAsOf, savedMemo } = useWorkspace();
+  const { company, subject, quote, results, comps, precedents, notes, store, lens, edited, reviewedAsOf, savedMemo, datedMemo, memoRefresh } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const status = useAiStatus();
   const name = company.identity.name;
@@ -142,6 +146,10 @@ export function MemoTab() {
   // Held for an unresolved SEC filing: no reviewed memo and no custom AI memo, since either would describe a valuation
   // that is not published. The server refuses one too (src/app/api/ai/memo/route.ts).
   const held = Boolean(lens?.filingHold);
+  // Once the evidence has moved on: the reviewed memo as dated research beneath the live brief, read from its own
+  // stored evidence whatever is on screen, or why it was withdrawn. Never for a held issuer.
+  const dated = useMemo(() => (held ? undefined : verifiedDated(datedMemo, company.identity.cik)), [held, datedMemo, company.identity.cik]);
+  const refresh = held ? undefined : memoRefresh;
 
   const evidence = useMemo(() => ({ company, subject, quote, inputs, results, comps, precedents, notes, lens }), [company, subject, quote, inputs, results, comps, precedents, notes, lens]);
   const invalidQuote = quote !== null && !validBriefQuote(ticker, quote);
@@ -262,12 +270,16 @@ export function MemoTab() {
       ? "Written from the saved assumptions and filings, and checked against them. Edit the model to test a different case. For educational use only."
       : "Saved assumptions and filings. Edit the model to test a different case. For educational use only.";
 
-  const research = <ResearchLink ticker={ticker} asOf={reviewedAsOf} />;
+  const research = <><ResearchLink ticker={ticker} asOf={reviewedAsOf} compact={Boolean(dated)} /><DatedMemoLink dated={dated} /></>;
+  const datedSection = dated ? <DatedMemoSection dated={dated} /> : null;
   if (invalidQuote || (!custom && struck.length) || unsupportedDates(memoText(shown.memo), reading).length) return (
-    <Exhibit lead title="Current model brief unavailable" actions={research} source={sourceLine}>
-      <p role="alert">A claim could not be verified against the model evidence.</p>
-      {custom && <TextButton onClick={() => setWritten(null)}>Return to model brief</TextButton>}
-    </Exhibit>
+    <>
+      <Exhibit lead title="Current model brief unavailable" actions={research} source={sourceLine}>
+        <p role="alert">A claim could not be verified against the model evidence.</p>
+        {custom && <TextButton onClick={() => setWritten(null)}>Return to model brief</TextButton>}
+      </Exhibit>
+      {datedSection}
+    </>
   );
 
   const words = facts.filter((fact) => !fact.source);
@@ -277,56 +289,60 @@ export function MemoTab() {
   const rows = factRows(facts, given);
 
   return (
-    <Exhibit
-      lead
-      title={title}
-      actions={<>{research}{edited && !held && status.configured ? (
-        <TextButton onClick={write} disabled={working}>
-          {working ? "Writing the memo" : custom ? "Rewrite with AI" : "Write with AI"}
-        </TextButton>
-      ) : null}</>}
-      source={sourceLine}
-    >
-      <div aria-busy={working} className="max-w-[60rem]">
-        <p className="mb-3 font-semibold text-claret">{byline}{quote && !quote.manual ? " · Price on " + longDate(quote.asOf) : ""}</p>
-        {/* Read out when the state changes: writing started, the memo arrived, or it failed. */}
-        <p role="status" aria-live="polite" className={working ? "mb-4 text-ink-2" : "sr-only"}>
-          {working
-            ? `AI is writing the memo from the ${facts.length} figures and notes in the model.`
-            : custom
-              ? `The memo is written: ${figures.length} figures, ${struck.length === 0 ? "all found in the model's results" : `${struck.length} not found`}.`
-              : ""}
-        </p>
-        {edited && problem && (
-          <div className="mb-4">
-            <Notice tone="error">{problem}</Notice>
-          </div>
-        )}
-        {custom && <TextButton onClick={() => setWritten(null)} disabled={working}>Return to model brief</TextButton>}
-        {checkLine()}
-        <MemoArticle memo={shown.memo} prose={(text, id) => <Prose id={id} text={text} reading={reading} />} />
-      </div>
-      <MemoEvidence segments={segments} facts={facts} comparison={stale}>
-        <p className="mb-2 text-ink-2">
-          {given ? "Compare the inputs supplied to AI with the current model." : "All model inputs and notes, including those outside the memo."}
-        </p>
-        <div className="max-w-[60rem]">
-          <Sheet id="memo-facts" caption="Model evidence" unit="Figure" columns={given ? STALE_COLUMNS : FIGURES_COLUMN} rows={rows} />
+    <>
+      <Exhibit
+        lead
+        title={title}
+        actions={<>{research}{edited && !held && status.configured ? (
+          <TextButton onClick={write} disabled={working}>
+            {working ? "Writing the memo" : custom ? "Rewrite with AI" : "Write with AI"}
+          </TextButton>
+        ) : null}</>}
+        source={sourceLine}
+      >
+        <div aria-busy={working} className="max-w-[60rem]">
+          <p className="mb-3 font-semibold text-claret">{byline}{quote && !quote.manual ? " · Price on " + longDate(quote.asOf) : ""}</p>
+          {/* Read out when the state changes: writing started, the memo arrived, or it failed. */}
+          <p role="status" aria-live="polite" className={working ? "mb-4 text-ink-2" : "sr-only"}>
+            {working
+              ? `AI is writing the memo from the ${facts.length} figures and notes in the model.`
+              : custom
+                ? `The memo is written: ${figures.length} figures, ${struck.length === 0 ? "all found in the model's results" : `${struck.length} not found`}.`
+                : ""}
+          </p>
+          {edited && problem && (
+            <div className="mb-4">
+              <Notice tone="error">{problem}</Notice>
+            </div>
+          )}
+          {custom && <TextButton onClick={() => setWritten(null)} disabled={working}>Return to model brief</TextButton>}
+          {!custom && <MemoRefreshNotice refresh={refresh} />}
+          {checkLine()}
+          <MemoArticle memo={shown.memo} prose={(text, id) => <Prose id={id} text={text} reading={reading} />} />
         </div>
-        {words.length > 0 && (
-          <div className="mt-5 max-w-[78ch]">
-            <h3 className="mb-1 font-semibold text-ink">Model notes</h3>
-            <dl className="text-table">
-              {words.map((fact, i) => (
-                <div key={`${fact.label}-${i}`} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1 max-[47.5rem]:grid-cols-1 [overflow-wrap:anywhere]">
-                  <dt className="text-ink-2">{fact.label}</dt>
-                  <dd className="text-ink">{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
+        <MemoEvidence segments={segments} facts={facts} comparison={stale}>
+          <p className="mb-2 text-ink-2">
+            {given ? "Compare the inputs supplied to AI with the current model." : "All model inputs and notes, including those outside the memo."}
+          </p>
+          <div className="max-w-[60rem]">
+            <Sheet id="memo-facts" caption="Model evidence" unit="Figure" columns={given ? STALE_COLUMNS : FIGURES_COLUMN} rows={rows} />
           </div>
-        )}
-      </MemoEvidence>
-    </Exhibit>
+          {words.length > 0 && (
+            <div className="mt-5 max-w-[78ch]">
+              <h3 className="mb-1 font-semibold text-ink">Model notes</h3>
+              <dl className="text-table">
+                {words.map((fact, i) => (
+                  <div key={`${fact.label}-${i}`} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1 max-[47.5rem]:grid-cols-1 [overflow-wrap:anywhere]">
+                    <dt className="text-ink-2">{fact.label}</dt>
+                    <dd className="text-ink">{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+        </MemoEvidence>
+      </Exhibit>
+      {datedSection}
+    </>
   );
 }

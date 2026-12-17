@@ -17,12 +17,13 @@ export const eventDigest = event => createHash("sha256").update(canonical(event)
 
 const symbolOf = s => (assert.match(s, /^[A-Z][A-Z0-9-]{0,9}$/), s);
 const money = v => v === null ? null : (assert(typeof v === "number" && Number.isFinite(v)), "$" + v.toFixed(2));
-const filing = ({ form, accession, filed }) => {
+const filing = ({ form, accession, filed, unreadItems }) => {
   assert.match(form, /^[A-Z0-9][A-Z0-9 ./()-]{0,63}$/);
   assert.match(accession, /^\d{10}-\d\d-\d{6}$/);
   assert.match(filed, /^\d{4}-\d\d-\d\d$/);
   // As formName (src/data/universe/filingHolds.ts) names it: an unfamiliar form, or its amendment, by what it is.
-  return (form === "OTHER" ? "SEC filing" : form === "OTHER/A" ? "SEC filing amendment" : form) + " " + accession + " filed " + filed;
+  return (form === "OTHER" ? "SEC filing" : form === "OTHER/A" ? "SEC filing amendment" : form) +
+    (unreadItems ? " (item list unreadable)" : "") + " " + accession + " filed " + filed;
 };
 function heldText(held) {
   if (held === null) return "outside peer, nothing published";
@@ -34,7 +35,7 @@ function heldText(held) {
 }
 
 /** The register as blocks of Markdown lines: a heading, then one block per withheld issuer (its line and a line per
- * filing with the exact row that clears it), then a heading and a line per earnings release on the filed statements. */
+ * filing with the exact row that clears it), then a heading and a line per cited filing on the filed statements. */
 function registerBlocks(register) {
   const { issuers, releases } = register ?? {};
   assert(Array.isArray(issuers) && Array.isArray(releases), "Missing withheld issuer register");
@@ -46,7 +47,7 @@ function registerBlocks(register) {
         "\", <disposition>, \"" + eventDigest(event) + "\", <sec.gov sources>]` in scripts/refresh/reviewedEvents.ts");
     blocks.push({ issuer: true, filings: events.length, lines });
   }
-  blocks.push({ lines: ["Earnings releases published on the filed statements, with a cited note: " + (releases.length ? releases.length + "." : "none.")] });
+  blocks.push({ lines: ["Filings published on the filed statements, with a cited note (earnings releases, pending deals, unreviewed filings): " + (releases.length ? releases.length + "." : "none.")] });
   for (const { ticker, event } of releases) blocks.push({ release: true, lines: ["- " + symbolOf(ticker) + " · " + filing(event)] });
   return blocks;
 }
@@ -80,7 +81,7 @@ export function proposalBody(register, { before, after, full, limit = BODY_LIMIT
     const listed = shown.filter(b => b.issuer), noted = shown.filter(b => b.release);
     const filings = issuers.reduce((n, b) => n + b.filings, 0), listedFilings = listed.reduce((n, b) => n + b.filings, 0);
     return "Listed above: " + listed.length + " of " + issuers.length + " withheld issuers (" + listedFilings + " of " +
-      filings + " filings) and " + noted.length + " of " + releases.length + " earnings releases, to keep this body within " +
+      filings + " filings) and " + noted.length + " of " + releases.length + " noted filings, to keep this body within " +
       "GitHub's limit. Every issuer, filing and clearing row: " + full.join(" and ") + ".";
   };
   const shown = [];

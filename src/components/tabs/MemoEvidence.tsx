@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { memoCitations, type MemoSegment } from "@/ai/memoText";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
+import { closePeriod } from "@/workspace/datedMemo";
 import type { KindMemoFact } from "@/workspace/kinds/types";
 
 interface Props {
@@ -11,28 +12,34 @@ interface Props {
   facts: KindMemoFact[];
   children: ReactNode;
   comparison?: boolean;
+  /**
+   * A dated memo's evidence, beneath the live brief's on the same page: its own ids and cells, its stored evidence
+   * named with its close, and each figure selected as of that close (DatedMemo.tsx).
+   */
+  dated?: { close: string; asOf: string };
 }
 
 /** Keep the complete evidence in the server-rendered document for audits.
  * Only the selected panel takes space or participates in keyboard navigation. */
-export function MemoEvidence({ segments, facts, comparison, children }: Props) {
+export function MemoEvidence({ segments, facts, comparison, dated, children }: Props) {
   const { store } = useShell();
   const selected = useSelection(s => s.selected?.id);
   const [open, setOpen] = useState<"cited" | "all" | null>(null);
   const citations = memoCitations(segments);
   const controls = [
     { key: "cited", label: "Cited figures", count: citations.length },
-    { key: "all", label: comparison ? "Compare model inputs" : "Full model evidence" },
+    { key: "all", label: dated ? "Stored evidence · " + dated.close : comparison ? "Compare model inputs" : "Full model evidence" },
   ] as const;
+  const prefix = dated ? "dated-memo-evidence-" : "memo-evidence-";
   return (
-    <div className="mt-6 max-w-[60rem] border-y border-rule" data-memo-evidence>
+    <div className="mt-6 max-w-[60rem] border-y border-rule" {...(dated ? { "data-dated-memo-evidence": "" } : { "data-memo-evidence": "" })}>
       <div className="flex flex-wrap gap-x-5">
         {controls.map(item => (
           <button
             key={item.key}
             type="button"
             aria-expanded={open === item.key}
-            aria-controls={"memo-evidence-" + item.key}
+            aria-controls={prefix + item.key}
             className="flex min-h-11 items-center gap-1.5 font-semibold text-ink-2 hover:text-ink aria-expanded:text-claret"
             onClick={() => setOpen(open === item.key ? null : item.key)}
           >
@@ -42,13 +49,13 @@ export function MemoEvidence({ segments, facts, comparison, children }: Props) {
           </button>
         ))}
       </div>
-      <div id="memo-evidence-cited" hidden={open !== "cited"}>
+      <div id={prefix + "cited"} hidden={open !== "cited"}>
         {open === "cited" && (
           <div className="pb-2">
-            {!citations.length && <p className="pb-2 text-ink-2">No figures in this memo match the current model.</p>}
+            {!citations.length && <p className="pb-2 text-ink-2">{dated ? "This memo states no figures." : "No figures in this memo match the current model."}</p>}
             {citations.map(({ fact, amount }, index) => {
               const entry = facts[fact]!;
-              const id = "citation/" + index;
+              const id = (dated ? "dated-citation/" : "citation/") + index;
               return (
                 <button
                   type="button"
@@ -57,7 +64,7 @@ export function MemoEvidence({ segments, facts, comparison, children }: Props) {
                   aria-pressed={selected === id}
                   className="flex min-h-11 w-full items-center justify-between gap-4 border-t border-rule py-2 text-left hover:bg-panel aria-pressed:bg-claret-tint"
                   onClick={() => store.getState().select({
-                    id, label: entry.label, period: "As stated in the memo", display: amount,
+                    id, label: entry.label, period: dated ? closePeriod(entry.label, dated.asOf) : "As stated in the memo", display: amount,
                     source: entry.source ?? { kind: "entry", note: entry.value },
                   })}
                 >
@@ -69,7 +76,7 @@ export function MemoEvidence({ segments, facts, comparison, children }: Props) {
           </div>
         )}
       </div>
-      <div id="memo-evidence-all" hidden={open !== "all"} className="py-3">{children}</div>
+      <div id={prefix + "all"} hidden={open !== "all"} className="py-3">{children}</div>
     </div>
   );
 }

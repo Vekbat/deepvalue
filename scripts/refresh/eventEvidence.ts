@@ -4,13 +4,17 @@ import { EdgarNotFoundError, type RefreshEdgarClient } from "../../src/data/prov
 import { reviewedEvents, type Evidence } from "./reviewedEvents";
 import { Activity } from "./secActivity";
 import { inspectFilingQueue, type EventTarget } from "./submissionWindow";
+import { filingRoute } from "../../src/data/universe/filingRules";
+import { holderSubject, otherClass } from "./structuredFilings";
 
 // Only the private mapping step carries full documents. Replay the rules from
 // those bytes, never from a claimed disposition or a matched snippet.
 const filename = z.string().max(200).regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*\.html?$/i);
+// A structured form's own XML (Schedule 13D, Form 25), never its rendered view (xsl…/primary_doc.xml).
+const XML = "primary_doc.xml";
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const document = z.strictObject({
-  name: filename, url: z.string().max(512), body: z.string().min(1).max(1_000_000), sha256: hash,
+  name: z.union([filename, z.literal(XML)]), url: z.string().max(512), body: z.string().min(1).max(1_000_000), sha256: hash,
 }).refine(d => sha(d.body) === d.sha256, "SEC document digest mismatch");
 const packet = z.strictObject({ eventDigest: hash, primary: document, exhibit: document.optional() });
 export const EventEvidence = z.array(packet).max(2000)
@@ -21,19 +25,26 @@ const archived = new Set(reviewedEvents.map(([symbol, accession]) => symbol + "/
 const directory = (event: EventTarget) =>
   "https://www.sec.gov/Archives/edgar/data/" + Number(event.cik) + "/" + event.accession.replaceAll("-", "") + "/";
 
+// Only a filing whose standing rule a document can settle is fetched (src/data/universe/filingRules.ts): never one a
+// rule already clears or withholds, and never an earnings release.
 function candidate(event: EventTarget) {
   const items=event.items.filter(x=>x!=="9.01").join(",");
+  const route=filingRoute(event).kind;
+  if (route !== "document" && route !== "review") return false;
   // Earnings releases are never fetched. Their item codes and the issuer's
   // periodic filings in the window route them (transactionReview.ts). Word
   // lists missed guidance, issuance and debt in releases, so exhibit wording
   // must never clear or reconcile one.
   if (event.classification !== "other") return false;
+  if (structured(event)) return true;
   if (event.form === "424B3") return event.cik === "0000019617";
-  if (["DEF 14A","DEFA14A","S-8","S-8 POS","EFFECT"].includes(event.form)) return true;
+  if (event.form === "S-8 POS") return true;
   if(event.form==="8-K/A" || event.form==="8-K") return ["5.02","5.02,7.01"].includes(items) ||
     (event.form==="8-K" && ["7.01,9.01","8.01,9.01"].includes(event.items.join(",")));
   return false;
 }
+/** A Schedule 13D or a Form 25 removal: its structured XML names the parties or the class (holderSubject, otherClass). */
+const structured = (event: EventTarget) => /^(?:SCHEDULE 13D|25|25-NSE)(?:\/A)?$/.test(event.form);
 
 // Follow exactly one local HTML exhibit, never an arbitrary document link.
 function releaseName(body: string) {
@@ -176,9 +187,14 @@ function missingAttachment(t:string,event:EventTarget) {
 }
 
 function classify(event: EventTarget, primary: Page, exhibit?: Page):
-  "governance" | "product" | "declared" | "registration" | "results" | undefined {
+  "governance" | "product" | "declared" | "registration" | "historical" | undefined {
   if (!candidate(event) || primary.url !== directory(event) + primary.name ||
       (exhibit && exhibit.url !== directory(event) + exhibit.name)) return;
+  if (structured(event) || primary.name === XML) {
+    if (exhibit || primary.name !== XML || !structured(event)) return;
+    if (event.form.startsWith("SCHEDULE 13D")) return holderSubject(event, primary.body) ? "historical" : undefined;
+    return otherClass(event, primary.body) ? "registration" : undefined;
+  }
   const t = text(primary);
   const shown = rendered(primary);
   if (/undeclared automated tool|rate threshold exceeded/i.test(t)) return;
@@ -189,14 +205,7 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
     if (!exhibit && wrapped(primary, event.form) && !material(screened) && product(t)) return "product";
     return;
   }
-  if (event.form==="DEFA14A" || event.form==="DEF 14A") {
-    if (!exhibit && wrapped(primary,event.form) && !conflict(t) && !conflict(shown) && t.length<16000 && /schedule 14A/i.test(t) &&
-        /annual meeting/i.test(t) && /proxy (?:materials|statement)|proxyvote\.com/i.test(t) &&
-        /elect.{1,60}directors/i.test(t) && /ratif.{1,130}(?:independent registered public accounting firm|auditor)/i.test(t) &&
-        !/[$€£¥]|special (?:stockholders? |shareholders? )?meeting|amend|authoriz|contest|(?:amend|modify|change) (?:the )?charter|increase|incentive plan|shareholder proposal|dissident|opposition|reincorporat|adjourn/i.test(t)) return "governance";
-    return;
-  }
-  if (["S-8","S-8 POS","EFFECT"].includes(event.form)) {
+  if (event.form === "S-8 POS") {
     // Standard S-8 registrations issue shares. Require affirmative removal of
     // unsold plan shares. A bare effectiveness notice never proves this.
     if (!exhibit && wrapped(primary,event.form) && !conflict(t) && !conflict(shown) && t.length<16000 &&
@@ -270,7 +279,8 @@ export async function collectEventEvidence(input: Activity, client: Client): Pro
     }) }) }).parse(data);
     for (const event of targets) {
       const at = recent.accessionNumber.indexOf(event.accession);
-      const name = filename.safeParse(recent.primaryDocument[at]);
+      // A structured form is read from its own XML, whatever view the submissions page lists as primary.
+      const name = structured(event) ? { success: at >= 0, data: XML } : filename.safeParse(recent.primaryDocument[at]);
       if (!name.success || !events.some(e => e.accession === event.accession && digest(e) === digest(event))) continue;
       const load = async (name: string) => {
         const url = directory(event) + name;

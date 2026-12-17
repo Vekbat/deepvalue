@@ -155,7 +155,7 @@ function Frame({ initialView }: { initialView: ViewId }) {
             </div>
           )}
           {data.filingHold && <FilingHoldNotice hold={data.filingHold} id="filing-hold-heading" />}
-          {data.filedReleases && <FiledReleaseNotice releases={data.filedReleases} basis={statementBasis(company)} />}
+          {!data.filingHold && data.filedReleases && <FiledReleaseNotice releases={data.filedReleases} basis={statementBasis(company)} />}
           {/* A held issuer shows no current valuation on any view: its valuation views wait for a reviewer's decision. */}
           {held ? (
             <HeldView name={company.identity.name} label={links.find((entry) => entry.id === view)!.label} view={view} onOpen={selectView} />

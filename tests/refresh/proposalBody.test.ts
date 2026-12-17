@@ -61,7 +61,7 @@ describe("the pull request body", () => {
     expect(listed).toBeLessThan(150);
     expect(filings(body)).toBe(listed * 2);
     expect(body.split("\n").filter((line) => line.includes("clear with `[")).length).toBe(listed * 2);
-    expect(body).toContain("Listed above: " + listed + " of 150 withheld issuers (" + listed * 2 + " of 300 filings) and 0 of 40 earnings releases");
+    expect(body).toContain("Listed above: " + listed + " of 150 withheld issuers (" + listed * 2 + " of 300 filings) and 0 of 40 noted filings");
     for (const link of frame.full) expect(body).toContain(link);
     // It fills the space: one more issuer would not have fit.
     expect(bytes(body) + 2 * 300).toBeGreaterThan(60000 - 1000);
@@ -73,7 +73,7 @@ describe("the pull request body", () => {
       expect(bytes(body), `${count} ${per} ${releases}`).toBeLessThan(60000);
     }
     const releasesOnly = proposalBody(register(10, 1, 1500), frame);
-    expect(releasesOnly).toMatch(/Listed above: 10 of 10 withheld issuers \(10 of 10 filings\) and \d+ of 1500 earnings releases/);
+    expect(releasesOnly).toMatch(/Listed above: 10 of 10 withheld issuers \(10 of 10 filings\) and \d+ of 1500 noted filings/);
     // A single issuer too large to fit is counted, not cut mid-entry.
     const one = proposalBody(register(1, 300, 0), frame);
     expect(filings(one)).toBe(0);

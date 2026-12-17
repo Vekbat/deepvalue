@@ -3,7 +3,10 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import published from "@/data/briefs.json";
-import { publicBrief, resolveBrief, type PublishedBrief, type SavedBrief, type SavedMemo } from "./brief";
+import { publicBrief, resolveBrief, unsupportedDates, type PublishedBrief, type SavedBrief, type SavedMemo } from "./brief";
+import { memoSegments, memoText } from "@/ai/memoText";
+import { readMemoBasis } from "./memoBasis";
+import { isMemoDate, staleCodes, storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
 
 // Reviewed memos for the current snapshot. Read from disk at request time, as
 // the company snapshots are, so the company route does not compile them in.
@@ -12,6 +15,7 @@ import { publicBrief, resolveBrief, type PublishedBrief, type SavedBrief, type S
 export const SAVED_MEMOS = "src/ai/saved/memos-2026-12-11.json";
 
 type Draft = SavedBrief & { evidence: string };
+let basis: ReturnType<typeof readMemoBasis> | undefined;
 let cached: Record<string, Draft> | undefined;
 const drafts = () => (cached ??= JSON.parse(readFileSync(join(process.cwd(), SAVED_MEMOS), "utf8")) as Record<string, Draft>);
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -24,4 +28,38 @@ export async function savedMemoFor(ticker: string, index: Record<string, Publish
   if (typeof draft.evidence !== "string" || sha(draft.evidence) !== draft.digest) return undefined;
   const brief = publicBrief(await resolveBrief(ticker, index[ticker], draft));
   return brief?.model ? { ...brief, evidence: draft.evidence } : undefined;
+}
+
+/**
+ * Once a refresh moves the evidence, the reviewed memo the issuer's local brief is pinned to (briefs.json `dated`):
+ * dated research with the stored evidence it was written from, or, when a rule has withdrawn it, only its close and
+ * the rules' reasons. Nothing when the page's issuer is not the one the memo is about (its SEC CIK), or when the pin,
+ * digests, review or any figure or date in it fails to verify against its own stored evidence and the issuer's name
+ * at that close. A held issuer's page never asks (src/app/company/[ticker]/page.tsx).
+ */
+export async function datedMemoFor(ticker: string, cik: string, index: Record<string, PublishedBrief> = published as Record<string, PublishedBrief>,
+  memos: Record<string, Draft> = drafts()): Promise<{ dated: DatedMemo } | { refresh: MemoRefresh } | undefined> {
+  if (!Object.hasOwn(index, ticker) || !Object.hasOwn(memos, ticker)) return undefined;
+  const entry = index[ticker]!;
+  const pin = "memo" in entry ? entry.dated : undefined;
+  if (!pin || typeof pin.cik !== "string" || pin.cik !== cik || typeof pin.company !== "string" || !pin.company.trim()) return undefined;
+  const draft = memos[ticker]!;
+  if (typeof draft.evidence !== "string" || sha(draft.evidence) !== draft.digest) return undefined;
+  const fixed = (basis ??= readMemoBasis()).issuers[ticker];
+  if (!fixed || fixed.cik !== pin.cik || fixed.company !== pin.company || fixed.digest !== pin.digest) return undefined;
+  const stored = storedEvidence(draft.evidence);
+  if (!stored || stored.ticker !== ticker || stored.asOf !== pin.asOf) return undefined;
+  const brief = publicBrief(await resolveBrief(ticker, { digest: pin.digest, reviewDigest: pin.reviewDigest }, draft));
+  if (!brief?.model) return undefined;
+  if (pin.stale !== undefined || pin.withdrawn !== undefined) {
+    // A withdrawn memo shows only why and since when; reasons or a close that cannot be read show nothing.
+    const reasons = pin.stale === undefined ? undefined : staleCodes(pin.stale);
+    const since = pin.withdrawn;
+    return reasons && isMemoDate(since) && since >= pin.asOf ? { refresh: { asOf: pin.asOf, since, reasons } } : undefined;
+  }
+  const request = { company: pin.company, asOf: stored.asOf, facts: stored.facts };
+  const text = memoText(brief.memo);
+  if (memoSegments(text, request).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length) return undefined;
+  return { dated: { cik: pin.cik, company: pin.company, asOf: stored.asOf, savedOn: brief.savedOn, model: brief.model, ...(brief.reviewedBy ? { reviewedBy: brief.reviewedBy } : {}),
+    memo: brief.memo, facts: stored.facts } };
 }

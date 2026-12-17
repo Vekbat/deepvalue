@@ -116,7 +116,7 @@ export async function loadCompany(rawTicker: string, sources: DataSources = reso
   // A hold, and a release noted on the filed statements, describe the saved release, never a company read live.
   const saved = holds && sources.demoFinancials && sources.demoPrices;
   const hold = saved ? filingHold(company.identity.ticker, register) : undefined;
-  const releases = saved ? pendingReleases(company.identity.ticker, statementBasis(company), register) : [];
+  const releases = saved && !hold ? pendingReleases(company.identity.ticker, statementBasis(company), register) : [];
   try {
     const kind = openingKind(company);
     if (kind) {
