@@ -5,6 +5,7 @@ import { EventEvidence, reviewEventEvidence } from "./eventEvidence";
 import { Activity } from "./secActivity";
 import type { EventTarget, PeriodicTarget } from "./submissionWindow";
 import { filingLabel, releaseReflected } from "../../src/data/universe/filingHolds";
+import { filingRoute, noteKind } from "../../src/data/universe/filingRules";
 import { isMember, PendingFilings, pendingEvents, PERIODIC_AMENDMENT, RECEIPT_ISSUERS, workspaceTicker, type PendingEvent } from "./pendingFilings";
 
 const previousClose = "2026-12-08";
@@ -23,26 +24,23 @@ type EventReview = EventTarget & {
   periodicAccession: string | null;
 };
 
-// Only narrow, single-purpose metadata can use a standing route. In particular
-// 7.01 / 8.01 can cover acquisitions and buybacks, a 424B3 can cover a merger,
-// and a Schedule 13D may disclose an asset sale. Never infer a closing from a
-// registration or merger communication. An amendment gets its own review.
+// The standing rules by form and item (src/data/universe/filingRules.ts, plan P1). Only narrow, single-purpose
+// metadata clears: 7.01 / 8.01 can cover acquisitions and buybacks, a 424B3 can cover a merger, so neither clears by
+// rule. Never infer a closing from a registration or merger communication: a pending deal publishes standalone values
+// with a cited note, and a completion (Item 2.01 or 5.01) withholds. A Schedule 13D and a Form 25 wait for their
+// structured document (eventEvidence.ts).
 function route(event: EventTarget, reports: PeriodicTarget[], verifiedResults=false) {
-  // An amendment gets its own review, a passive holder's included: only the original Schedule 13G is routine.
-  if (event.form === "SCHEDULE 13G") return "historical";
-  if (event.form !== "8-K" && event.form !== "8-K/A") return "unresolved";
+  const rule = filingRoute(event);
+  if (rule.kind === "clear") return rule.disposition;
+  if (rule.kind === "note") return "filed-basis";
+  if (rule.kind !== "release") return "unresolved";
   const items = event.items.filter(x => x !== "9.01");
-  // Vote results, blackout notices and nomination deadlines carry no valuation
-  // input, in an original or an amendment: an 8-K/A for Item 5.07 commonly adds
-  // the say-on-pay frequency decision. Any other amended item stays unresolved.
-  if (items.length && items.every(x => ["5.04", "5.07", "5.08"].includes(x))) return "governance";
-  if (event.form !== "8-K") return "unresolved";
   // A plain results announcement (Item 2.02, optionally 9.01) leaves the model
   // on the last filed statements; no figure from the release is used. With any
   // periodic filing for this issuer in the window, reconciliation or review is
   // still required. The release text is never read: only the items and the
   // window decide, so exhibit wording can neither clear nor reconcile a release.
-  if (event.classification === "results" && items.join(",") === "2.02" && !reports.length) return "filed-basis";
+  if (!reports.length) return "filed-basis";
   if (verifiedResults && items[0] === "2.02") {
     // Results are an announcement, never a substitute for tagged accounts.
     // Pair only a sole, contemporaneous original report. Mapping, period and
@@ -138,7 +136,9 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
         // supplements 424B2 and FWP (the latter queued when the description names a transaction), and untagged 13F-HR,
         // 11-K and ARS filings, none a valuation input.
         row.disposition = route(event, reports);
-        if (row.disposition === "unresolved" && documents.length) {
+        // A document may settle only a filing no rule withholds: never a tripwire item, a withheld form or an unknown one.
+        const settles = ["document", "review"].includes(filingRoute(event).kind);
+        if (row.disposition === "unresolved" && settles && documents.length) {
           const decision = reviewEventEvidence(symbol, event, documents);
           if (decision?.disposition==="results") {
             row.disposition=route(event,reports,true);
@@ -147,8 +147,10 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
         }
         if (row.disposition === "reconciled") row.periodicAccession = reports[0].accession;
         if (row.disposition === "filed-basis") {
-          // Cited, so the page, the Terminal, the memo and the workbook name the release they do not yet reflect.
-          row.note = "Results announcement only (" + filingLabel(event) + "). Retain filed statements until reconciled.";
+          // Cited, so the page, the Terminal, the memo and the workbook name the filing they do not yet reflect.
+          row.note = noteKind(event) === "deal"
+            ? "Pending transaction filing (" + filingLabel(event) + "). Values stay standalone on the filed statements."
+            : "Results announcement only (" + filingLabel(event) + "). Retain filed statements until reconciled.";
           if (isMember(ticker)) filedBasis.push({ symbol, ticker, event });
         }
       }
@@ -171,7 +173,8 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
   filedBasis.sort((a,b) => key(a.symbol,a.event.accession).localeCompare(key(b.symbol,b.event.accession), "en-US"));
   withheld.sort();
   site.sort();
-  const holds = [...site, ...pending.map(p => unresolved(key(p.symbol, p.event.accession), p.event) + "withholds " + p.ticker)].sort();
+  const holds = [...site, ...pending.map(p => unresolved(key(p.symbol, p.event.accession), p.event) + "withholds " + p.ticker +
+    withholdRule(p.event))].sort();
   return { reviews, holds, site, withheld, pending, filedBasis, released, carried: pendingEvents(register).length,
     digest: digest({ previous: a.previous, session: a.session, reviews, holds: site, withheld, pending }) };
 }
@@ -257,6 +260,11 @@ export function verifyCleared(register: PendingFilings, prior: PendingFilings,
 }
 
 const unresolved = (id: string, event: EventTarget) => id + " unresolved SEC event (" + event.form + " " + event.items.join(",") + "): ";
+/** The standing rule that withholds a filing, when one does: " by rule (Item 2.01, completed acquisition or disposition)". */
+function withholdRule(event: EventTarget) {
+  const rule = filingRoute(event);
+  return rule.kind === "withhold" ? " by rule (" + rule.rule + ")" : "";
+}
 
 /** A reviewed decision cites the filing's own documents on sec.gov by content hash. */
 export function validSources(accession: string, sources: Evidence[]) {

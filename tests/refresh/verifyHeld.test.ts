@@ -108,6 +108,6 @@ describe("only a plain earnings release is listed on the filed statements (c)", 
     for (const items of [["2.02"], ["2.02", "9.01"]]) expect(() => PendingFilings.parse(listed(items)), items.join()).not.toThrow();
     // Regression: a release that also carried 7.01 (or any other item) was accepted.
     for (const items of [["2.02", "7.01", "9.01"], ["2.02", "8.01"], ["2.02", "5.02", "9.01"], ["7.01", "9.01"]])
-      expect(() => PendingFilings.parse(listed(items)), items.join()).toThrow(/not a plain earnings release/);
+      expect(() => PendingFilings.parse(listed(items)), items.join()).toThrow(/is not a filing the rules publish with a note/);
   });
 });

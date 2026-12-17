@@ -1,0 +1,92 @@
+// Standing rules for SEC filings, by form and 8-K item alone (plan P1, Dec 17 2026). A rule never reads a filing's
+// text: the form, its items and, for an earnings release, the issuer's own periodic reports in the same window decide.
+// Three filing families need one structured document, never prose: a Schedule 13D's filer and subject, and the class a
+// Form 25 removes (scripts/refresh/eventEvidence.ts). The weekly review (scripts/refresh/transactionReview.ts), the
+// pending-filings register and every surface that words a note read the same table, so a note's kind is always the
+// rule that published the filing.
+
+/** A filing the rules route to the filed statements is published with one of these cited notes. */
+export type NoteKind = "release" | "deal";
+export type Route =
+  /** No valuation input: the filing publishes with no note. */
+  | { kind: "clear"; disposition: "governance" | "historical" | "registration" }
+  /** A plain earnings release: with no periodic report in the window it publishes with a release note. */
+  | { kind: "release" }
+  /** Published on the filed statements with a cited note: a pending deal, valued standalone. */
+  | { kind: "note"; note: "deal" }
+  /** Withholds its issuer at the last published values until a reviewer decides. */
+  | { kind: "withhold"; rule: string }
+  /** One structured document decides; without it, or when it does not clear, the fallback applies. */
+  | { kind: "document"; fallback: "review" | "withhold" }
+  /** No rule covers it: it withholds its issuer until a reviewer decides, unless the evidence screen clears it. */
+  | { kind: "review" };
+
+/** Items that always withhold the issuer, in any current report or amendment, whatever else it lists. */
+export const TRIPWIRE_ITEMS: Readonly<Record<string, string>> = {
+  "1.03": "bankruptcy or receivership",
+  "2.01": "completed acquisition or disposition",
+  "3.02": "unregistered sale of equity",
+  "3.03": "change to holders' rights",
+  "4.02": "non-reliance on filed statements",
+  "5.01": "change in control",
+};
+/** Proxy and holder-solicitation forms: a meeting, its agenda or a holder's argument, never a valuation input. */
+const PROXIES = new Set(["DEF 14A", "DEFA14A", "PRE 14A", "PX14A6G"]);
+/** Registrations and listing certifications: shares or debt made available, none issued by the filing itself. */
+const REGISTRATIONS = new Set(["S-8", "S-3ASR", "EFFECT", "CERT", "8-A12B"]);
+/** Communications about a proposed transaction: values stay standalone until a completion is reported (Item 2.01, 5.01). */
+const DEALS = new Set(["425", "S-4", "DEFM14A", "PREM14A", "SC TO-C", "SC 14D9"]);
+/** Forms that always withhold, an amendment included. Form 15 names no class in structured form, so any Form 15 does. */
+const WITHHELD: Readonly<Record<string, string>> = {
+  "SC TO-I": "issuer tender offer",
+  "15-12B": "deregistration (Form 15)",
+  "15-12G": "deregistration (Form 15)",
+  "15-15D": "deregistration (Form 15)",
+};
+/** Meeting-only items: vote results, blackout notices, nomination deadlines. */
+const MEETING_ITEMS = new Set(["5.04", "5.07", "5.08"]);
+
+const base = (form: string) => form.replace(/\/A$/, "");
+const amended = (form: string) => form.endsWith("/A");
+
+type Filing = { form: string; items: readonly string[]; classification: string };
+
+/** The standing rule for one filing, from its form, items and classification. */
+export function filingRoute(event: Filing): Route {
+  const { form } = event;
+  // A form the queue does not recognise: nothing about it can be read, so it withholds (OTHER, OTHER/A).
+  if (base(form) === "OTHER") return { kind: "withhold", rule: "unrecognised SEC form" };
+  const tripwire = event.items.find(item => item in TRIPWIRE_ITEMS);
+  if (tripwire) return { kind: "withhold", rule: "Item " + tripwire + ", " + TRIPWIRE_ITEMS[tripwire] };
+  if (base(form) in WITHHELD) return { kind: "withhold", rule: WITHHELD[base(form)] };
+  // Holder filings. A passive holder's Schedule 13G (or its amendment) is about the issuer's holders, never its accounts.
+  // A Schedule 13D may be the issuer's own stake in another company: its document decides (subject clears, filer withholds).
+  if (base(form) === "SCHEDULE 13G") return { kind: "clear", disposition: "historical" };
+  if (base(form) === "SCHEDULE 13D") return { kind: "document", fallback: "withhold" };
+  // A delisting: a class other than the common stock clears, the common stock withholds; its document names the class.
+  if (base(form) === "25" || base(form) === "25-NSE") return { kind: "document", fallback: "withhold" };
+  if (!amended(form) && PROXIES.has(form)) return { kind: "clear", disposition: "governance" };
+  if (!amended(form) && REGISTRATIONS.has(form)) return { kind: "clear", disposition: "registration" };
+  if (DEALS.has(base(form))) return { kind: "note", note: "deal" };
+  if (form === "8-K" || form === "8-K/A") {
+    const items = event.items.filter(item => item !== "9.01");
+    if (items.length && items.every(item => MEETING_ITEMS.has(item))) return { kind: "clear", disposition: "governance" };
+    if (items.length === 1 && items[0] === "5.02") {
+      // An officer or director change. An amendment usually adds pay terms not set when the original was filed: its
+      // full text must pass the evidence screen (eventEvidence.ts) to clear.
+      return form === "8-K" ? { kind: "clear", disposition: "governance" } : { kind: "document", fallback: "review" };
+    }
+    if (form === "8-K" && event.classification === "results" && items.join(",") === "2.02") return { kind: "release" };
+  }
+  // No rule covers it. The evidence screen may still clear a few shapes outright (eventEvidence.ts: officer notices
+  // with a release, declared dividends, product supplements, deregistering S-8 amendments).
+  return { kind: "review" };
+}
+
+/** The note a published filing carries, or null when its rule clears or withholds it. */
+export function noteKind(event: Filing): NoteKind | null {
+  const route = filingRoute(event);
+  if (route.kind === "release") return "release";
+  if (route.kind === "note") return route.note;
+  return null;
+}

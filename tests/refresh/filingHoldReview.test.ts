@@ -74,10 +74,11 @@ it("keeps an unfamiliar amendment's identity, so the register and every surface 
   const result = reviewTransactions(week([{ symbol: "STE", queue: [amended] }, { symbol: "ITW", queue: [passive] },
     { symbol: "APD", queue: [original] }, { symbol: "PNW", queue: [annual] }]), [], empty("2026-12-11"), []);
   // An amended event filing withholds only its issuer, as its original does (D1); a periodic report's amendment
-  // holds the release.
+  // holds the release. A passive holder's Schedule 13G clears by rule, original or amended (plan P1).
   expect(result.site).toEqual(["PNW/" + annual.accession + " unresolved SEC event (20-F/A ): unreviewed periodic report amendment"]);
-  expect(result.pending).toEqual([{ symbol: "ITW", ticker: "ITW", event: passive }, { symbol: "STE", ticker: "STE", event: amended }]);
+  expect(result.pending).toEqual([{ symbol: "STE", ticker: "STE", event: amended }]);
   expect(result.reviews.find(r => r.symbol === "APD")?.disposition).toBe("historical");
+  expect(result.reviews.find(r => r.symbol === "ITW")?.disposition).toBe("historical");
   // An unfamiliar original withholds only its issuer too (owner decision, Dec 16 2026).
   const unknown = filing("STE", 4, { form: "OTHER", items: [] });
   expect(reviewTransactions(week([{ symbol: "STE", queue: [unknown] }]), [], empty("2026-12-11"), []).pending

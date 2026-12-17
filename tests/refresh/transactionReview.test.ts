@@ -122,9 +122,10 @@ it("routes later routine filings but stops on opaque, mixed, amended or unreview
   const future = { ...steris, accession: "0001757898-26-654321", accepted: "2026-12-15T20:00:00.000Z",
     filed: "2026-12-15", period: "2026-12-15", classification: "other" as const };
   const next = (event: EventTarget) => activity(event, "2026-12-11", "2026-12-18");
+  // An officer or director change alone clears by rule (plan P1); incomplete coverage still holds the release.
   const routine = next({ ...future, items: ["5.02", "9.01"] });
-  expect(reviewTransactions(routine).holds).toHaveLength(1);
-  expect(reviewTransactions({ ...routine, interrupted: true, checked: expected - 1 }).holds).toHaveLength(2);
+  expect(reviewTransactions(routine)).toMatchObject({ holds: [], reviews: [{ disposition: "governance" }] });
+  expect(reviewTransactions({ ...routine, interrupted: true, checked: expected - 1 }).holds).toHaveLength(1);
   for (const change of [
     { items: ["5.02", "7.01", "9.01"] }, { items: ["8.01"] }, { items: ["5.02"], form: "8-K/A" },
     { items: [], form: "OTHER" }, { items: [], form: "SCHEDULE 13D" }, { items: [], form: "424B3" },
@@ -184,14 +185,17 @@ it("keeps the reviewer's December reconciliation of a results release paired wit
   expect(held.holds.join(" ")).toContain("0000726958-26-000193");
 });
 
-it("leaves proxy statements to review: December share records hold their decision and a new DEF 14A holds", () => {
+it("keeps December's share-record decision for a proxy and clears a new DEF 14A by rule", () => {
   const proxy: EventTarget = { cik: "0000002969", accession: "0001308179-26-000456", filed: "2026-12-10",
     period: "2027-01-28", accepted: "2026-12-10T11:00:54.000Z", form: "DEF 14A", items: [], classification: "other" };
   expect(reviewTransactions(activity(proxy, "2026-12-08", "2026-12-11", "APD")).reviews[0].disposition).toBe("share-record");
+  // A proxy is a meeting and its agenda, never a valuation input (plan P1): it publishes with no note.
   const next: EventTarget = { ...proxy, accession: "0001308179-26-000999", filed: "2026-12-16", accepted: "2026-12-16T11:00:54.000Z" };
-  const held = reviewTransactions(activity(next, "2026-12-11", "2026-12-18", "APD"));
-  expect(held.reviews[0].disposition).toBe("unresolved");
-  expect(held.holds.join(" ")).toContain(next.accession);
+  const cleared = reviewTransactions(activity(next, "2026-12-11", "2026-12-18", "APD"));
+  expect(cleared).toMatchObject({ holds: [], pending: [], filedBasis: [], reviews: [{ disposition: "governance" }] });
+  // An amended proxy is not on the rule's list: it stays with review.
+  const amended = reviewTransactions(activity({ ...next, form: "DEF 14A/A" }, "2026-12-11", "2026-12-18", "APD"));
+  expect(amended.holds.join(" ")).toContain(next.accession);
 });
 
 it("opens no review for untagged 13F-HR, 11-K and ARS filings and none for a plain results release", () => {
@@ -254,9 +258,13 @@ it("preserves historical accounts, excludes only invalid headlines and removes n
 it("holds unreviewed capital changes, mixed officer votes and corporate actions regardless of issuer",()=>{
   const event={...steris,accession:"0001757898-27-123456",filed:"2026-12-16",accepted:"2026-12-16T16:00:00.000Z"};
   for(const row of [
-    {...event,form:"425",items:[]},
     {...event,classification:"financing" as const,items:["2.03","3.02"]},
     {...event,classification:"other" as const,items:["5.02","5.07","9.01"]},
     {...event,classification:"results" as const,items:["2.02","8.01","9.01"]},
   ]) expect(reviewTransactions(activity(row,"2026-12-11","2026-12-18")).holds[0]).toContain(event.accession);
+  // A merger communication is a pending deal: published on standalone values with a cited note (plan P1).
+  const deal=reviewTransactions(activity({...event,form:"425",items:[]},"2026-12-11","2026-12-18"));
+  expect(deal).toMatchObject({ holds: [], pending: [], reviews: [{ disposition: "filed-basis",
+    note: "Pending transaction filing (425 filed Dec 16, 2026 (SEC 0001757898-27-123456)). Values stay standalone on the filed statements." }] });
+  expect(deal.filedBasis.map(r=>r.ticker)).toEqual(["STE"]);
 });

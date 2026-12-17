@@ -97,7 +97,9 @@ async function main() {
       }
       const known=reviewed.find(r=>r.accession===e.accession);
       if(known)return {...known,disposition:z.enum(["no-impact","reconciled"]).parse(known.disposition)};
-      const routine = ["governance","product","declared","historical","registration"].includes(result.disposition);
+      // A filing published on the filed statements with a cited note (filed-basis: a pending deal, by rule) feeds no
+      // figure to the statements this report maps, so it maps as no impact, like a routine one.
+      const routine = ["governance","product","declared","historical","registration","filed-basis"].includes(result.disposition);
       assert(routine || result.periodicAccession, symbol+" requires filing reconciliation");
       return {accession:e.accession,items:e.items.join(","),evidence:digest(result),
         disposition:result.periodicAccession?"reconciled" as const:"no-impact" as const};

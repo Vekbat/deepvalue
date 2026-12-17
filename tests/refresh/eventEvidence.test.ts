@@ -84,23 +84,35 @@ it("requires the linked release to confirm the sole, matching declaration", asyn
 it("distinguishes meeting and officer notices from mixed corporate actions", async () => {
   const vote = "Schedule 14A Annual Meeting. Availability of proxy materials at ProxyVote.com. " +
     "Elect nine directors and ratify the independent registered public accounting firm.";
-  expect((await collect("DEFA14A",vote)).result.reviews[0].disposition).toBe("governance");
-  expect((await collect("DEFA14A",vote + " Approve the acquisition.")).result.holds).toHaveLength(1);
+  // A proxy clears by its form alone (plan P1), unread: a deal it solicits votes for is reported in its own filings.
+  for (const text of [vote, vote + " Approve the acquisition."]) {
+    const { urls, result } = await collect("DEFA14A", text);
+    expect([urls, result.reviews[0].disposition, result.holds], text).toEqual([[], "governance", []]);
+  }
   const appointment = current("Item 5.02 Officer appointment. Item 7.01 Press release announcing appointment.");
   const check = (text: string) => collect("8-K",appointment,["5.02","7.01","9.01"],text);
   expect((await check("Officer appointment")).result.reviews[0].disposition).toBe("governance");
   expect((await check("Officer appointment and buyback")).result.holds).toHaveLength(1);
 });
 
-it.each(["DEF 14A","DEFA14A"])("requires a routine agenda and rejects conflicting %s notices",async form=>{
+it.each(["DEF 14A","DEFA14A","PRE 14A","PX14A6G"])("clears a %s by its form alone, never reading its agenda",async form=>{
+  // Plan P1: a proxy or a holder's proxy argument is a meeting and its agenda. A charter change, a share increase or a
+  // deal it asks holders to approve takes effect through filings the rules read on their own (Items 3.03, 2.01, 5.01).
   const proxy="SCHEDULE 14A Proxy Statement. Annual meeting. Elect nine directors. Ratify the auditor. Advisory say-on-pay.";
-  expect((await collect(form,proxy)).result.reviews[0].disposition).toBe("governance");
-  for(const warning of ["Special meeting","Charter amendment","Increase authorized shares","Mer<span>ger</span>",
-    "Proxy contest","New equity incentive plan","Tender offer","Private placement"])
-    expect((await collect(form,proxy+" "+warning)).result.holds).toHaveLength(1);
+  for(const warning of ["","Special meeting","Charter amendment","Increase authorized shares","Mer<span>ger</span>",
+    "Proxy contest","New equity incentive plan","Tender offer","Private placement"]) {
+    const { urls, result } = await collect(form,proxy+" "+warning);
+    expect([urls,result.reviews[0].disposition,result.holds],warning).toEqual([[],"governance",[]]);
+  }
 });
 
-it.each(["S-8","S-8 POS","EFFECT"])("requires affirmative deregistration for %s",async form=>{
+it.each(["S-8","S-3ASR","EFFECT","CERT","8-A12B"])("clears a %s registration by its form alone",async form=>{
+  // Plan P1: a registration or listing certification makes securities available; it issues none itself.
+  const { urls, result } = await collect(form,"Form S-8 employee benefit plan. New shares. Proposed merger.");
+  expect([urls,result.reviews[0].disposition,result.holds]).toEqual([[],"registration",[]]);
+});
+
+it.each(["S-8 POS"])("requires affirmative deregistration for %s",async form=>{
   const notice="Form S-8 employee benefit plan. Deregistering all remaining shares. No additional securities.";
   expect((await collect(form,notice)).result.reviews[0].disposition).toBe("registration");
   for(const t of ["Form S-4 is effective","Form S-8 employee benefit plan",notice+" Offering of common stock",
@@ -108,14 +120,19 @@ it.each(["S-8","S-8 POS","EFFECT"])("requires affirmative deregistration for %s"
     expect((await collect(form,t)).result.holds).toHaveLength(1);
 });
 
-it.each(["8-K","8-K/A"])("screens the entire %s officer notice, including the exhibit",async form=>{
+it.each(["8-K","8-K/A"])("clears an original %s officer notice by rule and screens an amendment's entire text",async form=>{
   const body=current("Item 5.02 The board appointed an officer.").replace("FORM 8-K","FORM "+form)
     .replace('<a href="press.htm">99.1</a>',"104 Cover page");
   const inspect=(extra:string)=>collect(form,body.replace("SIGNATURES",extra+" SIGNATURES"),["5.02","9.01"]);
   expect((await inspect("")).result.reviews[0].disposition).toBe("governance");
   for(const extra of ["Debt issuance","Issued common stock","Exhibit 99.1","Share repurchase","Convertible notes",
-    "Special dividend","Sale of business","Pending transaction","Item 2.03","Capital update"])
-    expect((await inspect(extra)).result.holds).toHaveLength(1);
+    "Special dividend","Sale of business","Pending transaction","Item 2.03","Capital update"]) {
+    const { urls, result } = await inspect(extra);
+    // Plan P1: an original 8-K with Item 5.02 alone (and its 9.01 exhibit) clears by its items, unread. A capital
+    // change it mentions is reported under its own item, which the rules read (2.03, 3.02, 2.01, 8.01).
+    if (form==="8-K") expect([urls,result.reviews[0].disposition],extra).toEqual([[],"governance"]);
+    else expect(result.holds,extra).toHaveLength(1);
+  }
 });
 
 it.each([[],["7.01"],["8.01"]])("keeps Item 2.02 off the model and holds mixed releases (%j)",async(...extra)=>{
@@ -143,24 +160,32 @@ it.each([[],["7.01"],["8.01"]])("keeps Item 2.02 off the model and holds mixed r
 });
 
 it("distinguishes existing exchange listings and historical agreements from new debt and attachments",async()=>{
+  // Plan P1: an original officer notice (Item 5.02 alone) clears by its items, unread, whatever it says. The screen
+  // below now reads only amendments, which must also state no money, share or pay wording at all (amendedTerms).
   const cover="Securities registered pursuant to Section 12(b) of the Act. 4.500% Senior Notes due 2031 EX31 The NASDAQ Stock Market LLC Indicate by check mark";
   const old="The agreement was filed with the Securities and Exchange Commission as Exhibit 10.2 with the Company’s Form 8-K filed on December 23, 2025.";
-  const inspect=(text:string)=>collect("8-K",current(cover+" Item 5.02 The board appointed a director. "+text)
-    .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
+  const amend=(html:string)=>html.replace("FORM 8-K","FORM 8-K/A");
+  const inspect=(text:string,form="8-K/A")=>collect(form,amend(current(cover+" Item 5.02 The board appointed a director. "+text)
+    .replace('Item 9.01 <a href="press.htm">99.1</a>',"")),["5.02"]);
   expect((await inspect(old)).result.reviews[0].disposition).toBe("governance");
   for(const conflict of ["New senior notes",old.replace("2025","2026"),old+" Exhibit 10.3","Issued debt",
     old+" Merger",old+' <a href="press.htm">Agreement</a>',
     // Signals the screen used to miss, in the text or as rendered.
     "We placed $500 million of Senior Notes1.","We placed a new unsecured note due 2033.","We closed a $300 million term-loan facility.",
     "We raised US$500 million.","We will borrow $100 million.","Shares is<span>sued</span> to the director.",
-    "Shares is<!-- -->sued to the director.","A quarterly divi<b>dend</b>."])
+    "Shares is<!-- -->sued to the director.","A quarterly divi<b>dend</b>."]) {
     expect((await inspect(conflict)).result.holds,conflict).toHaveLength(1);
+    const original=await inspect(conflict,"8-K");
+    expect([original.urls,original.result.reviews[0].disposition],conflict).toEqual([[],"governance"]);
+  }
   // A listed note on the cover is not a new issue: senior or not, with its
   // ticker in an adjacent span, and with hidden XBRL whose closing tag has a space.
-  const listing=(text:string)=>collect("8-K",current(text+" Item 5.02 The board appointed a director. "+old)
-    .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
-  // A biography that names a stock exchange or an equity desk is not a share grant.
+  const listing=(text:string)=>collect("8-K/A",amend(current(text+" Item 5.02 The board appointed a director. "+old)
+    .replace('Item 9.01 <a href="press.htm">99.1</a>',"")),["5.02"]);
+  // A biography that names an equity desk is not a share grant, but an amendment names no equity at all.
   expect((await listing(cover+" He co-led the equity research department of a bank listed on the New York Stock Exchange."))
+    .result.holds).toHaveLength(1);
+  expect((await listing(cover+" He co-led the research department of a bank listed on the New York Stock Exchange."))
     .result.reviews[0].disposition).toBe("governance");
   for(const text of [cover.replace("Senior Notes","Notes"),
     cover.replace("2031 EX31","<span>2031</span><span>EX31</span>"),
@@ -174,18 +199,18 @@ it("distinguishes existing exchange listings and historical agreements from new 
     for(const text of [adjacent,cover])
       expect((await listing(text+issue)).result.holds,issue).toHaveLength(1);
   // Any share count or equity grant in the items holds, whatever the verb or markup.
-  const appointment=(text:string,grant:string)=>collect("8-K",current(text+" Item 5.02 The board appointed a director."+grant+" "+old)
-    .replace('Item 9.01 <a href="press.htm">99.1</a>',""),["5.02"]);
+  const appointment=(text:string,grant:string)=>collect("8-K/A",amend(current(text+" Item 5.02 The board appointed a director."+grant+" "+old)
+    .replace('Item 9.01 <a href="press.htm">99.1</a>',"")),["5.02"]);
   for(const grant of [" The director was granted 2,000,000 shares of common stock."," She will receive 50,000 restricted stock units.",
     " Two million shares were allotted to him."," He received 1.5 million options."," Shares awarded to the director vest in 2027.",
     " He will receive an initial grant of restricted stock units."," She was awarded options to purchase common stock.",
     " He receives 2,0<span>00,000</span> shares."," The director was gr<b>anted</b> stock options."])
     for(const text of [adjacent,cover])
       expect((await appointment(text,grant)).result.holds,grant).toHaveLength(1);
-  // A salary, a biography or a share count on the cover alone stays governance.
+  // An amendment that names a salary, an equity desk or an award holds; a share count on the cover alone does not.
   for(const text of [" He will receive an annual base salary."," He served 12 years in the equity research department.",
     " She was awarded an MBA in 2019 and later joined the New York Stock Exchange."])
-    expect((await appointment(cover,text)).result.reviews[0].disposition,text).toBe("governance");
+    expect((await appointment(cover,text)).result.holds,text).toHaveLength(1);
   expect((await appointment(cover.replace("Indicate","Common Stock 1,000 shares outstanding. Indicate"),""))
     .result.reviews[0].disposition).toBe("governance");
 });
@@ -243,4 +268,75 @@ it("clears a governance-only 8-K/A on its evidence and withholds only its issuer
   expect((await collect("8-K",current("Item 5.07 Vote results."),["5.07"])).result.reviews[0].disposition).toBe("governance");
   const original=(await collect("8-K",current("Item 8.01 Amended disclosure."),["8.01","9.01"])).result;
   expect([original.site,original.pending.map(p=>p.ticker)]).toEqual([[],["JPM"]]);
+});
+
+// Plan P1: a Schedule 13D or a Form 25 is read from its own structured XML (primary_doc.xml), never its rendered view.
+async function structuredFiling(form: string, xml: string, listed = "xslSCHEDULE13D_X02/primary_doc.xml") {
+  const event = { cik, accession, filed:day, accepted, period:"", form, items:[], classification:"other" };
+  const activity = Activity.parse({ schema:2, previous:"2026-12-11", session:"2026-12-18",
+    sampled:"2026-12-18T23:00:00.000Z", expected, checked:expected, interrupted:false, failures:[],
+    digest:"a".repeat(64), changes:[{ symbol:"JPM", periodic:none, deferred:none, reports:[],
+      events:{ count:1, example:accession }, queue:[event] }] });
+  const recent = { accessionNumber:[accession], form:[form], filingDate:[day], acceptanceDateTime:[accepted],
+    reportDate:[""], items:[""], primaryDocument:[listed] };
+  const urls: string[] = [];
+  const documents = await collectEventEvidence(activity, {
+    async getJson<T>() { return { cik, filings: { recent, files:[] } } as T; },
+    async getText(url: string) { urls.push(url); expect(url).toBe(folder + "primary_doc.xml"); return xml; },
+  });
+  const replay = EventEvidence.parse(JSON.parse(JSON.stringify(documents)));
+  return { urls, review: reviewTransactions(activity, replay) };
+}
+const holder = (form: string, subject: string, filer: string, person = filer) =>
+  `<?xml version="1.0" encoding="UTF-8"?><sch:edgarSubmission xmlns:sch="http://www.sec.gov/edgar/schedule13D">
+  <sch:headerData><sch:submissionType>${form}</sch:submissionType><sch:filerInfo><sch:filer><sch:filerCredentials>
+  <sch:cik>${filer}</sch:cik></sch:filerCredentials></sch:filer></sch:filerInfo></sch:headerData><sch:formData>
+  <sch:coverPageHeader><sch:issuerInfo><sch:issuerCIK>${subject}</sch:issuerCIK></sch:issuerInfo></sch:coverPageHeader>
+  <sch:reportingPersons><sch:reportingPersonInfo><sch:reportingPersonCIK>${person}</sch:reportingPersonCIK>
+  </sch:reportingPersonInfo></sch:reportingPersons></sch:formData></sch:edgarSubmission>`;
+const removal = (security: string, issuer = cik) => `<?xml version="1.0"?>
+<notificationOfRemoval><schemaVersion>X0203</schemaVersion><exchange><cik>0000876661</cik></exchange>
+<issuer><cik>${issuer}</cik><entityName>Issuer</entityName></issuer>
+<descriptionClassSecurity>${security}</descriptionClassSecurity></notificationOfRemoval>`;
+
+it.each(["SCHEDULE 13D","SCHEDULE 13D/A"])("clears a %s about the issuer and withholds one the issuer files",async form=>{
+  const other = "0001234567";
+  const subject = await structuredFiling(form, holder(form, cik, other));
+  expect([subject.urls, subject.review.reviews[0].disposition, subject.review.holds])
+    .toEqual([[folder + "primary_doc.xml"], "historical", []]);
+  // The issuer reports its own stake in another company (IP's 13D on DS Smith, Dec 2026; BA's in December's archive).
+  for (const xml of [holder(form, other, cik), holder(form, cik, cik), holder(form, cik, other, cik),
+    holder(form === "SCHEDULE 13D" ? "SCHEDULE 13D/A" : "SCHEDULE 13D", cik, other), holder(form, cik, "51434"),
+    holder(form, cik, other).replace("</sch:issuerInfo>", `<sch:issuerCIK>${other}</sch:issuerCIK></sch:issuerInfo>`),
+    holder(form, cik, other).replace("edgarSubmission", "otherSubmission"), "<html>Schedule 13D</html>"]) {
+    const { review } = await structuredFiling(form, xml);
+    expect([review.reviews[0].disposition, review.holds], xml)
+      .toEqual(["unresolved", [expect.stringMatching(/\): withholds JPM$/)]]);
+  }
+});
+
+it.each(["25-NSE","25"])("clears a %s for a class other than the common stock",async form=>{
+  for (const security of ["1.900% Notes due 2026","Guarantor of 0.318% Notes due 2026",
+    "Depositary Shares, each representing a 1/40th interest in a share of Fixed-to-Floating Rate Perpetual Non-Cumulative Preferred Stock, Series E"]) {
+    const { urls, review } = await structuredFiling(form, removal(security), "xslF25X02/primary_doc.xml");
+    // Depositary shares for a preferred series name "Preferred" and no common stock: the KEY Series E removal.
+    expect([urls, review.reviews[0].disposition, review.holds], security).toEqual([[folder + "primary_doc.xml"], "registration", []]);
+  }
+  for (const xml of [removal("Common Stock, par value $0.01"), removal("Ordinary Shares"), removal("Units"),
+    removal("Warrants to purchase common stock"), removal("Notes convertible into Common Stock"),
+    removal("Shares of Beneficial Interest"), removal("1.900% Notes due 2026", "0000000001"),
+    removal("1.900% Notes due 2026").replace("</descriptionClassSecurity>", "</descriptionClassSecurity><descriptionClassSecurity>Common Stock</descriptionClassSecurity>"),
+    removal("Class A shares")]) {
+    const { review } = await structuredFiling(form, xml, "xslF25X02/primary_doc.xml");
+    expect([review.reviews[0].disposition, review.holds], xml)
+      .toEqual(["unresolved", [expect.stringMatching(/\): withholds JPM$/)]]);
+  }
+});
+
+it.each([["15-12B","deregistration (Form 15)"],["15-12G","deregistration (Form 15)"],["15-15D","deregistration (Form 15)"],
+  ["OTHER","unrecognised SEC form"],["OTHER/A","unrecognised SEC form"]])(
+  "withholds a %s by rule without reading it",async(form,rule)=>{
+  const { urls, result } = await collect(form, "Notes due 2026. No common stock.");
+  expect([urls, result.reviews[0].disposition, result.holds])
+    .toEqual([[], "unresolved", [expect.stringContaining(": withholds JPM by rule (" + rule + ")")]]);
 });

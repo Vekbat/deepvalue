@@ -177,7 +177,7 @@ it("withholds only the issuer of an unresolved amended event filing, under its o
   expect(events.site).toEqual([]);
   expect(events.pending).toEqual([{ symbol: "ITW", ticker: "ITW", event: unknown }, { symbol: "STE", ticker: "STE", event: officer }]);
   expect(events.holds).toEqual([
-    "ITW/" + unknown.accession + " unresolved SEC event (OTHER/A ): withholds ITW",
+    "ITW/" + unknown.accession + " unresolved SEC event (OTHER/A ): withholds ITW by rule (unrecognised SEC form)",
     "STE/" + officer.accession + " unresolved SEC event (8-K/A 5.02,9.01): withholds STE",
   ]);
   const text = readFileSync(summary, "utf8");
@@ -268,7 +268,8 @@ it("notes an earnings release routed to the filed statements until a periodic re
   expect(dec18.releases).toEqual(routed.map(({ ticker, symbol, event }) => ({ ticker, symbol, event })));
   expect(dec18.issuers).toEqual([]);
   const summary = registerSummary(dec18);
-  expect(summary).toContain("Earnings releases on the filed statements · 1");
+  expect(summary).toContain("Filings noted on the filed statements · 1");
+  expect(summary).toContain("**ITW** · Earnings release · [8-K items 2.02, 9.01 filed Dec 15, 2026");
   expect(summary).toContain(filingLink(release));
   // Still unreflected next week: carried. A 10-Q filed on or after the release reflects it: dropped.
   const next = (filed: string) => nextRegister("2026-12-24", { pending: [], releases: [], latestFiled: { ITW: filed } }, dec18,

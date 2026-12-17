@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { digest } from "../../src/data/contentDigest";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
-import { filingLabel, filingLink, heldValuation, releaseReflected, type FilingRegister } from "../../src/data/universe/filingHolds";
+import { filingLabel, filingLink, heldValuation, noteTitle, releaseReflected, type FilingRegister } from "../../src/data/universe/filingHolds";
 import { EventEntry, type EventTarget } from "./submissionWindow";
+import { noteKind } from "../../src/data/universe/filingRules";
 import baseline from "./issuer-baseline.json";
 import members from "../../src/data/universe/manifest.json";
 
@@ -49,8 +50,8 @@ const Release = z.strictObject({
 /**
  * The committed register of unresolved SEC filings (src/data/universe/pending-filings.json). One entry per withheld
  * issuer, each with the headline the site published before the hold and every filing still awaiting review. Beside
- * them, `releases`: earnings releases routed automatically to the filed statements, which publish normally with a
- * cited note until a periodic report reflects them.
+ * them, `releases`: filings the standing rules route to the filed statements (an earnings release, a pending-deal
+ * filing), whose issuers publish normally with a cited note until a periodic report reflects them.
  */
 export const PendingFilings = z.strictObject({
   schema: z.literal(1), asOf: day, issuers: z.array(Issuer).max(1000), releases: z.array(Release).max(1000),
@@ -82,10 +83,9 @@ export const PendingFilings = z.strictObject({
   if (new Set(listed).size !== listed.length) fail("Duplicate filed-basis release");
   if (listed.join() !== [...listed].sort((a, b) => a.localeCompare(b, "en-US")).join()) fail("Unsorted filed-basis releases");
   for (const { ticker, symbol, event } of releases) {
-    // Only a plain results 8-K (Item 2.02, with or without its 9.01 exhibit) is routed to the filed statements
-    // automatically, the same rule as transactionReview's route, and only a member has a page to note it on.
-    if (event.form !== "8-K" || event.classification !== "results" || !["2.02", "2.02,9.01"].includes(event.items.join(",")))
-      fail(ticker + " is not a plain earnings release");
+    // Only a filing a standing rule publishes with a note is listed (src/data/universe/filingRules.ts, the rules
+    // transactionReview's route applies), and only a member has a page to note it on.
+    if (noteKind(event) === null) fail(ticker + " " + event.form + " is not a filing the rules publish with a note");
     if (!isMember(ticker)) fail(ticker + " filed-basis release for a non-member");
     if (event.accepted > end || event.filed > asOf) fail(ticker + " release after the close");
     if (workspaceTicker(symbol, event.cik) !== ticker) fail(ticker + " release issuer mismatch");
@@ -222,9 +222,10 @@ export function registerSummary(register: { issuers: readonly Listed[]; releases
   if (released.length) lines.push("Released after review: " + released.join(", ") + ".", "");
   const notes = register.releases ?? [];
   if (notes.length) {
-    lines.push("### Earnings releases on the filed statements · " + notes.length, "",
-      "These issuers publish normally. Each page notes the release until a 10-Q or 10-K filed on or after it is saved.", "");
-    for (const { ticker, event } of notes) lines.push("- **" + ticker + "** · [" + clean(filingLabel(event)) + "](" + filingLink(event) + ")");
+    lines.push("### Filings noted on the filed statements · " + notes.length, "",
+      "These issuers publish normally. Each page notes the filing until a 10-Q or 10-K that reflects it is saved.", "");
+    for (const { ticker, event } of notes)
+      lines.push("- **" + ticker + "** · " + noteTitle(event) + " · [" + clean(filingLabel(event)) + "](" + filingLink(event) + ")");
     lines.push("");
   }
   return lines.join("\n");

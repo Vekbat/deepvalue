@@ -202,7 +202,7 @@ async function main() {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY!,[
     "### Friday "+session,"",market.size-1+" closes plus the index, "+regression.weekly+" weekly and "+regression.monthly+" monthly regressions.",
     counts.periodic+" periodic reports, "+details.distinctFilings+" event filings, "+counts.deferred+" deferred. Withheld for transactions "+(events.withheld.join(", ")||"none")+".",
-    staged.register.issuers.length+" issuers withheld pending SEC review; "+staged.register.releases.length+" earnings releases noted on the filed statements (listed below).",
+    staged.register.issuers.length+" issuers withheld pending SEC review; "+staged.register.releases.length+" filings noted on the filed statements (listed below).",
     Object.entries(rates).map(([k,v])=>k+" "+v.asOf).join(", ")+".",
     financials.counts.companies+" reconciled companies, "+financials.limitations.length+" known limitations.",
     snapshot.reviewed+" reviewed briefs, "+snapshot.local+" rule-based updates. "+findings.length+" explained moves.",

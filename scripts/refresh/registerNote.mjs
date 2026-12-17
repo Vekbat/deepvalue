@@ -44,7 +44,7 @@ export function registerLines(register) {
       lines.push("  - " + filing(event) + " · clear with `[\"" + symbolOf(symbol) + "\", \"" + event.accession +
         "\", <disposition>, \"" + eventDigest(event) + "\", <sec.gov sources>]` in scripts/refresh/reviewedEvents.ts");
   }
-  lines.push("Earnings releases published on the filed statements, with a cited note: " + (releases.length ? releases.length + "." : "none."));
+  lines.push("Filings published on the filed statements, with a cited note (earnings releases, pending deals): " + (releases.length ? releases.length + "." : "none."));
   for (const { ticker, event } of releases) lines.push("- " + symbolOf(ticker) + " · " + filing(event));
   return lines;
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { periodic } from "../../src/data/providers/edgar/eligibility";
 import { closeInstant, ZONE } from "../../src/data/reference/exchangeCalendar";
-import { reviewedEvents } from "./reviewedEvents";
+import { decemberReviews, reviewedEvents } from "./reviewedEvents";
 
 const eastern = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE });
 const date = z.iso.date();
@@ -54,6 +54,10 @@ function routine(form: string, description: string) {
   return prospectus.test(form) || (form === "424B3" && /pricing supplement/i.test(description));
 }
 
+// The December archive (reviewedEvents.ts) bound these forms' Dec 8-11 accessions under the label "OTHER", which their
+// reviewed digests still carry. Those accessions keep it, so a replay of that window matches the archive exactly.
+const LATER_FORMS = ["CERT", "8-A12B", "PX14A6G"];
+const december = new Set(decemberReviews.map(([, accession]) => accession));
 // Only recognized form identifiers may leave the parser. An unfamiliar form
 // still needs a review by accession, even when the label cannot be shown.
 const eventForms = new Set([
@@ -63,6 +67,9 @@ const eventForms = new Set([
   "424B1", "424B2", "424B3", "424B4", "424B5", "424B7", "424B8",
   "SC TO-T", "SC TO-I", "SC TO-C", "SC 14D9", "SCHEDULE 13D", "SCHEDULE 13G",
   "PREM14A", "DEFM14A", "PRE 14A", "DEF 14A", "DEFA14A",
+  // Recognised since the December review (plan P1): a listing certification, a class registration and a holder's
+  // proxy argument, each cleared by its standing rule (src/data/universe/filingRules.ts).
+  ...LATER_FORMS,
 ]);
 const baseForm = (form: string) => form.replace(/\/A$/, "");
 const currentReport = /^8-K(?:12B|12G3|15D5)?(?:\/A)?$/;
@@ -176,7 +183,8 @@ export function inspectFilingQueue(input: unknown, cik: string, previousSession:
     } else {
       // An unfamiliar form keeps whether it amends something: "OTHER/A" withholds its issuer as an amendment, so every
       // surface says so ("SEC filing amendment"), like any event amendment.
-      const label = eventForms.has(baseForm(form)) ? form : form.endsWith("/A") ? "OTHER/A" : "OTHER";
+      const known = eventForms.has(baseForm(form)) && !(LATER_FORMS.includes(baseForm(form)) && december.has(accession));
+      const label = known ? form : form.endsWith("/A") ? "OTHER/A" : "OTHER";
       const items = normalizedItems(label, rawItems);
       const target = EventEntry.safeParse({ ...entry, form: label, items, classification: classify(label, items) });
       if (!target.success) throw Error("Invalid SEC event metadata");
