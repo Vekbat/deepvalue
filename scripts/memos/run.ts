@@ -36,6 +36,8 @@ const write = (name: string, value: unknown) => writeFileSync(file(name), JSON.s
 const summary = (text: string) => (env.GITHUB_STEP_SUMMARY ? appendFileSync(env.GITHUB_STEP_SUMMARY, text + "\n\n") : console.log(text));
 const output = (key: string, value: string) => (env.GITHUB_OUTPUT ? appendFileSync(env.GITHUB_OUTPUT, `${key}=${value}\n`) : console.log(`${key}=${value}`));
 const money = (dollars: number) => "$" + dollars.toFixed(2);
+const unknownNote = (unknown: { requests: number; dollars: number }) =>
+  unknown.requests ? `, including ${unknown.requests} request(s) of unknown billing counted at their ceiling (${money(unknown.dollars)})` : "";
 const repo = () => {
   const name = env.GITHUB_REPOSITORY ?? "";
   if (!/^[\w.-]+\/[\w.-]+$/.test(name)) throw new Error("GITHUB_REPOSITORY is not set");
@@ -125,7 +127,7 @@ async function draftStep() {
   write("drafts.json", state);
   const drafted = state.records.filter((r) => r.status === "drafted").length;
   const redrafted = state.records.filter((r) => r.attempts.length > 1).length;
-  summary(`**Drafts:** ${drafted} of ${state.records.length} passed the code checks (${redrafted} redrafted once). Cost ${money(state.spent)} from the API's usage.`);
+  summary(`**Drafts:** ${drafted} of ${state.records.length} passed the code checks (${redrafted} redrafted once). Cost ${money(state.spent)} from the API's usage${unknownNote(state.unknown)}.`);
 }
 
 async function reviewStep() {
@@ -139,13 +141,13 @@ async function reviewStep() {
   const state = await review(p, drafts, stale.rewrite, p.config, responsesReviewer(p.config.reviewer, key), { deadline });
   write("reviews.json", state);
   const verdicts = state.records.filter((r) => !r.planted && r.verdict).map((r) => r.verdict!.verdict);
-  summary(`**Review:** ${verdicts.filter((v) => v === "approve").length} approved, ${verdicts.filter((v) => v === "edits").length} with edits, ${verdicts.filter((v) => v === "reject").length} rejected. Cost ${money(state.spent)} from the API's usage.${state.note ? " " + state.note : ""}`);
+  summary(`**Review:** ${verdicts.filter((v) => v === "approve").length} approved, ${verdicts.filter((v) => v === "edits").length} with edits, ${verdicts.filter((v) => v === "reject").length} rejected. Cost ${money(state.spent)} from the API's usage${unknownNote(state.unknown)}.${state.note ? " " + state.note : ""}`);
 }
 
 async function assembleStep() {
   const p = loadPlan();
   const stale = read<StaleList>("stale.json");
-  const empty = { schema: 1 as const, records: [], spent: 0, usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 } };
+  const empty = { schema: 1 as const, records: [], spent: 0, usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 }, unknown: { requests: 0, dollars: 0 } };
   const drafts = stateOf<DraftState>("drafts.json") ?? empty;
   const reviews = stateOf<ReviewState>("reviews.json") ?? empty;
   const { saved } = savedSet();

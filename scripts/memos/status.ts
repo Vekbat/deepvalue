@@ -23,7 +23,9 @@ export function resultSummary(result: LaneResult): string {
   const c = result.counts;
   lines.push(`Attempted ${c.attempted}: rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}. Deferred ${c.deferred}. Dated and still shown ${c.dated}; withdrawn ${c.withdrawn}.`);
   if (result.planted.length) lines.push(`Planted faults: ${plantedLine(result.planted)}.`);
-  lines.push(`Spend from the APIs' usage: drafts ${money(result.spend.drafts)}, reviews ${money(result.spend.reviews)}, total ${money(result.spend.total)}${result.spend.allowance !== null ? ` of an allowance of ${money(result.spend.allowance)}` : ""}.`);
+  const unknown = result.spend.unknown;
+  lines.push(`Spend from the APIs' usage: drafts ${money(result.spend.drafts)}, reviews ${money(result.spend.reviews)}, total ${money(result.spend.total)}${result.spend.allowance !== null ? ` of an allowance of ${money(result.spend.allowance)}` : ""}.` +
+    (unknown?.requests ? ` That includes ${unknown.requests} request(s) whose billing is unknown (a timeout, a lost connection or missing usage), counted at their ceiling of ${money(unknown.dollars)}.` : ""));
   const notable = result.memos.filter((m) => m.outcome !== "rewritten" && m.outcome !== "deferred");
   if (notable.length) lines.push("| Issuer | Outcome | Why |\n|---|---|---|\n" + notable.map((m) => `| ${m.ticker} | ${m.outcome} | ${cell(m.detail.join("; ")).slice(0, 400)} |`).join("\n"));
   return lines.join("\n\n");

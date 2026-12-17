@@ -19,12 +19,12 @@ import { MEMO_SYSTEM, MemoSchema, memoUserMessage, type Fact, type Memo } from "
 import { memoText } from "../../src/ai/memoText";
 import { digestOf, reviewKey, type SavedBrief } from "../../src/workspace/brief";
 import type { MemoBasis } from "../../src/workspace/datedMemo";
-import { actualCost, affordable, allowance as allowanceOf, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
+import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
 import { checkDraft, MAX_CHARS, problemLines, type Evidence, type Problem } from "./checks";
 import type { LaneConfig } from "./config";
 import { plantFaults, type Candidate, type Fault } from "./planted";
 import { applyEdits, readVerdict, REVIEW_SYSTEM, reviewUserMessage, type Verdict } from "./review";
-import { RETRYABLE, type DraftProvider, type FailureKind, type Job, type Outcome, type ReviewProvider } from "./providers/types";
+import { RETRYABLE, type Billing, type DraftProvider, type FailureKind, type Job, type Outcome, type ReviewProvider, type Usage } from "./providers/types";
 import { storedEvidence } from "../../src/workspace/datedMemo";
 
 // --- Inputs -------------------------------------------------------------------------------------------------------
@@ -154,19 +154,40 @@ export function reviewReserve(config: LaneConfig, evidence: Evidence): number {
 
 export interface Attempt { kind: "ok" | "checks" | FailureKind | "cap"; detail: string[] }
 export interface DraftRecord { id: string; ticker: string; status: "drafted" | "failed"; memo?: Memo; attempts: Attempt[] }
-export interface DraftState { schema: 1; records: DraftRecord[]; spent: number; usage: TokenUsage; note?: string }
+/**
+ * `spent` is what the requests cost: their reported usage, and for each request whose billing is unknown its
+ * ceiling (`unknown` counts those). It is what the ledger records, so an unknown request is never released.
+ */
+export interface Spend { spent: number; usage: TokenUsage; unknown: { requests: number; dollars: number } }
+export interface DraftState extends Spend { schema: 1; records: DraftRecord[]; note?: string }
 
 const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
   inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens,
   cachedInputTokens: a.cachedInputTokens + b.cachedInputTokens, cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
 });
 
-export interface DraftOptions { deadline: Date; classify: (error: unknown) => { kind: FailureKind; message: string } }
+/** Adds one request to the spend: its reported cost, or its ceiling when what it was billed is unknown. Returns the amount. */
+function charge(spend: Spend, price: { input: number; output: number }, usage: Usage, ceiling: number, discount = 1): number {
+  const cost = charged(price, usage, ceiling, discount);
+  if (usage) spend.usage = addUsage(spend.usage, usage);
+  else spend.unknown = { requests: spend.unknown.requests + 1, dollars: spend.unknown.dollars + cost };
+  spend.spent += cost;
+  return cost;
+}
+
+const NO_SPEND = (): Spend => ({ spent: 0, usage: NO_USAGE, unknown: { requests: 0, dollars: 0 } });
+
+export interface DraftOptions {
+  deadline: Date;
+  classify: (error: unknown) => { kind: FailureKind; message: string; billing: Billing };
+  now?: () => Date;
+}
 
 export async function draft(p: Plan, inputs: Record<string, RewriteInput>, config: LaneConfig, provider: DraftProvider, options: DraftOptions): Promise<DraftState> {
-  const state: DraftState = { schema: 1, records: [], spent: 0, usage: NO_USAGE };
+  const state: DraftState = { schema: 1, records: [], ...NO_SPEND() };
   if (p.decision !== "go" || !p.allowance || !config.drafter.price) return { ...state, note: "Not run: the plan made no calls." };
   const price = config.drafter.price;
+  const now = options.now ?? (() => new Date());
   const records = new Map(p.jobs.map((job) => [job.id, { id: job.id, ticker: job.ticker, status: "failed", attempts: [] } as DraftRecord]));
   // Every review this run could still make is held back from the allowance before a redraft is paid for.
   const reviews = [...p.jobs.map((job) => reviewReserve(config, evidenceOf(inputs[job.ticker]!))),
@@ -178,18 +199,20 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
     try {
       outcomes = await provider.draft(batch, options.deadline);
     } catch (error) {
-      const { kind, message } = options.classify(error);
-      outcomes = batch.map((b) => ({ id: b.id, ok: false, kind, message, usage: NO_USAGE }));
+      // The batch was not created, or may have been: then every request in it counts at its ceiling.
+      const { kind, message, billing } = options.classify(error);
+      outcomes = batch.map((b) => ({ id: b.id, ok: false, kind, message, usage: billing === "none" ? NO_USAGE : null }));
     }
     const retry: { job: PlanJob; feedback?: string[] }[] = [];
-    for (const { job } of jobs) {
-      const outcome = outcomes.find((o) => o.id === `${job.id}-a${attempt}`) ??
-        { id: job.id, ok: false as const, kind: "timeout" as const, message: "No result", usage: NO_USAGE };
-      state.usage = addUsage(state.usage, outcome.usage);
-      state.spent += actualCost(price, outcome.usage, config.drafter.batchDiscount);
+    for (const [n, { job }] of jobs.entries()) {
+      const sent = batch[n]!;
+      const outcome = outcomes.find((o) => o.id === sent.id) ??
+        { id: sent.id, ok: false as const, kind: "timeout" as const, message: "No outcome for this request", usage: null };
+      charge(state, price, outcome.usage, draftCeiling(config.drafter, sent.system, sent.user), config.drafter.batchDiscount);
       const record = records.get(job.id)!;
+      const unknown = outcome.usage === null ? ["billing unknown, counted at its ceiling"] : [];
       if (!outcome.ok) {
-        record.attempts.push({ kind: outcome.kind, detail: [outcome.message] });
+        record.attempts.push({ kind: outcome.kind, detail: [outcome.message, ...unknown] });
         if (RETRYABLE.has(outcome.kind)) retry.push({ job });
         continue;
       }
@@ -198,9 +221,9 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
         record.status = "drafted";
         // The parsed memo: anything the model added beyond the schema is dropped, never stored.
         record.memo = MemoSchema.parse(outcome.value);
-        record.attempts.push({ kind: "ok", detail: [] });
+        record.attempts.push({ kind: "ok", detail: unknown });
       } else {
-        record.attempts.push({ kind: "checks", detail: problemLines(check.problems) });
+        record.attempts.push({ kind: "checks", detail: [...problemLines(check.problems), ...unknown] });
         retry.push({ job, feedback: problemLines(check.problems) });
       }
     }
@@ -209,12 +232,18 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
 
   const retry = await run(p.jobs.map((job) => ({ job })), 1);
   if (retry.length) {
-    // One redraft each, as many as fit in what is left once every review is held back.
-    const left = p.allowance.dollars - state.spent - reviews;
-    const costs = retry.map(({ job, feedback }) => draftCeiling(config.drafter, MEMO_SYSTEM, draftRequest(inputs[job.ticker]!, feedback)));
-    const n = affordable(costs, 0, left);
-    for (const { job } of retry.slice(n)) records.get(job.id)!.attempts.push({ kind: "cap", detail: ["No redraft: the spending cap leaves no room for it"] });
-    if (n) await run(retry.slice(0, n), 2);
+    // A redraft batch is sent only with time left to finish it: one cancelled at the deadline may still be billed.
+    const time = options.deadline.getTime() - now().getTime();
+    if (time < config.minimumBatchMinutes * 60_000) {
+      for (const { job } of retry) records.get(job.id)!.attempts.push({ kind: "timeout", detail: ["No redraft: too little time before the drafting deadline"] });
+    } else {
+      // One redraft each, as many as fit in what is left once every review is held back.
+      const left = p.allowance.dollars - state.spent - reviews;
+      const costs = retry.map(({ job, feedback }) => draftCeiling(config.drafter, MEMO_SYSTEM, draftRequest(inputs[job.ticker]!, feedback)));
+      const n = affordable(costs, 0, left);
+      for (const { job } of retry.slice(n)) records.get(job.id)!.attempts.push({ kind: "cap", detail: ["No redraft: the spending cap leaves no room for it"] });
+      if (n) await run(retry.slice(0, n), 2);
+    }
   }
   state.records = [...records.values()];
   return state;
@@ -223,7 +252,7 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
 // --- Review -------------------------------------------------------------------------------------------------------
 
 export interface ReviewRecord { id: string; ticker: string; planted: boolean; status: "reviewed" | "failed" | "skipped"; verdict?: Verdict; attempts: Attempt[] }
-export interface ReviewState { schema: 1; records: ReviewRecord[]; spent: number; usage: TokenUsage; note?: string }
+export interface ReviewState extends Spend { schema: 1; records: ReviewRecord[]; note?: string }
 
 /** Runs the tasks with at most `limit` at once, in order of starting. */
 async function pool<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
@@ -243,7 +272,7 @@ export interface ReviewOptions { deadline?: Date; now?: () => Date }
 export async function review(p: Plan, drafts: DraftState, inputs: Record<string, RewriteInput>, config: LaneConfig, provider: ReviewProvider,
   options: ReviewOptions = {}): Promise<ReviewState> {
   const now = options.now ?? (() => new Date());
-  const state: ReviewState = { schema: 1, records: [], spent: 0, usage: NO_USAGE };
+  const state: ReviewState = { schema: 1, records: [], ...NO_SPEND() };
   const price = config.reviewer.price;
   if (p.decision !== "go" || !p.allowance || !price) return { ...state, note: "Not run: the plan made no calls." };
   let spent = drafts.spent;
@@ -264,22 +293,21 @@ export async function review(p: Plan, drafts: DraftState, inputs: Record<string,
       }
       spent += ceiling;
       const outcome = await provider.review(job);
-      const cost = actualCost(price, outcome.usage);
-      spent += cost - ceiling;
-      state.spent += cost;
-      state.usage = addUsage(state.usage, outcome.usage);
+      // A request whose billing is unknown keeps its whole reservation: it is never released for another review.
+      spent += charge(state, price, outcome.usage, ceiling) - ceiling;
+      const unknown = outcome.usage === null ? ["billing unknown, counted at its ceiling"] : [];
       if (outcome.ok) {
         const read = readVerdict(outcome.value);
         if (read.ok) {
           record.status = "reviewed";
           record.verdict = read.verdict;
-          record.attempts.push({ kind: "ok", detail: [] });
+          record.attempts.push({ kind: "ok", detail: unknown });
           return record;
         }
-        record.attempts.push({ kind: "invalid", detail: [read.reason] });
+        record.attempts.push({ kind: "invalid", detail: [read.reason, ...unknown] });
         continue;
       }
-      record.attempts.push({ kind: outcome.kind, detail: [outcome.message] });
+      record.attempts.push({ kind: outcome.kind, detail: [outcome.message, ...unknown] });
       if (!RETRYABLE.has(outcome.kind)) return record;
     }
     return record;
@@ -314,7 +342,9 @@ export interface LaneResult {
    */
   planted: { fault: Fault; ticker: string; code: "caught" | "missed"; reviewer: "reject" | "edits" | "approve" | "not reviewed"; reviewerCaught: boolean }[];
   counts: { attempted: number; rewritten: number; rejected: number; failed: number; deferred: number; dated: number; withdrawn: number };
-  spend: { drafts: number; reviews: number; total: number; allowance: number | null; usage: { drafts: TokenUsage; reviews: TokenUsage } };
+  /** Spend includes, at its ceiling, every request whose billing is unknown (`unknown`). */
+  spend: { drafts: number; reviews: number; total: number; allowance: number | null; usage: { drafts: TokenUsage; reviews: TokenUsage };
+    unknown: { requests: number; dollars: number } };
   records: Record<string, SavedRecord>;
 }
 
@@ -403,7 +433,8 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     counts: { attempted, rewritten: count("rewritten"), rejected: count("rejected"), failed: count("failed"), deferred: count("deferred"),
       dated: stale.dated.length, withdrawn: Object.keys(stale.stale).length },
     spend: { drafts: drafts.spent, reviews: reviews.spent, total: drafts.spent + reviews.spent, allowance: p.allowance?.dollars ?? null,
-      usage: { drafts: drafts.usage, reviews: reviews.usage } },
+      usage: { drafts: drafts.usage, reviews: reviews.usage },
+      unknown: { requests: (drafts.unknown?.requests ?? 0) + (reviews.unknown?.requests ?? 0), dollars: (drafts.unknown?.dollars ?? 0) + (reviews.unknown?.dollars ?? 0) } },
     records: publish ? records : {},
   };
 }

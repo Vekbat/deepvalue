@@ -7,12 +7,18 @@
 // refuses to call it until the owner sets a price for exactly this model id.
 // The key is read once, from the environment of the one step that has it, and
 // is never logged or put in an error message.
+// Exactly one HTTP request per review: no SDK and no automatic retry (the lane
+// decides about a second attempt and pays for it from the allowance). What a
+// request was billed is the usage in a readable response; a refusal with an
+// HTTP 4xx status was not billed; anything else (a timeout, a dropped
+// connection, a server error, a body that cannot be read, usage that is missing
+// or malformed) is unknown, and the lane counts it at its ceiling.
 // =============================================================================
 
 import type { Reviewer } from "../config";
-import { NO_USAGE, type TokenUsage } from "../budget";
+import { NO_USAGE } from "../budget";
 import { VERDICT_JSON_SCHEMA } from "../review";
-import type { FailureKind, Job, Outcome, ReviewProvider } from "./types";
+import type { FailureKind, Job, Outcome, ReviewProvider, Usage } from "./types";
 
 const ENDPOINT = "https://api.openai.com/v1/responses";
 
@@ -23,16 +29,17 @@ interface ResponseBody {
   incomplete_details?: { reason?: string } | null;
   error?: { code?: string } | null;
   output?: { type?: string; content?: { type?: string; text?: string; refusal?: string }[] }[];
-  usage?: { input_tokens?: number; output_tokens?: number };
+  usage?: { input_tokens?: unknown; output_tokens?: unknown } | null;
 }
 
-const usageOf = (body: ResponseBody): TokenUsage => ({
-  // Cached input is counted at the full input price: the reviewer's cache price is not known.
-  inputTokens: body.usage?.input_tokens ?? 0,
-  outputTokens: body.usage?.output_tokens ?? 0,
-  cachedInputTokens: 0,
-  cacheWriteTokens: 0,
-});
+const count = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+
+/** The response's usage, or null when it is missing or malformed. Cached input is counted at the full input price. */
+export function usageOf(body: ResponseBody): Usage {
+  const usage = body.usage;
+  if (!usage || !count(usage.input_tokens) || !count(usage.output_tokens)) return null;
+  return { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens, cachedInputTokens: 0, cacheWriteTokens: 0 };
+}
 
 /** A response body as an outcome. */
 export function readResponse(id: string, body: ResponseBody): Outcome {
@@ -79,12 +86,14 @@ export function responsesReviewer(reviewer: Reviewer, apiKey: string, fetchImpl:
           signal: AbortSignal.timeout(reviewer.timeoutMs),
         });
       } catch (error) {
+        // The request may have reached the service and run: what it was billed is unknown.
         const timeout = error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError");
-        return { id: job.id, ok: false, kind: timeout ? "timeout" : "errored", message: timeout ? "The review timed out" : "The reviewer could not be reached", usage: NO_USAGE };
+        return { id: job.id, ok: false, kind: timeout ? "timeout" : "errored", message: timeout ? "The review timed out" : "The reviewer could not be reached", usage: null };
       }
       if (!response.ok) {
-        // A failed request is not billed; nothing from its body is kept.
+        // Nothing from a failed request's body is kept. A 4xx refusal was not billed; a server error may have run.
         await response.body?.cancel().catch(() => undefined);
+        const refused = response.status >= 400 && response.status < 500;
         const kind: FailureKind = response.status === 401 || response.status === 403 ? "auth"
           : response.status === 400 || response.status === 404 || response.status === 422 ? "invalid-request" : "errored";
         if (kind === "errored") {
@@ -92,13 +101,14 @@ export function responsesReviewer(reviewer: Reviewer, apiKey: string, fetchImpl:
           const after = Number(response.headers.get("retry-after"));
           await sleep(Math.min(Number.isFinite(after) && after > 0 ? after * 1000 : 10_000, 60_000));
         }
-        return { id: job.id, ok: false, kind, message: `The reviewer returned HTTP ${response.status}`, usage: NO_USAGE };
+        return { id: job.id, ok: false, kind, message: `The reviewer returned HTTP ${response.status}`, usage: refused ? NO_USAGE : null };
       }
       let body: ResponseBody;
       try {
         body = (await response.json()) as ResponseBody;
+        if (!body || typeof body !== "object") throw new Error("not an object");
       } catch {
-        return { id: job.id, ok: false, kind: "invalid", message: "The reviewer's response was not JSON", usage: NO_USAGE };
+        return { id: job.id, ok: false, kind: "invalid", message: "The reviewer's response was not JSON", usage: null };
       }
       return readResponse(job.id, body);
     },

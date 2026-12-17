@@ -16,6 +16,9 @@ import { resultSummary, statusReport } from "../../scripts/memos/status";
 import type { LaneResult } from "../../scripts/memos/lane";
 import { controls, MEMO_AI_SWITCH, paidAI } from "../../scripts/refresh/policy";
 import { listPrice } from "../../src/ai/spend";
+import { MemoSchema } from "../../src/ai/memo";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { VERDICT_JSON_SCHEMA } from "../../scripts/memos/review";
 import { config, SAVED, staleList, usage } from "../helpers/memoLane";
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -129,10 +132,14 @@ describe("memo lane: the spending guard", () => {
     expect(listPrice("claude-sonnet-5-5")).toMatchObject({ input: 2, output: 10 });
     expect(listPrice("gpt-6.3-astra")).toBeNull();
     expect(listPrice("constructor")).toBeNull();
-    // 1,000 bytes in at $2 and 16,000 tokens out at $10 per million, halved.
-    expect(draftCeiling(cfg.drafter, "x".repeat(400), "y".repeat(600))).toBeCloseTo((1000 * 2 + 16000 * 10) / 1e6 / 2, 12);
+    // 1,000 bytes in, plus the schema and framing, at $2 and 16,000 tokens out at $10 per million, halved.
+    const schema = (value: unknown) => Buffer.byteLength(JSON.stringify(value)) + 1000;
+    expect(cfg.drafter.overheadTokens).toBe(schema(zodOutputFormat(MemoSchema).schema));
+    expect(cfg.reviewer.overheadTokens).toBe(schema(VERDICT_JSON_SCHEMA));
+    expect(cfg.drafter.overheadTokens).toBeGreaterThan(1500);
+    expect(draftCeiling(cfg.drafter, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.drafter.overheadTokens) * 2 + 16000 * 10) / 1e6 / 2, 12);
     expect(draftCeiling({ ...cfg.drafter, price: null }, "", "")).toBe(Infinity);
-    expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo((1000 * 1.25 + 12000 * 10) / 1e6, 12);
+    expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.reviewer.overheadTokens) * 1.25 + 12000 * 10) / 1e6, 12);
     expect(actualCost({ input: 2, output: 10 }, { inputTokens: 1e6, outputTokens: 1e6, cachedInputTokens: 1e6, cacheWriteTokens: 1e6 }, 0.5))
       .toBeCloseTo((2 + 10 + 0.2 + 2.5) / 2, 9);
   });
@@ -192,7 +199,7 @@ const last: LaneResult = {
   memos: [{ ticker: "ABBV", outcome: "rejected", detail: ["reviewer rejected: wrong | direction"] }, { ticker: "ACN", outcome: "deferred", detail: ["withheld"] }],
   planted: [{ fault: "advice", ticker: "KO", code: "caught", reviewer: "approve", reviewerCaught: false }],
   counts: { attempted: 2, rewritten: 0, rejected: 1, failed: 1, deferred: 1, dated: 4, withdrawn: 3 },
-  spend: { drafts: 0.1, reviews: 0.25, total: 0.35, allowance: 60, usage: { drafts: usage(1, 1), reviews: usage(1, 1) } },
+  spend: { drafts: 0.1, reviews: 0.25, total: 0.35, allowance: 60, usage: { drafts: usage(1, 1), reviews: usage(1, 1) }, unknown: { requests: 0, dollars: 0 } },
   records: {},
 };
 

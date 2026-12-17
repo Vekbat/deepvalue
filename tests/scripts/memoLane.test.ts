@@ -6,8 +6,9 @@ vi.mock("server-only", () => ({}));
 
 import { MEMO_SYSTEM, memoUserMessage } from "../../src/ai/memo";
 import { digestOf, reviewKey } from "../../src/workspace/brief";
-import { actualCost, draftCeiling } from "../../scripts/memos/budget";
+import { actualCost, draftCeiling, NO_USAGE, reviewCeiling } from "../../scripts/memos/budget";
 import { assemble, draft, plan, review, reviewReserve, writeMemoSet, type Plan } from "../../scripts/memos/lane";
+import { REVIEW_SYSTEM } from "../../scripts/memos/review";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { checkMemoSet } from "../../scripts/memos/allowed.mjs";
 import {
@@ -299,5 +300,100 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
     const lane = await runLane(TICKERS.slice(0, 2), drafter as unknown as ReturnType<typeof mockDrafter>);
     expect(lane.drafts.records.every((r) => r.status === "failed" && r.attempts.map((a) => a.kind).join() === "errored,errored")).toBe(true);
     expect(lane.result.decision).toBe("none");
+  });
+});
+
+describe("memo lane: a request whose billing cannot be confirmed keeps its whole reservation", () => {
+  const ALL = Object.keys(SAVED).slice(0, 120);
+
+  it("counts every timed-out review at its ceiling, so retries cannot take the run past its allowance (the $140 month repro)", async () => {
+    // $140 spent this month, a $60 run cap and a $200 month cap: $60 to spend. Every first review attempt times out,
+    // and a timed-out request may still have run and been billed; every retry succeeds.
+    const env = { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:5/40" };
+    const reviewer = mockReviewer((job, attempt) => attempt === 1 ? { id: job.id, ok: false, kind: "timeout", message: "The review timed out", usage: null }
+      : job.id.startsWith("p") ? reject() : approve());
+    const lane = await runLane(ALL, mockDrafter(), reviewer, { env, monthToDate: 140 });
+    const { p, cfg, drafts, reviews, result } = lane;
+    expect(p.allowance!.dollars).toBe(60);
+    expect(p.jobs.length).toBeGreaterThan(40);
+    const ceiling = (id: string) => reviewCeiling(cfg.reviewer, REVIEW_SYSTEM, reviewer.calls.find((c) => c.id === id)!.user);
+    // What the run records: drafts at their usage, each timed-out review at its ceiling, each answered one at its usage.
+    const timedOut = reviewer.calls.filter((c, n) => reviewer.calls.findIndex((d) => d.id === c.id) === n);
+    const answered = reviewer.calls.filter((c, n) => reviewer.calls.findIndex((d) => d.id === c.id) !== n);
+    const worst = drafts.spent + timedOut.reduce((sum, c) => sum + ceiling(c.id), 0) + answered.length * actualCost({ input: 5, output: 40 }, usage(6000, 2000));
+    expect(reviews.unknown.requests).toBe(timedOut.length);
+    expect(result.spend.total).toBeCloseTo(worst, 9);
+    expect(result.spend.unknown.requests).toBe(timedOut.length);
+    // Before, a timed-out request was recorded at nothing: the ledger would have shown only the answered reviews.
+    const reported = drafts.spent + answered.length * actualCost({ input: 5, output: 40 }, usage(6000, 2000));
+    expect(result.spend.total - reported).toBeGreaterThan(20);
+    // Even if every timed-out request ran and was billed in full, the run stayed within its $60.
+    expect(result.spend.total).toBeLessThanOrEqual(60);
+  });
+
+  it("stops reviewing at the cap when timed-out reviews use it up", async () => {
+    const env = { DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:5/40" };
+    // Every attempt times out: each memo's review costs two ceilings, and the plan held back one.
+    const reviewer = mockReviewer((job) => job.id.startsWith("p") ? reject()
+      : { id: job.id, ok: false, kind: "timeout", message: "The review timed out", usage: null });
+    const lane = await runLane(ALL, mockDrafter(), reviewer, { env, monthToDate: 140 });
+    expect(lane.result.spend.total).toBeLessThanOrEqual(60);
+    const capped = lane.reviews.records.filter((r) => r.attempts.some((a) => a.kind === "cap"));
+    expect(capped.length).toBeGreaterThan(0);
+    expect(capped.every((r) => r.attempts.at(-1)!.detail[0] === "No review: the spending cap leaves no room for it")).toBe(true);
+    expect(lane.result.decision).toBe("none");
+  });
+
+  it("counts a review whose answer has no usage at its ceiling", async () => {
+    const reviewer = mockReviewer((job) => ({ id: job.id, ok: true, value: job.id.startsWith("p") ? reject() : approve(), usage: null }));
+    const lane = await runLane(TICKERS.slice(0, 3), mockDrafter(), reviewer);
+    const ceilings = reviewer.calls.reduce((sum, c) => sum + reviewCeiling(lane.cfg.reviewer, REVIEW_SYSTEM, c.user), 0);
+    expect(lane.reviews.spent).toBeCloseTo(ceilings, 9);
+    expect(lane.reviews.unknown).toEqual({ requests: 6, dollars: lane.reviews.spent });
+    expect(lane.reviews.records.find((r) => !r.planted)!.attempts[0]!.detail).toEqual(["billing unknown, counted at its ceiling"]);
+    expect(lane.result.decision).toBe("publish");
+  });
+
+  it("counts every request of a batch that may exist at its ceiling, and of one the API refused at nothing", async () => {
+    const tickers = TICKERS.slice(0, 3);
+    const ceilings = (lane: Awaited<ReturnType<typeof runLane>>) => lane.p.jobs.reduce((sum, job) =>
+      sum + draftCeiling(lane.cfg.drafter, MEMO_SYSTEM, memoUserMessage(lane.stale.rewrite[job.ticker]!)), 0);
+    const timeout = { batches: [] as unknown[], provider: { draft: async () => { throw new (await import("@anthropic-ai/sdk")).default.APIConnectionTimeoutError(); } } };
+    const lost = await runLane(tickers, timeout as unknown as ReturnType<typeof mockDrafter>);
+    // The first batch may be running: its three requests count at their ceilings. The redraft batch fails the same way.
+    expect(lost.drafts.unknown.requests).toBe(6);
+    expect(lost.drafts.spent).toBeGreaterThan(ceilings(lost));
+    expect(lost.result.spend.total).toBeLessThanOrEqual(lost.p.allowance!.dollars);
+    const refused = { batches: [] as unknown[], provider: { draft: async () => {
+      const Anthropic = (await import("@anthropic-ai/sdk")).default;
+      throw new Anthropic.AuthenticationError(401, undefined, "bad", new Headers());
+    } } };
+    const none = await runLane(tickers, refused as unknown as ReturnType<typeof mockDrafter>);
+    expect(none.drafts).toMatchObject({ spent: 0, unknown: { requests: 0, dollars: 0 } });
+  });
+
+  it("counts a request with no result at its ceiling, and sends no redraft batch too close to the deadline", async () => {
+    const { p, stale, cfg } = planFor(TICKERS.slice(0, 2));
+    const drafter = mockDrafter((job, attempt, ticker) => ticker === "A" ? { id: job.id, ok: false, kind: "timeout", message: "The batch had not ended", usage: null } : "memo");
+    let clock = Date.parse("2026-12-19T12:00:00Z");
+    const deadline = new Date(clock + 150 * 60_000);
+    // The first batch takes until 15 minutes before the deadline.
+    const timed = { provider: { draft: async (jobs: Parameters<typeof drafter.provider.draft>[0], d: Date) => { clock = deadline.getTime() - 15 * 60_000; return drafter.provider.draft(jobs, d); } } };
+    const drafts = await draft(p, stale.rewrite, cfg, timed.provider, { deadline, classify: batchFailure, now: () => new Date(clock) });
+    expect(drafter.batches).toHaveLength(1);
+    const a = drafts.records.find((r) => r.ticker === "A")!;
+    expect(a.attempts).toEqual([
+      { kind: "timeout", detail: ["The batch had not ended", "billing unknown, counted at its ceiling"] },
+      { kind: "timeout", detail: ["No redraft: too little time before the drafting deadline"] },
+    ]);
+    const ceilingA = draftCeiling(cfg.drafter, MEMO_SYSTEM, memoUserMessage(stale.rewrite.A!));
+    expect(drafts.unknown).toEqual({ requests: 1, dollars: ceilingA });
+    expect(drafts.spent).toBeCloseTo(ceilingA + actualCost({ input: 2, output: 10 }, usage(5000, 3000), 0.5), 9);
+  });
+
+  it("never reports a known-free request as anything but free", async () => {
+    const drafter = mockDrafter((job) => fail(job.id, "expired", NO_USAGE));
+    const lane = await runLane(TICKERS.slice(0, 2), drafter);
+    expect(lane.drafts).toMatchObject({ spent: 0, unknown: { requests: 0, dollars: 0 } });
   });
 });

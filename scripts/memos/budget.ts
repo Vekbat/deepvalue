@@ -3,8 +3,8 @@
 // Before any set of calls, the lane prices the most those calls could cost and
 // refuses them if that could take the run past its cap or the month past its
 // cap. The most a call can cost is bounded: one token per byte of what is sent
-// (no tokenizer does worse on this text) and the call's own output limit, at the
-// model's price. Afterwards the lane records what the calls actually cost, from
+// (no tokenizer does worse on this text), the structured-output schema and the
+// request's framing, and the call's own output limit, at the model's price. Afterwards the lane records what the calls actually cost, from
 // the usage the APIs report. A model with no known price is never called.
 // The month's spend is kept as GitHub artifacts whose names carry the amounts:
 // a run's allowance is reserved before its first call and replaced by the actual
@@ -21,13 +21,18 @@ const bytes = (text: string) => Buffer.byteLength(text, "utf8");
 /** The most one draft request can cost through Batches, in dollars. */
 export function draftCeiling(drafter: Drafter, system: string, user: string): number {
   if (!drafter.price) return Infinity;
-  return ((bytes(system) + bytes(user)) * drafter.price.input + drafter.maxTokens * drafter.price.output) / 1e6 * drafter.batchDiscount;
+  return ((bytes(system) + bytes(user) + drafter.overheadTokens) * drafter.price.input + drafter.maxTokens * drafter.price.output) / 1e6 * drafter.batchDiscount;
 }
 
 /** The most one review request can cost, in dollars. Infinity while the reviewer's price is unknown. */
 export function reviewCeiling(reviewer: Reviewer, system: string, user: string): number {
   if (!reviewer.price) return Infinity;
-  return ((bytes(system) + bytes(user)) * reviewer.price.input + reviewer.maxOutputTokens * reviewer.price.output) / 1e6;
+  return ((bytes(system) + bytes(user) + reviewer.overheadTokens) * reviewer.price.input + reviewer.maxOutputTokens * reviewer.price.output) / 1e6;
+}
+
+/** What a request is counted at: its reported cost, or its ceiling when the provider cannot say what it was billed. */
+export function charged(price: Price, usage: TokenUsage | null, ceiling: number, discount = 1): number {
+  return usage ? actualCost(price, usage, discount) : ceiling;
 }
 
 /**

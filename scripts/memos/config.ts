@@ -6,8 +6,11 @@
 // repository variables (docs/memos.md, "Memo lane"). Pure: no network here.
 // =============================================================================
 
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { MemoSchema } from "../../src/ai/memo";
 import { listPrice } from "../../src/ai/spend";
 import { paidAI } from "../refresh/policy";
+import { VERDICT_JSON_SCHEMA } from "./review";
 
 /** Per million tokens, in dollars. Null when not known: the lane then refuses to call the model. */
 export interface Price { input: number; output: number }
@@ -22,6 +25,8 @@ export interface Drafter {
   /** List price per million tokens; the Batches API bills half of it. */
   price: Price | null;
   batchDiscount: number;
+  /** Input tokens a request carries beyond its prompt: the structured-output schema and the request's framing. */
+  overheadTokens: number;
 }
 
 export interface Reviewer {
@@ -31,6 +36,8 @@ export interface Reviewer {
   effort: "low" | "medium" | "high";
   maxOutputTokens: number;
   price: Price | null;
+  /** Input tokens a request carries beyond its prompt: the structured-output schema and the request's framing. */
+  overheadTokens: number;
   /** Requests at once, and how long one may take before it counts as a timeout. */
   concurrency: number;
   timeoutMs: number;
@@ -48,6 +55,8 @@ export interface LaneConfig {
   maxFailureShare: number;
   /** A batch that has not ended by then is cancelled and what it had not finished counts as a timeout. */
   batchDeadlineMinutes: number;
+  /** No batch is sent with less time than this before the deadline: a redraft that could not finish is not paid for. */
+  minimumBatchMinutes: number;
   /** No review starts after this, so the step always records what it spent before its own time limit. */
   reviewDeadlineMinutes: number;
   /** The most memos one run attempts, after the cap. */
@@ -57,6 +66,9 @@ export interface LaneConfig {
 /** Owner decisions of Dec 2026: Claude Sonnet 5.5 drafts at medium effort through Batches; Astra 6.3 reviews at high. */
 export const DRAFTER_MODEL = "claude-sonnet-5-5";
 export const REVIEWER_MODEL = "gpt-6.3-astra";
+
+/** One token per byte of the schema, and a thousand for the request's framing (roles, tool and format wrappers). */
+const overhead = (schema: unknown) => Buffer.byteLength(JSON.stringify(schema), "utf8") + 1000;
 
 export const DEFAULT_RUN_CAP = 60;
 export const DEFAULT_MONTH_CAP = 200;
@@ -90,15 +102,18 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
     drafter: {
       model: DRAFTER_MODEL, label: "Claude Sonnet 5.5", effort: "medium", maxTokens: 16_000,
       price: drafterPrice ? { input: drafterPrice.input, output: drafterPrice.output } : null, batchDiscount: 0.5,
+      overheadTokens: overhead(zodOutputFormat(MemoSchema).schema),
     },
     reviewer: {
       provider: "openai", model: REVIEWER_MODEL, label: "Astra 6.3", effort: "high", maxOutputTokens: 12_000,
-      price: reviewerPrice(env.DEEPVALUE_MEMO_REVIEWER_PRICE, REVIEWER_MODEL), concurrency: 6, timeoutMs: 10 * 60_000,
+      price: reviewerPrice(env.DEEPVALUE_MEMO_REVIEWER_PRICE, REVIEWER_MODEL), overheadTokens: overhead(VERDICT_JSON_SCHEMA),
+      concurrency: 6, timeoutMs: 10 * 60_000,
     },
     runCap: dollars(env.DEEPVALUE_MEMO_RUN_CAP_USD, DEFAULT_RUN_CAP),
     monthCap: dollars(env.DEEPVALUE_MEMO_MONTH_CAP_USD, DEFAULT_MONTH_CAP),
     maxFailureShare: 0.2,
     batchDeadlineMinutes: 150,
+    minimumBatchMinutes: 20,
     reviewDeadlineMinutes: 120,
     maxMemos: 300,
   };
