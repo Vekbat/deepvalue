@@ -5,7 +5,7 @@ import { memoSegments, memoText } from "@/ai/memoText";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
 import { Notice } from "@/components/ui/Notice";
 import { memoByline, unsupportedDates } from "@/workspace/brief";
-import { closeLabel, staleSentence, type DatedMemo, type MemoRefresh } from "@/workspace/datedMemo";
+import { closeLabel, closePeriod, staleSentence, type DatedMemo, type MemoRefresh } from "@/workspace/datedMemo";
 import type { KindMemoFact } from "@/workspace/kinds/types";
 import { MemoArticle, renderMemoProse } from "./MemoArticle";
 import { MemoEvidence } from "./MemoEvidence";
@@ -60,7 +60,7 @@ export function DatedMemoSection({ dated, company }: { dated: DatedMemo; company
   // Each stored fact, sourced as itself at that close: a dated figure never opens a current one.
   const facts: KindMemoFact[] = dated.facts.map((fact) => ({
     group: close, label: fact.label, value: fact.value,
-    source: { kind: "entry", note: `Stored with the reviewed memo at the ${close}: ${fact.value}. Not updated after that close.` },
+    source: { kind: "stored", asOf: dated.asOf, note: `Stored with the reviewed memo at the ${close}: ${fact.value}. Not updated after that close.` },
   }));
   const prose = (text: string, id: string): ReactNode => renderMemoProse(memoSegments(text, request), (segment, index) => {
     const fact = facts[segment.fact!]!;
@@ -70,11 +70,11 @@ export function DatedMemoSection({ dated, company }: { dated: DatedMemo; company
         type="button"
         className="cell cell-inline figures"
         data-cell-id={key}
-        data-source="entry"
+        data-source="stored"
         aria-pressed={selected === key}
         aria-label={`${segment.text}: ${fact.label}, at the ${close}. Show the stored evidence.`}
         title={`At the ${close}`}
-        onClick={() => store.getState().select({ id: key, label: fact.label, period: close, display: segment.text, source: fact.source! })}
+        onClick={() => store.getState().select({ id: key, label: fact.label, period: closePeriod(fact.label, dated.asOf), display: segment.text, source: fact.source! })}
       >
         {segment.text}
       </button>
@@ -98,7 +98,7 @@ export function DatedMemoSection({ dated, company }: { dated: DatedMemo; company
         model evidence at the {close}: every figure in it is as of that close, not the latest one, and opens the evidence stored with it.
       </p>
       <MemoArticle memo={dated.memo} prose={prose} />
-      <MemoEvidence segments={segments} facts={facts} dated={{ close }}>
+      <MemoEvidence segments={segments} facts={facts} dated={{ close, asOf: dated.asOf }}>
         <p className="mb-2 text-ink-2">Every input and note the memo was written from, as stored at the {close}.</p>
         <dl className="text-table max-w-[78ch]">
           {dated.facts.map((fact, i) => (

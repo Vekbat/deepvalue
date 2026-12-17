@@ -5,7 +5,7 @@ import { join } from "node:path";
 import published from "@/data/briefs.json";
 import { publicBrief, resolveBrief, unsupportedDates, type PublishedBrief, type SavedBrief, type SavedMemo } from "./brief";
 import { memoSegments, memoText } from "@/ai/memoText";
-import { storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
+import { staleCodes, storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
 
 // Reviewed memos for the current snapshot. Read from disk at request time, as
 // the company snapshots are, so the company route does not compile them in.
@@ -46,7 +46,11 @@ export async function datedMemoFor(ticker: string, company: string, index: Recor
   if (!stored || stored.ticker !== ticker || stored.asOf !== pin.asOf) return undefined;
   const brief = publicBrief(await resolveBrief(ticker, { digest: pin.digest, reviewDigest: pin.reviewDigest }, draft));
   if (!brief?.model) return undefined;
-  if (pin.stale?.length) return { refresh: { asOf: pin.asOf, reasons: [...pin.stale] } };
+  if (pin.stale !== undefined) {
+    // A withdrawn memo shows only why; a list of reasons that cannot be read shows nothing.
+    const reasons = staleCodes(pin.stale);
+    return reasons ? { refresh: { asOf: pin.asOf, reasons } } : undefined;
+  }
   const request = { company, asOf: stored.asOf, facts: stored.facts };
   const text = memoText(brief.memo);
   if (memoSegments(text, request).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length) return undefined;

@@ -287,59 +287,59 @@ export function MemoTab() {
 
   return (
     <>
-    <Exhibit
-      lead
-      title={title}
-      actions={<>{research}{edited && !held && status.configured ? (
-        <TextButton onClick={write} disabled={working}>
-          {working ? "Writing the memo" : custom ? "Rewrite with AI" : "Write with AI"}
-        </TextButton>
-      ) : null}</>}
-      source={sourceLine}
-    >
-      <div aria-busy={working} className="max-w-[60rem]">
-        <p className="mb-3 font-semibold text-claret">{byline}{quote && !quote.manual ? " · Price on " + longDate(quote.asOf) : ""}</p>
-        {/* Read out when the state changes: writing started, the memo arrived, or it failed. */}
-        <p role="status" aria-live="polite" className={working ? "mb-4 text-ink-2" : "sr-only"}>
-          {working
-            ? `AI is writing the memo from the ${facts.length} figures and notes in the model.`
-            : custom
-              ? `The memo is written: ${figures.length} figures, ${struck.length === 0 ? "all found in the model's results" : `${struck.length} not found`}.`
-              : ""}
-        </p>
-        {edited && problem && (
-          <div className="mb-4">
-            <Notice tone="error">{problem}</Notice>
-          </div>
-        )}
-        {custom && <TextButton onClick={() => setWritten(null)} disabled={working}>Return to model brief</TextButton>}
-        {!custom && <MemoRefreshNotice refresh={refresh} />}
-        {checkLine()}
-        <MemoArticle memo={shown.memo} prose={(text, id) => <Prose id={id} text={text} reading={reading} />} />
-      </div>
-      <MemoEvidence segments={segments} facts={facts} comparison={stale}>
-        <p className="mb-2 text-ink-2">
-          {given ? "Compare the inputs supplied to AI with the current model." : "All model inputs and notes, including those outside the memo."}
-        </p>
-        <div className="max-w-[60rem]">
-          <Sheet id="memo-facts" caption="Model evidence" unit="Figure" columns={given ? STALE_COLUMNS : FIGURES_COLUMN} rows={rows} />
+      <Exhibit
+        lead
+        title={title}
+        actions={<>{research}{edited && !held && status.configured ? (
+          <TextButton onClick={write} disabled={working}>
+            {working ? "Writing the memo" : custom ? "Rewrite with AI" : "Write with AI"}
+          </TextButton>
+        ) : null}</>}
+        source={sourceLine}
+      >
+        <div aria-busy={working} className="max-w-[60rem]">
+          <p className="mb-3 font-semibold text-claret">{byline}{quote && !quote.manual ? " · Price on " + longDate(quote.asOf) : ""}</p>
+          {/* Read out when the state changes: writing started, the memo arrived, or it failed. */}
+          <p role="status" aria-live="polite" className={working ? "mb-4 text-ink-2" : "sr-only"}>
+            {working
+              ? `AI is writing the memo from the ${facts.length} figures and notes in the model.`
+              : custom
+                ? `The memo is written: ${figures.length} figures, ${struck.length === 0 ? "all found in the model's results" : `${struck.length} not found`}.`
+                : ""}
+          </p>
+          {edited && problem && (
+            <div className="mb-4">
+              <Notice tone="error">{problem}</Notice>
+            </div>
+          )}
+          {custom && <TextButton onClick={() => setWritten(null)} disabled={working}>Return to model brief</TextButton>}
+          {!custom && <MemoRefreshNotice refresh={refresh} />}
+          {checkLine()}
+          <MemoArticle memo={shown.memo} prose={(text, id) => <Prose id={id} text={text} reading={reading} />} />
         </div>
-        {words.length > 0 && (
-          <div className="mt-5 max-w-[78ch]">
-            <h3 className="mb-1 font-semibold text-ink">Model notes</h3>
-            <dl className="text-table">
-              {words.map((fact, i) => (
-                <div key={`${fact.label}-${i}`} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1 max-[47.5rem]:grid-cols-1 [overflow-wrap:anywhere]">
-                  <dt className="text-ink-2">{fact.label}</dt>
-                  <dd className="text-ink">{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
+        <MemoEvidence segments={segments} facts={facts} comparison={stale}>
+          <p className="mb-2 text-ink-2">
+            {given ? "Compare the inputs supplied to AI with the current model." : "All model inputs and notes, including those outside the memo."}
+          </p>
+          <div className="max-w-[60rem]">
+            <Sheet id="memo-facts" caption="Model evidence" unit="Figure" columns={given ? STALE_COLUMNS : FIGURES_COLUMN} rows={rows} />
           </div>
-        )}
-      </MemoEvidence>
-    </Exhibit>
-    {datedSection}
+          {words.length > 0 && (
+            <div className="mt-5 max-w-[78ch]">
+              <h3 className="mb-1 font-semibold text-ink">Model notes</h3>
+              <dl className="text-table">
+                {words.map((fact, i) => (
+                  <div key={`${fact.label}-${i}`} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1 max-[47.5rem]:grid-cols-1 [overflow-wrap:anywhere]">
+                    <dt className="text-ink-2">{fact.label}</dt>
+                    <dd className="text-ink">{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+        </MemoEvidence>
+      </Exhibit>
+      {datedSection}
     </>
   );
 }

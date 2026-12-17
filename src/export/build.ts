@@ -624,6 +624,8 @@ const ROLE_BY_SOURCE: Record<SheetCell["source"]["kind"], CellRole> = {
   estimated: "estimated",
   input: "input",
   entry: "label",
+  // Not exported today: a dated memo's figures stay on the Memo tab. Written as a value if one ever is.
+  stored: "label",
   model: "model",
   missing: "missing",
 };

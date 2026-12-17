@@ -179,6 +179,8 @@ for (const [driver, width, height, ticker] of [
       await press(first);
       assert.equal(await first.getAttribute("aria-pressed"), "true");
       await page.getByText("Stored with the reviewed memo at the " + close, { exact: false }).first().waitFor();
+      await page.getByText("Stored with a dated memo", { exact: true }).first().waitFor();
+      assert.equal(await page.getByText("Entered by you", { exact: true }).count(), 0, ticker + " dated figure reads as entered by the analyst");
       const stored = section.locator("[data-dated-memo-evidence]");
       const evidence = stored.getByRole("button", { name: "Stored evidence · " + close });
       await press(evidence);
@@ -193,18 +195,21 @@ for (const [driver, width, height, ticker] of [
         // Keyboard order: the live brief's links and figures, its evidence, then the dated memo's figures and evidence.
         await page.getByRole("link", { name: "Reviewed memo · " + close, exact: true }).focus();
         const order = [];
-        for (let i = 0; i < 160; i++) {
+        // Stop on leaving the dated memo: past it, focus can wrap round the page to the live brief again.
+        for (let i = 0; i < 400; i++) {
           await page.keyboard.press("Tab");
-          order.push(await page.evaluate(() => {
+          const at = await page.evaluate(() => {
             const el = document.activeElement;
             return el?.closest("#reviewed-memo") ? "dated:" + (el.getAttribute("data-cell-id") ?? el.textContent.trim())
               : el?.closest("[data-memo-evidence]") ? "live-evidence" : el?.getAttribute("data-cell-id")?.startsWith("memo/") ? "live" : "other";
-          }));
+          });
+          if (!at.startsWith("dated:") && order.at(-1)?.startsWith("dated:")) break;
+          order.push(at);
         }
         const firstDated = order.findIndex(x => x.startsWith("dated:"));
         assert(firstDated > 0 && order.lastIndexOf("live-evidence") < firstDated && order.lastIndexOf("live") < firstDated, ticker + " focus order " + order.slice(0, 40));
         assert(order.slice(firstDated).some(x => x.startsWith("dated:Stored evidence")), ticker + " stored evidence unreachable by keyboard");
-        assert(order.filter(x => x.startsWith("dated:dated/")).length >= Math.min(labels.length, 100), ticker + " dated figures unreachable by keyboard");
+        assert(order.filter(x => x.startsWith("dated:dated/")).length >= labels.length, ticker + " dated figures unreachable by keyboard");
       }
       await section.scrollIntoViewIfNeeded();
       await fits();

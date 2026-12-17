@@ -98,12 +98,20 @@ export interface MemoRefresh {
   reasons: StaleCode[];
 }
 
-/** The pin a local brief keeps to the reviewed memo it replaces (src/data/briefs.json). */
+/**
+ * The pin a local brief keeps to the reviewed memo it replaces (src/data/briefs.json). `stale` holds StaleCode
+ * values; it is typed as strings because a JSON import widens it, and readers narrow it with staleCodes().
+ */
 export interface DatedPin {
   digest: string;
   reviewDigest: string;
   asOf: string;
-  stale?: StaleCode[];
+  stale?: string[];
+}
+
+/** The pin's reasons when every one is a known rule, otherwise undefined: an unknown or empty list explains nothing. */
+export function staleCodes(stale: readonly string[]): StaleCode[] | undefined {
+  return stale.length && stale.every(code => (STALE_CODES as readonly string[]).includes(code)) ? [...stale] as StaleCode[] : undefined;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -281,6 +289,9 @@ export function staleReasons(basis: MemoBasis, anchor: MemoAnchor, now: MemoNow)
 
 /** The close as the page names it: "Dec 11, 2026 close". */
 export const closeLabel = (asOf: string) => longDay(asOf) + " close";
+
+/** The period shown beside a stored figure: its close, unless the figure's label already names that day. */
+export const closePeriod = (label: string, asOf: string): string | undefined => label.includes(longDay(asOf)) ? undefined : closeLabel(asOf);
 
 /** The reasons as one clause for the page, in words only: "the share price moved more than 10% and a transaction note changed". */
 export function staleSentence(reasons: readonly StaleCode[]): string {

@@ -4,8 +4,8 @@ import { memoSegments, memoText } from "@/ai/memoText";
 import type { Memo } from "@/ai/memo";
 import { evidenceKey, unsupportedDates } from "@/workspace/brief";
 import {
-  STALE_AFTER_DAYS, STALE_CODES, STALE_TEXT, anchorLabels, cents, closeLabel, daysBetween, isoDate, memoAnchor, movedOver10,
-  staleReasons, staleSentence, storedEvidence, type MemoAnchor, type MemoBasis, type MemoNow,
+  STALE_AFTER_DAYS, STALE_CODES, STALE_TEXT, anchorLabels, cents, closeLabel, closePeriod, daysBetween, isoDate, memoAnchor, movedOver10,
+  staleCodes, staleReasons, staleSentence, storedEvidence, type MemoAnchor, type MemoBasis, type MemoNow,
 } from "@/workspace/datedMemo";
 import { MEMO_BASIS, readMemoBasis } from "@/workspace/memoBasis";
 
@@ -113,6 +113,10 @@ describe("amounts and dates", () => {
     expect(isoDate("Feb 29, 2027")).toBeNull();
     expect(isoDate("December 11, 2026")).toBeNull();
     expect(closeLabel("2026-12-11")).toBe("Dec 11, 2026 close");
+    // A stored figure is shown at its close, once: a label that already names the day is not dated twice.
+    expect(closePeriod("Share price, Dec 11, 2026", "2026-12-11")).toBeUndefined();
+    expect(closePeriod("Share price, Dec 1, 2026", "2026-12-11")).toBe("Dec 11, 2026 close");
+    expect(closePeriod("Value per share", "2026-12-11")).toBe("Dec 11, 2026 close");
     expect(daysBetween("2026-12-11", "2027-03-12")).toBe(91);
   });
 });
@@ -236,5 +240,15 @@ describe("the staleness rules", () => {
     expect(staleSentence(["price-move", "transaction-note", "age"])).toBe(
       "the share price moved more than 10%, a transaction note changed and 13 weeks have passed since that close");
     for (const code of STALE_CODES) expect(STALE_TEXT[code]).not.toMatch(/\$/);
+  });
+
+  it("reads a stored pin's reasons only when every one is a known rule", () => {
+    // briefs.json is imported as JSON, so a pin's reasons arrive as plain strings.
+    const stored: string[] = JSON.parse(JSON.stringify(["new-report", "age"]));
+    expect(staleCodes(stored)).toEqual(["new-report", "age"]);
+    expect(staleCodes([...STALE_CODES])).toEqual([...STALE_CODES]);
+    expect(staleCodes([])).toBeUndefined();
+    expect(staleCodes(["age", "price"])).toBeUndefined();
+    expect(staleCodes(["AGE"])).toBeUndefined();
   });
 });

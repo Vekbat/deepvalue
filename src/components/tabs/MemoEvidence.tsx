@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { memoCitations, type MemoSegment } from "@/ai/memoText";
 import { useSelection, useShell } from "@/components/shell/ShellContext";
+import { closePeriod } from "@/workspace/datedMemo";
 import type { KindMemoFact } from "@/workspace/kinds/types";
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
    * A dated memo's evidence, beneath the live brief's on the same page: its own ids and cells, its stored evidence
    * named with its close, and each figure selected as of that close (DatedMemo.tsx).
    */
-  dated?: { close: string };
+  dated?: { close: string; asOf: string };
 }
 
 /** Keep the complete evidence in the server-rendered document for audits.
@@ -63,7 +64,7 @@ export function MemoEvidence({ segments, facts, comparison, dated, children }: P
                   aria-pressed={selected === id}
                   className="flex min-h-11 w-full items-center justify-between gap-4 border-t border-rule py-2 text-left hover:bg-panel aria-pressed:bg-claret-tint"
                   onClick={() => store.getState().select({
-                    id, label: entry.label, period: dated ? dated.close : "As stated in the memo", display: amount,
+                    id, label: entry.label, period: dated ? closePeriod(entry.label, dated.asOf) : "As stated in the memo", display: amount,
                     source: entry.source ?? { kind: "entry", note: entry.value },
                   })}
                 >

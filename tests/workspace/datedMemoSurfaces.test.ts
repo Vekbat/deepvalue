@@ -80,6 +80,10 @@ function expectDated(html: string, dated: DatedMemo, ticker: string) {
   const cells = [...section.matchAll(/data-cell-id="dated\/[^"]+"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]!);
   expect(cells.length, ticker).toBe(figures.length);
   for (const label of cells) expect(label, ticker).toMatch(/, at the Dec 11, 2026 close\. Show the stored evidence\.$/);
+  // Each is marked as stored with the memo, never as an entry the analyst made.
+  const marks = [...section.matchAll(/data-cell-id="dated\/[^"]+"[^>]*data-source="([^"]+)"/g)].map((m) => m[1]);
+  expect(marks.length, ticker).toBe(figures.length);
+  expect(new Set(marks), ticker).toEqual(new Set(["stored"]));
   // Nothing in the dated memo is drawn from the model on screen.
   expect(section, ticker).not.toMatch(/data-cell-id="memo\//);
 }
@@ -110,6 +114,10 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
   it("is withdrawn with its reasons, and never its text, once a rule marks it stale", async () => {
     const { result } = await served("APD", refreshed("APD", ["new-report", "price-move"]));
     expect(result).toEqual({ refresh: { asOf: "2026-12-11", reasons: ["new-report", "price-move"] } satisfies MemoRefresh });
+    // Reasons that cannot be read withdraw the memo without a notice: never its text, never an empty explanation.
+    for (const stale of [[], ["not-a-rule"], ["age", "not-a-rule"]]) {
+      expect((await served("APD", refreshed("APD", stale))).result, JSON.stringify(stale)).toBeUndefined();
+    }
   });
 
   it("is not served when the pin, digests, review or date do not verify", async () => {
