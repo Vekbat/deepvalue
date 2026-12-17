@@ -6,14 +6,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import peersFile from "@/data/demo/peers.json";
 import manifest from "@/data/universe/manifest.json";
-import { containmentText, heldValuation } from "@/data/universe/filingHolds";
+import { containmentText, heldFor, heldValuation } from "@/data/universe/filingHolds";
 import { perShare } from "@/workspace/format";
 import { reviewChanges } from "../../scripts/refresh/liveStage";
 import {
   CONTAINMENT_LIMIT, contain, containmentSummary, overLimit, unmappedIssue, verifyContainment, verifyGates, type Unmapped,
 } from "../../scripts/refresh/containment";
 import {
-  carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, registerSummary, symbolFor, verifyRegister,
+  carriedReview, checkKey, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, registerSummary, symbolFor, verifyRegister,
 } from "../../scripts/refresh/pendingFilings";
 import { proposalReview } from "../../scripts/refresh/proposalReview";
 import { releaseModels, verifyComparison, verifyWithheld, type Models } from "../../scripts/refresh/verifyProposal";
@@ -84,23 +84,29 @@ describe("an issuer's own failure (plan P4)", () => {
       ["PGR", { kind: "check", subject: gate }],
     ].sort());
     expect(decision.release).toEqual([]);
-    expect(decision.newly).toEqual([changer, "PGR"].sort());
-    expect(decision.entered.map((e) => e.ticker).sort()).toEqual([changer, "PGR"].sort());
-    // Anything else the register contains is carried exactly as a week without these two failures carries it.
-    const scenario = [changer, "PGR"];
+    // Newly contained: each of the two that the published register does not already contain for a check of its own
+    // (Progressive may be: review of 7290d3c3, a PGR report not read). Each enters with its new check either way.
+    const scenario = [changer, "PGR"].sort();
+    const containedBefore = new Set(published.issuers.filter((i) => i.checks).map((i) => i.ticker));
+    expect(decision.newly).toEqual(scenario.filter((t) => !containedBefore.has(t)));
+    expect(decision.entered.map((e) => e.ticker).sort()).toEqual(scenario);
+    // Anything else the register contains, these two's carried checks included, is carried exactly as a week without
+    // these two failures carries it.
     const carried = quiet(w.gates);
     expect([decision.kept, decision.released]).toEqual([carried.kept, carried.released]);
-    expect(only(decision.checks, scenario, false)).toEqual(carried.checks);
-    expect(placed(carried.kept, scenario)).toEqual([]);
+    expect(only(decision.checks, scenario, false)).toEqual(only(carried.checks, scenario, false));
 
     // Exactly those two newly carry checks; every other issuer in the register is as the quiet week writes it.
     const quietRegister = nextRegister(session, carriedReview(published), published, { date: screen.date!, rows: screen.rows }, carried.checks);
     expect(register.issuers.filter((i) => i.checks).map((i) => i.ticker))
-      .toEqual([...Object.keys(carried.checks), ...scenario].sort());
-    expect(register.issuers.filter((i) => !scenario.includes(i.ticker))).toEqual(quietRegister.issuers);
-    expect(register.issuers.find((i) => i.ticker === "PGR")!.checks).toEqual([{ kind: "check", subject: gate, since: session }]);
+      .toEqual([...new Set([...Object.keys(carried.checks), ...scenario])].sort());
+    expect(register.issuers.filter((i) => !scenario.includes(i.ticker)))
+      .toEqual(quietRegister.issuers.filter((i) => !scenario.includes(i.ticker)));
+    const beside = (ticker: string, check: object) => [...(carried.checks[ticker] ?? []), check]
+      .sort((a, b) => checkKey(a as never).localeCompare(checkKey(b as never)));
+    expect(register.issuers.find((i) => i.ticker === "PGR")!.checks).toEqual(beside("PGR", { kind: "check", subject: gate, since: session }));
     expect(register.issuers.find((i) => i.ticker === changer)!.checks)
-      .toEqual([{ kind: "method", subject: "method", from, to, since: session }]);
+      .toEqual(beside(changer, { kind: "method", subject: "method", from, to, since: session }));
 
     // Held at the last published values, exactly: computed here from reconcile's own model headlines for the published
     // release (or the published register's held values for an issuer it already held), not from the Terminal rows the
@@ -127,10 +133,12 @@ describe("an issuer's own failure (plan P4)", () => {
     expect(review.review!.recommendation).toBe("accept");
     for (const ticker of [changer, "PGR"]) {
       const named = review.findings.filter((f) => f.security === ticker);
-      expect(named.map((f) => f.reason)).toEqual([
-        "withheld pending model review. " + heldValuation(register.issuers.find((i) => i.ticker === ticker)!.held),
-        ...register.issuers.find((i) => i.ticker === ticker)!.checks!.map((c) => "contained: " + containmentText(c)),
-      ]);
+      const issuer = register.issuers.find((i) => i.ticker === ticker)!;
+      // Model review, or SEC and model review where a filing holds it too, then each check, then each filing.
+      expect(named[0].reason).toBe("withheld pending " + heldFor(issuer) + ". " + heldValuation(issuer.held));
+      expect(named.filter((f) => f.reason.startsWith("contained: ")).map((f) => f.reason))
+        .toEqual(issuer.checks!.map((c) => "contained: " + containmentText(c)));
+      expect(named.length).toBe(1 + issuer.checks!.length + issuer.events.length);
       // Never a value this run computed (audit N3): the only figure is the published one.
       expect(named.every((f) => f.next === null)).toBe(true);
     }
@@ -264,9 +272,15 @@ describe("an unresolved transaction filing (review 5)", () => {
       digest: "a".repeat(64), expected, checked: expected, interrupted: false, failures: [],
       changes: [{ symbol, periodic: none, deferred: none, reports: [], events: { count: 1, example: event.accession }, queue: [event] }] });
     const review = reviewTransactions(activity, [], published);
-    expect(review.reviews.map((r) => [r.symbol, r.disposition])).toEqual([[symbol, "unresolved"]]);
+    // The filings the published register already waits on are reviewed again beside it, as a week without it reviews them
+    // (review of 7290d3c3: another issuer's unresolved 8-K in the register).
+    const carried = reviewTransactions(Activity.parse({ ...activity, changes: [] }), [], published);
+    expect(review.reviews.filter((r) => r.accession === event.accession).map((r) => [r.symbol, r.disposition])).toEqual([[symbol, "unresolved"]]);
+    expect(review.reviews.filter((r) => r.accession !== event.accession)).toEqual(carried.reviews);
     // Not the site's (no release hold) and not a reviewed decision's: pending, which withholds the issuer alone.
-    expect([review.site, review.withheld, review.pending.map((p) => p.ticker)]).toEqual([[], [], [ticker]]);
+    expect([review.site, review.withheld]).toEqual([carried.site, carried.withheld]);
+    expect(review.pending.filter((p) => p.event.accession === event.accession).map((p) => p.ticker)).toEqual([ticker]);
+    expect(review.pending.filter((p) => p.event.accession !== event.accession)).toEqual(carried.pending);
     const w = week(audit);
     const issues = reviewChanges(w, review.withheld);
     expect(issues).toEqual([]);
