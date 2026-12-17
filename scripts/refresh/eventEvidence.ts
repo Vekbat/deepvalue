@@ -53,7 +53,7 @@ function releaseName(body: string) {
   return names.size === 1 ? filename.safeParse([...names][0]).data : undefined;
 }
 
-function text(page: Page) {
+function text(page: Pick<Page, "body">) {
   return page.body.replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<(style|script|ix:header)\b[^>]*>[\s\S]*?<\/\1\s*>/ig, " ")
     .replace(/<[^>]*>/g, " ")
@@ -63,6 +63,10 @@ function text(page: Page) {
     }).replace(/&nbsp;/ig, " ").replace(/&amp;/ig, "&").replace(/[\u200b-\u200d\ufeff]/g, "")
     .replace(/\s+/g, " ").trim();
 }
+
+/** A document's text as the rules read it: markup, styles, scripts and the hidden XBRL header removed, entities decoded,
+ * whitespace collapsed. The filing reader (filingReader.ts) sends and checks this text. */
+export const documentText = (body: string) => text({ body });
 
 // Inline formatting or a comment can split a word: "divi<span>dend</span>",
 // "dilu<!-- -->ted". The signal screen also reads each document with those
