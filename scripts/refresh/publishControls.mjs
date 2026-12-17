@@ -49,6 +49,7 @@ const RETRYABLE = ["failure", "timed_out"];
 export async function requiredCi({ ref, sha, inputs, api, controls, sleep, note, retries = CI_RETRIES, now = Date.now }) {
   assert.match(sha, /^[a-f0-9]{40}$/);
   const path = "actions/workflows/ci.yml";
+  // Assume the relevant bot dispatch is among the 20 most recent dispatches for this exact commit.
   const runs = () => api(path + "/runs?event=workflow_dispatch&head_sha=" + sha + "&per_page=20").workflow_runs
     .filter(r => r.head_branch === ref && r.head_sha === sha && r.actor?.login === "github-actions[bot]");
   async function dispatch() {
