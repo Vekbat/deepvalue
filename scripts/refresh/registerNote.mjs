@@ -21,7 +21,8 @@ const filing = ({ form, accession, filed }) => {
   assert.match(form, /^[A-Z0-9][A-Z0-9 ./()-]{0,63}$/);
   assert.match(accession, /^\d{10}-\d\d-\d{6}$/);
   assert.match(filed, /^\d{4}-\d\d-\d\d$/);
-  return (form === "OTHER" ? "SEC filing" : form) + " " + accession + " filed " + filed;
+  // As formName (src/data/universe/filingHolds.ts) names it: an unfamiliar form, or its amendment, by what it is.
+  return (form === "OTHER" ? "SEC filing" : form === "OTHER/A" ? "SEC filing amendment" : form) + " " + accession + " filed " + filed;
 };
 function heldText(held) {
   if (held === null) return "outside peer, nothing published";

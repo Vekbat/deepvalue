@@ -190,25 +190,26 @@ it("distinguishes existing exchange listings and historical agreements from new 
     .result.reviews[0].disposition).toBe("governance");
 });
 
-it("clears a governance-only 8-K/A on its evidence and holds the whole release for any other unresolved amendment",async()=>{
+it("clears a governance-only 8-K/A on its evidence and withholds only its issuer for any other unresolved amendment",async()=>{
   // Policy (Dec 16 2026, docs/market-refresh.md): an 8-K/A clears only as governance, by its items alone for vote
   // results, blackout notices and nomination deadlines (5.04, 5.07, 5.08, with 9.01), or on the evidence screen for an
   // officer or director change under Item 5.02 that states no money, share count or pay. Every other amendment left
-  // unresolved holds the release, never one issuer.
+  // unresolved withholds its issuer under its own form, as its original would, never the release (owner decision D1,
+  // Dec 17 2026).
   const officer=current("Item 5.02 The board appointed an officer.").replace("FORM 8-K","FORM 8-K/A")
     .replace('<a href="press.htm">99.1</a>',"104 Cover page");
   const cleared=(await collect("8-K/A",officer,["5.02","9.01"])).result;
   expect(cleared.reviews[0].disposition).toBe("governance");
   expect([cleared.holds,cleared.site,cleared.pending]).toEqual([[],[],[]]);
   const site=(result: ReturnType<typeof reviewTransactions>)=>{
-    expect(result.pending).toEqual([]);
-    return result.site;
+    expect(result.site).toEqual([]);
+    return result.pending.map(p=>[p.ticker,p.event.form,p.event.accession]);
   };
-  const held=[expect.stringMatching(/^JPM\/0000019617-26-654321 unresolved SEC event \(8-K\/A [\d.,]+\): unreviewed amendment$/)];
+  const held=[["JPM","8-K/A","0000019617-26-654321"]];
   // A 5.02 amendment the screen rejects.
   expect(site((await collect("8-K/A",officer.replace("SIGNATURES","Debt issuance SIGNATURES"),["5.02","9.01"])).result)).toEqual(held);
   // Regression: an amended officer notice that pays or grants cleared as governance. Any amount of money, share count
-  // or pay wording now fails an amendment's screen, so it holds the release.
+  // or pay wording now fails an amendment's screen, so it withholds its issuer.
   for(const terms of ["The company will pay the director a $4,000,000 signing bonus.",
     "The director will receive ten million common shares.","The director will receive four million dollars.",
     "Her annual salary is unchanged.","He was granted restricted units."])
