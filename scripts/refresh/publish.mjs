@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 
-import { operatorGuard, latestCheck } from "./publishControls.mjs";
+import { operatorGuard, latestCheck, requiredCi } from "./publishControls.mjs";
 import { proposalBody, registerLines } from "./registerNote.mjs";
 
 const env=process.env;
@@ -76,36 +76,9 @@ function checks(sha) {
   assert(!["failure","error"].includes(preview?.state),"Vercel failed");
   return check?.status==="completed" && check.conclusion==="success" && preview?.state==="success";
 }
-async function test(ref,sha) {
-  const path="actions/workflows/ci.yml";
-  const runs=()=>api(path+"/runs?event=workflow_dispatch&head_sha="+sha+"&per_page=20").workflow_runs
-    .filter(r=>r.head_branch===ref && r.head_sha===sha && r.actor.login==="github-actions[bot]");
-  let run=runs()[0];
-  if(!run || (run.status==="completed" && run.conclusion!=="success")) {
-    const old=run?.id;
-    controls();
-    api(path+"/dispatches",{ref,inputs:{snapshot:id,tree}});
-    for(let n=0;n<20;n++){
-      await sleep(6000);
-      controls();
-      run=runs().find(r=>r.id!==old);
-      if(run)break;
-    }
-  }
-  assert(run,"Missing CI run");
-  note("Checking "+sha+" in "+run.html_url);
-  for(let n=0;n<125;n++) {
-    controls();
-    const result=api("actions/runs/"+run.id);
-    assert(result.head_sha===sha && result.head_branch===ref);
-    if(result.status==="completed"){
-      assert.equal(result.conclusion,"success","Required CI failed");
-      return result;
-    }
-    await sleep(20000);
-  }
-  throw Error("CI deadline exceeded");
-}
+// One dispatched ci.yml run that passed at exactly sha on ref, re-dispatched once in this job after a failure
+// (publishControls.mjs). The merge still needs the passing run's receipts at that head and the required check on it.
+const test=(ref,sha)=>requiredCi({ref,sha,inputs:{snapshot:id,tree},api,controls,sleep,note});
 assert.equal(git("rev-parse","HEAD"),base);
 async function verifyMain(merged,previous){
   controls();
