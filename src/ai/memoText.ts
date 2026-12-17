@@ -96,10 +96,20 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
     const unit = !date && value !== canonical(digits!);
     // The digits in names like L3Harris and in CET1 can coincide with a
     // count in a disclosure. Keep the whole name out of the source links.
-    const inName = !unit && [request.company, "CET1"].some(name => {
+    const nameAt = (name: string) => {
       const offset = name.indexOf(written);
-      return offset >= 0 && start >= offset && text.startsWith(name, start - offset);
-    });
+      return offset >= 0 && start >= offset && text.startsWith(name, start - offset) ? start - offset + name.length : -1;
+    };
+    // A name whose digits run straight into its letters, as in 3M, is the
+    // name, never a scaled amount: "3M's valuation" is the company, not "3
+    // million". The only unit read must be letters of the name itself, and
+    // the whole name must end there, so "$3M", "3MM" and "3 million" stay figures.
+    const nameRunsOn = (name: string) => {
+      const end = nameAt(name);
+      return end > at && /\p{L}/u.test(text.charAt(at)) && !/[\p{L}\p{N}]/u.test(text.charAt(end));
+    };
+    const inName = !unit ? [request.company, "CET1"].some(name => nameAt(name) >= 0)
+      : written === digits && nameRunsOn(request.company);
     if (date || inName || isYear(digits!, unit)) {
       words(written);
       continue;

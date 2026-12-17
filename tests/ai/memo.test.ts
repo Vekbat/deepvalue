@@ -72,6 +72,26 @@ describe("checking a memo against its facts", () => {
     }
   });
 
+  it("reads 3M as the company's name, never as 3 million (regression: a withheld 3M failed the memo check)", () => {
+    // The three briefs 3M can be given when its valuation is withheld or its basis is under review (src/workspace/brief.ts).
+    const company = "3M";
+    const facts = [{ label: "DCF", value: "Withheld pending SEC review." }, { label: "Share price, Dec 18, 2026", value: "$150.00" }];
+    const held = { ...request, company, ticker: "MMM", asOf: "2026-12-18", facts };
+    for (const headline of [`${company}'s valuation is withheld pending SEC review`, `What would justify the premium at ${company}?`,
+      `Resolve the reporting basis before valuing ${company}`, `${company}’s share price is $150.00.`]) {
+      const brief = { headline, summary: "No current value per share is stated.", sections: [], caveats: ["Valuation withheld pending SEC review."] };
+      expect(checkMemo(brief, held).unsupported, headline).toEqual([]);
+    }
+    const figures = (text: string) => memoSegments(text, held).filter(p => p.kind === "figure").map(p => [p.text, p.fact]);
+    expect(figures("3M's close is $150.00.")).toEqual([["$150.00", 1]]);
+    // An amount is still an amount, in 3M's memo too: with a currency, a doubled scale, a space or another number.
+    for (const text of ["Costs rose $3M.", "Costs rose 3MM.", "Costs rose 3 million.", "Costs rose 3m.", "Costs rose 13M."])
+      expect(figures(text), text).toEqual([[/\$?\d+/.exec(text)![0], null]]);
+    // Another company's memo reads "3M" as written, as before.
+    expect(memoSegments("Costs rose 3M.", { ...held, company: "Meridian Flow Systems" }).filter(p => p.kind === "figure"))
+      .toEqual([{ kind: "figure", text: "3", fact: null }]);
+  });
+
   it("passes a memo whose every figure is in the facts", () => {
     const check = checkMemo(memo(), request);
     expect(check.unsupported).toEqual([]);
