@@ -89,9 +89,15 @@ describe("checking a memo against its facts", () => {
       expect(figures(text), text).toEqual([[/\$?\d+/.exec(text)![0], null]]);
     // ...and so is 3M itself wherever an amount's context surrounds it (regression: review of 87be13f0, these read as the name).
     for (const text of ["3M spent USD 3M on litigation.", "Costs rose $ 3M.", "Costs rose € 3M.", "3M paid EUR 3M.", "3M paid CAD 3M.",
-      "3M paid USD3M.", "3M recorded a charge of 3M.", "3M spent about 3M.", "Costs rose by 3M.", "Costs were 3M USD.", "Costs were 3M dollars."])
+      "3M paid USD3M.", "3M recorded a charge of 3M.", "3M spent about 3M.", "Costs rose by 3M.", "Costs were 3M USD.", "Costs were 3M dollars.",
+      "Costs rose to 3M.", "Revenue fell to 3M.", "Debt grew to 3M.", "Costs were 3M Dollars.", "Costs were 3M AED."])
       expect(figures(text), text).toEqual([["3", null]]);
     expect(figures("Costs were between 2M and 3M.")).toEqual([["2", null], ["3", null]]);
+    expect(figures("Costs were between 3M and 4M.")).toEqual([["3", null], ["4", null]]);
+    expect(figures("Costs were 3M or 4M.")).toEqual([["3", null], ["4", null]]);
+    expect(figures("Costs were -3M and +3M.")).toEqual([["-3", null], ["+3", null]]);
+    expect(figures("The valuation of 3M is withheld.")).toEqual([]);
+    expect(figures("Shares of 3M trade at $150.00.")).toEqual([["$150.00", 1]]);
     expect(figures("Costs were 3M–4M.")).toEqual([["3", null], ["4", null]]);
     expect(figures("Costs rose from 2.5M to 3M.")).toEqual([["2.5", null], ["3", null]]);
     // A possessive is the company's even after "of": "the valuation of 3M's" names it.
