@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Notice } from "@/components/ui/Notice";
-import { containmentKey, containmentText, filingLabel, filingLink, heldValuation, type FilingHold } from "@/data/universe/filingHolds";
+import { containmentKey, containmentText, filingLabel, filingLink, heldValuation, holdExpiry, type FilingHold } from "@/data/universe/filingHolds";
 
 /**
  * An issuer withheld for an unresolved SEC filing, or because its own model or periodic report failed a weekly check
@@ -45,16 +45,14 @@ export function FilingHoldNotice({ hold, id, action }: { hold: FilingHold; id: s
             )}
             <p className="mt-2 text-ink-2">
               {hold.events.length > 0 && (
-                <>
-                  The weekly refresh&apos;s filing rules withhold the valuation for {several ? "these filings" : "this filing"}, so no new
-                  valuation is published until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after{" "}
-                  {several ? "each filing" : "the filing"}.{" "}
-                </>
+                <>The weekly refresh&apos;s filing rules withhold the valuation for {several ? "these filings" : "this filing"}. </>
               )}
-              {model && <>A company whose own model fails a weekly check is withheld on its own, and publishes again once a later weekly run&apos;s checks pass for it. </>}
-              {reports.length > 0 && <>Its statements stay as last filed until a later 10-Q or 10-K is read into them. </>}
-              No current value per share, range or comparison with the price is shown in the meantime. The filed statements are
-              unchanged.
+              {model && <>A company whose own model fails a weekly check is withheld on its own. </>}
+              {reports.length > 0 && <>A company whose periodic report could not be read into its statements is withheld on its own. </>}
+              {/* What ends the hold, each rule with its own cutoff: the filing's period, the next run's checks, the report's
+                  period (Gemini G6: a report-only hold named neither its period nor when the value publishes again). */}
+              {holdExpiry(hold)} No current value per share, range or comparison with the price is shown in the meantime. The
+              filed statements are unchanged.
             </p>
           </div>
           {action}
