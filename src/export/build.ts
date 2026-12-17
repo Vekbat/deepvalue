@@ -1187,7 +1187,7 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
   setValue(sheet, `B${row}`, quote?.price ?? "—", { role: quote ? "input" : "missing", numFmt: FORMAT.perShare(), align: "right" });
   row += 2;
   // An earnings release routed to the filed statements: cited, as on the page, below the figures it does not change.
-  const releases = input.lens?.filedReleases ?? [];
+  const releases = input.lens?.filingHold ? [] : input.lens?.filedReleases ?? [];
   for (const release of releases) {
     setValue(sheet, `A${row}`, releaseNote(release, statementBasis(company)) + " " + filingLink(release.event), { role: "note", wrap: true, span: 4 });
     row += 1;
@@ -1244,7 +1244,7 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
 
 /** Why a held issuer's workbook has no valuation sheets: the words on its cover and in its notes. */
 export const HELD_SHEETS_NOTE =
-  "The valuation sheets are left out while the valuation is withheld pending SEC review: no current value per share, range or implied price is exported until a reviewer records a decision.";
+  "The valuation sheets are left out while the valuation is withheld pending SEC review: no current value per share, range or implied price is exported until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after the filing.";
 
 function buildNotes(input: WorkbookInput): SheetModel {
   const { company, quote } = input;

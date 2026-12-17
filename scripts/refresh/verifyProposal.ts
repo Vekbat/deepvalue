@@ -16,7 +16,7 @@ import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
 import { PendingFilings, publishedHeadlines, verifyRegister } from "./pendingFilings";
 import { verifyCleared } from "./transactionReview";
-import { statementBasis } from "../../src/data/universe/filingHolds";
+import { statementBasis, type StatementBasis } from "../../src/data/universe/filingHolds";
 
 // A review verdict is final for this Friday: record it so the catch-up crons
 // skip the week. Integrity, CI and retry outcomes stay retryable.
@@ -28,14 +28,16 @@ export function settle(decision: Verdict) {
 /**
  * The register against the release this checkout publishes (main, whose saved data and register are on disk; the
  * candidate is only in the index): every held value is rebuilt from main's own published Terminal rows, never from
- * values the proposal supplies, and every filing or release note leaving the register must have been cleared
- * (`latestFiled`: the issuer's latest periodic report in the candidate's saved statements). The release is loaded only
- * here, so the rest of this module stays importable without the server workspace.
+ * values the proposal supplies, and every filing or note leaving the register must have been cleared by a reviewed
+ * decision or reflected in the candidate's saved statements (`statements`: the issuer's own 10-Q or 10-K whose figures
+ * run latest there, and the period they end, plan P3). The release is loaded only here, so the rest of this module stays importable without the
+ * server workspace.
  */
-export async function verifyHeld(register:PendingFilings,priorRegister:PendingFilings,latestFiled:(ticker:string)=>string|null) {
+export async function verifyHeld(register:PendingFilings,priorRegister:PendingFilings,
+  statements:(ticker:string)=>Pick<StatementBasis,"covers">|null) {
   const { screenRows } = await import("../../src/components/landing/screenData");
   verifyRegister(register,priorRegister,publishedHeadlines(await screenRows()));
-  verifyCleared(register,priorRegister,latestFiled);
+  verifyCleared(register,priorRegister,statements);
 }
 
 // Runs on the unmodified trusted main checkout, without a write token.
@@ -84,9 +86,14 @@ async function main() {
   assert.equal(register.asOf,snapshot.date);
   const priorRegister=PendingFilings.parse(JSON.parse(readFileSync("src/data/universe/pending-filings.json","utf8")));
   assert.equal(priorRegister.asOf,previous.date,"Published register is from another release");
+  // Each issuer's statements as the candidate saves them: a member's workspace, or an outside peer's saved filings.
+  const show=(path:string)=>JSON.parse(execFileSync("git",["show",tree+":"+path],{encoding:"utf8",maxBuffer:16*1024*1024}));
+  let outside:Record<string,Parameters<typeof statementBasis>[0]>|undefined;
   await verifyHeld(register,priorRegister,ticker=>{
-    const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],{encoding:"utf8",maxBuffer:4*1024*1024}));
-    return statementBasis(company.financials).filed;
+    if(members.includes(ticker)) return statementBasis(show("src/data/demo/"+ticker+".json").financials);
+    outside??=show("src/data/reference/outside-filings.json") as Record<string,Parameters<typeof statementBasis>[0]>;
+    const company=outside[ticker];
+    return company ? statementBasis(company) : null;
   });
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{

@@ -17,12 +17,13 @@ export const eventDigest = event => createHash("sha256").update(canonical(event)
 
 const symbolOf = s => (assert.match(s, /^[A-Z][A-Z0-9-]{0,9}$/), s);
 const money = v => v === null ? null : (assert(typeof v === "number" && Number.isFinite(v)), "$" + v.toFixed(2));
-const filing = ({ form, accession, filed }) => {
+const filing = ({ form, accession, filed, unreadItems }) => {
   assert.match(form, /^[A-Z0-9][A-Z0-9 ./()-]{0,63}$/);
   assert.match(accession, /^\d{10}-\d\d-\d{6}$/);
   assert.match(filed, /^\d{4}-\d\d-\d\d$/);
   // As formName (src/data/universe/filingHolds.ts) names it: an unfamiliar form, or its amendment, by what it is.
-  return (form === "OTHER" ? "SEC filing" : form === "OTHER/A" ? "SEC filing amendment" : form) + " " + accession + " filed " + filed;
+  return (form === "OTHER" ? "SEC filing" : form === "OTHER/A" ? "SEC filing amendment" : form) +
+    (unreadItems ? " (item list unreadable)" : "") + " " + accession + " filed " + filed;
 };
 function heldText(held) {
   if (held === null) return "outside peer, nothing published";
@@ -44,7 +45,7 @@ export function registerLines(register) {
       lines.push("  - " + filing(event) + " · clear with `[\"" + symbolOf(symbol) + "\", \"" + event.accession +
         "\", <disposition>, \"" + eventDigest(event) + "\", <sec.gov sources>]` in scripts/refresh/reviewedEvents.ts");
   }
-  lines.push("Earnings releases published on the filed statements, with a cited note: " + (releases.length ? releases.length + "." : "none."));
+  lines.push("Filings published on the filed statements, with a cited note (earnings releases, pending deals, unreviewed filings): " + (releases.length ? releases.length + "." : "none."));
   for (const { ticker, event } of releases) lines.push("- " + symbolOf(ticker) + " · " + filing(event));
   return lines;
 }

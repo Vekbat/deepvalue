@@ -7,7 +7,8 @@ import { workspaceSymbol } from "@/data/universe/symbols";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import { decemberReviews, reviewedEvents, type ReviewedEvent } from "../../scripts/refresh/reviewedEvents";
 import { Activity } from "../../scripts/refresh/secActivity";
-import { reviewTransactions } from "../../scripts/refresh/transactionReview";
+import { reviewTransactions, supersedingReport } from "../../scripts/refresh/transactionReview";
+import { filingLabel } from "@/data/universe/filingHolds";
 import { inspectFilingQueue, type EventTarget } from "../../scripts/refresh/submissionWindow";
 
 const expected = new Set(directory.map(r => r.cik_str)).size;
@@ -118,50 +119,74 @@ it("preserves Costco's reviewed dividend exclusion even though the filing lists 
   expect(reviewed.reviews[0]).toMatchObject({ disposition: "withhold", note: expect.stringContaining("special dividend") });
 });
 
-it("routes later routine filings but stops on opaque, mixed, amended or unreviewed material events", () => {
+it("routes later routine filings, notes the residue and stops on tripwire, unknown or unread material events", () => {
   const future = { ...steris, accession: "0001757898-26-654321", accepted: "2026-12-15T20:00:00.000Z",
     filed: "2026-12-15", period: "2026-12-15", classification: "other" as const };
   const next = (event: EventTarget) => activity(event, "2026-12-11", "2026-12-18");
+  // An officer or director change alone clears by rule (plan P1); incomplete coverage still holds the release.
   const routine = next({ ...future, items: ["5.02", "9.01"] });
-  expect(reviewTransactions(routine).holds).toHaveLength(1);
-  expect(reviewTransactions({ ...routine, interrupted: true, checked: expected - 1 }).holds).toHaveLength(2);
+  expect(reviewTransactions(routine)).toMatchObject({ holds: [], reviews: [{ disposition: "governance" }] });
+  expect(reviewTransactions({ ...routine, interrupted: true, checked: expected - 1 }).holds).toHaveLength(1);
+  // Withheld by rule, or a Schedule 13D whose document is not read: the issuer is held.
   for (const change of [
-    { items: ["5.02", "7.01", "9.01"] }, { items: ["8.01"] }, { items: ["5.02"], form: "8-K/A" },
-    { items: [], form: "OTHER" }, { items: [], form: "SCHEDULE 13D" }, { items: [], form: "424B3" },
+    { items: [], form: "OTHER" }, { items: [], form: "SCHEDULE 13D" },
+    { items: ["5.02"], form: "8-K/A" }, { items: ["5.02", "7.01", "9.01"], form: "8-K/A" },
     { items: ["2.01", "2.02"], classification: "transaction" as const },
-    { items: ["2.02", "2.03", "9.01"], classification: "financing" as const },
-    { items: ["2.02"], form: "8-K/A", classification: "results" as const },
+    { items: ["2.02", "2.03", "3.02", "9.01"], classification: "financing" as const },
     { items: ["3.02"], classification: "financing" as const },
   ]) {
     expect(reviewTransactions(next({ ...future, ...change })).holds.join(" ")).toContain(future.accession);
   }
+  // No rule covers these (owner decision D6): published on the filed statements with the generic cited note, no hold.
+  for (const change of [
+    { items: ["5.02", "7.01", "9.01"] }, { items: ["8.01"] },
+    { items: [], form: "424B3" }, { items: ["2.02", "2.03", "9.01"], classification: "financing" as const },
+    { items: ["2.02"], form: "8-K/A", classification: "results" as const },
+  ]) {
+    const event = { ...future, ...change };
+    expect(reviewTransactions(next(event)), JSON.stringify(change)).toMatchObject({ holds: [], pending: [],
+      filedBasis: [{ ticker: "STE" }], reviews: [{ disposition: "filed-basis", note: "Filing not yet reviewed (" + filingLabel(event) +
+        "). Values stay on the filed statements and do not reflect it." }] });
+  }
 });
 
-it.each(["10-Q", "10-K", "10-Q/A"])("retains filed statements only without a periodic report (%s)", form => {
+it.each([["10-Q", ["2.02"]], ["10-K", ["2.02", "9.01"]], ["10-Q", ["2.02", "7.01", "9.01"]], ["10-K", ["2.02", "7.01"]]])(
+  "supersedes an earnings release by the issuer's own %s in the window, else retains filed statements (%j)", (form, items) => {
+  // Plan P2 and decision D5: a release (Item 2.02, with 7.01 and 9.01 at most) never feeds a figure to the model.
   const release: EventTarget = { ...steris, accession: "0001757898-26-654321", accepted: "2026-12-15T20:00:00.000Z",
-    filed: "2026-12-15", period: "2026-12-15", items: ["2.02"], classification: "results" };
+    filed: "2026-12-15", period: "2026-12-15", items, classification: "results" };
   const results = activity(release, "2026-12-11", "2026-12-18");
-  expect(reviewTransactions(results)).toMatchObject({ holds: [], reviews: [{
+  expect(reviewTransactions(results)).toMatchObject({ holds: [], filedBasis: [{ ticker: "STE" }], reviews: [{
     disposition: "filed-basis", periodicAccession: null,
-    note: "Results announcement only (8-K items 2.02 filed Dec 15, 2026 (SEC 0001757898-26-654321)). Retain filed statements until reconciled.",
+    note: "Results announcement only (" + filingLabel(release) + "). Retain filed statements until reconciled.",
   }] });
   const target = { cik: steris.cik, accession: "0001757898-26-654322", form,
     filed: "2026-12-17", accepted: "2026-12-17T17:00:00.000Z", period: "2026-10-31" };
-  results.changes[0].reports.push({ target, review: "not-requested" });
-  results.changes[0].periodic = { count: 1, example: target.accession };
-  const paired = reviewTransactions(results);
-  expect(paired.reviews[0]).toMatchObject({ disposition: "unresolved", periodicAccession: null });
-  expect(paired.holds.join(" ")).toContain(release.accession);
-  // Two reports (an original and its amendment) still hold.
-  const amended = { ...target, accession: "0001757898-26-654323", form: form + "/A", accepted: "2026-12-17T18:00:00.000Z" };
-  results.changes[0].reports.push({ target: form.endsWith("/A") ? { ...amended, form } : amended, review: "not-requested" });
-  results.changes[0].periodic.count = 2;
-  expect(reviewTransactions(results).holds.join(" ")).toContain(release.accession);
+  const week = (...reports: typeof target[]) => {
+    const next = structuredClone(results);
+    next.changes[0].reports = reports.map(t => ({ target: t, review: "not-requested" as const }));
+    next.changes[0].periodic = { count: reports.length, example: reports[0]?.accession ?? null };
+    return reviewTransactions(Activity.parse(next));
+  };
+  // Its own report for the period it announces, accepted in the same window, a day or two later: superseded, no note.
+  expect(week(target)).toMatchObject({ holds: [], filedBasis: [], reviews: [{ disposition: "reconciled", periodicAccession: target.accession, note: null }] });
+  // Beside an amendment the original still supersedes it (the mapping step holds a week with two reports on its own).
+  const amendment = { ...target, accession: "0001757898-26-654323", form: form + "/A", accepted: "2026-12-17T18:00:00.000Z" };
+  expect(week(target, amendment).reviews[0]).toMatchObject({ disposition: "reconciled", periodicAccession: target.accession });
+  // An amendment alone, a report for a period more than 100 days before the release, or two originals supersede
+  // nothing: the release keeps its note (and the issuer publishes on its last filed statements).
+  for (const reports of [[amendment], [{ ...target, period: "2026-09-05" }],
+    [target, { ...target, accession: "0001757898-26-654324", form: form === "10-Q" ? "10-K" : "10-Q", period: "2026-09-30" }]]) {
+    expect(week(...reports), reports.map(r => r.form + " " + r.period).join()).toMatchObject({ holds: [], filedBasis: [{ ticker: "STE" }],
+      reviews: [{ disposition: "filed-basis", periodicAccession: null }] });
+  }
+  // Another registrant's report never supersedes the issuer's release.
+  expect(supersedingReport(release, [target])).toEqual(target);
+  expect(supersedingReport(release, [{ ...target, cik: "0001234567" }])).toBeUndefined();
 });
 
-it("keeps the reviewer's December reconciliation of a results release paired with its 10-Q", () => {
-  // Casey's Dec 8 release (2.02, 9.01) and 10-Q, as captured. A periodic report
-  // in the window always blocks the automatic filed-basis route.
+it("keeps the reviewer's December reconciliation and supersedes the same shape in a later week by rule", () => {
+  // Casey's Dec 8 release (2.02, 9.01) and 10-Q, as captured.
   const release: EventTarget = { cik: "0000726958", accession: "0000726958-26-000093", filed: "2026-12-08",
     period: "2026-12-08", accepted: "2026-12-08T21:30:23.000Z", form: "8-K", items: ["2.02", "9.01"], classification: "results" };
   const target = { cik: release.cik, accession: "0000726958-26-000094", form: "10-Q", filed: "2026-12-08",
@@ -170,7 +195,7 @@ it("keeps the reviewer's December reconciliation of a results release paired wit
   december.changes[0].reports.push({ target, review: "not-requested" });
   december.changes[0].periodic = { count: 1, example: target.accession };
   expect(reviewTransactions(december).reviews[0]).toMatchObject({ disposition: "reconciled", periodicAccession: target.accession });
-  // The same shape in a later week has no reviewed row, so it holds.
+  // The same shape in a later week has no reviewed row: its own same-window 10-Q supersedes it by rule (plan P2).
   const later = structuredClone(december);
   later.previous = "2026-12-11";
   later.session = "2026-12-18";
@@ -179,19 +204,22 @@ it("keeps the reviewer's December reconciliation of a results release paired wit
   Object.assign(later.changes[0].reports[0].target, { accession: "0000726958-26-000194", filed: "2026-12-15", accepted: "2026-12-15T21:31:19.000Z" });
   later.changes[0].events.example = "0000726958-26-000193";
   later.changes[0].periodic.example = "0000726958-26-000194";
-  const held = reviewTransactions(Activity.parse(later));
-  expect(held.reviews[0]).toMatchObject({ disposition: "unresolved", periodicAccession: null });
-  expect(held.holds.join(" ")).toContain("0000726958-26-000193");
+  const superseded = reviewTransactions(Activity.parse(later));
+  expect(superseded).toMatchObject({ holds: [], filedBasis: [],
+    reviews: [{ disposition: "reconciled", periodicAccession: "0000726958-26-000194" }] });
 });
 
-it("leaves proxy statements to review: December share records hold their decision and a new DEF 14A holds", () => {
+it("keeps December's share-record decision for a proxy and clears a new DEF 14A by rule", () => {
   const proxy: EventTarget = { cik: "0000002969", accession: "0001308179-26-000456", filed: "2026-12-10",
     period: "2027-01-28", accepted: "2026-12-10T11:00:54.000Z", form: "DEF 14A", items: [], classification: "other" };
   expect(reviewTransactions(activity(proxy, "2026-12-08", "2026-12-11", "APD")).reviews[0].disposition).toBe("share-record");
+  // A proxy is a meeting and its agenda, never a valuation input (plan P1): it publishes with no note.
   const next: EventTarget = { ...proxy, accession: "0001308179-26-000999", filed: "2026-12-16", accepted: "2026-12-16T11:00:54.000Z" };
-  const held = reviewTransactions(activity(next, "2026-12-11", "2026-12-18", "APD"));
-  expect(held.reviews[0].disposition).toBe("unresolved");
-  expect(held.holds.join(" ")).toContain(next.accession);
+  const cleared = reviewTransactions(activity(next, "2026-12-11", "2026-12-18", "APD"));
+  expect(cleared).toMatchObject({ holds: [], pending: [], filedBasis: [], reviews: [{ disposition: "governance" }] });
+  // An amended proxy is not on the rule's list: no rule covers it, so it takes the generic note (D6).
+  const amended = reviewTransactions(activity({ ...next, form: "DEF 14A/A" }, "2026-12-11", "2026-12-18", "APD"));
+  expect(amended).toMatchObject({ holds: [], filedBasis: [{ ticker: "APD" }], reviews: [{ disposition: "filed-basis" }] });
 });
 
 it("opens no review for untagged 13F-HR, 11-K and ARS filings and none for a plain results release", () => {
@@ -251,12 +279,20 @@ it("preserves historical accounts, excludes only invalid headlines and removes n
   expect(limitations.NWSA.text).toContain((11741 + 12422 + 12422).toLocaleString("en-US"));
 });
 
-it("holds unreviewed capital changes, mixed officer votes and corporate actions regardless of issuer",()=>{
+it("holds an unregistered equity sale, notes mixed officer votes and corporate actions regardless of issuer",()=>{
   const event={...steris,accession:"0001757898-27-123456",filed:"2026-12-16",accepted:"2026-12-16T16:00:00.000Z"};
+  // Item 3.02 is a tripwire: the issuer is withheld by rule.
+  expect(reviewTransactions(activity({...event,classification:"financing" as const,items:["2.03","3.02"]},"2026-12-11","2026-12-18")).holds)
+    .toEqual([expect.stringContaining(event.accession + " unresolved SEC event (8-K 2.03,3.02): withholds STE by rule (Item 3.02, unregistered sale of equity)")]);
+  // No rule covers these: the generic cited note (owner decision D6), never a clearance.
   for(const row of [
-    {...event,form:"425",items:[]},
-    {...event,classification:"financing" as const,items:["2.03","3.02"]},
     {...event,classification:"other" as const,items:["5.02","5.07","9.01"]},
     {...event,classification:"results" as const,items:["2.02","8.01","9.01"]},
-  ]) expect(reviewTransactions(activity(row,"2026-12-11","2026-12-18")).holds[0]).toContain(event.accession);
+  ]) expect(reviewTransactions(activity(row,"2026-12-11","2026-12-18")),row.items.join()).toMatchObject({ holds: [],
+    reviews: [{ disposition: "filed-basis", note: expect.stringMatching(/^Filing not yet reviewed /) }] });
+  // A merger communication is a pending deal: published on standalone values with a cited note (plan P1).
+  const deal=reviewTransactions(activity({...event,form:"425",items:[]},"2026-12-11","2026-12-18"));
+  expect(deal).toMatchObject({ holds: [], pending: [], reviews: [{ disposition: "filed-basis",
+    note: "Pending transaction filing (425 filed Dec 16, 2026 (SEC 0001757898-27-123456)). Values stay standalone on the filed statements." }] });
+  expect(deal.filedBasis.map(r=>r.ticker)).toEqual(["STE"]);
 });

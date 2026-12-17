@@ -19,8 +19,8 @@ export function HeldView({ name, label, view, onOpen }: { name: string; label: s
       </h2>
       <p className="mt-2 text-ink-2">
         No current value per share, range or comparison with the price is shown for {name} while a recent SEC filing
-        awaits review. The value last published stands, as the notice above gives it, until a reviewer records a decision.
-        The filed statements are unchanged.
+        awaits review. The value last published stands, as the notice above gives it, until a reviewer records a decision
+        or a saved 10-Q or 10-K covers a period ending on or after the filing. The filed statements are unchanged.
       </p>
       <div className="mt-3">
         <TextButton onClick={() => onOpen("financials")}>Open the filed statements</TextButton>

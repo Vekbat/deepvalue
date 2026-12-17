@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { periodic } from "../../src/data/providers/edgar/eligibility";
 import { closeInstant, ZONE } from "../../src/data/reference/exchangeCalendar";
-import { reviewedEvents } from "./reviewedEvents";
+import { digest } from "../../src/data/contentDigest";
+import { decemberReviews, reviewedEvents } from "./reviewedEvents";
 
 const eastern = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE });
 const date = z.iso.date();
@@ -54,6 +55,16 @@ function routine(form: string, description: string) {
   return prospectus.test(form) || (form === "424B3" && /pricing supplement/i.test(description));
 }
 
+// Forms recognised since the December review (plan P1): a listing certification, a class registration and a holder's
+// proxy argument, each cleared by its standing rule (src/data/universe/filingRules.ts).
+const LATER_FORMS = ["CERT", "8-A12B", "PX14A6G"];
+const december = new Set(decemberReviews.map(([, accession]) => accession));
+// The December archive (reviewedEvents.ts) binds each reviewed event by its digest, under the label the queue gave it
+// on Dec 11. A form recognised since (EFFECT from Dec 14, the LATER_FORMS from P1) was labelled "OTHER" then, and its
+// archived accessions keep that label wherever the archive's digest binds it, so a replay of the window matches the
+// archive exactly (C.H. Robinson's EFFECT 9999999995-26-003790, BDX's CERT and 8-A12B, Cisco's PX14A6G).
+const archivedDigests = new Map<string, Set<string>>();
+for (const [, accession, , bound] of decemberReviews) archivedDigests.set(accession, (archivedDigests.get(accession) ?? new Set()).add(bound));
 // Only recognized form identifiers may leave the parser. An unfamiliar form
 // still needs a review by accession, even when the label cannot be shown.
 const eventForms = new Set([
@@ -63,17 +74,34 @@ const eventForms = new Set([
   "424B1", "424B2", "424B3", "424B4", "424B5", "424B7", "424B8",
   "SC TO-T", "SC TO-I", "SC TO-C", "SC 14D9", "SCHEDULE 13D", "SCHEDULE 13G",
   "PREM14A", "DEFM14A", "PRE 14A", "DEF 14A", "DEFA14A",
+  ...LATER_FORMS,
 ]);
 const baseForm = (form: string) => form.replace(/\/A$/, "");
+const holderForm = /^SCHEDULE 13[DG](?:\/A)?$/;
+/**
+ * Which party a Schedule 13D or 13G is to the issuer whose submissions list it, from the SEC's own listing: the subject
+ * company's entry carries the schedule's 005- file number and the filer's carries none. Unknown (undefined) when the
+ * entry has neither, and for the December archive's accessions, whose reviewed digests predate the field.
+ */
+function holderRole(form: string, accession: string, fileNumber: unknown): "subject" | "filer" | undefined {
+  if (!holderForm.test(form) || december.has(accession)) return undefined;
+  return typeof fileNumber !== "string" ? undefined : /^005-\d{5,8}$/.test(fileNumber) ? "subject" : fileNumber === "" ? "filer" : undefined;
+}
 const currentReport = /^8-K(?:12B|12G3|15D5)?(?:\/A)?$/;
 const dealForms = new Set(["S-4", "F-4", "425", "SC TO-T", "SC TO-I", "SC TO-C", "SC 14D9", "PREM14A", "DEFM14A"]);
 const itemCode = z.string().regex(/^(?:1\.0[1-5]|2\.0[1-6]|3\.0[1-3]|4\.0[12]|5\.0[1-8]|6\.0[1-6]|[789]\.01)$/);
 
-function normalizedItems(form: string, raw: string): string[] {
-  if (!currentReport.test(form) || !raw || raw.length > 512) return [];
-  const codes = raw.trim().split(/\s*[,;]\s*|\s+/);
-  // Never infer a partial classification from an unfamiliar or mixed text field.
-  return codes.every(code => itemCode.safeParse(code).success) ? [...new Set(codes)].sort() : [];
+/**
+ * A current report's items as listed: every code the list names that is an item, and whether the list was unreadable
+ * (`unread`): empty, overlong, or naming anything else. An unreadable list never loses a code it does name, a tripwire
+ * item above all ("2.01,9.01,UNKNOWN" keeps 2.01 and 9.01), and the filing withholds its issuer (filingRules.ts), so
+ * a list the queue cannot read in full is never published on the filed statements as a filing no rule covers.
+ */
+function normalizedItems(form: string, raw: string): { items: string[]; unread: boolean } {
+  if (!currentReport.test(form)) return { items: [], unread: false };
+  const codes = new Set(raw.slice(0, 4096).trim().split(/\s*[,;]\s*|\s+/).filter(Boolean));
+  const items = [...codes].filter(code => itemCode.safeParse(code).success).sort();
+  return { items, unread: !codes.size || raw.length > 512 || items.length !== codes.size };
 }
 
 // A routing hint only. Keep all items when several categories apply.
@@ -97,8 +125,14 @@ export const EventEntry = z.strictObject({
   period: z.union([date, z.literal("")]),
   classification: z.enum(["transaction", "results", "financing", "other"]),
   items: z.array(itemCode).max(64).refine(items => items.every((code, i) => !i || code > items[i - 1])),
+  /** Set only on a current report whose item list could not be read in full (normalizedItems): it withholds. */
+  unreadItems: z.literal(true).optional(),
+  /** A Schedule 13D or 13G's party to this issuer, from the SEC's listing (holderRole). */
+  holder: z.enum(["subject", "filer"]).optional(),
 }).refine(row => (!/^(20|40)-F(\/A)?$/.test(row.form) || ended(row)) &&
-  (!row.items.length || currentReport.test(row.form)) && row.classification === classify(row.form, row.items));
+  (!row.items.length || currentReport.test(row.form)) && (!row.unreadItems || currentReport.test(row.form)) &&
+  (!row.holder || holderForm.test(row.form)) &&
+  row.classification === classify(row.form, row.items));
 export type PeriodicTarget = z.infer<typeof PeriodicEntry>;
 export type EventTarget = z.infer<typeof EventEntry>;
 type FilingQueue = { catchUp?: PeriodicTarget[]; periodic: PeriodicTarget[]; events: EventTarget[]; deferred: string[] };
@@ -176,9 +210,19 @@ export function inspectFilingQueue(input: unknown, cik: string, previousSession:
     } else {
       // An unfamiliar form keeps whether it amends something: "OTHER/A" withholds its issuer as an amendment, so every
       // surface says so ("SEC filing amendment"), like any event amendment.
-      const label = eventForms.has(baseForm(form)) ? form : form.endsWith("/A") ? "OTHER/A" : "OTHER";
-      const items = normalizedItems(label, rawItems);
-      const target = EventEntry.safeParse({ ...entry, form: label, items, classification: classify(label, items) });
+      const other = form.endsWith("/A") ? "OTHER/A" : "OTHER";
+      const labelled = (label: string) => {
+        const { items, unread } = normalizedItems(label, rawItems);
+        const holder = holderRole(label, accession, recent.fileNumber?.[i]);
+        return EventEntry.safeParse({ ...entry, form: label, items, ...(unread ? { unreadItems: true } : {}),
+          ...(holder ? { holder } : {}), classification: classify(label, items) });
+      };
+      let target = labelled(eventForms.has(baseForm(form)) ? form : other);
+      const bound = archivedDigests.get(accession);
+      if (bound && target.success && target.data.form !== other && !bound.has(digest(target.data))) {
+        const archived = labelled(other);
+        if (archived.success && bound.has(digest(archived.data))) target = archived;
+      }
       if (!target.success) throw Error("Invalid SEC event metadata");
       if (!deferred) changes.events.push(target.data);
     }
