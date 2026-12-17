@@ -52,7 +52,7 @@ async function guard() {
   controls(); // The intervening network reads may have outlived an operator stop.
 }
 // Issuers this proposal withholds pending SEC review, at their held figures and with the exact row that clears each
-// filing, and earnings releases it publishes on the filed statements with a note, from the hash-bound evidence.
+// filing, and filings it publishes on the filed statements with a note, from the hash-bound evidence.
 function evidenceRegister() {
   const bytes=readFileSync(join(home,"proposal","evidence.json"));
   assert.equal(createHash("sha256").update(bytes).digest("hex"),env.EVIDENCE);
@@ -124,6 +124,7 @@ if(command==="propose") {
     git("-c","credential.helper=","-c","credential.helper=!gh auth git-credential","push","origin",head+":refs/heads/"+branch);
   }
   checkHead(head);
+  // Assume the full register fits GitHub’s 1 MiB step summary; the committed register remains available if it overflows.
   note(registerNote(register()));
   const ci=await test(branch,head);
   const {jobs}=api("actions/runs/"+ci.id+"/attempts/"+ci.run_attempt+"/jobs");
