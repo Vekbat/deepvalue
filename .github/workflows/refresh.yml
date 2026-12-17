@@ -216,8 +216,10 @@ jobs:
             ${{ runner.temp }}/evidence.json
           if-no-files-found: error
           retention-days: 7
-      # release=true is the only route to the publish job, under exactly the controls that let this step pass before
-      # dry runs existed. A dry run with a staged, uploaded candidate passes without it.
+      # DEEPVALUE_STOP=true is a full stop: this step ends red for every status, so neither the publish job nor the
+      # public receipt runs, and the candidate was never uploaded. Otherwise release=true is the only route to the
+      # publish job, under exactly the controls that let this step pass before dry runs existed. A dry run with a
+      # staged, uploaded candidate passes without it.
       - name: Check collection outcome
         id: outcome
         if: always()
@@ -227,11 +229,15 @@ jobs:
           TREE: ${{ steps.stage.outputs.tree }}
           STAGED: ${{ steps.stage.outcome }}
           UPLOADED: ${{ steps.upload.outcome }}
+          STOPPED: ${{ vars.DEEPVALUE_STOP == 'true' }}
           ENABLED: ${{ vars.DEEPVALUE_PUBLISH == 'true' && vars.DEEPVALUE_STOP != 'true' }}
           DRY_RUN: ${{ vars.DEEPVALUE_PUBLISH != 'true' && vars.DEEPVALUE_STOP != 'true' }}
           ATTEMPT: ${{ github.run_attempt }}
         run: |
-          if [[ "$REASON" == duplicate || "$REASON" == active || "$STATE" == current ]]; then
+          if [[ "$STOPPED" != false ]]; then
+            echo "Stopped by DEEPVALUE_STOP ($REASON $STATE). Nothing was uploaded, proposed, merged or checked publicly." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          elif [[ "$REASON" == duplicate || "$REASON" == active || "$STATE" == current ]]; then
             echo "No new session to publish ($REASON $STATE)." >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$DRY_RUN" == true && -n "$TREE" && "$STAGED" == success && "$UPLOADED" == success ]]; then
             echo "Dry run complete. Publishing is off (DEEPVALUE_PUBLISH), so nothing was proposed or merged. The candidate tree $TREE is in artifact proposal-$ATTEMPT (data.patch, evidence.json)." >> "$GITHUB_STEP_SUMMARY"
@@ -310,9 +316,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/refresh/publish.mjs merge
 
+  # Never under DEEPVALUE_STOP: the collect job ends red then, and the stop is checked here as well.
   receipt:
     needs: [collect, publish]
-    if: always() && needs.collect.result == 'success' && (needs.collect.outputs.state == 'current' || (needs.publish.result == 'success' && needs.publish.outputs.merged != ''))
+    if: always() && vars.DEEPVALUE_STOP != 'true' && needs.collect.result == 'success' && (needs.collect.outputs.state == 'current' || (needs.publish.result == 'success' && needs.publish.outputs.merged != ''))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
