@@ -29,7 +29,7 @@ import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEn
 import { kindDataGates } from "./kindGates";
 import { kindModel, sectorKindOf } from "./kindModel";
 import { extremeReason, headlineOf, knifeEdge, knifeEdgeReason, type Headline, type KnifeEdge } from "./stability";
-import { terminalRule, type CompanyLens } from "../../src/workspace/lens";
+import { recordedTerminalLead, terminalRule, type CompanyLens } from "../../src/workspace/lens";
 import type { CompanyValue } from "./refreshLib";
 
 export { dataGates, inputChecks, outputChecks };
@@ -254,8 +254,9 @@ async function main(): Promise<void> {
     // The terminal-value rule's lead at this release, from the one the last release recorded (lens.ts, terminalRule):
     // above 90% the comparables lead, below 88% the DCF, and in between the recorded lead stands. It reads the model's
     // own terminal share, as the refresh's comparison of model methods does, so a withheld company's is kept current. A
-    // DCF that gives no finite terminal share drops it.
-    if (terminalRule(model.terminalShare ?? null, entry.terminalComps === true)) entry.terminalComps = true;
+    // DCF that gives no finite terminal share drops it. What is recorded is settled with the headline below.
+    const priorTerminalComps = entry.terminalComps === true;
+    if (terminalRule(model.terminalShare ?? null, priorTerminalComps)) entry.terminalComps = true;
     else delete entry.terminalComps;
     gates.models = model.gate;
     flags.push(...model.flags);
@@ -303,8 +304,16 @@ async function main(): Promise<void> {
     let edge: KnifeEdge | null = null;
     let extreme: string | null = null;
     if (entry.state.startsWith("covered") && model.gate.pass) {
-      const lensNow = lensFor(entry);
-      const base = await headlineOf(snapshot, lensNow);
+      let lensNow = lensFor(entry);
+      let base = await headlineOf(snapshot, lensNow);
+      // The release records the lead it publishes (recordedTerminalLead). Where the rule had the comparables lead but
+      // their value is not meaningful and the DCF or nothing leads, it records the DCF, and reads the headline again on
+      // that record: the page and the Terminal read the record, so all three give the same headline.
+      if (entry.terminalComps && !recordedTerminalLead(model.terminalShare ?? null, priorTerminalComps, base.lead)) {
+        delete entry.terminalComps;
+        lensNow = lensFor(entry);
+        base = await headlineOf(snapshot, lensNow);
+      }
       headline = { ...base, price: snapshot.quote?.price ?? null };
       edge = await knifeEdge(snapshot, base, lensNow);
       const dcfReason = model.output.find((check) => check.code === "dcfToPrice")?.reason ?? null;
@@ -324,6 +333,8 @@ async function main(): Promise<void> {
       }
     }
 
+    // A company with no published headline this release (not covered, or no model) records no lead.
+    if (!headline) delete entry.terminalComps;
     values[entry.ticker] = { state: noWrite ? savedState : entry.state, value: headline ? headline.value : (model.value ?? null), method: headline ? String(headline.lead) : "DCF", price: snapshot.quote?.price ?? null, failedGates: failedData(gates) };
     for (const k of failed) gateFailures.set(k, (gateFailures.get(k) ?? 0) + 1);
     for (const f of flags) {

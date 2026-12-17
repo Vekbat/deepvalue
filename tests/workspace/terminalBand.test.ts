@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { headlineLens, headlineWithComps, TERMINAL_SHARE_BAND, TERMINAL_SHARE_LIMIT, terminalRule, type CompanyLens } from "@/workspace/lens";
+import { headlineLens, headlineWithComps, recordedTerminalLead, TERMINAL_SHARE_BAND, TERMINAL_SHARE_LIMIT, terminalRule, type CompanyLens } from "@/workspace/lens";
 import { evaluate } from "@/workspace/model";
 import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { BAND_CANDIDATES, bandEligible, bandFigures, movesTo } from "../helpers/bandSubject";
@@ -47,6 +47,49 @@ describe("the terminal-value rule", () => {
     expect(headlineLens({ ...none, terminalComps: true }, { ltmEbitda: 1, terminalShare: 0.875 }).lead).toBe("dcf");
     // A withheld valuation leads on nothing, whatever the band.
     expect(headlineLens({ ...none, terminalComps: true, withheld: "Pending SEC review." }, { ltmEbitda: 1, terminalShare: 0.95 }).lead).toBe("none");
+  });
+});
+
+describe("what a release records for the next", () => {
+  /** One weekly release as the universe report writes it: the headline on the rule's lead, then the record. */
+  const release = (prior: boolean, share: number, compsValue: number, dcfValue = 50) => {
+    const implied = [{ kind: "evEbitda" as const, mid: { perShare: compsValue } }];
+    const lead = headlineWithComps({ ...none, terminalComps: terminalRule(share, prior) }, { ltmEbitda: 1, terminalShare: share, dcfValue }, implied).lead;
+    return { lead, recorded: recordedTerminalLead(share, prior, lead) };
+  };
+
+  it("records the DCF when the comparables' value is not meaningful above 90%, so a later share in the band keeps it", () => {
+    // 91%: the rule picks the comparables, but their value is negative, so the DCF is published.
+    const first = release(false, 0.91, -5);
+    expect(first).toEqual({ lead: "dcf", recorded: false });
+    // 89% with a positive peer value: recording the rule alone (true) would have switched to peers the release never
+    // published. On the record the DCF stays.
+    expect(headlineWithComps({ ...none, terminalComps: true }, { ltmEbitda: 1, terminalShare: 0.89, dcfValue: 50 }, [{ kind: "evEbitda", mid: { perShare: 40 } }]).lead).toBe("comps");
+    expect(release(first.recorded, 0.89, 40)).toEqual({ lead: "dcf", recorded: false });
+  });
+
+  it("records the comparables only where it published them, and keeps them through the band", () => {
+    const up = release(false, 0.905, 40);
+    expect(up).toEqual({ lead: "comps", recorded: true });
+    const inside = release(up.recorded, 0.89, 40);
+    expect(inside).toEqual({ lead: "comps", recorded: true });
+    // In the band with their value no longer meaningful: the DCF is published and recorded.
+    const lost = release(inside.recorded, 0.89, -1);
+    expect(lost).toEqual({ lead: "dcf", recorded: false });
+    expect(release(lost.recorded, 0.895, 40)).toEqual({ lead: "dcf", recorded: false });
+    // Nothing published (no positive value either way) records nothing.
+    expect(release(true, 0.92, -1, -3)).toEqual({ lead: "none", recorded: false });
+    // A comparables lead for another reason is not the terminal rule's: below its band it records nothing.
+    expect(recordedTerminalLead(0.85, true, "comps")).toBe(false);
+  });
+
+  it("reads back what it recorded: the same figures give the same record and the same lead", () => {
+    for (const share of [0.87, 0.885, 0.895, 0.905, 0.95])
+      for (const prior of [false, true])
+        for (const comps of [-5, 40]) {
+          const once = release(prior, share, comps);
+          expect(release(once.recorded, share, comps), `${share} ${prior} ${comps}`).toEqual(once);
+        }
   });
 });
 

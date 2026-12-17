@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { BUILT_KINDS } from "@/data/kinds";
 import { UNIVERSE } from "@/data/universe";
-import { terminalRule } from "@/workspace/lens";
+import { recordedTerminalLead } from "@/workspace/lens";
 import type { MemberWalk } from "./universeWalk";
 
 vi.mock("server-only", () => ({}));
@@ -78,14 +78,16 @@ describe("the universe manifest", () => {
     expect(failing((m) => (m.entry.state === "covered-with-notes" && !(m.entry.note ?? "").trim() ? "covered-with-notes with no note" : null))).toEqual([]);
   });
 
-  it("records each operating member's terminal-value lead as the band reads it back on the saved figures", () => {
-    // The release's recorded lead is a fixed point of the rule on its own figures (lens.ts, terminalRule): above 90% the
-    // comparables lead, below 88% the DCF, and between them the recorded lead. A stale record would change the method.
+  it("records each published operating member's terminal-value lead as the band reads it back on its figures", () => {
+    // The record is the lead the release published on the rule (lens.ts, recordedTerminalLead): the comparables above
+    // 90%, the DCF below 88%, the recorded lead between, and the DCF wherever the comparables' value was not
+    // meaningful. Read back on the same figures it gives the same record, so a stale one would change the method.
     expect(failing((m) => {
       const recorded = m.entry.terminalComps === true;
-      if (m.kind !== "operating") return recorded ? "a specialist with a terminal-value lead" : null;
+      if (m.kind !== "operating" || !m.entry.state.startsWith("covered")) return recorded ? "a terminal-value lead with no operating headline" : null;
       const share = m.terminalShare ?? null;
-      return terminalRule(share, recorded) === recorded ? null : `recorded ${recorded} at a terminal share of ${share}`;
+      const record = recordedTerminalLead(share, recorded, m.lead!);
+      return record === recorded ? null : `recorded ${recorded} at a terminal share of ${share}, leading on ${m.lead}`;
     })).toEqual([]);
     // The Dec 11, 2026 shares of Alphabet, Dollar Tree, ONEOK and Targa are pinned in tests/workspace/terminalBand.test.ts.
   });

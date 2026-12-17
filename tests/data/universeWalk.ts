@@ -14,11 +14,12 @@ import { savedMultiples } from "@/data/reference/peerMultiples";
 import { UNIVERSE, isSavedTicker, type UniverseEntry } from "@/data/universe";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { assembleWorkspace } from "@/workspace/load";
-import { headlineLens } from "@/workspace/lens";
+import { headlineLens, headlineWithComps, type HeadlineLens } from "@/workspace/lens";
 import { evaluate } from "@/workspace/model";
 import { assembleKindWorkspace } from "@/workspace/kinds/load";
 import { KIND_SPECS } from "@/workspace/kinds";
-import { startingPeers } from "@/workspace/peers";
+import { peerFigures, startingPeers } from "@/workspace/peers";
+import { compsFor } from "@/workspace/relative";
 
 const SAVED_SOURCES = { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true } as const;
 
@@ -47,6 +48,11 @@ export interface MemberWalk {
   unresolvedPeers: string[];
   /** An operating company's base DCF terminal value as a share of enterprise value; null where it is not finite. */
   terminalShare?: number | null;
+  /**
+   * The method an operating company's headline leads with as the page and the Terminal publish it: the comparables'
+   * lead read with their value, so one that is not meaningful gives the DCF or nothing (headlineWithComps).
+   */
+  lead?: HeadlineLens["lead"];
 }
 
 const finite = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -93,8 +99,15 @@ async function walkMember(entry: UniverseEntry, savedPeerTickers: ReadonlySet<st
       const base = dcf.impliedSharePrice;
       walk.terminalShare = Number.isFinite(dcf.terminalValue.tvAsPctOfEV) ? dcf.terminalValue.tvAsPctOfEV : null;
       step = "headline";
-      const lens = headlineLens(data.lens, { ltmEbitda: adjusted.ltm.incomeStatement?.ebitda ?? adjusted.annual.incomeStatements.at(-1)?.ebitda ?? null, terminalShare: Number.isFinite(dcf.terminalValue.tvAsPctOfEV) ? dcf.terminalValue.tvAsPctOfEV : null });
+      const ltmEbitda = adjusted.ltm.incomeStatement?.ebitda ?? adjusted.annual.incomeStatements.at(-1)?.ebitda ?? null;
+      const lens = headlineLens(data.lens, { ltmEbitda, terminalShare: Number.isFinite(dcf.terminalValue.tvAsPctOfEV) ? dcf.terminalValue.tvAsPctOfEV : null });
       if (!finite(base)) walk.badFigures.push(`dcf.impliedSharePrice=${String(base)}`);
+      // Only a comparables lead needs their value read in.
+      if (lens.lead === "comps") {
+        const subject = peerFigures(adjusted, snapshot.financials.identity.name, "LTM", snapshot.quote?.price ?? null);
+        const implied = compsFor(subject, data.defaults, data.peerSeed ?? {}).result.implied;
+        walk.lead = headlineWithComps(data.lens, { ltmEbitda, terminalShare: walk.terminalShare, dcfValue: finite(base) ? base : null }, implied).lead;
+      } else walk.lead = lens.lead;
       // The workspace suppresses the entire headline for a scope or reporting
       // discrepancy, even if a numerical DCF can still be computed.
       walk.headline = data.lens?.withheld && lens.lead === "none" ? {method:"Withheld",perShare:null,reason:data.lens.withheld} : {

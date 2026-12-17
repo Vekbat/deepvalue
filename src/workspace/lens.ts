@@ -102,8 +102,9 @@ export interface CompanyLens {
    */
   differentLens?: string | null;
   /**
-   * True when the terminal-value rule had the comparables lead at the last release the universe report wrote
-   * (UniverseEntry.terminalComps): kept while the DCF's terminal share stays within TERMINAL_SHARE_BAND (terminalRule).
+   * True when the last release the universe report wrote published the comparables' lead on the terminal-value rule
+   * (UniverseEntry.terminalComps, recordedTerminalLead): kept while the DCF's terminal share stays within
+   * TERMINAL_SHARE_BAND (terminalRule).
    */
   terminalComps?: boolean;
 }
@@ -135,6 +136,16 @@ export function terminalRule(terminalShare: number | null, published: boolean): 
   if (terminalShare > TERMINAL_SHARE_BAND.high) return true;
   if (terminalShare < TERMINAL_SHARE_BAND.low) return false;
   return published;
+}
+
+/**
+ * What a release records for the next one to read (UniverseEntry.terminalComps): whether the terminal-value rule had
+ * the comparables lead and the release published their lead. Where the rule picked them but their value is not
+ * meaningful and the DCF led (or nothing did), the release published the DCF, so it records false: a later share from
+ * 88% to 90% then keeps the DCF rather than switching to the comparables the release never published.
+ */
+export function recordedTerminalLead(terminalShare: number | null, published: boolean, lead: HeadlineLens["lead"]): boolean {
+  return lead === "comps" && terminalRule(terminalShare, published);
 }
 
 export interface HeadlineLens {
