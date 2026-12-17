@@ -4,6 +4,7 @@ import { overrideHolds } from "./overrideGuards";
 import { betaLimit, isRiskField, reviewChanges, riskNoise, slopeNoise } from "./liveStage";
 import { type RiskReview, reviewed } from "./riskReviews";
 import { checkKey, PendingFilings, withheldAnomaly } from "./pendingFilings";
+import { issueWords } from "./containment";
 import { containmentText, filingLabel, filingLink, heldFor, heldValuation, noteTitle } from "../../src/data/universe/filingHolds";
 
 export type ReviewInput = {
@@ -31,9 +32,14 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
   // verifyProposal rebuilds the containment itself). Any other failure, and every shared one, holds.
   const checks=new Map((register?.issuers ?? []).map(i=>[i.ticker,new Set((i.checks ?? []).map(checkKey))]));
   const contained=(ticker:string|null)=>!!ticker && !!checks.get(ticker)?.size;
-  // A contained issuer's failure is named below in words, never with the value this run computed (audit N3).
+  // Every issuer the register holds, for a filing or a failed check, and every one a reviewed decision withholds, is named
+  // in words, never with a value this run computed (audit N3; review of 7290d3c3: a filing hold's move printed its next
+  // value). Its findings keep their severity.
+  const masked=new Set([...(register?.issuers ?? []).map(i=>i.ticker),...withheld]);
+  const shown=(ticker:string,value:Finding["old"])=>masked.has(ticker) ? null : value;
   const open=reviewChanges({moves:rows,coverageChanges},withheld,reviews)
-    .filter(issue=>!(issue.containment && checks.get(issue.ticker)?.has(checkKey(issue.containment)))).map(issue=>issue.text);
+    .filter(issue=>!(issue.containment && checks.get(issue.ticker)?.has(checkKey(issue.containment))))
+    .map(issue=>masked.has(issue.ticker) ? issueWords(issue.text) : issue.text);
   for(const reason of new Set([...report.holds,...open])) add("moves",reason);
   for(const reason of overrideHolds(periods)) add("financials",reason);
   // Name every withheld issuer, the value it is held at and each filing that
@@ -67,16 +73,17 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
       if(unreconciled) add("moves","attribution does not reconcile",ticker);
       continue;
     }
+    const [old,next]=[shown(ticker,before),shown(ticker,after)];
     if(before!==null && after!==null) {
-      if(unreconciled) add("moves","attribution does not reconcile",ticker,before,after);
+      if(unreconciled) add("moves","attribution does not reconcile",ticker,old,next);
       if(Math.abs(c.betas)>betaLimit({before,priorPrice:row.priorPrice}))
-        add("betas","beta contribution over 10% of prior valuation",ticker,before,before+c.betas,
+        add("betas","beta contribution over 10% of prior valuation",ticker,old,shown(ticker,before+c.betas),
           reviewed(reviews,ticker,"valuation",before,after,c.betas)?"info":"hold");
-      if(before*after<0 || (before===0 && after!==0)) add("moves","sign or zero baseline",ticker,before,after);
+      if(before*after<0 || (before===0 && after!==0)) add("moves","sign or zero baseline",ticker,old,next);
       if(Math.abs(after-before)>HEADLINE_MOVE*moveBase({before,priorPrice:row.priorPrice}))
-        add("moves","headline move over 10%",ticker,before,after,"info");
+        add("moves","headline move over 10%",ticker,old,next,"info");
     } else if(before!==after && !(withheld.includes(ticker) && after===null))
-      add("moves","unreviewed availability change",ticker,before,after);
+      add("moves","unreviewed availability change",ticker,old,next);
   }
   for(const c of coverageChanges) {
     const {ticker,field,before,after,reason}=c;
@@ -85,9 +92,9 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
     // move leaves the headline within 2% (riskNoise). A single security's
     // slope is recorded for the audit trail only (see slopeNoise).
     if(isRiskField(field))
-      add("betas",field+" "+reason,ticker,before,after,
+      add("betas",field+" "+reason,ticker,shown(ticker,before),shown(ticker,after),
         reviewed(reviews,ticker,field,before,after) || riskNoise(c,rows)?"info":"hold");
-    else if(slopeNoise(c)) add("betas",field+" "+reason,ticker,before,after,"info");
+    else if(slopeNoise(c)) add("betas",field+" "+reason,ticker,shown(ticker,before),shown(ticker,after),"info");
   }
   const gaps=findings.filter(f=>f.severity==="hold").map(f=>[f.security,f.reason].filter(Boolean).join(" "));
   const material=gaps.length>0;

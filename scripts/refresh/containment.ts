@@ -32,6 +32,12 @@ export const unmappedIssue = (row: Unmapped): Issue => ({ ticker: row.ticker,
   containment: isMember(row.ticker) && !RECEIPT_ISSUERS.includes(row.ticker)
     ? { kind: "report", subject: row.subject, report: row.report } : null });
 
+/**
+ * An issue in words: its text without the values this run computed (" (100 -> 112) betas 7"), for every output an operator
+ * reads about an issuer withheld or contained (audit N3). The values stay in the evidence's comparison, for the verifier.
+ */
+export const issueWords = (text: string): string => text.replace(/ \([^()]* -> [^()]*\)(?: betas \S+)?$/, "");
+
 /** What a carried check is measured against this run, besides the comparison itself. */
 export type Levels = {
   /** Each member's failing model checks in this run's model (reconcile.ts companies' warnings). */
@@ -84,7 +90,6 @@ function expiry(check: Check): string {
  */
 export function contain(session: string, issues: readonly Issue[], prior: PendingFilings, levels: Levels,
   members: number): Decision {
-  const release = [...new Set(issues.filter(i => !i.containment).map(i => i.text))];
   const raised = new Map<string, Map<string, { containment: NonNullable<Issue["containment"]>; text: string }>>();
   for (const { ticker, text, containment } of issues) {
     if (!containment) continue;
@@ -100,8 +105,9 @@ export function contain(session: string, issues: readonly Issue[], prior: Pendin
     const before = published.get(ticker)?.find(c => checkKey(c) === key);
     const check = Check.parse({ ...containment, since: before?.since ?? session });
     (checks[ticker] ??= []).push(check);
-    if (before) kept.push({ ticker, check, reason: "raised again: " + text });
-    else entered.push({ ticker, check, reason: text });
+    // In words: an operator reads these, and the release reasons below repeat them (audit N3).
+    if (before) kept.push({ ticker, check, reason: "raised again: " + issueWords(text) });
+    else entered.push({ ticker, check, reason: issueWords(text) });
   }
   for (const [ticker, list] of published) for (const before of list) {
     if (raised.get(ticker)?.has(checkKey(before))) continue;
@@ -113,6 +119,10 @@ export function contain(session: string, issues: readonly Issue[], prior: Pendin
   }
   for (const list of Object.values(checks)) list.sort((a, b) => checkKey(a).localeCompare(checkKey(b)));
   const newly = Object.keys(checks).filter(t => !published.has(t)).sort();
+  // A shared or integrity failure holds the release, in words for an issuer the register holds or this run contains: the
+  // hold's text reaches the step summary, the rehearsal receipt and the stage's own error (review of 7290d3c3).
+  const held = new Set([...prior.issuers.map(i => i.ticker), ...Object.keys(checks)]);
+  const release = [...new Set(issues.filter(i => !i.containment).map(i => held.has(i.ticker) ? issueWords(i.text) : i.text))];
   // So many at once is a shared cause: the release holds on the limit and on each newly contained issuer's own reasons.
   if (overLimit(newly.length, members)) release.push(newly.length + " issuers newly contained in one run, more than " +
     CONTAINMENT_LIMIT.issuers + " or " + CONTAINMENT_LIMIT.share * 100 + "% of " + members + " members: " + newly.join(", "),
