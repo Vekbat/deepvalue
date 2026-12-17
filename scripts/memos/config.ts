@@ -60,6 +60,8 @@ export interface Reviewer {
 export interface LaneConfig {
   enabled: boolean;
   reason: string;
+  /** Each price below its verified rate that DEEPVALUE_MEMO_PRICE_OVERRIDE let through, said in the plan's summary. */
+  overrides: string[];
   /** A small first run that measures the reviewer: the run cap at most PILOT_RUN_CAP and at most PILOT_MEMOS memos. */
   pilot: boolean;
   drafter: Drafter;
@@ -96,6 +98,13 @@ export const DEFAULT_REVIEWER_PRICE = `${REVIEWER_MODEL}:4/20`;
 export const SYNC_PRICE_MULTIPLE = 2;
 /** OpenAI lists cached input at 5% of the input price and 30-minute cache writes at 125%. */
 export const OPENAI_CACHE = { read: 0.05, write: 1.25 } as const;
+/**
+ * The rates the lane was checked against (Dec 17, 2026), per million tokens: OpenAI's Batch rate for gpt-6.3-astra and
+ * Anthropic's list rate for Claude Sonnet 5.5 (its Batches bill half). A lower price would let a run admit memos it
+ * cannot pay for, so it is refused unless DEEPVALUE_MEMO_PRICE_OVERRIDE is true, and then said in every plan.
+ */
+export const VERIFIED_PRICES = { reviewerBatch: { input: 4, output: 20 }, drafterList: { input: 2, output: 10 } } as const;
+const below = (price: { input: number; output: number }, floor: { input: number; output: number }) => price.input < floor.input || price.output < floor.output;
 /** OpenAI's advice for reasoning models: leave at least 25,000 output tokens. */
 export const REVIEWER_MAX_OUTPUT = 25_000;
 
@@ -146,12 +155,24 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
   const runCap = dollars(env.DEEPVALUE_MEMO_RUN_CAP_USD, DEFAULT_RUN_CAP, "DEEPVALUE_MEMO_RUN_CAP_USD");
   // DEEPVALUE_MEMO_REVIEWER_PRICE is always the Batch price, whatever the mode, so switching to synchronous reviews
   // can never price them at the Batch discount: they reserve and count at twice it.
-  const batchPrice = reviewerPrice(env.DEEPVALUE_MEMO_REVIEWER_PRICE?.trim() || DEFAULT_REVIEWER_PRICE, REVIEWER_MODEL);
+  const priceText = env.DEEPVALUE_MEMO_REVIEWER_PRICE?.trim() || DEFAULT_REVIEWER_PRICE;
+  const batchPrice = reviewerPrice(priceText, REVIEWER_MODEL);
+  const override = choice(env.DEEPVALUE_MEMO_PRICE_OVERRIDE, ["true", "false"] as const, "false", "DEEPVALUE_MEMO_PRICE_OVERRIDE") === "true";
+  const overrides: string[] = [];
+  const floor = (what: string, price: { input: number; output: number } | null, verified: { input: number; output: number }, fix: string) => {
+    if (!price || !below(price, verified)) return;
+    const note = `${what} ${price.input}/${price.output} is below its verified rate of ${verified.input}/${verified.output} dollars per million tokens`;
+    if (!override) throw new Error(`${note}. ${fix}, or set DEEPVALUE_MEMO_PRICE_OVERRIDE to true to use it anyway`);
+    overrides.push(`${note}; used because DEEPVALUE_MEMO_PRICE_OVERRIDE is true`);
+  };
+  floor(`The reviewer's Batch price ${priceText.split(":")[0]}`, batchPrice, VERIFIED_PRICES.reviewerBatch, "Set DEEPVALUE_MEMO_REVIEWER_PRICE to at least that");
+  floor(`The drafter's list price for ${DRAFTER_MODEL}`, drafterPrice, VERIFIED_PRICES.drafterList, "Correct its price in src/ai/spend.ts");
   const price = batchPrice && mode === "sync"
     ? { ...batchPrice, input: batchPrice.input * SYNC_PRICE_MULTIPLE, output: batchPrice.output * SYNC_PRICE_MULTIPLE } : batchPrice;
   return {
     enabled: policy.memos,
     reason: policy.reason,
+    overrides,
     pilot,
     drafter: {
       model: DRAFTER_MODEL, label: "Claude Sonnet 5.5", effort: "medium", maxTokens: 16_000,

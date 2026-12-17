@@ -291,7 +291,7 @@ describe("memo lane: OpenAI usage, priced as OpenAI bills it", () => {
       output_tokens_details: { reasoning_tokens: 3_200 } } });
     expect(usage).toEqual({ inputTokens: 7_000, outputTokens: 4_000, cachedInputTokens: 3_000, cacheWriteTokens: 500, reasoningTokens: 3_200 });
     // At 4/20: uncached input at $4, cached at 5% of it, the write at 125%, and every output token (reasoning included) at $20.
-    expect(actualCost(cfg.reviewer.price!, usage!)).toBeCloseTo((7_000 * 1.25 + 3_000 * 1.25 * 0.05 + 500 * 1.25 * 1.25 + 4_000 * 10) / 1e6, 12);
+    expect(actualCost(cfg.reviewer.price!, usage!)).toBeCloseTo((7_000 * 4 + 3_000 * 4 * 0.05 + 500 * 4 * 1.25 + 4_000 * 20) / 1e6, 12);
     const plain = usageOf({ usage: { input_tokens: 6000, output_tokens: 2000 } });
     expect(plain).toEqual({ inputTokens: 6000, outputTokens: 2000, cachedInputTokens: 0, cacheWriteTokens: 0 });
   });

@@ -13,7 +13,8 @@ import { ALLOWED_PATHS, BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, 
 import * as SET from "../../src/workspace/memoSet";
 import { actualCost, affordable, allowance, draftCeiling, reviewCeiling, upCents } from "../../scripts/memos/budget";
 import { LedgerError, ledgerName, mayHaveSpent, PAID_STEPS, readLedger, windowStart, type LaneJob, type LedgerRun } from "../../scripts/memos/ledger";
-import { dollars, reviewerPrice } from "../../scripts/memos/config";
+import { dollars, DRAFTER_MODEL, reviewerPrice, VERIFIED_PRICES } from "../../scripts/memos/config";
+import { plan } from "../../scripts/memos/lane";
 import { resultSummary, statusReport } from "../../scripts/memos/status";
 import type { LaneResult } from "../../scripts/memos/lane";
 import { controls, MEMO_AI_SWITCH, paidAI } from "../../scripts/refresh/policy";
@@ -21,7 +22,7 @@ import { listPrice } from "../../src/ai/spend";
 import { MemoSchema } from "../../src/ai/memo";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { VERDICT_JSON_SCHEMA } from "../../scripts/memos/review";
-import { config, SAVED, staleList, usage } from "../helpers/memoLane";
+import { config, KEYS, NAMES, SAVED, staleList, usage } from "../helpers/memoLane";
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv;
@@ -180,7 +181,7 @@ describe("memo lane: the spending guard", () => {
     expect(draftCeiling({ ...cfg.drafter, price: null }, "", "")).toBe(Infinity);
     // The reviewer's reservation uses its whole 25,000-token output limit, reasoning included.
     expect(cfg.reviewer.maxOutputTokens).toBe(25_000);
-    expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.reviewer.overheadTokens) * 1.25 + 25000 * 10) / 1e6, 12);
+    expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.reviewer.overheadTokens) * 4 + 25000 * 20) / 1e6, 12);
     expect(actualCost({ input: 2, output: 10 }, { inputTokens: 1e6, outputTokens: 1e6, cachedInputTokens: 1e6, cacheWriteTokens: 1e6 }, 0.5))
       .toBeCloseTo((2 + 10 + 0.2 + 2.5) / 2, 9);
   });
@@ -195,6 +196,26 @@ describe("memo lane: the spending guard", () => {
     for (const bad of ["1e9", "60 USD", "$60", "-1", "Infinity"]) expect(() => dollars(bad, 60)).toThrow();
     expect(config()).toMatchObject({ runCap: 100, monthCap: 120, maxFailureShare: 0.2, pilot: false, maxMemos: 300 });
     expect(config({ DEEPVALUE_MEMO_RUN_CAP_USD: "25", DEEPVALUE_MEMO_MONTH_CAP_USD: "80" })).toMatchObject({ runCap: 25, monthCap: 80 });
+  });
+
+  it("refuses a price below the verified rate unless the override is set, and then says so (the 4/2 repro)", () => {
+    // At 4/2 the guard would admit 298 memos for $99.87 that cost about $150 at the real 4/20.
+    expect(() => config({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:4/2" }))
+      .toThrow("The reviewer's Batch price gpt-6.3-astra 4/2 is below its verified rate of 4/20 dollars per million tokens. Set DEEPVALUE_MEMO_REVIEWER_PRICE to at least that, or set DEEPVALUE_MEMO_PRICE_OVERRIDE to true to use it anyway");
+    expect(() => config({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:3.99/40" })).toThrow(/below its verified rate/);
+    expect(() => config({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:4/2", DEEPVALUE_MEMO_PRICE_OVERRIDE: "yes" })).toThrow(/DEEPVALUE_MEMO_PRICE_OVERRIDE must be one of true, false/);
+    const overridden = config({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:4/2", DEEPVALUE_MEMO_PRICE_OVERRIDE: "true" });
+    expect(overridden.reviewer.price).toMatchObject({ input: 4, output: 2 });
+    expect(overridden.overrides).toEqual(["The reviewer's Batch price gpt-6.3-astra 4/2 is below its verified rate of 4/20 dollars per million tokens; used because DEEPVALUE_MEMO_PRICE_OVERRIDE is true"]);
+    // At the verified rate, or above it, nothing is overridden; the drafter's list price is at its verified rate.
+    expect(config().overrides).toEqual([]);
+    expect(config({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:8/40" }).overrides).toEqual([]);
+    expect(listPrice(DRAFTER_MODEL)).toMatchObject(VERIFIED_PRICES.drafterList);
+    // The verified price admits far fewer memos than the underpriced one would have.
+    const stale = staleList(Object.keys(SAVED).slice(0, 300));
+    const at = (cfg: ReturnType<typeof config>) => plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "floor", month: "2026-12" });
+    expect(at(overridden).jobs.length).toBeGreaterThan(250);
+    expect(at(config()).jobs.length).toBeLessThan(160);
   });
 
   it("allows the smaller of the run cap and what is left of the month, and fits items in order", () => {
@@ -328,7 +349,7 @@ describe("memo lane: status", () => {
     });
     expect(text).toContain("Paid AI: **off** (DEEPVALUE_MEMO_AI is not set to true)");
     expect(text).toContain("Anthropic missing, OpenAI present");
-    expect(text).toContain("price $1.25 in / $10.00 out per million tokens");
+    expect(text).toContain("price $4.00 in / $20.00 out per million tokens");
     expect(text).toContain("Caps: $100.00 a run, $120.00 a month.");
     expect(text).toContain("Reviews: Astra 6.3 (gpt-6.3-astra), medium effort, through OpenAI's Batch API, up to 25,000 output tokens");
     // What the pilot measures, from the last run's record.
@@ -378,7 +399,7 @@ describe("memo lane: the plan step with no keys", () => {
       encoding: "utf8", timeout: 120_000,
       env: { NODE_ENV: "test", PATH: `${shims}:${process.env.PATH}`, HOME: dir, MEMO_LANE_DIR: join(dir, "lane"), STALE_FILE: join(dir, "stale.json"),
         GITHUB_OUTPUT: join(dir, "output"), GITHUB_STEP_SUMMARY: join(dir, "summary"), GITHUB_REPOSITORY: "Vekbat/deepvalue",
-        DEEPVALUE_MEMO_AI: "true", DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:1.25/10", HAS_ANTHROPIC_KEY: "false", HAS_OPENAI_KEY: "false" },
+        DEEPVALUE_MEMO_AI: "true", DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:4/20", HAS_ANTHROPIC_KEY: "false", HAS_OPENAI_KEY: "false" },
     });
     expect(out.status, out.stderr).toBe(0);
     expect(existsSync(join(dir, "attempted"))).toBe(false);

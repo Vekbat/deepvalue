@@ -34,7 +34,8 @@ export function staleList(tickers: readonly string[], held: readonly string[] = 
   };
 }
 
-export const TEST_PRICE = "gpt-6.3-astra:1.25/10";
+/** OpenAI's Batch price for the reviewer: the lowest the lane accepts without an override. */
+export const TEST_PRICE = "gpt-6.3-astra:4/20";
 export function config(env: Record<string, string> = {}): LaneConfig {
   return laneConfig({ DEEPVALUE_MEMO_AI: "true", DEEPVALUE_MEMO_REVIEWER_PRICE: TEST_PRICE, ...env } as unknown as NodeJS.ProcessEnv);
 }

@@ -163,7 +163,7 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
     expect(result.counts).toMatchObject({ attempted: 5, rewritten: 5, rejected: 0, failed: 0 });
     // Spend from the usage fields: drafts at half the list price, reviews at the configured price.
     expect(result.spend.drafts).toBeCloseTo(5 * actualCost({ input: 2, output: 10 }, usage(5000, 3000), 0.5), 9);
-    expect(result.spend.reviews).toBeCloseTo(8 * actualCost({ input: 1.25, output: 10 }, usage(6000, 2000)), 9);
+    expect(result.spend.reviews).toBeCloseTo(8 * actualCost({ input: 4, output: 20 }, usage(6000, 2000)), 9);
     expect(result.spend.total).toBeLessThanOrEqual(result.spend.allowance!);
 
     // The rewritten set holds exactly the new records, in the historical set's order and the file's own format; the

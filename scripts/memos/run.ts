@@ -331,6 +331,8 @@ async function planStep() {
     ...result.reasons,
     `Withdrawn memos: ${Object.keys(stale.stale).length}. Dated and still shown: ${stale.dated.length}.`,
   ];
+  // A price below its verified rate is used only by override, and every plan says so.
+  for (const note of config.overrides) lines.push(`**Price override:** ${note}.`);
   if (result.decision === "go") {
     lines.push(`Attempting ${result.jobs.length} memo(s) and 3 planted faults. The most the first attempts could cost: ${money(result.ceiling)}. This run may spend up to ${money(result.allowance!.dollars)} (run cap ${money(config.runCap)}, month cap ${money(config.monthCap)}, spent this month ${money(result.allowance!.monthToDate)}).`);
   }
