@@ -1,15 +1,17 @@
 // The filing reader's backtest (scripts/refresh/filingReaderBacktest.ts): which reviewed December filings it reads, how
 // it prices them and how it judges a decision against the reviewer's; and its dry run, offline from saved documents,
 // which sends nothing. The paid mode is not run here: it needs a key and the owner's approval.
+import Anthropic from "@anthropic-ai/sdk";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { backtestFilings, compare, estimate } from "../../scripts/refresh/filingReaderBacktest";
-import { ReaderPacket } from "../../scripts/refresh/filingReader";
+import { BACKTEST_SESSION, backtestFilings, compare, estimate, runBacktest } from "../../scripts/refresh/filingReaderBacktest";
+import { ReaderPacket, readerFiling } from "../../scripts/refresh/filingReader";
+import type { BatchClient } from "../../scripts/memos/providers/anthropic";
 import { digest } from "@/data/contentDigest";
-import { COMPARABLES, packet } from "../helpers/filingReader";
+import { answer, anyPacket, COMPARABLES, packet } from "../helpers/filingReader";
 
 const tally = (rows: { reviewer: string }[]) => rows.reduce<Record<string, number>>((t, r) => ({ ...t, [r.reviewer]: (t[r.reviewer] ?? 0) + 1 }), {});
 
@@ -40,13 +42,58 @@ describe("the filing reader's backtest", () => {
     const packets = [packet(text, null), packet(text, long, { event: { ...packet(text, null).event, accession: "0000796343-26-000202" } })];
     const missing = ReaderPacket.parse({ ...packets[0]!, primary: undefined, exhibit: undefined, missing: "a document it links to is not on sec.gov",
       event: { ...packets[0]!.event, accession: "0000796343-26-000203" }, eventDigest: digest({ symbol: "ADBE", event: { ...packets[0]!.event, accession: "0000796343-26-000203" } }) });
-    const cost = estimate([...packets, missing], COMPARABLES);
-    expect([cost.filings, cost.missing]).toEqual([2, 1]);
+    // A filing the code's own scan withholds (an amount in another currency) is never sent, so it costs nothing.
+    const foreign = packet("On December 15, 2026, the Company completed the issuance of C$3 billion of senior notes.", null,
+      { event: { ...packets[0]!.event, accession: "0000796343-26-000204" } });
+    const cost = estimate([...packets, missing, foreign], COMPARABLES);
+    expect([cost.filings, cost.missing, cost.screened]).toEqual([2, 1, 1]);
     expect(cost.rows[1]!.truncated).toBe(true);
     expect(cost.worstCase).toBeGreaterThan(cost.firstCeilings);
     expect(cost.central).toBeLessThan(cost.firstCeilings);
     // The long exhibit is sent only up to its cap: its first read costs at most about $0.13, not a dollar.
     expect(cost.rows[1]!.first).toBeLessThan(0.15);
+  });
+
+  it("with --all, reads and decides every member 8-K, those the weekly reader never reads among them (I6)", async () => {
+    const filings = backtestFilings(true);
+    // 57ccd46b refused these: the packets were checked as the weekly reader's, and ADBE's 8-K is not one it reads.
+    const others = filings.filter(f => !readerFiling(f.event));
+    expect(others.some(f => f.symbol === "ADBE")).toBe(true);
+    const text = (filed: string) => "On " + filed + ", the Board of Directors of the Company approved an amendment to the Company's bylaws.";
+    const packets = filings.map(f => anyPacket(text(f.event.filed), null, f));
+    // A Message Batches API that ends each batch at once and answers each read from its own document, by its own model.
+    const sent: Anthropic.Messages.BatchCreateParams[] = [];
+    const ended = (id: string) => ({ id, processing_status: "ended" }) as Anthropic.Messages.MessageBatch;
+    const batches: BatchClient = {
+      async create(body) { sent.push(body); return ended("msgbatch_" + (sent.length - 1)); },
+      async retrieve(id) { return ended(id); },
+      async cancel(id) { return ended(id); },
+      async results(id) {
+        const body = sent[Number(id.split("_")[1])]!;
+        return (async function* () {
+          for (const r of body.requests) {
+            const quoted = /On \d{4}-\d{2}-\d{2}, the Board[^.]*\./.exec(JSON.stringify(r.params.messages))![0];
+            const value = answer(quoted, { event: { kind: "governance", quote: quoted }, effect: { status: "none", quote: quoted } });
+            yield { custom_id: r.custom_id, result: { type: "succeeded", message: { id: "msg", type: "message", role: "assistant", model: r.params.model,
+              stop_reason: "end_turn", stop_sequence: null, content: [{ type: "text", text: JSON.stringify(value), citations: null }],
+              usage: { input_tokens: 6000, output_tokens: 1500, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } } } as unknown as
+              Anthropic.Messages.MessageBatchIndividualResponse;
+          }
+        })();
+      },
+    };
+    const start = Date.parse("2026-12-18T12:00:00Z");
+    const { reads, decisions, report } = await runBacktest(filings, packets, COMPARABLES, 20, batches, () => new Date(start));
+    expect(sent.map(b => b.requests.length)).toEqual([filings.length]);
+    for (const r of sent[0]!.requests) expect(r.custom_id).toMatch(new RegExp("^r1-" + start / 1000 + "-1-[0-9a-f]{36}$"));
+    expect(reads.reads).toHaveLength(filings.length);
+    expect(decisions).toHaveLength(filings.length);
+    for (const d of decisions) expect([d.symbol, d.outcome, d.rule]).toEqual([d.symbol, "clear", "no-effect"]);
+    expect(report.map(r => r.accession).sort()).toEqual(filings.map(f => f.event.accession).sort());
+    expect(decisions.every(d => d.asOf === BACKTEST_SESSION)).toBe(true);
+    // Packets for other filings are refused before anything is sent.
+    await expect(runBacktest(filings.slice(1), packets, COMPARABLES, 20, batches)).rejects.toThrow(/other filings/);
+    expect(sent).toHaveLength(1);
   });
 
   it("dry-runs offline from saved documents, and sends nothing without --confirm-spend, a key and no stop", () => {
