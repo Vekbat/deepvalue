@@ -159,7 +159,7 @@ for (const [driver, width, height, ticker] of [
         assert.equal(await figure.getAttribute("aria-pressed"), "true");
       }
     }
-    const notice = page.getByText(/withdrawn while it is refreshed/);
+    const notice = page.getByText(/has been withdrawn since the /);
     const section = page.locator("#reviewed-memo");
     if (pin && !pin.stale) {
       seen.dated++;
@@ -234,7 +234,8 @@ for (const [driver, width, height, ticker] of [
         seen.stale++;
         await notice.waitFor();
         const text = (await notice.first().innerText()).replace(/\s+/g, " ");
-        assert(text.startsWith("The reviewed memo from the " + close + " is withdrawn while it is refreshed: "), text);
+        assert(text.startsWith("The reviewed memo from the " + close + " has been withdrawn since the " + date(pin.withdrawn) + " close, "
+          + "until a new memo is reviewed: "), text);
         assert.doesNotMatch(text, /\$/);
       } else assert.equal(await notice.count(), 0, ticker + " shows a refresh notice");
     }

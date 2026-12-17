@@ -38,14 +38,14 @@ export function DatedMemoLink({ dated }: { dated: DatedMemo | undefined }) {
   ) : null;
 }
 
-/** Under the live brief's byline, when a rule has withdrawn the dated memo: why, in words, and what stands meanwhile. */
+/** Under the live brief's byline, when a rule has withdrawn the dated memo: since when, why, in words, and what stands meanwhile. */
 export function MemoRefreshNotice({ refresh }: { refresh: MemoRefresh | undefined }) {
   if (!refresh) return null;
   return (
     <div className="mb-4 max-w-[78ch]" data-memo-refresh={refresh.reasons.join(" ")}>
       <Notice>
-        The reviewed memo from the {closeLabel(refresh.asOf)} is withdrawn while it is refreshed: {staleSentence(refresh.reasons)}.
-        This brief is calculated from the latest close.
+        The reviewed memo from the {closeLabel(refresh.asOf)} has been withdrawn since the {closeLabel(refresh.since)}, until a new
+        memo is reviewed: {staleSentence(refresh.reasons)}. This brief is calculated from the latest close.
       </Notice>
     </div>
   );

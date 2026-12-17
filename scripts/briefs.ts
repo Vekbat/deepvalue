@@ -22,7 +22,7 @@ import { filingHold, latestPeriodic } from "../src/data/universe/filingHolds";
 import { reviewChanges } from "./universe/briefReview";
 import { readArchive, verifyResearch } from "../src/workspace/research";
 import { createHash } from "node:crypto";
-import { cents, memoAnchor, staleReasons, storedEvidence, type DatedPin, type MemoBasis, type MemoNow, type StaleReason } from "../src/workspace/datedMemo";
+import { STALE_TEXT, cents, memoAnchor, staleReasons, storedEvidence, withdrawal, type DatedPin, type MemoBasis, type MemoNow, type StaleReason } from "../src/workspace/datedMemo";
 import { MEMO_BASIS, readMemoBasis, type MemoBasisFile } from "../src/workspace/memoBasis";
 
 // Reviewed memos for the current snapshot (the Dec 8 drafts stay with the
@@ -54,10 +54,13 @@ async function run() {
   const published = new Set(UNIVERSE.entries.filter(hasSnapshot).map(e => e.ticker));
   for (const ticker of Object.keys(drafts)) if (!published.has(ticker)) errors.push([ticker, "Saved memo for an unpublished issuer"]);
   const file = "src/data/briefs.json";
+  // The index as last published: a withdrawal it records carries forward (withdrawal() in src/workspace/datedMemo.ts).
+  // A refresh stages on the published tree, so this is the prior release; a check reads the file it checks, unchanged.
+  const previous: Record<string, PublishedBrief> = JSON.parse(readFileSync(file, "utf8"));
   const recorded: MemoBasisFile | null = basisMode ? null : readMemoBasis();
   if (recorded && recorded.memos !== SAVED_MEMOS) errors.push(["*", "Memo basis belongs to another memo set"]);
   const basis: Record<string, MemoBasis> = {};
-  const staleReport: Record<string, StaleReason[]> = {};
+  const staleReport: Record<string, { since: string; reasons: StaleReason[] }> = {};
   const datedShown: string[] = [];
   let reviewedClose: string | null = null;
   const headlines = new Set<string>();
@@ -184,10 +187,18 @@ async function run() {
             memoSegments(text, evidenceOf).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, evidenceOf).length) {
           errors.push([ticker, "Dated memo does not verify against its stored evidence"]);
         } else {
-          const stale = staleReasons(fixed, anchor, now);
-          dated = { digest: review.digest, reviewDigest: review.reviewDigest, asOf: anchor.asOf, ...(stale.length ? { stale: stale.map(r => r.code) } : {}) };
-          if (stale.length) staleReport[ticker] = stale;
-          else datedShown.push(ticker);
+          const found = staleReasons(fixed, anchor, now);
+          const before = previous[ticker];
+          const withdrawn = withdrawal(before && "memo" in before ? before.dated : undefined,
+            { digest: review.digest, reviewDigest: review.reviewDigest }, found.map(r => r.code), asOf);
+          if (withdrawn === null) errors.push([ticker, "The published withdrawal of this memo cannot be read"]);
+          dated = { digest: review.digest, reviewDigest: review.reviewDigest, asOf: anchor.asOf, ...(withdrawn ?? {}) };
+          if (withdrawn) {
+            // This week's reasons with their figures; any still carried from an earlier week are named as such.
+            const carried = withdrawn.stale.filter(code => !found.some(r => r.code === code))
+              .map(code => ({ code, detail: `Carried from the withdrawal at the ${withdrawn.withdrawn} close (${STALE_TEXT[code]}) until a new memo is reviewed` }));
+            staleReport[ticker] = { since: withdrawn.withdrawn, reasons: [...found, ...carried] };
+          } else datedShown.push(ticker);
         }
       }
     }

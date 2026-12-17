@@ -46,10 +46,11 @@ export async function datedMemoFor(ticker: string, company: string, index: Recor
   if (!stored || stored.ticker !== ticker || stored.asOf !== pin.asOf) return undefined;
   const brief = publicBrief(await resolveBrief(ticker, { digest: pin.digest, reviewDigest: pin.reviewDigest }, draft));
   if (!brief?.model) return undefined;
-  if (pin.stale !== undefined) {
-    // A withdrawn memo shows only why; a list of reasons that cannot be read shows nothing.
-    const reasons = staleCodes(pin.stale);
-    return reasons ? { refresh: { asOf: pin.asOf, reasons } } : undefined;
+  if (pin.stale !== undefined || pin.withdrawn !== undefined) {
+    // A withdrawn memo shows only why and since when; reasons or a close that cannot be read show nothing.
+    const reasons = pin.stale === undefined ? undefined : staleCodes(pin.stale);
+    const since = pin.withdrawn;
+    return reasons && since && /^\d{4}-\d{2}-\d{2}$/.test(since) && since > pin.asOf ? { refresh: { asOf: pin.asOf, since, reasons } } : undefined;
   }
   const request = { company, asOf: stored.asOf, facts: stored.facts };
   const text = memoText(brief.memo);

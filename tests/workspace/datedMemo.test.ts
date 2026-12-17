@@ -5,7 +5,7 @@ import type { Memo } from "@/ai/memo";
 import { evidenceKey, unsupportedDates } from "@/workspace/brief";
 import {
   STALE_AFTER_DAYS, STALE_CODES, STALE_TEXT, anchorLabels, cents, closeLabel, closePeriod, daysBetween, isoDate, memoAnchor, movedOver10,
-  staleCodes, staleReasons, staleSentence, storedEvidence, type MemoAnchor, type MemoBasis, type MemoNow,
+  staleCodes, staleReasons, staleSentence, storedEvidence, withdrawal, type DatedPin, type MemoAnchor, type MemoBasis, type MemoNow,
 } from "@/workspace/datedMemo";
 import { MEMO_BASIS, readMemoBasis } from "@/workspace/memoBasis";
 
@@ -250,5 +250,48 @@ describe("the staleness rules", () => {
     expect(staleCodes([])).toBeUndefined();
     expect(staleCodes(["age", "price"])).toBeUndefined();
     expect(staleCodes(["AGE"])).toBeUndefined();
+  });
+});
+
+describe("withdrawal, which only a new reviewed memo undoes", () => {
+  const memo = { digest: "a".repeat(64), reviewDigest: "b".repeat(64) };
+  const pin = (change: Partial<DatedPin> = {}): DatedPin => ({ ...memo, asOf: "2026-12-11", ...change });
+
+  it("starts at the close a rule first fires", () => {
+    expect(withdrawal(undefined, memo, [], "2026-12-18")).toBeUndefined();
+    expect(withdrawal(pin(), memo, [], "2026-12-18")).toBeUndefined();
+    expect(withdrawal(pin(), memo, ["price-move"], "2026-12-18")).toEqual({ stale: ["price-move"], withdrawn: "2026-12-18" });
+  });
+
+  it("stays withdrawn when every rule passes again: a hold that clears, a price that comes back", () => {
+    // Held on Dec 18; on Dec 24 the hold has cleared and nothing else fires. The Dec 11 memo does not return.
+    const held = withdrawal(pin(), memo, ["filing-hold"], "2026-12-18")!;
+    expect(held).toEqual({ stale: ["filing-hold"], withdrawn: "2026-12-18" });
+    expect(withdrawal(pin(held), memo, [], "2026-12-24")).toEqual({ stale: ["filing-hold"], withdrawn: "2026-12-18" });
+    // A price excursion that reverses.
+    const moved = withdrawal(pin(), memo, ["price-move", "price-crossed-headline"], "2026-12-18")!;
+    expect(withdrawal(pin(moved), memo, [], "2027-01-08")).toEqual(moved);
+  });
+
+  it("adds later reasons in rule order and keeps the first close", () => {
+    const first = { stale: ["transaction-note"], withdrawn: "2026-12-18" };
+    expect(withdrawal(pin(first), memo, ["age", "new-report"], "2027-03-12")).toEqual({
+      stale: ["new-report", "transaction-note", "age"], withdrawn: "2026-12-18" });
+  });
+
+  it("starts afresh only for a different reviewed memo", () => {
+    const first = { stale: ["filing-hold"], withdrawn: "2026-12-18" };
+    expect(withdrawal(pin(first), { ...memo, reviewDigest: "c".repeat(64) }, [], "2026-12-24")).toBeUndefined();
+    expect(withdrawal(pin(first), { ...memo, digest: "d".repeat(64) }, [], "2026-12-24")).toBeUndefined();
+    expect(withdrawal(pin({ ...first, reviewDigest: "c".repeat(64) }), memo, ["age"], "2027-03-12"))
+      .toEqual({ stale: ["age"], withdrawn: "2027-03-12" });
+  });
+
+  it("refuses a published withdrawal it cannot read rather than drop it", () => {
+    for (const change of [{ stale: ["not-a-rule"], withdrawn: "2026-12-18" }, { stale: [], withdrawn: "2026-12-18" },
+      { stale: ["age"] }, { withdrawn: "2026-12-18" }, { stale: ["age"], withdrawn: "Dec 18, 2026" },
+      { stale: ["age"], withdrawn: "2026-12-31" }]) {
+      expect(withdrawal(pin(change), memo, [], "2026-12-24"), JSON.stringify(change)).toBeNull();
+    }
   });
 });

@@ -60,9 +60,9 @@ const visible = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g
 const words = (text: string) => text.replace(/[^A-Za-z]+/g, " ").trim();
 
 /** A Dec 18 index entry: the local brief for the new evidence, pinned to the Dec 11 memo it replaces. */
-function refreshed(ticker: string, stale?: DatedPin["stale"]): Record<string, PublishedBrief> {
+function refreshed(ticker: string, stale?: DatedPin["stale"], withdrawn = "2026-12-18"): Record<string, PublishedBrief> {
   const draft = drafts[ticker]!;
-  const dated: DatedPin = { digest: draft.digest, reviewDigest: draft.reviewDigest!, asOf: REVIEWED, ...(stale ? { stale } : {}) };
+  const dated: DatedPin = { digest: draft.digest, reviewDigest: draft.reviewDigest!, asOf: REVIEWED, ...(stale ? { stale, withdrawn } : {}) };
   return { [ticker]: { digest: "f".repeat(64), savedOn: "2026-12-18", model: null, memo: { headline: "Brief", summary: "Check margins.",
     sections: [{ heading: "Forecast", paragraphs: ["Review the base case."] }], caveats: [] }, dated } };
 }
@@ -146,7 +146,7 @@ describe("the published index on the snapshot under test", () => {
       }
       expect(pin.asOf, ticker).toBe(REVIEWED);
       if (pin.stale !== undefined) {
-        expect(result, ticker).toEqual({ refresh: { asOf: REVIEWED, reasons: staleCodes(pin.stale) } });
+        expect(result, ticker).toEqual({ refresh: { asOf: REVIEWED, since: pin.withdrawn, reasons: staleCodes(pin.stale) } });
         // A held issuer's memo is always withdrawn by its hold; its page never asks (page.tsx).
         if (held(ticker)) expect(pin.stale, ticker).toContain("filing-hold");
         continue;
@@ -173,11 +173,17 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
 
   it("is withdrawn with its reasons, and never its text, once a rule marks it stale", async () => {
     const { result } = await served("APD", refreshed("APD", ["new-report", "price-move"]));
-    expect(result).toEqual({ refresh: { asOf: REVIEWED, reasons: ["new-report", "price-move"] } satisfies MemoRefresh });
-    // Reasons that cannot be read withdraw the memo without a notice: never its text, never an empty explanation.
+    expect(result).toEqual({ refresh: { asOf: REVIEWED, since: "2026-12-18", reasons: ["new-report", "price-move"] } satisfies MemoRefresh });
+    // Reasons or a close that cannot be read withdraw the memo without a notice: never its text, never an empty explanation.
     for (const stale of [[], ["not-a-rule"], ["age", "not-a-rule"]]) {
       expect((await served("APD", refreshed("APD", stale))).result, JSON.stringify(stale)).toBeUndefined();
     }
+    for (const withdrawn of ["", "Dec 18, 2026", REVIEWED, "2026-12-10"]) {
+      expect((await served("APD", refreshed("APD", ["age"], withdrawn))).result, withdrawn).toBeUndefined();
+    }
+    const entry = refreshed("APD", ["age"]);
+    const unexplained: DatedPin = { ...(entry.APD as { dated: DatedPin }).dated, stale: undefined };
+    expect((await served("APD", { APD: { ...entry.APD!, dated: unexplained } as PublishedBrief })).result).toBeUndefined();
   });
 
   it("is not served when the pin, digests, review or date do not verify", async () => {
@@ -207,7 +213,7 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
       expect(html, ticker).toMatch(new RegExp(`<p class="[^"]*text-claret">${await liveLabel(ticker)}</p>`));
       expectDated(html, dated, ticker);
       expect(html, ticker).toContain("Stored evidence · " + closeLabel(REVIEWED));
-      expect(html, ticker).not.toContain("withdrawn while it is refreshed");
+      expect(html, ticker).not.toContain("has been withdrawn since");
     }
   });
 
@@ -221,14 +227,15 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
     }
   });
 
-  it("is replaced by a short notice, in words only, while it is refreshed", async () => {
-    const refresh: MemoRefresh = { asOf: REVIEWED, reasons: ["price-move", "transaction-note"] };
+  it("is replaced by a short notice, in words only, until a new memo is reviewed", async () => {
+    const refresh: MemoRefresh = { asOf: REVIEWED, since: "2026-12-18", reasons: ["price-move", "transaction-note"] };
     const [company, specialistTicker] = [OPERATING[0]!, SPECIALISTS[0]!];
     const operating = visible(await operatingHtml(company, { memoRefresh: refresh }));
     const specialist = visible(await kindHtml(specialistTicker, { memoRefresh: refresh }));
     for (const [text, ticker] of [[operating, company], [specialist, specialistTicker]] as const) {
-      expect(text, ticker).toContain("The reviewed memo from the " + closeLabel(REVIEWED) + " is withdrawn while it is refreshed: "
-        + "the share price moved more than 10% and a transaction note changed. This brief is calculated from the latest close.");
+      expect(text, ticker).toContain("The reviewed memo from the " + closeLabel(REVIEWED) + " has been withdrawn since the Dec 18, 2026 close, "
+        + "until a new memo is reviewed: the share price moved more than 10% and a transaction note changed. "
+        + "This brief is calculated from the latest close.");
       expect(text, ticker).toContain("Current model brief");
       expect(text, ticker).not.toContain("Reviewed memo · " + closeLabel(REVIEWED));
       expect(words(text), ticker).not.toContain(words(drafts[ticker]!.memo.summary));
@@ -252,7 +259,7 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
     const html = await operatingHtml(OPERATING[0]!, {});
     expect(html).toContain("Current model brief");
     expect(html).not.toContain("reviewed-memo");
-    expect(html).not.toContain("withdrawn while it is refreshed");
+    expect(html).not.toContain("has been withdrawn since");
     expect(html).not.toContain("data-dated-memo-evidence");
   });
 });

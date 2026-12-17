@@ -29,7 +29,7 @@ const source = resolveDataSources({ DATA_MODE: "demo" });
 const withTab = (data: WorkspaceData) => ({ data, children: createElement(MemoTab) });
 const dated = (ticker: string): DatedMemo => ({ asOf: "2026-12-11", savedOn: "2026-12-15", model: "AI", reviewedBy: "AI",
   memo: drafts[ticker]!.memo, facts: storedEvidence(drafts[ticker]!.evidence)!.facts });
-const refresh = { asOf: "2026-12-11", reasons: ["filing-hold" as const] };
+const refresh = { asOf: "2026-12-11", since: "2026-12-18", reasons: ["filing-hold" as const] };
 const perShare = /\$\d[\d,]*\.\d{2}/g;
 
 describe("a held issuer after a refresh", () => {
@@ -42,7 +42,7 @@ describe("a held issuer after a refresh", () => {
     expect(html).toContain("valuation is withheld pending SEC review");
     expect(html).not.toContain("reviewed-memo");
     expect(html).not.toContain("Reviewed memo ·");
-    expect(html).not.toContain("withdrawn while it is refreshed");
+    expect(html).not.toContain("has been withdrawn since");
     expect(html).not.toContain("Reviewed by AI");
     // The only amounts on the tab are the quote and the held ones the filing notice cites: no dated or current value per share.
     const held = filingHold("ITW")!.held!;
@@ -59,7 +59,7 @@ describe("a held issuer after a refresh", () => {
     expect(html).toContain("The valuation is withheld pending SEC review");
     expect(html).not.toContain("reviewed-memo");
     expect(html).not.toContain("Reviewed memo ·");
-    expect(html).not.toContain("withdrawn while it is refreshed");
+    expect(html).not.toContain("has been withdrawn since");
     expect(html).not.toContain(drafts.JPM!.memo.headline.replace(/'/g, "&#x27;"));
   });
 });

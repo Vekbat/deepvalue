@@ -4,7 +4,9 @@
 // Once a refresh moves that evidence, the memo is no longer the current memo:
 // it stays on the page as dated research beneath the live brief, every figure
 // in it read from the evidence it was written from, until one of the rules
-// below marks it stale. A stale memo is hidden until a new memo is reviewed.
+// below marks it stale. A stale memo is hidden until a new memo is reviewed:
+// withdrawal is one-way, so a later week that happens to pass every rule
+// never brings it back (withdrawal() below).
 // No AI: each rule compares the memo's stored evidence and its basis with the
 // model at the latest close. Pure, and safe for the browser.
 // =============================================================================
@@ -68,7 +70,8 @@ export interface StaleReason { code: StaleCode; detail: string }
 
 /** For the page: words only. The figures behind a reason are in the refresh report (npm run memos:stale), never on the page. */
 export const STALE_TEXT: Record<StaleCode, string> = {
-  "filing-hold": "an SEC filing awaits review",
+  // Past tense throughout: a withdrawal outlasts the change that caused it, such as a hold that has since cleared.
+  "filing-hold": "an SEC filing was held for review",
   "new-report": "a new 10-Q or 10-K reached the statements",
   method: "the headline method changed",
   "price-move": "the share price moved more than 10%",
@@ -92,21 +95,24 @@ export interface DatedMemo {
   facts: Fact[];
 }
 
-/** A dated memo withdrawn by a rule: its close and why, never its text. */
+/** A dated memo withdrawn by a rule: its close, the close it was withdrawn at and why, never its text. */
 export interface MemoRefresh {
   asOf: string;
+  since: string;
   reasons: StaleCode[];
 }
 
 /**
  * The pin a local brief keeps to the reviewed memo it replaces (src/data/briefs.json). `stale` holds StaleCode
  * values; it is typed as strings because a JSON import widens it, and readers narrow it with staleCodes().
+ * `withdrawn` is the close at which a rule first withdrew the memo: present exactly when `stale` is.
  */
 export interface DatedPin {
   digest: string;
   reviewDigest: string;
   asOf: string;
   stale?: string[];
+  withdrawn?: string;
 }
 
 /** The pin's reasons when every one is a known rule, otherwise undefined: an unknown or empty list explains nothing. */
@@ -285,6 +291,28 @@ export function staleReasons(basis: MemoBasis, anchor: MemoAnchor, now: MemoNow)
   const age = daysBetween(anchor.asOf, now.asOf);
   if (age >= STALE_AFTER_DAYS) add("age", `${age} days since the ${anchor.asOf} close`);
   return reasons;
+}
+
+/**
+ * Whether a dated memo is withdrawn at this close, and since when. Withdrawal is one-way: the prior index's pin carries
+ * its reasons and its first close forward for as long as it belongs to exactly the same reviewed memo (both digests),
+ * so a hold that clears or a price that comes back never restores it; only a new reviewed memo starts afresh. Reasons
+ * are merged and kept in rule order. Undefined: not withdrawn. Null: the prior pin cannot be read, which must stop the
+ * run rather than drop a withdrawal.
+ */
+export function withdrawal(prior: DatedPin | undefined, memo: { digest: string; reviewDigest: string }, reasons: readonly StaleCode[],
+  asOf: string): { stale: StaleCode[]; withdrawn: string } | undefined | null {
+  const same = prior !== undefined && prior.digest === memo.digest && prior.reviewDigest === memo.reviewDigest;
+  let carried: StaleCode[] = [];
+  let since: string | undefined;
+  if (same && (prior.stale !== undefined || prior.withdrawn !== undefined)) {
+    const codes = prior.stale === undefined ? undefined : staleCodes(prior.stale);
+    if (!codes || prior.withdrawn === undefined || !ISO.test(prior.withdrawn) || prior.withdrawn > asOf) return null;
+    carried = codes;
+    since = prior.withdrawn;
+  }
+  const stale = STALE_CODES.filter((code) => carried.includes(code) || reasons.includes(code));
+  return stale.length ? { stale, withdrawn: since ?? asOf } : undefined;
 }
 
 /** The close as the page names it: "Dec 11, 2026 close". */

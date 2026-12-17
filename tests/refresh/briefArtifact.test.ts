@@ -31,10 +31,14 @@ it("admits a dated pin to the reviewed memo a brief replaces, shown or withdrawn
   const issuers = new Set(["APD", "HCA"]);
   const dated = { digest: "d".repeat(64), reviewDigest: "e".repeat(64), asOf: "2026-12-11" };
   const rows = (pin: unknown) => ({ APD: { ...local, dated: pin }, HCA: local });
-  for (const pin of [dated, { ...dated, stale: ["price-move"] }, { ...dated, stale: ["filing-hold", "new-report", "age"] }])
+  const since = { withdrawn: "2026-12-18" };
+  for (const pin of [dated, { ...dated, ...since, stale: ["price-move"] }, { ...dated, ...since, stale: ["filing-hold", "new-report", "age"] }])
     expect(() => parseArtifact("briefs", rows(pin), issuers)).not.toThrow();
-  for (const pin of [{ ...dated, stale: [] }, { ...dated, stale: ["price moved"] }, { ...dated, asOf: "Dec 11" },
-    { ...dated, reviewDigest: undefined }, { ...dated, memo: local.memo }])
+  for (const pin of [{ ...dated, ...since, stale: [] }, { ...dated, ...since, stale: ["price moved"] }, { ...dated, asOf: "Dec 11" },
+    { ...dated, reviewDigest: undefined }, { ...dated, memo: local.memo },
+    // A withdrawal names its reasons and the later close it was first made at: both or neither.
+    { ...dated, stale: ["price-move"] }, { ...dated, ...since }, { ...dated, stale: ["age"], withdrawn: "2026-12-11" },
+    { ...dated, stale: ["age"], withdrawn: "Dec 18" }])
     expect(() => parseArtifact("briefs", rows(pin), issuers)).toThrow();
   // Only a local brief carries one: a current pin is the memo itself.
   expect(() => parseArtifact("briefs", { APD: { ...pin, dated }, HCA: local }, issuers)).toThrow();
