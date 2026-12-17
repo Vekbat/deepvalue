@@ -121,7 +121,7 @@ describe("the reads, through a fake Message Batches API", () => {
     expect([d.get(loan.event.accession)!.outcome, d.get(loan.event.accession)!.rule]).toEqual(["withhold", "reads-disagree"]);
   });
 
-  it("sends first reads within 75% of the allowance by ceiling, carried filings first, and records the rest as not sent", async () => {
+  it("sends first reads within 90% of the allowance by ceiling, carried filings first, and records the rest as not sent", async () => {
     const c = clock();
     const early = filing(1, BOARD, "2026-12-14"), late = filing(2, BOARD, "2026-12-16"), carried = filing(3, BOARD, "2026-12-17");
     const allowance = (ceilingOf(carried) + ceilingOf(early)) / FIRST_SHARE + 1e-6;

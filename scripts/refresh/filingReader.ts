@@ -42,10 +42,12 @@ export type Pass = "first" | "second";
 export interface ReadModel { pass: Pass; model: string; effort: "medium" | "high"; maxTokens: number; price: { input: number; output: number } }
 /**
  * Owner decisions of Dec 17, 2026. Prices are Anthropic's list prices per million tokens (src/ai/spend.ts, checked
- * Dec 17, 2026); Batches bill half. Output covers thinking: the cost estimate measured 0.8K to 5K output tokens for a
- * first read and 2K to 8K for a second, so a read that needs more than its limit is cut off and withholds.
+ * Dec 17, 2026); Batches bill half. Output covers thinking: the cost estimate expects 0.8K to 5K output tokens for a
+ * first read and 2K to 8K for a second, so a read that needs more than its limit is cut off and withholds. The limit
+ * is most of a first read's ceiling ($0.04 of about $0.09 for a filing of average length): at 8,000 the $8 run cap
+ * admits a typical week's 60 first reads by ceiling, which 12,000 did not.
  */
-export const FIRST_READ: ReadModel = { pass: "first", model: "claude-sonnet-5-5", effort: "medium", maxTokens: 12_000, price: { input: 2, output: 10 } };
+export const FIRST_READ: ReadModel = { pass: "first", model: "claude-sonnet-5-5", effort: "medium", maxTokens: 8_000, price: { input: 2, output: 10 } };
 export const SECOND_READ: ReadModel = { pass: "second", model: "claude-opus-5-5", effort: "high", maxTokens: 16_000, price: { input: 4, output: 20 } };
 export const BATCH_DISCOUNT = 0.5;
 /** The exhibit sent to the model: its first 20,000 o200k tokens (about 30,000 Claude tokens). The code's scan reads all of it. */

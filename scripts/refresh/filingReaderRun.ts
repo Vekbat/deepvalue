@@ -31,8 +31,12 @@ import { filingAI } from "./policy";
 export const READ_STEP = "Read filings (Anthropic Batches)";
 export const FILING_LEDGER: LedgerSpec = { prefix: "filing-ledger", job: "collect", paidSteps: [READ_STEP] };
 const WORKFLOW = ".github/workflows/refresh.yml";
-/** First reads may take this share of the allowance; the rest stays for the second reads they lead to. */
-export const FIRST_SHARE = 0.75;
+/**
+ * First reads may take this share of the allowance by ceiling; the rest stays for the second reads they lead to. A
+ * second read follows only a first read that answered, whose cost is then known and usually well under its ceiling, so
+ * what is left after the first batch is normally far more than this tenth.
+ */
+export const FIRST_SHARE = 0.9;
 /**
  * Minutes from the read step's start: the first batch is cancelled at 35 and the second at 65, each then given 5 to
  * end; a second batch is not sent with less than 10 left. The step's own limit is 80 (refresh.yml).

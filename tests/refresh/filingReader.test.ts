@@ -200,7 +200,7 @@ describe("what is sent and what it may cost", () => {
   it("sends Sonnet 5.5 at medium effort first and Opus 5.5 at high effort second, with the schema in output_config", () => {
     const r = readerRequest(p, EV, prepare(p), FIRST_READ);
     expect(r.custom_id).toMatch(/^r1-[a-f0-9]{56}$/);
-    expect(r.params).toMatchObject({ model: "claude-sonnet-5-5", max_tokens: 12000, output_config: { effort: "medium", format: { type: "json_schema" } } });
+    expect(r.params).toMatchObject({ model: "claude-sonnet-5-5", max_tokens: 8000, output_config: { effort: "medium", format: { type: "json_schema" } } });
     expect(r.params).not.toHaveProperty("thinking");
     expect(r.params.messages[0].content).toContain("Enterprise value saved for 2026-12-11: $100,000,000,000");
     expect(r.params.messages[0].content).toContain("List every US dollar amount at or above $2,000,000,000.");
@@ -212,8 +212,8 @@ describe("what is sent and what it may cost", () => {
     const r = readerRequest(p, EV, prepare(p), FIRST_READ);
     const bytes = Buffer.byteLength(r.params.system) + Buffer.byteLength(r.params.messages[0].content);
     const ceiling = readCeiling(r, FIRST_READ);
-    expect(ceiling).toBeGreaterThan((bytes * 2 + 12000 * 10) / 1e6 * BATCH_DISCOUNT);
-    expect(ceiling).toBeLessThan((bytes * 2 + 12000 * 10) / 1e6 * BATCH_DISCOUNT + 0.02);
+    expect(ceiling).toBeGreaterThan((bytes * 2 + 8000 * 10) / 1e6 * BATCH_DISCOUNT);
+    expect(ceiling).toBeLessThan((bytes * 2 + 8000 * 10) / 1e6 * BATCH_DISCOUNT + 0.02);
     expect(readCost(FIRST_READ, { inputTokens: 10_000, outputTokens: 2000, cachedInputTokens: 0, cacheWriteTokens: 0 })).toBeCloseTo(0.02, 10);
     expect(readCost(SECOND_READ, { inputTokens: 10_000, outputTokens: 4000, cachedInputTokens: 0, cacheWriteTokens: 0 })).toBeCloseTo(0.06, 10);
   });
