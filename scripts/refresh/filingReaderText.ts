@@ -3,7 +3,7 @@
 // What the reader sends a model and checks its quotes against, and the evidence code derives from the same text without
 // any model: every US dollar amount (a table's stated scale applied, split markup joined, full-width digits read), every
 // amount in another currency, which amounts are material against the saved enterprise value (alone or summed with the
-// amounts next to them), the cover page and signature block no quote may rest on, and fixed vocabularies for completion,
+// other amounts in the filing), the cover page and signature block no quote may rest on, and fixed vocabularies for completion,
 // pending language and the kind of figure an amount is. The model may never reach a better outcome than this evidence
 // supports (filingReader.ts decide). Pure: no network, key or model here.
 // =============================================================================
@@ -23,7 +23,7 @@ const NAMED: Readonly<Record<string, string>> = {
 };
 /**
  * A document's text as the reader sends and checks it: comments, styles, scripts and the hidden XBRL header removed,
- * inline formatting removed without a space, other markup read as a space, entities decoded (currency signs included),
+ * inline formatting joined, cell and block breaks preserved as newlines, entities decoded (currency signs included),
  * zero-width characters dropped, Unicode compatibility forms folded (NFKC: "＄１２" is "$12"), quotes and dashes
  * normalized and spacing collapsed. Angle brackets become single guillemets, so no document can close the prompt's
  * <document> wrapper or spell a tokenizer's special token.
@@ -32,6 +32,8 @@ export function readerText(body: string): string {
   return normalized(body.replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<(style|script|ix:header)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
     .replace(INLINE, "")
+    // Keep one character for a cell/block boundary. Quote matching folds it to a space at the same offset.
+    .replace(/<\/?(?:td|th|tr|table|p|br|div|li|h[1-6]|section|article|hr)\b[^>]*>/gi, "\ue000")
     .replace(/<[^>]*>/g, " ")
     .replace(/&#(x[0-9a-f]+|\d+);?/gi, (_, n: string) => {
       const value = /^x/i.test(n) ? parseInt(n.slice(1), 16) : Number(n);
@@ -39,6 +41,7 @@ export function readerText(body: string): string {
     })
     .replace(/&([a-z]+);/gi, (entity, name: string) => NAMED[name.toLowerCase()] ?? entity)
     .replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, ""))
+    .replace(/[ \ue000]*\ue000[ \ue000]*/g, "\n").trim()
     .replace(/</g, "\u2039").replace(/>/g, "\u203a");
 }
 
@@ -49,11 +52,11 @@ const SCALES: Readonly<Record<string, number>> = { thousand: 1e3, thousands: 1e3
 const NUMBER = String.raw`(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?`;
 const SCALE_WORD = String.raw`(?:[\s-]?(thousand|million|billion|trillion|mil|mm|mn|bn|tn|[kmbt])(?![a-z]))?`;
 /** A US dollar figure: "$", "US$", "U.S. $" or "USD" before it; never a "$" another currency's letters prefix ("C$", "HK$"). */
-const DOLLARS = new RegExp(String.raw`(?:\bUS\s?\$|\bU\.S\.\s?\$|(?<![A-Za-z$])\$|\bUSD\s?)\s?` + NUMBER + SCALE_WORD, "gi");
-const WORDS = new RegExp(String.raw`\b` + NUMBER + String.raw`[\s-](thousand|million|billion|trillion)\s(?:U\.S\.\s|US\s)?dollars\b`, "gi");
-const PER_SHARE = /^\s*(?:per|a|each)\s+(?:(?:diluted|basic|common|ordinary|class [a-z]|depositary|preferred)\s+)?(?:share|unit|ADS|note)\b/i;
+const DOLLARS = new RegExp(String.raw`(?:\bUS\s?\$|\bU\.S\.\s?\$|(?<![A-Za-z$])\$|\bUSD\s?)\s?\(?\s?[+-]?` + NUMBER + SCALE_WORD, "gi");
+const WORDS = new RegExp(String.raw`\b` + NUMBER + SCALE_WORD + String.raw`\s?(?:(?:U\.S\.\s|US\s)?dollars?\b|USD\b)`, "gi");
+const PER_SHARE = /^ +(?:per|a|each) +(?:(?:diluted|basic|common|ordinary|class [a-z]|depositary|preferred) +)?(?:share|unit|ADS|note)\b/i;
 /** A table's or a column's stated scale: "(in millions)", "($ in thousands)", "(dollars in millions, except per share)", "($000)". */
-const SCALE_MARKER = /\bin\s+(thousands|millions|billions)\b|\b(thousands|millions|billions)\s+of\s+(?:U\.?S\.?\s+)?dollars\b|\(\s*(?:\$|USD)?\s*(?:in\s+)?(000s?|000's|mm)\s*\)|\b(000s|000's)\s+omitted\b/gi;
+const SCALE_MARKER = /\bin\s+(thousands|millions|billions)\b(?:\s*(?:or|and|\/)\s*(?:in\s+)?(thousands|millions|billions)\b)?|\b(thousands|millions|billions)\s+of\s+(?:U\.?S\.?\s+)?dollars\b|\(\s*(?:\$|USD)?\s*(?:in\s+)?(000s?|000's|mm)\s*\)|\b(000s|000's)\s+omitted\b/gi;
 
 export interface Amount {
   /** Dollars as code reads the figure: a scale stated in a heading earlier in the same document is applied (the larger reading). */
@@ -79,20 +82,27 @@ export type Span = readonly [number, number];
  * that states one in the same document ("(in millions)") is read at that scale; a price per share or unit never is.
  */
 export function scanAmounts(text: string, documents: readonly Span[] = [[0, text.length]]): Amount[] {
-  const markers = [...text.matchAll(SCALE_MARKER)].map(m => ({ index: m.index!, scale: SCALES[(m[1] ?? m[2] ?? m[3] ?? m[4]).toLowerCase()]! }));
-  const scaleAt = (index: number) => {
-    const doc = documents.find(([s, e]) => index >= s && index < e) ?? [0, text.length];
-    return markers.filter(m => m.index >= doc[0] && m.index < index).at(-1)?.scale ?? 1;
-  };
+  // Ignore units for excluded columns. When headings conflict, retain the larger dollar scale within that document.
+  const markers = [...text.matchAll(SCALE_MARKER)].filter(m =>
+    !/\bexcept\b[^().;\n]*$/i.test(text.slice(Math.max(0, m.index - 200), m.index)))
+    .map(m => ({ index: m.index, scale: Math.max(...m.slice(1).filter(Boolean).map(unit => SCALES[unit.toLowerCase()]!)) }));
   const found: Amount[] = [];
   for (const pattern of [DOLLARS, WORDS]) {
+    let marker = 0, heading = 1, documentStart = 0;
     for (const m of text.matchAll(pattern)) {
+      const start = documents.find(([s, e]) => m.index >= s && m.index < e)?.[0] ?? 0;
+      if (start !== documentStart) { documentStart = start; heading = 1; }
+      while (marker < markers.length && markers[marker]!.index < m.index) {
+        const next = markers[marker++]!;
+        if (next.index >= start) heading = Math.max(heading, next.scale);
+      }
       const whole = Number(m[1].replaceAll(",", "") + (m[2] ? "." + m[2] : ""));
       const own = m[3] ? SCALES[m[3].toLowerCase()] ?? 1 : 1;
       const index = m.index!, end = index + m[0].trimEnd().length;
-      const perShare = PER_SHARE.test(text.slice(end, end + 40));
-      const scale = !m[3] && !perShare && pattern === DOLLARS ? scaleAt(index) : 1;
       const face = whole * own;
+      const multiplier = m[3] ? 1 : heading;
+      const perShare = face * multiplier < 1e9 && PER_SHARE.test(text.slice(end, end + 40));
+      const scale = perShare ? 1 : multiplier;
       if (Number.isFinite(face) && face > 0) found.push({ usd: face * scale, face, scale, perShare, text: m[0].trim().slice(0, 80), index, end });
     }
   }
@@ -101,52 +111,37 @@ export function scanAmounts(text: string, documents: readonly Span[] = [[0, text
 }
 
 const ISO = "EUR|GBP|JPY|CAD|AUD|CHF|CNY|CNH|RMB|HKD|INR|KRW|SEK|NOK|DKK|BRL|MXN|ZAR|SGD|NZD|TWD|ILS|PLN|TRY|RUB|SAR|AED|CZK|HUF|IDR|THB|MYR|PHP|CLP|COP|ARS|PEN|KWD|QAR|EGP|NGN";
-const CURRENCY_WORDS = String.raw`euros?|pounds sterling|sterling|yen|yuan|renminbi|swiss francs?|francs|kronor|krona|kroner|rupees?|reais|pesos|rand|zloty|shekels?|riyals?|dirhams?|(?:canadian|australian|new zealand|hong kong|singapore|taiwan|new taiwan) dollars`;
+const CURRENCY_WORDS = String.raw`euros?|(?:british )?pounds?(?: sterling)?|sterling|(?:japanese )?yen|(?:chinese )?yuan|renminbi|swiss francs?|francs|kronor|krona|kroner|rupees?|reais|pesos|rand|zloty|shekels?|riyals?|dirhams?|(?:canadian|australian|new zealand|hong kong|singapore|taiwan|new taiwan) dollars`;
 const FOREIGN = new RegExp([
   String.raw`[\u20ac\u00a3\u00a5\u20b9\u20a9\u20bd\u20ba\u20aa\u20ab\u20b1\u20a6\u20b4\u20a3]\s?\d`,
   String.raw`(?<![A-Za-z])(?:C|CA|CAD|A|AU|AUD|NZ|NZD|HK|HKD|S|SG|SGD|MX|MXN|Mex|R|NT|TW)\$\s?\d`,
-  String.raw`\b(?:${ISO})\s?\d`,
-  String.raw`\d(?:[\d,.]*)(?:\s?(?:thousand|million|billion|trillion|mn|bn|m|k))?\s?(?:${ISO})\b`,
-  String.raw`\d(?:[\d,.]*)(?:\s(?:thousand|million|billion|trillion))?\s(?:${CURRENCY_WORDS})\b`,
+  String.raw`\b\d[\d,.]*(?:\s(?:thousand|million|billion|trillion))?\s(?:${CURRENCY_WORDS})\b`,
 ].join("|"), "gi");
+// ISO codes must be uppercase. Common words such as "try" are not currencies.
+const FOREIGN_CODE = new RegExp(String.raw`\b(?:${ISO})\s?\d|\b\d[\d,.]*(?:\s?(?:[Tt]housand|[Mm]illion|[Bb]illion|[Tt]rillion|[MmBbTt][Nn]|[KkMmBbTt]))?\s?(?:${ISO})\b`, "g");
 export interface Foreign { text: string; index: number }
 /** Every amount in another currency: a currency sign, a prefixed dollar ("C$", "HK$"), an ISO code or a currency's name with a figure. */
 export function scanForeign(text: string): Foreign[] {
-  return [...text.matchAll(FOREIGN)].map(m => ({ text: text.slice(Math.max(0, m.index! - 10), m.index! + m[0].length + 20).trim().slice(0, 80), index: m.index! }));
+  return [...text.matchAll(FOREIGN), ...text.matchAll(FOREIGN_CODE)].sort((a, b) => a.index - b.index)
+    .map(m => ({ text: text.slice(Math.max(0, m.index - 10), m.index + m[0].length + 20).trim().slice(0, 80), index: m.index }));
 }
 
 /** Two amounts are the same figure within half a percent (rounding: "$1.25 billion" against "$1,250,000,000"). */
 export const sameAmount = (a: number, b: number) => Math.abs(a - b) <= 0.005 * Math.max(a, b);
 
-/**
- * What several amounts of one event come to: the figures summed (two tranches of notes are one financing), unless the
- * largest is the sum of two or more others (an aggregate stated with its parts), when it is the largest alone. Two equal
- * figures sum: a restated amount and two equal tranches cannot be told apart, and the larger reading is the safe one.
- */
-export function total(values: readonly number[]): number {
-  if (!values.length) return 0;
-  const largest = Math.max(...values), rest = values.reduce((a, v) => a + v, 0) - largest;
-  return values.length > 2 && sameAmount(largest, rest) ? largest : largest + rest;
+/** With no currency to establish a conversion, a scaled figure cannot safely be compared with EV. */
+export function unknownScale(text: string, amounts: readonly Amount[]): string | undefined {
+  const scaled = /\b\d[\d,]*(?:\.\d+)?(?:[\s-]?(?:thousand|million|billion|trillion|mil|mm|mn|bn|tn)| ?[kmbt])\b/gi;
+  let i = 0;
+  for (const m of text.matchAll(scaled)) {
+    while (i < amounts.length && amounts[i]!.end <= m.index) i++;
+    if (!amounts[i] || amounts[i]!.index > m.index || amounts[i]!.end < m.index + m[0].length) return m[0];
+  }
 }
 
-/** Amounts closer than this many characters, in one document, are read as one passage's figures. */
-export const GROUP_GAP = 150;
-/**
- * The passages of related amounts: consecutive figures (not per share) in one document, each within GROUP_GAP characters
- * of the one before. Each amount maps to what its passage comes to (`total`).
- */
-export function passageTotals(amounts: readonly Amount[], documents: readonly Span[]): Map<Amount, number> {
-  const out = new Map<Amount, number>();
-  const doc = (a: Amount) => documents.findIndex(([s, e]) => a.index >= s && a.index < e);
-  let group: Amount[] = [];
-  const close = () => { const sum = total(group.map(a => a.usd)); for (const a of group) out.set(a, sum); group = []; };
-  for (const a of amounts.filter(x => !x.perShare)) {
-    const last = group.at(-1);
-    if (last && (a.index - last.end > GROUP_GAP || doc(a) !== doc(last))) close();
-    group.push(a);
-  }
-  close();
-  return out;
+/** All inputs are absolute amounts. Numerical equality alone never establishes a subtotal. */
+export function total(values: readonly number[]): number {
+  return values.reduce((sum, value) => sum + value, 0);
 }
 
 // --- Where a quote may rest ---------------------------------------------------------------------------------------------
@@ -159,7 +154,7 @@ export function boilerplateRegions(primary: string): Span[] {
   const regions: Span[] = [];
   const item = /\bitem\s+\d{1,2}\.\d{2}\b/i.exec(primary);
   if (item) regions.push([0, item.index]);
-  const signature = [...primary.matchAll(/\bSIGNATURES?\b/g)].at(-1);
+  const signature = [...primary.matchAll(/\bSIGNATURES?\b/gi)].at(-1);
   if (signature && signature.index > (item?.index ?? 0)) regions.push([signature.index, primary.length]);
   return regions;
 }
@@ -210,24 +205,24 @@ export function masked(text: string, regions: readonly Span[]): string {
 }
 export function passage(text: string, a: Pick<Amount, "index" | "end">, documents: readonly Span[]): string {
   const [s, e] = documents.find(([s, e]) => a.index >= s && a.index < e) ?? [0, text.length];
-  return text.slice(Math.max(s, a.index - PASSAGE), Math.min(e, a.end + PASSAGE));
+  return normalized(text.slice(Math.max(s, a.index - PASSAGE), Math.min(e, a.end + PASSAGE)));
 }
 
 // --- Fixed vocabularies ------------------------------------------------------------------------------------------------
 
 /** Completion in so many words, not "to be completed" or "not closed". A pending event's quote or passage must not use one. */
-export const DONE_STRONG = /(?<!\b(?:be|not|yet|not been|never been) )\b(?:completed|consummated|closed)\b/i;
+export const DONE_STRONG = /(?<!\b(?:be|not|yet|(?:not|never)(?: yet)? been|never)\s)\b(?:completed|consummated|closed|issued|borrowed|paid|repaid|acquired|settled|funded|drew|entered)\b/i;
 /** Words that say something has not happened yet. A pending event's quote, and the passage of each amount it covers, must use one. */
-export const PENDING = /\b(?:expects?|expected|anticipates?|anticipated|subject to|will|would|shall|intends?|plans?|propos(?:ed|es|al)|pending|may|agreed to|agrees to|agreement to|to be (?:completed|consummated|closed|issued|paid|acquired|sold)|upon (?:completion|closing|consummation)|has not|have not|not yet|authori[sz](?:ed|es|ation)|commenced?|launch(?:ed|es)?|definitive agreement|letter of intent|non-binding)\b/i;
+export const PENDING = /\b(?:expects?|expected|anticipates?|anticipated|subject to(?! customary\b[^.;\n]{0,80}\bcovenants?\b)|will|would|shall|intends?|plans?|propos(?:ed|es|al)|pending|may|agreed to|agrees to|agreement to|to be (?:completed|consummated|closed|issued|paid|acquired|sold)|upon (?:completion|closing|consummation)|(?:has|have) not(?! been registered\b)|not yet|authori[sz](?:ed|es|ation)|commenced?|launch(?:ed|es)?|definitive agreement|letter of intent|non-binding)\b/i;
 /** Pending in so many words. A completed event's quote must not use one. */
-export const PENDING_STRONG = /\b(?:expect(?:s|ed)? to|anticipat(?:es|ed) to|is expected|are expected|subject to|intends? to|plans? to|proposed|pending|not yet|has not been|have not been|upon (?:completion|closing|consummation) of|to be (?:completed|consummated|closed)|will (?:be )?(?:close|complete|consummate)d?)\b/i;
+export const PENDING_STRONG = /\b(?:expect(?:s|ed)? to|anticipat(?:es|ed) to|is expected|are expected|subject to(?! customary\b[^.;\n]{0,80}\bcovenants?\b)|intends? to|plans? to|proposed|pending|not yet|(?:has|have) not been(?! registered\b)|upon (?:completion|closing|consummation) of|to be (?:completed|consummated|closed)|will (?:be )?(?:close|complete|consummate)d?)\b/i;
 /**
  * What the words around an amount a read calls pending must say: pending in so many words, or an agreement,
  * authorization or proposal not yet carried out. "Will" or "may" alone (a maturity, a risk) is not enough.
  */
 export const PENDING_PASSAGE = new RegExp(PENDING_STRONG.source + "|" +
-  String.raw`\b(?:authori[sz](?:ed|es|ation)|agreed to|agrees to|agreement to|definitive agreement|letter of intent|non-binding|has not|have not)\b`, "i");
+  String.raw`\b(?:authori[sz](?:ed|es|ation)|agreed to|agrees to|agreement to|definitive agreement|letter of intent|non-binding|(?:has|have) not(?! been registered\b))\b`, "i");
 /** Words of a transaction's own amount: a price, principal, borrowing, buyback, dividend, settlement or charge. */
-export const EFFECT_WORDS = /\b(?:acqui(?:re|red|res|ring|sitions?)|merg(?:e|er|ers|ed)|purchase price|consideration|principal|notes?|debentures?|bonds?|term loans?|loans?|credit (?:agreement|facility)|revolving|borrow(?:ed|ing|ings)?|indebtedness|debt|offerings?|issu(?:e|ed|ance)|repurchases?|repurchased|buybacks?|tender offer|redeem(?:ed)?|redemption|dividends?|distributions?|settle(?:d|ment)|judgment|impairments?|write-?(?:downs?|offs?)|charges?|divest(?:ed|iture|itures)?|dispos(?:ed|ition|al)|sale of|sold|proceeds|investment in|stake|equity interest|commitments?|guarantee[sd]?|leases?|contributions?|payments?|paid|fines?|penalt(?:y|ies)|financing)\b/i;
+export const EFFECT_WORDS = /\b(?:acqui(?:re|red|res|ring|sitions?)|merg(?:e|er|ers|ed)|purchase price|consideration|principal|notes?|debentures?|bonds?|term loans?|loans?|credit (?:agreement|facility)|revolving|borrow(?:ed|ing|ings)?|repaid|funded|drew|entered|indebtedness|debt|offerings?|issu(?:e|ed|ance)|repurchases?|repurchased|buybacks?|tender offer|redeem(?:ed)?|redemption|dividends?|distributions?|settle(?:d|ment)|judgment|impairments?|write-?(?:downs?|offs?)|charges?|divest(?:ed|iture|itures)?|dispos(?:ed|ition|al)|sale of|sold|proceeds|investment in|stake|equity interest|commitments?|guarantee[sd]?|leases?|contributions?|payments?|paid|fines?|penalt(?:y|ies)|financing)\b/i;
 /** Words of a figure that is not a balance-sheet effect: results, guidance, history and market sizes. */
 export const OTHER_WORDS = /\b(?:revenues?|net sales|sales|net income|earnings|EBITDA|operating (?:income|profit)|gross (?:margin|profit)|margins?|guidance|outlook|forecast|projected|fiscal (?:year|quarter|20\d\d)|quarters?|year ended|backlog|bookings|market (?:size|opportunity)|addressable|cash flow|annual recurring|run-rate|compared (?:to|with)|prior year)\b/i;

@@ -15,12 +15,13 @@ import { activityCounts, reportKey, reviewCounts } from "./secActivity";
 import { reviewTransactions, type ReaderReview } from "./transactionReview";
 import type { EventTarget } from "./submissionWindow";
 import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
-import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
+import { collectEventEvidence, secBlockPage, type EventEvidence } from "./eventEvidence";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
 import { PendingFilings, pendingEvents, secReviewSummary, withheldAnomaly, workspaceTicker, type PendingEvent } from "./pendingFilings";
 import { FilingDecisions, type FilingPacket, firstExhibit, ReaderPacket, ReaderRequests, retryKeys } from "./filingReader";
+import { readerText } from "./filingReaderText";
 import { filingAI } from "./policy";
 import type { Activity } from "./secActivity";
 import type { Unmapped } from "./containment";
@@ -244,6 +245,7 @@ export async function collectReaderPackets(candidates:readonly PendingEvent[],cl
       const load=async(file:string)=>{
         const body=await client.getText(folder+file,86400000);
         if(body.length>READER_DOCUMENT_LIMIT) throw new RangeError(file);
+        if(secBlockPage(readerText(body).replaceAll("\n", " "))) throw Error("SEC block page");
         return {name:file,url:folder+file,body,sha256:sha(body)};
       };
       try {

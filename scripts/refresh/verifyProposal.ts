@@ -83,8 +83,8 @@ export function verifyReader(input:{evidence:{enabled:boolean;sha256:string;docu
   if(!file.enabled) {
     assert(!file.packets.length && !file.reads.length && !file.skipped.length,"Filing reads recorded with the reader off");
     assert.deepEqual(saved,published,"The filing decisions changed with the reader off");
-    for(const r of register.releases) if(r.reader) assert(isDeepStrictEqual(priorNotes.get(readerKey(r.symbol,r.event.accession))?.reader,r.reader),
-      r.ticker+" "+r.event.accession+" carries a reader note with the reader off");
+    for(const r of register.releases) assert(isDeepStrictEqual(priorNotes.get(readerKey(r.symbol,r.event.accession))?.reader,r.reader),
+      r.ticker+" "+r.event.accession+" changed a reader note with the reader off");
     assert.equal(digest([]),input.evidence.decisions);
     assert.deepEqual(replay(),input.eventReviews,"The week's filing review differs from the one its documents give");
     return {readerCleared:()=>false};

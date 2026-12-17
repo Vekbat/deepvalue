@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  decideAll, enterpriseValue, FIRST_READ, prepare, readCeiling, readCost, ReaderEvidence, readerEvidence, readerRequest, ReaderRequests,
+  decide, decideAll, enterpriseValue, FIRST_READ, prepare, readCeiling, readCost, ReaderEvidence, readerEvidence, readerRequest, ReaderRequests,
   SECOND_READ, secondReadFor, type ReaderPacket, type ReaderReads, type ValidRead,
 } from "../../scripts/refresh/filingReader";
 import { FILING_LEDGER, FIRST_SHARE, nothingRead, readFilings, READ_STEP } from "../../scripts/refresh/filingReaderRun";
@@ -504,6 +504,22 @@ describe("the documents the SEC step collects for the reader", () => {
     expect(asked.filter(u => u.includes("submissions"))).toHaveLength(1);
     expect(asked.every(u => u.startsWith("https://www.sec.gov/") || u.startsWith("https://data.sec.gov/"))).toBe(true);
     expect(packets.map(p => p.eventDigest)).toEqual(packets.map(p => p.eventDigest).sort());
+  });
+
+  it.each(["Request Rate Threshold Exceeded", "Undeclared Automated Tool"])("retries HTTP 200 %s on either document", async title => {
+    const c = candidate(1);
+    for (const primary of [true, false]) {
+      const html = `<html><title>SEC.gov | ${title}</title></html>`;
+      const { client } = edgar({
+        "https://data.sec.gov/submissions/CIK0000796343.json": { filings: { recent: { accessionNumber: [c.event.accession], primaryDocument: ["main.htm"] } } },
+        [folder(c.event) + "main.htm"]: primary ? html : '<a href="ex991.htm">Exhibit</a>',
+        [folder(c.event) + "ex991.htm"]: html,
+      });
+      const [p] = await collectReaderPackets([c], client);
+      expect(p?.primary).toBeUndefined();
+      expect(decide({ packet: p!, ev: EV, reads: {}, skipped: {}, asOf: SESSION }))
+        .toMatchObject({ rule: "documents-unavailable", outcome: "withhold", retry: true });
+    }
   });
 
   it("stops asking sec.gov after three failures, and withholds every filing it did not fetch", async () => {

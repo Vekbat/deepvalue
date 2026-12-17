@@ -360,6 +360,10 @@ describe("the proposal verifier, on the replayed week", () => {
     expect(verifyReader({ ...offInput, register: offRegister }).readerCleared("ADBE", candidates[0]!.event)).toBe(false);
     expect(() => verifyReader({ ...offInput, register: offRegister, candidate: input.candidate })).toThrow(/changed with the reader off/);
     expect(() => verifyReader({ ...offInput, register: input.register })).toThrow(/reader note with the reader off/);
+    const carried = input.register.releases.find(r => r.reader)!;
+    const priorRegister = { ...prior, releases: [carried] };
+    const stripped = { ...offRegister, releases: [{ ...carried, reader: undefined }] };
+    expect(() => verifyReader({ ...offInput, priorRegister, register: stripped })).toThrow(/reader note with the reader off/);
     // Off, the week's review is still replayed: a review with the reader's outcomes in it is refused.
     expect(() => verifyReader({ ...offInput, register: offRegister, eventReviews: input.eventReviews })).toThrow(/review differs from the one its documents give/);
   });

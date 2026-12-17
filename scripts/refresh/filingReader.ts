@@ -9,7 +9,7 @@
 // - code screens the full documents first (filingReaderText.ts): any amount in
 //   another currency withholds; with no saved enterprise value any dollar amount
 //   withholds; every amount of 2% of enterprise value or more, alone or summed
-//   with the amounts next to it, is material and must be accounted for;
+//   across the filing, is material and must be accounted for;
 // - every quote must be substantive (not a heading, the cover page, the
 //   signature block or the issuer's name), in the text the model was sent, and
 //   every amount and date in its own quote; the table measures each amount as
@@ -48,7 +48,7 @@ import { actualCost, type TokenUsage } from "../memos/budget";
 import { VERIFIED_PRICES } from "../memos/config";
 import {
   type Amount, boilerplateRegions, DONE_STRONG, distance, EFFECT_WORDS, type Foreign, masked, NEAR, normalized, occurrences, OTHER_WORDS,
-  passage, passageTotals, PENDING, PENDING_PASSAGE, PENDING_STRONG, readerText, sameAmount, scanAmounts, scanForeign, type Span, substantive, total,
+  passage, PENDING, PENDING_PASSAGE, PENDING_STRONG, readerText, sameAmount, scanAmounts, scanForeign, type Span, substantive, total, unknownScale,
 } from "./filingReaderText";
 import { unsafeText } from "./sensitive";
 import { EventEntry, type EventTarget } from "./submissionWindow";
@@ -56,7 +56,7 @@ import { EventEntry, type EventTarget } from "./submissionWindow";
 export { normalized, sameAmount, scanAmounts, scanForeign, type Amount } from "./filingReaderText";
 
 /** Bumped whenever the prompt, the checks or the table change: part of every decision's inputs digest. */
-export const READER_VERSION = 2;
+export const READER_VERSION = 3;
 export type Pass = "first" | "second";
 export interface ReadModel { pass: Pass; model: string; effort: "medium" | "high"; maxTokens: number; price: { input: number; output: number } }
 /** A model's list price per million tokens (src/ai/spend.ts), never below the rate it was verified at (scripts/memos/config.ts). */
@@ -146,8 +146,9 @@ export type ReaderPacket = FilingPacket;
  */
 export function firstExhibit(body: string, event: Pick<EventTarget, "cik" | "accession">, primary: string): string | undefined {
   const folder = "https://www.sec.gov/Archives/edgar/data/" + Number(event.cik) + "/" + event.accession.replaceAll("-", "") + "/";
+  const path = new URL(folder).pathname;
   for (const match of body.matchAll(/\bhref\s*=\s*["']([^"'#]+)(?:#[^"']*)?["']/ig)) {
-    const link = match[1].startsWith(folder) ? match[1].slice(folder.length) : match[1];
+    const link = match[1].startsWith(folder) ? match[1].slice(folder.length) : match[1].startsWith(path) ? match[1].slice(path.length) : match[1];
     const name = filename.safeParse(link);
     if (name.success && name.data !== primary) return name.data;
   }
@@ -216,7 +217,7 @@ export function prepare(packet: Pick<FilingPacket, "primary" | "exhibit">): Prep
   const exhibitSent = exhibit.slice(0, common);
   const full = packet.exhibit ? primary + "\n" + exhibit : primary;
   const boilerplate = boilerplateRegions(primary);
-  return { primary, exhibit, exhibitSent, supplied: packet.exhibit ? primary + "\n" + exhibitSent : primary, full,
+  return { primary, exhibit, exhibitSent, supplied: packet.exhibit ? normalized(primary) + "\n" + normalized(exhibitSent) : normalized(primary), full,
     documents: packet.exhibit ? [[0, primary.length], [primary.length + 1, full.length]] : [[0, primary.length]],
     boilerplate, words: masked(full, boilerplate), exhibitTokens: exhibitTokens.length, primaryTokens: tokens(primary).length, truncated };
 }
@@ -228,17 +229,19 @@ export const material = (usd: number, ev: EvTrace) => ev.value === null || 50 * 
  * What code finds in the full documents before any read, and what it decides on its own: an amount in another currency
  * withholds (it cannot be measured against a dollar enterprise value); with no enterprise value saved, any dollar amount
  * withholds. `material` lists every amount (not per share) of 2% of enterprise value or more, alone or summed with the
- * amounts of its passage (filingReaderText.ts passageTotals): each must be accounted for by the reads.
+ * other amounts in the filing: each must be accounted for by the reads.
  */
 export interface Screen { scanned: Amount[]; foreign: Foreign[]; material: Amount[]; withhold: { rule: Rule; reason: string } | null }
 export function screen(prepared: Prepared, ev: EvTrace): Screen {
   const scanned = scanAmounts(prepared.full, prepared.documents);
   const foreign = scanForeign(prepared.full);
   const counted = scanned.filter(a => !a.perShare);
-  const sums = passageTotals(counted, prepared.documents);
-  const materialAmounts = counted.filter(a => material(a.usd, ev) || material(sums.get(a) ?? a.usd, ev));
+  // Screen the whole filing together. No prose gap or exhibit boundary can separate related tranches.
+  const materialAmounts = material(total(counted.map(a => a.usd)), ev) ? counted : [];
+  const unknown = unknownScale(prepared.full, scanned);
   const withhold: Screen["withhold"] = foreign.length
     ? { rule: "foreign-currency", reason: "an amount in another currency (\u201C" + foreign[0]!.text + "\u201D) cannot be measured against a US dollar enterprise value" }
+    : unknown ? { rule: "currency-unknown", reason: "the currency of " + unknown + " cannot be established" }
     : ev.value === null && counted.length
       ? { rule: "ev-missing", reason: "no enterprise value is saved to measure the documents' amounts against: " + ev.missing }
       : null;
@@ -288,7 +291,7 @@ Every quote is copied exactly, character for character, from the documents as gi
 - event.kind: the main event the filing reports.
 - completed.status: "yes" when the transaction or event has already happened as of the filing (closed, issued, borrowed, repaid, paid, settled, recorded), quoting the words that say it happened; "no" when it is announced, agreed, authorized, proposed, expected or pending, quoting the words that say it has not happened yet, in the passage that states its amount; "unclear" when the documents do not say.
 - effect.status: "balance-sheet" when the event changes, or on completion will change, the issuer's assets, liabilities or equity by an amount the documents state (an acquisition or sale, debt issued, borrowed or repaid, shares issued or repurchased, a dividend declared, a settlement, an impairment); "none" when it does not (a governance change, a product or commercial update, guidance, results commentary, a meeting, a routine notice); "unclear" when you cannot tell.
-- amounts: every US dollar amount in the documents at or above the floor given with the filing, each once, as a plain number of dollars, and the separate parts of one event (two tranches of notes, a price and an assumed debt) each listed. A figure in a table whose heading gives a scale ("in millions", "in thousands") is that many dollars. role "effect" for an amount that measures the event's balance-sheet effect (price paid or received, principal issued, borrowed or repaid, shares repurchased in dollars, a dividend's total, a settlement or impairment); role "other" for any other amount (revenue, earnings, guidance, historical figures, per-share prices, market sizes). Each has a short description and a quote that contains the amount as written. Amounts in another currency are not listed; when the effect is stated only in another currency, list no effect amount and say so in the effect quote.
+- amounts: list each US dollar amount separately in document order, including repeated values and each tranche. Include amounts below the floor when the figures together reach it. Use plain numbers of dollars. A figure in a table whose heading gives a scale ("in millions", "in thousands") is that many dollars. role "effect" for an amount that measures the event's balance-sheet effect (price paid or received, principal issued, borrowed or repaid, shares repurchased in dollars, a dividend's total, a settlement or impairment); role "other" for any other amount (revenue, earnings, guidance, historical figures, per-share prices, market sizes). Each has a short description and a quote that contains the amount as written. Amounts in another currency are not listed; when the effect is stated only in another currency, list no effect amount and say so in the effect quote.
 - dates: the dates the event happened or is expected (signing, closing, issuance, payment), each as YYYY-MM-DD with a quote that contains the date as written. Leave out a date you cannot quote.`;
 
 const dollars = (usd: number) => "$" + Math.floor(usd).toLocaleString("en-US");
@@ -302,7 +305,7 @@ export function readerPrompt(packet: FilingPacket, ev: EvTrace, prepared: Prepar
       ? "Enterprise value saved for " + ev.priceAsOf + ": " + dollars(ev.value) + " (diluted shares x price + net debt and other claims). List every US dollar amount at or above " + dollars(ev.value * LOW) + "."
       : "No enterprise value is saved for this issuer. List every US dollar amount in the documents."];
   if (followUp.length) {
-    lines.push("", "A text scan found these amounts at or above that floor, alone or with the amounts next to them. Account for each one in context: list it, with its role, as the documents state it.");
+    lines.push("", "A text scan found these amounts at or above that floor, alone or combined across the filing. Account for each one in context: list it, with its role, as the documents state it.");
     for (const a of followUp) lines.push("- " + a.text + (a.scale > 1 ? " (in a table stated in " + (a.scale === 1e3 ? "thousands" : a.scale === 1e6 ? "millions" : "billions") + ")" : "") +
       ": \"" + prepared.full.slice(Math.max(0, a.index - 150), a.end + 150).trim() + "\"");
   }
@@ -368,7 +371,7 @@ export type Skipped = z.infer<typeof Skipped>;
 export const RULES = ["documents-unavailable", "not-read", "read-failed", "invalid-output", "missing-quote", "quote-not-found",
   "quote-unsupported", "unclear", "inconsistent", "no-amount", "ev-missing", "second-read-missing", "second-read-failed",
   "unlisted-amount", "reads-disagree", "no-effect", "not-completed", "under-2pct", "2-10pct", "over-10pct",
-  "foreign-currency", "completion-unsupported", "role-unsupported", "amount-mismatch", "decision-error"] as const;
+  "foreign-currency", "currency-unknown", "completion-unsupported", "role-unsupported", "amount-mismatch", "decision-error"] as const;
 export type Rule = (typeof RULES)[number];
 export type Outcome = "clear" | "note" | "withhold";
 /** Failures worth reading again next week: the request was not at fault and nothing was decided. */
@@ -460,12 +463,16 @@ export function checkRead(value: unknown, prepared: Prepared, scanned: readonly 
   };
   const spans = { event: locate("event", read.event.quote), completed: locate("completion", read.completed.quote), effect: locate("effect", read.effect.quote) };
   const listed: Listed[] = [];
+  const assigned = new Set<number>();
   for (const [i, a] of read.amounts.entries()) {
     const at = locate("amount " + (i + 1), a.quote);
     if (failure) return failure;
-    const inside = scanned.filter(s => at.some(([b, e]) => s.index >= b && s.end <= e));
+    const inside = scanned.filter(s => !assigned.has(s.index) && at.some(([b, e]) => s.index >= b && s.end <= e));
     const doc = inside.find(s => sameAmount(s.usd, a.usd)) ?? inside.find(s => sameAmount(s.face, a.usd));
     if (!doc) return { ok: false, rule: "quote-unsupported", reason: "amount " + (i + 1) + " (" + dollars(a.usd) + ") is not a dollar amount in its quote", read };
+    if (doc.perShare && a.role === "effect")
+      return { ok: false, rule: "quote-unsupported", reason: "a per-share price does not measure the transaction total", read };
+    assigned.add(doc.index);
     listed.push({ role: a.role, usd: a.usd, doc, spans: at, quote: a.quote });
   }
   for (const [i, d] of read.dates.entries()) {
@@ -511,15 +518,24 @@ export function evaluate(c: Extract<Checked, { ok: true }>, s: Screen, prepared:
   const completion = asSent(read.completed.quote);
   if (read.completed.status === "yes" ? PENDING_STRONG.test(completion) : !PENDING.test(completion) || DONE_STRONG.test(completion))
     return no("completion-unsupported", "the completion quote does not say the event " + (read.completed.status === "yes" ? "has happened" : "is still to happen"));
-  const effects = c.listed.filter(l => l.role === "effect").filter((l, i, all) => all.findIndex(x => x.doc === l.doc) === i);
+  const effects = c.listed.filter(l => l.role === "effect").sort((a, b) => a.doc.index - b.doc.index);
   if (read.effect.status === "none" && effects.length) return no("inconsistent", "the read lists an effect amount for an event it says has no balance-sheet effect");
+  // A completed acquisition with only a unit price has no measurable total, even if called "no effect".
+  if (read.completed.status === "yes" && !effects.length && s.scanned.some(a => a.perShare &&
+    (read.event.kind === "acquisition" || /\b(?:acquired|acquisition|merger)\b/i.test(passage(prepared.words, a, prepared.documents)))))
+    return no("no-amount", "a per-share price alone cannot measure a completed acquisition");
   const roles = new Map<number, "effect" | "other">(), unlisted: Amount[] = [], questioned: Amount[] = [];
-  for (const m of s.material) {
-    const listings = c.listed.filter(l => l.doc === m || sameAmount(l.doc.usd, m.usd));
-    if (!listings.length) { unlisted.push(m); continue; }
-    const role = listings.some(l => l.role === "effect") ? "effect" : "other";
-    roles.set(m.index, role);
+  const materialPositions = new Set(s.material.map(m => m.index));
+  for (const m of s.scanned) {
+    if (m.perShare) continue;
     const words = passage(prepared.words, m, prepared.documents);
+    if (DONE_STRONG.test(words) && PENDING_PASSAGE.test(words))
+      return no("completion-unsupported", "conflicting completion and pending evidence around " + m.text);
+    if (!materialPositions.has(m.index)) continue;
+    const listing = c.listed.find(l => l.doc.index === m.index);
+    if (!listing) { unlisted.push(m); continue; }
+    const { role } = listing;
+    roles.set(m.index, role);
     if (role === "other") {
       if (!OTHER_WORDS.test(words) || EFFECT_WORDS.test(words))
         return no("role-unsupported", "the read calls " + m.text + " another kind of figure, but the words around it are not results, guidance or history alone");
@@ -531,14 +547,23 @@ export function evaluate(c: Extract<Checked, { ok: true }>, s: Screen, prepared:
     }
   }
   const pending = questioned.filter(m => roles.get(m.index) === "effect");
-  if (pending.length && !pending.some(m => c.spans.completed.some(sp => distance(sp, [m.index, m.end]) <= NEAR)))
+  if (!pending.every(m => c.spans.completed.some(sp => prepared.documents.some(([start, end]) =>
+    m.index >= start && m.end <= end && sp[0] >= start && sp[1] <= end) && distance(sp, [m.index, m.end]) <= NEAR)))
     return no("quote-unsupported", "the completion quote is not in the passage of the amounts it says are still to happen");
   const base = { effects, roles, unlisted, questioned };
   if (read.completed.status === "no") return { ok: true, value: { ...base, outcome: "clear", rule: "not-completed", reason: "not completed: values stay standalone until it is", ratio: null, total: null } };
   if (read.effect.status === "none") return { ok: true, value: { ...base, outcome: "clear", rule: "no-effect", reason: "no balance-sheet effect", ratio: null, total: null } };
   if (!effects.length) return no("no-amount", "a completed balance-sheet event with no US dollar amount the read could quote");
   if (ev.value === null) return no("ev-missing", "no enterprise value is saved to measure it against: " + ev.missing);
-  const stated = total(effects.map(e => e.doc.usd)), claimed = total(effects.map(e => e.usd));
+  // Only a labelled breakdown in one sentence can replace addition, e.g. "$2.8 billion of notes:
+  // $1.5 billion ... and $1.3 billion ...". Keep the larger of the headline and the itemised sum.
+  const head = effects[0]!, firstPart = effects[1], last = effects.at(-1)!;
+  const breakdown = firstPart &&
+    /^ +(?:of +)?(?:senior +)?notes *: *$/i.test(prepared.full.slice(head.doc.end, firstPart.doc.index)) &&
+    !/[!?;\n]|\.(?!\d)/.test(prepared.full.slice(firstPart.doc.index, last.doc.end)) &&
+    effects.slice(1).every(e => /^ of (?:[0-9.]+% )?(?:senior )?notes\b/i.test(prepared.full.slice(e.doc.end, e.doc.end + 50)));
+  const measured = (values: number[]) => breakdown ? Math.max(values[0]!, total(values.slice(1))) : total(values);
+  const stated = measured(effects.map(e => e.doc.usd)), claimed = measured(effects.map(e => e.usd));
   if (band(claimed, ev.value) !== band(stated, ev.value))
     return no("amount-mismatch", "the read's amounts come to " + money(claimed) + " and the documents' to " + money(stated) + ": another row of the table");
   const ratio = stated / ev.value, row = band(stated, ev.value);
@@ -548,11 +573,12 @@ export function evaluate(c: Extract<Checked, { ok: true }>, s: Screen, prepared:
 }
 /** Whether a read's outcome rests on anything only a second read can confirm: a material amount unlisted or questioned. */
 const needsSecond = (v: Evaluated) => v.unlisted.length > 0 || v.questioned.length > 0;
-/** The amounts a second read is asked to account for: every material amount, largest first, each figure once. */
+/** The amounts a second read is asked to account for: up to 20 contexts, largest first. Both reads must still account for every occurrence. */
 export const followUpFor = (s: Screen) => [...s.material].sort((a, b) => b.usd - a.usd || a.index - b.index)
-  .filter((a, i, all) => all.findIndex(x => sameAmount(x.usd, a.usd)) === i).slice(0, 20);
+  .slice(0, 20);
 
-const money = (usd: number) => usd >= 1e9 ? "$" + +(usd / 1e9).toFixed(2) + " billion" : usd >= 1e6 ? "$" + +(usd / 1e6).toFixed(1) + " million"
+const money = (usd: number) => usd >= 1e12 ? "$" + +(usd / 1e12).toFixed(2) + " trillion"
+  : usd >= 1e9 ? "$" + +(usd / 1e9).toFixed(2) + " billion" : usd >= 1e6 ? "$" + +(usd / 1e6).toFixed(1) + " million"
   : "$" + Math.round(usd).toLocaleString("en-US");
 const longDay = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 /** A quote as a stored record may carry it: withheld from the file when it is not publishable (sensitive.ts). */
@@ -697,11 +723,11 @@ export function decide(input: DecisionInput): FilingDecision {
   const two = second.value;
   if (two.unlisted.length) {
     unlisted = two.unlisted;
-    return withhold("unlisted-amount", "neither read accounts for " + two.unlisted.slice(0, 3).map(a => a.text).join(", ") +
+    return withhold("unlisted-amount", "the second read does not account for " + two.unlisted.slice(0, 3).map(a => a.text).join(", ") +
       (two.unlisted.length > 3 ? " and " + (two.unlisted.length - 3) + " more" : "") + " found in the documents");
   }
-  // The reads must agree on the outcome, the status, the effect and each material amount both of them classify.
-  const roleDiffers = [...one.roles].some(([at, role]) => two.roles.has(at) && two.roles.get(at) !== role);
+  // The reads must agree on the outcome, the status, the effect and each material occurrence. An omission is never agreement.
+  const roleDiffers = s.material.some(m => one.roles.get(m.index) !== two.roles.get(m.index));
   if (one.outcome !== two.outcome || first.read.completed.status !== second.read.completed.status ||
     first.read.effect.status !== second.read.effect.status || roleDiffers)
     return withhold("reads-disagree", "the reads disagree: " + one.reason + (roleDiffers ? ", with an amount's role" : "") + ", against " + two.reason);

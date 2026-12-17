@@ -64,9 +64,8 @@ function text(page: Pick<Page, "body">) {
     .replace(/\s+/g, " ").trim();
 }
 
-/** A document's text as the rules read it: markup, styles, scripts and the hidden XBRL header removed, entities decoded,
- * whitespace collapsed. The filing reader (filingReader.ts) sends and checks this text. */
-export const documentText = (body: string) => text({ body });
+/** sec.gov sometimes returns a block page with HTTP 200 instead of the requested filing. */
+export const secBlockPage = (text: string) => /undeclared automated tool|rate threshold exceeded/i.test(text);
 
 // Inline formatting or a comment can split a word: "divi<span>dend</span>",
 // "dilu<!-- -->ted". The signal screen also reads each document with those
@@ -201,7 +200,7 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
   }
   const t = text(primary);
   const shown = rendered(primary);
-  if (/undeclared automated tool|rate threshold exceeded/i.test(t)) return;
+  if (secBlockPage(t)) return;
   if (event.form === "424B3") {
     const screened=t.replace(/notional financing cost|selected risk considerations|transaction referencing the index/ig, "")
       .replace(/not sponsored, endorsed, sold or promoted by/ig, "")
@@ -228,7 +227,7 @@ function classify(event: EventTarget, primary: Page, exhibit?: Page):
   } else if (missingAttachment(t,event) ||
     /\bhref\s*=\s*["'](?!#)[^"']+/i.test(primary.body)) return;
   const release=exhibit?text(exhibit):"";
-  if(/undeclared automated tool|rate threshold exceeded/i.test(release)) return;
+  if(secBlockPage(release)) return;
   const full=t+" "+release;
   const releaseShown=exhibit?rendered(exhibit):"";
   const fullShown=shown+" "+releaseShown;
