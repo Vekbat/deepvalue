@@ -74,7 +74,7 @@ it("ends a dry run green with its candidate and no release", () => {
     const run = outcome({ publish });
     expect([run.status, run.output], publish).toEqual([0, ""]);
     expect(run.summary, publish).toBe("Dry run complete. Publishing is off (DEEPVALUE_PUBLISH), so nothing was proposed or merged. " +
-      "The candidate tree " + "a".repeat(40) + " is in artifact proposal-1 (data.patch, evidence.json).\n");
+      "The candidate tree " + "a".repeat(40) + " is in artifact proposal-1 (data.patch, evidence.json, filing-reads.json, filing-documents.json).\n");
   }
 });
 

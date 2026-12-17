@@ -28,7 +28,7 @@ export function liveRun() {
   assert(env.GITHUB_ACTIONS==="true" && env.GITHUB_REPOSITORY==="Vekbat/deepvalue" &&
     env.GITHUB_REF==="refs/heads/main" && env.GITHUB_SHA===base && env.DATA_MODE==="demo" &&
     ["workflow_dispatch","schedule"].includes(env.GITHUB_EVENT_NAME??"") && env.MODE==="weekly" &&
-    env.RUNNER_TEMP && !env.SEC_CONTACT_EMAIL && !env.GH_TOKEN && !env.GITHUB_TOKEN &&
+    env.RUNNER_TEMP && !env.SEC_CONTACT_EMAIL && !env.GH_TOKEN && !env.GITHUB_TOKEN && !env.ANTHROPIC_API_KEY &&
     !execFileSync("git",["status","--porcelain"],{encoding:"utf8"}).trim(),"Untrusted or modified checkout");
   assert(new Date().toISOString().slice(0,10)<shift(week.friday,7),"Only the current closed week can publish");
   const run=Run.parse({...week,schema:1,runId:env.GITHUB_RUN_ID,attempt:Number(env.GITHUB_RUN_ATTEMPT),

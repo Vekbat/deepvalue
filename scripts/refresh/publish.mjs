@@ -108,7 +108,7 @@ if(command==="propose") {
   assert.deepEqual(git("diff","--cached","--name-only").split("\n"),paths);
   const approved=new Set(["universe/pending-filings","demo/peers","universe/manifest","universe/companies","reference/yields","reference/outside-filings",
     "reference/peer-multiples","reference/kind-peer-figures","reference/listedMinorities","reference/lens-figures",
-    "reference/betas","briefs","share-figures"].map(p=>"src/data/"+p+".json"));
+    "reference/betas","briefs","share-figures","universe/filing-decisions"].map(p=>"src/data/"+p+".json"));
   const members=JSON.parse(readFileSync("src/data/universe/manifest.json")).entries;
   for(const e of members) {
     const path="src/data/demo/"+e.ticker+".json";

@@ -64,7 +64,7 @@ export function usageOf(message: Anthropic.Messages.Message | undefined): Usage 
  * One batch result as an outcome. A succeeded result is billed, so its usage is kept even when the answer is unusable;
  * an errored, canceled or expired one is not billed (the Batches documentation says so for each).
  */
-export function readResult(row: Anthropic.Messages.MessageBatchIndividualResponse, timedOut: boolean): Outcome {
+export function readResult(row: Anthropic.Messages.MessageBatchIndividualResponse, timedOut: boolean, strict?: Strict): Outcome {
   const id = row.custom_id;
   const fail = (kind: FailureKind, message: string, usage: Usage = NO_USAGE): Outcome => ({ id, ok: false, kind, message, usage });
   const result = row.result as Anthropic.Messages.MessageBatchResult | undefined;
@@ -72,6 +72,12 @@ export function readResult(row: Anthropic.Messages.MessageBatchIndividualRespons
     case "succeeded": {
       const message = result.message;
       const usage = usageOf(message);
+      if (strict) {
+        // Billed, but not provably an answer from the model asked: never used, and its cost counts at the ceiling.
+        if (!fromModel(message?.model, strict.model)) return fail("mismatch", `The answer did not come from ${strict.model}`, null);
+        if (usage === null) return fail("errored", "The answer's usage is missing, so what it cost is unknown", null);
+        if (!STOP_REASONS.has(message.stop_reason ?? "")) return fail("invalid", `The answer stopped for a reason the reader does not accept (${String(message.stop_reason).slice(0, 40)})`, usage);
+      }
       if (message.stop_reason === "refusal") return fail("refused", "The model declined to write this memo", usage);
       if (message.stop_reason === "max_tokens") return fail("truncated", "The draft was cut off at the output limit", usage);
       const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
@@ -97,69 +103,106 @@ export interface BatchOptions {
   now?: () => Date;
   /** How long to wait for a cancelled batch to end before giving up on its results. */
   cancelGraceMs?: number;
+  /** Identity checks the filing reader asks for (scripts/refresh/filingReaderRun.ts); the memo drafts do without them. */
+  strict?: Strict;
 }
 
+/**
+ * The filing reader's identity checks on a batch and its results, as the memo lane's review batches have them
+ * (providers/openai.ts readBatchRows): the batch's id is a Message Batches id and polling returns the same batch; a
+ * result naming a request the batch did not send means none of its results are this batch's; a request with two
+ * results has neither; each answer comes from the model asked (or one of its dated snapshots), reports its usage and
+ * stops for a reason the reader knows. Every failure but the stop reason leaves the request's billing unknown.
+ */
+export interface Strict { model: string }
+/** A Message Batches id. */
+export const MESSAGE_BATCH_ID = /^msgbatch_[A-Za-z0-9]{1,120}$/;
+const STOP_REASONS: ReadonlySet<string> = new Set(["end_turn", "refusal", "max_tokens"]);
+/** Whether an answer came from the model asked: the model itself or one of its dated snapshots. */
+export const fromModel = (got: unknown, model: string) => typeof got === "string" && (got === model || got.startsWith(model + "-"));
+
 export function batchDrafter(batches: BatchClient, drafter: Drafter, options: BatchOptions = {}): DraftProvider {
+  return {
+    draft: (jobs: readonly Job[], deadline: Date) => runBatch(batches, jobs.map((job) => ({
+      custom_id: job.id,
+      params: {
+        model: drafter.model,
+        max_tokens: drafter.maxTokens,
+        system: job.system,
+        output_config: { effort: drafter.effort, format: MEMO_FORMAT },
+        messages: [{ role: "user", content: job.user }],
+      },
+    })), deadline, options, "drafting"),
+  };
+}
+
+/**
+ * One batch of requests, polled until it ends or the deadline: then it is cancelled, and given `cancelGraceMs` to end.
+ * Resolves with one outcome per request, matched by custom_id, in any order. Nothing is sent once the deadline has
+ * passed. Throws only when the batch could not be created (batchFailure classifies that error). The memo lane's drafts
+ * and the filing reader's reads (scripts/refresh/filingReaderRun.ts) both go through here.
+ */
+export async function runBatch(batches: BatchClient, requests: readonly Anthropic.Messages.BatchCreateParams.Request[], deadline: Date,
+  options: BatchOptions = {}, purpose = "batch"): Promise<Outcome[]> {
   const pollMs = options.pollMs ?? 60_000;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const now = options.now ?? (() => new Date());
   const grace = options.cancelGraceMs ?? 10 * 60_000;
-  return {
-    async draft(jobs: readonly Job[], deadline: Date): Promise<Outcome[]> {
-      if (!jobs.length) return [];
-      // Nothing is sent once the deadline has passed: it would be cancelled at once and could still be billed.
-      if (now() >= deadline) return jobs.map((job) => ({ id: job.id, ok: false, kind: "timeout", message: "Not sent: the drafting deadline had passed", usage: NO_USAGE }));
-      const batch = await batches.create({
-        requests: jobs.map((job) => ({
-          custom_id: job.id,
-          params: {
-            model: drafter.model,
-            max_tokens: drafter.maxTokens,
-            system: job.system,
-            output_config: { effort: drafter.effort, format: MEMO_FORMAT },
-            messages: [{ role: "user", content: job.user }],
-          },
-        })),
-      });
-      // From here the batch exists: a failed read is retried at the next poll, never treated as nothing sent.
-      let ended = batch.processing_status === "ended";
-      let timedOut = false;
-      let giveUpAt = Infinity;
-      while (!ended) {
-        if (!timedOut && now() >= deadline) {
-          timedOut = true;
-          giveUpAt = now().getTime() + grace;
-          try {
-            ended = (await batches.cancel(batch.id)).processing_status === "ended";
-          } catch {
-            // Cancelling is asked again only by the batch's own end or expiry; its requests stay unknown until read.
-          }
-          if (ended) break;
-        }
-        if (timedOut && now().getTime() >= giveUpAt) break;
-        await sleep(timedOut ? Math.min(pollMs, 15_000) : pollMs);
-        try {
-          ended = (await batches.retrieve(batch.id)).processing_status === "ended";
-        } catch {
-          // A poll that failed is tried again at the next interval.
-        }
+  const jobs = requests.map((request) => ({ id: request.custom_id }));
+  if (!jobs.length) return [];
+  // Nothing is sent once the deadline has passed: it would be cancelled at once and could still be billed.
+  if (now() >= deadline) return jobs.map((job) => ({ id: job.id, ok: false, kind: "timeout", message: `Not sent: the ${purpose} deadline had passed`, usage: NO_USAGE }));
+  const strict = options.strict;
+  const mismatch = (message: string): Outcome[] => jobs.map((job) => ({ id: job.id, ok: false, kind: "mismatch", message, usage: null }));
+  const batch = await batches.create({ requests: [...requests] });
+  // A batch whose id is not one may still have been created and run: every request's billing is unknown.
+  if (strict && (typeof batch?.id !== "string" || !MESSAGE_BATCH_ID.test(batch.id))) return mismatch("The API's answer to the batch is not a Message Batches id");
+  // From here the batch exists: a failed read is retried at the next poll, never treated as nothing sent.
+  let ended = batch.processing_status === "ended";
+  let timedOut = false;
+  let giveUpAt = Infinity;
+  let foreign: string | null = null;
+  while (!ended) {
+    if (!timedOut && now() >= deadline) {
+      timedOut = true;
+      giveUpAt = now().getTime() + grace;
+      try {
+        ended = (await batches.cancel(batch.id)).processing_status === "ended";
+      } catch {
+        // Cancelling is asked again only by the batch's own end or expiry; its requests stay unknown until read.
       }
-      const ids = new Set(jobs.map((job) => job.id));
-      const outcomes = new Map<string, Outcome>();
-      if (ended) {
-        try {
-          for await (const row of await batches.results(batch.id)) {
-            if (ids.has(row.custom_id) && !outcomes.has(row.custom_id)) outcomes.set(row.custom_id, readResult(row, timedOut));
-          }
-        } catch {
-          // The rows not read stay unknown.
-        }
+      if (ended) break;
+    }
+    if (timedOut && now().getTime() >= giveUpAt) break;
+    await sleep(timedOut ? Math.min(pollMs, 15_000) : pollMs);
+    try {
+      const seen = await batches.retrieve(batch.id);
+      if (strict && seen?.id !== batch.id) { foreign = "Polling the batch returned another batch"; break; }
+      ended = seen.processing_status === "ended";
+    } catch {
+      // A poll that failed is tried again at the next interval.
+    }
+  }
+  if (foreign) return mismatch(foreign);
+  const ids = new Set(jobs.map((job) => job.id));
+  const outcomes = new Map<string, Outcome>();
+  const twice = new Set<string>();
+  if (ended) {
+    try {
+      for await (const row of await batches.results(batch.id)) {
+        if (!ids.has(row.custom_id)) { if (strict) foreign ??= "A result names a request this batch did not send"; continue; }
+        if (outcomes.has(row.custom_id)) { if (strict) twice.add(row.custom_id); continue; }
+        outcomes.set(row.custom_id, readResult(row, timedOut, strict));
       }
-      // No result line, or a batch that never ended: the request may have run, so its billing is unknown.
-      return jobs.map((job) => outcomes.get(job.id) ?? { id: job.id, ok: false, kind: "timeout",
-        message: ended ? "No result was read for this request" : "The batch had not ended when the lane stopped waiting", usage: null });
-    },
-  };
+    } catch {
+      // The rows not read stay unknown.
+    }
+  }
+  if (foreign) return mismatch(foreign);
+  for (const id of twice) outcomes.set(id, { id, ok: false, kind: "mismatch", message: "Two results for this request", usage: null });
+  // No result line, or a batch that never ended: the request may have run, so its billing is unknown.
+  return jobs.map((job) => outcomes.get(job.id) ?? { id: job.id, ok: false, kind: "timeout",
+    message: ended ? "No result was read for this request" : "The batch had not ended when the lane stopped waiting", usage: null });
 }
 
 /**

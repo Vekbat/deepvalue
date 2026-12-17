@@ -34,20 +34,36 @@ export type RecordKind = "reserve" | "actual" | "unknown" | "pending";
 
 /** An OpenAI batch id, as a pending record and a settle name it. */
 export const BATCH_NAME = /^batch_[A-Za-z0-9]+$/;
+/** The steps of the lane job that call a paid API (.github/workflows/memos.yml). */
+export const PAID_STEPS = ["Draft (Anthropic Batches)", "Review (OpenAI)"] as const;
+export const LANE_JOB = "lane";
+
+/**
+ * One ledger: the prefix of its records' names, and the job and paid steps of its workflow whose runs it reads. The memo
+ * lane's is the default everywhere below; the filing reader (scripts/refresh/filingReaderRun.ts) keeps its own, read
+ * from .github/workflows/refresh.yml, with the same rules.
+ */
+export interface LedgerSpec { prefix: string; job: string; paidSteps: readonly string[] }
+export const MEMO_LEDGER: LedgerSpec = { prefix: "memo-ledger", job: LANE_JOB, paidSteps: PAID_STEPS };
+
 /**
  * `memo-ledger-2026-12-r123456789-a1-reserve-6000`: the month, the run and attempt, the kind and the amount in cents.
  * A pending record names its batch: `memo-ledger-2026-12-r123-a1-pending-batch_abc-4200`.
  */
-const LEDGER = /^memo-ledger-(\d{4}-\d{2})-r(\d+)-a(\d+)-(reserve|actual|unknown|pending)-(?:(batch_[A-Za-z0-9]+)-)?(\d+)$/;
+const ledgerPattern = (spec: LedgerSpec) => new RegExp(`^${prefixOf(spec)}-(\\d{4}-\\d{2})-r(\\d+)-a(\\d+)-(reserve|actual|unknown|pending)-(?:(batch_[A-Za-z0-9]+)-)?(\\d+)$`);
 /**
  * `memo-ledger-2026-12-r200-a1-settle-r100-a1-batch_abc-1234`: run 200 attempt 1 settles batch_abc, left by run 100
  * attempt 1, at $12.34. `none` in place of the batch: the settled attempt recorded no pending batch.
  */
-const SETTLE = /^memo-ledger-(\d{4}-\d{2})-r(\d+)-a(\d+)-settle-r(\d+)-a(\d+)-(batch_[A-Za-z0-9]+|none)-(\d+)$/;
+const settlePattern = (spec: LedgerSpec) => new RegExp(`^${prefixOf(spec)}-(\\d{4}-\\d{2})-r(\\d+)-a(\\d+)-settle-r(\\d+)-a(\\d+)-(batch_[A-Za-z0-9]+|none)-(\\d+)$`);
+function prefixOf(spec: LedgerSpec): string {
+  if (!/^[a-z]+(?:-[a-z]+)*$/.test(spec.prefix)) throw new LedgerError("A ledger prefix is lower-case words joined by hyphens");
+  return spec.prefix;
+}
 
-export function ledgerName(month: string, runId: string, attempt: string, kind: RecordKind, cents: number, batch?: string | null): string {
+export function ledgerName(month: string, runId: string, attempt: string, kind: RecordKind, cents: number, batch?: string | null, spec: LedgerSpec = MEMO_LEDGER): string {
   if ((kind === "pending") !== Boolean(batch) || (batch && !BATCH_NAME.test(batch))) throw new LedgerError("A pending record, and only a pending record, names its batch");
-  return `memo-ledger-${month}-r${runId}-a${attempt}-${kind}-${batch ? batch + "-" : ""}${cents}`;
+  return `${prefixOf(spec)}-${month}-r${runId}-a${attempt}-${kind}-${batch ? batch + "-" : ""}${cents}`;
 }
 export function settleName(month: string, runId: string, attempt: string, settled: { run: string | number; attempt: string | number; batch: string | null }, cents: number): string {
   if (settled.batch !== null && !BATCH_NAME.test(settled.batch)) throw new LedgerError("A settle names a batch id in OpenAI's form, or none");
@@ -56,10 +72,6 @@ export function settleName(month: string, runId: string, attempt: string, settle
 
 /** How long after a run's lane job ended a review batch it left running can still be billed: 24 hours and a margin. */
 const BATCH_TAIL_MS = 25 * 3600_000;
-
-/** The steps of the lane job that call a paid API (.github/workflows/memos.yml). */
-export const PAID_STEPS = ["Draft (Anthropic Batches)", "Review (OpenAI)"] as const;
-export const LANE_JOB = "lane";
 
 /** One attempt's lane job, as GitHub's jobs API lists it. */
 export interface LaneJob {
@@ -109,11 +121,11 @@ function monthsBetween(from: Date, to: Date): string[] {
 }
 
 /** Whether a lane job may have called a paid API: a paid step started, or the job ran and GitHub gave no steps. */
-export function mayHaveSpent(job: LaneJob | undefined): boolean {
+export function mayHaveSpent(job: LaneJob | undefined, paidSteps: readonly string[] = PAID_STEPS): boolean {
   if (!job) return false;
   const ran = job.started !== null && job.conclusion !== "skipped" && job.status !== "queued" && job.status !== "waiting" && job.status !== "pending";
   if (!job.steps.length) return ran;
-  return job.steps.some((step) => (PAID_STEPS as readonly string[]).includes(step.name) &&
+  return job.steps.some((step) => paidSteps.includes(step.name) &&
     step.conclusion !== "skipped" && !["queued", "pending", "waiting"].includes(step.status));
 }
 
@@ -127,8 +139,9 @@ export interface Settle { by: number; byAttempt: number; run: number; attempt: n
  * wrote it. Keyed by the batch it settles, never by which run is older: a re-run of an old run may collect a newer
  * run's batch. A settle an attempt wrote for itself is not read.
  */
-export function settlements(runs: readonly LedgerRun[]): Settle[] {
+export function settlements(runs: readonly LedgerRun[], spec: LedgerSpec = MEMO_LEDGER): Settle[] {
   const settles: Settle[] = [];
+  const SETTLE = settlePattern(spec);
   for (const run of runs) {
     for (const name of run.artifacts) {
       const match = SETTLE.exec(name);
@@ -144,8 +157,9 @@ export function settlements(runs: readonly LedgerRun[]): Settle[] {
 }
 
 /** An attempt's own records in cents, by kind, as the ledger names list them, and the batch its pending record names. */
-export function recordsOf(run: LedgerRun, attempt: number): Partial<Record<RecordKind, number>> & { batch?: string } {
+export function recordsOf(run: LedgerRun, attempt: number, spec: LedgerSpec = MEMO_LEDGER): Partial<Record<RecordKind, number>> & { batch?: string } {
   const out: Partial<Record<RecordKind, number>> & { batch?: string } = {};
+  const LEDGER = ledgerPattern(spec);
   for (const name of run.artifacts) {
     const match = LEDGER.exec(name);
     if (!match || Number(match[2]) !== run.id || Number(match[3]) !== attempt) continue;
@@ -161,11 +175,13 @@ export function recordsOf(run: LedgerRun, attempt: number): Partial<Record<Recor
  * recorded one. `self` is the attempt reading the ledger, which has not spent yet. Throws LedgerError when the
  * history cannot be verified; the caller then spends nothing.
  */
-export function readLedger(runs: readonly LedgerRun[], month: string, now: Date, self?: { run: number; attempt: number }): Ledger {
+export function readLedger(runs: readonly LedgerRun[], month: string, now: Date, self?: { run: number; attempt: number },
+  spec: LedgerSpec = MEMO_LEDGER): Ledger {
   const entries: LedgerEntry[] = [];
   let cents = 0;
   const seen = new Set<number>();
-  const settles = settlements(runs);
+  const settles = settlements(runs, spec);
+  const LEDGER = ledgerPattern(spec);
   /** The settled amount for the batch an attempt left pending, the larger of two settles; undefined when none. */
   const settledFor = (run: number, attempt: number, batch: string | undefined) => {
     const amounts = settles.filter((s) => s.run === run && s.attempt === attempt && batch !== undefined && s.batch === batch).map((s) => s.cents);
@@ -197,7 +213,7 @@ export function readLedger(runs: readonly LedgerRun[], month: string, now: Date,
       if (self && run.id === self.run && attempt === self.attempt) continue;
       const record = records.get(attempt);
       const job = run.lane.find((j) => j.attempt === attempt);
-      const spent = mayHaveSpent(job);
+      const spent = mayHaveSpent(job, spec.paidSteps);
       if (!record && !spent) continue;
       const started = new Date(job?.started ?? run.created);
       let ended = job?.completed ? new Date(job.completed) : now;

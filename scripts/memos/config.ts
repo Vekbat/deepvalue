@@ -101,9 +101,12 @@ export const OPENAI_CACHE = { read: 0.05, write: 1.25 } as const;
 /**
  * The rates the lane was checked against (Dec 17, 2026), per million tokens: OpenAI's Batch rate for gpt-6.3-astra and
  * Anthropic's list rate for Claude Sonnet 5.5 (its Batches bill half). A lower price would let a run admit memos it
- * cannot pay for, so it is refused unless DEEPVALUE_MEMO_PRICE_OVERRIDE is true, and then said in every plan.
+ * cannot pay for, so it is refused unless DEEPVALUE_MEMO_PRICE_OVERRIDE is true, and then said in every plan. The AI
+ * filing reader (scripts/refresh/filingReader.ts) prices its first reads at no less than the drafter's rate, and its
+ * second reads at no less than Anthropic's list rate for Claude Opus 5.5 (`secondReaderList`).
  */
-export const VERIFIED_PRICES = { reviewerBatch: { input: 4, output: 20 }, drafterList: { input: 2, output: 10 } } as const;
+export const VERIFIED_PRICES = { reviewerBatch: { input: 4, output: 20 }, drafterList: { input: 2, output: 10 },
+  secondReaderList: { input: 4, output: 20 } } as const;
 const below = (price: { input: number; output: number }, floor: { input: number; output: number }) => price.input < floor.input || price.output < floor.output;
 
 /**
