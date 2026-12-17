@@ -67,16 +67,18 @@ describe("read-only SEC submission window", () => {
       { ...row(4), items: "2.01,private text" }, { ...row(5), items: "9.99" },
       { ...row(6, "8-K/A"), items: "5" }, { ...row(7, "6-K"), items: "2.02" });
     const { events } = inspectFilingQueue(input, cik, previous, session);
-    expect(events.map(e => [e.form, e.classification, e.items])).toEqual([
-      ["S-4/A", "transaction", []], ["8-K12B", "financing", ["2.03", "9.01"]],
-      ["OTHER", "other", []], ["8-K", "other", []], ["8-K", "other", []],
-      ["8-K/A", "other", []], ["6-K", "other", []],
+    // A current report's unreadable item list keeps every code it names, a tripwire above all, and is marked unread so
+    // its issuer withholds (review of bd9f9a51: "2.01,private text" lost Item 2.01). Unknown text is never echoed.
+    expect(events.map(e => [e.form, e.classification, e.items, e.unreadItems ?? false])).toEqual([
+      ["S-4/A", "transaction", [], false], ["8-K12B", "financing", ["2.03", "9.01"], false],
+      ["OTHER", "other", [], false], ["8-K", "transaction", ["2.01"], true], ["8-K", "other", [], true],
+      ["8-K/A", "other", [], true], ["6-K", "other", [], false],
     ]);
     expect(JSON.stringify(events)).not.toMatch(/private/i);
     const missing = fixture(row(1, "8-K"));
     delete missing.filings.recent.items;
     expect(inspectFilingQueue(missing, cik, previous, session).events).toMatchObject([
-      { form: "8-K", accession: id(1), classification: "other", items: [] },
+      { form: "8-K", accession: id(1), classification: "other", items: [], unreadItems: true },
     ]);
     missing.filings.recent.items = [null];
     expect(() => inspectFilingQueue(missing, cik, previous, session)).toThrow();

@@ -15,6 +15,8 @@ export type FilingCitation = {
   filed: string;
   items: readonly string[];
   classification: string;
+  /** A current report whose item list was not read in full: `items` are the codes it does name. */
+  unreadItems?: boolean;
 };
 /** The headline the site last published before the hold, from that release's Terminal row. */
 export type HeldValuation = {
@@ -143,7 +145,7 @@ export function formName(form: string): string {
 }
 
 export function filingLabel(event: FilingCitation): string {
-  const items = event.items.length ? " items " + event.items.join(", ") : "";
+  const items = (event.items.length ? " items " + event.items.join(", ") : "") + (event.unreadItems ? " (item list unreadable)" : "");
   return formName(event.form) + items + " filed " + day(event.filed) + " (SEC " + event.accession + ")";
 }
 

@@ -76,11 +76,17 @@ const currentReport = /^8-K(?:12B|12G3|15D5)?(?:\/A)?$/;
 const dealForms = new Set(["S-4", "F-4", "425", "SC TO-T", "SC TO-I", "SC TO-C", "SC 14D9", "PREM14A", "DEFM14A"]);
 const itemCode = z.string().regex(/^(?:1\.0[1-5]|2\.0[1-6]|3\.0[1-3]|4\.0[12]|5\.0[1-8]|6\.0[1-6]|[789]\.01)$/);
 
-function normalizedItems(form: string, raw: string): string[] {
-  if (!currentReport.test(form) || !raw || raw.length > 512) return [];
-  const codes = raw.trim().split(/\s*[,;]\s*|\s+/);
-  // Never infer a partial classification from an unfamiliar or mixed text field.
-  return codes.every(code => itemCode.safeParse(code).success) ? [...new Set(codes)].sort() : [];
+/**
+ * A current report's items as listed: every code the list names that is an item, and whether the list was unreadable
+ * (`unread`): empty, overlong, or naming anything else. An unreadable list never loses a code it does name, a tripwire
+ * item above all ("2.01,9.01,UNKNOWN" keeps 2.01 and 9.01), and the filing withholds its issuer (filingRules.ts), so
+ * a list the queue cannot read in full is never published on the filed statements as a filing no rule covers.
+ */
+function normalizedItems(form: string, raw: string): { items: string[]; unread: boolean } {
+  if (!currentReport.test(form)) return { items: [], unread: false };
+  const codes = new Set(raw.slice(0, 4096).trim().split(/\s*[,;]\s*|\s+/).filter(Boolean));
+  const items = [...codes].filter(code => itemCode.safeParse(code).success).sort();
+  return { items, unread: !codes.size || raw.length > 512 || items.length !== codes.size };
 }
 
 // A routing hint only. Keep all items when several categories apply.
@@ -104,8 +110,11 @@ export const EventEntry = z.strictObject({
   period: z.union([date, z.literal("")]),
   classification: z.enum(["transaction", "results", "financing", "other"]),
   items: z.array(itemCode).max(64).refine(items => items.every((code, i) => !i || code > items[i - 1])),
+  /** Set only on a current report whose item list could not be read in full (normalizedItems): it withholds. */
+  unreadItems: z.literal(true).optional(),
 }).refine(row => (!/^(20|40)-F(\/A)?$/.test(row.form) || ended(row)) &&
-  (!row.items.length || currentReport.test(row.form)) && row.classification === classify(row.form, row.items));
+  (!row.items.length || currentReport.test(row.form)) && (!row.unreadItems || currentReport.test(row.form)) &&
+  row.classification === classify(row.form, row.items));
 export type PeriodicTarget = z.infer<typeof PeriodicEntry>;
 export type EventTarget = z.infer<typeof EventEntry>;
 type FilingQueue = { catchUp?: PeriodicTarget[]; periodic: PeriodicTarget[]; events: EventTarget[]; deferred: string[] };
@@ -185,8 +194,9 @@ export function inspectFilingQueue(input: unknown, cik: string, previousSession:
       // surface says so ("SEC filing amendment"), like any event amendment.
       const known = eventForms.has(baseForm(form)) && !(LATER_FORMS.includes(baseForm(form)) && december.has(accession));
       const label = known ? form : form.endsWith("/A") ? "OTHER/A" : "OTHER";
-      const items = normalizedItems(label, rawItems);
-      const target = EventEntry.safeParse({ ...entry, form: label, items, classification: classify(label, items) });
+      const { items, unread } = normalizedItems(label, rawItems);
+      const target = EventEntry.safeParse({ ...entry, form: label, items, ...(unread ? { unreadItems: true } : {}),
+        classification: classify(label, items) });
       if (!target.success) throw Error("Invalid SEC event metadata");
       if (!deferred) changes.events.push(target.data);
     }

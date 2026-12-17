@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { digest } from "@/data/contentDigest";
+import { filingLabel } from "@/data/universe/filingHolds";
 import { filingRoute, noteKind } from "@/data/universe/filingRules";
+import directory from "../../scripts/refresh/issuer-baseline.json";
 import { decemberReviews } from "../../scripts/refresh/reviewedEvents";
-import type { EventTarget } from "../../scripts/refresh/submissionWindow";
+import { Activity } from "../../scripts/refresh/secActivity";
+import { EventEntry, inspectFilingQueue, type EventTarget } from "../../scripts/refresh/submissionWindow";
+import { reviewTransactions } from "../../scripts/refresh/transactionReview";
 
 type Row = { symbol: string; secForm?: string; event: EventTarget };
 const { events } = JSON.parse(readFileSync("tests/refresh/fixtures/december-events-2026-12.json", "utf8")) as { events: Row[] };
@@ -12,6 +16,7 @@ const { events } = JSON.parse(readFileSync("tests/refresh/fixtures/december-even
 // Every filing a rule publishes, cleared or with a deal note, was decided by the reviewer as one of these, never
 // withheld and never given a filed-statements note. "no-impact" is the reviewer's decision on one Item 5.04 blackout
 // notice, which the meeting-item rule (unchanged from before P1) clears.
+const EXPECTED = new Set(directory.map(r => r.cik_str)).size;
 const publishable = new Set(["governance", "historical", "registration", "pending", "share-record", "reconciled", "no-impact"]);
 
 it("binds each December decision to the exact filing it reviewed", () => {
@@ -108,4 +113,54 @@ it("routes an original 8-K with Item 2.02 and at most 7.01 and 9.01 as an earnin
     ["8-K", ["7.01", "9.01"]], ["8-K", ["2.02", "2.05", "9.01"]]];
   for (const [form, items] of others)
     expect(filingRoute(filing(form, items, items.includes("2.02") ? "results" : "other")).kind, form + " " + items.join()).toBe("review");
+});
+
+// Review of bd9f9a51: an 8-K listing "2.01,9.01,UNKNOWN" lost every item, so its Item 2.01 tripwire was not seen and
+// the generic note (D6) published it on the filed statements. A list the queue cannot read in full keeps every code
+// it does name and withholds the issuer.
+const page = (form: string, items: string) => ({ cik: "0000002969", filings: { files: [], recent: {
+  accessionNumber: ["0000002969-26-000777"], filingDate: ["2026-12-15"], acceptanceDateTime: ["2026-12-15T20:00:00.000Z"],
+  form: [form], reportDate: ["2026-12-15"], items: [items], primaryDocDescription: [""], isXBRL: [0], isInlineXBRL: [0],
+} } });
+const queued = (form: string, items: string) =>
+  inspectFilingQueue(page(form, items), "0000002969", "2026-12-11", "2026-12-18").events;
+
+it.each([
+  // [form, raw item list, items kept, rule]
+  ["8-K", "2.01,9.01,UNKNOWN", ["2.01", "9.01"], "Item 2.01, completed acquisition or disposition"],
+  ["8-K", "UNKNOWN, 2.01", ["2.01"], "Item 2.01, completed acquisition or disposition"],
+  ["8-K/A", "4.02;Item", ["4.02"], "Item 4.02, non-reliance on filed statements"],
+  ["8-K", "8.01,9.01,10.01", ["8.01", "9.01"], "item list unreadable"],
+  ["8-K", "2.02 9.01 x", ["2.02", "9.01"], "item list unreadable"],
+  ["8-K", "Item 2.02", ["2.02"], "item list unreadable"],
+  ["8-K", "", [], "item list unreadable"],
+  ["8-K", "  ", [], "item list unreadable"],
+  ["8-K", "8.01," + "9.01,".repeat(120), ["8.01", "9.01"], "item list unreadable"],
+  ["8-K12B", "garbage", [], "item list unreadable"],
+])("withholds %s with item list %j, keeping %j", (form, raw, items, rule) => {
+  const [event] = queued(form, raw);
+  expect([event.items, event.unreadItems]).toEqual([items, true]);
+  expect(filingRoute(event)).toEqual({ kind: "withhold", rule });
+  expect(noteKind(event)).toBeNull();
+  // The weekly review withholds the issuer, never a generic note (D6), and names the rule.
+  const review = reviewTransactions(Activity.parse({ schema: 2, previous: "2026-12-11", session: "2026-12-18",
+    sampled: "2026-12-18T23:00:00.000Z", digest: "a".repeat(64), expected: EXPECTED, checked: EXPECTED, interrupted: false,
+    failures: [], changes: [{ symbol: "APD", deferred: { count: 0, example: null }, reports: [], queue: [event],
+      periodic: { count: 0, example: null }, events: { count: 1, example: event.accession } }] }), [], undefined, []);
+  expect([review.filedBasis, review.site, review.pending.map(p => p.ticker)]).toEqual([[], [], ["APD"]]);
+  expect(review.holds[0]).toContain("withholds APD by rule (" + rule + ")");
+  expect(filingLabel(event)).toContain("(item list unreadable)");
+});
+
+it("reads a well-formed item list exactly as before and marks nothing unread", () => {
+  for (const [raw, items] of [["2.02,9.01", ["2.02", "9.01"]], ["9.01, 2.02", ["2.02", "9.01"]], ["8.01 9.01", ["8.01", "9.01"]],
+    ["5.02;5.02", ["5.02"]]] as const) {
+    const [event] = queued("8-K", raw);
+    expect([event.items, "unreadItems" in event], raw).toEqual([items, false]);
+  }
+  // A form that lists no items never carries the mark.
+  for (const form of ["DEF 14A", "425", "SCHEDULE 13G"]) expect("unreadItems" in queued(form, "")[0], form).toBe(false);
+  // Only a current report may carry it.
+  const [event] = queued("8-K", "2.01,UNKNOWN");
+  expect(EventEntry.safeParse({ ...event, form: "425", items: [], classification: "transaction" }).success).toBe(false);
 });

@@ -57,7 +57,7 @@ const RELEASE_ITEMS = new Set(["2.02", "7.01"]);
 const base = (form: string) => form.replace(/\/A$/, "");
 const amended = (form: string) => form.endsWith("/A");
 
-type Filing = { form: string; items: readonly string[]; classification: string };
+type Filing = { form: string; items: readonly string[]; classification: string; unreadItems?: boolean };
 
 /** The standing rule for one filing, from its form, items and classification. */
 export function filingRoute(event: Filing): Route {
@@ -66,6 +66,9 @@ export function filingRoute(event: Filing): Route {
   if (base(form) === "OTHER") return { kind: "withhold", rule: "unrecognised SEC form" };
   const tripwire = event.items.find(item => item in TRIPWIRE_ITEMS);
   if (tripwire) return { kind: "withhold", rule: "Item " + tripwire + ", " + TRIPWIRE_ITEMS[tripwire] };
+  // A current report whose item list the queue could not read in full (empty, overlong or naming anything else): what
+  // it reports is unknown, so it withholds, keeping any tripwire it does name (above, scripts/refresh/submissionWindow.ts).
+  if (event.unreadItems) return { kind: "withhold", rule: "item list unreadable" };
   if (base(form) in WITHHELD) return { kind: "withhold", rule: WITHHELD[base(form)] };
   // Holder filings. A passive holder's Schedule 13G (or its amendment) is about the issuer's holders, never its accounts.
   // A Schedule 13D may be the issuer's own stake in another company: its document decides (subject clears, filer withholds).
