@@ -16,7 +16,10 @@ import {
 } from "../helpers/memoLane";
 
 const TICKERS = ["A", "AAPL", "ABBV", "ABNB", "ABT", "ACGL", "ACN", "ADBE", "ADI", "ADM"];
-const later = () => new Date(Date.now() + 3_600_000);
+// One clock for every step, whatever the real date: the plan's month, the deadlines and the drafts' and reviews' times.
+const NOW = Date.parse("2026-12-18T15:00:00Z");
+const testNow = () => new Date(NOW);
+const later = () => new Date(NOW + 3_600_000);
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
 function planFor(tickers: readonly string[], options: { env?: Record<string, string>; keys?: typeof KEYS; monthToDate?: number | null; open?: string | null; held?: string[] } = {}) {
@@ -31,8 +34,8 @@ async function runLane(tickers: readonly string[], drafter = mockDrafter(), revi
   const planned = planFor(tickers, options);
   const p = options.mutate ? options.mutate(planned.p) : planned.p;
   const { stale, cfg } = planned;
-  const drafts = await draft(p, stale.rewrite, cfg, drafter.provider, { deadline: later(), classify: batchFailure });
-  const reviews = await review(p, drafts, stale.rewrite, cfg, reviewer.provider);
+  const drafts = await draft(p, stale.rewrite, cfg, drafter.provider, { deadline: later(), classify: batchFailure, now: testNow });
+  const reviews = await review(p, drafts, stale.rewrite, cfg, reviewer.provider, { now: testNow });
   const result = await assemble({ plan: p, drafts, reviews, stale, saved: SAVED, config: cfg, savedOn: "2026-12-19" });
   return { p, drafts, reviews, result, drafter, reviewer, cfg, stale };
 }
@@ -350,9 +353,9 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
 
   it("starts no review after the review deadline, and records why", async () => {
     const { p, stale, cfg } = planFor(TICKERS.slice(0, 2));
-    const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: later(), classify: batchFailure });
+    const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: later(), classify: batchFailure, now: testNow });
     const reviewer = mockReviewer();
-    const reviews = await review(p, drafts, stale.rewrite, cfg, reviewer.provider, { deadline: new Date(0) });
+    const reviews = await review(p, drafts, stale.rewrite, cfg, reviewer.provider, { deadline: new Date(0), now: testNow });
     expect(reviewer.calls).toEqual([]);
     expect(reviews.records.filter((r) => r.planted).map((r) => r.attempts)).toEqual(Array(3).fill([{ kind: "timeout", detail: ["Not started before the review deadline"] }]));
     const result = await assemble({ plan: p, drafts, reviews, stale, saved: SAVED, config: cfg, savedOn: "2026-12-19" });
@@ -460,6 +463,24 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
     const drafter = mockDrafter((job) => fail(job.id, "expired", NO_USAGE));
     const lane = await runLane(TICKERS.slice(0, 2), drafter);
     expect(lane.drafts).toMatchObject({ spent: 0, unknown: { requests: 0, dollars: 0 } });
+  });
+});
+
+describe("memo lane: the tests' clock", () => {
+  it("drafts, reviews and publishes the same whatever the real date: in January, and in the last second of December", async () => {
+    // Before the clock was injected, a January system clock failed 15 of these tests: the plan said December and the
+    // drafts and reviews read the real month.
+    for (const at of ["2027-01-15T12:00:00Z", "2026-12-31T23:59:59Z", "2027-03-01T00:00:00Z"]) {
+      vi.useFakeTimers({ now: Date.parse(at), toFake: ["Date"] });
+      try {
+        const lane = await runLane(["AAPL", "ABBV"]);
+        expect(lane.result.decision, at).toBe("publish");
+        expect(lane.drafter.batches).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+        if (process.env.TEST_NOW) vi.useFakeTimers({ now: Date.parse(process.env.TEST_NOW), toFake: ["Date"], shouldAdvanceTime: true });
+      }
+    }
   });
 });
 

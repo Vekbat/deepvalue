@@ -38,6 +38,8 @@ import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, che
 import { resultSummary, statusReport } from "./status";
 
 const env = process.env;
+/** The one clock every step reads: months, deadlines, windows and dates all come from it. */
+const clock = () => new Date();
 const dir = env.MEMO_LANE_DIR || join(env.RUNNER_TEMP || tmpdir(), "memo-lane");
 mkdirSync(dir, { recursive: true });
 const file = (name: string) => join(dir, name);
@@ -142,7 +144,7 @@ const self = () => ({ run: Number(env.GITHUB_RUN_ID ?? 0), attempt: Number(env.G
 /** The month's verified ledger, or why it cannot be read: then nothing is spent. */
 function ledger(month: string, reader?: { run: number; attempt: number }, runs?: () => LedgerRun[]): Ledger | { error: string } {
   try {
-    return readLedger((runs ?? (() => ledgerRuns(month)))(), month, new Date(), reader);
+    return readLedger((runs ?? (() => ledgerRuns(month)))(), month, clock(), reader);
   } catch (error) {
     return { error: error instanceof LedgerError ? error.message : "GitHub's run, job or artifact listings could not be read" };
   }
@@ -201,7 +203,7 @@ interface Collecting { month: string; target: { run: number; attempt: number }; 
  * counted for it (mode=plan); before that, this run waits (mode=wait). No paid call is made here.
  */
 async function collectFindStep() {
-  const month = monthOf(new Date());
+  const month = monthOf(clock());
   rmSync(file("runs.json"), { force: true });
   rmSync(file("collecting.json"), { force: true });
   let runs: ListedRun[];
@@ -231,7 +233,7 @@ async function collectFindStep() {
     output("mode", "read");
     return;
   }
-  if (Date.now() - Date.parse(target.created) < BATCH_WINDOW_MS) {
+  if (clock().getTime() - Date.parse(target.created) < BATCH_WINDOW_MS) {
     summary(`**Memo lane: no calls.** The review batch run ${target.run} left running could not be read yet; the next run tries again.`);
     output("mode", "wait");
     return;
@@ -270,7 +272,7 @@ async function collectReadStep() {
     output("mode", "wait");
     return;
   }
-  const { batch, reviews } = await collectReviewBatch(found.batch, found.plan.config, fetchBatches(key));
+  const { batch, reviews } = await collectReviewBatch(found.batch, found.plan.config, fetchBatches(key), { now: clock });
   if (!reviews) {
     summary(`**Memo lane: no calls.** Review batch ${batch.batch} from run ${found.target.run}, sent ${batch.submitted}, is ${batch.status ?? "not readable now"}; a later run collects it. Nothing new is planned until then.`);
     output("mode", "wait");
@@ -306,7 +308,7 @@ async function planStep() {
   }
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
   const { historical, names } = savedSet();
-  const month = monthOf(new Date());
+  const month = monthOf(clock());
   // The ledger, the open proposals, main and the refresh are read only when the lane could otherwise spend.
   const ready = config.enabled && keys.anthropic && keys.openai && Object.keys(stale.rewrite).length > 0 && config.reviewer.price !== null;
   let spent: number | null | undefined;
@@ -349,10 +351,10 @@ async function draftStep() {
   if (p.decision !== "go") throw new Error("The plan made no calls; drafting is not allowed");
   if (!env.ANTHROPIC_API_KEY?.trim()) throw new Error("ANTHROPIC_API_KEY is missing in the draft step");
   // Written before any call: if this step then stops without recording its spend, the ledger keeps the reserve.
-  writeFileSync(file("draft.started"), new Date().toISOString() + "\n");
+  writeFileSync(file("draft.started"), clock().toISOString() + "\n");
   const stale = read<StaleList>("stale.json");
-  const deadline = new Date(Date.now() + p.config.batchDeadlineMinutes * 60_000);
-  const state = await draft(p, stale.rewrite, p.config, batchDrafter(sdkBatches(), p.config.drafter), { deadline, classify: batchFailure });
+  const deadline = new Date(clock().getTime() + p.config.batchDeadlineMinutes * 60_000);
+  const state = await draft(p, stale.rewrite, p.config, batchDrafter(sdkBatches(), p.config.drafter, { now: clock }), { deadline, classify: batchFailure, now: clock });
   write("drafts.json", state);
   const drafted = state.records.filter((r) => r.status === "drafted").length;
   const redrafted = state.records.filter((r) => r.attempts.length > 1).length;
@@ -364,14 +366,14 @@ async function reviewStep() {
   if (p.decision !== "go") throw new Error("The plan made no calls; reviewing is not allowed");
   const key = env.OPENAI_API_KEY?.trim();
   if (!key) throw new Error("OPENAI_API_KEY is missing in the review step");
-  writeFileSync(file("review.started"), new Date().toISOString() + "\n");
+  writeFileSync(file("review.started"), clock().toISOString() + "\n");
   const stale = read<StaleList>("stale.json");
   const drafts = read<DraftState>("drafts.json");
-  const deadline = new Date(Date.now() + p.config.reviewDeadlineMinutes * 60_000);
+  const deadline = new Date(clock().getTime() + p.config.reviewDeadlineMinutes * 60_000);
   if (p.config.reviewer.mode === "batch") {
     const run = env.GITHUB_RUN_ID ?? "0", attempt = env.GITHUB_RUN_ATTEMPT ?? "1";
     const { batch, reviews } = await submitReviewBatch(p, drafts, stale.rewrite, p.config, fetchBatches(key),
-      { deadline, run, attempt, save: (b) => write("review-batch.json", b) });
+      { deadline, run, attempt, now: clock, save: (b) => write("review-batch.json", b) });
     write("review-batch.json", batch);
     if (!reviews) {
       summary(`**Review:** batch ${batch.batch} (${batch.requests.length} reviews, ${p.config.reviewer.effort} effort) had not ended by the deadline; it is left running and a later run collects it. Until then each review counts at its ceiling.`);
@@ -382,7 +384,7 @@ async function reviewStep() {
     summary(`**Review (batch ${batch.batch ?? "not created"}, ${p.config.reviewer.effort} effort):** ${verdicts.filter((v) => v === "approve").length} approved, ${verdicts.filter((v) => v === "edits").length} with edits, ${verdicts.filter((v) => v === "reject").length} rejected. Cost ${money(reviews.spent)} from the API's usage${unknownNote(reviews.unknown)}.${batch.failure ? " " + batch.failure.message + "." : ""}`);
     return;
   }
-  const state = await review(p, drafts, stale.rewrite, p.config, responsesReviewer(p.config.reviewer, key), { deadline });
+  const state = await review(p, drafts, stale.rewrite, p.config, responsesReviewer(p.config.reviewer, key), { deadline, now: clock });
   write("reviews.json", state);
   const verdicts = state.records.filter((r) => !r.planted && r.verdict).map((r) => r.verdict!.verdict);
   summary(`**Review:** ${verdicts.filter((v) => v === "approve").length} approved, ${verdicts.filter((v) => v === "edits").length} with edits, ${verdicts.filter((v) => v === "reject").length} rejected. Cost ${money(state.spent)} from the API's usage${unknownNote(state.unknown)}.${state.note ? " " + state.note : ""}`);
@@ -410,7 +412,7 @@ async function assembleStep() {
   const reviews = stateOf<ReviewState>("reviews.json") ?? empty;
   const collected = stateOf<{ run: string; attempt: string }>("collected.json");
   const set = savedSet();
-  const result = await assemble({ plan: p, drafts, reviews, stale, saved: set.saved, config: p.config, savedOn: new Date().toISOString().slice(0, 10),
+  const result = await assemble({ plan: p, drafts, reviews, stale, saved: set.saved, config: p.config, savedOn: clock().toISOString().slice(0, 10),
     collected: collected ? { run: collected.run, attempt: collected.attempt } : null });
   write("result.json", { ...result, base: env.GITHUB_SHA ?? null, run: env.GITHUB_RUN_ID ?? null });
   // Only the rewritten set is written; the historical set never changes.
@@ -525,7 +527,7 @@ function lastRecord(runs: ListedRun[]): { last: LaneResult | null; keys: { anthr
 
 async function statusStep() {
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
-  const month = monthOf(new Date());
+  const month = monthOf(clock());
   let runs: ListedRun[] | null = null;
   try { runs = ledgerRuns(month); } catch { runs = null; }
   const spend = runs ? ledger(month, undefined, () => runs!) : { error: "GitHub's run, job or artifact listings could not be read" };

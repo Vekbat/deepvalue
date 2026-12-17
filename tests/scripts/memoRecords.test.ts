@@ -17,7 +17,10 @@ import { latestResult, pendingArtifact, pendingBatches, ResultRecord, resultArti
 import { approve, config, KEYS, mockDrafter, NAMES, reject, SAVED, staleList } from "../helpers/memoLane";
 
 const REPO = "Vekbat/deepvalue";
-const MONTH = new Date().toISOString().slice(0, 7);
+// Every step here, in this process and in run.ts, reads one fixed clock (tests/helpers/fixedClock.mjs), whatever the real date.
+const NOW = Date.parse("2026-12-18T15:00:00Z");
+const testNow = () => new Date(NOW);
+const MONTH = "2026-12";
 const run = (id: number, artifacts: string[], extra: Partial<LedgerRun> = {}): LedgerRun & { live?: string[] } =>
   ({ id, attempts: 1, created: `2026-12-${String(10 + (id % 10)).padStart(2, "0")}T10:00:00Z`, lane: [], artifacts, main: true, ...extra });
 
@@ -46,7 +49,7 @@ describe("memo lane: which run's record is read", () => {
     expect(pendingBatches([a, { ...settledA, main: false }]).map((p) => p.run)).toEqual([200]);
     const forged = run(211, [settleName(MONTH, "210", "1", { run: 200, attempt: 1 }, 1)]);
     expect(() => pendingBatches([a, forged])).toThrow(LedgerError);
-    expect(() => readLedger([a, forged], MONTH, new Date())).toThrow(/Run 211 lists a ledger record for run 210/);
+    expect(() => readLedger([a, forged], MONTH, testNow())).toThrow(/Run 211 lists a ledger record for run 210/);
     // A settle only ever names an earlier run.
     const backwards = run(199, [settleName(MONTH, "199", "1", { run: 200, attempt: 1 }, 1)]);
     expect(pendingBatches([a, backwards]).map((p) => p.run)).toEqual([200]);
@@ -56,7 +59,7 @@ describe("memo lane: which run's record is read", () => {
     const stale = staleList(["AAPL"]);
     const cfg = config();
     const p = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "r", month: "2026-12" });
-    const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: new Date(Date.now() + 3_600_000), classify: batchFailure });
+    const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: new Date(NOW + 3_600_000), classify: batchFailure, now: testNow });
     const result = await assemble({ plan: p, drafts, reviews: { schema: 1, records: [], spent: 0, usage: drafts.usage, unknown: { requests: 0, dollars: 0 } },
       stale, saved: SAVED, config: cfg, savedOn: "2026-12-18" });
     const written = { ...result, base: "abc", run: "300" };
@@ -120,10 +123,13 @@ function windowStartOf(month: string): string {
   return new Date(Date.UTC(year, m - 2, 1)).toISOString().slice(0, 10);
 }
 
+const CLOCK = join(process.cwd(), "tests/helpers/fixedClock.mjs");
+
 function runStep(root: string, bin: string, step: string[], env: Record<string, string> = {}) {
-  const out = spawnSync(process.execPath, ["--conditions=react-server", "--import", "tsx", ...(env.FETCH_MOCK ? ["--import", env.FETCH_MOCK] : []), "scripts/memos/run.ts", ...step], {
+  const out = spawnSync(process.execPath, ["--conditions=react-server", "--import", "tsx", "--import", CLOCK, ...(env.FETCH_MOCK ? ["--import", env.FETCH_MOCK] : []),
+    "scripts/memos/run.ts", ...step], {
     encoding: "utf8", timeout: 120_000,
-    env: { NODE_ENV: "test", PATH: `${bin}:${process.env.PATH}`, HOME: root, MEMO_LANE_DIR: join(root, "lane"), GITHUB_OUTPUT: join(root, "output"),
+    env: { NODE_ENV: "test", FAKE_NOW: new Date(NOW).toISOString(), PATH: `${bin}:${process.env.PATH}`, HOME: root, MEMO_LANE_DIR: join(root, "lane"), GITHUB_OUTPUT: join(root, "output"),
       GITHUB_STEP_SUMMARY: join(root, "summary"), GITHUB_REPOSITORY: REPO, GITHUB_RUN_ID: "400", GITHUB_RUN_ATTEMPT: "1", ...env },
   });
   const read = (name: string) => { try { return readFileSync(join(root, name), "utf8"); } catch { return ""; } };
@@ -178,7 +184,7 @@ describe("memo lane: the collect step", () => {
     const stale = staleList(["AAPL", "ABBV"]);
     const cfg = config();
     const p = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "c", month: MONTH });
-    const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: new Date(Date.now() + 3_600_000), classify: batchFailure });
+    const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: new Date(NOW + 3_600_000), classify: batchFailure, now: testNow });
     let uploaded = "";
     const client: ReviewBatchClient = {
       upload: async (jsonl) => { uploaded = jsonl; return { id: "file-in" }; },
@@ -186,8 +192,9 @@ describe("memo lane: the collect step", () => {
       retrieve: async () => ({ id: "batch_77", status: "in_progress" }),
       cancel: async () => ({ id: "batch_77", status: "cancelling" }), content: async () => "",
     };
-    const { batch } = await submitReviewBatch(p, drafts, stale.rewrite, cfg, client, { deadline: new Date(Date.now() + 1000), run: "200", attempt: "1",
-      sleep: async () => {}, save: () => {} });
+    let t = NOW;
+    const { batch } = await submitReviewBatch(p, drafts, stale.rewrite, cfg, client, { deadline: new Date(NOW + 1000), run: "200", attempt: "1",
+      now: () => new Date(t), sleep: async (ms) => { t += Math.max(ms, 1); }, save: () => {} });
     // What the fake OpenAI answers when the next run reads the batch.
     const rows = uploaded.split("\n").filter(Boolean).map((line) => (JSON.parse(line) as { custom_id: string }).custom_id).map((id) => JSON.stringify({ custom_id: id,
       response: { status_code: 200, body: { status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(id.startsWith("p") ? reject() : approve()) }] }],
@@ -253,7 +260,7 @@ describe("memo lane: the collect step", () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
     const gh = fakeGitHub(root);
     const left = await pendingRun("running");
-    gh.runs([{ id: 200, created: new Date(Date.now() - 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", 500), pendingArtifact(200, 1)] }]);
+    gh.runs([{ id: 200, created: new Date(NOW - 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", 500), pendingArtifact(200, 1)] }]);
     gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
     writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
     const waiting = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, "in_progress", "") }).read!;
@@ -272,7 +279,7 @@ describe("memo lane: the collect step", () => {
   it("settles a batch whose record cannot be read a day after it was sent at what its run counted, and plans", () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
     const gh = fakeGitHub(root);
-    gh.runs([{ id: 200, created: new Date(Date.now() - 30 * 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", 4321), pendingArtifact(200, 1)] }]);
+    gh.runs([{ id: 200, created: new Date(NOW - 30 * 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", 4321), pendingArtifact(200, 1)] }]);
     // The artifact is listed but cannot be downloaded (deleted, expired, or not in the form the lane writes).
     writeFileSync(join(root, "stale.json"), JSON.stringify(staleList([])));
     const step = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json") }).find;

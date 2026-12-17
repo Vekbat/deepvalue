@@ -66,21 +66,25 @@ async function laneRun(stale: StaleList, seed: string) {
   const basis = json<MemoBasisFile>(MEMO_BASIS).issuers;
   const names = Object.fromEntries(Object.keys(set.historical).map((t) => [t, basis[t]!.company]));
   const cfg = config();
-  const p = plan({ config: cfg, stale, historical: set.historical, names, keys: KEYS, monthToDate: 0, openProposal: null, unsettled: null, seed, month: monthOf(new Date()) });
+  // One clock for the plan, the drafts and the reviews, so a run at the turn of a month cannot split them.
+  const now = new Date();
+  const clock = () => now;
+  const p = plan({ config: cfg, stale, historical: set.historical, names, keys: KEYS, monthToDate: 0, openProposal: null, unsettled: null, seed, month: monthOf(now) });
   expect(p.decision, p.reasons.join(" ")).toBe("go");
   const drafter: DraftProvider = { async draft(jobs) {
     return jobs.map((job) => ({ id: job.id, ok: true as const, value: compliantMemo(stale.rewrite[tickerOf(job)]!), usage: usage(5000, 3000) }));
   } };
-  const drafts = await draft(p, stale.rewrite, cfg, drafter, { deadline: new Date(Date.now() + 3_600_000), classify: batchFailure });
-  const reviews = await review(p, drafts, stale.rewrite, cfg, mockReviewer().provider, { deadline: new Date(Date.now() + 3_600_000) });
+  const drafts = await draft(p, stale.rewrite, cfg, drafter, { deadline: new Date(now.getTime() + 3_600_000), classify: batchFailure, now: clock });
+  const reviews = await review(p, drafts, stale.rewrite, cfg, mockReviewer().provider, { deadline: new Date(now.getTime() + 3_600_000), now: clock });
   const write = (name: string, value: unknown) => writeFileSync(join(dir, name), JSON.stringify(value, null, 2) + "\n");
   write("plan.json", { ...p, config: cfg, keys: KEYS });
   write("stale.json", stale);
   write("drafts.json", drafts);
   write("reviews.json", reviews);
   const outputs = join(dir, "outputs.txt");
-  const step = (name: string) => run(process.execPath, ["--conditions=react-server", "--import", "tsx", join(ROOT, "scripts/memos/run.ts"), name],
-    { MEMO_LANE_DIR: dir, GITHUB_OUTPUT: outputs, GITHUB_STEP_SUMMARY: join(dir, "summary.md") });
+  // run.ts reads the same clock (tests/helpers/fixedClock.mjs).
+  const step = (name: string) => run(process.execPath, ["--conditions=react-server", "--import", "tsx", "--import", join(ROOT, "tests/helpers/fixedClock.mjs"),
+    join(ROOT, "scripts/memos/run.ts"), name], { MEMO_LANE_DIR: dir, GITHUB_OUTPUT: outputs, GITHUB_STEP_SUMMARY: join(dir, "summary.md"), FAKE_NOW: now.toISOString() });
   step("assemble");
   expect(readFileSync(outputs, "utf8")).toContain("publish=true");
   // "Pin the new memos and check every memo", then "Check and bind the proposal patch".
