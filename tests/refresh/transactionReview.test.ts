@@ -130,6 +130,7 @@ it("routes later routine filings, notes the residue and stops on tripwire, unkno
   // Withheld by rule, or a Schedule 13D whose document is not read: the issuer is held.
   for (const change of [
     { items: [], form: "OTHER" }, { items: [], form: "SCHEDULE 13D" },
+    { items: ["5.02"], form: "8-K/A" }, { items: ["5.02", "7.01", "9.01"], form: "8-K/A" },
     { items: ["2.01", "2.02"], classification: "transaction" as const },
     { items: ["2.02", "2.03", "3.02", "9.01"], classification: "financing" as const },
     { items: ["3.02"], classification: "financing" as const },
@@ -138,7 +139,7 @@ it("routes later routine filings, notes the residue and stops on tripwire, unkno
   }
   // No rule covers these (owner decision D6): published on the filed statements with the generic cited note, no hold.
   for (const change of [
-    { items: ["5.02", "7.01", "9.01"] }, { items: ["8.01"] }, { items: ["5.02"], form: "8-K/A" },
+    { items: ["5.02", "7.01", "9.01"] }, { items: ["8.01"] },
     { items: [], form: "424B3" }, { items: ["2.02", "2.03", "9.01"], classification: "financing" as const },
     { items: ["2.02"], form: "8-K/A", classification: "results" as const },
   ]) {

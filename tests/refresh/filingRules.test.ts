@@ -98,11 +98,11 @@ it("gives a deal communication, a plain earnings release and a filing no rule co
   expect(noteKind(filing("8-K", ["2.02", "9.01"], "results"))).toBe("release");
   // An amended release, a release with other items and an unclassified 2.02 take the generic note (D6).
   for (const event of [filing("8-K/A", ["2.02", "9.01"], "results"), filing("8-K", ["2.02", "8.01"], "results"),
-    filing("8-K", ["2.02"]), filing("8-K/A", ["5.02"]), filing("DEF 14A/A"), filing("424B5")])
+    filing("8-K", ["2.02"]), filing("DEF 14A/A"), filing("424B5")])
     expect(noteKind(event), JSON.stringify(event)).toBe("filing");
   // A filing a rule clears or withholds, or one only its document can clear, takes no note.
   for (const event of [filing("DEF 14A"), filing("SC TO-I"), filing("8-K", ["2.02", "3.02"], "financing"), filing("OTHER"),
-    filing("SCHEDULE 13D"), filing("25-NSE")]) expect(noteKind(event), JSON.stringify(event)).toBeNull();
+    filing("8-K/A", ["5.02"]), filing("8-K/A", ["5.02", "7.01", "9.01"]), filing("SCHEDULE 13D"), filing("25-NSE")]) expect(noteKind(event), JSON.stringify(event)).toBeNull();
 });
 
 it("routes an original 8-K with Item 2.02 and at most 7.01 and 9.01 as an earnings release (P2, D5)", () => {

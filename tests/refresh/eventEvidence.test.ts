@@ -49,9 +49,10 @@ async function collect(form: string, content: string, items: string[] = [], pres
 }
 
 // Owner decision D6 (Dec 17 2026): a filing no rule covers and no document clears publishes on the filed statements
-// with the generic cited note, never cleared and never a hold. A screen that rejects a document therefore notes it.
+// with the generic cited note, never cleared and never a hold.
 type Review = ReturnType<typeof reviewTransactions>;
 const unreviewed = (result: Review) => [result.reviews[0].disposition, result.holds, result.filedBasis.map(f => f.ticker)];
+const WITHHELD = ["unresolved", [expect.stringMatching(/withholds JPM$/)], []];
 const NOTED = ["filed-basis", [], ["JPM"]];
 
 it("replays JPM index updates only for the exact event and primary bytes", async () => {
@@ -140,7 +141,7 @@ it.each(["8-K","8-K/A"])("clears an original %s officer notice by rule and scree
     // Plan P1: an original 8-K with Item 5.02 alone (and its 9.01 exhibit) clears by its items, unread. A capital
     // change it mentions is reported under its own item, which the rules read (2.03, 3.02, 2.01, 8.01).
     if (form==="8-K") expect([urls,result.reviews[0].disposition],extra).toEqual([[],"governance"]);
-    else expect(unreviewed(result),extra).toEqual(NOTED);
+    else expect(unreviewed(result),extra).toEqual(WITHHELD);
   }
 });
 
@@ -189,7 +190,7 @@ it("distinguishes existing exchange listings and historical agreements from new 
     "We placed $500 million of Senior Notes1.","We placed a new unsecured note due 2033.","We closed a $300 million term-loan facility.",
     "We raised US$500 million.","We will borrow $100 million.","Shares is<span>sued</span> to the director.",
     "Shares is<!-- -->sued to the director.","A quarterly divi<b>dend</b>."]) {
-    expect(unreviewed((await inspect(conflict)).result),conflict).toEqual(NOTED);
+    expect(unreviewed((await inspect(conflict)).result),conflict).toEqual(WITHHELD);
     const original=await inspect(conflict,"8-K");
     expect([original.urls,original.result.reviews[0].disposition],conflict).toEqual([[],"governance"]);
   }
@@ -199,7 +200,7 @@ it("distinguishes existing exchange listings and historical agreements from new 
     .replace('Item 9.01 <a href="press.htm">99.1</a>',"")),["5.02"]);
   // A biography that names an equity desk is not a share grant, but an amendment names no equity at all.
   expect(unreviewed((await listing(cover+" He co-led the equity research department of a bank listed on the New York Stock Exchange."))
-    .result)).toEqual(NOTED);
+    .result)).toEqual(WITHHELD);
   expect((await listing(cover+" He co-led the research department of a bank listed on the New York Stock Exchange."))
     .result.reviews[0].disposition).toBe("governance");
   for(const text of [cover.replace("Senior Notes","Notes"),
@@ -212,7 +213,7 @@ it("distinguishes existing exchange listings and historical agreements from new 
     " The Company is<span>sued</span>, as a signing bonus, 2,000,000 shares of common stock to the director.",
     " The Company issues 2,000,000 shares to the director."," 2,000,000 shares were issued; the director joins the board."])
     for(const text of [adjacent,cover])
-      expect(unreviewed((await listing(text+issue)).result),issue).toEqual(NOTED);
+      expect(unreviewed((await listing(text+issue)).result),issue).toEqual(WITHHELD);
   // Any share count or equity grant in the items holds, whatever the verb or markup.
   const appointment=(text:string,grant:string)=>collect("8-K/A",amend(current(text+" Item 5.02 The board appointed a director."+grant+" "+old)
     .replace('Item 9.01 <a href="press.htm">99.1</a>',"")),["5.02"]);
@@ -221,16 +222,16 @@ it("distinguishes existing exchange listings and historical agreements from new 
     " He will receive an initial grant of restricted stock units."," She was awarded options to purchase common stock.",
     " He receives 2,0<span>00,000</span> shares."," The director was gr<b>anted</b> stock options."])
     for(const text of [adjacent,cover])
-      expect(unreviewed((await appointment(text,grant)).result),grant).toEqual(NOTED);
+      expect(unreviewed((await appointment(text,grant)).result),grant).toEqual(WITHHELD);
   // An amendment that names a salary, an equity desk or an award holds; a share count on the cover alone does not.
   for(const text of [" He will receive an annual base salary."," He served 12 years in the equity research department.",
     " She was awarded an MBA in 2019 and later joined the New York Stock Exchange."])
-    expect(unreviewed((await appointment(cover,text)).result),text).toEqual(NOTED);
+    expect(unreviewed((await appointment(cover,text)).result),text).toEqual(WITHHELD);
   expect((await appointment(cover.replace("Indicate","Common Stock 1,000 shares outstanding. Indicate"),""))
     .result.reviews[0].disposition).toBe("governance");
 });
 
-it("clears a governance-only 8-K/A on its evidence, notes any other amendment and withholds only a tripwire's issuer",async()=>{
+it("clears a governance-only 8-K/A on its evidence, withholds rejected officer amendments and notes uncovered amendments",async()=>{
   // An 8-K/A clears only as governance, by its items alone for vote results, blackout notices and nomination deadlines
   // (5.04, 5.07, 5.08, with 9.01), or on the evidence screen for an officer or director change under Item 5.02 that
   // states no money, share count or pay. Any other amendment no rule covers takes the generic note on the filed
@@ -247,10 +248,14 @@ it("clears a governance-only 8-K/A on its evidence, notes any other amendment an
     return result.filedBasis.map(p=>[p.ticker,p.event.form,p.event.accession]);
   };
   const amended=[["JPM","8-K/A","0000019617-26-654321"]];
+  const withheld=(result: Review)=>{
+    expect([result.site,result.filedBasis,result.reviews[0].disposition]).toEqual([[],[],"unresolved"]);
+    return result.pending.map(p=>[p.ticker,p.event.form,p.event.accession]);
+  };
   // A 5.02 amendment the screen rejects.
-  expect(noted((await collect("8-K/A",officer.replace("SIGNATURES","Debt issuance SIGNATURES"),["5.02","9.01"])).result)).toEqual(amended);
+  expect(withheld((await collect("8-K/A",officer.replace("SIGNATURES","Debt issuance SIGNATURES"),["5.02","9.01"])).result)).toEqual(amended);
   // Regression: an amended officer notice that pays or grants cleared as governance. Any amount of money, share count
-  // or pay wording now fails an amendment's screen, so it is noted, never cleared.
+  // or pay wording now fails an amendment's screen, so the issuer is withheld.
   for(const terms of ["The company will pay the director a $4,000,000 signing bonus.",
     "The director will receive ten million common shares.","The director will receive four million dollars.",
     "Her annual salary is unchanged.","He was granted restricted units.",
@@ -262,7 +267,7 @@ it("clears a governance-only 8-K/A on its evidence, notes any other amendment an
     "The officer is entitled to a car allowance.","She will remain under her offer letter.",
     "an annualized rate of 500000","500 a day","500 per diem","50000 biweekly",
     "deferred 401(k) matching","medical and dental coverage"])
-    expect(noted((await collect("8-K/A",officer.replace("SIGNATURES",terms+" SIGNATURES"),["5.02","9.01"])).result),terms).toEqual(amended);
+    expect(withheld((await collect("8-K/A",officer.replace("SIGNATURES",terms+" SIGNATURES"),["5.02","9.01"])).result),terms).toEqual(amended);
   // A biography, the annual meeting and a lower-case word that spells a currency code do not hold on their own.
   for(const text of ["She will stand for election at the 2027 annual meeting.","He served on the board for 12 years.",
     "We try to keep the board independent."]){

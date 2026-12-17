@@ -126,7 +126,7 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
         // Amendments follow the standing rules like originals (filingRules.ts): an 8-K/A whose only items are 5.04,
         // 5.07 or 5.08 (with 9.01) clears as `governance`, a Schedule 13G/A as `historical`, an amended deal filing
         // takes the deal note, and a Schedule 13D/A or Form 25 amendment is read from its XML. An 8-K/A whose only
-        // item is 5.02 clears only when the evidence screen finds its full text, explanatory note and exhibit describe
+        // item is 5.02 (with at most 7.01 and 9.01) withholds unless the evidence screen finds its full text, explanatory note and exhibit describe
         // an officer or director change and state no transaction, money amount, share count or pay (eventEvidence.ts).
         // An amendment listing a tripwire item, or an unknown form's (OTHER/A), withholds only its issuer, under its
         // "/A" form (owner decision D1, Dec 17 2026); any other takes the generic note (D6). siteLevel holds the whole

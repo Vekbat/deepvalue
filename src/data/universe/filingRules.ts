@@ -20,8 +20,8 @@ export type Route =
   | { kind: "note"; note: "deal" }
   /** Withholds its issuer at the last published values until a reviewer decides. */
   | { kind: "withhold"; rule: string }
-  /** One structured document decides; without it, or when it does not clear, the fallback applies. */
-  | { kind: "document"; fallback: "review" | "withhold" }
+  /** Document evidence must clear this filing. Missing or inconclusive evidence withholds the issuer. */
+  | { kind: "document"; fallback: "withhold" }
   /** No rule covers it: unless the evidence screen clears it, it publishes on the filed statements with a generic
    * cited note (D6). The review keeps the whole release held where an issuer hold is not safe (siteLevel). */
   | { kind: "review" };
@@ -90,10 +90,11 @@ export function filingRoute(event: Filing): Route {
   if (form === "8-K" || form === "8-K/A") {
     const items = event.items.filter(item => item !== "9.01");
     if (items.length && items.every(item => MEETING_ITEMS.has(item))) return { kind: "clear", disposition: "governance" };
-    if (items.length === 1 && items[0] === "5.02") {
+    if (items.includes("5.02") && items.every(item => item === "5.02" || item === "7.01")) {
       // An officer or director change. An amendment usually adds pay terms not set when the original was filed: its
       // full text must pass the evidence screen (eventEvidence.ts) to clear.
-      return form === "8-K" ? { kind: "clear", disposition: "governance" } : { kind: "document", fallback: "review" };
+      if (amended(form)) return { kind: "document", fallback: "withhold" };
+      if (items.length === 1) return { kind: "clear", disposition: "governance" };
     }
     if (form === "8-K" && event.classification === "results" && items.includes("2.02") && items.every(item => RELEASE_ITEMS.has(item)))
       return { kind: "release" };
@@ -109,6 +110,6 @@ export function noteKind(event: Filing): NoteKind | null {
   const route = filingRoute(event);
   if (route.kind === "release") return "release";
   if (route.kind === "note") return route.note;
-  if (route.kind === "review" || (route.kind === "document" && route.fallback === "review")) return "filing";
+  if (route.kind === "review") return "filing";
   return null;
 }
