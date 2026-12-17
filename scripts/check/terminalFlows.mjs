@@ -953,8 +953,7 @@ try {
   assert.ok(selected.length, "Pass a supported viewport width");
   const results = await Promise.allSettled([
     ...selected.map(([w, h]) => profile(w > 950 ? desktop : phone, w, h, w < 950)),
-    leavingReads(desktop, false),
-    leavingReads(phone, true),
+    ...(process.argv.length <= 2 ? [leavingReads(desktop, false), leavingReads(phone, true)] : []),
   ]);
   for (const result of results)
     if (result.status === "rejected") {
