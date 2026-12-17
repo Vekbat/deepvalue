@@ -1,34 +1,40 @@
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { RefreshEdgarClient } from "../../src/data/providers/edgar/client";
+import { EdgarNotFoundError, RefreshEdgarClient } from "../../src/data/providers/edgar/client";
 import { EdgarProvider } from "../../src/data/providers/edgar/provider";
 import type { CompanyFinancials } from "../../src/data/model";
 import { MarketManifest } from "../../src/data/marketStatus";
 import { target } from "../../src/data/reference/exchangeCalendar";
-import { digest } from "../../src/data/contentDigest";
+import { digest, sha } from "../../src/data/contentDigest";
 import { probeSec, probeActivity, SecProbeReport } from "./secProbe";
 import { activityCounts, reportKey, reviewCounts } from "./secActivity";
-import { reviewTransactions } from "./transactionReview";
+import { reviewTransactions, type ReaderReview } from "./transactionReview";
 import type { EventTarget } from "./submissionWindow";
 import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
 import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
-import { PendingFilings, secReviewSummary, withheldAnomaly, workspaceTicker } from "./pendingFilings";
+import { PendingFilings, pendingEvents, secReviewSummary, withheldAnomaly, workspaceTicker, type PendingEvent } from "./pendingFilings";
+import { FilingDecisions, firstExhibit, ReaderPacket, ReaderRequests, retryKeys } from "./filingReader";
+import { filingAI } from "./policy";
 import type { Activity } from "./secActivity";
 import type { Unmapped } from "./containment";
 import { IssuerDataError } from "../../src/data/providers/types";
 import savedRegister from "../../src/data/universe/pending-filings.json";
+import savedDecisions from "../../src/data/universe/filing-decisions.json";
 import filingBasis from "./filingBasis.json";
 
-/** `prior` is the register of the published release: its filings stay pending until reviewed. */
+/**
+ * `prior` is the register of the published release: its filings stay pending until reviewed. `reader`, with the AI filing
+ * reader on (plan Q1): the carried filings to read again and, in the stage, the reader's decisions (transactionReview.ts).
+ */
 export function checkActivity(raw:unknown,previous:string,session:string,documents:EventEvidence=[],summary?:string,
-  prior:PendingFilings=PendingFilings.parse(savedRegister)) {
+  prior:PendingFilings=PendingFilings.parse(savedRegister),reader?:ReaderReview) {
   const sec=SecProbeReport.parse(raw);
   assert(sec.success && sec.activity && sec.matched===sec.expected,"SEC identity verification incomplete");
   const a=sec.activity;
@@ -38,7 +44,7 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
   const details=reviewCounts(a);
   // A report whose facts were not read (a timeout or no request) is a gap in this week's coverage: retried, never contained.
   assert(!details.counts.interrupted && !details.counts["not-requested"],"Unreconciled periodic reports: a review was interrupted or not requested");
-  const events=reviewTransactions(a,documents,prior);
+  const events=reviewTransactions(a,documents,prior,undefined,reader);
   const listed=[...new Set(events.pending.map(p=>p.ticker))].map(ticker=>({
     ticker,held:prior.issuers.find(i=>i.ticker===ticker)?.held,
     events:events.pending.filter(p=>p.ticker===ticker).map(({symbol,event})=>({symbol,event}))}));
@@ -192,6 +198,63 @@ export function applyReports(filed:readonly Readable[],updates:Updates,failed:re
   return {reports:applied,unmapped};
 }
 
+/** The published reader decisions (src/data/universe/filing-decisions.json) and the carried filings they mark to read again. */
+export function readerRetry(prior:PendingFilings=PendingFilings.parse(savedRegister),published:unknown=savedDecisions) {
+  return new Set(retryKeys(FilingDecisions.parse(published),pendingEvents(prior)));
+}
+
+const READER_DOCUMENT_LIMIT=1_000_000;
+/**
+ * The documents the AI filing reader reads for each candidate (plan Q1): the 8-K the SEC's submissions listing names as
+ * the filing's primary document, and the first exhibit it links to in the filing's own folder (filingReader.ts
+ * firstExhibit), as sec.gov serves them. A candidate whose documents cannot be read gets a packet saying why, and is
+ * withheld. After three failures that are not a missing document, sec.gov is not asked again this run.
+ */
+export async function collectReaderPackets(candidates:readonly PendingEvent[],client:Pick<RefreshEdgarClient,"getJson"|"getText">):Promise<ReaderPacket[]> {
+  const packets:ReaderPacket[]=[];
+  let failures=0;
+  const missing=(c:PendingEvent,reason:string)=>packets.push(ReaderPacket.parse({symbol:c.symbol,ticker:c.ticker,event:c.event,
+    eventDigest:digest({symbol:c.symbol,event:c.event}),missing:reason}));
+  const byCik=new Map<string,PendingEvent[]>();
+  for(const c of candidates) byCik.set(c.event.cik,[...byCik.get(c.event.cik) ?? [],c]);
+  for(const [cik,rows] of byCik) {
+    let recent:{accessionNumber:string[];primaryDocument:string[]};
+    try {
+      if(failures>=3) throw Error("stopped");
+      const data=await client.getJson("https://data.sec.gov/submissions/CIK"+cik+".json",3600000);
+      recent=z.object({filings:z.object({recent:z.object({accessionNumber:z.array(z.string()),primaryDocument:z.array(z.string())})})}).parse(data).filings.recent;
+    } catch(error) {
+      if(!(error instanceof Error && error.message==="stopped")) failures++;
+      for(const c of rows) missing(c,failures>=3?"sec.gov did not answer; the reader did not fetch it":"the SEC submissions listing could not be read");
+      continue;
+    }
+    for(const c of rows) {
+      if(failures>=3) { missing(c,"sec.gov did not answer; the reader did not fetch it"); continue; }
+      const folder="https://www.sec.gov/Archives/edgar/data/"+Number(c.event.cik)+"/"+c.event.accession.replaceAll("-","")+"/";
+      const at=recent.accessionNumber.indexOf(c.event.accession);
+      const name=at>=0?recent.primaryDocument[at]:undefined;
+      if(!name || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*\.html?$/i.test(name)) { missing(c,"the SEC listing names no HTML document for it"); continue; }
+      const load=async(file:string)=>{
+        const body=await client.getText(folder+file,86400000);
+        if(body.length>READER_DOCUMENT_LIMIT) throw new RangeError(file);
+        return {name:file,url:folder+file,body,sha256:sha(body)};
+      };
+      try {
+        const primary=await load(name);
+        const linked=firstExhibit(primary.body,c.event,name);
+        const exhibit=linked?await load(linked):undefined;
+        packets.push(ReaderPacket.parse({symbol:c.symbol,ticker:c.ticker,event:c.event,eventDigest:digest({symbol:c.symbol,event:c.event}),
+          primary,...(exhibit?{exhibit}:{})}));
+      } catch(error) {
+        if(error instanceof RangeError) missing(c,"a document is longer than the reader takes ("+READER_DOCUMENT_LIMIT+" characters)");
+        else if(error instanceof EdgarNotFoundError) missing(c,"a document it links to is not on sec.gov");
+        else { failures++; missing(c,"sec.gov did not serve its documents"); }
+      }
+    }
+  }
+  return packets.sort((x,y)=>x.eventDigest.localeCompare(y.eventDigest));
+}
+
 // The workflow supplies the SEC contact to this process alone. The live reader
 // restricts its HTTP requests to SEC endpoints. Raw pages stay in runner temp.
 async function main() {
@@ -205,7 +268,20 @@ async function main() {
   const client=new RefreshEdgarClient({contactEmail:z.email().parse(process.env.SEC_CONTACT_EMAIL),
     cacheDir:join(home,"filings"),minIntervalMs:310,maxAttempts:3});
   const documents=await collectEventEvidence(sec.activity,client);
-  const {reports,unmapped,events,counts}=checkActivity(sec,base.date,session,documents,process.env.GITHUB_STEP_SUMMARY);
+  // The AI filing reader (plan Q1), when on: until the stage applies its decisions every filing it reads is unresolved,
+  // which maps a periodic report as withheld, and the summary lists it as withheld.
+  const ai=filingAI(process.env);
+  const retry=ai.on?readerRetry():new Set<string>();
+  const {reports,unmapped,events,counts}=checkActivity(sec,base.date,session,documents,process.env.GITHUB_STEP_SUMMARY,undefined,
+    ai.on?{retry,outcomes:new Map()}:undefined);
+  const packets=ai.on?await collectReaderPackets(events.candidates,client):[];
+  mkdirSync(join(home,"filing-reader"),{recursive:true,mode:0o700});
+  writeFileSync(join(home,"filing-reader","requests.json"),JSON.stringify(ReaderRequests.parse({schema:1,session,enabled:ai.on,reason:ai.reason,
+    retry:[...retry].sort(),packets})),{mode:0o600,flag:"wx"});
+  if(process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,ai.on
+    ? "AI filing reader: "+packets.length+" filing(s) to read ("+events.candidates.filter(c=>retry.has(c.symbol+"/"+c.event.accession)).length+
+      " from earlier weeks, "+packets.filter(p=>p.missing).length+" without documents). Each stays withheld unless its read publishes or notes it.\n\n"
+    : "AI filing reader off ("+ai.reason+"): a filing no rule covers takes the generic note.\n\n");
   console.log("SEC coverage",sec.matched,sec.activity.checked,counts,"Withheld",events.withheld,
     "Pending review",[...new Set(events.pending.map(p=>p.ticker))],"Reports not read",unmapped.map(u=>u.ticker+" "+u.subject));
   const provider=new EdgarProvider(client);

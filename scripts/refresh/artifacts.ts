@@ -1,6 +1,7 @@
 // Parse only approved data structures from a candidate. All code, paths and
 // schemas here come from the trusted base. Cross-file/economic checks run too.
 import { PendingFilings } from "./pendingFilings";
+import { FilingDecisions } from "./filingReader";
 import { requiredOutsidePeers } from "../capture-peers";
 import { z } from "zod";
 import { YieldTable } from "../../src/data/reference/yields";
@@ -85,6 +86,7 @@ export function parseArtifact(path:string,data:unknown, members:ReadonlySet<stri
   }
   switch(path) {
     case "universe/pending-filings": PendingFilings.parse(data); break;
+    case "universe/filing-decisions": FilingDecisions.parse(data); break;
     case "reference/outside-filings": {
       const rows=z.record(symbol,company.shape.financials).parse(data);
       if(JSON.stringify(Object.keys(rows).sort())!==JSON.stringify(requiredOutsidePeers([...members]).sort()) ||

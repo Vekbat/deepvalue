@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -8,9 +8,9 @@ import { type CompanySnapshot, type SavedPeers } from "../../src/data/providers/
 import { digest,sha } from "../../src/data/contentDigest";
 import { YieldTable } from "../../src/data/reference/yields";
 import { readManifest } from "../universe/manifest";
-import { calculateSecurities,read } from "./construct";
+import { calculateSecurities,read,write } from "./construct";
 import { type MarketHistory } from "./marketData";
-import { applyReports,checkActivity,reportTicker,type Updates } from "./liveFilings";
+import { applyReports,checkActivity,readerRetry,reportTicker,type Updates } from "./liveFilings";
 import { contain,containmentSummary,type Decision,type Levels,type Unmapped,unmappedIssue,verifyContainment } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
 import { liveRun,readJson } from "./liveMarket";
@@ -28,7 +28,9 @@ import { weeklyPolicy } from "./policy";
 import { RISK_FIELDS,type RiskReview,reviewed,reviewsFor,shown } from "./riskReviews";
 import { BETA_SUBJECT, type Check, isMember, PendingFilings, pendingPath, RECEIPT_ISSUERS, registerSummary, verifyRegister, withheldAnomaly } from "./pendingFilings";
 import { verifyCleared } from "./transactionReview";
-import { statementBasis } from "../../src/data/universe/filingHolds";
+import { type FilingCitation, filingReflected, statementBasis } from "../../src/data/universe/filingHolds";
+import { decideAll, enterpriseValue, FilingDecisions, nextDecisions, readerEvidence, readerKey, readerOutcome, ReaderReads, ReaderRequests,
+  type SavedComparables, verifyReaderRegister, type FilingDecision } from "./filingReader";
 
 type Staged=ReturnType<typeof stageData>;
 type Coverage=Staged["coverageChanges"][number];
@@ -192,7 +194,22 @@ async function main() {
   assert.deepEqual(inputs.vintages,savedVintages());
   const {sec,updates,documents,failed}:{sec:unknown;updates:Updates;documents:import("./eventEvidence").EventEvidence;
     failed:Unmapped[]}=readJson(join(home,"mapped.json"));
-  const {reports:filed,unmapped:untied,events,counts,details}=checkActivity(sec,prior.date,session,documents);
+  // The AI filing reader (plan Q1): the SEC step's requests and the paid step's reads, decided here offline against the
+  // enterprise values main saves (read before anything below rewrites them), and applied to this week's review.
+  const comparables=read<SavedComparables>("reference/peer-multiples");
+  const publishedDecisions=FilingDecisions.parse(read("universe/filing-decisions"));
+  const requests=ReaderRequests.parse(readJson(join(home,"filing-reader","requests.json")));
+  assert.equal(requests.session,session,"The filing reader's requests are for another session");
+  const retry=readerRetry();
+  assert.deepEqual(requests.retry,[...retry].sort(),"The filing reader's carried filings differ from the published decisions");
+  const readsPath=join(home,"filing-reader","reads.json");
+  const reads=requests.enabled && existsSync(readsPath) ? ReaderReads.parse(readJson(readsPath)) : null;
+  const candidates=requests.enabled ? checkActivity(sec,prior.date,session,documents,undefined,undefined,{retry}).events.candidates : [];
+  const readerFile=readerEvidence(requests,reads,candidates);
+  const decisions:FilingDecision[]=decideAll(readerFile,t=>enterpriseValue(t,comparables),session);
+  const {reports:filed,unmapped:untied,events,counts,details}=checkActivity(sec,prior.date,session,documents,undefined,undefined,
+    requests.enabled ? {retry,outcomes:new Map(decisions.map(d=>[readerKey(d.symbol,d.accession),readerOutcome(d)]))} : undefined);
+  assert.deepEqual(events.candidates,candidates,"The filing reader's candidates changed between reviews");
   const previous=await readManifest();
   const members:typeof previous=inputs.members;
   const tickers=previous.entries.map(e=>e.ticker);
@@ -253,10 +270,19 @@ async function main() {
   // The operator's findings name no value this run computed for a withheld or contained issuer (audit N3); the unmasked
   // comparison is the evidence's `rows`, for the proposal verifier.
   const findings=operatorFindings(staged.moves,new Set(staged.register.issuers.map(i=>i.ticker)));
+  // The reader's decisions file: this week's, and every earlier one the register still cites. Unchanged with the reader off.
+  const reflected=(t:string,e:{filed:string})=>filingReflected(e as FilingCitation,statements[t] ?? null);
+  if(requests.enabled) {
+    const next=nextDecisions(session,decisions,publishedDecisions,staged.register);
+    verifyReaderRegister(next.decisions,staged.register,reflected);
+    write("universe/filing-decisions",next,2);
+  }
   // Every held value is the prior register's or the prior release's own headline, and every filing that left the
   // register was cleared (both rebuilt again in verifyProposal, from main's own release).
   verifyRegister(staged.register,staged.priorRegister,staged.priorHeadlines);
-  verifyCleared(staged.register,staged.priorRegister,t=>statements[t] ?? null);
+  const readerCleared=(symbol:string,event:{accession:string})=>decisions.some(d=>d.symbol===symbol && d.accession===event.accession &&
+    d.outcome!=="withhold" && d.eventDigest===digest({symbol,event}));
+  verifyCleared(staged.register,staged.priorRegister,t=>statements[t] ?? null,undefined,readerCleared);
   // Issuers that left the register: by a reviewed decision or by their saved statements.
   const released=staged.priorRegister.issuers.map(i=>i.ticker).filter(t=>!staged.register.issuers.some(i=>i.ticker===t)).sort();
   const anomaly=withheldAnomaly(staged.register,staged.priorRegister);
@@ -268,6 +294,10 @@ async function main() {
   const holds=contained.release;
   const tree=candidateTree(process.cwd(),base,tickers);
   assert(tree.changes.length>0 && snapshot.date===session && snapshot.key!==prior.key);
+  // The packets and reads every reader decision is recomputed from, for the proposal verifier; bound by hash below.
+  const readerBytes=Buffer.from(JSON.stringify(readerFile));
+  writeFileSync(join(home,"filing-reads.json"),readerBytes,{flag:"wx"});
+  const readerCount=(outcome:string)=>decisions.filter(d=>d.outcome===outcome).length;
   const evidence={durationMs:Date.now()-Date.parse(collected.collected),run:collected,snapshot,prior,...tree,counts,details,regression,withheld:events.withheld,events:events.digest,
     eventReviews:events.reviews,inputs:digest(inputs),market:digest(result.hashes),sec:digest(sec),rates:inputs.rates.evidence,fx:inputs.subsidiaries.fx,
     references:inputs.vintages.referencePin,filings:reports.map(r=>r.reports[0].target),fallback:result.fallback,
@@ -275,7 +305,9 @@ async function main() {
     splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),
     providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
     financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds,
-    register:staged.register,released,containment:{...containmentEvidence(contained,unmapped,gates,staged.priorRegister,staged.register),
+    register:staged.register,released,reader:{enabled:readerFile.enabled,reason:readerFile.reason,sha256:sha(readerBytes),decisions:digest(decisions),
+      counts:{read:decisions.length,clear:readerCount("clear"),note:readerCount("note"),withhold:readerCount("withhold"),retry:decisions.filter(d=>d.retry).length}},
+    containment:{...containmentEvidence(contained,unmapped,gates,staged.priorRegister,staged.register),
       failed:unmapped.slice(untied.length),sec}};
   writeFileSync(join(home,"evidence.json"),JSON.stringify(evidence,null,2));
   const patch=execFileSync("git",["diff","--binary","--full-index","--no-ext-diff",base,tree.tree],{maxBuffer:350*1024*1024});
@@ -293,6 +325,10 @@ async function main() {
     financials.counts.companies+" reconciled companies, "+financials.limitations.length+" known limitations.",
     snapshot.reviewed+" reviewed briefs, "+snapshot.local+" rule-based updates. "+findings.length+" explained moves.",
     "Staged candidate "+snapshot.id+". The collection outcome below says what happens to it.","",
+    readerFile.enabled
+      ? "AI filing reader: "+decisions.length+" filing(s) decided: "+readerCount("clear")+" published, "+readerCount("note")+" noted, "+
+        readerCount("withhold")+" withheld ("+decisions.filter(d=>d.retry).length+" to be read again next week)."
+      : "AI filing reader off ("+readerFile.reason.replace(/[^a-zA-Z0-9 _.,()-]/g," ")+").",
     registerSummary(staged.register,released,anomaly),
     containmentSummary(contained),
   ].join("\n"));
