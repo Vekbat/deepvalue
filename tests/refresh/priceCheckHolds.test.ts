@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { resolveDataSources } from "@/data/sources";
 import { specFor } from "@/workspace/kinds";
 import { BETA_LIMIT, BETA_PRICE_FLOOR, betaLimit, explainChanges, PRICE_CHECKS } from "../../scripts/refresh/liveStage";
-import { compare, compareCoverage } from "../../scripts/refresh/moves";
+import { compare, compareCoverage, HEADLINE_MOVE, moveBase, PRICE_FLOOR } from "../../scripts/refresh/moves";
 import { pinnedPeriods } from "../../scripts/refresh/overrideGuards";
 import { proposalReview } from "../../scripts/refresh/proposalReview";
 
@@ -146,3 +146,61 @@ describe("the beta limit on a headline far below the price", () => {
     expect(betaLimit({ before: -114.45, priorPrice: 180 })).toBeCloseTo(11.445, 10);
   });
 });
+
+describe("Freeport's beta step through the staged comparison, pinned to the Dec 11, 2026 release", () => {
+  // Its starting beta 1.27328 -> 1.25328 (1.6%, under the 10% beta move) takes the DCF headline from $3.13136 to
+  // $3.52321 against a $51.04 close: a 12.5% move on the headline, all of it the beta step, 7.7% of a tenth of the close.
+  const [from, to, close] = [3.13135761324, 3.52321, 51.04];
+  const groups = ["quotes, actions and filings", "rates", "betas", "minority claims"];
+  /** The collector's comparison: the published row, the candidate, and each input group's step in turn. */
+  function staged(after: number, priorPrice = close, price = priorPrice) {
+    const row = (value: number, at: number) => ({ ticker: "FCX", value, method: "DCF", price: at, state: "open" as const });
+    const steps = [from, from, after, after].map((value, i) => ({ group: groups[i]!, rows: [row(value, price)] }));
+    return { moves: compare([row(from, priorPrice)], [row(after, price)], steps), coverageChanges: [] };
+  }
+  const review = (stage: ReturnType<typeof staged>) =>
+    proposalReview({ rows: stage.moves, coverageChanges: stage.coverageChanges, withheld: [], holds: explainChanges(stage, []) }, periods, "id", []);
+
+  it("measures the headline move on the same base as the beta step", () => {
+    expect([HEADLINE_MOVE, PRICE_FLOOR]).toEqual([0.1, 0.1]);
+    expect(moveBase({ before: from, priorPrice: close })).toBeCloseTo(5.104, 10);
+    expect(betaLimit({ before: from, priorPrice: close })).toBeCloseTo(HEADLINE_MOVE * moveBase({ before: from, priorPrice: close }), 12);
+  });
+
+  it("holds neither in the collector nor in the proposal review", () => {
+    const stage = staged(to);
+    const [move] = stage.moves;
+    expect(move!.contributions.betas).toBeCloseTo(0.39185238676, 10);
+    expect(move!.change).toBeCloseTo(0.12514, 5);
+    expect(move!.reasons).toEqual([]);
+    expect(explainChanges(stage, [])).toEqual([]);
+    const { review: result, findings } = review(stage);
+    expect(result!.gaps).toEqual([]);
+    expect(findings.filter((f) => f.security === "FCX")).toEqual([]);
+  });
+
+  it("still holds the same step on a headline at a tenth of its price or more, and a larger step", () => {
+    // At a $30 close the base is the headline: 12.5% is a move over 10%, and the beta step over $0.31 holds it.
+    const near = staged(to, 30);
+    expect(near.moves[0]!.reasons).toEqual(["headline move over 10%"]);
+    expect(explainChanges(near, [])).toEqual([
+      "FCX beta contribution over 10% (3.13135761324 -> 3.52321) betas " + near.moves[0]!.contributions.betas,
+      "FCX headline move over 10% (3.13135761324 -> 3.52321) betas " + near.moves[0]!.contributions.betas,
+    ]);
+    expect(review(near).review!.gaps).toContain("FCX beta contribution over 10% of prior valuation");
+    // At $51.04, a 52-cent step clears the $0.5104 base on both rules.
+    const large = staged(from + 0.52);
+    expect(large.moves[0]!.reasons).toEqual(["headline move over 10%"]);
+    expect(explainChanges(large, [])).toHaveLength(2);
+    expect(review(large).review!.gaps).toContain("FCX beta contribution over 10% of prior valuation");
+  });
+
+  it("keeps a price move, a method change and a missing prior close on the headline alone", () => {
+    // A 12% drop in the close is its own reason, which never holds; the headline is then measured on the old close.
+    expect(staged(to, close, close * 0.88).moves[0]!.reasons).toEqual(["price move over 10%"]);
+    const noClose = compare([{ ticker: "FCX", value: from, method: "DCF", price: null, state: "open" }],
+      [{ ticker: "FCX", value: to, method: "DCF", price: close, state: "open" }]);
+    expect(noClose[0]!.reasons).toEqual(["headline move over 10%"]);
+  });
+});
+

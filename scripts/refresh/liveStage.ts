@@ -15,6 +15,7 @@ import { liveRun,readJson } from "./liveMarket";
 import { savedVintages } from "./vintages";
 import { verifyRegressions } from "./verifyRegressions";
 import { stageData } from "./stageData";
+import { moveBase, PRICE_FLOOR } from "./moves";
 import { candidateTree } from "./tree";
 import { Run } from "./contract";
 import baseline from "./issuer-baseline.json";
@@ -49,16 +50,15 @@ export const isRiskField=(field:string):field is typeof RISK_FIELDS[number]=>(RI
 export const RISK_MATERIALITY=0.02;
 type Move=Staged["moves"][number];
 /**
- * The beta step's limit: 10% of the prior headline, or 10% of a tenth of the prior close where that is larger. A
- * headline far below the price (Freeport-McMoRan's $3.13 DCF against a $51.04 close on Dec 11, 2026) would otherwise
- * hold on a beta step over $0.31; measured on a tenth of the close it holds over $0.51. A move without a finite,
- * positive prior close keeps the headline alone. proposalReview applies the same limit.
+ * The beta step's limit: 10% of the prior headline, or 10% of a tenth of the prior close where that is larger
+ * (moves.ts, moveBase, which the headline move over 10% is measured on too). A headline far below the price
+ * (Freeport-McMoRan's $3.13 DCF against a $51.04 close on Dec 11, 2026) would otherwise hold on a beta step over
+ * $0.31; measured on a tenth of the close it holds over $0.51. A move without a finite, positive prior close keeps the
+ * headline alone. proposalReview applies the same limit.
  */
-export const BETA_LIMIT=0.1, BETA_PRICE_FLOOR=0.1;
+export const BETA_LIMIT=0.1, BETA_PRICE_FLOOR=PRICE_FLOOR;
 export function betaLimit(m:{before:number;priorPrice?:number|null}) {
-  const close=m.priorPrice;
-  const floor=typeof close==="number" && Number.isFinite(close) && close>0 ? BETA_PRICE_FLOOR*close : 0;
-  return Math.max(Math.abs(m.before),floor)*BETA_LIMIT;
+  return moveBase(m)*BETA_LIMIT;
 }
 /** Specialist and operating checks of a valued headline against the price. Each stays on the page and in the audit;
  * neither holds the release while the headline and the quote are present on both sides. A specialist's value against

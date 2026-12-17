@@ -1,5 +1,5 @@
 import type { Candidate, Finding } from "./contract";
-import type { compare, compareCoverage } from "./moves";
+import { type compare, type compareCoverage, HEADLINE_MOVE, moveBase } from "./moves";
 import { overrideHolds } from "./overrideGuards";
 import { betaLimit, explainChanges, isRiskField, riskNoise, slopeNoise } from "./liveStage";
 import { type RiskReview, reviewed } from "./riskReviews";
@@ -59,7 +59,7 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
         add("betas","beta contribution over 10% of prior valuation",ticker,before,before+c.betas,
           reviewed(reviews,ticker,"valuation",before,after,c.betas)?"info":"hold");
       if(before*after<0 || (before===0 && after!==0)) add("moves","sign or zero baseline",ticker,before,after);
-      if(Math.abs(after-before)>Math.abs(before)*0.1)
+      if(Math.abs(after-before)>HEADLINE_MOVE*moveBase({before,priorPrice:row.priorPrice}))
         add("moves","headline move over 10%",ticker,before,after,"info");
     } else if(before!==after && !(withheld.includes(ticker) && after===null))
       add("moves","unreviewed availability change",ticker,before,after);
