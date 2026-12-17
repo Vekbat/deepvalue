@@ -38,7 +38,13 @@ export const isMember = (ticker: string) => members.entries.some(e => e.ticker =
 
 const day = z.iso.date();
 const money = z.number().finite().nullable();
-const Held = z.strictObject({ asOf: day, price: money, value: money, method: z.string().min(1).max(80).nullable(), gap: money });
+/**
+ * A method's or a state's name, as the trusted publisher writes it into the proposal's note (registerNote.mjs NAME, the
+ * same pattern): the register admits nothing the note would refuse (Gemini G5).
+ */
+export const NAME = /^[A-Za-z0-9 /().,&%'+:_-]{1,80}$/;
+const name = z.string().regex(NAME);
+const Held = z.strictObject({ asOf: day, price: money, value: money, method: name.nullable(), gap: money });
 export const CONTAINMENT_KINDS = ["method", "check", "availability", "sign", "beta", "report"] as const;
 /** A beta input a containment may name (liveStage.ts reviewChanges): the value's beta step, a risk input or a regression. */
 export const BETA_SUBJECT = /^(?:valuation|headline|peerBetaMedian|startingBeta|peerRiskPool|debt basis|(?:weekly|monthly)(?:\.(?:raw|unlevered))?)$/;
@@ -47,12 +53,14 @@ const availability = z.enum(["available", "unavailable"]);
  * One check an issuer's own model or report failed (filingHolds.ts Containment, plan P4). Only the fields its kind uses,
  * and never a value: a method's name, a check's id, a field's name, a beta input's name or the report's SEC metadata.
  */
+/** A check's subject: a method, a check's id, a field's or a beta input's name, or a report failure (registerNote.mjs SUBJECT). */
+export const SUBJECT = /^[A-Za-z][A-Za-z0-9 :._-]{0,79}$/;
 export const Check = z.strictObject({
   kind: z.enum(CONTAINMENT_KINDS),
   since: day,
-  subject: z.string().regex(/^[A-Za-z][A-Za-z0-9 :._-]{0,79}$/),
-  from: z.string().min(1).max(80).nullable().optional(),
-  to: z.string().min(1).max(80).nullable().optional(),
+  subject: z.string().regex(SUBJECT),
+  from: name.nullable().optional(),
+  to: name.nullable().optional(),
   report: PeriodicEntry.optional(),
 }).superRefine((c, ctx) => {
   const fail = (message: string) => ctx.addIssue({ code: "custom", message: c.kind + " " + c.subject + ": " + message });

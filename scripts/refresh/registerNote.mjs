@@ -29,7 +29,7 @@ function heldText(held) {
   if (held === null) return "outside peer, nothing published";
   assert.match(held.asOf, /^\d{4}-\d\d-\d\d$/);
   const value = money(held.value), price = money(held.price);
-  if (held.method !== null) assert.match(held.method, /^[A-Za-z0-9 /().,&%'+-]{1,80}$/);
+  if (held.method !== null) assert.match(held.method, NAME);
   return value === null ? "no value published " + held.asOf
     : value + (held.method ? " (" + held.method + ")" : "") + " published " + held.asOf + (price ? " against a " + price + " close" : "");
 }
@@ -39,7 +39,11 @@ function heldText(held) {
  * (scripts/refresh/containment.ts), so no clearing row is written for it.
  */
 const KINDS = ["method", "check", "availability", "sign", "beta", "report"];
-const word = v => (assert(typeof v === "string" && /^[A-Za-z0-9 /().,&%'+:-]{1,80}$/.test(v), "Invalid check field"), v);
+// The register's own patterns (pendingFilings.ts NAME and SUBJECT), so the note writes every register the schema admits
+// and refuses nothing it accepts (Gemini G5); tests/refresh/registerNote.test.ts compares the two character by character.
+export const NAME = /^[A-Za-z0-9 /().,&%'+:_-]{1,80}$/;
+export const SUBJECT = /^[A-Za-z][A-Za-z0-9 :._-]{0,79}$/;
+const word = (v, pattern = NAME) => (assert(typeof v === "string" && pattern.test(v), "Invalid check field"), v);
 function check({ kind, since, subject, from, to, report }) {
   assert(KINDS.includes(kind), "Invalid check kind");
   assert.match(since, /^\d{4}-\d\d-\d\d$/);
@@ -47,7 +51,7 @@ function check({ kind, since, subject, from, to, report }) {
     " to " + (to === null || to === undefined ? "none" : word(to)) : "";
   const cited = report ? " · " + filing({ form: report.form, accession: report.accession, filed: report.filed }) + " for the period ended " +
     (assert.match(report.period, /^\d{4}-\d\d-\d\d$/), report.period) : "";
-  return "  - model review: " + (kind === subject ? kind : kind + " " + word(subject)) + change + cited + " · since the " + since + " run, ends by rule";
+  return "  - model review: " + (kind === subject ? kind : kind + " " + word(subject, SUBJECT)) + change + cited + " · since the " + since + " run, ends by rule";
 }
 
 /** The register as blocks of Markdown lines: a heading, then one block per withheld issuer (its line, a line per filing
