@@ -337,6 +337,10 @@ it("lists each pending filing in the proposal with its link and the SEC symbol t
 });
 it("writes each held figure and the exact clearing row into the pull request (11)", () => {
   const lines = registerLines(register).join("\n");
+  expect(lines).toContain("earnings releases, pending deals, unreviewed filings");
+  const unread = structuredClone(register);
+  Object.assign(unread.issuers[0].events[0].event, { form: "8-K", unreadItems: true });
+  expect(registerLines(unread).join("\n")).toContain("8-K (item list unreadable)");
   expect(lines).toContain("- NWSA held at $32.40 (DCF) published 2026-12-11 against a $30.10 close");
   expect(eventDigest(nwsEvent)).toBe(digest(nwsEvent));
   expect(lines).toContain('`["NWS", "' + nwsEvent.accession + '", <disposition>, "' + digest(nwsEvent) + '", <sec.gov sources>]`');

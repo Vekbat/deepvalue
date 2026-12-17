@@ -20,6 +20,7 @@ it.each([
   "Common Stock", "Common Stock, par value $0.01", "Ordinary Shares", "Units", "Warrants to purchase common stock",
   "Notes convertible into Common Stock", "Shares of Beneficial Interest", "Class A shares", "American Depositary Shares",
   "4.250% Notes due 2026 and 5.000% Notes due 2031", "4.250% Notes due 2026 & 5.000% Notes due 2031",
+  "5.00% Notes due 2027, Series A Certificates", "Series A Preferred Stock, Series B", "Preferred Stock, Options",
   "Series A Preferred Stock; Series B Preferred Stock", "Rights", "Capital Stock", "Limited Partnership Units",
   "Depositary Shares", "Shares", "Stock", "Exchangeable shares", "", " ", "x".repeat(301),
 ])("withholds %j", description => {

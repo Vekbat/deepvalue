@@ -123,7 +123,9 @@ it("prioritizes a hold over a separate noted filing across the page, Inspector a
     [itw, itwNote, op.render("overview"), op.book],
     [jpm, jpmNote, bank.render("overview"), bankBook],
   ] as const) {
-    for (const text of [page, inspect(await terminal(hold.ticker)), texts(book, "Cover").join(" ")]) {
+    const inspector = inspect(await terminal(hold.ticker));
+    expect(inspector).toContain("ending on or after the filing.");
+    for (const text of [page, inspector, texts(book, "Cover").join(" ")]) {
       expect(text).toContain(hold.events[0].event.accession);
       expect(text).not.toContain(note.event.accession);
       expect(text).not.toContain("Values use the filed statements");
@@ -140,6 +142,7 @@ describe("a withheld operating issuer (ITW)", async () => {
     expect(data.lens?.withheld).toBe(holdReason(itw));
     const overview = render("overview");
     expect(overview).toContain('data-filing-hold="ITW"');
+    expect(overview).toContain("withhold the valuation for this filing");
     expect(overview).toContain("Valuation held at last published values");
     expect(overview).toContain(escape(heldValuation(itw.held)));
     expect(overview).toContain('href="' + filingLink(itw.events[0].event) + '"');

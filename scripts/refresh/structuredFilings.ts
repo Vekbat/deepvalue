@@ -99,7 +99,7 @@ export function otherClass(event: EventTarget, body: string): boolean {
 /** Words that name the common equity or another class of equity, a unit or a right: any one withholds. */
 const EQUITY = /\b(?:common|ordinary|class [a-z]\b|units?|warrants?|rights?|beneficial interests?|capital stock|membership|partnership|american depositary|ads|adrs?)\b/;
 /** Words that join two classes in one description: "Notes due 2026 and Notes due 2031", "Class A Shares and …". */
-const JOINED = /\band\b|&|;|\bor\b|\+|\bplus\b/;
+const JOINED = /,|\band\b|&|;|\bor\b|\+|\bplus\b/;
 const DEBT = /\b(?:notes?|debentures?|bonds?)\b/g;
 const PREFERRED = /\b(?:preferred|preference)\b/g;
 
@@ -111,11 +111,14 @@ const PREFERRED = /\b(?:preferred|preference)\b/g;
  */
 export function removedClass(description: string): "debt" | "preferred" | null {
   const text = description.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase()
+    // Commas can separate classes. Keep only punctuation within a single preferred class description.
+    .replace(/^depositary shares, each representing /, "depositary shares each representing ")
     // A preferred's par value or liquidation preference per share is part of its own description.
-    .replace(/,? (?:\$[\d.,]+ )?(?:par value|liquidation preference)(?: of)?(?: \$[\d.,]+)?(?: per share)?/g, "");
+    .replace(/,? (?:\$[\d.,]+ )?(?:par value|liquidation preference)(?: of)?(?: \$[\d.,]+)?(?: per share)?/g, "")
+    .replace(/\b(preferred|preference) (stock|shares?), series ([a-z0-9-]+)$/, "$1 $2 series $3");
   if (!text || text.length > 300 || EQUITY.test(text) || JOINED.test(text)) return null;
   const debt = text.match(DEBT)?.length ?? 0, preferred = text.match(PREFERRED)?.length ?? 0;
-  if (debt + preferred !== 1) return null;
+  if (debt + preferred !== 1 || (text.match(/\bseries\b/g)?.length ?? 0) > 1) return null;
   const rest = text
     .replace(/^depositary shares,? each representing an? [\w/ .-]{1,40}? interest in an? share of\b/, "")
     .replace(/\b(preferred|preference) (?:stock|shares?)\b/g, "$1");

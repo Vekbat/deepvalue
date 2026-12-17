@@ -26,7 +26,7 @@ export function FilingHoldNotice({ hold, id, action }: { hold: FilingHold; id: s
               ))}
             </ul>
             <p className="mt-2 text-ink-2">
-              The weekly refresh&apos;s filing rules withhold {several ? "these filings" : "this filing"}, so no new valuation
+              The weekly refresh&apos;s filing rules withhold the valuation for {several ? "these filings" : "this filing"}, so no new valuation
               is published until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after{" "}
               {several ? "each filing" : "the filing"}. No current value per share, range or comparison with the price is
               shown in the meantime. The filed statements are unchanged.

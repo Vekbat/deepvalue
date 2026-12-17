@@ -217,7 +217,7 @@ function HeldFilings({ hold }: { hold: FilingHold }) {
           </li>
         ))}
       </ul>
-      <p>No new valuation is published until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after each filing.</p>
+      <p>No new valuation is published until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after {hold.events.length > 1 ? "each filing" : "the filing"}.</p>
     </>
   );
 }
