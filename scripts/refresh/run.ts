@@ -2,9 +2,11 @@ import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { buildSnapshot } from "../../src/terminal/data";
+import { LISTED_SUBSIDIARIES } from "./minorities";
 import { marketManifest } from "./manifest";
 import { outsidePeers } from "../../src/workspace/peers";
 import { captureMarket, marketSummary } from "./marketCapture";
@@ -18,6 +20,27 @@ import { validateDisclosures } from "./disclosures";
 import { fetchTreasury, Transient } from "./sources";
 import { controls } from "./policy";
 import { probeRates } from "./rateProbe";
+
+const references = z.object({
+  yields: z.record(z.string(), z.object({ asOf: z.iso.date() })),
+  listedMinorities: z.object({
+    parents: z.record(z.string(), z.object({
+      priceDate: z.iso.date(), currency: z.string(), fxDate: z.iso.date().nullish(),
+    })),
+  }),
+  betas: z.object({
+    betas: z.record(z.string(), z.object({ monthly: z.object({ end: z.string() }).optional() })),
+  }),
+});
+
+export function parseReferenceCoverage(input: unknown) {
+  const { yields, listedMinorities, betas } = references.parse(input);
+  return {
+    monthly: Object.values(betas.betas).filter(s => s.monthly).length,
+    subsidiaries: Object.keys(listedMinorities.parents).length,
+    currencies: Object.fromEntries(Object.entries(yields).map(([ticker, row]) => [ticker, row.asOf])),
+  };
+}
 
 async function main() {
   const {values} = parseArgs({strict:true,options:{mode:{type:"string"},friday:{type:"string"},ticker:{type:"string"},out:{type:"string"},sec:{type:"string"}}});
@@ -136,13 +159,12 @@ async function main() {
   }
   const disposition = !holds.length ? "diagnostic" : retry && holds.length===1 ? "retry" : "hold";
   const read=(path:string)=>JSON.parse(readFileSync("src/data/reference/"+path+".json","utf8"));
-  const rates=z.record(z.string(),z.object({asOf:z.iso.date()})).parse(read("yields"));
-  const claims=z.record(z.string(),z.object({priceDate:z.iso.date(),currency:z.string(),fxDate:z.iso.date().nullish()}))
-    .parse(read("listedMinorities").parents);
-  const series=z.record(z.string(),z.object({monthly:z.object({end:z.string()}).optional()})).parse(read("betas").betas);
-  const coverage={quotes:saved.companies+saved.outsidePeers,weekly:data.betaCount,
-    monthly:Object.values(series).filter(s=>s.monthly).length,subsidiaries:Object.keys(claims).length,
-    currencies:Object.fromEntries(Object.entries(rates).map(([ticker,row])=>[ticker,row.asOf]))};
+  const coverage = {
+    quotes: saved.companies + saved.outsidePeers, weekly: data.betaCount,
+    ...parseReferenceCoverage({
+      yields: read("yields"), listedMinorities: read("listedMinorities"), betas: read("betas"),
+    }),
+  };
   const report = {run,mode,live,paidAI:false,spend:0,publish:false,disposition,holds,checkout:saved,disclosures,foreignEnabled,publicVerified:comparison.verified,
     published,coverage,market,sec,reviews,treasuryEnabled,rateDiagnostics:foreign,investigation:investigation && {ticker:investigation.ticker,price:investigation.price,
       period:investigation.periodEnd,method:investigation.method,valuation:investigation.value,state:investigation.state},
@@ -180,4 +202,26 @@ async function main() {
   console.log(summary);
   if (holds.length) process.exitCode=1;
 }
-void main().catch(()=>{console.error("Refresh stopped. Invalid run, missing evidence or failed validation.");process.exitCode=1;});
+
+// Messages, assertion diffs and arbitrary record keys can contain private inputs.
+export function refreshFailure(error: unknown) {
+  if (error instanceof z.ZodError) {
+    const fields = new Set([
+      "yields", "asOf", "listedMinorities", "parents", "priceDate", "currency", "fxDate",
+      "betas", "monthly", "end", ...LISTED_SUBSIDIARIES.map(row => row.parent),
+    ]);
+    const paths = error.issues.slice(0, 10).map(issue =>
+      issue.path.map(key => fields.has(String(key)) ? String(key) : "*").join(".") || "<root>");
+    return "ZodError at " + paths.join(", ");
+  }
+  if (error instanceof assert.AssertionError) return "AssertionError";
+  if (error instanceof SyntaxError) return "SyntaxError";
+  if (error instanceof TypeError) return "TypeError";
+  return "Error";
+}
+
+if (fileURLToPath(import.meta.url) === process.argv[1]) void main().catch(error => {
+  console.error(refreshFailure(error));
+  console.error("Refresh stopped. Invalid run, missing evidence or failed validation.");
+  process.exitCode = 1;
+});
