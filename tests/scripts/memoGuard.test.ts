@@ -12,7 +12,7 @@ vi.mock("server-only", () => ({}));
 import { ALLOWED_PATHS, BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "../../scripts/memos/allowed.mjs";
 import * as SET from "../../src/workspace/memoSet";
 import { actualCost, affordable, allowance, draftCeiling, reviewCeiling, upCents } from "../../scripts/memos/budget";
-import { LedgerError, ledgerName, mayHaveSpent, PAID_STEPS, readLedger, windowStart, type LaneJob, type LedgerRun } from "../../scripts/memos/ledger";
+import { LedgerError, ledgerName, mayHaveSpent, PAID_STEPS, readLedger, settleName, windowStart, type LaneJob, type LedgerRun } from "../../scripts/memos/ledger";
 import { dollars, DRAFTER_MODEL, reviewerPrice, VERIFIED_PRICES } from "../../scripts/memos/config";
 import { plan } from "../../scripts/memos/lane";
 import { resultSummary, statusReport } from "../../scripts/memos/status";
@@ -238,7 +238,7 @@ const paidJob = (attempt: number, started: string, completed: string | null = st
   steps: [{ name: "Plan", status: "completed", conclusion: "success" },
     ...PAID_STEPS.map((name) => ({ name, status: ran ? "completed" : "completed", conclusion: ran ? "success" : "skipped" }))],
 });
-const lane = (id: number, attempts: LaneJob[], records: [string, "reserve" | "actual", number, number?][], created = attempts[0]?.started ?? "2026-12-10T01:00:00Z"): LedgerRun => ({
+const lane = (id: number, attempts: LaneJob[], records: [string, "reserve" | "actual" | "unknown", number, number?][], created = attempts[0]?.started ?? "2026-12-10T01:00:00Z"): LedgerRun => ({
   id, attempts: Math.max(1, ...attempts.map((a) => a.attempt)), created, lane: attempts,
   artifacts: [...records.map(([month, kind, cents, attempt = 1]) => ledgerName(month, String(id), String(attempt), kind, cents)), `memo-result-${id}-1`],
 });
@@ -296,8 +296,66 @@ describe("memo lane: the ledger", () => {
     // Still running at the turn of the month: it counts in the new one too.
     const running = lane(401, [paidJob(1, "2026-11-30T23:00:00Z", null)], [["2026-11", "reserve", 6000]]);
     expect(readLedger([running], "2026-12", new Date("2026-12-01T00:30:00Z")).dollars).toBe(60);
-    expect(windowStart("2026-12")).toBe("2026-11-01");
-    expect(windowStart("2027-01")).toBe("2026-12-01");
+    // 35 days back: past the previous month's first day, and far enough for a run re-run up to 30 days after it was created.
+    expect(windowStart("2026-12")).toBe("2026-10-27");
+    expect(windowStart("2027-01")).toBe("2026-11-27");
+    expect(windowStart("2027-03")).toBe("2027-01-25");
+  });
+
+  it("keeps every attempt without a clean actual in the next month for the day it could still bill (the $100 run at 23:00 on Dec 31)", () => {
+    const late = (records: [string, "reserve" | "actual" | "unknown", number][], completed = "2026-12-31T23:40:00Z") =>
+      lane(700, [paidJob(1, "2026-12-31T23:00:00Z", completed)], records);
+    const january = new Date("2027-01-01T06:00:00Z");
+    // Only its reserve: it stopped before recording (a crash before the batch id was saved, say). All $100 counts in January too.
+    expect(readLedger([late([["2026-12", "reserve", 10000]])], "2027-01", january)).toMatchObject({ dollars: 100, entries: [{ kind: "reserve", months: ["2026-12", "2027-01"] }] });
+    // Its spend includes requests of unknown billing (a batch create that timed out): counted in January too, at that spend.
+    expect(readLedger([late([["2026-12", "reserve", 10000], ["2026-12", "unknown", 9500]])], "2027-01", january))
+      .toMatchObject({ dollars: 95, entries: [{ kind: "unknown", months: ["2026-12", "2027-01"] }] });
+    // Still in January's count once the day is over: the month it may have been billed in keeps it.
+    expect(readLedger([late([["2026-12", "unknown", 9500]])], "2027-01", new Date("2027-01-20T00:00:00Z")).dollars).toBe(95);
+    // A clean actual ends with its job, and a run that ended more than a day before the month began is not January's.
+    expect(readLedger([late([["2026-12", "reserve", 10000], ["2026-12", "actual", 9500]])], "2027-01", january).dollars).toBe(0);
+    expect(readLedger([late([["2026-12", "reserve", 10000]], "2026-12-30T22:00:00Z")], "2027-01", january).dollars).toBe(0);
+    // A reserve whose paid steps never started spent nothing after its job: no tail.
+    expect(readLedger([lane(701, [paidJob(1, "2026-12-31T23:00:00Z", "2026-12-31T23:40:00Z", false)], [["2026-12", "reserve", 10000]])], "2027-01", january).dollars).toBe(0);
+    // The name of an unknown record, and of a pending one, which names its batch.
+    expect(ledgerName("2026-12", "700", "1", "unknown", 9500)).toBe("memo-ledger-2026-12-r700-a1-unknown-9500");
+    expect(ledgerName("2026-12", "700", "1", "pending", 9500, "batch_x1")).toBe("memo-ledger-2026-12-r700-a1-pending-batch_x1-9500");
+    expect(() => ledgerName("2026-12", "700", "1", "pending", 9500)).toThrow(LedgerError);
+    expect(() => ledgerName("2026-12", "700", "1", "actual", 9500, "batch_x1")).toThrow(LedgerError);
+  });
+
+  it("finds a run created on Jan 31 and re-run on March 1, and counts the re-run in March", () => {
+    const rerun = lane(950, [paidJob(1, "2027-01-31T10:00:00Z"), paidJob(2, "2027-03-01T08:00:00Z")], [["2027-01", "actual", 100, 1], ["2027-03", "actual", 2500, 2]]);
+    // GitHub lists runs by their first creation date: March's query must reach back to it.
+    expect(windowStart("2027-03") <= rerun.created.slice(0, 10)).toBe(true);
+    expect(readLedger([rerun], "2027-03", new Date("2027-03-02T00:00:00Z"))).toMatchObject({ dollars: 25, entries: [{ run: 950, attempt: 2, kind: "actual", cents: 2500 }] });
+    // And any run re-run up to 30 days after it was created, in any month.
+    for (const month of ["2026-12", "2027-01", "2027-03", "2028-03"]) {
+      const [year, m] = month.split("-").map(Number) as [number, number];
+      const earliest = new Date(Date.UTC(year, m - 1, 1) - 31 * 86_400_000 - 31 * 3_600_000).toISOString().slice(0, 10);
+      expect(windowStart(month) <= earliest, month).toBe(true);
+    }
+  });
+
+  it("settles a pending batch by its id, whichever run is older (an old re-run collecting a newer run's batch)", () => {
+    const newer: LedgerRun = { ...lane(900, [paidJob(1, "2026-12-10T10:00:00Z")], [["2026-12", "reserve", 10000]]), main: true };
+    newer.artifacts.push(ledgerName("2026-12", "900", "1", "pending", 7300, "batch_new"));
+    expect(readLedger([newer], "2026-12", NOW).dollars).toBe(73);
+    // Run 850's second attempt, a re-run days later, collected run 900's batch: $12.
+    const older: LedgerRun = { ...lane(850, [paidJob(1, "2026-12-05T10:00:00Z"), paidJob(2, "2026-12-12T10:00:00Z", undefined, false)], [["2026-12", "actual", 500, 1]]), main: true };
+    const collected = { ...older, artifacts: [...older.artifacts, settleName("2026-12", "850", "2", { run: 900, attempt: 1, batch: "batch_new" }, 1200)] };
+    expect(readLedger([newer, collected], "2026-12", NOW)).toMatchObject({ dollars: 17,
+      entries: expect.arrayContaining([expect.objectContaining({ run: 900, kind: "settled", cents: 1200 }), expect.objectContaining({ run: 850, kind: "actual", cents: 500 })]) });
+    // A settle for another batch, from a run not on main, or by the attempt itself never replaces the pending count.
+    const otherBatch = { ...older, artifacts: [...older.artifacts, settleName("2026-12", "850", "2", { run: 900, attempt: 1, batch: "batch_old" }, 1200)] };
+    expect(readLedger([newer, otherBatch], "2026-12", NOW).dollars).toBe(78);
+    expect(readLedger([newer, { ...collected, main: false }], "2026-12", NOW).dollars).toBe(78);
+    const itself = { ...newer, artifacts: [...newer.artifacts, settleName("2026-12", "900", "1", { run: 900, attempt: 1, batch: "batch_new" }, 1)] };
+    expect(readLedger([itself], "2026-12", NOW).dollars).toBe(73);
+    // An attempt cannot leave two batches pending.
+    const two = { ...newer, artifacts: [...newer.artifacts, ledgerName("2026-12", "900", "1", "pending", 100, "batch_two")] };
+    expect(() => readLedger([two], "2026-12", NOW)).toThrow(/left two review batches pending/);
   });
 
   it("leaves out only the attempt reading it, and refuses a malformed listing", () => {

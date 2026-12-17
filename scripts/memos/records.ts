@@ -36,9 +36,13 @@ export function latestResult(runs: readonly ListedRun[]): { run: number; attempt
 
 export interface PendingRef { run: number; attempt: number; artifact: string; created: string }
 
-/** Every review batch a run on main left running and no run on main has settled, oldest first. */
+/**
+ * Every review batch a run on main left running and no run on main has settled, oldest first. An attempt is settled
+ * once any run on main (another attempt of its own included, never itself) wrote a settle naming it, whichever run is
+ * older.
+ */
 export function pendingBatches(runs: readonly ListedRun[]): PendingRef[] {
-  const settled = settlements(runs);
+  const settled = new Set(settlements(runs).map((s) => `${s.run}/${s.attempt}`));
   const out: PendingRef[] = [];
   for (const run of onMain(runs)) {
     for (let attempt = 1; attempt <= run.attempts; attempt++) {

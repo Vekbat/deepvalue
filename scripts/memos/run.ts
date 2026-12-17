@@ -184,7 +184,7 @@ type SavedPlan = Plan & { config: LaneConfig; keys?: { anthropic: boolean; opena
  * drafts' spend and the requests' ceilings must add up to what the run counted in the ledger for that batch. Not a
  * full schema of the plan and drafts: assemble checks each memo again, down to the digest each verdict was given for.
  */
-function pendingState(folder: string, ref: { run: number; attempt: number }, counted: number | undefined): { plan: SavedPlan; drafts: DraftState; batch: ReviewBatch } | null {
+function pendingState(folder: string, ref: { run: number; attempt: number }, counted: { pending?: number; batch?: string }): { plan: SavedPlan; drafts: DraftState; batch: ReviewBatch } | null {
   const batch = readChecked(folder, "review-batch.json", PendingBatchRecord) as ReviewBatch | null;
   if (!batch || batch.run !== String(ref.run) || batch.attempt !== String(ref.attempt) || batchRecordProblem(batch)) return null;
   try {
@@ -194,7 +194,7 @@ function pendingState(folder: string, ref: { run: number; attempt: number }, cou
     const ok = plan.decision === "go" && plan.month === batch.month && Array.isArray(plan.jobs) && Array.isArray(plan.planted) && plan.config?.reviewer?.price &&
       plan.config.reviewer.mode === "batch" && plan.config.reviewer.model === batch.model && plan.config.reviewer.effort === batch.effort &&
       Array.isArray(drafts.records) && Number.isFinite(drafts.spent) && drafts.spent >= 0 &&
-      counted !== undefined && upCents(drafts.spent + held) === counted &&
+      counted.pending !== undefined && upCents(drafts.spent + held) === counted.pending && counted.batch === batch.batch &&
       batch.requests.every((r) => r.planted ? plan.planted.some((x) => x.id === r.id && x.ticker === r.ticker) : plan.jobs.some((j) => j.id === r.id && j.ticker === r.ticker));
     return ok ? { plan, drafts, batch } : null;
   } catch {
@@ -238,7 +238,7 @@ async function collectFindStep() {
   const earlier = runs.find((run) => run.id === target.run);
   const own = earlier ? recordsOf(earlier, target.attempt) : {};
   const folder = download(target.run, target.artifact);
-  const state = folder ? pendingState(folder, target, own.pending) : null;
+  const state = folder ? pendingState(folder, target, own) : null;
   if (state) {
     write("collecting.json", { month, target: { run: target.run, attempt: target.attempt }, ...state } satisfies Collecting);
     output("mode", "read");
@@ -257,13 +257,13 @@ async function collectFindStep() {
     return;
   }
   summary(`**Memo lane:** the review batch run ${target.run} left running could not be read or verified a day after it was sent. It is settled at the ${money(cents / 100)} that run counted for it; its memos stay withdrawn for the next run.`);
-  settle(month, target, cents, "unreadable or unverifiable a day after it was sent: settled at what the run counted", "plan");
+  settle(month, { ...target, batch: own.batch ?? null }, cents, "unreadable or unverifiable a day after it was sent: settled at what the run counted", "plan");
 }
 
 /** The settle record that replaces an earlier run's count for its review batch, and what this run does next. */
-function settle(month: string, target: { run: number; attempt: number }, cents: number, note: string, mode: "plan" | "assemble") {
+function settle(month: string, target: { run: number; attempt: number; batch: string | null }, cents: number, note: string, mode: "plan" | "assemble") {
   const name = settleName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", target, cents);
-  write("settle.json", { name, settled: { run: target.run, attempt: target.attempt }, cents, note });
+  write("settle.json", { name, settled: { run: target.run, attempt: target.attempt, batch: target.batch }, cents, note });
   output("settle", name);
   output("mode", mode);
 }
@@ -297,7 +297,7 @@ async function collectReadStep() {
   write("collected.json", { run: String(found.target.run), attempt: String(found.target.attempt), batch: batch.batch });
   const total = found.drafts.spent + reviews.spent;
   summary(`**Memo lane: collected review batch ${batch.batch}** from run ${found.target.run} (sent ${batch.submitted}, ${batch.status}). That run cost ${money(total)}: drafts ${money(found.drafts.spent)}, reviews ${money(reviews.spent)}${unknownNote(reviews.unknown)}. Its ledger count is settled at that.`);
-  settle(found.month, found.target, upCents(total), "collected", "assemble");
+  settle(found.month, { ...found.target, batch: found.batch.batch }, upCents(total), "collected", "assemble");
 }
 
 async function planStep() {
@@ -499,7 +499,7 @@ async function ledgerStep(kind: string) {
     const total = drafts.spent + held;
     write("actual.json", { kind: "pending", month: p.month, run, attempt, drafts: drafts.spent, reviews: held, total, reviewer, batch: running.batch,
       usage: { drafts: drafts.usage, reviews: null }, unknown: { drafts: drafts.unknown, reviews: { requests: running.requests.length, dollars: held } } });
-    output("actual", ledgerName(p.month, run, attempt, "pending", upCents(total)));
+    output("actual", ledgerName(p.month, run, attempt, "pending", upCents(total), running.batch));
     output("pending", "true");
     return;
   }
@@ -508,10 +508,13 @@ async function ledgerStep(kind: string) {
     return;
   }
   const total = (drafts?.spent ?? 0) + (reviews?.spent ?? 0);
-  write("actual.json", { kind: "actual", month: p.month, run, attempt, drafts: drafts?.spent ?? 0, reviews: reviews?.spent ?? 0, total, reviewer,
+  // Requests of unknown billing (counted at their ceilings) may still bill after the run: the ledger keeps them in the
+  // next month too for a day, as it does a pending batch.
+  const recorded = (drafts?.unknown?.requests ?? 0) + (reviews?.unknown?.requests ?? 0) > 0 ? "unknown" : "actual";
+  write("actual.json", { kind: recorded, month: p.month, run, attempt, drafts: drafts?.spent ?? 0, reviews: reviews?.spent ?? 0, total, reviewer,
     batch: reviews?.batch ?? null, usage: { drafts: drafts?.usage ?? null, reviews: reviews?.usage ?? null },
     unknown: { drafts: drafts?.unknown ?? null, reviews: reviews?.unknown ?? null } });
-  output("actual", ledgerName(p.month, run, attempt, "actual", upCents(total)));
+  output("actual", ledgerName(p.month, run, attempt, recorded, upCents(total)));
 }
 
 /** Before each paid step: main has not moved and no data refresh is running. Ends green with ok=false otherwise. */

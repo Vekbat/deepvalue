@@ -44,16 +44,19 @@ describe("memo lane: which run's record is read", () => {
     const b = run(205, [pendingArtifact(205, 1)], { created: "2026-12-13T10:00:00Z" });
     const branch = run(206, [pendingArtifact(206, 1)], { created: "2026-12-11T10:00:00Z", main: false });
     expect(pendingBatches([b, branch, a]).map((p) => p.run)).toEqual([200, 205]);
-    const settledA = run(210, [settleName(MONTH, "210", "1", { run: 200, attempt: 1 }, 1234)], { created: "2026-12-14T10:00:00Z" });
+    const settledA = run(210, [settleName(MONTH, "210", "1", { run: 200, attempt: 1, batch: "batch_a" }, 1234)], { created: "2026-12-14T10:00:00Z" });
     expect(pendingBatches([a, b, settledA]).map((p) => p.run)).toEqual([205]);
     // A settle from a branch run is not read, and one that names another run as its writer stops the ledger.
     expect(pendingBatches([a, { ...settledA, main: false }]).map((p) => p.run)).toEqual([200]);
-    const forged = run(211, [settleName(MONTH, "210", "1", { run: 200, attempt: 1 }, 1)]);
+    const forged = run(211, [settleName(MONTH, "210", "1", { run: 200, attempt: 1, batch: "batch_a" }, 1)]);
     expect(() => pendingBatches([a, forged])).toThrow(LedgerError);
     expect(() => readLedger([a, forged], MONTH, testNow())).toThrow(/Run 211 lists a ledger record for run 210/);
-    // A settle only ever names an earlier run.
-    const backwards = run(199, [settleName(MONTH, "199", "1", { run: 200, attempt: 1 }, 1)]);
-    expect(pendingBatches([a, backwards]).map((p) => p.run)).toEqual([200]);
+    // A re-run of an older run that collects a newer run's batch settles it: settles go by batch, not by run order.
+    const older = run(190, [settleName(MONTH, "190", "2", { run: 200, attempt: 1, batch: "batch_a" }, 1)], { attempts: 2 });
+    expect(pendingBatches([a, older]).map((p) => p.run)).toEqual([]);
+    // Another attempt of the same run may settle it; an attempt never settles itself.
+    expect(pendingBatches([{ ...a, attempts: 2, artifacts: [...a.artifacts, settleName(MONTH, "200", "2", { run: 200, attempt: 1, batch: "batch_a" }, 1)] }])).toEqual([]);
+    expect(pendingBatches([{ ...a, artifacts: [...a.artifacts, settleName(MONTH, "200", "1", { run: 200, attempt: 1, batch: "batch_a" }, 1)] }]).map((p) => p.run)).toEqual([200]);
   });
 
   it("accepts a lane result only in the form the lane writes it", async () => {
@@ -119,9 +122,10 @@ exit 1
   return { bin, api, artifact, runs };
 }
 
+/** Thirty-five days before the month: GitHub re-runs a run up to 30 days after it was created, under that date. */
 function windowStartOf(month: string): string {
   const [year, m] = month.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(year, m - 2, 1)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(year, m - 1, 1) - 35 * 86_400_000).toISOString().slice(0, 10);
 }
 
 const CLOCK = join(process.cwd(), "tests/helpers/fixedClock.mjs");
@@ -236,7 +240,7 @@ describe("memo lane: the collect step", () => {
     const gh = fakeGitHub(root);
     const left = await pendingRun("completed");
     const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
-    gh.runs([{ id: 200, created: `${MONTH}-02T10:00:00Z`, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents), pendingArtifact(200, 1)] },
+    gh.runs([{ id: 200, created: `${MONTH}-02T10:00:00Z`, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] },
       // A branch run's pending record is never collected.
       { id: 201, created: `${MONTH}-01T10:00:00Z`, branch: "feature", artifacts: [pendingArtifact(201, 1)] }]);
     gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
@@ -247,11 +251,11 @@ describe("memo lane: the collect step", () => {
     const settle = step.lane("settle.json") as { name: string; cents: number; settled: { run: number; attempt: number } };
     const reviews = step.lane("reviews.json");
     expect(reviews.records.every((r: { status: string; effort: string; reasoningTokens: number }) => r.status === "reviewed" && r.effort === "medium" && r.reasoningTokens === 1500)).toBe(true);
-    expect(settle.settled).toEqual({ run: 200, attempt: 1 });
+    expect(settle.settled).toEqual({ run: 200, attempt: 1, batch: "batch_77" });
     expect(settle.cents).toBe(Math.ceil(Math.round((left.drafts.spent + reviews.spent) * 1e6) / 1e4));
     expect(settle.cents).toBeLessThan(pendingCents);
     expect(step.output).toBe(`settle=${settle.name}\nmode=assemble\n`);
-    expect(settle.name).toBe(settleName(MONTH, "400", "1", { run: 200, attempt: 1 }, settle.cents));
+    expect(settle.name).toBe(settleName(MONTH, "400", "1", { run: 200, attempt: 1, batch: "batch_77" }, settle.cents));
     expect(step.lane("collected.json")).toEqual({ run: "200", attempt: "1", batch: "batch_77" });
     expect(step.lane("plan.json").jobs).toEqual(left.p.jobs);
     expect(step.summary).toContain("**Memo lane: collected review batch batch_77** from run 200");
@@ -264,7 +268,7 @@ describe("memo lane: the collect step", () => {
     const collectWith = (carried: { p: typeof left.p; drafts: typeof left.drafts; batch: typeof left.batch }, created = new Date(NOW - 3_600_000).toISOString()) => {
       const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
       const gh = fakeGitHub(root);
-      gh.runs([{ id: 200, created, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents), pendingArtifact(200, 1)] }]);
+      gh.runs([{ id: 200, created, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
       gh.artifact(200, pendingArtifact(200, 1), { "plan.json": carried.p, "drafts.json": carried.drafts, "review-batch.json": carried.batch });
       writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
       return collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) });
@@ -283,7 +287,7 @@ describe("memo lane: the collect step", () => {
     expect(waiting.find.summary).toContain("could not be read or verified yet");
     // A day after it was sent, it is settled at the whole amount run 200 counted for it, never at the lowered one.
     const late = collectWith(lowered, `${MONTH}-02T10:00:00Z`);
-    expect(late.find.lane("settle.json")).toMatchObject({ cents: pendingCents, settled: { run: 200, attempt: 1 } });
+    expect(late.find.lane("settle.json")).toMatchObject({ cents: pendingCents, settled: { run: 200, attempt: 1, batch: "batch_77" } });
 
     // The reviewer's price lowered to nothing: collected at the verified Batch rate, settled at what it cost.
     const free = structuredClone(left);
@@ -306,7 +310,7 @@ describe("memo lane: the collect step", () => {
     const gh = fakeGitHub(root);
     const left = await pendingRun("running");
     const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
-    gh.runs([{ id: 200, created: new Date(NOW - 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents), pendingArtifact(200, 1)] }]);
+    gh.runs([{ id: 200, created: new Date(NOW - 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
     gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
     writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
     const waiting = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, "in_progress", "") }).read!;
@@ -325,12 +329,12 @@ describe("memo lane: the collect step", () => {
   it("settles a batch whose record cannot be read a day after it was sent at what its run counted, and plans", () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
     const gh = fakeGitHub(root);
-    gh.runs([{ id: 200, created: new Date(NOW - 30 * 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", 4321), pendingArtifact(200, 1)] }]);
+    gh.runs([{ id: 200, created: new Date(NOW - 30 * 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", 4321, "batch_77"), pendingArtifact(200, 1)] }]);
     // The artifact is listed but cannot be downloaded (deleted, expired, or not in the form the lane writes).
     writeFileSync(join(root, "stale.json"), JSON.stringify(staleList([])));
     const step = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json") }).find;
-    expect(step.lane("settle.json")).toMatchObject({ cents: 4321, settled: { run: 200, attempt: 1 } });
-    expect(step.output).toBe(`settle=${settleName(MONTH, "400", "1", { run: 200, attempt: 1 }, 4321)}\nmode=plan\n`);
+    expect(step.lane("settle.json")).toMatchObject({ cents: 4321, settled: { run: 200, attempt: 1, batch: "batch_77" } });
+    expect(step.output).toBe(`settle=${settleName(MONTH, "400", "1", { run: 200, attempt: 1, batch: "batch_77" }, 4321)}\nmode=plan\n`);
   }, 120_000);
 });
 

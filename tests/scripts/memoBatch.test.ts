@@ -261,10 +261,10 @@ describe("memo lane: a review batch collected by a later run", () => {
     const run = (id: number, artifacts: string[], main = true): LedgerRun => ({ id, attempts: 1, created: new Date(START).toISOString(), main, artifacts,
       lane: [{ attempt: 1, status: "completed", conclusion: "success", started: new Date(START).toISOString(), completed: new Date(START + 2 * HOUR).toISOString(),
         steps: [{ name: "Review (OpenAI)", status: "completed", conclusion: "success" }] }] });
-    const a101 = run(101, [ledgerName("2026-12", "101", "1", "reserve", 10000), ledgerName("2026-12", "101", "1", "pending", pendingCents)]);
+    const a101 = run(101, [ledgerName("2026-12", "101", "1", "reserve", 10000), ledgerName("2026-12", "101", "1", "pending", pendingCents, "batch_1")]);
     const before = readLedger([a101], "2026-12", new Date(START + 3 * HOUR));
     expect(before.entries).toEqual([expect.objectContaining({ run: 101, kind: "pending", cents: pendingCents })]);
-    const settle = settleName("2026-12", "103", "1", { run: 101, attempt: 1 }, settledCents);
+    const settle = settleName("2026-12", "103", "1", { run: 101, attempt: 1, batch: "batch_1" }, settledCents);
     const c103 = { ...run(103, [settle]), lane: [] };
     const after = readLedger([a101, c103], "2026-12", new Date(START + 6 * HOUR));
     expect(after.entries).toEqual([expect.objectContaining({ run: 101, kind: "settled", cents: settledCents })]);
@@ -312,7 +312,7 @@ describe("memo lane: a review batch collected by a later run", () => {
 
   it("counts a run's pending batch in every month it could still bill in", () => {
     // A run that ended at 23:00 on Dec 31 with its batch running may be billed in January.
-    const run: LedgerRun = { id: 7, attempts: 1, created: "2026-12-31T20:00:00Z", main: true, artifacts: [ledgerName("2026-12", "7", "1", "pending", 4200)],
+    const run: LedgerRun = { id: 7, attempts: 1, created: "2026-12-31T20:00:00Z", main: true, artifacts: [ledgerName("2026-12", "7", "1", "pending", 4200, "batch_7")],
       lane: [{ attempt: 1, status: "completed", conclusion: "success", started: "2026-12-31T20:00:00Z", completed: "2026-12-31T23:00:00Z",
         steps: [{ name: "Review (OpenAI)", status: "completed", conclusion: "success" }] }] };
     expect(readLedger([run], "2027-01", new Date("2027-01-01T12:00:00Z")).entries).toEqual([expect.objectContaining({ kind: "pending", cents: 4200, months: ["2026-12", "2027-01"] })]);
