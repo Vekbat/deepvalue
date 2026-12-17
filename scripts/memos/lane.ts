@@ -19,7 +19,7 @@
 // =============================================================================
 
 import { createHash } from "node:crypto";
-import { MEMO_SYSTEM, MemoSchema, memoUserMessage, type Fact, type Memo } from "../../src/ai/memo";
+import { MEMO_SYSTEM, MemoSchema, memoUserMessage, promptText, type Fact, type Memo } from "../../src/ai/memo";
 import { memoText } from "../../src/ai/memoText";
 import { digestOf, reviewKey, type SavedBrief } from "../../src/workspace/brief";
 import type { MemoBasis } from "../../src/workspace/datedMemo";
@@ -105,7 +105,8 @@ export interface PlanInput {
 
 const draftRequest = (input: RewriteInput, feedback?: string[]) =>
   memoUserMessage({ company: input.company, ticker: input.ticker, asOf: input.asOf, facts: input.facts }) +
-  (feedback?.length ? `\n\nAn earlier draft from these facts broke these rules. Write a new note that does not:\n${feedback.map((line) => "- " + line).join("\n")}` : "");
+  // A problem quotes the earlier draft, so it is kept to one line the same way a fact is.
+  (feedback?.length ? `\n\nAn earlier draft from these facts broke these rules. Write a new note that does not:\n${feedback.map((line) => "- " + promptText(line)).join("\n")}` : "");
 
 /** The decision whether to call anything, and which memos to attempt. Calls nothing. */
 export function plan(input: PlanInput): Plan {

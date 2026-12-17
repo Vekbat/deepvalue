@@ -12,7 +12,7 @@ import { REVIEW_SYSTEM } from "../../scripts/memos/review";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { checkRewritten } from "../../scripts/memos/allowed.mjs";
 import {
-  approve, BASIS, config, fail, KEYS, mockDrafter, mockReviewer, NAMES, reject, reviewPayload, SAVED, savedMemo, staleList, tickerOf, usage,
+  approve, BASIS, config, fail, KEYS, mockDrafter, mockReviewer, NAMES, reject, reviewPayload, rewriteInput, SAVED, savedMemo, staleList, tickerOf, usage,
 } from "../helpers/memoLane";
 
 const TICKERS = ["A", "AAPL", "ABBV", "ABNB", "ABT", "ACGL", "ACN", "ADBE", "ADI", "ADM"];
@@ -463,6 +463,18 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
     const drafter = mockDrafter((job) => fail(job.id, "expired", NO_USAGE));
     const lane = await runLane(TICKERS.slice(0, 2), drafter);
     expect(lane.drafts).toMatchObject({ spent: 0, unknown: { requests: 0, dollars: 0 } });
+  });
+});
+
+describe("memo lane: the drafter's request", () => {
+  it("is the same, byte for byte, as before the facts were escaped, for every saved issuer (re-review finding #12)", () => {
+    for (const ticker of Object.keys(SAVED)) {
+      const input = rewriteInput(ticker);
+      const message = memoUserMessage(input);
+      expect(message.startsWith(`Write the valuation note for ${input.company} (${ticker}), as of `), ticker).toBe(true);
+      expect(message.endsWith(`from these facts. Write any date the way the facts and this line write them, as "Dec 7, 2026".\n\n<<<FACTS\n` +
+        `${input.facts.map((f) => `- ${f.label}: ${f.value}`).join("\n")}\nFACTS>>>`), ticker).toBe(true);
+    }
   });
 });
 
