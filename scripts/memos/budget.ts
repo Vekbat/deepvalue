@@ -38,13 +38,16 @@ export function charged(price: Price, usage: TokenUsage | null, ceiling: number,
   return usage ? actualCost(price, usage, discount) : ceiling;
 }
 
+/** Anthropic lists cache reads for Claude Sonnet 5.5 at 5% of the input price ($0.10 of $2) and 5-minute cache writes at 1.25 times. */
+export const ANTHROPIC_CACHE = { read: 0.05, write: 1.25 } as const;
+
 /**
  * What a call cost, from the usage the API reported. Cache reads and writes are priced at the price's own multiples
- * of the input price (OpenAI: 5% and 125%), else as Anthropic lists them (a tenth and 1.25 times). Reasoning is
- * already in the output tokens.
+ * of the input price (OpenAI's and the drafter's: 5% and 125%), else as Anthropic lists them for Claude Sonnet 5.5.
+ * Reasoning is already in the output tokens.
  */
 export function actualCost(price: Price, usage: TokenUsage, discount = 1): number {
-  const cache = price.cache ?? { read: 0.1, write: 1.25 };
+  const cache = price.cache ?? ANTHROPIC_CACHE;
   const input = usage.inputTokens * price.input + usage.cachedInputTokens * price.input * cache.read + usage.cacheWriteTokens * price.input * cache.write;
   return (input + usage.outputTokens * price.output) / 1e6 * discount;
 }

@@ -25,6 +25,7 @@ import { VERDICT_JSON_SCHEMA } from "../../scripts/memos/review";
 import { config, KEYS, NAMES, SAVED, staleList, usage } from "../helpers/memoLane";
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+const NO_CACHE = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
 const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv;
 
 // --- A proposal changes only the rewritten set and the index, and only the rewritten records ---------------------
@@ -182,8 +183,13 @@ describe("memo lane: the spending guard", () => {
     // The reviewer's reservation uses its whole 25,000-token output limit, reasoning included.
     expect(cfg.reviewer.maxOutputTokens).toBe(25_000);
     expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.reviewer.overheadTokens) * 4 + 25000 * 20) / 1e6, 12);
-    expect(actualCost({ input: 2, output: 10 }, { inputTokens: 1e6, outputTokens: 1e6, cachedInputTokens: 1e6, cacheWriteTokens: 1e6 }, 0.5))
-      .toBeCloseTo((2 + 10 + 0.2 + 2.5) / 2, 9);
+    // Sonnet 5.5 bills a cache read at $0.10 a million, 5% of its input price, not a tenth (re-review): as configured
+    // and as the fallback for a price without cache multiples.
+    expect(cfg.drafter.price!.cache).toEqual({ read: 0.05, write: 1.25 });
+    const million = { inputTokens: 1e6, outputTokens: 1e6, cachedInputTokens: 1e6, cacheWriteTokens: 1e6 };
+    expect(actualCost(cfg.drafter.price!, million, 0.5)).toBeCloseTo((2 + 10 + 0.1 + 2.5) / 2, 9);
+    expect(actualCost(cfg.drafter.price!, { ...NO_CACHE, cachedInputTokens: 1e6 })).toBeCloseTo(listPrice(DRAFTER_MODEL)!.cachedInput, 9);
+    expect(actualCost({ input: 2, output: 10 }, million, 0.5)).toBeCloseTo((2 + 10 + 0.1 + 2.5) / 2, 9);
   });
 
   it("takes the reviewer's price only for exactly its model, and caps only as plain dollar amounts", () => {

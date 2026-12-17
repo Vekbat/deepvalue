@@ -15,8 +15,8 @@ import { VERDICT_JSON_SCHEMA } from "./review";
 
 /**
  * Per million tokens, in dollars. Null when not known: the lane then refuses to call the model. `cache` prices cached
- * input and cache writes as multiples of the input price; without it they are priced as Anthropic lists them (a tenth
- * and 1.25 times).
+ * input and cache writes as multiples of the input price; without it they are priced as Anthropic lists them for
+ * Claude Sonnet 5.5 (5% and 1.25 times, scripts/memos/budget.ts).
  */
 export interface Price { input: number; output: number; cache?: { read: number; write: number } }
 
@@ -189,7 +189,10 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
     pilot,
     drafter: {
       model: DRAFTER_MODEL, label: "Claude Sonnet 5.5", effort: "medium", maxTokens: 16_000,
-      price: drafterPrice ? { input: drafterPrice.input, output: drafterPrice.output } : null, batchDiscount: 0.5,
+      // Cache reads and writes as the app's own list prices give them (src/ai/spend.ts): for Sonnet 5.5, 5% and 1.25 times.
+      price: drafterPrice ? { input: drafterPrice.input, output: drafterPrice.output,
+        cache: { read: drafterPrice.cachedInput / drafterPrice.input, write: drafterPrice.cacheWrite / drafterPrice.input } } : null,
+      batchDiscount: 0.5,
       overheadTokens: overhead(zodOutputFormat(MemoSchema).schema),
     },
     reviewer: {
