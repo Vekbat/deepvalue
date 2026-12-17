@@ -464,11 +464,13 @@ describe("memo lane: the workflow", () => {
 
   it("exposes each key only to the steps that call its service, in the one job with the environment", () => {
     const uses = { ANTHROPIC_API_KEY: ["Draft (Anthropic Batches)"],
-      OPENAI_API_KEY: ["Collect a review batch an earlier run left running (OpenAI, no paid call)", "Review (OpenAI)"] };
+      OPENAI_API_KEY: ["Read that batch (OpenAI, no paid call)", "Review (OpenAI)"] };
     for (const [secret, names] of Object.entries(uses)) {
       expect(workflow.split(`\${{ secrets.${secret} }}`)).toHaveLength(names.length + 1);
       for (const name of names) expect(step(job("lane"), name)).toContain(`${secret}: \${{ secrets.${secret} }}`);
     }
+    // The GitHub token never reaches a step that holds a key (the plan sees only whether each is set).
+    for (const block of job("lane").split(/\n {6}- /).slice(1)) if (/\$\{\{ secrets\.[A-Z_]+_API_KEY \}\}/.test(block)) expect(block).not.toContain("GH_TOKEN");
     expect(workflow.match(/environment:/g)).toHaveLength(1);
     expect(job("lane")).toContain("environment: memo-ai");
     for (const name of ["propose", "status", "post-status"]) expect(job(name)).not.toMatch(/secrets\.|environment:/);

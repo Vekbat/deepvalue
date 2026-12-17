@@ -1,6 +1,7 @@
 // =============================================================================
 // MEMO LANE: THE STEPS OF .github/workflows/memos.yml
-//   run.ts collect        OPENAI_API_KEY only, no paid call: a review batch an earlier run left running
+//   run.ts collect find   no keys: a review batch an earlier run on main left running and no run settled
+//   run.ts collect read   OPENAI_API_KEY only, no paid call: that batch's status and results
 //   run.ts ledger settled no keys: the collected batch's settle record is listed under this run
 //   run.ts plan           no keys: decide, plant, name the reserve
 //   run.ts ledger confirm no keys: the reserve is listed under this run before any call
@@ -190,16 +191,19 @@ function pendingState(folder: string, ref: { run: number; attempt: number }): { 
   }
 }
 
+/** What the find step hands the read step: the batch to read and what its run left with it. */
+interface Collecting { month: string; target: { run: number; attempt: number }; plan: SavedPlan; drafts: DraftState; batch: ReviewBatch }
+
 /**
- * First in every lane run: a review batch an earlier run on main left running and no run has settled. Ended: its
- * reviews are read, a settle record replaces the earlier run's count with what it cost, and this run publishes those
- * memos instead of planning new ones (mode=assemble). Still running: this run waits for it and calls nothing
- * (mode=wait). Nothing pending: mode=plan. A batch whose record cannot be read a day after it was sent is settled
- * at what the earlier run already counted for it. No paid call is made here.
+ * First in every lane run, with the GitHub token and no key: a review batch an earlier run on main left running and
+ * no run has settled. Found and readable: `collecting.json` for the read step (mode=read). Nothing pending:
+ * mode=plan. A batch whose record cannot be read a day after it was sent is settled at what the earlier run already
+ * counted for it (mode=plan); before that, this run waits (mode=wait). No paid call is made here.
  */
-async function collectStep() {
+async function collectFindStep() {
   const month = monthOf(new Date());
   rmSync(file("runs.json"), { force: true });
+  rmSync(file("collecting.json"), { force: true });
   let runs: ListedRun[];
   try {
     runs = ledgerRuns(month);
@@ -220,57 +224,69 @@ async function collectStep() {
     output("mode", "plan");
     return;
   }
-  const settle = (cents: number, note: string, mode: "plan" | "assemble") => {
-    const name = settleName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", target, cents);
-    write("settle.json", { name, settled: { run: target.run, attempt: target.attempt }, cents, note });
-    output("settle", name);
-    output("mode", mode);
-  };
   const folder = download(target.run, target.artifact);
   const state = folder ? pendingState(folder, target) : null;
-  const age = Date.now() - Date.parse(state?.batch.submitted ?? target.created);
-  if (!state) {
-    if (age < BATCH_WINDOW_MS) {
-      summary(`**Memo lane: no calls.** The review batch run ${target.run} left running could not be read yet; the next run tries again.`);
-      output("mode", "wait");
-      return;
-    }
-    // Its reviews are lost; what the earlier run counted for it stands, and its memos stay withdrawn.
-    const earlier = runs.find((run) => run.id === target.run);
-    const own = earlier ? recordsOf(earlier, target.attempt) : {};
-    const cents = own.actual ?? own.pending ?? own.reserve;
-    if (cents === undefined) {
-      summary(`**Memo lane: no calls.** Run ${target.run} left a review batch with no ledger record; the ledger cannot settle it.`);
-      output("mode", "wait");
-      return;
-    }
-    summary(`**Memo lane:** the review batch run ${target.run} left running could not be read a day after it was sent. It is settled at the ${money(cents / 100)} that run counted for it; its memos stay withdrawn for the next run.`);
-    settle(cents, "unreadable a day after it was sent: settled at what the run counted", "plan");
+  if (state) {
+    write("collecting.json", { month, target: { run: target.run, attempt: target.attempt }, ...state } satisfies Collecting);
+    output("mode", "read");
     return;
   }
-  const key = env.OPENAI_API_KEY?.trim();
-  if (!key) {
-    summary(`**Memo lane: no calls.** Run ${target.run} left review batch ${state.batch.batch} running, and this run has no OPENAI_API_KEY to read it.`);
+  if (Date.now() - Date.parse(target.created) < BATCH_WINDOW_MS) {
+    summary(`**Memo lane: no calls.** The review batch run ${target.run} left running could not be read yet; the next run tries again.`);
     output("mode", "wait");
     return;
   }
-  const { batch, reviews } = await collectReviewBatch(state.batch, state.plan.config, fetchBatches(key));
+  // Its reviews are lost; what the earlier run counted for it stands, and its memos stay withdrawn.
+  const earlier = runs.find((run) => run.id === target.run);
+  const own = earlier ? recordsOf(earlier, target.attempt) : {};
+  const cents = own.actual ?? own.pending ?? own.reserve;
+  if (cents === undefined) {
+    summary(`**Memo lane: no calls.** Run ${target.run} left a review batch with no ledger record; the ledger cannot settle it.`);
+    output("mode", "wait");
+    return;
+  }
+  summary(`**Memo lane:** the review batch run ${target.run} left running could not be read a day after it was sent. It is settled at the ${money(cents / 100)} that run counted for it; its memos stay withdrawn for the next run.`);
+  settle(month, target, cents, "unreadable a day after it was sent: settled at what the run counted", "plan");
+}
+
+/** The settle record that replaces an earlier run's count for its review batch, and what this run does next. */
+function settle(month: string, target: { run: number; attempt: number }, cents: number, note: string, mode: "plan" | "assemble") {
+  const name = settleName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", target, cents);
+  write("settle.json", { name, settled: { run: target.run, attempt: target.attempt }, cents, note });
+  output("settle", name);
+  output("mode", mode);
+}
+
+/**
+ * With the OpenAI key and no GitHub token: the batch the find step found. Ended: its reviews are read, a settle
+ * record replaces the earlier run's count with what it cost, and this run publishes those memos instead of planning
+ * new ones (mode=assemble). Still running: this run calls nothing more (mode=wait). No paid call is made here.
+ */
+async function collectReadStep() {
+  const found = read<Collecting>("collecting.json");
+  const key = env.OPENAI_API_KEY?.trim();
+  if (!key) {
+    summary(`**Memo lane: no calls.** Run ${found.target.run} left review batch ${found.batch.batch} running, and this run has no OPENAI_API_KEY to read it.`);
+    output("mode", "wait");
+    return;
+  }
+  const { batch, reviews } = await collectReviewBatch(found.batch, found.plan.config, fetchBatches(key));
   if (!reviews) {
-    summary(`**Memo lane: no calls.** Review batch ${batch.batch} from run ${target.run}, sent ${batch.submitted}, is ${batch.status ?? "not readable now"}; a later run collects it. Nothing new is planned until then.`);
+    summary(`**Memo lane: no calls.** Review batch ${batch.batch} from run ${found.target.run}, sent ${batch.submitted}, is ${batch.status ?? "not readable now"}; a later run collects it. Nothing new is planned until then.`);
     output("mode", "wait");
     return;
   }
   // This run assembles the earlier run's memos against today's data (stale.json from this run).
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
-  write("plan.json", state.plan);
-  write("drafts.json", state.drafts);
+  write("plan.json", found.plan);
+  write("drafts.json", found.drafts);
   write("reviews.json", reviews);
   write("review-batch.json", batch);
   write("stale.json", stale);
-  write("collected.json", { run: String(target.run), attempt: String(target.attempt), batch: batch.batch });
-  const total = state.drafts.spent + reviews.spent;
-  summary(`**Memo lane: collected review batch ${batch.batch}** from run ${target.run} (sent ${batch.submitted}, ${batch.status}). That run cost ${money(total)}: drafts ${money(state.drafts.spent)}, reviews ${money(reviews.spent)}${unknownNote(reviews.unknown)}. Its ledger count is settled at that.`);
-  settle(upCents(total), "collected", "assemble");
+  write("collected.json", { run: String(found.target.run), attempt: String(found.target.attempt), batch: batch.batch });
+  const total = found.drafts.spent + reviews.spent;
+  summary(`**Memo lane: collected review batch ${batch.batch}** from run ${found.target.run} (sent ${batch.submitted}, ${batch.status}). That run cost ${money(total)}: drafts ${money(found.drafts.spent)}, reviews ${money(reviews.spent)}${unknownNote(reviews.unknown)}. Its ledger count is settled at that.`);
+  settle(found.month, found.target, upCents(total), "collected", "assemble");
 }
 
 async function planStep() {
@@ -530,11 +546,11 @@ async function statusStep() {
 }
 
 const steps: Record<string, (arg?: string) => Promise<void>> = {
-  collect: collectStep, plan: planStep, guard: guardStep, draft: draftStep, review: reviewStep, assemble: assembleStep, patch: patchStep, ledger: (kind) => ledgerStep(kind ?? ""), status: statusStep,
+  collect: (part) => (part === "find" ? collectFindStep() : part === "read" ? collectReadStep() : Promise.reject(new Error("Unknown collect part"))), plan: planStep, guard: guardStep, draft: draftStep, review: reviewStep, assemble: assembleStep, patch: patchStep, ledger: (kind) => ledgerStep(kind ?? ""), status: statusStep,
 };
 const [step, arg] = process.argv.slice(2);
 if (!step || !steps[step]) {
-  console.error("Usage: run.ts collect|ledger settled|plan|ledger confirm|guard|draft|review|assemble|patch|ledger actual|status");
+  console.error("Usage: run.ts collect find|collect read|ledger settled|plan|ledger confirm|guard|draft|review|assemble|patch|ledger actual|status");
   process.exit(2);
 }
 // The package is CommonJS to tsx, so no top-level await. Only the error's message is printed: never a request or header.

@@ -93,20 +93,26 @@ jobs:
           npm run prebuild
           npm run --silent memos:stale > "$RUNNER_TEMP/stale.json"
       # Before anything is planned: a review batch an earlier run left running. Ended, it is read and settled, and
-      # this run publishes its memos instead of planning new ones; still running, this run calls nothing.
-      - name: Collect a review batch an earlier run left running (OpenAI, no paid call)
-        id: collect
+      # this run publishes its memos instead of planning new ones; still running, this run calls nothing. Finding it
+      # takes the GitHub token and no key; reading it takes the OpenAI key and no token.
+      - name: Find a review batch an earlier run left running
+        id: find
         if: steps.release.outputs.released == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+        run: node --conditions=react-server --import tsx scripts/memos/run.ts collect find
+      - name: Read that batch (OpenAI, no paid call)
+        id: collect
+        if: steps.find.outputs.mode == 'read'
+        env:
           STALE_FILE: ${{ runner.temp }}/stale.json
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: node --conditions=react-server --import tsx scripts/memos/run.ts collect
+        run: node --conditions=react-server --import tsx scripts/memos/run.ts collect read
       - name: Record the collected batch's settle in the ledger
-        if: steps.collect.outputs.settle != ''
+        if: steps.find.outputs.settle != '' || steps.collect.outputs.settle != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ${{ steps.collect.outputs.settle }}
+          name: ${{ steps.find.outputs.settle || steps.collect.outputs.settle }}
           path: ${{ runner.temp }}/memo-lane/settle.json
           if-no-files-found: error
           retention-days: 62
@@ -118,7 +124,7 @@ jobs:
         run: node --conditions=react-server --import tsx scripts/memos/run.ts ledger settled
       - name: Plan, and stop unless every switch, key, price and cap allows it
         id: plan
-        if: steps.collect.outputs.mode == 'plan' && github.event_name != 'schedule'
+        if: steps.find.outputs.mode == 'plan' && github.event_name != 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
           STALE_FILE: ${{ runner.temp }}/stale.json
