@@ -9,7 +9,7 @@ import type { OpenEvidence, SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
 import { dollarsAsMillions, longDate, signedPercent } from "@/workspace/format";
 import { reviewSummary } from "./reviewSummary";
-import { containmentText, filingLabel, filingLink, heldValuation, holdExpiry, pendingReason, pendingReleases, releaseNote, rowHold, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
+import { containmentKey, containmentText, filingLabel, filingLink, heldValuation, holdExpiry, pendingReason, pendingReleases, releaseNote, rowHold, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
 import {
   comparisonText,
   finite,
@@ -225,7 +225,7 @@ function HeldFilings({ hold }: { hold: FilingHold }) {
           <p>The weekly model review withheld it:</p>
           <ul className="dv-held-filings" data-contained-reasons>
             {checks.map((check) => (
-              <li key={check.kind + "/" + check.subject}>{containmentText(check)}</li>
+              <li key={containmentKey(check)}>{containmentText(check)}</li>
             ))}
           </ul>
         </>

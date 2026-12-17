@@ -16,10 +16,16 @@ import {
   carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, registerSummary, verifyRegister,
 } from "../../scripts/refresh/pendingFilings";
 import { proposalReview } from "../../scripts/refresh/proposalReview";
+import { verifyComparison } from "../../scripts/refresh/verifyProposal";
+import { reviewTransactions } from "../../scripts/refresh/transactionReview";
+import { Activity } from "../../scripts/refresh/secActivity";
+import directory from "../../scripts/refresh/issuer-baseline.json";
+import type { EventTarget } from "../../scripts/refresh/submissionWindow";
 import { pinnedPeriods } from "../../scripts/refresh/overrideGuards";
 import { registerLines } from "../../scripts/refresh/registerNote.mjs";
 import {
-  acceptanceWeek, company, headline, levels, members, published, release, session, week, weekAfter, type Audit, type Next,
+  acceptanceWeek, company, headline, levels, members, only, placed, published, quiet, release, session, week, weekAfter, type Audit,
+  type Next,
 } from "../helpers/containmentWeek";
 
 vi.mock("server-only", () => ({}));
@@ -48,11 +54,18 @@ const report = (ticker: string, period: string, n = 1): Unmapped["report"] => {
 };
 
 describe("an issuer's own failure (plan P4)", () => {
-  it("publishes a quiet week with nothing contained", async () => {
+  it("publishes a quiet week with nothing newly contained", async () => {
     const { audit } = await release();
     const w = week(audit);
     expect(reviewChanges(w, [])).toEqual([]);
-    expect(contain(session, [], published, levels(w.gates), members)).toMatchObject({ checks: {}, newly: [], release: [] });
+    const d = contain(session, [], published, levels(w.gates), members);
+    expect(d).toMatchObject({ newly: [], entered: [], release: [] });
+    // Whatever the register already contains is kept or released by its own rule, unchanged.
+    const order = (rows: { ticker: string; check: object }[]) => rows.map(({ ticker, check }) => ({ ticker, check }))
+      .sort((a, b) => (a.ticker + JSON.stringify(a.check)).localeCompare(b.ticker + JSON.stringify(b.check)));
+    expect(order([...d.kept, ...d.released]))
+      .toEqual(order(published.issuers.flatMap((i) => (i.checks ?? []).map((check) => ({ ticker: i.ticker, check })))));
+    for (const { ticker, check } of d.kept) expect(d.checks[ticker]).toContainEqual(check);
   }, 120_000);
 
   it("withholds exactly Progressive and the method change, at their last published values, and publishes the rest", async () => {
@@ -65,12 +78,18 @@ describe("an issuer's own failure (plan P4)", () => {
     expect(decision.release).toEqual([]);
     expect(decision.newly).toEqual([changer, "PGR"].sort());
     expect(decision.entered.map((e) => e.ticker).sort()).toEqual([changer, "PGR"].sort());
-    expect([decision.kept, decision.released]).toEqual([[], []]);
+    // Anything else the register contains is carried exactly as a week without these two failures carries it.
+    const scenario = [changer, "PGR"];
+    const carried = quiet(w.gates);
+    expect([decision.kept, decision.released]).toEqual([carried.kept, carried.released]);
+    expect(only(decision.checks, scenario, false)).toEqual(carried.checks);
+    expect(placed(carried.kept, scenario)).toEqual([]);
 
-    // Exactly those two carry checks; every other issuer in the register is the published register's, unchanged.
-    expect(register.issuers.filter((i) => i.checks).map((i) => i.ticker)).toEqual([changer, "PGR"].sort());
-    expect(register.issuers.filter((i) => i.ticker !== changer && i.ticker !== "PGR"))
-      .toEqual(published.issuers.filter((i) => i.ticker !== changer && i.ticker !== "PGR"));
+    // Exactly those two newly carry checks; every other issuer in the register is as the quiet week writes it.
+    const quietRegister = nextRegister(session, carriedReview(published), published, { date: screen.date!, rows: screen.rows }, carried.checks);
+    expect(register.issuers.filter((i) => i.checks).map((i) => i.ticker))
+      .toEqual([...Object.keys(carried.checks), ...scenario].sort());
+    expect(register.issuers.filter((i) => !scenario.includes(i.ticker))).toEqual(quietRegister.issuers);
     expect(register.issuers.find((i) => i.ticker === "PGR")!.checks).toEqual([{ kind: "check", subject: gate, since: session }]);
     expect(register.issuers.find((i) => i.ticker === changer)!.checks)
       .toEqual([{ kind: "method", subject: "method", from, to, since: session }]);
@@ -186,8 +205,8 @@ describe("the whole release", () => {
     const next = weekAfter(session);
     const w2 = week(asAudit(first.w.next), (n) => { for (const t of twenty.slice(10)) company(n, t).warnings.push("output:syntheticCheck"); });
     const second = contain(next, reviewChanges(w2, []), r1, levels(w2.gates), members);
-    expect([second.newly, second.release, Object.keys(second.checks).length]).toEqual([twenty.slice(10), [], 20]);
-    expect(second.kept.map((k) => k.check.since)).toEqual(Array(10).fill(session));
+    expect([second.newly, second.release, Object.keys(only(second.checks, twenty)).length]).toEqual([twenty.slice(10), [], 20]);
+    expect(placed(second.kept, twenty).map((k) => k.check.since)).toEqual(Array(10).fill(session));
   }, 120_000);
 
   it("holds for a shared input or integrity failure, whatever else is contained", async () => {
@@ -220,6 +239,46 @@ describe("the whole release", () => {
   }, 120_000);
 });
 
+describe("an unresolved transaction filing (review 5)", () => {
+  it("withholds only its issuer, at its last published value, and the release publishes", async () => {
+    const { audit, screen } = await release();
+    // Ross Stores files an 8-K reporting a completed acquisition (Item 2.01) that no decision on record settles.
+    const cik = manifest.entries.find((e) => e.ticker === "ROST")!.cik;
+    const filed = addDays(session, -3);
+    const event: EventTarget = { cik, accession: cik + "-" + session.slice(2, 4) + "-990201", filed, accepted: filed + "T21:00:00.000Z",
+      form: "8-K", period: filed, classification: "transaction", items: ["2.01", "9.01"] };
+    const none = { count: 0, example: null };
+    const expected = new Set(directory.map((r) => r.cik_str)).size;
+    const activity = Activity.parse({ schema: 2, previous: published.asOf, session, sampled: session + "T23:00:00.000Z",
+      digest: "a".repeat(64), expected, checked: expected, interrupted: false, failures: [],
+      changes: [{ symbol: "ROST", periodic: none, deferred: none, reports: [], events: { count: 1, example: event.accession }, queue: [event] }] });
+    const review = reviewTransactions(activity, [], published);
+    expect(review.reviews.map((r) => [r.symbol, r.disposition])).toEqual([["ROST", "unresolved"]]);
+    // Not the site's (no release hold) and not a reviewed decision's: pending, which withholds Ross Stores alone.
+    expect([review.site, review.withheld, review.pending.map((p) => p.ticker)]).toEqual([[], [], ["ROST"]]);
+    const w = week(audit);
+    const issues = reviewChanges(w, review.withheld);
+    expect(issues).toEqual([]);
+    const decision = contain(session, issues, published, levels(w.gates), members);
+    expect([decision.release, decision.newly]).toEqual([[], []]);
+    const register = nextRegister(session, { pending: review.pending, releases: review.filedBasis, statements: {} }, published,
+      { date: published.asOf, rows: screen.rows }, decision.checks);
+    const rost = register.issuers.find((i) => i.ticker === "ROST")!;
+    expect(rost.events.map((e) => e.event.accession)).toEqual([event.accession]);
+    expect(rost.checks).toBeUndefined();
+    const row = screen.rows.find((r) => r.ticker === "ROST")!;
+    expect(rost.held).toEqual(published.issuers.find((i) => i.ticker === "ROST")?.held ??
+      { asOf: published.asOf, price: row.price, value: row.value, method: row.method, gap: row.gap });
+    verifyRegister(register, published, publishedHeadlines(screen.rows));
+    expect(registerSummary(register, [], null)).not.toMatch(/release (holds|is held)/i);
+
+    // The integrity check is another case: an issuer a reviewed decision withholds whose model still shows a value.
+    expect(reviewChanges(w, ["ROST"])).toEqual([{ ticker: "ROST", text: "ROST valued though a reviewed decision withholds it", containment: null }]);
+    expect(contain(session, reviewChanges(w, ["ROST"]), published, levels(w.gates), members).release)
+      .toEqual(["ROST valued though a reviewed decision withholds it"]);
+  }, 120_000);
+});
+
 describe("containment expires by rule", () => {
   it("keeps a failed check while it fails, releases a method change after a week without one, and keeps its first run", async () => {
     const one = await acceptanceWeek();
@@ -231,9 +290,11 @@ describe("containment expires by rule", () => {
     const i2 = reviewChanges(w2, []);
     expect(i2).toEqual([]);
     const d2 = contain(s2, i2, r1, levels(w2.gates), members);
-    expect(d2.checks).toEqual({ PGR: [{ kind: "check", subject: gate, since: session }] });
-    expect(d2.kept.map((k) => [k.ticker, k.reason])).toEqual([["PGR", "the check still fails"]]);
-    expect(d2.released.map((k) => [k.ticker, k.reason])).toEqual([[changer, "this run's comparison raises no method change"]]);
+    // These two issuers; anything else the register carried is kept or released by its own rule (quiet), not asserted here.
+    const scenario = [changer, "PGR"];
+    expect(only(d2.checks, scenario)).toEqual({ PGR: [{ kind: "check", subject: gate, since: session }] });
+    expect(placed(d2.kept, scenario).map((k) => [k.ticker, k.reason])).toEqual([["PGR", "the check still fails"]]);
+    expect(placed(d2.released, scenario).map((k) => [k.ticker, k.reason])).toEqual([[changer, "this run's comparison raises no method change"]]);
     const r2 = nextRegister(s2, carriedReview(r1), r1, { date: r1.asOf, rows: [] }, d2.checks);
     expect(verifyContainment(r2, r1, i2, levels(w2.gates), members)).toEqual(d2);
     // The issuer that left is no longer in the register; Progressive keeps the value it was held at.
@@ -246,7 +307,8 @@ describe("containment expires by rule", () => {
     const i3 = reviewChanges(w3, []);
     expect(i3).toEqual([]);
     const d3 = contain(s3, i3, r2, levels(w3.gates), members);
-    expect([d3.checks, d3.released.map((k) => [k.ticker, k.reason])]).toEqual([{}, [["PGR", "this run's model passes the check"]]]);
+    expect([only(d3.checks, scenario), placed(d3.released, scenario).map((k) => [k.ticker, k.reason])])
+      .toEqual([{}, [["PGR", "this run's model passes the check"]]]);
 
     // Raised again in week two, the method change keeps the run that first found it and is not newly contained.
     const again = week(asAudit(one.week.next), (next) => { headline(next, changer).method = one.from; });
@@ -265,12 +327,15 @@ describe("containment expires by rule", () => {
     expect(d1.checks[ticker]).toEqual([{ kind: "report", subject: "tie", report: unread, since: session }]);
     const r1 = nextRegister(session, carriedReview(published), published, { date: published.asOf, rows: screen.rows }, d1.checks);
     const s2 = weekAfter(session);
-    const covers = (period: string) => () => ({ covers: { form: "10-Q", accession: unread.accession, period } });
-    expect(contain(s2, [], r1, levels(w.gates, covers("2026-06-30")), members).kept.map((k) => k.reason))
+    // This issuer's statements; any other issuer the register contains keeps whatever it had.
+    const covers = (period: string) => (t: string) => t === ticker ? { covers: { form: "10-Q", accession: unread.accession, period } } : null;
+    expect(placed(contain(s2, [], r1, levels(w.gates, covers("2026-06-30")), members).kept, [ticker]).map((k) => k.reason))
       .toEqual(["no later 10-Q or 10-K is read into the statements yet"]);
     expect(contain(s2, [], r1, levels(w.gates, () => null), members).checks[ticker]).toHaveLength(1);
     const released = contain(s2, [], r1, levels(w.gates, covers("2026-09-30")), members);
-    expect([released.checks, released.released.map((k) => k.reason)]).toEqual([{}, ["the saved statements cover a period ending on or after the report's"]]);
+    expect([only(released.checks, [ticker]), placed(released.released, [ticker]).map((k) => k.reason)])
+      .toEqual([{}, ["the saved statements cover a period ending on or after the report's"]]);
+    expect(only(released.checks, [ticker], false)).toEqual(only(quiet(w.gates, r1, s2).checks, [ticker], false));
   }, 120_000);
 
   it("requires a reason for every issuer entering, staying in or leaving containment (verifyProposal)", async () => {
@@ -304,24 +369,81 @@ describe("containment expires by rule", () => {
   }, 120_000);
 });
 
+describe("a comparison that leaves out or relabels a reason (review 4c)", () => {
+  it("is rejected, and its issuer's containment is raised from the figures anyway", async () => {
+    const { screen, audit, changer, from, gate } = await acceptanceWeek();
+    // The changer's value becomes unavailable this week: its availability and its method change, both its own.
+    const gone = week(audit, (next) => {
+      company(next, "PGR").warnings.push(gate);
+      Object.assign(headline(next, changer), { value: null, method: null, gap: null });
+    });
+    const move = gone.moves.find((m) => m.ticker === changer)!;
+    expect([move.reasons, move.methods]).toEqual([["availability", "method"], [from, null]]);
+    // The honest 500-row comparison starts from every published headline and names every reason.
+    const published_ = publishedHeadlines(screen.rows);
+    expect(gone.moves.length).toBe(screen.rows.length);
+    expect(() => verifyComparison(gone.moves, gone.coverageChanges, published_, published)).not.toThrow();
+    const honest = reviewChanges(gone, []);
+    expect(honest.filter((i) => i.ticker === changer).map((i) => i.containment)).toEqual([
+      { kind: "availability", subject: "value", from: "available", to: "unavailable" },
+      { kind: "method", subject: "method", from, to: null },
+    ]);
+    const decision = contain(session, honest, published, levels(gone.gates), members);
+    expect(decision.release).toEqual([]);
+    const register = nextRegister(session, carriedReview(published), published, { date: published.asOf, rows: screen.rows }, decision.checks);
+
+    // The tampered comparison drops the availability reason and keeps the method change; the register it came with
+    // contains the issuer for the method change alone.
+    const rows = gone.moves.map((m) => m.ticker === changer ? { ...m, reasons: m.reasons.filter((r) => r !== "availability") } : m);
+    const partial = PendingFilings.parse({ ...register, issuers: register.issuers.map((i) => i.ticker === changer
+      ? { ...i, checks: i.checks!.filter((c) => c.kind === "method") } : i) });
+    expect(() => verifyComparison(rows, gone.coverageChanges, published_, published)).toThrow(changer + " comparison omits availability");
+    // The review raises the availability containment from the figures, so the partial register fails the rebuild...
+    const issues = reviewChanges({ ...gone, moves: rows }, []);
+    const byText = (list: typeof issues) => [...list].sort((a, b) => a.text.localeCompare(b.text));
+    expect(byText(issues)).toEqual(byText(honest));
+    expect(() => verifyContainment(partial, published, issues, levels(gone.gates), members))
+      .toThrow(changer + " containment differs from this run's checks");
+    // ...and the proposal review holds on it.
+    const review = proposalReview({ rows, coverageChanges: gone.coverageChanges, withheld: [], holds: [], register: partial,
+      priorRegister: published }, {}, "s".repeat(64), []);
+    expect(review.findings.filter((f) => f.severity === "hold").map((f) => f.reason)).toContain(changer + " availability");
+    expect(review.review!.recommendation).not.toBe("accept");
+
+    // A comparison that starts from another value than the one published.
+    const moved = gone.moves.map((m) => m.ticker === "PGR" ? { ...m, before: m.before! * 1.01 } : m);
+    expect(() => verifyComparison(moved, gone.coverageChanges, published_, published)).toThrow("PGR comparison does not start from the published headline");
+    // A coverage change relabelled as one that holds less: Progressive's newly failed check as resolved.
+    const failed = gone.coverageChanges.find((c) => c.ticker === "PGR" && c.field === "gate")!;
+    expect(failed).toMatchObject({ after: gate, reason: "new failed check", blocking: true });
+    const relabelled = gone.coverageChanges.map((c) => c === failed ? { ...c, reason: "resolved check", blocking: false } : c);
+    expect(() => verifyComparison(gone.moves, relabelled, published_, published)).toThrow("PGR gate resolved check does not match its values");
+    expect(() => verifyComparison(gone.moves, gone.coverageChanges.map((c) => c === failed ? { ...c, blocking: false } : c), published_, published))
+      .toThrow("does not match its values");
+  }, 120_000);
+});
+
 describe("the failing checks the evidence records", () => {
   it("must agree with the comparison for every check either register carries", async () => {
     const one = await acceptanceWeek();
     const { gate, register: r1 } = one;
-    const gates = (w: { gates: Record<string, string[]> }) => ({ PGR: w.gates.PGR });
+    // Each issuer either register contains for a failed check, with its failing checks: Progressive, and any other.
+    const named = [...new Set([...published.issuers, ...r1.issuers].filter((i) => i.checks?.some((c) => c.kind === "check")).map((i) => i.ticker))];
+    const gates = (w: { gates: Record<string, string[]> }) => Object.fromEntries(named.map((t) => [t, w.gates[t] ?? []]));
     // Week one raises the check; the evidence lists Progressive's failing checks with it.
     expect(() => verifyGates(published, r1, gates(one.week), one.week.coverageChanges)).not.toThrow();
-    expect(() => verifyGates(published, r1, {}, one.week.coverageChanges)).toThrow("PGR failed checks are missing from the evidence");
-    expect(() => verifyGates(published, r1, { PGR: one.week.gates.PGR.filter((g) => g !== gate) }, one.week.coverageChanges))
+    expect(() => verifyGates(published, r1, only(gates(one.week), ["PGR"], false), one.week.coverageChanges))
+      .toThrow("PGR failed checks are missing from the evidence");
+    expect(() => verifyGates(published, r1, { ...gates(one.week), PGR: one.week.gates.PGR.filter((g) => g !== gate) }, one.week.coverageChanges))
       .toThrow("PGR " + gate + " differs from the comparison");
     // Week two: nothing changes, so the check still fails; leaving it out of the evidence would release it.
     const w2 = week(asAudit(one.week.next));
     expect(() => verifyGates(r1, r1, gates(w2), w2.coverageChanges)).not.toThrow();
-    expect(() => verifyGates(r1, r1, { PGR: w2.gates.PGR.filter((g) => g !== gate) }, w2.coverageChanges)).toThrow("differs from the comparison");
+    expect(() => verifyGates(r1, r1, { ...gates(w2), PGR: w2.gates.PGR.filter((g) => g !== gate) }, w2.coverageChanges)).toThrow("differs from the comparison");
     // Week three: the check passes and the comparison resolves it; keeping it in the evidence would keep it contained.
     const w3 = week(asAudit(w2.next), (next) => { company(next, "PGR").warnings = company(next, "PGR").warnings.filter((g) => g !== gate); });
     expect(() => verifyGates(r1, r1, gates(w3), w3.coverageChanges)).not.toThrow();
-    expect(() => verifyGates(r1, r1, { PGR: [...w3.gates.PGR, gate] }, w3.coverageChanges)).toThrow("differs from the comparison");
+    expect(() => verifyGates(r1, r1, { ...gates(w3), PGR: [...w3.gates.PGR, gate] }, w3.coverageChanges)).toThrow("differs from the comparison");
   }, 120_000);
 });
 

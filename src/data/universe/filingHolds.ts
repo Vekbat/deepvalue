@@ -38,9 +38,10 @@ export type ReportCitation = { cik: string; accession: string; form: string; fil
  * - availability: the model gained or lost its value per share (`subject` "value", `from`/`to` "available" or
  *   "unavailable") or what it can value changed (`subject`, the field);
  * - sign: the value per share changed sign or left zero;
- * - beta: a beta input moved the value or a peer beta beyond the review limit (`subject`, the input);
+ * - beta: a beta input moved the value or a peer beta beyond the review limit (`subject`, the input: "valuation" for
+ *   the beta step over its limit, "headline" for a move over 10% the beta inputs drove);
  * - report: a newly filed 10-Q or 10-K did not tie, could not be read, or came with a second report (`subject` "tie",
- *   "mapping" or "multiple"; `report`).
+ *   "mapping" or "multiple"; `report`). Each unread report is its own check.
  */
 export type ContainmentKind = "method" | "check" | "availability" | "sign" | "beta" | "report";
 export type Containment = {
@@ -83,6 +84,10 @@ export const HOLD_PREFIX = "Valuation withheld. " + HOLD_REASON;
 /** Every held issuer's Terminal note starts with one of these, whichever held it. */
 export const HOLD_PREFIXES: readonly string[] = [HOLD_REASON, CHECK_REASON, BOTH_REASON].map(reason => "Valuation withheld. " + reason);
 export const isHoldNote = (note: string | null | undefined): boolean => !!note && HOLD_PREFIXES.some(prefix => note.startsWith(prefix));
+/** A check's identity within its issuer: its kind and subject, and for an unread report its accession, so every unread
+ * report of an issuer is kept (scripts/refresh/pendingFilings.ts checkKey). */
+export const containmentKey = (c: Pick<Containment, "kind" | "subject" | "report">): string =>
+  c.kind + "/" + c.subject + (c.kind === "report" && c.report ? "/" + c.report.accession : "");
 /** Whether a hold names a failed check (plan P4) and whether it names a filing. */
 export const contained = (hold: Pick<FilingHold, "checks">): boolean => !!hold.checks?.length;
 const filed = (hold: Pick<FilingHold, "events">): boolean => hold.events.length > 0;
@@ -212,7 +217,10 @@ export function checkName(id: string): string {
   return name + " (" + id + ")";
 }
 const BETA_INPUTS: Record<string, string> = {
-  valuation: "Beta inputs moved the model's value per share by more than 10% of the prior value",
+  // The beta step alone (liveStage.ts betaLimit): 10% of the prior value, or of a tenth of the prior close where larger.
+  valuation: "The beta inputs alone moved the model's value per share by more than 10% of the prior value",
+  // A headline move over 10% (moves.ts) that the beta step drove: at least half of it, or with an unreviewed beta move.
+  headline: "The model's value per share moved more than 10%, driven mainly by its beta inputs",
   peerBetaMedian: "The peers' median beta changed beyond the weekly review limit",
   startingBeta: "The starting beta changed beyond the weekly review limit",
   peerRiskPool: "The peers that set the beta changed",
@@ -262,8 +270,9 @@ export function holdEnds(hold: Pick<FilingHold, "events" | "checks">): string {
     (hold.events.length > 1 ? "each filing" : "the filing"));
   const checks = hold.checks ?? [];
   if (checks.some(c => c.kind !== "report")) ends.push("a later weekly run's checks pass for it");
-  for (const c of checks) if (c.kind === "report" && c.report)
-    ends.push("a 10-Q or 10-K for a period ending on or after " + day(c.report.period) + " is read into the statements");
+  // Every unread report expires once a report for a period ending on or after the latest of them is read: one clause.
+  const periods = checks.flatMap(c => c.kind === "report" && c.report ? [c.report.period] : []).sort();
+  if (periods.length) ends.push("a 10-Q or 10-K for a period ending on or after " + day(periods.at(-1)!) + " is read into the statements");
   return ends.join(", and ");
 }
 
@@ -276,16 +285,24 @@ export const CITED_FILINGS = 3;
  * CITED_FILINGS by name, then a count.
  */
 export function holdReason(hold: FilingHold): string {
+  return holdParts(hold).map(part => part.text).join(" ");
+}
+/**
+ * The cited reason in parts, each bounded on its own: what is held and at which values, the filings awaiting review, each
+ * failed check, and what ends the hold. A memo states each as a separate fact, so a hold with many filings and checks
+ * never makes one fact longer than the memo request allows (src/ai/memo.ts), and no reason is dropped.
+ */
+export type HoldPart = { label: "Valuation withheld" | "Filings awaiting review" | "Model review" | "When it ends"; text: string };
+export function holdParts(hold: FilingHold): HoldPart[] {
   const filings = hold.events.slice(0, CITED_FILINGS).map(({ event }) => filingLabel(event) + " " + filingLink(event));
   const more = hold.events.length - filings.length;
   return [
-    pendingReason(hold),
-    heldValuation(hold.held),
-    ...(filed(hold) ? ["Awaiting review: " + filings.join("; ") + (more ? "; and " + more + " more SEC " + (more > 1 ? "filings" : "filing") +
-      ", each listed on the company page" : "") + "."] : []),
-    ...(hold.checks ?? []).map(containmentText),
-    holdExpiry(hold),
-  ].join(" ");
+    { label: "Valuation withheld", text: pendingReason(hold) + " " + heldValuation(hold.held) },
+    ...(filed(hold) ? [{ label: "Filings awaiting review" as const, text: "Awaiting review: " + filings.join("; ") +
+      (more ? "; and " + more + " more SEC " + (more > 1 ? "filings" : "filing") + ", each listed on the company page" : "") + "." }] : []),
+    ...(hold.checks ?? []).map(check => ({ label: "Model review" as const, text: containmentText(check) })),
+    { label: "When it ends", text: holdExpiry(hold) },
+  ];
 }
 
 export const holdNote = (hold: FilingHold): string => "Valuation withheld. " + holdReason(hold);

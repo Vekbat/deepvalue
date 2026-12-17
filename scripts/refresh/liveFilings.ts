@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +19,7 @@ import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
-import { PendingFilings, registerSummary, withheldAnomaly, workspaceTicker } from "./pendingFilings";
+import { PendingFilings, secReviewSummary, withheldAnomaly, workspaceTicker } from "./pendingFilings";
 import type { Activity } from "./secActivity";
 import type { Unmapped } from "./containment";
 import { ProviderUnavailableError } from "../../src/data/providers/types";
@@ -41,9 +42,9 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
   const listed=[...new Set(events.pending.map(p=>p.ticker))].map(ticker=>({
     ticker,held:prior.issuers.find(i=>i.ticker===ticker)?.held,
     events:events.pending.filter(p=>p.ticker===ticker).map(({symbol,event})=>({symbol,event}))}));
-  if(summary) appendFileSync(summary,registerSummary({issuers:listed,
-    releases:events.filedBasis.map(({ticker,symbol,event})=>({ticker,symbol,event}))},events.released,
-    withheldAnomaly({issuers:listed},prior))+"\n");
+  // SEC review only: containment is settled by the stage, so nothing here says who publishes.
+  if(summary) appendFileSync(summary,secReviewSummary(listed,events.filedBasis.map(({ticker,symbol,event})=>({ticker,symbol,event})),
+    events.released,withheldAnomaly({issuers:listed},{issuers:prior.issuers.filter(i=>i.events.length)}))+"\n");
   // Only a site-level condition holds the release; an issuer's own unresolved filing withholds that issuer (pending).
   if(summary && events.site.length) {
     const rows=events.site.map(s=>"    "+s.replace(/[^a-zA-Z0-9 /.,():_-]/g," ").slice(0,220));
@@ -73,18 +74,34 @@ export function readableReports(changes:Activity["changes"]) {
     const {reports:rows,symbol}=change;
     if(rows.some(r=>!/^(10-Q|10-K)$/.test(r.target.form)))
       throw new ReviewHold(symbol+" amendment or multiple reports require review");
-    const latest=rows.map(r=>r.target).toSorted((x,y)=>y.accepted.localeCompare(x.accepted))[0];
-    const ticker=workspaceTicker(symbol,latest.cik);
+    const ticker=workspaceTicker(symbol,rows[0].target.cik);
     const review=rows[0].review;
-    // Facts that could not be read ("invalid", or conflicting values: "exception") are a mapping failure; totals that
-    // differ or are not both reported ("failed", "missing"), a failed tie.
-    if(rows.length>1) unmapped.push({ticker,subject:"multiple",report:latest});
+    // Two or more reports in a week: none is read, and each is kept, oldest first, so the next week's coverage finds every
+    // one it lags on contained (secActivity.ts unreadReports). Facts that could not be read ("invalid", or conflicting
+    // values: "exception") are a mapping failure; totals that differ or are not both reported ("failed", "missing"), a
+    // failed tie.
+    if(rows.length>1) for(const report of rows.map(r=>r.target).toSorted((x,y)=>x.accepted.localeCompare(y.accepted) ||
+      x.accession.localeCompare(y.accession))) unmapped.push({ticker,subject:"multiple",report});
     else if(typeof review==="string" || review.balance==="exception")
-      unmapped.push({ticker,subject:"mapping",report:latest});
-    else if(review.balance!=="tied") unmapped.push({ticker,subject:"tie",report:latest});
+      unmapped.push({ticker,subject:"mapping",report:rows[0].target});
+    else if(review.balance!=="tied") unmapped.push({ticker,subject:"tie",report:rows[0].target});
     else readable.push(change);
   }
   return {reports:readable,unmapped,reviewed};
+}
+/** The workspace a report's issuer is saved under, by its CIK: Alphabet files as GOOG and is saved as GOOGL, Fox as FOX
+ * and News Corp as NWS, saved as FOXA and NWSA (workspaceTicker). An outside peer keeps its own symbol. */
+export const reportTicker=(report:{symbol:string;reports:readonly {target:{cik:string}}[]})=>
+  workspaceTicker(report.symbol,report.reports[0].target.cik);
+
+/**
+ * A mapping failure the step contains its issuer for (plan P4): an error the SEC data raised (a plain Error from the
+ * EDGAR mapping, such as "Unbalanced instance"), never a programming error (a TypeError, an assertion, an unknown
+ * issuer), a source outage or a review hold, which stop the step to be fixed or retried.
+ */
+export function containedFailure(error:unknown):boolean {
+  return error instanceof Error && Object.getPrototypeOf(error)===Error.prototype && !(error instanceof ReviewHold) &&
+    !(error instanceof ProviderUnavailableError);
 }
 
 export type Updates = Record<string,CompanyFinancials>;
@@ -120,14 +137,58 @@ export function mappingReviews(symbol:string,queue:readonly EventTarget[],
       disposition:result.periodicAccession?"reconciled" as const:"no-impact" as const};
   });
 }
-export function checkMapped(symbol:string,f:CompanyFinancials,old:CompanyFinancials,
-  report:ReturnType<typeof checkActivity>["reports"][number],session:string) {
+/**
+ * Whether the statements the mapping step read (`f`) are this report's, for the issuer's workspace `ticker`: the same
+ * company, currency and filing basis as its saved statements (`old`), or the stage stops. Returns why they do not reflect
+ * the report itself (its period or accession is not the one read), which leaves the saved statements as they were and
+ * contains the issuer, or null when they do.
+ */
+export function checkMapped(ticker:string,f:CompanyFinancials,old:CompanyFinancials,
+  report:ReturnType<typeof checkActivity>["reports"][number],session:string):string|null {
   const row=report.reports[0].target;
   assertFilingBasis(f,session);
-  assert(f.identity.ticker===symbol && f.identity.cik===old.identity.cik && f.identity.cik===row.cik &&
-    f.currency===old.currency && f.source.latestFiledPeriod===row.period && f.ltm.incomeStatement?.date===row.period &&
-    f.filings.some(x=>x.accession===row.accession && x.form===row.form && "accepted" in x && x.accepted===row.accepted),
-    symbol+" filing source, date, identity or currency mismatch");
+  assert(f.identity.ticker===ticker && f.identity.cik===old.identity.cik && f.identity.cik===row.cik && f.currency===old.currency,
+    ticker+" mapped statements are another issuer's or in another currency");
+  if(f.source.latestFiledPeriod!==row.period || f.ltm.incomeStatement?.date!==row.period) return ticker+" mapped statements end on another period";
+  if(!f.filings.some(x=>x.accession===row.accession && x.form===row.form && "accepted" in x && x.accepted===row.accepted))
+    return ticker+" mapped statements do not cite the report";
+  return null;
+}
+
+type Readable=ReturnType<typeof checkActivity>["reports"][number];
+/**
+ * Apply each report the mapping step read to the issuer's saved statements (`snapshots` for members, `outside` for
+ * outside peers, both keyed by workspace ticker and changed in place), by CIK, never by the SEC's first symbol. A report
+ * the step could not map (`failed`), or whose mapped statements do not reflect it, leaves the saved statements as they
+ * were and is returned among `unmapped`, beside the reports that were not read at all (`untied`). Anything else, such
+ * as statements missing for a report or mapped for another issuer, stops the stage.
+ */
+export function applyReports(filed:readonly Readable[],updates:Updates,failed:readonly Unmapped[],untied:readonly Unmapped[],
+  snapshots:Updates,outside:Updates,session:string) {
+  const unmapped:Unmapped[]=[...untied];
+  for(const row of failed) {
+    const report=filed.find(r=>r.reports[0].target.accession===row.report.accession);
+    assert(report && !(reportTicker(report) in updates) && reportTicker(report)===row.ticker && row.subject==="mapping" &&
+      isDeepStrictEqual(row.report,report.reports[0].target),row.ticker+" mapping failure names no report this week");
+    unmapped.push(row);
+  }
+  const reports=filed.filter(r=>reportTicker(r) in updates);
+  assert.deepEqual(Object.keys(updates).sort(),reports.map(reportTicker).sort(),"Mapped statements differ from the reports read");
+  assert.equal(reports.length+unmapped.length-untied.length,filed.length,"A report this week was neither mapped nor failed");
+  const applied:Readable[]=[];
+  for(const report of reports) {
+    const t=reportTicker(report), f=updates[t], rows=t in snapshots?snapshots:outside;
+    assert(rows[t],t+" has no saved statements to map a report into");
+    const mismatch=checkMapped(t,f,rows[t],report,session);
+    if(mismatch) {
+      console.error(t,"mapped report not applied:",mismatch);
+      unmapped.push({ticker:t,subject:"mapping",report:report.reports[0].target});
+      continue;
+    }
+    rows[t]=f;
+    applied.push(report);
+  }
+  return {reports:applied,unmapped};
 }
 
 // The workflow supplies the SEC contact to this process alone. The live reader
@@ -150,18 +211,21 @@ async function main() {
   const updates:Updates={};
   // A report the mapping cannot read contains its issuer (plan P4); a source outage stops the step, to be retried.
   const failed:Unmapped[]=[];
-  for(const {symbol,queue,reports:periodics} of reports) {
+  for(const report of reports) {
+    const {symbol,queue,reports:periodics}=report;
+    // Mapped and saved under the issuer's workspace (GOOGL for Alphabet's GOOG): its saved statements carry that symbol.
+    const ticker=reportTicker(report);
     const reviewedEvents=mappingReviews(symbol,queue,events);
-    console.log("Mapping periodic report",symbol);
+    console.log("Mapping periodic report",symbol,ticker);
     try {
-      const mapped=await provider.getFinancials(symbol,{session,previousSession:base.date,reviewedEvents});
+      const mapped=await provider.getFinancials(ticker,{session,previousSession:base.date,reviewedEvents});
       await collectFunding(mapped,periodics[0].target,client);
-      updates[symbol]=mapped;
+      updates[ticker]=mapped;
     } catch(error) {
-      if(error instanceof ProviderUnavailableError || error instanceof ReviewHold) throw error;
-      const message=error instanceof Error?error.message:"mapping failed";
-      console.error(symbol,"report not read:",message.includes("@")||message.includes("://")?"mapping failed":message.slice(0,400));
-      failed.push({ticker:workspaceTicker(symbol,periodics[0].target.cik),subject:"mapping",report:periodics[0].target});
+      if(!containedFailure(error)) throw error;
+      const message=(error as Error).message;
+      console.error(ticker,"report not read:",message.includes("@")||message.includes("://")?"mapping failed":message.slice(0,400));
+      failed.push({ticker,subject:"mapping",report:periodics[0].target});
     }
   }
   writeFileSync(join(home,"mapped.json"),JSON.stringify({sec,updates,documents,failed}),{mode:0o600,flag:"wx"});

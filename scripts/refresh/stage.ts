@@ -8,6 +8,7 @@ import { MarketManifest } from "../../src/data/marketStatus";
 import { construct } from "./construct";
 import { digest } from "./manifest";
 import { contain, type Decision } from "./containment";
+import { operatorFindings } from "./moves";
 import { reviewChanges } from "./liveStage";
 import { PendingFilings, pendingPath } from "./pendingFilings";
 import { read } from "./construct";
@@ -31,13 +32,16 @@ const session=target(input.friday).session;
 const published=PendingFilings.parse(read(pendingPath));
 const members=JSON.parse(readFileSync("src/data/universe/manifest.json","utf8")).entries.length;
 let containment:Decision|undefined;
-const {coverageChanges,after,before,afterManifest,measurements: measuredPaths,financials,steps,findings,moves,oldBetas,measured,register} =
+const {coverageChanges,after,before,afterManifest,measurements: measuredPaths,financials,steps,moves,oldBetas,measured,register} =
   stageData(home,result,beforeManifest,session,undefined,undefined,({moves,coverageChanges,gates})=>{
     containment=contain(session,reviewChanges({moves,coverageChanges},[]),published,{gates,
       statements:t=>result.snapshots[t] ? statementBasis(result.snapshots[t].financials) : null},members);
     return containment.release.length ? Object.fromEntries(published.issuers.filter(i=>i.checks).map(i=>[i.ticker,i.checks!])) : containment.checks;
   });
 assert(containment);
+// What the operator reads names no value this run computed for an issuer withheld or contained, or that a live run would
+// contain where the release holds (audit N3); the unmasked comparison stays in `moves`.
+const findings=operatorFindings(moves,new Set([...register.issuers.map(i=>i.ticker),...Object.keys(containment.checks)]));
 const contained={applied:!containment.release.length,newly:containment.newly,release:containment.release,
   issuers:register.issuers.filter(i=>i.checks).map(i=>i.ticker)};
 assert.equal(measuredPaths.length,4);

@@ -70,7 +70,8 @@ it("withholds only the issuer of an 8-K a rule withholds, publishes the rest and
   // Everything a reviewer must settle is still listed.
   expect(events.holds).toEqual([expect.stringContaining(release.accession)]);
   const text = readFileSync(summary, "utf8");
-  expect(text).toContain("### Withheld issuers · 1\n");
+  // Before the stage settles containment, the SEC review says only which filings await review (secReviewSummary).
+  expect(text).toContain("### Filings awaiting SEC review · 1\n");
   expect(text).toContain(filingLink(release));
   expect(text).toContain("clear with `" + clearanceRow("STE", release) + "`");
   expect(text).not.toContain("SEC review required before publication");
@@ -187,7 +188,7 @@ it("withholds only the issuer of an unresolved amended event filing, under its o
     "STE/" + officer.accession + " unresolved SEC event (8-K/A 2.01,9.01): withholds STE by rule (Item 2.01, completed acquisition or disposition)",
   ]);
   const text = readFileSync(summary, "utf8");
-  expect(text).toContain("### Withheld issuers · 2\n");
+  expect(text).toContain("### Filings awaiting SEC review · 2\n");
   expect(text).toContain("[8-K/A items 2.01, 9.01 filed Dec 15, 2026 (SEC " + officer.accession + ")](" + filingLink(officer) + ")");
   expect(text).toContain("[SEC filing amendment filed Dec 15, 2026 (SEC " + unknown.accession + ")](" + filingLink(unknown) + ")");
   expect(text).toContain("clear with `" + clearanceRow("STE", officer) + "`");
@@ -385,4 +386,22 @@ it("releases a hold and retires a note once the saved statements cover a period 
   expect(nextRegister("2027-02-12", { pending: [], releases: [], statements: { ITW: company(deal.cik, "2026-12-13",
     [{ form: "10-Q", accession: "0000000001-27-000004", filed: "2027-01-05", period: "2026-12-13" }]) } },
     dec24, { date: "2026-12-24", rows: [] }).releases.map(r => r.ticker)).toEqual(["ITW"]);
+});
+
+it("says only which filings await SEC review: an issuer contained for a model check is the stage's to settle (review 9)", () => {
+  // The published register contains Alphabet for an unread report alone, and this week brings no filing.
+  const cik = cikOf("GOOGL");
+  const prior = PendingFilings.parse({ schema: 1, asOf: "2026-12-11", releases: [], issuers: [{ ticker: "GOOGL",
+    held: { asOf: "2026-12-04", price: 300.12, value: 264.67, method: "DCF", gap: 264.67 / 300.12 - 1 }, events: [],
+    checks: [{ kind: "report", subject: "tie", since: "2026-12-11", report: { cik, accession: cik + "-26-990001", form: "10-Q",
+      filed: "2026-12-09", accepted: "2026-12-09T21:00:00.000Z", period: "2026-09-30" } }] }] });
+  const summary = summaryFile();
+  const { events } = checkActivity(probe(week([])), "2026-12-11", "2026-12-18", [], summary, prior);
+  // Nothing awaits SEC review, and nothing was cleared of it: the contained issuer is not "released".
+  expect([events.site, events.pending, events.released]).toEqual([[], [], []]);
+  const text = readFileSync(summary, "utf8");
+  expect(text).toContain("### Filings awaiting SEC review · 0\n");
+  expect(text).toContain("None. No issuer's filing awaits SEC review. Model review follows in the stage.");
+  // No claim about who publishes: the stage's containment settles Alphabet.
+  expect(text).not.toMatch(/publishes|released|GOOGL/i);
 });

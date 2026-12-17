@@ -84,7 +84,6 @@ export function stageData(home:string, result:ReturnType<typeof calculateSecurit
   let financials=publish();
   // Compare model headlines, before any hold is applied, on both sides.
   const moves = compare(previous.headlines,financials.headlines,measurements);
-  const findings = moves.filter(m=>m.reasons.length);
   const coverageChanges=compareCoverage(previous.companies,financials.companies,priorBetas,result.betas.betas);
   if(contain) {
     const gates=Object.fromEntries((financials.companies as {ticker:string;warnings:string[]}[]).map(c=>[c.ticker,c.warnings]));
@@ -108,6 +107,6 @@ export function stageData(home:string, result:ReturnType<typeof calculateSecurit
   // The prior release as reconcile audited it: what an independent check rebuilds each held value from (verifyRegister).
   const priorHeadlines=(previous.headlines as {ticker:string;value:number|null;method:string|null;price:number|null;gap:number|null}[])
     .map(({ticker,value,method,price,gap})=>({ticker,value,method,price,gap}));
-  return {coverageChanges,after,before,afterManifest,measurements,financials,steps,completed,findings,moves,oldBetas,measured,register,
+  return {coverageChanges,after,before,afterManifest,measurements,financials,steps,completed,moves,oldBetas,measured,register,
     priorRegister:prior,priorHeadlines};
 }

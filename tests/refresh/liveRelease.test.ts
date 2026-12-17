@@ -1,7 +1,9 @@
 import { expect,it } from "vitest";
 import { readFileSync } from "node:fs";
 import { ciReceipts,computationReceipts } from "../../scripts/refresh/checkReceipts";
-import { explainChanges,priorClose,RISK_MATERIALITY,slopeNoise } from "../../scripts/refresh/liveStage";
+import { explainChanges,priorClose,reviewChanges,RISK_MATERIALITY,slopeNoise } from "../../scripts/refresh/liveStage";
+import { contain } from "../../scripts/refresh/containment";
+import { containmentText } from "../../src/data/universe/filingHolds";
 import { compareCoverage } from "../../scripts/refresh/moves";
 import { proposalReview } from "../../scripts/refresh/proposalReview";
 import { pinnedPeriods } from "../../scripts/refresh/overrideGuards";
@@ -101,12 +103,14 @@ it("rejects FX after the cutoff, a wrong currency and corporate actions",()=>{
 });
 
 it("holds a material beta contribution but not the single slope that caused it",()=>{
-  const move={ticker:"TEST",before:100,after:112,change:0.12,quote:0,reasons:[],
+  // A 12% headline move is labelled one by the comparison (moves.ts compare), and the review requires the label anyway.
+  const move={ticker:"TEST",before:100,after:112,change:0.12,quote:0,reasons:["headline move over 10%"],
     contributions:{"quotes, actions and filings":0,rates:0,betas:12,"minority claims":0,residual:0}};
   const coverage={ticker:"TEST",field:"weekly.raw",before:1,after:1.25,reason:"beta move over 10%",blocking:true};
-  expect(explainChanges({moves:[move],coverageChanges:[coverage]},[]))
-    .toEqual(["TEST beta contribution over 10% (100 -> 112) betas 12"]);
-  const quiet={...move,after:101,contributions:{...move.contributions,betas:1}};
+  const held=["TEST beta contribution over 10% (100 -> 112) betas 12","TEST headline move over 10% (100 -> 112) betas 12"];
+  expect(explainChanges({moves:[move],coverageChanges:[coverage]},[])).toEqual(held);
+  expect(explainChanges({moves:[{...move,reasons:[]}],coverageChanges:[coverage]},[])).toEqual(held);
+  const quiet={...move,after:101,reasons:[],contributions:{...move.contributions,betas:1}};
   for(const field of ["weekly.raw","weekly.unlevered","monthly.raw","monthly.unlevered"])
     for(const reason of ["beta move over 10%","sign reversal","zero baseline"])
       expect(explainChanges({moves:[quiet],coverageChanges:[{...coverage,field,reason}]},[])).toEqual([]);
@@ -245,4 +249,28 @@ it("replays the real December peer-median week: twelve 10% median moves, no mate
       "quotes, actions and filings":m.contributions["quotes, actions and filings"]+m.contributions.betas-betas}})},[]);
   expect(at(-9.79)).toEqual([]);
   expect(at(-9.8)).toHaveLength(1);
+});
+
+it("words a beta step over its limit apart from a move over 10% its beta inputs drove (review 8)",()=>{
+  const register={schema:1 as const,asOf:"2026-12-11",issuers:[],releases:[]};
+  const levels={gates:{},statements:()=>null};
+  const move=(betas:number,after=112)=>({ticker:"ITW",before:100,after,change:(after-100)/100,quote:0,priorPrice:null,
+    reasons:["headline move over 10%"],contributions:{"quotes, actions and filings":after-100-betas,rates:0,betas,"minority claims":0,residual:0}});
+  const checks=(betas:number,coverageChanges:Parameters<typeof reviewChanges>[0]["coverageChanges"]=[])=>
+    contain("2026-12-18",reviewChanges({moves:[move(betas)],coverageChanges},[]),register,levels,500).checks.ITW;
+  // $100 to $112 with a $7 beta step: within the step's $10 limit, but the beta inputs drove most of the move.
+  expect(reviewChanges({moves:[move(7)],coverageChanges:[]},[])).toEqual([{ticker:"ITW",
+    text:"ITW headline move over 10% (100 -> 112) betas 7",containment:{kind:"beta",subject:"headline"}}]);
+  const [headline]=checks(7);
+  expect(containmentText(headline)).toBe("The model's value per share moved more than 10%, driven mainly by its beta inputs at the Dec 18, 2026 run.");
+  // A $12 step is over its limit: one check, the step's, though the release reviews both holds.
+  expect(explainChanges({moves:[move(12)],coverageChanges:[]},[])).toHaveLength(2);
+  const [step]=checks(12);
+  expect(step).toEqual({kind:"beta",subject:"valuation",since:"2026-12-18"});
+  expect(containmentText(step)).toBe("The beta inputs alone moved the model's value per share by more than 10% of the prior value at the Dec 18, 2026 run.");
+  // A $3 step with an open peer median change: the move is held for that change, one check named for it.
+  const peer={ticker:"ITW",field:"peerBetaMedian",before:.75,after:.4,reason:"beta move over 10%",blocking:true};
+  expect(checks(3,[peer])).toEqual([{kind:"beta",subject:"peerBetaMedian",since:"2026-12-18"}]);
+  // A move the beta inputs did not drive, with nothing open, holds nothing.
+  expect(reviewChanges({moves:[move(3)],coverageChanges:[]},[])).toEqual([]);
 });

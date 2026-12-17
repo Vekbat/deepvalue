@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { digest } from "../../src/data/contentDigest";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
-import { containmentText, filingLabel, filingLink, filingReflected, heldValuation, noteTitle, type Containment, type FilingRegister, type StatementBasis } from "../../src/data/universe/filingHolds";
+import { containmentKey, containmentText, filingLabel, filingLink, filingReflected, heldValuation, noteTitle, type Containment, type FilingRegister, type StatementBasis } from "../../src/data/universe/filingHolds";
 import { EventEntry, PeriodicEntry, type EventTarget } from "./submissionWindow";
 import { noteKind } from "../../src/data/universe/filingRules";
 import baseline from "./issuer-baseline.json";
@@ -41,7 +41,7 @@ const money = z.number().finite().nullable();
 const Held = z.strictObject({ asOf: day, price: money, value: money, method: z.string().min(1).max(80).nullable(), gap: money });
 export const CONTAINMENT_KINDS = ["method", "check", "availability", "sign", "beta", "report"] as const;
 /** A beta input a containment may name (liveStage.ts reviewChanges): the value's beta step, a risk input or a regression. */
-export const BETA_SUBJECT = /^(?:valuation|peerBetaMedian|startingBeta|peerRiskPool|debt basis|(?:weekly|monthly)(?:\.(?:raw|unlevered))?)$/;
+export const BETA_SUBJECT = /^(?:valuation|headline|peerBetaMedian|startingBeta|peerRiskPool|debt basis|(?:weekly|monthly)(?:\.(?:raw|unlevered))?)$/;
 const availability = z.enum(["available", "unavailable"]);
 /**
  * One check an issuer's own model or report failed (filingHolds.ts Containment, plan P4). Only the fields its kind uses,
@@ -70,8 +70,12 @@ export const Check = z.strictObject({
   if (c.kind === "report" && !["tie", "mapping", "multiple"].includes(c.subject)) fail("unknown report failure");
 });
 export type Check = z.infer<typeof Check>;
-/** A check's identity within its issuer: the same failure carried from week to week keeps the run that found it. */
-export const checkKey = (c: Pick<Containment, "kind" | "subject">) => c.kind + "/" + c.subject;
+/**
+ * A check's identity within its issuer: the same failure carried from week to week keeps the run that found it. An unread
+ * report is keyed by its accession too, so an issuer with two unread reports keeps both: the next week's SEC coverage
+ * accepts a lagging report only if the register contains it (secActivity.ts unreadReports).
+ */
+export const checkKey = containmentKey;
 const Issuer = z.strictObject({
   ticker: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/),
   held: Held.nullable(),
@@ -269,6 +273,28 @@ const clean = (text: string) => text.replace(/[^a-zA-Z0-9 $/.,:;()_+&%'-]/g, " "
 /** Markdown for the GitHub step summary: who is withheld, at what, why, and how to clear each one. */
 type Listed = { ticker: string; held?: FilingRegister["issuers"][number]["held"]; events: readonly { symbol: string; event: EventTarget }[];
   checks?: readonly Containment[] };
+/**
+ * The SEC review's own summary, written before the stage settles containment (liveFilings.ts checkActivity): which
+ * issuers' filings await review and which were cleared, never which issuers publish, since an issuer cleared of SEC review
+ * may still be contained for a failed check (plan P4). The stage's registerSummary says who publishes.
+ */
+export function secReviewSummary(pending: readonly Listed[], releases: FilingRegister["releases"], cleared: readonly string[],
+  anomaly: string | null = null) {
+  const lines = ["### Filings awaiting SEC review · " + pending.length, ""];
+  if (anomaly) lines.push("**" + clean(anomaly) + "**", "");
+  if (!pending.length) lines.push("None. No issuer's filing awaits SEC review. Model review follows in the stage.", "");
+  for (const { ticker, events } of pending) {
+    lines.push("- **" + ticker + "**");
+    for (const { symbol, event } of events)
+      lines.push("  - [" + clean(filingLabel(event)) + "](" + filingLink(event) + ") · " + event.classification +
+        " · clear with `" + clearanceRow(symbol, event) + "` in scripts/refresh/reviewedEvents.ts");
+  }
+  if (cleared.length) lines.push("", "Cleared of SEC review after a decision or by saved statements: " + cleared.join(", ") +
+    ". Whether each publishes is settled by the stage's model review.", "");
+  if (releases.length) lines.push("", "Filings noted on the filed statements: " + releases.length + ", listed in the stage's summary.", "");
+  return lines.join("\n");
+}
+
 export function registerSummary(register: { issuers: readonly Listed[]; releases?: FilingRegister["releases"] },
   released: readonly string[] = [], anomaly: string | null = null) {
   const count = register.issuers.length;

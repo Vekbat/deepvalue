@@ -14,10 +14,15 @@ import { pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
-import { PendingFilings, publishedHeadlines, verifyRegister } from "./pendingFilings";
+import { PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
 import { reviewChanges } from "./liveStage";
 import { type Unmapped, unmappedIssue, verifyContainment, verifyGates } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
+import { readableReports, reportTicker } from "./liveFilings";
+import { type Activity, activityCounts, reviewCounts } from "./secActivity";
+import { SecProbeReport } from "./secProbe";
+import { coverageReasons, type Move, requiredReasons } from "./moves";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { verifyCleared } from "./transactionReview";
 import { statementBasis, type StatementBasis } from "../../src/data/universe/filingHolds";
@@ -45,21 +50,68 @@ export async function verifyHeld(register:PendingFilings,priorRegister:PendingFi
 }
 
 /**
- * The week's periodic reports against what the mapping read: every report is reviewed, every one read (`filings`) tied
- * and was its issuer's only report, and every other one names its issuer among the reports not read (`unmapped`).
+ * The week's periodic reports, classified here from the SEC activity the evidence carries (its digest is the evidence's
+ * `sec`), never from the stage's own classification: each report once, by accession; none interrupted or not requested;
+ * each the mapping could read either read (`read`: in the candidate's saved statements) or among the mapping step's
+ * failures (`failed`); every other one not read and not in the saved statements. Returns every report not read, from
+ * which the containment is rebuilt. `saved` gives the accessions an issuer's candidate statements cite, or null for an
+ * issuer the candidate saves no statements for.
  */
-export function verifyReports(reports:readonly {ticker:string;accession:string;review:string}[],
-  filings:readonly {accession:string}[],unmapped:readonly Unmapped[],periodic:number) {
-  assert.equal(reports.length,periodic,"Periodic reports differ from the window");
-  const read=new Set(filings.map(f=>f.accession));
-  const notRead=new Set(unmapped.map(u=>u.ticker));
-  for(const {ticker,accession,review} of reports) {
-    if(read.has(accession)) {
-      assert(review==="tied" && reports.filter(r=>r.ticker===ticker).length===1 && !notRead.has(ticker),ticker+" "+accession+" read without tying");
-    } else assert(notRead.has(ticker),ticker+" "+accession+" was neither read nor contained");
+export function verifyReports(activity:Activity,read:readonly {accession:string}[],failed:readonly Unmapped[],
+  saved:(ticker:string)=>ReadonlySet<string>|null):Unmapped[] {
+  const {counts}=reviewCounts(activity);
+  assert(!counts.interrupted && !counts["not-requested"],"Unreconciled periodic reports: a review was interrupted or not requested");
+  const {reports:readable,unmapped:untied,reviewed}=readableReports(activity.changes);
+  const key=(ticker:string,accession:string)=>ticker+"/"+accession;
+  const keys=reviewed.map(r=>key(r.ticker,r.accession));
+  assert.equal(new Set(keys).size,keys.length,"Duplicate periodic report");
+  assert.equal(reviewed.length,activityCounts(activity).periodic,"Periodic reports differ from the window");
+  // The mapping step's failures: each one of this window's readable reports, once.
+  const readableBy=new Map(readable.map(r=>[r.reports[0].target.accession,r]));
+  const failures=new Map<string,Unmapped>();
+  for(const row of failed) {
+    const report=readableBy.get(row.report.accession);
+    assert(report && reportTicker(report)===row.ticker && row.subject==="mapping" && isDeepStrictEqual(row.report,report.reports[0].target) &&
+      !failures.has(row.report.accession),row.ticker+" "+row.report.accession+" is not a readable report of this window");
+    failures.set(row.report.accession,row);
   }
-  for(const {ticker,report} of unmapped)
-    assert(reports.some(r=>r.ticker===ticker && r.accession===report.accession),ticker+" contained for a report not in this window");
+  // Read: exactly the readable reports that did not fail, each once.
+  const reading=new Set(read.map(f=>f.accession));
+  assert.equal(reading.size,read.length,"A report is read twice");
+  assert.deepEqual([...reading].sort(),[...readableBy.keys()].filter(a=>!failures.has(a)).sort(),"Reports read differ from the window's readable reports");
+  for(const report of readable) {
+    const ticker=reportTicker(report), {accession}=report.reports[0].target;
+    const cites=saved(ticker)?.has(accession) ?? false;
+    if(reading.has(accession)) assert(cites,ticker+" "+accession+" read but not in the saved statements");
+    else assert(!cites,ticker+" "+accession+" in the saved statements but not read");
+  }
+  for(const {ticker,report} of untied) assert(!saved(ticker)?.has(report.accession),ticker+" "+report.accession+" in the saved statements without tying");
+  return [...untied,...failures.values()];
+}
+
+/**
+ * The comparison the evidence carries, classified here: every reason a move's own figures require (moves.ts
+ * requiredReasons) and a coverage change's values allow (coverageReasons), and each published issuer's prior headline as
+ * main serves it. A comparison that leaves out or relabels a reason, or starts from another value, is rejected.
+ * `published` are main's Terminal rows; an issuer the prior register withholds is compared on its model's own value.
+ */
+export function verifyComparison(rows:readonly Move[],coverageChanges:readonly {ticker:string;field:string;before:unknown;after:unknown;reason:string;blocking:boolean}[],
+  published:readonly PublishedHeadline[],prior:PendingFilings) {
+  const held=new Set(prior.issuers.map(i=>i.ticker));
+  const byTicker=new Map(published.map(h=>[h.ticker,h]));
+  for(const m of rows) {
+    const missing=requiredReasons(m).filter(r=>!m.reasons.includes(r));
+    assert(!missing.length,m.ticker+" comparison omits "+missing.join(", "));
+    const p=byTicker.get(m.ticker);
+    if(!p || held.has(m.ticker)) continue;
+    assert(m.before===p.value && (m.priorPrice ?? null)===p.price && (!m.methods || m.methods[0]===p.method),
+      m.ticker+" comparison does not start from the published headline");
+  }
+  for(const c of coverageChanges) {
+    const allowed=coverageReasons(c as never);
+    assert(allowed.some(a=>a.reason===c.reason && a.blocking===c.blocking),
+      c.ticker+" "+c.field+" "+c.reason+" does not match its values");
+  }
 }
 
 // Runs on the unmodified trusted main checkout, without a write token.
@@ -98,14 +150,15 @@ async function main() {
   assert.equal(report.quotes,snapshot.companies+snapshot.outsidePeers);
   assert.equal(report.issuers,report.quotes+3);
   assert.equal(report.minorityClaims.length,6);
-  // Every periodic report this week was reviewed; each one the mapping did not read contains its issuer (plan P4).
-  const containment=z.object({
-    unmapped:z.array(z.object({ticker:z.string(),subject:z.enum(["tie","mapping","multiple"]),report:PeriodicEntry})),
-    reports:z.array(z.object({ticker:z.string(),accession:z.string(),review:z.string()})),
-    gates:z.record(z.string(),z.array(z.string())),
-  }).parse(report.containment);
-  const unmapped:Unmapped[]=containment.unmapped;
-  verifyReports(containment.reports,report.filings,unmapped,report.counts.periodic);
+  // Every periodic report this week, classified here from the SEC activity itself (plan P4).
+  const unread=z.object({ticker:z.string(),subject:z.enum(["tie","mapping","multiple"]),report:PeriodicEntry});
+  const containment=z.object({unmapped:z.array(unread),failed:z.array(unread),sec:z.unknown(),
+    gates:z.record(z.string(),z.array(z.string()))}).parse(report.containment);
+  assert.equal(digest(containment.sec),report.sec,"SEC activity differs from the evidence");
+  const sec=SecProbeReport.parse(containment.sec);
+  assert(sec.success && sec.activity && sec.activity.previous===previous.date && sec.activity.session===snapshot.date &&
+    !sec.activity.interrupted && sec.activity.checked===sec.activity.expected && !sec.activity.failures.length,"Incomplete SEC submissions window");
+  assert.deepEqual(activityCounts(sec.activity),report.counts,"SEC counts differ from the activity");
   assert.equal(report.rows.length,snapshot.companies);
   assert.deepEqual(report.rows.map((r:{ticker:string})=>r.ticker).sort(),members.sort());
   // The withheld issuers in the evidence must be exactly the register the candidate publishes.
@@ -124,13 +177,23 @@ async function main() {
     const company=outside[ticker];
     return company ? statementBasis(company) : null;
   });
-  // Containment, rebuilt from the comparison the evidence records: a reason for every issuer entering, staying in and
-  // leaving it, the limit, and no shared failure (containment.ts). A report the mapping did not read is not in the
-  // candidate's statements.
+  // Each report read is in the candidate's saved statements and each one not read is not; the reports not read are
+  // classified here, and the stage's list must agree.
+  const company=(ticker:string):{filings:readonly {accession:string}[]}|undefined=>{
+    if(members.includes(ticker)) return show("src/data/demo/"+ticker+".json").financials;
+    outside??=show("src/data/reference/outside-filings.json") as Record<string,Parameters<typeof statementBasis>[0]>;
+    return outside[ticker];
+  };
+  const unmapped=verifyReports(sec.activity,report.filings,containment.failed,ticker=>{
+    const saved=company(ticker);
+    return saved ? new Set(saved.filings.map(f=>f.accession)) : null;
+  });
+  assert.deepEqual(containment.unmapped,unmapped,"The reports not read differ from the SEC activity's");
+  // Containment, rebuilt from the comparison the evidence records, classified here: a reason for every issuer entering,
+  // staying in and leaving it, the limit, and no shared failure (containment.ts).
   const statements=(ticker:string)=>members.includes(ticker) ? statementBasis(show("src/data/demo/"+ticker+".json").financials) : null;
-  for(const {ticker,report:filing} of unmapped) if(members.includes(ticker))
-    assert(!show("src/data/demo/"+ticker+".json").financials.filings.some((f:{accession:string})=>f.accession===filing.accession),
-      ticker+" saved statements read a report the evidence says was not read");
+  const { screenRows } = await import("../../src/components/landing/screenData");
+  verifyComparison(report.rows,report.coverageChanges,publishedHeadlines(await screenRows()),priorRegister);
   verifyGates(priorRegister,register,containment.gates,report.coverageChanges);
   verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
     report.withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue)],{gates:containment.gates,statements},members.length);

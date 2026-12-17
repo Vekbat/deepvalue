@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Notice } from "@/components/ui/Notice";
-import { containmentText, filingLabel, filingLink, heldValuation, type FilingHold } from "@/data/universe/filingHolds";
+import { containmentKey, containmentText, filingLabel, filingLink, heldValuation, type FilingHold } from "@/data/universe/filingHolds";
 
 /**
  * An issuer withheld for an unresolved SEC filing, or because its own model or periodic report failed a weekly check
@@ -38,7 +38,7 @@ export function FilingHoldNotice({ hold, id, action }: { hold: FilingHold; id: s
                 <p className="mt-2">The weekly model review withheld it:</p>
                 <ul className="mt-1 list-disc pl-5" data-contained-reasons>
                   {checks.map((check) => (
-                    <li key={check.kind + "/" + check.subject}>{containmentText(check)}</li>
+                    <li key={containmentKey(check)}>{containmentText(check)}</li>
                   ))}
                 </ul>
               </>

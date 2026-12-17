@@ -96,9 +96,9 @@ function savedPeriods() {
  * The periodic reports the published register's issuers are contained for because the mapping did not read them (plan
  * P4, containment.ts): by accession. Each stays behind its issuer's saved statements until a later report is read.
  */
-export function unreadReports(): ReadonlySet<string> {
-  const register = JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")) as
-    { issuers: { checks?: { kind: string; report?: { accession: string } }[] }[] };
+type Register = { issuers: { checks?: { kind: string; report?: { accession: string } }[] }[] };
+export function unreadReports(register: Register =
+  JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")) as Register): ReadonlySet<string> {
   return new Set(register.issuers.flatMap(i => i.checks ?? []).flatMap(c => c.kind === "report" && c.report ? [c.report.accession] : []));
 }
 
