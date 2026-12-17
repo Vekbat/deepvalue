@@ -24,13 +24,17 @@ import { readArchive, verifyResearch } from "../src/workspace/research";
 import { createHash } from "node:crypto";
 import { STALE_TEXT, cents, hasWithdrawal, memoAnchor, staleReasons, storedEvidence, withdrawal, type DatedPin, type MemoBasis, type MemoNow, type StaleReason } from "../src/workspace/datedMemo";
 import { MEMO_BASIS, readMemoBasis, type MemoBasisFile } from "../src/workspace/memoBasis";
+import { HISTORICAL_MEMOS, readMemoSet, REWRITTEN_MEMOS } from "../src/workspace/memoSet";
 
-// Reviewed memos for the current snapshot (the Dec 8 drafts stay with the
-// historical research). Each binds the exact evidence key it was written from.
-const SAVED_MEMOS = "src/ai/saved/memos-2026-12-11.json";
-const current: Record<string, SavedBrief & { evidence?: string }> = JSON.parse(readFileSync(SAVED_MEMOS, "utf8"));
+// Reviewed memos (the Dec 8 drafts stay with the historical research). Each binds the exact evidence key it was written
+// from: the fixed Dec 11 set, with each memo the memo lane (scripts/memos) rewrote in place of its issuer's record
+// (src/workspace/memoSet.ts). A rewritten memo carries its own basis, recorded while it was pinned on exactly its
+// evidence; the rest of the set reads theirs from the checksummed basis file.
+const memoSet = readMemoSet();
+const current: Record<string, SavedBrief & { evidence?: string; basis?: MemoBasis }> = memoSet.memos;
 // --basis records what each memo was written on (src/workspace/memoBasis.ts), only while every memo is pinned.
-// --stale prints the dated memos a rule has withdrawn, with the reasons, as JSON for the memo-rewrite lane.
+// --stale prints the dated memos a rule has withdrawn, with the reasons, as JSON for the memo-rewrite lane, and for
+// each one not held, the evidence a new memo would be written and pinned on (`rewrite`).
 const basisMode = process.argv.includes("--basis");
 const staleMode = process.argv.includes("--stale");
 
@@ -58,9 +62,12 @@ async function run() {
   // A refresh stages on the published tree, so this is the prior release; a check reads the file it checks, unchanged.
   const previous: Record<string, PublishedBrief> = JSON.parse(readFileSync(file, "utf8"));
   const recorded: MemoBasisFile | null = basisMode ? null : readMemoBasis();
-  if (recorded && recorded.memos !== SAVED_MEMOS) errors.push(["*", "Memo basis belongs to another memo set"]);
+  if (recorded && recorded.memos !== HISTORICAL_MEMOS) errors.push(["*", "Memo basis belongs to another memo set"]);
   const basis: Record<string, MemoBasis> = {};
   const staleReport: Record<string, { since: string; reasons: StaleReason[] }> = {};
+  // For the memo lane: exactly what a new memo for a withdrawn, unheld issuer is written from and pinned on.
+  const rewrite: Record<string, { kind: string; company: string; ticker: string; asOf: string; facts: { label: string; value: string }[];
+    evidence: string; digest: string; basis: MemoBasis }> = {};
   const datedShown: string[] = [];
   // Reviewed memos not attached because their ticker now names another issuer (a different CIK).
   const unbound: string[] = [];
@@ -162,11 +169,13 @@ async function run() {
       transaction: transactionNote(company, asOf) ?? null,
     };
     let dated: DatedPin | undefined;
+    // The basis a memo reviewed on exactly this evidence has: computed from the model, never read back.
+    const basisNow: MemoBasis = { digest, cik: company.identity.cik, company: company.identity.name, kind: w.kind, method, multiple, report: now.report, transaction: now.transaction };
     if (review) {
       const stored = storedEvidence(review.evidence ?? "");
-      const fixed: MemoBasis | undefined = draft
-        ? { digest, cik: company.identity.cik, company: company.identity.name, kind: w.kind, method, multiple, report: now.report, transaction: now.transaction }
-        : recorded?.issuers[ticker];
+      // A rewritten memo's own basis, else the set's checksummed one: once dated, nothing can recompute it.
+      const kept: MemoBasis | undefined = review.basis ?? recorded?.issuers[ticker];
+      const fixed: MemoBasis | undefined = draft ? basisNow : kept;
       const anchor = stored && fixed ? memoAnchor(stored, fixed) : null;
       if (!stored || stored.ticker !== ticker || !fixed || fixed.digest !== review.digest || !anchor) {
         errors.push([ticker, "Reviewed memo has no readable basis or dated evidence"]);
@@ -176,15 +185,17 @@ async function run() {
         unbound.push(ticker);
       } else if (draft) {
         basis[ticker] = fixed;
-        reviewedClose ??= anchor.asOf;
-        if (anchor.asOf !== reviewedClose) errors.push([ticker, "Reviewed memos were written on different closes"]);
+        if (basisMode) {
+          reviewedClose ??= anchor.asOf;
+          if (anchor.asOf !== reviewedClose) errors.push([ticker, "Reviewed memos were written on different closes"]);
+        }
         // The basis names the figures the rules compare; they must be the model's own, as the memo was written with them.
         const shown = (value: number | null) => (value === null ? null : cents(perShare(value)));
         if (anchor.asOf !== asOf || anchor.price !== shown(quote.price) || anchor.headline !== shown(headline) ||
             (anchor.range !== null && (range === null || anchor.range[0] !== shown(range[0]) || anchor.range[1] !== shown(range[1])))) {
           errors.push([ticker, "Memo anchor differs from the model it was reviewed on"]);
         }
-        if (recorded && JSON.stringify(recorded.issuers[ticker]) !== JSON.stringify(fixed)) {
+        if ((review.basis || recorded) && JSON.stringify(kept) !== JSON.stringify(fixed)) {
           errors.push([ticker, "Memo basis differs from the model it was reviewed on"]);
         }
       } else {
@@ -206,6 +217,9 @@ async function run() {
             const carried = withdrawn.stale.filter(code => !found.some(r => r.code === code))
               .map(code => ({ code, detail: `Carried from the withdrawal at the ${withdrawn.withdrawn} close (${STALE_TEXT[code]}) until a new memo is reviewed` }));
             staleReport[ticker] = { since: withdrawn.withdrawn, reasons: [...found, ...carried] };
+            // A held issuer keeps no reviewed memo at all, so none is written for it until the hold clears.
+            if (!held) rewrite[ticker] = { kind: w.kind, company: req.company, ticker, asOf, facts: evidence.facts.map(({ label, value }) => ({ label, value })),
+              evidence: evidenceKey(key, facts), digest, basis: basisNow };
           } else datedShown.push(ticker);
         }
       }
@@ -256,9 +270,11 @@ async function run() {
   }
   if (errors.length || !count) throw new Error("Invalid memo evidence");
   if (basisMode) {
-    // Only on exactly the evidence every memo was reviewed on: afterwards nothing can recompute it.
+    // Only on exactly the evidence every memo was reviewed on: afterwards nothing can recompute it. The basis file is the
+    // historical set's; a rewritten memo records its own.
+    if (Object.keys(memoSet.rewritten).length) throw new Error(`The basis file belongs to ${HISTORICAL_MEMOS}; rewritten memos carry their own`);
     if (Object.keys(basis).length !== Object.keys(drafts).length || !reviewedClose) throw new Error("Every reviewed memo must be pinned to record its basis");
-    const text = JSON.stringify({ schema: 1, memos: SAVED_MEMOS, asOf: reviewedClose, issuers: basis } satisfies MemoBasisFile, null, 2) + "\n";
+    const text = JSON.stringify({ schema: 1, memos: HISTORICAL_MEMOS, asOf: reviewedClose, issuers: basis } satisfies MemoBasisFile, null, 2) + "\n";
     writeFileSync(MEMO_BASIS, text);
     console.error("Wrote " + MEMO_BASIS + " sha256 " + createHash("sha256").update(text).digest("hex"));
     return;
@@ -267,7 +283,7 @@ async function run() {
   if (process.argv.includes("--write")) writeFileSync(file, output);
   else if (!process.argv.includes("--evidence") && readFileSync(file, "utf8") !== output) throw new Error("Stale memo archive. Review changes and run npm run memos:refresh.");
   // For the memo-rewrite lane: every dated memo a rule withdrew, and why, with the figures on both sides.
-  if (staleMode) console.log(JSON.stringify({ memos: SAVED_MEMOS, reviewedClose: recorded?.asOf ?? null,
-    dated: datedShown, stale: staleReport, unbound }, null, 2));
+  if (staleMode) console.log(JSON.stringify({ memos: HISTORICAL_MEMOS, rewritten: REWRITTEN_MEMOS, reviewedClose: recorded?.asOf ?? null,
+    dated: datedShown, stale: staleReport, unbound, rewrite }, null, 2));
 }
 void run();

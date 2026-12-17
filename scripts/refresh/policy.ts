@@ -1,6 +1,7 @@
 // Public repository. A display-only entitlement cannot satisfy this policy.
 // Record owner-confirmed scope in code. A runtime flag cannot grant additional
-// feeds, permit a paid call or authorize a privileged release.
+// feeds or authorize a privileged release. It permits a paid call in one place
+// only: the memo lane, under paidAI() below.
 export const providers = {
   "Yahoo Finance": ["daily OHLC and splits","adjusted security and index returns","foreign closes, shares and FX"],
   "Index membership": ["effective constituents and share classes"],
@@ -20,8 +21,22 @@ export function controls(env:NodeJS.ProcessEnv) {
   const missing = requiredPublicFeeds.filter(p=>!approvedPublicFeeds.has(p));
   return {
     live:env.REFRESH_COLLECT==="true", publish:env.REFRESH_PUBLISH==="true" && env.REFRESH_KILL==="false" && !missing.length,
+    // The weekly refresh itself never makes a paid call, whatever the memo lane's switch says.
     missing, paidAI:false, reportOnly:true, externalNotifications:false,
   };
+}
+
+/**
+ * Paid AI (the memo lane, .github/workflows/memos.yml) is off unless the owner sets the repository variable
+ * DEEPVALUE_MEMO_AI to exactly "true". Anything else, including unset, "TRUE" or "1", keeps it off. Even when on, the
+ * lane also needs its keys, a known price for every model and room under both spending caps (scripts/memos/budget.ts),
+ * and DEEPVALUE_STOP=true stops it.
+ */
+export const MEMO_AI_SWITCH = "DEEPVALUE_MEMO_AI";
+export function paidAI(env:NodeJS.ProcessEnv): {memos:boolean; reason:string} {
+  if (env.DEEPVALUE_STOP === "true") return {memos:false, reason:"DEEPVALUE_STOP is true"};
+  if (env[MEMO_AI_SWITCH] !== "true") return {memos:false, reason:MEMO_AI_SWITCH+" is not set to true"};
+  return {memos:true, reason:MEMO_AI_SWITCH+" is true"};
 }
 
 // Specific to the weekly reconstruction. Owner-approved public inputs only.

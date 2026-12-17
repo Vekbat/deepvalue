@@ -10,7 +10,7 @@ import type { MemoFactsInput } from "./memoFacts";
 import { longDate, percent, perShare } from "./format";
 import { caseValuationNotice } from "./valuationNotice";
 import { contained, heldFor, heldValuation, holdParts, holdReason, type FilingHold } from "@/data/universe/filingHolds";
-import type { DatedPin } from "./datedMemo";
+import type { DatedPin, MemoBasis } from "./datedMemo";
 
 export interface SavedBrief {
   digest: string;
@@ -21,9 +21,13 @@ export interface SavedBrief {
   memo: Memo;
 }
 
-// Changing the copy, evidence or attribution requires a fresh review.
-export function reviewKey(ticker: string, brief: SavedBrief) {
-  return JSON.stringify([ticker, brief.digest, brief.savedOn, brief.model, brief.reviewedBy, brief.memo]);
+// Changing the copy, evidence or attribution requires a fresh review. A memo the memo lane rewrote also binds its whole
+// basis (what its stale rules read once it is dated: CIK, name, method, multiple, latest report, transaction note), so
+// no field of it can change without a fresh review. The Dec 11 set's records carry no basis of their own (theirs is
+// fixed by the basis file's checksum, memoBasis.ts) and keep the original key.
+export function reviewKey(ticker: string, brief: SavedBrief & { basis?: MemoBasis }) {
+  const key: unknown[] = [ticker, brief.digest, brief.savedOn, brief.model, brief.reviewedBy, brief.memo];
+  return JSON.stringify(brief.basis === undefined ? key : [...key, brief.basis]);
 }
 
 // Keep the edited text in one place. Each refreshed snapshot either pins an

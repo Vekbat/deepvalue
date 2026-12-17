@@ -21,6 +21,7 @@ import type { KindWorkspaceData } from "@/workspace/kinds/data";
 import { loadCompany } from "@/workspace/load";
 import { readMemoBasis } from "@/workspace/memoBasis";
 import { datedMemoFor, savedMemoFor } from "@/workspace/savedMemos";
+import { HISTORICAL_MEMOS, readMemoSet } from "@/workspace/memoSet";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
@@ -30,8 +31,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 type Draft = SavedBrief & { evidence: string };
-const drafts: Record<string, Draft> = JSON.parse(readFileSync("src/ai/saved/memos-2026-12-11.json", "utf8"));
+const drafts: Record<string, Draft> = JSON.parse(readFileSync(HISTORICAL_MEMOS, "utf8"));
 const index = archive as Record<string, PublishedBrief>;
+/** The memos served with the index under test: the Dec 11 set with any the memo lane rewrote in place. */
+const servedSet = readMemoSet().memos;
+/** The close the served memo for an issuer was written on: Dec 11, or a rewritten memo's own. */
+const writtenOn = (ticker: string) => storedEvidence(servedSet[ticker]!.evidence)!.asOf;
 const source = resolveDataSources({ DATA_MODE: "demo" });
 const basis = readMemoBasis();
 /** The close the memo set was reviewed on: fixed, whatever the snapshot under test. */
@@ -149,11 +154,11 @@ const snapshot = (ticker: string): Snapshot => (snapshots ??= new Map(Object.key
 describe("the published index on the snapshot under test", () => {
   it("pins every unheld, never-withdrawn memo while the snapshot is still at the close the memos were reviewed on", async () => {
     // Unchanged evidence serves exactly what it served before: the reviewed memo as the current one, nothing dated.
-    for (const ticker of Object.keys(drafts)) {
-      if (snapshot(ticker).quote.asOf !== REVIEWED || held(ticker)) continue;
+    for (const ticker of Object.keys(servedSet)) {
+      if (snapshot(ticker).quote.asOf !== writtenOn(ticker) || held(ticker)) continue;
       const entry = index[ticker]!;
       if ("memo" in entry && entry.dated?.withdrawn) {
-        expect(entry.dated.withdrawn, ticker).toBe(REVIEWED);
+        expect(entry.dated.withdrawn, ticker).toBe(writtenOn(ticker));
         expect(entry.dated.stale, ticker).toContain("filing-hold");
         expect(await savedMemoFor(ticker), ticker).toBeUndefined();
         continue;
@@ -170,15 +175,15 @@ describe("the published index on the snapshot under test", () => {
         expect(result, ticker).toBeUndefined();
         continue;
       }
-      expect(pin.asOf, ticker).toBe(REVIEWED);
+      expect(pin.asOf, ticker).toBe(writtenOn(ticker));
       if (pin.stale !== undefined) {
-        expect(result, ticker).toEqual({ refresh: { asOf: REVIEWED, since: pin.withdrawn, reasons: staleCodes(pin.stale) } });
+        expect(result, ticker).toEqual({ refresh: { asOf: pin.asOf, since: pin.withdrawn, reasons: staleCodes(pin.stale) } });
         // A held issuer's memo is always withdrawn by its hold; its page never asks (page.tsx).
         if (held(ticker)) expect(pin.stale, ticker).toContain("filing-hold");
         continue;
       }
       expect(held(ticker), ticker).toBe(false);
-      expect(result && "dated" in result && result.dated.asOf, ticker).toBe(REVIEWED);
+      expect(result && "dated" in result && result.dated.asOf, ticker).toBe(writtenOn(ticker));
     }
   });
 });

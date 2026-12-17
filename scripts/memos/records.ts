@@ -1,0 +1,98 @@
+// =============================================================================
+// MEMO LANE: WHICH RUN'S RECORDS TO READ
+// The weekly status reads the latest lane run's record, and every lane run
+// first looks for a review batch an earlier run left running. Both read only
+// artifacts of this repository's memo lane runs on main, each listed under the
+// run its name gives, from GitHub's paginated run listing (run.ts), and check
+// what they download before using it: a record another workflow, branch or
+// person uploaded is never read. Pure: run.ts lists and downloads.
+// =============================================================================
+
+import { z } from "zod";
+import { settlements, type LedgerRun } from "./ledger";
+
+/** `memo-result-<run>-<attempt>`: a lane run's plan and result, for the status report. */
+export const resultArtifact = (run: string | number, attempt: string | number) => `memo-result-${run}-${attempt}`;
+/** `memo-pending-r<run>-a<attempt>`: what a later run needs to collect a review batch this one left running. */
+export const pendingArtifact = (run: string | number, attempt: string | number) => `memo-pending-r${run}-a${attempt}`;
+
+/** A run as run.ts lists it: `live` names the artifacts not yet expired (all of them when absent). */
+export type ListedRun = LedgerRun & { live?: string[] };
+
+/** Runs on main, newest first. */
+const onMain = (runs: readonly ListedRun[]) => runs.filter((run) => run.main).sort((a, b) => b.created.localeCompare(a.created) || b.id - a.id);
+const has = (run: ListedRun, name: string) => (run.live ?? run.artifacts).includes(name);
+
+/** The newest run on main with a result record listed under it, and its latest attempt that has one. */
+export function latestResult(runs: readonly ListedRun[]): { run: number; attempt: number; artifact: string; created: string } | null {
+  for (const run of onMain(runs)) {
+    for (let attempt = run.attempts; attempt >= 1; attempt--) {
+      const artifact = resultArtifact(run.id, attempt);
+      if (has(run, artifact)) return { run: run.id, attempt, artifact, created: run.created };
+    }
+  }
+  return null;
+}
+
+export interface PendingRef { run: number; attempt: number; artifact: string; created: string }
+
+/**
+ * Every review batch a run on main left running and no run on main has settled, oldest first. An attempt is settled
+ * once any run on main (another attempt of its own included, never itself) wrote a settle naming it, whichever run is
+ * older.
+ */
+export function pendingBatches(runs: readonly ListedRun[]): PendingRef[] {
+  const settled = new Set(settlements(runs).map((s) => `${s.run}/${s.attempt}`));
+  const out: PendingRef[] = [];
+  for (const run of onMain(runs)) {
+    for (let attempt = 1; attempt <= run.attempts; attempt++) {
+      const artifact = pendingArtifact(run.id, attempt);
+      // Listed, even if expired: a batch whose record expired is still unsettled, and the collect step settles it.
+      if (run.artifacts.includes(artifact) && !settled.has(`${run.id}/${attempt}`)) {
+        const created = run.lane.find(j => j.attempt === attempt)?.started ?? run.created;
+        out.push({ run: run.id, attempt, artifact, created });
+      }
+    }
+  }
+  return out.sort((a, b) => a.created.localeCompare(b.created) || a.run - b.run || a.attempt - b.attempt);
+}
+
+// --- What a downloaded record must hold -------------------------------------------------------------------------
+
+const money = z.number().finite().nonnegative();
+const tokens = z.object({ inputTokens: z.number(), outputTokens: z.number(), cachedInputTokens: z.number(), cacheWriteTokens: z.number(), reasoningTokens: z.number().optional() });
+const effort = z.enum(["low", "medium", "high"]);
+
+/** The fields of a lane result the status reads. */
+export const ResultRecord = z.object({
+  schema: z.literal(1),
+  decision: z.enum(["publish", "none"]),
+  reasons: z.array(z.string()),
+  memos: z.array(z.object({ ticker: z.string(), outcome: z.enum(["rewritten", "rejected", "failed", "deferred", "pending"]), detail: z.array(z.string()) })),
+  planted: z.array(z.object({ fault: z.enum(["figure", "comparison", "advice"]), ticker: z.string(), code: z.enum(["caught", "missed"]),
+    reviewer: z.enum(["reject", "edits", "approve", "not reviewed"]), reviewerCaught: z.boolean() })),
+  counts: z.object({ attempted: z.number(), rewritten: z.number(), rejected: z.number(), failed: z.number(), deferred: z.number(), pending: z.number(), dated: z.number(), withdrawn: z.number() }),
+  spend: z.object({ drafts: money, reviews: money, total: money, allowance: money.nullable(), usage: z.object({ drafts: tokens, reviews: tokens }),
+    unknown: z.object({ requests: z.number(), dollars: money }) }),
+  reserved: money,
+  review: z.object({ mode: z.enum(["batch", "sync"]), model: z.string(), effort, batch: z.string().nullable(),
+    collected: z.object({ run: z.string(), attempt: z.string() }).nullable() }),
+  rates: z.object({ reviewed: z.number(), reject: z.number().nullable(), redraft: z.number().nullable() }),
+  reasoning: z.object({ reviews: z.number(), total: z.number(), max: z.number() }).nullable(),
+  run: z.string().nullable(),
+});
+export type ResultRecord = z.infer<typeof ResultRecord>;
+
+/** The part of a lane run's plan the status reads: which keys it found. */
+export const PlanKeys = z.object({ keys: z.object({ anthropic: z.boolean(), openai: z.boolean() }) });
+
+/** The review batch a run left running, as it saved it (scripts/memos/lane.ts, ReviewBatch). */
+export const PendingBatchRecord = z.object({
+  schema: z.literal(1), run: z.string(), attempt: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/), submitted: z.iso.datetime(),
+  model: z.string(), effort, created: z.literal("yes"), inputFile: z.string().min(1), batch: z.string().regex(/^batch_[A-Za-z0-9]+$/), status: z.string().nullable(),
+  requests: z.array(z.object({ id: z.string(), ticker: z.string(), planted: z.boolean(), ceiling: money, digest: z.string().regex(/^[a-f0-9]{64}$/),
+    customId: z.string().min(1) })).min(1),
+  unsent: z.array(z.object({ id: z.string(), ticker: z.string(), planted: z.boolean(), status: z.literal("failed"),
+    attempts: z.array(z.object({ kind: z.string(), detail: z.array(z.string()) })), effort: effort.optional() })),
+  failure: z.object({ kind: z.string(), message: z.string() }).optional(),
+});
