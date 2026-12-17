@@ -6,8 +6,10 @@ import { strict as assert } from "node:assert";
 import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { leavingWindow, reloadWindow } from "./interruptedPrefetch.mjs";
 
 const url = "http://127.0.0.1:" + (process.env.PORT || 3147) + "/terminal";
+const origin = new URL(url).origin;
 const output = process.env.TERMINAL_CHECK_DIR || mkdtempSync(join(tmpdir(), "deepvalue-flows-"));
 mkdirSync(output, { recursive: true });
 const storage = "deepvalue:terminal:v1";
@@ -32,7 +34,22 @@ async function profile(browser, width, height, mobile) {
   });
   page.setDefaultTimeout(12000);
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const excused = [];
+  // As in public.mjs: excuse only WebKit's RSC prefetch that our own goto, reload or back navigation interrupts, on the
+  // page being left and before the next document commits (interruptedPrefetch.mjs). Every other error fails.
+  let leaving = null;
+  page.on("pageerror", (e) => (leaving?.excuses(page, e) ? excused : errors).push(e.message));
+  const leave = async (window, go) => {
+    leaving = window;
+    try {
+      return await go();
+    } finally {
+      window.close();
+      leaving = null;
+    }
+  };
+  const goto = (to, options) => leave(leavingWindow(page, origin, to), () => page.goto(to, options));
+  const reload = () => leave(reloadWindow(page, origin), () => page.reload({ waitUntil: "domcontentloaded" }));
   await page.route("**/api/ai/**", (route) => {
     if (route.request().method() !== "GET") {
       errors.push("Unexpected paid request");
@@ -103,7 +120,7 @@ async function profile(browser, width, height, mobile) {
   const returnFromCompany = async (ticker, name) => {
     await page.waitForURL((location) => location.pathname === "/company/" + ticker);
     await page.getByText(name, { exact: true }).first().waitFor({ state: "attached" });
-    await page.goBack();
+    await leave(leavingWindow(page, origin, url), () => page.goBack());
     await page.waitForURL(url);
   };
   const checked = (t) => page.getByLabel("Compare " + t, { exact: true });
@@ -139,7 +156,7 @@ async function profile(browser, width, height, mobile) {
     });
   }
   const start = async () => {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
+    await goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
     await page.waitForFunction((key) => localStorage.getItem(key) !== null, storage);
     await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     await page.locator(".dv-peer-test").waitFor({ state: "attached" });
@@ -299,7 +316,7 @@ async function profile(browser, width, height, mobile) {
     await page.getByRole("button", { name: "Coverage list, Chemicals" }).waitFor();
     const shared = url + "?screen=" + encodeURIComponent(JSON.stringify({ selected: subject.ticker }));
     const openShared = async () => {
-      await page.goto(shared);
+      await goto(shared);
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
       await page.locator(`.dv-coverage tr[data-ticker=${subject.ticker}][aria-selected=true]`).waitFor();
       await visible();
@@ -646,17 +663,17 @@ async function profile(browser, width, height, mobile) {
     await press("Freeze current results");
     await page.getByText(/0 changes/).waitFor();
     await shot("inbox");
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await reload();
     await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
     assert.equal(await page.locator(".dv-ticker").count(), chemicalCount);
     assert.deepEqual((await read()).columns, credit);
-    await page.goto(shared);
+    await goto(shared);
     await button(page, "Restore previous view").waitFor();
     await act(page.getByRole("button", { name: /^Coverage list/ }));
     await press("Chemicals review", dialog);
     await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
     assert.equal(await button(page, "Restore previous view").count(), 0);
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await reload();
     await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
     assert.deepEqual((await read()).columns, credit);
     await nav("Portfolio");
@@ -720,7 +737,7 @@ async function profile(browser, width, height, mobile) {
       // request that fails is this one. The screen, selection and checks are restored from storage.
       const selected = page.locator(`.dv-coverage tr[data-ticker=${subject.ticker}][aria-selected=true]`);
       if (await selected.count()) {
-        await page.reload({ waitUntil: "domcontentloaded" });
+        await reload();
         await selected.waitFor();
       }
       await inspect(subject.ticker);
@@ -736,7 +753,7 @@ async function profile(browser, width, height, mobile) {
       await close();
       // Malformed storage must survive reload unchanged, even after switching a screen.
       await page.evaluate((key) => localStorage.setItem(key, "{broken"), storage);
-      await page.reload({ waitUntil: "domcontentloaded" });
+      await reload();
       await page.getByText(/Saved work could not be read/).waitFor();
       await command("Chemicals");
       await page.getByRole("button", { name: "Coverage list, Chemicals" }).waitFor();
@@ -750,7 +767,12 @@ async function profile(browser, width, height, mobile) {
       assert.equal(await page.evaluate((key) => localStorage.getItem(key), storage), "{broken");
     }
     assert.deepEqual(errors, []);
-    console.log(mobile ? "WebKit touch" : "Chromium", width, height, "passed");
+    console.log(
+      mobile ? "WebKit touch" : "Chromium",
+      width,
+      height,
+      "passed" + (excused.length ? "; excused interrupted prefetch: " + excused.join("; ") : ""),
+    );
   } catch (error) {
     console.error(width, errors);
     await page.screenshot({ path: join(output, width + "-failure.png") });
