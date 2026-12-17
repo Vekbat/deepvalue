@@ -158,8 +158,17 @@ const verdictOf = (record: ReviewRecord | undefined) => (record?.status === "rev
 const percent = (n: number | null) => (n === null ? "n/a" : `${(n * 100).toFixed(1)}%`);
 
 export function pilotReport(input: PilotInput): PilotReport {
-  const primary = effortReport(input.efforts.primary, "primary", input.records.primary, input.canaries.map((c) => ({ fault: c.fault, result: c.primary })));
-  const comparison = effortReport(input.efforts.comparison, "comparison", input.records.comparison, input.canaries.map((c) => ({ fault: c.fault, result: c.comparison })));
+  // Count each canonical fault once. Conflicting or repeated rows give neither effort a reliable result.
+  const canaryErrors: string[] = [];
+  if (input.canaries.some((c) => !FAULTS.includes(c.fault))) canaryErrors.push("the report contains an unknown planted fault");
+  const canaries = FAULTS.map((fault) => {
+    const rows = input.canaries.filter((c) => c.fault === fault);
+    if (rows.length > 1) canaryErrors.push(`duplicate results for planted fault ${fault}`);
+    return { fault, row: rows.length === 1 ? rows[0] : undefined };
+  });
+  const seen = (side: "primary" | "comparison") => canaries.map(({ fault, row }) => ({ fault, result: row?.[side] ?? "not reviewed" }));
+  const primary = effortReport(input.efforts.primary, "primary", input.records.primary, seen("primary"));
+  const comparison = effortReport(input.efforts.comparison, "comparison", input.records.comparison, seen("comparison"));
   const disagreements: Disagreement[] = [];
   let compared = 0, agreed = 0, lenientOverRejected = 0;
   const lenient: string[] = [];
@@ -186,8 +195,8 @@ export function pilotReport(input: PilotInput): PilotReport {
   };
 
   const own = primary.effort, other = comparison.effort, c = comparison.canaries;
-  const sample = { compared: sent > 0 && compared >= minCompared, canaries: c.notReviewed.length === 0, usage: sufficient };
-  const rule = { canaries: c.caught === c.of, agreement: sample.compared && required !== null && agreed >= required, neverLenientOverRejected: lenientOverRejected === 0 };
+  const sample = { compared: sent > 0 && compared >= minCompared, canaries: !canaryErrors.length && c.notReviewed.length === 0, usage: sufficient };
+  const rule = { canaries: sample.canaries && c.caught === c.of, agreement: sample.compared && required !== null && agreed >= required, neverLenientOverRejected: lenientOverRejected === 0 };
   // A condition fails only on what was measured: a missed planted fault, a lenient verdict, or agreement short over a full sample.
   const failed = { canaries: c.missed.length > 0, agreement: sample.compared && !rule.agreement, lenient: !rule.neverLenientOverRejected };
   const verdict: RuleVerdict = failed.canaries || failed.agreement || failed.lenient ? "no"
@@ -196,7 +205,7 @@ export function pilotReport(input: PilotInput): PilotReport {
   const why = {
     canaries: rule.canaries ? `${other} caught ${c.caught} of ${c.of} planted faults`
       : failed.canaries ? `${other} missed ${c.missed.length} of ${c.of} planted faults (${c.missed.join(", ")})` : null,
-    canarySample: sample.canaries ? null : `${other} returned no verdict on ${c.notReviewed.length} of ${c.of} planted faults (${c.notReviewed.join(", ")})`,
+    canarySample: !c.notReviewed.length ? null : `${other} returned no verdict on ${c.notReviewed.length} of ${c.of} planted faults (${c.notReviewed.join(", ")})`,
     agreement: !compared ? null : `${other} agreed with ${own} on ${agreed} of ${compared} memos compared (${percent(rate)})${rule.agreement || !sample.compared ? "" : `, below the ${required} of ${compared} that ${AGREEMENT_PERCENT}% requires`}`,
     sample: sample.compared ? null : sent === 0 ? "no memo's reviews were sent, so agreement cannot be measured"
       : `only ${compared} of the ${sent} memos sent had a verdict from both efforts, under the ${minCompared} (${COVERAGE_PERCENT}%) the rule needs`,
@@ -205,7 +214,7 @@ export function pilotReport(input: PilotInput): PilotReport {
     usage: sufficient ? null : without([primary, comparison].filter((r) => r.cost.perMemoReview === null).map((r) => r.effort)),
   };
   const reasons = (verdict === "yes" ? [why.canaries, why.agreement, why.lenient]
-    : [failed.canaries && why.canaries, failed.agreement && why.agreement, failed.lenient && why.lenient, why.canarySample, why.sample, why.usage])
+    : [failed.canaries && why.canaries, failed.agreement && why.agreement, failed.lenient && why.lenient, ...canaryErrors, why.canarySample, why.sample, why.usage])
     .filter((r): r is string => Boolean(r));
   return {
     schema: 1, primary, comparison,
@@ -279,13 +288,16 @@ export function pilotMarkdown(report: PilotReport): string {
   } else {
     lines.push(`Projected monthly OpenAI cost of memo reviews: **insufficient data**. ${sentence([[a, b].filter((r) => r.cost.perMemoReview === null).map((r) => r.effort).join(" and ") + " had no memo review with reported usage"])}`);
   }
+  const sample = !g.sent ? "no memo reviews were sent"
+    : !g.compared ? `none of the ${g.sent} memos sent could be compared (need ${g.minCompared} for ${COVERAGE_PERCENT}%)`
+    : `${g.compared} of ${g.sent} memos sent compared, of the ${g.minCompared} (${COVERAGE_PERCENT}%) needed`;
   lines.push("",
     `Decision rule (docs/memos.md): ${b.effort} becomes the default only if all three hold, on a sample that measures them.`,
     `- Catches all ${b.canaries.of} planted faults: ${check(rule.canaries, rule.canaries || b.canaries.missed.length > 0)} (${b.canaries.caught} of ${b.canaries.of}${b.canaries.notReviewed.length ? `, no verdict on ${b.canaries.notReviewed.length}` : ""}).`,
     `- Agrees with ${a.effort} on at least ${AGREEMENT_PERCENT}% of verdicts: ${check(rule.agreement, rule.sample.compared)} (${g.compared ? `${g.agreed} of ${g.compared}, ${percent(g.rate)}` : "none compared"}).` +
       (g.required !== null ? ` With ${g.compared} memos, ${AGREEMENT_PERCENT}% means ${g.required} of ${g.compared} must agree.` : ""),
-    `- Never approves or edits a memo ${a.effort} rejects: ${check(rule.neverLenientOverRejected)} (${report.lenientOverRejected}).`,
-    `- Sample: ${g.compared} of ${g.sent} memos sent compared, of the ${g.minCompared} (${COVERAGE_PERCENT}%) needed; usage reported at both efforts: ${rule.sample.usage ? "yes" : "no"}.`,
+    `- Never approves or edits a memo ${a.effort} rejects: ${check(rule.neverLenientOverRejected, g.compared > 0)}${g.compared ? ` (${report.lenientOverRejected})` : ""}.`,
+    `- Sample: ${sample}; usage reported at both efforts: ${rule.sample.usage ? "yes" : "no"}.`,
     `**${b.effort} eligible: ${rule.verdict}.** ${sentence(rule.reasons)}`);
   return lines.join("\n") + "\n";
 }

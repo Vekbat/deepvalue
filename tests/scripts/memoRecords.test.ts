@@ -303,49 +303,54 @@ describe("memo lane: the collect step", () => {
   it("never trusts a pending record that was changed after its run: lowered spend, a lowered price, ceilings moved between requests and an edited draft all wait", async () => {
     const left = await pendingRun("completed");
     const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
-    const collectWith = (carried: { p: typeof left.p; drafts: typeof left.drafts; batch: typeof left.batch }, created = new Date(NOW - 3_600_000).toISOString()) => {
-      const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
-      const gh = fakeGitHub(root);
-      gh.runs([{ id: 200, created, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
-      gh.artifact(200, pendingArtifact(200, 1), { "plan.json": carried.p, "drafts.json": carried.drafts, "review-batch.json": carried.batch });
-      writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
-      return { root, ...collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) }) };
-    };
-    const honest = collectWith(left).read!;
-    const honestCents = (honest.lane("settle.json") as { cents: number }).cents;
-    expect(honestCents).toBeGreaterThan(0);
+    const scratch = mkdtempSync(join(tmpdir(), "memo-collect-"));
+    try {
+      const collectWith = (carried: { p: typeof left.p; drafts: typeof left.drafts; batch: typeof left.batch }, created = new Date(NOW - 3_600_000).toISOString()) => {
+        const root = mkdtempSync(join(scratch, "case-"));
+        const gh = fakeGitHub(root);
+        gh.runs([{ id: 200, created, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
+        gh.artifact(200, pendingArtifact(200, 1), { "plan.json": carried.p, "drafts.json": carried.drafts, "review-batch.json": carried.batch });
+        writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
+        return collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) });
+      };
+      const honest = collectWith(left).read!;
+      const honestCents = (honest.lane("settle.json") as { cents: number }).cents;
+      expect(honestCents).toBeGreaterThan(0);
 
-    // The drafts' spend and the reviews' ceilings lowered: they no longer add up to what run 200 counted, so the record is not read.
-    const lowered = structuredClone(left);
-    lowered.drafts.spent = 0;
-    for (const r of lowered.batch.requests) r.ceiling = 0;
-    const waiting = collectWith(lowered);
-    expect(waiting.read).toBeNull();
-    expect(waiting.find.output).toBe("mode=wait\n");
-    expect(waiting.find.summary).toContain("could not be read or verified yet");
-    // A day after it was sent, it is settled at the whole amount run 200 counted for it, never at the lowered one.
-    const late = collectWith(lowered, `${MONTH}-02T10:00:00Z`);
-    expect(late.find.lane("settle.json")).toMatchObject({ cents: pendingCents, settled: { run: 200, attempt: 1, batch: "batch_77" } });
+      // The drafts' spend and the reviews' ceilings lowered: they no longer add up to what run 200 counted, so the record is not read.
+      const lowered = structuredClone(left);
+      lowered.drafts.spent = 0;
+      for (const r of lowered.batch.requests) r.ceiling = 0;
+      const waiting = collectWith(lowered);
+      expect(waiting.read).toBeNull();
+      expect(waiting.find.output).toBe("mode=wait\n");
+      expect(waiting.find.summary).toContain("could not be read or verified yet");
+      // A day after it was sent, it is settled at the whole amount run 200 counted for it, never at the lowered one.
+      const late = collectWith(lowered, `${MONTH}-02T10:00:00Z`);
+      expect(late.find.lane("settle.json")).toMatchObject({ cents: pendingCents, settled: { run: 200, attempt: 1, batch: "batch_77" } });
 
-    // Each request's ceiling is recomputed from the text it reviewed, at the plan's reviewer: so the reviewer's price
-    // lowered to nothing, one memo's ceiling moved onto the other's with the total unchanged, or a draft edited after
-    // its review was sent (its text, and so its ceiling and digest, no longer the request's) is not read either.
-    const free = structuredClone(left);
-    free.p.config.reviewer.price = { input: 0, output: 0, cache: { read: 0, write: 0 } };
-    const moved = structuredClone(left);
-    const [a, b] = moved.batch.requests.filter((r) => !r.planted);
-    expect(a!.ceiling).not.toBe(b!.ceiling);
-    [a!.ceiling, b!.ceiling] = [b!.ceiling, a!.ceiling];
-    expect(upCents(moved.drafts.spent + moved.batch.requests.reduce((s, r) => s + r.ceiling, 0))).toBe(pendingCents);
-    const edited = structuredClone(left);
-    const record = edited.drafts.records.find((r) => r.status === "drafted")!;
-    record.memo!.summary = record.memo!.summary.replace(/\.$/, ", and more.");
-    for (const changed of [free, moved, edited]) {
-      const waits = collectWith(changed);
-      expect(waits.read).toBeNull();
-      expect(waits.find.output).toBe("mode=wait\n");
-      // Nothing is read, so nothing publishes; a day after it was sent, it is settled at the whole amount run 200 counted.
-      expect(collectWith(changed, `${MONTH}-02T10:00:00Z`).find.lane("settle.json")).toMatchObject({ cents: pendingCents, settled: { run: 200, attempt: 1, batch: "batch_77" } });
+      // Each request's ceiling is recomputed from the text it reviewed, at the plan's reviewer: so the reviewer's price
+      // lowered to nothing, one memo's ceiling moved onto the other's with the total unchanged, or a draft edited after
+      // its review was sent (its text, and so its ceiling and digest, no longer the request's) is not read either.
+      const free = structuredClone(left);
+      free.p.config.reviewer.price = { input: 0, output: 0, cache: { read: 0, write: 0 } };
+      const moved = structuredClone(left);
+      const [a, b] = moved.batch.requests.filter((r) => !r.planted);
+      expect(a!.ceiling).not.toBe(b!.ceiling);
+      [a!.ceiling, b!.ceiling] = [b!.ceiling, a!.ceiling];
+      expect(upCents(moved.drafts.spent + moved.batch.requests.reduce((s, r) => s + r.ceiling, 0))).toBe(pendingCents);
+      const edited = structuredClone(left);
+      const record = edited.drafts.records.find((r) => r.status === "drafted")!;
+      record.memo!.summary = record.memo!.summary.replace(/\.$/, ", and more.");
+      for (const changed of [free, moved, edited]) {
+        const waits = collectWith(changed);
+        expect(waits.read).toBeNull();
+        expect(waits.find.output).toBe("mode=wait\n");
+        // Nothing is read, so nothing publishes; a day after it was sent, it is settled at the whole amount run 200 counted.
+        expect(collectWith(changed, `${MONTH}-02T10:00:00Z`).find.lane("settle.json")).toMatchObject({ cents: pendingCents, settled: { run: 200, attempt: 1, batch: "batch_77" } });
+      }
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
     }
   }, 240_000);
 

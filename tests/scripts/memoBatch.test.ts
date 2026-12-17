@@ -13,6 +13,7 @@ import {
   type DraftState, type Plan, type PlanJob, type ReviewBatch, type ReviewRecord, type ReviewState, type StaleList,
 } from "../../scripts/memos/lane";
 import { canaryWarning, MONTHLY_MEMOS, pilotMarkdown, pilotReport, requiredAgreement, requiredCompared, stats, type PilotPair } from "../../scripts/memos/pilot";
+import { FAULTS, type Fault } from "../../scripts/memos/planted";
 import { PendingBatchRecord } from "../../scripts/memos/records";
 import { resultSummary } from "../../scripts/memos/status";
 import { ledgerName, readLedger, settleName, type LedgerRun } from "../../scripts/memos/ledger";
@@ -1002,6 +1003,55 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     expect(report.rule).toMatchObject({ verdict: "insufficient data", eligible: false });
   });
 
+  it("requires one result per canonical fault, regardless of canary order", async () => {
+    const run = await comparedLane((id) => id.startsWith("p") ? "reject" : "approve");
+    const reviews = await run.now();
+    const primary = reviews.records.find((r) => !r.planted)!;
+    const comparison = reviews.comparison!.records.find((r) => r.id === primary.id)!;
+    const report = (faults: Fault[]) => pilotReport({
+      efforts: { primary: "medium", comparison: "low" }, records: { primary: [primary], comparison: [comparison] },
+      memos: [{ ticker: primary.ticker, primary, comparison }],
+      canaries: faults.map((fault) => ({ fault, primary: "caught", comparison: "caught" })),
+    });
+    expect(report([...FAULTS].reverse()).rule.verdict).toBe("yes");
+    const missing = report(["comparison", "figure"]);
+    for (const side of [missing.primary, missing.comparison]) {
+      expect(side.canaries).toEqual({ caught: 2, of: 3, missed: [], notReviewed: ["advice"] });
+    }
+    expect(missing.rule).toMatchObject({ verdict: "insufficient data", sample: { canaries: false },
+      reasons: ["low returned no verdict on 1 of 3 planted faults (advice)"] });
+    const repeated = report(["figure", "figure", "figure"]);
+    expect(repeated.rule).toMatchObject({ verdict: "insufficient data", eligible: false, sample: { canaries: false } });
+    expect(repeated.rule.reasons.join(" ")).toMatch(/duplicate.*figure/i);
+    expect(repeated.comparison.canaries.notReviewed).toEqual(expect.arrayContaining(["comparison", "advice"]));
+    for (const [extra, reason] of [["figure", /duplicate.*figure/i], ["other", /unknown/i]] as const) {
+      const invalid = report([...FAULTS, extra as Fault]);
+      expect(invalid.rule).toMatchObject({ verdict: "insufficient data", eligible: false, sample: { canaries: false } });
+      expect(invalid.rule.reasons.join(" ")).toMatch(reason);
+    }
+  });
+
+  it("charges nothing and measures no verdicts when the entire comparison batch expires", async () => {
+    const run = await comparedLane(() => "expired", { final: "expired" });
+    const reviews = await run.now();
+    for (const records of [reviews.records, reviews.comparison!.records]) {
+      expect(records).toHaveLength(9);
+      for (const record of records) expect(record).toMatchObject({ billing: "expired", cost: 0 });
+    }
+    const result = await run.assembled(reviews);
+    expect(result.spend.reviews).toBe(0);
+    const report = result.pilot!;
+    for (const side of [report.primary, report.comparison]) {
+      expect(side.requests).toMatchObject({ total: 9, expired: 9, reported: 0 });
+      expect(side.cost).toEqual({ total: 0, perReview: null, perMemoReview: null });
+    }
+    expect(report.agreement).toMatchObject({ sent: 6, compared: 0, rate: null });
+    expect(report.rule.verdict).toBe("insufficient data");
+    const md = pilotMarkdown(report);
+    expect(md).toContain("- Never approves or edits a memo medium rejects: not measured.");
+    expect(md).toContain("- Sample: none of the 6 memos sent could be compared");
+  });
+
   it("measures cost only from reported usage: expired, refused, unknown and unsent reviews are counted apart, never as $0 reviews", async () => {
     // One low memo review expired: the mean low memo review is $0.084 (6,000 in and 3,000 out at 4/20), not $0.070.
     const expired = await comparedLane((id) => (id === "m001-low" ? "expired" : id.startsWith("p") ? "reject" : "approve"));
@@ -1042,6 +1092,9 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
       "medium and low had no memo review with reported usage, so neither cost nor a projection can be measured"]);
     const text = pilotMarkdown(report);
     expect(text).toContain("| Not sent (cap, deadline, month, or upload failed) | 9 | 9 |");
+    expect(text).toContain("- Never approves or edits a memo medium rejects: not measured.");
+    expect(text).toContain("- Sample: no memo reviews were sent");
+    expect(text).not.toContain("of the 0 (90%) needed");
     expect(text).toContain("Projected monthly OpenAI cost of memo reviews: **insufficient data**. Medium and low had no memo review with reported usage.");
     expect(text).toContain("**low eligible: insufficient data.**");
     expect(text).not.toMatch(/\| (medium|low) \| \$/);
