@@ -11,8 +11,8 @@
  * a pending deal, or a filing no rule covers (D6). */
 export type NoteKind = "release" | "deal" | "filing";
 export type Route =
-  /** No valuation input: the filing publishes with no note. */
-  | { kind: "clear"; disposition: "governance" | "historical" | "registration" }
+  /** No valuation input: the filing publishes with no note. `reason` says why, where one form clears for several. */
+  | { kind: "clear"; disposition: "governance" | "historical" | "registration" | "no-impact"; reason?: string }
   /** An earnings release (Item 2.02, with 7.01 and 9.01 at most): superseded by the issuer's own 10-Q or 10-K accepted
    * in the same window, otherwise published on the filed statements with a release note (plan P2, decision D5). */
   | { kind: "release" }
@@ -57,7 +57,8 @@ const RELEASE_ITEMS = new Set(["2.02", "7.01"]);
 const base = (form: string) => form.replace(/\/A$/, "");
 const amended = (form: string) => form.endsWith("/A");
 
-type Filing = { form: string; items: readonly string[]; classification: string; unreadItems?: boolean };
+type Filing = { form: string; items: readonly string[]; classification: string; unreadItems?: boolean;
+  holder?: "subject" | "filer" };
 
 /** The standing rule for one filing, from its form, items and classification. */
 export function filingRoute(event: Filing): Route {
@@ -70,9 +71,16 @@ export function filingRoute(event: Filing): Route {
   // it reports is unknown, so it withholds, keeping any tripwire it does name (above, scripts/refresh/submissionWindow.ts).
   if (event.unreadItems) return { kind: "withhold", rule: "item list unreadable" };
   if (base(form) in WITHHELD) return { kind: "withhold", rule: WITHHELD[base(form)] };
-  // Holder filings. A passive holder's Schedule 13G (or its amendment) is about the issuer's holders, never its accounts.
+  // Holder filings. A Schedule 13G is passive and clears for either party it lists under (decision after the review of
+  // bd9f9a51, Dec 17 2026): the subject's entry is a holder's stake in the issuer, about its holders and never its
+  // accounts; the filer's is a passive stake the issuer holds, or manages for clients, in another company (an asset
+  // manager's report), no valuation input for the filer either. The SEC's listing names the party (`holder`); the
+  // December archive's entries, and any listing that names neither, clear as before.
   // A Schedule 13D may be the issuer's own stake in another company: its document decides (subject clears, filer withholds).
-  if (base(form) === "SCHEDULE 13G") return { kind: "clear", disposition: "historical" };
+  if (base(form) === "SCHEDULE 13G") return event.holder === "filer"
+    ? { kind: "clear", disposition: "no-impact", reason: "Schedule 13G filer: a passive stake the issuer reports in another company" }
+    : { kind: "clear", disposition: "historical", reason: event.holder === "subject"
+      ? "Schedule 13G subject: a passive holder's stake in the issuer" : "Schedule 13G: a passive holder's report, party not listed" };
   if (base(form) === "SCHEDULE 13D") return { kind: "document", fallback: "withhold" };
   // A delisting: a class other than the common stock clears, the common stock withholds; its document names the class.
   if (base(form) === "25" || base(form) === "25-NSE") return { kind: "document", fallback: "withhold" };

@@ -164,3 +164,67 @@ it("reads a well-formed item list exactly as before and marks nothing unread", (
   const [event] = queued("8-K", "2.01,UNKNOWN");
   expect(EventEntry.safeParse({ ...event, form: "425", items: [], classification: "transaction" }).success).toBe(false);
 });
+
+// Review of bd9f9a51: one Schedule 13G cleared both parties it lists under, State Street's (0000093751-26-000724) for
+// Skyworks and State Street, BlackRock's 13G/A (0002012383-26-003848) for Skyworks and BlackRock. Decision: a 13G is
+// passive, no valuation input for its filer either (an asset manager reporting a holding it manages), so both clear,
+// each for its own stated reason. The SEC's listing names the party: the subject's entry carries the schedule's 005-
+// file number, the filer's none (rows below as listed on each issuer's submissions page, Dec 16 2026 capture).
+const listed = (cik: string, accession: string, form: string, filed: string, accepted: string, fileNumber?: string) => ({
+  cik, filings: { files: [], recent: { accessionNumber: [accession], filingDate: [filed], acceptanceDateTime: [accepted],
+    form: [form], reportDate: [""], items: [""], primaryDocDescription: [""], isXBRL: [0], isInlineXBRL: [0],
+    ...(fileNumber === undefined ? {} : { fileNumber: [fileNumber], act: [fileNumber ? "34" : ""] }) } } });
+const holderEvent = (cik: string, accession: string, form: string, filed: string, accepted: string, fileNumber?: string) =>
+  inspectFilingQueue(listed(cik, accession, form, filed, accepted, fileNumber), cik, "2026-10-23", "2026-11-13").events[0];
+
+it("clears a Schedule 13G for its subject and its filer, each for its own reason", () => {
+  const stt = ["0000093751-26-000724", "SCHEDULE 13G", "2026-11-10", "2026-11-10T14:16:30.000Z"] as const;
+  const blk = ["0002012383-26-003848", "SCHEDULE 13G/A", "2026-10-27", "2026-10-27T21:25:35.000Z"] as const;
+  const cases = [
+    ["SWKS", holderEvent("0000004127", ...stt, "005-34048"), "subject", "historical"],
+    ["STT", holderEvent("0000093751", ...stt, ""), "filer", "no-impact"],
+    ["SWKS", holderEvent("0000004127", ...blk, "005-34048"), "subject", "historical"],
+    ["BLK", holderEvent("0002012383", ...blk, ""), "filer", "no-impact"],
+  ] as const;
+  for (const [symbol, event, holder, disposition] of cases) {
+    expect(event.holder, symbol + " " + event.accession).toBe(holder);
+    expect(filingRoute(event)).toEqual({ kind: "clear", disposition, reason: holder === "filer"
+      ? "Schedule 13G filer: a passive stake the issuer reports in another company"
+      : "Schedule 13G subject: a passive holder's stake in the issuer" });
+    expect(noteKind(event)).toBeNull();
+  }
+  // The weekly review clears all four: no hold, no note, each row with its own disposition.
+  const review = reviewTransactions(Activity.parse({ schema: 2, previous: "2026-10-23", session: "2026-11-13",
+    sampled: "2026-11-13T23:00:00.000Z", digest: "a".repeat(64), expected: EXPECTED, checked: EXPECTED, interrupted: false,
+    failures: [], changes: ["SWKS", "STT", "BLK"].map(symbol => {
+      const queue = cases.filter(c => c[0] === symbol).map(c => c[1]);
+      return { symbol, deferred: { count: 0, example: null }, reports: [], queue, periodic: { count: 0, example: null },
+        events: { count: queue.length, example: queue[0].accession } };
+    }) }), [], undefined, []);
+  expect([review.pending, review.filedBasis, review.site]).toEqual([[], [], []]);
+  expect(review.reviews.map(r => [r.symbol, r.accession, r.disposition])).toEqual([
+    ["BLK", blk[0], "no-impact"], ["STT", stt[0], "no-impact"], ["SWKS", stt[0], "historical"], ["SWKS", blk[0], "historical"],
+  ]);
+  // A listing that names neither party (no file number column) still clears: either party's 13G is passive.
+  const unlisted = holderEvent("0000004127", ...stt);
+  expect([unlisted.holder, filingRoute(unlisted)]).toEqual([undefined,
+    { kind: "clear", disposition: "historical", reason: "Schedule 13G: a passive holder's report, party not listed" }]);
+  // A December archive accession keeps the event its reviewed digest binds: no party field (BLK and AMP, Dec 2026).
+  for (const { symbol, event } of events.filter(row => row.event.form === "SCHEDULE 13G/A")) {
+    const page = listed(event.cik, event.accession, event.form, event.filed, event.accepted, symbol === "BLK" ? "" : "005-12345");
+    const [replayed] = inspectFilingQueue(page, event.cik, "2026-12-08", "2026-12-11").events;
+    expect(replayed, symbol).toEqual(event);
+  }
+  // Only a holder schedule carries the field.
+  expect(EventEntry.safeParse({ ...holderEvent("0000004127", ...stt, "005-34048"), form: "SCHEDULE 13G/A" }).success).toBe(true);
+  expect(EventEntry.safeParse({ ...holderEvent("0000004127", ...stt, "005-34048"), form: "425", classification: "transaction" }).success).toBe(false);
+});
+
+it("keeps a Schedule 13D on its document whichever party lists it", () => {
+  // The rule is unchanged: the issuer as the subject may clear on the structured document, the issuer as the filer
+  // withholds (eventEvidence.ts), and without the document both withhold.
+  for (const fileNumber of ["005-34048", ""]) {
+    const event = holderEvent("0000004127", "0001193125-26-491270", "SCHEDULE 13D", "2026-11-10", "2026-11-10T14:16:30.000Z", fileNumber);
+    expect([event.holder, filingRoute(event)]).toEqual([fileNumber ? "subject" : "filer", { kind: "document", fallback: "withhold" }]);
+  }
+});

@@ -72,6 +72,16 @@ const eventForms = new Set([
   ...LATER_FORMS,
 ]);
 const baseForm = (form: string) => form.replace(/\/A$/, "");
+const holderForm = /^SCHEDULE 13[DG](?:\/A)?$/;
+/**
+ * Which party a Schedule 13D or 13G is to the issuer whose submissions list it, from the SEC's own listing: the subject
+ * company's entry carries the schedule's 005- file number and the filer's carries none. Unknown (undefined) when the
+ * entry has neither, and for the December archive's accessions, whose reviewed digests predate the field.
+ */
+function holderRole(form: string, accession: string, fileNumber: unknown): "subject" | "filer" | undefined {
+  if (!holderForm.test(form) || december.has(accession)) return undefined;
+  return typeof fileNumber !== "string" ? undefined : /^005-\d{5,8}$/.test(fileNumber) ? "subject" : fileNumber === "" ? "filer" : undefined;
+}
 const currentReport = /^8-K(?:12B|12G3|15D5)?(?:\/A)?$/;
 const dealForms = new Set(["S-4", "F-4", "425", "SC TO-T", "SC TO-I", "SC TO-C", "SC 14D9", "PREM14A", "DEFM14A"]);
 const itemCode = z.string().regex(/^(?:1\.0[1-5]|2\.0[1-6]|3\.0[1-3]|4\.0[12]|5\.0[1-8]|6\.0[1-6]|[789]\.01)$/);
@@ -112,8 +122,11 @@ export const EventEntry = z.strictObject({
   items: z.array(itemCode).max(64).refine(items => items.every((code, i) => !i || code > items[i - 1])),
   /** Set only on a current report whose item list could not be read in full (normalizedItems): it withholds. */
   unreadItems: z.literal(true).optional(),
+  /** A Schedule 13D or 13G's party to this issuer, from the SEC's listing (holderRole). */
+  holder: z.enum(["subject", "filer"]).optional(),
 }).refine(row => (!/^(20|40)-F(\/A)?$/.test(row.form) || ended(row)) &&
   (!row.items.length || currentReport.test(row.form)) && (!row.unreadItems || currentReport.test(row.form)) &&
+  (!row.holder || holderForm.test(row.form)) &&
   row.classification === classify(row.form, row.items));
 export type PeriodicTarget = z.infer<typeof PeriodicEntry>;
 export type EventTarget = z.infer<typeof EventEntry>;
@@ -195,8 +208,9 @@ export function inspectFilingQueue(input: unknown, cik: string, previousSession:
       const known = eventForms.has(baseForm(form)) && !(LATER_FORMS.includes(baseForm(form)) && december.has(accession));
       const label = known ? form : form.endsWith("/A") ? "OTHER/A" : "OTHER";
       const { items, unread } = normalizedItems(label, rawItems);
+      const holder = holderRole(label, accession, recent.fileNumber?.[i]);
       const target = EventEntry.safeParse({ ...entry, form: label, items, ...(unread ? { unreadItems: true } : {}),
-        classification: classify(label, items) });
+        ...(holder ? { holder } : {}), classification: classify(label, items) });
       if (!target.success) throw Error("Invalid SEC event metadata");
       if (!deferred) changes.events.push(target.data);
     }

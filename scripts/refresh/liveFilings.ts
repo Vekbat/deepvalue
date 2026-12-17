@@ -98,8 +98,9 @@ async function main() {
       const known=reviewed.find(r=>r.accession===e.accession);
       if(known)return {...known,disposition:z.enum(["no-impact","reconciled"]).parse(known.disposition)};
       // A filing published on the filed statements with a cited note (filed-basis: a pending deal or a filing no rule
-      // covers, D6) feeds no figure to the statements this report maps, so it maps as no impact, like a routine one.
-      const routine = ["governance","product","declared","historical","registration","filed-basis"].includes(result.disposition);
+      // covers, D6) feeds no figure to the statements this report maps, so it maps as no impact, like a routine one, and
+      // so does a Schedule 13G the issuer files about another company (no-impact, filingRules.ts).
+      const routine = ["governance","product","declared","historical","registration","filed-basis","no-impact"].includes(result.disposition);
       assert(routine || result.periodicAccession, symbol+" requires filing reconciliation");
       return {accession:e.accession,items:e.items.join(","),evidence:digest(result),
         disposition:result.periodicAccession?"reconciled" as const:"no-impact" as const};
