@@ -30,7 +30,10 @@ import { BETA_SUBJECT, type Check, isMember, PendingFilings, pendingPath, RECEIP
 import { verifyCleared } from "./transactionReview";
 import { type FilingCitation, filingReflected, statementBasis } from "../../src/data/universe/filingHolds";
 import { decideAll, enterpriseValue, FilingDecisions, nextDecisions, readerEvidence, readerKey, readerOutcome, ReaderReads, ReaderRequests,
-  type SavedComparables, verifyReaderRegister, type FilingDecision } from "./filingReader";
+  type ReaderEvidence, type SavedComparables, verifyReaderRegister, type FilingDecision } from "./filingReader";
+
+/** JSON text, or null when it does not parse; the caller's schema then rejects it. */
+const parsedOrNull=(text:string):unknown=>{ try { return JSON.parse(text); } catch { return null; } };
 
 type Staged=ReturnType<typeof stageData>;
 type Coverage=Staged["coverageChanges"][number];
@@ -203,10 +206,22 @@ async function main() {
   const retry=readerRetry();
   assert.deepEqual(requests.retry,[...retry].sort(),"The filing reader's carried filings differ from the published decisions");
   const readsPath=join(home,"filing-reader","reads.json");
-  const reads=requests.enabled && existsSync(readsPath) ? ReaderReads.parse(readJson(readsPath)) : null;
   const candidates=requests.enabled ? checkActivity(sec,prior.date,session,documents,undefined,undefined,{retry}).events.candidates : [];
-  const readerFile=readerEvidence(requests,reads,candidates);
-  const decisions:FilingDecision[]=decideAll(readerFile,t=>enterpriseValue(t,comparables),session);
+  // Reads the paid step left that do not parse, or that name the wrong session or filing, are set aside: every
+  // candidate is then withheld as not read this week, rather than the week's review failing.
+  const offered=requests.enabled && existsSync(readsPath) ? ReaderReads.safeParse(parsedOrNull(readFileSync(readsPath,"utf8"))) : null;
+  let readsRejected:string|undefined=offered && !offered.success ? "the reads file does not parse" : undefined;
+  let readerFile:ReaderEvidence;
+  let decisions:FilingDecision[];
+  try {
+    readerFile=readerEvidence(requests,offered?.success ? offered.data : null,candidates);
+    decisions=decideAll(readerFile,t=>enterpriseValue(t,comparables),session);
+  } catch(error) {
+    if(!offered?.success) throw error;
+    readsRejected=error instanceof Error ? error.message : "the reads file does not match this week's filings";
+    readerFile=readerEvidence(requests,null,candidates);
+    decisions=decideAll(readerFile,t=>enterpriseValue(t,comparables),session);
+  }
   const {reports:filed,unmapped:untied,events,counts,details}=checkActivity(sec,prior.date,session,documents,undefined,undefined,
     requests.enabled ? {retry,outcomes:new Map(decisions.map(d=>[readerKey(d.symbol,d.accession),readerOutcome(d)]))} : undefined);
   assert.deepEqual(events.candidates,candidates,"The filing reader's candidates changed between reviews");
@@ -305,7 +320,7 @@ async function main() {
     splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),
     providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
     financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds,
-    register:staged.register,released,reader:{enabled:readerFile.enabled,reason:readerFile.reason,sha256:sha(readerBytes),decisions:digest(decisions),
+    register:staged.register,released,reader:{enabled:readerFile.enabled,reason:readerFile.reason,...readsRejected ? {readsRejected} : {},sha256:sha(readerBytes),decisions:digest(decisions),
       counts:{read:decisions.length,clear:readerCount("clear"),note:readerCount("note"),withhold:readerCount("withhold"),retry:decisions.filter(d=>d.retry).length}},
     containment:{...containmentEvidence(contained,unmapped,gates,staged.priorRegister,staged.register),
       failed:unmapped.slice(untied.length),sec}};
@@ -329,6 +344,7 @@ async function main() {
       ? "AI filing reader: "+decisions.length+" filing(s) decided: "+readerCount("clear")+" published, "+readerCount("note")+" noted, "+
         readerCount("withhold")+" withheld ("+decisions.filter(d=>d.retry).length+" to be read again next week)."
       : "AI filing reader off ("+readerFile.reason.replace(/[^a-zA-Z0-9 _.,()-]/g," ")+").",
+    ...readsRejected ? ["The filing reads were set aside ("+readsRejected.replace(/[^a-zA-Z0-9 _.,()'-]/g," ")+"); every candidate is withheld."] : [],
     registerSummary(staged.register,released,anomaly),
     containmentSummary(contained),
   ].join("\n"));

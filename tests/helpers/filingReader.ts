@@ -1,0 +1,70 @@
+// Fixtures for the AI filing reader (scripts/refresh/filingReader.ts): an 8-K and its exhibit as sec.gov would serve
+// them, the packet the SEC step records, and a read as the paid step records it, bound to the exact request the stage
+// recomputes. No network, key or model: every answer is written here.
+import { digest, sha } from "@/data/contentDigest";
+import {
+  FIRST_READ, prepare, ReaderPacket, readerRequest, SECOND_READ, secondReadFor, type Amount, type EvTrace, type RawRead, type ReadModel,
+  type SavedComparables, type ValidRead,
+} from "../../scripts/refresh/filingReader";
+import { EventEntry, type EventTarget } from "../../scripts/refresh/submissionWindow";
+
+/** ADBE's CIK, as the SEC lists it; any member's would do. */
+export const CIK = "0000796343";
+export const SESSION = "2026-12-18";
+
+export function event(overrides: Partial<EventTarget> = {}): EventTarget {
+  return EventEntry.parse({ cik: CIK, accession: "0000796343-26-000201", filed: "2026-12-15", accepted: "2026-12-15T21:05:50.000Z",
+    form: "8-K", period: "2026-12-15", classification: "other", items: ["8.01", "9.01"], ...overrides });
+}
+
+const folder = (e: EventTarget) => "https://www.sec.gov/Archives/edgar/data/" + Number(e.cik) + "/" + e.accession.replaceAll("-", "") + "/";
+const doc = (e: EventTarget, name: string, body: string) => ({ name, url: folder(e) + name, body, sha256: sha(body) });
+
+/** An 8-K whose Item 8.01 says `text`, linking its exhibit, and that exhibit (a press release) saying `release`. */
+export function packet(text: string, release: string | null, options: { symbol?: string; ticker?: string; event?: EventTarget } = {}): ReaderPacket {
+  const e = options.event ?? event();
+  const symbol = options.symbol ?? "ADBE", ticker = options.ticker ?? symbol;
+  const primary = doc(e, "adbe-20261215.htm", `<html><body><div style="display:none"><ix:header>hidden</ix:header></div>
+<p>UNITED STATES SECURITIES AND EXCHANGE COMMISSION. FORM 8-K. CURRENT REPORT.</p>
+<p>Item 8.01 Other Events.</p><p>${text}</p>
+<p>Item 9.01 Financial Statements and Exhibits.</p>${release === null ? "" : `<p><a href="ex991-20261215.htm">Exhibit 99.1</a> Press release.</p>`}
+</body></html>`);
+  const exhibit = release === null ? undefined : doc(e, "ex991-20261215.htm", `<html><body><p>FOR IMMEDIATE RELEASE</p><p>${release}</p></body></html>`);
+  return ReaderPacket.parse({ symbol, ticker, event: e, eventDigest: digest({ symbol, event: e }), primary, ...(exhibit ? { exhibit } : {}) });
+}
+
+/** Saved comparables with one issuer whose enterprise value is exactly $100 billion (1bn shares at $100, no net debt). */
+export const COMPARABLES: SavedComparables = { priceDate: "2026-12-11", companies: {
+  ADBE: { period: "LTM Aug 2026", price: 100, priceAsOf: "2026-12-11", dilutedShares: 1e9, netDebtAndOtherClaims: 0 },
+  BA: { period: "LTM Sep 2026", price: 159.87, priceAsOf: "2026-12-11", dilutedShares: 792449940, netDebtAndOtherClaims: 28269000000, exclusion: "Saved accounts exclude a transfer." },
+} };
+
+/** A read that passes every check: an event, its status and effect, and amounts, each quoted from `text`. */
+export function answer(text: string, over: Partial<ValidRead> = {}): ValidRead {
+  return {
+    event: { kind: "debt-financing", quote: text },
+    completed: { status: "yes", quote: text },
+    effect: { status: "balance-sheet", quote: text },
+    amounts: [],
+    dates: [],
+    ...over,
+  };
+}
+
+/** One read as the paid step records it: the answer (or failure) to exactly the request the stage recomputes. */
+export function raw(p: ReaderPacket, ev: EvTrace, outcome: RawRead["outcome"], options: { read?: ReadModel; unlisted?: readonly Amount[];
+  usage?: RawRead["usage"] } = {}): RawRead {
+  const read = options.read ?? FIRST_READ;
+  const request = readerRequest(p, ev, prepare(p), read, options.unlisted ?? []);
+  return { pass: read.pass, eventDigest: p.eventDigest, model: read.model, effort: read.effort, requestDigest: digest(request.params), ceiling: 0.1,
+    outcome, usage: options.usage === undefined ? { inputTokens: 5000, outputTokens: 1500, cachedInputTokens: 0, cacheWriteTokens: 0 } : options.usage };
+}
+export const ok = (value: unknown): RawRead["outcome"] => ({ ok: true, value });
+export const failed = (kind: Extract<RawRead["outcome"], { ok: false }>["kind"], message = "failed"): RawRead["outcome"] => ({ ok: false, kind, message });
+
+/** The second read a first read leads to, answered with `value`, bound to the amounts the first left unlisted. */
+export function second(p: ReaderPacket, ev: EvTrace, first: RawRead, value: RawRead["outcome"]): RawRead {
+  const unlisted = secondReadFor(p, ev, prepare(p), first);
+  if (!unlisted.length) throw Error("No second read follows this first read");
+  return raw(p, ev, value, { read: SECOND_READ, unlisted });
+}
