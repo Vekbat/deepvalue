@@ -15,7 +15,8 @@ function OriginalSource({ source }: { source?: FigureSource }) {
     case "model": return <>{source.formula}</>;
     case "market": return <>{source.source} · {longDate(source.asOf)}</>;
     case "input": return <>{source.basis}</>;
-    case "entry": return <>{source.note}</>;
+    case "entry":
+    case "stored": return <>{source.note}</>;
     case "estimated": return <>Estimate · {source.formula} {source.caveat}</>;
     case "missing": return <>{source.reason}</>;
     case "document": return <>{source.fileName} · {source.location} · {source.label} · “{source.quote}” {source.note}</>;
