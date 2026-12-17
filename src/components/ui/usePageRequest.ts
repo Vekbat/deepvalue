@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 /** The reads `start` began, settled when its promise is, or nothing when they continue outside it. */
 type Reads = Promise<unknown> | void;
+type Track = (read: Promise<unknown>) => void;
+type Start = (signal: AbortSignal, track: Track) => Reads;
 
 /** Interactions that show the visitor is still on a page whose navigation away was abandoned. */
 const stayed = ["pointerdown", "keydown", "wheel", "focus"] as const;
@@ -22,17 +24,22 @@ const capture = { capture: true };
  *
  * Returns the cleanup that removes every listener and cancels the reads.
  */
-export function pageReads(target: EventTarget, start: (signal: AbortSignal) => Reads): () => void {
+export function pageReads(target: EventTarget, start: Start, restart = true): () => void {
   let controller = new AbortController();
   const run = () => {
     const current = (controller = new AbortController());
-    const reads = start(current.signal);
-    if (!reads) return;
-    target.addEventListener("beforeunload", leave);
-    const settled = () => {
-      if (controller === current) target.removeEventListener("beforeunload", leave);
+    // Peers added or retried later share this signal and can overlap the initial batch.
+    let pending = 0;
+    const track: Track = (read) => {
+      if (current.signal.aborted) return;
+      if (++pending === 1) target.addEventListener("beforeunload", leave);
+      const settled = () => {
+        if (--pending === 0 && controller === current) target.removeEventListener("beforeunload", leave);
+      };
+      read.then(settled, settled);
     };
-    reads.then(settled, settled);
+    const reads = start(current.signal, track);
+    if (reads) track(reads);
   };
   const quiet = () => {
     for (const type of stayed) target.removeEventListener(type, stay, capture);
@@ -44,6 +51,7 @@ export function pageReads(target: EventTarget, start: (signal: AbortSignal) => R
   const leave = () => {
     target.removeEventListener("beforeunload", leave);
     controller.abort();
+    if (!restart) return;
     for (const type of stayed) target.addEventListener(type, stay, capture);
   };
   const hide = () => {
@@ -52,7 +60,7 @@ export function pageReads(target: EventTarget, start: (signal: AbortSignal) => R
     controller.abort();
   };
   const show = (event: Event) => {
-    if ((event as PageTransitionEvent).persisted && controller.signal.aborted) run();
+    if (restart && (event as PageTransitionEvent).persisted && controller.signal.aborted) run();
   };
   target.addEventListener("pagehide", hide);
   target.addEventListener("pageshow", show);
@@ -65,6 +73,22 @@ export function pageReads(target: EventTarget, start: (signal: AbortSignal) => R
 }
 
 /** pageReads on this window, for as long as the component is mounted. Return the reads' promise from `start`. */
-export function usePageRequest(start: (signal: AbortSignal) => Reads, attempt = 0) {
+export function usePageRequest(start: Start, attempt = 0) {
   useEffect(() => pageReads(window, start), [start, attempt]);
+}
+
+/** An explicit action, possibly paid. Only a new user gesture may start another attempt. */
+export function usePageAction() {
+  const cancel = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancel.current?.(), []);
+  return useCallback((action: (signal: AbortSignal) => Promise<void>) => {
+    cancel.current?.();
+    const cleanup = pageReads(window, (signal) => action(signal).finally(() => {
+      if (cancel.current === cleanup) {
+        cancel.current = null;
+        cleanup();
+      }
+    }), false);
+    cancel.current = cleanup;
+  }, []);
 }

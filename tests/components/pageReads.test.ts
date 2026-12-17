@@ -103,6 +103,46 @@ describe("reads a page makes for itself, when the page is left", () => {
     }
   });
 
+  it("covers overlapping peers and later retries after the initial batch settles", async () => {
+    const { target, fire, count } = page();
+    const { start, started } = reads();
+    let add!: () => void;
+    const cleanup = pageReads(target, (signal, track) => {
+      add = () => track(start(signal));
+      return start(signal);
+    });
+    add();
+    started[0].settle();
+    await settled();
+    expect(count("beforeunload")).toBe(1);
+    started[1].settle();
+    await settled();
+    expect(count("beforeunload")).toBe(0);
+    add();
+    fire("beforeunload");
+    expect(started[2].signal.aborted).toBe(true);
+    fire("focus");
+    await settled();
+    expect(count("beforeunload")).toBe(1);
+    cleanup();
+  });
+
+  it("cancels an explicit action without replaying it on focus or restoration", () => {
+    const { target, fire } = page();
+    const { start, started } = reads();
+    const cleanup = pageReads(target, start, false);
+    fire("beforeunload");
+    expect(started[0].signal.aborted).toBe(true);
+    fire("focus");
+    fire("pagehide", true);
+    fire("pageshow", true);
+    expect(started).toHaveLength(1);
+    cleanup();
+    const retry = pageReads(target, start, false);
+    expect(started[1].signal.aborted).toBe(false);
+    retry();
+  });
+
   it("keeps the back/forward cache restart for reads that continue outside the promise", () => {
     const { target, fire, count } = page();
     const signals: AbortSignal[] = [];

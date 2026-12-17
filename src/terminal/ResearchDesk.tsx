@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { usePageAction, usePageRequest } from "@/components/ui/usePageRequest";
+import { useCallback, useRef, useState } from "react";
 import { longDate } from "@/workspace/format";
 import { Sheet } from "./Navigation";
 import { SavedFilings } from "./SavedFilings";
@@ -99,16 +100,14 @@ type Completed = { study: Study; proposed: boolean };
 export function ResearchDesk({ rows, symbols, version, date, onSymbolsChange }: LinkedDesk) {
   const [completed, setCompleted] = useState<Completed | null>(null);
   const [enabled, enable] = useState(false);
-  useEffect(() => {
-    const abort = new AbortController();
-    fetch("/api/ai/research", { signal: abort.signal })
+  usePageRequest(useCallback((signal: AbortSignal) => {
+    return fetch("/api/ai/research", { signal })
       .then((r) => r.json())
       .then((response) => {
-        if (!abort.signal.aborted) enable(response.enabled === true);
+        if (!signal.aborted) enable(response.enabled === true);
       })
       .catch(() => {});
-    return () => abort.abort();
-  }, []);
+  }, []));
 
   const ids = symbols.join(",");
   const applied =
@@ -165,10 +164,9 @@ function Review({ rows, symbols, version, date, applied, enabled, onReviewed }: 
   const [error, fail] = useState("");
   const [question, ask] = useState("");
   const [replacement, replace] = useState<ReturnType<typeof reviewReplacement>>(null);
-  const active = useRef<AbortController | null>(null);
+  const request = usePageAction();
   const options = useRef<HTMLDetailsElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => () => active.current?.abort(), []);
   const universe = new Set(rows.filter((r) => r.state !== "closed").map((r) => r.ticker));
   const names = researchSymbols(scope);
   const changesNames = names.join(",") !== symbols.join(",");
@@ -187,36 +185,42 @@ function Review({ rows, symbols, version, date, applied, enabled, onReviewed }: 
     setEdited(false);
     fail("");
   }
-  function start(message: string) {
-    active.current?.abort();
-    active.current = new AbortController();
+  function start(message: string, action: (signal: AbortSignal) => Promise<void>) {
     setBusy(message);
     fail("");
-    return active.current.signal;
+    request(async (signal) => {
+      const finish = () => setBusy("");
+      signal.addEventListener("abort", finish, { once: true });
+      try {
+        await action(signal);
+      } finally {
+        signal.removeEventListener("abort", finish);
+        if (!signal.aborted) finish();
+      }
+    });
   }
-  async function propose() {
-    const signal = start("Requesting a research plan…");
-    try {
-      const response = await fetch("/api/ai/research", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, confirmPaid: true }),
-        signal,
-      });
-      const data = await response.json();
-      if (signal.aborted) return;
-      const plan = validatePlan(data.plan, universe);
-      if (!response.ok || !plan) return fail(data.error ?? "Unsupported proposal. Select tickers and tasks.");
-      change(plan, plan.symbols.join(" "), true);
-      if (options.current) options.current.open = true;
-      field.current?.scrollIntoView({ block: "center" });
-    } catch {
-      if (!signal.aborted) fail("No proposal received. Choose tickers and tasks.");
-    } finally {
-      if (!signal.aborted) setBusy("");
-    }
+  function propose() {
+    start("Requesting a research plan…", async (signal) => {
+      try {
+        const response = await fetch("/api/ai/research", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, confirmPaid: true }),
+          signal,
+        });
+        const data = await response.json();
+        if (signal.aborted) return;
+        const plan = validatePlan(data.plan, universe);
+        if (!response.ok || !plan) return fail(data.error ?? "Unsupported proposal. Select tickers and tasks.");
+        change(plan, plan.symbols.join(" "), true);
+        if (options.current) options.current.open = true;
+        field.current?.scrollIntoView({ block: "center" });
+      } catch {
+        if (!signal.aborted) fail("No proposal received. Choose tickers and tasks.");
+      }
+    });
   }
-  async function run(requested = names) {
+  function run(requested = names) {
     if (busy) return;
     const choice = reviewReplacement(symbols, requested);
     if (choice && requested.every((t) => universe.has(t))) {
@@ -225,21 +229,20 @@ function Review({ rows, symbols, version, date, applied, enabled, onReviewed }: 
     }
     const plan = validatePlan({ ...draft, symbols: requested }, universe);
     if (!plan) return fail("Choose one to four distinct covered tickers and at least one task.");
-    const signal = start("Reading saved disclosures…");
     setEdited(true);
-    try {
-      const companies = await loadCompanies({ rows, symbols: plan.symbols, version, date }, signal);
-      if (signal.aborted) return;
-      setEdited(false);
-      setScope(plan.symbols.join(" "));
-      if (options.current) options.current.open = false;
-      onReviewed({ study: { companies, plan, key: version, date }, proposed: proposal });
-    } catch (e) {
-      if (!signal.aborted)
-        fail(e instanceof Error ? e.message : "Could not verify all requested filings. Try again.");
-    } finally {
-      if (!signal.aborted) setBusy("");
-    }
+    start("Reading saved disclosures…", async (signal) => {
+      try {
+        const companies = await loadCompanies({ rows, symbols: plan.symbols, version, date }, signal);
+        if (signal.aborted) return;
+        setEdited(false);
+        setScope(plan.symbols.join(" "));
+        if (options.current) options.current.open = false;
+        onReviewed({ study: { companies, plan, key: version, date }, proposed: proposal });
+      } catch (e) {
+        if (!signal.aborted)
+          fail(e instanceof Error ? e.message : "Could not verify all requested filings. Try again.");
+      }
+    });
   }
   return (
     <>
