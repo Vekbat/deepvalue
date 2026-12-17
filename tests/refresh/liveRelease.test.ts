@@ -273,4 +273,10 @@ it("words a beta step over its limit apart from a move over 10% its beta inputs 
   expect(checks(3,[peer])).toEqual([{kind:"beta",subject:"peerBetaMedian",since:"2026-12-18"}]);
   // A move the beta inputs did not drive, with nothing open, holds nothing.
   expect(reviewChanges({moves:[move(3)],coverageChanges:[]},[])).toEqual([]);
+  // A beta step against the move offset it rather than drove it (review of 7290d3c3): $100 to $112 with +$19 from
+  // other inputs and -$7 from the betas holds nothing, while the same -$7 step in a fall to $88 drove most of it.
+  expect(move(-7).contributions["quotes, actions and filings"]).toBe(19);
+  expect(reviewChanges({moves:[move(-7)],coverageChanges:[]},[])).toEqual([]);
+  expect(reviewChanges({moves:[move(-7,88)],coverageChanges:[]},[])).toEqual([{ticker:"ITW",
+    text:"ITW headline move over 10% (100 -> 88) betas -7",containment:{kind:"beta",subject:"headline"}}]);
 });

@@ -111,12 +111,15 @@ export function reviewChanges(stage: Pick<Staged,"coverageChanges"|"moves">,with
     for(const reason of new Set([...m.reasons,...requiredReasons(m)])) {
       if(["price move over 10%","coverage state"].includes(reason))continue;
       // OLS verification proves the slopes, not the composition of the risk pool.
-      // Hold if the beta step accounts for at least half the absolute headline
-      // move, or an unreviewed starting or peer median beta moved it materially.
+      // Hold if the beta step, in the move's direction, accounts for at least half
+      // the headline move, or an unreviewed starting or peer median beta moved it materially.
       if(reason==="headline move over 10%" && m.before!==null && m.after!==null) {
         const risk=stage.coverageChanges.find(c=>c.ticker===m.ticker && c.blocking &&
           (c.field==="peerBetaMedian" || c.field==="startingBeta") && open(c) && !riskNoise(c,stage.moves));
-        const betaDriven=Math.abs(m.contributions.betas) >= Math.abs(m.after-m.before)/2;
+        // Driven by the beta inputs: a beta step in the move's own direction, at least half of it. A step the other way
+        // offset the move rather than drove it (review of 7290d3c3: $100 to $112 with -$7 from the betas).
+        const betaDriven=Math.sign(m.contributions.betas)===Math.sign(m.after-m.before) &&
+          Math.abs(m.contributions.betas) >= Math.abs(m.after-m.before)/2;
         if(!risk && (!betaDriven || valuation))continue;
         // The release reviews this hold on its own; a contained issuer gets one check per cause, worded for it: a beta
         // step over its own limit (the same check as above), a move over 10% the beta inputs drove though the step is

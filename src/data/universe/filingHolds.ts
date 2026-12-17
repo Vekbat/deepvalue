@@ -219,7 +219,7 @@ export function checkName(id: string): string {
 const BETA_INPUTS: Record<string, string> = {
   // The beta step alone (liveStage.ts betaLimit): 10% of the prior value, or of a tenth of the prior close where larger.
   valuation: "The beta inputs alone moved the model's value per share by more than 10% of the prior value",
-  // A headline move over 10% (moves.ts) that the beta step drove: at least half of it, or with an unreviewed beta move.
+  // A headline move over 10% (moves.ts) that the beta step drove: in the move's direction and at least half of it.
   headline: "The model's value per share moved more than 10%, driven mainly by its beta inputs",
   peerBetaMedian: "The peers' median beta changed beyond the weekly review limit",
   startingBeta: "The starting beta changed beyond the weekly review limit",
