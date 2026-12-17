@@ -236,8 +236,8 @@ describe("memo lane: the collect step", () => {
     const { batch } = await submitReviewBatch(p, drafts, stale.rewrite, cfg, client, { deadline: new Date(NOW + 1000), run: "200", attempt: "1",
       now: () => new Date(t), sleep: async (ms) => { t += Math.max(ms, 1); }, save: () => {} });
     // What the fake OpenAI answers when the next run reads the batch.
-    const rows = uploaded.split("\n").filter(Boolean).map((line) => (JSON.parse(line) as { custom_id: string }).custom_id).map((id) => JSON.stringify({ custom_id: id,
-      response: { status_code: 200, body: { model: REVIEW_SNAPSHOT, status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(answer(requestIdOf(id))) }] }],
+    const rows = uploaded.split("\n").filter(Boolean).map((line) => JSON.parse(line) as { custom_id: string; body: { reasoning: unknown } }).map(({ custom_id: id, body }) => JSON.stringify({ custom_id: id,
+      response: { status_code: 200, body: { model: REVIEW_SNAPSHOT, status: "completed", reasoning: body.reasoning, output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(answer(requestIdOf(id))) }] }],
         usage: { input_tokens: 5000, output_tokens: 2000, output_tokens_details: { reasoning_tokens: 1500 } } } }, error: null })).join("\n");
     return { p: { ...p, config: cfg, keys: KEYS }, drafts, batch, stale, rows, status: endsAt === "running" ? "in_progress" : "completed" };
   }
@@ -300,7 +300,7 @@ describe("memo lane: the collect step", () => {
     expect(find.out.stderr + find.out.stdout + step.out.stderr + step.out.stdout + step.summary).not.toContain("sk-test");
   }, 120_000);
 
-  it("never trusts a pending record that was changed after its run: lowered spend waits, lowered prices count at the verified rate, an edited draft never publishes", async () => {
+  it("never trusts a pending record that was changed after its run: lowered spend, a lowered price, ceilings moved between requests and an edited draft all wait", async () => {
     const left = await pendingRun("completed");
     const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
     const collectWith = (carried: { p: typeof left.p; drafts: typeof left.drafts; batch: typeof left.batch }, created = new Date(NOW - 3_600_000).toISOString()) => {
@@ -327,30 +327,26 @@ describe("memo lane: the collect step", () => {
     const late = collectWith(lowered, `${MONTH}-02T10:00:00Z`);
     expect(late.find.lane("settle.json")).toMatchObject({ cents: pendingCents, settled: { run: 200, attempt: 1, batch: "batch_77" } });
 
-    // The reviewer's price lowered to nothing: collected at the verified Batch rate, settled at what it cost.
+    // Each request's ceiling is recomputed from the text it reviewed, at the plan's reviewer: so the reviewer's price
+    // lowered to nothing, one memo's ceiling moved onto the other's with the total unchanged, or a draft edited after
+    // its review was sent (its text, and so its ceiling and digest, no longer the request's) is not read either.
     const free = structuredClone(left);
     free.p.config.reviewer.price = { input: 0, output: 0, cache: { read: 0, write: 0 } };
-    expect((collectWith(free).read!.lane("settle.json") as { cents: number }).cents).toBe(honestCents);
-
-    // A draft edited after its review was sent: read and settled, but its verdict is for another text, so nothing publishes.
+    const moved = structuredClone(left);
+    const [a, b] = moved.batch.requests.filter((r) => !r.planted);
+    expect(a!.ceiling).not.toBe(b!.ceiling);
+    [a!.ceiling, b!.ceiling] = [b!.ceiling, a!.ceiling];
+    expect(upCents(moved.drafts.spent + moved.batch.requests.reduce((s, r) => s + r.ceiling, 0))).toBe(pendingCents);
     const edited = structuredClone(left);
     const record = edited.drafts.records.find((r) => r.status === "drafted")!;
     record.memo!.summary = record.memo!.summary.replace(/\.$/, ", and more.");
-    const collected = collectWith(edited);
-    const step = collected.read!;
-    const result = await assemble({ plan: step.lane("plan.json"), drafts: step.lane("drafts.json"), reviews: step.lane("reviews.json"), stale: left.stale, saved: SAVED,
-      config: step.lane("plan.json").config, savedOn: "2026-12-18", collected: { run: "200", attempt: "1" } });
-    expect(result.decision).toBe("none");
-    expect(result.records).toEqual({});
-    // run.ts assemble discards it, with the reasons in its settle record, for the workflow to upload now (it publishes
-    // nothing, so the step ends red for the owner, and writes no memo).
-    rmSync(join(collected.root, "output"));
-    const assembled = runStep(collected.root, join(collected.root, "trap"), ["assemble"], ON);
-    expect(assembled.out.status).toBe(1);
-    expect(assembled.output).toBe("publish=false\ndiscard=true\n");
-    const discarded = assembled.lane("settle.json") as { name: string; note: string };
-    expect(discarded.name).toBe(step.output.split("\n")[0]!.replace(/^settle=/, ""));
-    expect(discarded.note).toMatch(/^collected; nothing proposed: .*is not of the request it answers/);
+    for (const changed of [free, moved, edited]) {
+      const waits = collectWith(changed);
+      expect(waits.read).toBeNull();
+      expect(waits.find.output).toBe("mode=wait\n");
+      // Nothing is read, so nothing publishes; a day after it was sent, it is settled at the whole amount run 200 counted.
+      expect(collectWith(changed, `${MONTH}-02T10:00:00Z`).find.lane("settle.json")).toMatchObject({ cents: pendingCents, settled: { run: 200, attempt: 1, batch: "batch_77" } });
+    }
   }, 240_000);
 
   it("collects a comparison pilot's batch: both efforts pass the record's checks, the settle splits by effort, and assemble writes the report", async () => {
@@ -367,17 +363,28 @@ describe("memo lane: the collect step", () => {
       writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
       const env = { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) };
 
-      // A record whose plan no longer names the comparison its batch was sent with is not read: the run waits.
-      const changed = mkdtempSync(join(tmpdir(), "memo-collect-"));
-      try {
-        const other = fakeGitHub(changed);
-        other.runs(listing);
-        other.artifact(200, pendingArtifact(200, 1), { "plan.json": { ...left.p, config: { ...left.p.config, compare: null } }, "drafts.json": left.drafts, "review-batch.json": left.batch });
-        const waiting = collect(changed, other.bin, env);
-        expect(waiting.read).toBeNull();
-        expect(waiting.find.output).toBe("mode=wait\n");
-      } finally {
-        rmSync(changed, { recursive: true, force: true });
+      // A record whose plan no longer names the comparison its batch was sent with is not read: the run waits. Nor is
+      // one whose low review's ceiling was moved onto its medium one, or onto another memo's, the total unchanged.
+      const movedOnto = (to: (r: (typeof left.batch.requests)[number]) => boolean) => {
+        const batch = structuredClone(left.batch);
+        const low = batch.requests.find((r) => r.id === "m001" && r.effort === "low")!, target = batch.requests.find(to)!;
+        target.ceiling += low.ceiling;
+        low.ceiling = 0;
+        return batch;
+      };
+      for (const [plan, batch] of [[{ ...left.p, config: { ...left.p.config, compare: null } }, left.batch], [left.p, movedOnto((r) => r.id === "m001" && !r.effort)],
+        [left.p, movedOnto((r) => r.id === "m002" && !r.effort)]] as const) {
+        const changed = mkdtempSync(join(tmpdir(), "memo-collect-"));
+        try {
+          const other = fakeGitHub(changed);
+          other.runs(listing);
+          other.artifact(200, pendingArtifact(200, 1), { "plan.json": plan, "drafts.json": left.drafts, "review-batch.json": batch });
+          const waiting = collect(changed, other.bin, env);
+          expect(waiting.read).toBeNull();
+          expect(waiting.find.output).toBe("mode=wait\n");
+        } finally {
+          rmSync(changed, { recursive: true, force: true });
+        }
       }
 
       gh.runs(listing);
@@ -401,8 +408,11 @@ describe("memo lane: the collect step", () => {
       expect(assembled.output).toBe("publish=false\ndiscard=true\n");
       expect(existsSync(REWRITTEN_MEMOS)).toBe(false);
       const report = assembled.lane("pilot-report.json");
-      expect(report).toMatchObject({ run: "400", attempt: "1", collected: { run: "200", attempt: "1" }, agreement: { compared: 2, agreed: 0, rate: 0, required: 2 }, lenientOverRejected: 2,
-        primary: { effort: "medium", sent: 5, canaries: { caught: 3 } }, comparison: { effort: "low", sent: 5, canaries: { caught: 3 } } });
+      expect(report).toMatchObject({ run: "400", attempt: "1", collected: { run: "200", attempt: "1" }, agreement: { sent: 2, compared: 2, agreed: 0, rate: 0, required: 2 },
+        lenientOverRejected: 2, primary: { effort: "medium", requests: { total: 5, reported: 5 }, canaries: { caught: 3 } },
+        comparison: { effort: "low", requests: { total: 5, reported: 5 }, canaries: { caught: 3 } }, rule: { verdict: "no", eligible: false } });
+      // The result carries the same split, for the propose job's settle when a collected batch's memos publish.
+      expect(assembled.lane("result.json").spend.byEffort).toEqual(settle.byEffort);
       expect(report.disagreements).toEqual(["AAPL", "ABBV"].map((ticker) => ({ ticker, primary: { verdict: "reject", rules: [4] }, comparison: { verdict: "approve", rules: [] } })));
       const markdown = readFileSync(join(root, "lane", "pilot-report.md"), "utf8");
       expect(markdown).toContain("| AAPL | reject (rules 4 (caveats)) | approve (no rule cited) |");
@@ -552,7 +562,7 @@ describe("memo lane: a comparison pilot in run.ts", () => {
       upload: async (jsonl) => { uploaded = jsonl; return { id: "file-in" }; },
       create: async () => view(), retrieve: async () => view(), cancel: async () => view(),
       content: async () => uploaded.split("\n").filter(Boolean).map((line) => (JSON.parse(line) as { custom_id: string; body: { reasoning: { effort: string } } })).map((line) => JSON.stringify({
-        custom_id: line.custom_id, error: null, response: { status_code: 200, body: { model: REVIEW_SNAPSHOT, status: "completed",
+        custom_id: line.custom_id, error: null, response: { status_code: 200, body: { model: REVIEW_SNAPSHOT, status: "completed", reasoning: line.body.reasoning,
           output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(requestIdOf(line.custom_id).startsWith("p") ? reject() : approve()) }] }],
           usage: { input_tokens: 5000, output_tokens: line.body.reasoning.effort === "low" ? 900 : 2400, output_tokens_details: { reasoning_tokens: line.body.reasoning.effort === "low" ? 500 : 2000 } } } } })).join("\n"),
     };

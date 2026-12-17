@@ -15,51 +15,70 @@ import { FAULTS, type Fault } from "./planted";
 
 /** Memos the lane rewrites in an average month and in a peak month (Dec 2026 estimate, docs/memos.md). */
 export const MONTHLY_MEMOS = { average: 376, peak: 625 } as const;
-/** The decision rule's agreement threshold: the compared effort must agree with the reviewer's own on this share of verdicts. */
-export const MIN_AGREEMENT = 0.95;
+/** The decision rule's agreement threshold, in percent: the compared effort must agree with the reviewer's own on this share. */
+const AGREEMENT_PERCENT = 95;
+/** The decision rule's sample threshold, in percent: of the memos sent, this share must have a verdict from both efforts. */
+const COVERAGE_PERCENT = 90;
+export const MIN_AGREEMENT = AGREEMENT_PERCENT / 100;
+export const MIN_COVERAGE = COVERAGE_PERCENT / 100;
 /** The fewest of `compared` verdicts that must agree to reach MIN_AGREEMENT: with 14 memos, all 14 (13 of 14 is 92.9%). */
-export const requiredAgreement = (compared: number) => Math.ceil((MIN_AGREEMENT * 100 * compared) / 100);
+export const requiredAgreement = (compared: number) => Math.ceil((AGREEMENT_PERCENT * compared) / 100);
+/** The fewest of `sent` memos that must have a verdict from both efforts for the rule to be measured: 13 of 14. */
+export const requiredCompared = (sent: number) => Math.ceil((COVERAGE_PERCENT * sent) / 100);
 /** The reviewer's rules (scripts/memos/review.ts, REVIEW_SYSTEM), by number, in a word or two. */
 export const RULE_NAMES: Record<number, string> = { 1: "figures", 2: "comparisons", 3: "invented events", 4: "caveats", 5: "advice", 6: "form" };
 
 export interface Stats { n: number; mean: number; p90: number; max: number }
 
+/**
+ * What is known of a batch request's billing (scripts/memos/lane.ts, batchReviews). reported: the API reported its
+ * usage. expired: the batch expired or was cancelled before it ran. failed: the API refused it, or the batch failed
+ * validation; not billed. unknown: it may have run and been billed, so it counts at its ceiling. unsent: it never
+ * reached OpenAI: over the cap, past the deadline or into a new billing month, or its batch could not be uploaded or
+ * was refused.
+ */
+export type ReviewBilling = "reported" | "expired" | "failed" | "unknown" | "unsent";
+
+/** A planted fault, as one effort saw it: rejected naming the rule it breaks, reviewed and not so rejected, or no verdict. */
+export type CanaryResult = "caught" | "missed" | "not reviewed";
+
 export interface EffortReport {
   effort: Effort;
   /** primary: the reviewer's own effort, which decides publication. comparison: recorded only. */
   role: "primary" | "comparison";
-  /** Review requests sent, planted ones included. */
-  sent: number;
-  /** Of those, the ones whose usage the API reported. */
-  reported: number;
+  /** Every review request of this effort, planted ones included, by what is known of its billing (they add up to `total`). */
+  requests: { total: number } & Record<ReviewBilling, number>;
   /** Per review with reported usage: input (cached included), output, and reasoning (part of output) tokens. */
   tokens: { input: Stats | null; output: Stats | null; reasoning: Stats | null };
   /**
    * Dollars at the price the run counted: `total` includes reviews of unknown billing at their ceilings;
-   * `perReview` and `perMemoReview` are means over reviews with reported usage only.
+   * `perReview` and `perMemoReview` are means over reviews with reported usage only (null with none).
    */
-  cost: { total: number; perReview: number | null; perMemoReview: number | null; unknownBilling: number };
+  cost: { total: number; perReview: number | null; perMemoReview: number | null };
   /** The verdicts on the drafted memos (not the planted ones). */
   verdicts: { approve: number; edits: number; reject: number };
-  /** Sent and returned no verdict: `truncated` counts the incomplete responses among them. */
-  failed: number;
+  /** Reviews that reached OpenAI and returned no verdict: `truncated` counts the incomplete responses among them. */
+  noVerdict: number;
   truncated: number;
-  /** The planted faults this effort rejected, naming the rule each breaks. */
-  canaries: { caught: number; of: number; missed: Fault[] };
+  /** The planted faults this effort rejected naming the rule each breaks, those it did not, and those it returned no verdict on. */
+  canaries: { caught: number; of: number; missed: Fault[]; notReviewed: Fault[] };
 }
 
 export interface Disagreement { ticker: string; primary: { verdict: string; rules: number[] }; comparison: { verdict: string; rules: number[] } }
+
+export type RuleVerdict = "yes" | "no" | "insufficient data";
 
 export interface PilotReport {
   schema: 1;
   primary: EffortReport;
   comparison: EffortReport;
   /**
-   * Over the drafted memos both efforts returned a verdict for, each checked to answer exactly the memo published
-   * from (its digest). `required`: the fewest of them that must agree for the rule (null with none compared).
-   * `notCompared`: memos with a draft that one effort or both returned no such verdict for.
+   * The population is every drafted memo whose reviews were sent (`sent`), whatever happened to it for publication
+   * since. `compared`: those both efforts returned a verdict for, each checked to answer exactly the request sent.
+   * `minCompared`: the fewest of `sent` that must be compared (90%) for the rule to be measured. `required`: the fewest
+   * compared that must agree (95%), null with none compared. `notCompared`: sent with no such verdict from one effort or both.
    */
-  agreement: { compared: number; agreed: number; rate: number | null; required: number | null; notCompared: number };
+  agreement: { sent: number; compared: number; agreed: number; rate: number | null; minCompared: number; required: number | null; notCompared: number };
   disagreements: Disagreement[];
   /**
    * Memos the compared effort would have let through, approving them or returning edits, that the reviewer's own
@@ -68,27 +87,33 @@ export interface PilotReport {
   lenientOverRejected: number;
   /**
    * The month's OpenAI cost of memo reviews at each effort: its mean reported cost per memo review, times the memos
-   * of an average and a peak month. `canariesPerRun`: what the three planted reviews add to each run.
+   * of an average and a peak month. `canariesPerRun`: what the three planted reviews add to each run. Only when both
+   * efforts have a memo review with reported usage (`sufficient`); otherwise every figure is null.
    */
-  projection: { memos: typeof MONTHLY_MEMOS; byEffort: { effort: Effort; perMemo: number | null; average: number | null; peak: number | null; canariesPerRun: number | null }[] };
+  projection: { memos: typeof MONTHLY_MEMOS; sufficient: boolean;
+    byEffort: { effort: Effort; perMemo: number | null; average: number | null; peak: number | null; canariesPerRun: number | null }[] };
   /**
-   * The decision rule (docs/memos.md): the compared effort is eligible to become the default only if all three hold.
-   * `reasons` says why, of the compared effort: each condition that failed, or all three when it is eligible.
+   * The decision rule (docs/memos.md): the compared effort is eligible to become the default only if it caught every
+   * planted fault, agreed on 95% of the memos compared, never let through a memo the reviewer's own effort rejected,
+   * and the sample measures all three: 90% of the memos sent compared, a verdict on each planted fault, and reported
+   * usage at both efforts. `verdict`: no when a condition failed on what was measured, insufficient data when none did
+   * but the sample is short, else yes. `reasons`: the failures and shortfalls, or every condition when it is yes.
    */
-  rule: { canaries: boolean; agreement: boolean; neverLenientOverRejected: boolean; eligible: boolean; reasons: string[] };
+  rule: { canaries: boolean; agreement: boolean; neverLenientOverRejected: boolean;
+    sample: { compared: boolean; canaries: boolean; usage: boolean }; verdict: RuleVerdict; eligible: boolean; reasons: string[] };
 }
 
-/** One effort's view of a memo or a planted fault, after assemble checked the verdict answers that exact request. */
+/** One drafted memo whose reviews were sent: each effort's review, verified by assemble (undefined when it has none). */
 export interface PilotPair { ticker: string; primary: ReviewRecord | undefined; comparison: ReviewRecord | undefined }
 
 export interface PilotInput {
   efforts: { primary: Effort; comparison: Effort };
   /** Every review record of each effort, sent or not. */
   records: { primary: readonly ReviewRecord[]; comparison: readonly ReviewRecord[] };
-  /** Each drafted memo, with each effort's verified review (undefined when it has none). */
+  /** Each drafted memo whose reviews were sent, with each effort's verified review. */
   memos: readonly PilotPair[];
-  /** Each planted fault and whether each effort caught it. */
-  canaries: readonly { fault: Fault; primary: boolean; comparison: boolean }[];
+  /** Each planted fault, as each effort saw it. */
+  canaries: readonly { fault: Fault; primary: CanaryResult; comparison: CanaryResult }[];
 }
 
 /** Mean, 90th percentile (nearest rank) and maximum, or null with nothing to measure. */
@@ -99,36 +124,42 @@ export function stats(values: readonly number[]): Stats | null {
 }
 
 const mean = (values: readonly number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
-/** Sent: a batch request charges its review a cost, reported or at its ceiling; a review never sent has none. */
-const sentOf = (records: readonly ReviewRecord[]) => records.filter((r) => r.cost !== undefined);
+/** A record's billing: a review never put in a batch has none recorded, and was not sent. */
+const billingOf = (r: ReviewRecord): ReviewBilling => r.billing ?? "unsent";
+/** Reviews whose usage the API reported: the only ones the usage and cost figures measure. */
+const reportedOf = (records: readonly ReviewRecord[]) => records.filter((r) => billingOf(r) === "reported" && r.usage);
+const BILLINGS: readonly ReviewBilling[] = ["reported", "expired", "failed", "unknown", "unsent"];
 
-function effortReport(effort: Effort, role: EffortReport["role"], records: readonly ReviewRecord[], caught: readonly { fault: Fault; caught: boolean }[]): EffortReport {
-  const sent = sentOf(records);
-  const reported = sent.filter((r) => r.usage);
+function effortReport(effort: Effort, role: EffortReport["role"], records: readonly ReviewRecord[], seen: readonly { fault: Fault; result: CanaryResult }[]): EffortReport {
+  const reported = reportedOf(records);
+  const reached = records.filter((r) => billingOf(r) !== "unsent");
   const memos = records.filter((r) => !r.planted && r.status === "reviewed" && r.verdict);
   const count = (verdict: string) => memos.filter((r) => r.verdict!.verdict === verdict).length;
-  const failed = sent.filter((r) => r.status !== "reviewed");
+  const noVerdict = reached.filter((r) => r.status !== "reviewed");
+  const requests = { total: records.length, ...Object.fromEntries(BILLINGS.map((b) => [b, records.filter((r) => billingOf(r) === b).length])) } as EffortReport["requests"];
   return {
-    effort, role, sent: sent.length, reported: reported.length,
+    effort, role, requests,
     tokens: {
       input: stats(reported.map((r) => r.usage!.inputTokens + r.usage!.cachedInputTokens)),
       output: stats(reported.map((r) => r.usage!.outputTokens)),
       reasoning: stats(reported.filter((r) => r.usage!.reasoningTokens !== undefined).map((r) => r.usage!.reasoningTokens!)),
     },
-    cost: { total: sent.reduce((sum, r) => sum + r.cost!, 0), perReview: mean(reported.map((r) => r.cost!)),
-      perMemoReview: mean(reported.filter((r) => !r.planted).map((r) => r.cost!)), unknownBilling: sent.length - reported.length },
+    cost: { total: records.reduce((sum, r) => sum + (r.cost ?? 0), 0), perReview: mean(reported.map((r) => r.cost ?? 0)),
+      perMemoReview: mean(reported.filter((r) => !r.planted).map((r) => r.cost ?? 0)) },
     verdicts: { approve: count("approve"), edits: count("edits"), reject: count("reject") },
-    failed: failed.length,
-    truncated: failed.filter((r) => r.attempts.some((a) => a.kind === "truncated")).length,
-    canaries: { caught: caught.filter((c) => c.caught).length, of: FAULTS.length, missed: caught.filter((c) => !c.caught).map((c) => c.fault) },
+    noVerdict: noVerdict.length,
+    truncated: noVerdict.filter((r) => r.attempts.some((a) => a.kind === "truncated")).length,
+    canaries: { caught: seen.filter((c) => c.result === "caught").length, of: FAULTS.length,
+      missed: seen.filter((c) => c.result === "missed").map((c) => c.fault), notReviewed: seen.filter((c) => c.result === "not reviewed").map((c) => c.fault) },
   };
 }
 
 const verdictOf = (record: ReviewRecord | undefined) => (record?.status === "reviewed" && record.verdict ? record.verdict : null);
+const percent = (n: number | null) => (n === null ? "n/a" : `${(n * 100).toFixed(1)}%`);
 
 export function pilotReport(input: PilotInput): PilotReport {
-  const primary = effortReport(input.efforts.primary, "primary", input.records.primary, input.canaries.map((c) => ({ fault: c.fault, caught: c.primary })));
-  const comparison = effortReport(input.efforts.comparison, "comparison", input.records.comparison, input.canaries.map((c) => ({ fault: c.fault, caught: c.comparison })));
+  const primary = effortReport(input.efforts.primary, "primary", input.records.primary, input.canaries.map((c) => ({ fault: c.fault, result: c.primary })));
+  const comparison = effortReport(input.efforts.comparison, "comparison", input.records.comparison, input.canaries.map((c) => ({ fault: c.fault, result: c.comparison })));
   const disagreements: Disagreement[] = [];
   let compared = 0, agreed = 0, lenientOverRejected = 0;
   const lenient: string[] = [];
@@ -142,44 +173,57 @@ export function pilotReport(input: PilotInput): PilotReport {
     disagreements.push({ ticker: memo.ticker, primary: { verdict: a.verdict, rules: [...a.rules].sort((x, y) => x - y) },
       comparison: { verdict: b.verdict, rules: [...b.rules].sort((x, y) => x - y) } });
   }
+  const sent = input.memos.length;
   const rate = compared ? agreed / compared : null;
+  const required = compared ? requiredAgreement(compared) : null;
+  const minCompared = requiredCompared(sent);
+  const sufficient = primary.cost.perMemoReview !== null && comparison.cost.perMemoReview !== null;
   const projected = (report: EffortReport, records: readonly ReviewRecord[]) => {
-    const perMemo = report.cost.perMemoReview;
-    const canary = mean(sentOf(records).filter((r) => r.planted && r.usage).map((r) => r.cost!));
+    const perMemo = sufficient ? report.cost.perMemoReview : null;
+    const canary = sufficient ? mean(reportedOf(records).filter((r) => r.planted).map((r) => r.cost ?? 0)) : null;
     return { effort: report.effort, perMemo, average: perMemo === null ? null : perMemo * MONTHLY_MEMOS.average, peak: perMemo === null ? null : perMemo * MONTHLY_MEMOS.peak,
       canariesPerRun: canary === null ? null : canary * FAULTS.length };
   };
-  const required = compared ? requiredAgreement(compared) : null;
-  const rule = { canaries: comparison.canaries.caught === comparison.canaries.of, agreement: required !== null && agreed >= required,
-    neverLenientOverRejected: lenientOverRejected === 0 };
-  const eligible = rule.canaries && rule.agreement && rule.neverLenientOverRejected;
-  const own = primary.effort, c = comparison.canaries;
+
+  const own = primary.effort, other = comparison.effort, c = comparison.canaries;
+  const sample = { compared: sent > 0 && compared >= minCompared, canaries: c.notReviewed.length === 0, usage: sufficient };
+  const rule = { canaries: c.caught === c.of, agreement: sample.compared && required !== null && agreed >= required, neverLenientOverRejected: lenientOverRejected === 0 };
+  // A condition fails only on what was measured: a missed planted fault, a lenient verdict, or agreement short over a full sample.
+  const failed = { canaries: c.missed.length > 0, agreement: sample.compared && !rule.agreement, lenient: !rule.neverLenientOverRejected };
+  const verdict: RuleVerdict = failed.canaries || failed.agreement || failed.lenient ? "no"
+    : sample.compared && sample.canaries && sample.usage && rule.canaries && rule.agreement ? "yes" : "insufficient data";
+  const without = (efforts: string[]) => `${efforts.join(" and ")} had no memo review with reported usage, so neither cost nor a projection can be measured`;
   const why = {
-    canaries: rule.canaries ? `caught ${c.caught} of ${c.of} planted faults` : `missed ${c.of - c.caught} of ${c.of} planted faults (${c.missed.join(", ")})`,
-    agreement: required === null ? `had no memo with a verdict from both efforts, so agreement could not be measured`
-      : `agreed with ${own} on ${agreed} of ${compared} memos (${(100 * agreed / compared).toFixed(1)}%)${rule.agreement ? "" : `, below the ${required} of ${compared} that ${MIN_AGREEMENT * 100}% requires`}`,
-    lenient: rule.neverLenientOverRejected ? `approved or edited no memo ${own} rejected`
-      : `approved or edited ${lenientOverRejected} memo(s) ${own} rejected (${lenient.join(", ")})`,
+    canaries: rule.canaries ? `${other} caught ${c.caught} of ${c.of} planted faults`
+      : failed.canaries ? `${other} missed ${c.missed.length} of ${c.of} planted faults (${c.missed.join(", ")})` : null,
+    canarySample: sample.canaries ? null : `${other} returned no verdict on ${c.notReviewed.length} of ${c.of} planted faults (${c.notReviewed.join(", ")})`,
+    agreement: !compared ? null : `${other} agreed with ${own} on ${agreed} of ${compared} memos compared (${percent(rate)})${rule.agreement || !sample.compared ? "" : `, below the ${required} of ${compared} that ${AGREEMENT_PERCENT}% requires`}`,
+    sample: sample.compared ? null : sent === 0 ? "no memo's reviews were sent, so agreement cannot be measured"
+      : `only ${compared} of the ${sent} memos sent had a verdict from both efforts, under the ${minCompared} (${COVERAGE_PERCENT}%) the rule needs`,
+    lenient: rule.neverLenientOverRejected ? `${other} approved or edited no memo ${own} rejected`
+      : `${other} approved or edited ${lenientOverRejected} memo(s) ${own} rejected (${lenient.join(", ")})`,
+    usage: sufficient ? null : without([primary, comparison].filter((r) => r.cost.perMemoReview === null).map((r) => r.effort)),
   };
-  const reasons = eligible ? [why.canaries, why.agreement, why.lenient]
-    : [!rule.canaries && why.canaries, !rule.agreement && why.agreement, !rule.neverLenientOverRejected && why.lenient].filter((r): r is string => Boolean(r));
+  const reasons = (verdict === "yes" ? [why.canaries, why.agreement, why.lenient]
+    : [failed.canaries && why.canaries, failed.agreement && why.agreement, failed.lenient && why.lenient, why.canarySample, why.sample, why.usage])
+    .filter((r): r is string => Boolean(r));
   return {
     schema: 1, primary, comparison,
-    agreement: { compared, agreed, rate, required, notCompared: input.memos.length - compared },
+    agreement: { sent, compared, agreed, rate, minCompared, required, notCompared: sent - compared },
     disagreements, lenientOverRejected,
-    projection: { memos: MONTHLY_MEMOS, byEffort: [projected(primary, input.records.primary), projected(comparison, input.records.comparison)] },
-    rule: { ...rule, eligible, reasons },
+    projection: { memos: MONTHLY_MEMOS, sufficient, byEffort: [projected(primary, input.records.primary), projected(comparison, input.records.comparison)] },
+    rule: { ...rule, sample, verdict, eligible: verdict === "yes", reasons },
   };
 }
 
 const usd = (n: number | null, places = 2) => (n === null ? "n/a" : `$${n.toFixed(places)}`);
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
-const triple = (s: Stats | null) => (s ? `${whole(s.mean)} / ${whole(s.p90)} / ${whole(s.max)}` : "not reported");
-const percent = (n: number | null) => (n === null ? "n/a" : `${(n * 100).toFixed(1)}%`);
+const triple = (s: Stats | null) => (s ? `${whole(s.mean)} / ${whole(s.p90)} / ${whole(s.max)}` : "none reported");
 const rulesText = (rules: number[]) => (rules.length ? `rules ${rules.map((n) => `${n} (${RULE_NAMES[n] ?? "unknown"})`).join(", ")}` : "no rule cited");
-const yes = (ok: boolean) => (ok ? "yes" : "**no**");
+const check = (ok: boolean, measured = true) => (!measured ? "not measured" : ok ? "yes" : "**no**");
+const sentence = (parts: string[]) => (parts.length ? parts.join("; ").replace(/^./, (x) => x.toUpperCase()) + "." : "");
 
-/** A comparison effort that missed a planted fault, said first and plainly. Null when it caught all three. */
+/** A comparison effort that missed a planted fault, said first and plainly. Null when it missed none. */
 export function canaryWarning(report: PilotReport): string | null {
   const c = report.comparison;
   if (!c.canaries.missed.length) return null;
@@ -189,7 +233,7 @@ export function canaryWarning(report: PilotReport): string | null {
 
 /** The report as Markdown, for the step summary and the run's artifact. Tickers, verdicts, rule numbers and measures only. */
 export function pilotMarkdown(report: PilotReport): string {
-  const { primary: a, comparison: b } = report;
+  const { primary: a, comparison: b, agreement: g, rule } = report;
   const row = (label: string, f: (r: EffortReport) => string) => `| ${label} | ${f(a)} | ${f(b)} |`;
   const lines = [
     `### Comparison pilot: ${a.effort} against ${b.effort} effort`,
@@ -198,40 +242,50 @@ export function pilotMarkdown(report: PilotReport): string {
     "",
     `| | ${a.effort} (decides) | ${b.effort} (compared) |`,
     "|---|---|---|",
-    row("Reviews sent (planted included)", (r) => String(r.sent)),
+    row("Review requests (planted included)", (r) => String(r.requests.total)),
+    row("Usage reported", (r) => String(r.requests.reported)),
+    row("Expired or cancelled, not billed", (r) => String(r.requests.expired)),
+    row("Refused or failed, not billed", (r) => String(r.requests.failed)),
+    row("Billing unknown, counted at ceiling", (r) => String(r.requests.unknown)),
+    row("Not sent (cap, deadline, month, or upload failed)", (r) => String(r.requests.unsent)),
     row("Input tokens, mean / p90 / max", (r) => triple(r.tokens.input)),
     row("Output tokens, mean / p90 / max", (r) => triple(r.tokens.output)),
     row("Reasoning tokens, mean / p90 / max", (r) => triple(r.tokens.reasoning)),
     row("Cost per review (reported usage)", (r) => usd(r.cost.perReview, 4)),
     row("Cost per memo review (reported usage)", (r) => usd(r.cost.perMemoReview, 4)),
     row("All reviews, unknown billing at ceiling", (r) => usd(r.cost.total)),
-    row("Billing unknown (counted at ceiling)", (r) => String(r.cost.unknownBilling)),
     row("Approve / edits / reject", (r) => `${r.verdicts.approve} / ${r.verdicts.edits} / ${r.verdicts.reject}`),
-    row("Planted faults caught", (r) => `${r.canaries.caught} of ${r.canaries.of}${r.canaries.missed.length ? ` (missed: ${r.canaries.missed.join(", ")})` : ""}`),
+    row("Planted faults caught", (r) => `${r.canaries.caught} of ${r.canaries.of}${r.canaries.missed.length ? ` (missed: ${r.canaries.missed.join(", ")})` : ""}${r.canaries.notReviewed.length ? ` (no verdict: ${r.canaries.notReviewed.join(", ")})` : ""}`),
     row("Truncated or incomplete", (r) => String(r.truncated)),
-    row("Other reviews with no verdict", (r) => String(r.failed - r.truncated)),
+    row("Other reviews sent with no verdict", (r) => String(r.noVerdict - r.truncated)),
     "",
-    report.agreement.compared
-      ? `Verdicts agreed on ${report.agreement.agreed} of ${report.agreement.compared} memos compared (${percent(report.agreement.rate)}).`
-      : "No memo had a verdict from both efforts, so agreement could not be measured.",
-    ...(report.agreement.notCompared ? [`${report.agreement.notCompared} drafted memo(s) lacked a verified verdict from one effort or both and are not compared.`] : []),
+    g.compared
+      ? `Of the ${g.sent} memos whose reviews were sent, ${g.compared} had a verdict from both efforts; they agreed on ${g.agreed} (${percent(g.rate)}).`
+      : g.sent ? `Of the ${g.sent} memos whose reviews were sent, none had a verdict from both efforts, so agreement could not be measured.`
+        : "No memo's reviews were sent, so agreement could not be measured.",
+    ...(g.notCompared ? [`${g.notCompared} memo(s) sent lacked a verified verdict from one effort or both and are not compared.`] : []),
   ];
   if (report.disagreements.length) {
     lines.push("", `| Ticker | ${a.effort} | ${b.effort} |`, "|---|---|---|",
       ...report.disagreements.map((d) => `| ${d.ticker} | ${d.primary.verdict} (${rulesText(d.primary.rules)}) | ${d.comparison.verdict} (${rulesText(d.comparison.rules)}) |`));
-  } else if (report.agreement.compared) lines.push("No memo was given different verdicts.");
+  } else if (g.compared) lines.push("No memo was given different verdicts.");
+  lines.push("");
+  if (report.projection.sufficient) {
+    lines.push(`Projected monthly OpenAI cost of memo reviews, from each effort's mean reported cost per memo review at the Batch price this run counted:`,
+      "",
+      `| Effort | Per memo | ${report.projection.memos.average} memos (average month) | ${report.projection.memos.peak} memos (peak month) | Planted reviews, each run |`,
+      "|---|---|---|---|---|",
+      ...report.projection.byEffort.map((p) => `| ${p.effort} | ${usd(p.perMemo, 4)} | ${usd(p.average)} | ${usd(p.peak)} | ${usd(p.canariesPerRun)} |`));
+  } else {
+    lines.push(`Projected monthly OpenAI cost of memo reviews: **insufficient data**. ${sentence([[a, b].filter((r) => r.cost.perMemoReview === null).map((r) => r.effort).join(" and ") + " had no memo review with reported usage"])}`);
+  }
   lines.push("",
-    `Projected monthly OpenAI cost of memo reviews, from each effort's mean reported cost per memo review at the Batch price this run counted:`,
-    "",
-    `| Effort | Per memo | ${report.projection.memos.average} memos (average month) | ${report.projection.memos.peak} memos (peak month) | Planted reviews, each run |`,
-    "|---|---|---|---|---|",
-    ...report.projection.byEffort.map((p) => `| ${p.effort} | ${usd(p.perMemo, 4)} | ${usd(p.average)} | ${usd(p.peak)} | ${usd(p.canariesPerRun)} |`),
-    "",
-    `Decision rule (docs/memos.md): ${b.effort} becomes the default only if all three hold.`,
-    `- Catches all ${b.canaries.of} planted faults: ${yes(report.rule.canaries)} (${b.canaries.caught} of ${b.canaries.of}).`,
-    `- Agrees with ${a.effort} on at least ${MIN_AGREEMENT * 100}% of verdicts: ${yes(report.rule.agreement)} (${report.agreement.compared ? `${report.agreement.agreed} of ${report.agreement.compared}, ${percent(report.agreement.rate)}` : "none compared"}).` +
-      (report.agreement.required !== null ? ` With ${report.agreement.compared} memos, ${MIN_AGREEMENT * 100}% means ${report.agreement.required} of ${report.agreement.compared} must agree.` : ""),
-    `- Never approves or edits a memo ${a.effort} rejects: ${yes(report.rule.neverLenientOverRejected)} (${report.lenientOverRejected}).`,
-    `**${b.effort} eligible: ${report.rule.eligible ? "yes" : "no"}.** ${b.effort.charAt(0).toUpperCase() + b.effort.slice(1)} ${report.rule.reasons.join("; ")}.`);
+    `Decision rule (docs/memos.md): ${b.effort} becomes the default only if all three hold, on a sample that measures them.`,
+    `- Catches all ${b.canaries.of} planted faults: ${check(rule.canaries, rule.canaries || b.canaries.missed.length > 0)} (${b.canaries.caught} of ${b.canaries.of}${b.canaries.notReviewed.length ? `, no verdict on ${b.canaries.notReviewed.length}` : ""}).`,
+    `- Agrees with ${a.effort} on at least ${AGREEMENT_PERCENT}% of verdicts: ${check(rule.agreement, rule.sample.compared)} (${g.compared ? `${g.agreed} of ${g.compared}, ${percent(g.rate)}` : "none compared"}).` +
+      (g.required !== null ? ` With ${g.compared} memos, ${AGREEMENT_PERCENT}% means ${g.required} of ${g.compared} must agree.` : ""),
+    `- Never approves or edits a memo ${a.effort} rejects: ${check(rule.neverLenientOverRejected)} (${report.lenientOverRejected}).`,
+    `- Sample: ${g.compared} of ${g.sent} memos sent compared, of the ${g.minCompared} (${COVERAGE_PERCENT}%) needed; usage reported at both efforts: ${rule.sample.usage ? "yes" : "no"}.`,
+    `**${b.effort} eligible: ${rule.verdict}.** ${sentence(rule.reasons)}`);
   return lines.join("\n") + "\n";
 }

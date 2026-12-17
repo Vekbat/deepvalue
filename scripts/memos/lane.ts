@@ -27,9 +27,9 @@ import type { SavedRecord } from "../../src/workspace/memoSet";
 import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
 import { monthOf } from "./ledger";
 import { checkDraft, MAX_CHARS, problemLines, type Evidence, type Problem } from "./checks";
-import { collectionPrice, reviewEfforts, type Effort, type LaneConfig, type ReviewMode } from "./config";
+import { collectionPrice, reviewEfforts, type Effort, type LaneConfig, type ReviewMode, type Reviewer } from "./config";
 import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from "./planted";
-import { pilotReport, type PilotPair, type PilotReport } from "./pilot";
+import { pilotReport, type CanaryResult, type PilotPair, type PilotReport, type ReviewBilling } from "./pilot";
 import { applyEdits, readVerdict, REVIEW_SYSTEM, reviewUserMessage, type Verdict } from "./review";
 import { RETRYABLE, type Billing, type DraftProvider, type FailureKind, type Job, type Outcome, type ReviewProvider, type Usage } from "./providers/types";
 import { BATCH_ENDED, BATCH_ID, batchCreateFailure, batchLine, batchMismatch, readBatchRows, type OpenAIBatch, type ReviewBatchClient, type SentBatch } from "./providers/openai";
@@ -66,7 +66,11 @@ const evidenceOf = (input: RewriteInput): Evidence => ({ company: input.company,
  * One memo to attempt, with the evidence digest and the basis it is drafted from: a later run that collects its review
  * publishes it only if the data still gives exactly that evidence and basis.
  */
-export interface PlanJob { id: string; ticker: string; since: string; reasons: string[]; digest: string; basis: string }
+/**
+ * A memo the plan attempts: `digest` and `basis` pin the evidence it is drafted from, and `evidence` is that evidence,
+ * kept so a later run can recompute the exact review requests a batch left running sent (`batchRequestsProblem`).
+ */
+export interface PlanJob { id: string; ticker: string; since: string; reasons: string[]; digest: string; basis: string; evidence: Evidence }
 export interface PlantedJob { id: string; ticker: string; fault: Fault; planted: string; evidence: Evidence; memo: Memo }
 
 export interface Plan {
@@ -151,7 +155,7 @@ export function plan(input: PlanInput): Plan {
       `Spending cap reached: the first memo and the planted checks could cost up to $${(fixed + (costs[0] ?? 0)).toFixed(2)}, and this run may spend $${budget.dollars.toFixed(2)} (run cap $${config.runCap}, month cap $${config.monthCap}, spent this month $${budget.monthToDate.toFixed(2)}). No calls were made.`] };
   }
   const jobs = candidates.slice(0, n).map((c, k) => ({ id: `m${String(k + 1).padStart(3, "0")}`, ticker: c.ticker, since: stale.stale[c.ticker]!.since,
-    reasons: stale.stale[c.ticker]!.reasons.map((r) => r.code), digest: c.digest, basis: basisKey(c) }));
+    reasons: stale.stale[c.ticker]!.reasons.map((r) => r.code), digest: c.digest, basis: basisKey(c), evidence: evidenceOf(c) }));
   return { ...base, decision: "go", reasons: [], allowance: budget, ceiling: fixed + costs.slice(0, n).reduce((a, b) => a + b, 0), jobs, deferred, planted: plantedJobs };
 }
 
@@ -305,10 +309,11 @@ export interface ReviewRecord { id: string; ticker: string; planted: boolean; st
   /** The digest of the exact request the verdict answers (`reviewDigest`): assemble publishes only on a match. */
   digest?: string;
   /**
-   * In a batch: what the request was charged (its reported cost, or its ceiling when its billing is unknown) and the
-   * usage it reported, null when unknown. The pilot report measures each effort from these.
+   * In a comparison pilot's batch only: what the request was charged (its reported cost, or its ceiling when its
+   * billing is unknown), the usage it reported (null when unknown), and what is known of its billing. The pilot
+   * report measures each effort from these. Without a comparison, a record is exactly as it was before the pilot.
    */
-  cost?: number; usage?: TokenUsage | null }
+  cost?: number; usage?: TokenUsage | null; billing?: ReviewBilling }
 
 /**
  * The digest of one review request: the reviewer's instructions and the text it reviews (the evidence and the memo),
@@ -514,6 +519,8 @@ export function reviewBatchRequests(p: Plan, drafts: DraftState, inputs: Record<
  */
 export function batchReviews(batch: ReviewBatch, outcomes: Map<string, Outcome>, config: LaneConfig, missing: string, kind: FailureKind = "timeout"): ReviewState {
   const compare = batch.compare;
+  // A batch never created (its file not uploaded, or the create refused) reached OpenAI with none of its requests.
+  const reached = batch.created !== "no";
   const isComparison = (r: { effort?: Effort }) => compare !== undefined && r.effort === compare;
   const state: ReviewState = { schema: 1, records: batch.unsent.filter((r) => !isComparison(r)), ...NO_SPEND(), mode: "batch", model: batch.model, effort: batch.effort, batch: batch.batch };
   const comparison: ReviewRecord[] = batch.unsent.filter(isComparison);
@@ -528,8 +535,8 @@ export function batchReviews(batch: ReviewBatch, outcomes: Map<string, Outcome>,
     const share = byEffort.get(effort)!;
     charge(share, price, outcome.usage, request.ceiling);
     share.requests++;
-    const record: ReviewRecord = { id: request.id, ticker: request.ticker, planted: request.planted, status: "failed", attempts: [], effort, digest: request.digest,
-      cost, usage: outcome.usage };
+    const record: ReviewRecord = { id: request.id, ticker: request.ticker, planted: request.planted, status: "failed", attempts: [], effort, digest: request.digest };
+    if (compare) Object.assign(record, { cost, usage: outcome.usage, billing: billingOf(outcome, reached) });
     if (outcome.usage?.reasoningTokens !== undefined) record.reasoningTokens = outcome.usage.reasoningTokens;
     const unknown = outcome.usage === null ? ["billing unknown, counted at its ceiling"] : [];
     if (outcome.ok) {
@@ -545,9 +552,21 @@ export function batchReviews(batch: ReviewBatch, outcomes: Map<string, Outcome>,
   // Planted first, then the memos in plan order (their ids sort so).
   const order = (a: ReviewRecord, b: ReviewRecord) => Number(b.planted) - Number(a.planted) || a.id.localeCompare(b.id);
   state.records.sort(order);
-  state.byEffort = [...byEffort.values()];
-  if (compare) state.comparison = { effort: compare, records: comparison.sort(order) };
+  if (compare) {
+    state.byEffort = [...byEffort.values()];
+    state.comparison = { effort: compare, records: comparison.sort(order) };
+  }
   return state;
+}
+
+const hasTokens = (usage: TokenUsage) => usage.inputTokens + usage.outputTokens + usage.cachedInputTokens + usage.cacheWriteTokens > 0;
+
+/** What is known of a batch request's billing, from its outcome (see ReviewBilling in scripts/memos/pilot.ts). */
+function billingOf(outcome: Outcome, reached: boolean): ReviewBilling {
+  if (outcome.usage === null) return "unknown";
+  if (!reached) return "unsent";
+  if (outcome.ok || hasTokens(outcome.usage)) return "reported";
+  return outcome.kind === "expired" || outcome.kind === "canceled" ? "expired" : "failed";
 }
 
 export interface BatchTiming {
@@ -562,7 +581,7 @@ export interface BatchTiming {
  * An ended batch's result lines by custom_id, or null when a file could not be read (a later read may succeed). Lines
  * that are not this batch's (`mismatch`) are not read at all.
  */
-async function readEnded(client: ReviewBatchClient, ended: OpenAIBatch, ids: ReadonlySet<string>, model: string): Promise<{ outcomes: Map<string, Outcome>; mismatch: string | null } | null> {
+async function readEnded(client: ReviewBatchClient, ended: OpenAIBatch, ids: ReadonlyMap<string, Effort>, model: string): Promise<{ outcomes: Map<string, Outcome>; mismatch: string | null } | null> {
   const files: string[] = [];
   for (const file of [ended.output_file_id, ended.error_file_id]) {
     if (!file) continue;
@@ -571,25 +590,61 @@ async function readEnded(client: ReviewBatchClient, ended: OpenAIBatch, ids: Rea
   const { outcomes, mismatch } = readBatchRows(files, ids, model);
   if (mismatch) return { outcomes: new Map(), mismatch };
   // A batch that failed validation ran nothing.
-  if (ended.status === "failed") for (const id of ids) if (!outcomes.has(id)) outcomes.set(id, { id, ok: false, kind: "invalid-request", message: "The batch failed validation; nothing in it ran", usage: NO_USAGE });
+  if (ended.status === "failed") for (const id of ids.keys()) if (!outcomes.has(id)) outcomes.set(id, { id, ok: false, kind: "invalid-request", message: "The batch failed validation; nothing in it ran", usage: NO_USAGE });
   return { outcomes, mismatch: null };
 }
 
 const sentOf = (batch: ReviewBatch): SentBatch => ({ batch: batch.batch, inputFile: batch.inputFile, run: batch.run, attempt: batch.attempt, month: batch.month });
+/** Each request's custom_id, with the effort it was sent at: a result line must answer at that effort. */
+const effortsOf = (batch: ReviewBatch) => new Map(batch.requests.map((r) => [r.customId, r.effort ?? batch.effort]));
 
 /**
  * Why a review batch record cannot be trusted to match what was sent, or null: a batch id not in OpenAI's form, a
  * request listed twice, or a custom_id that is not its request's (`batchCustomId` of the run, attempt, id and digest).
+ * A comparison pilot's batch compares low against medium only, and holds one low review for each medium one, of the
+ * same memo and so at the same ceiling.
  */
 export function batchRecordProblem(batch: ReviewBatch): string | null {
   if (batch.created === "yes" && (!batch.batch || !BATCH_ID.test(batch.batch) || !batch.inputFile)) return "its batch id or input file is missing or malformed";
-  if (batch.compare !== undefined && batch.compare === batch.effort) return "its comparison effort is the reviewer's own";
+  if (batch.compare !== undefined && (batch.effort !== "medium" || batch.compare !== "low")) return "its comparison is not low effort against medium";
   const ids = new Set(batch.requests.map(requestKey)), custom = new Set(batch.requests.map((r) => r.customId));
   if (ids.size !== batch.requests.length || custom.size !== batch.requests.length) return "it lists a request twice";
   for (const r of batch.requests) {
     // Only a comparison pilot's batch has a second effort, and only that one.
     if (r.effort !== undefined && r.effort !== batch.compare) return `request ${requestKey(r)} is at an effort the batch was not sent at`;
     if (!/^[a-f0-9]{64}$/.test(r.digest ?? "") || r.customId !== batchCustomId(batch.run, batch.attempt, requestKey(r), r.digest)) return `request ${requestKey(r)}'s custom_id is not its own`;
+  }
+  if (batch.compare !== undefined) {
+    const own = new Map(batch.requests.filter((r) => r.effort === undefined).map((r) => [r.id, r]));
+    const second = batch.requests.filter((r) => r.effort !== undefined);
+    const unpaired = second.find((r) => { const o = own.get(r.id); return !o || o.ticker !== r.ticker || o.planted !== r.planted || o.ceiling !== r.ceiling; });
+    if (unpaired || second.length !== own.size) return `its ${batch.compare}-effort reviews are not one for each ${batch.effort}-effort review, on the same memo at the same ceiling`;
+  }
+  return null;
+}
+
+/**
+ * Why a batch's requests are not exactly the ones its run's plan and drafts make, or null. Each request is recomputed
+ * from the text it reviewed: a planted memo and its evidence from the plan, a draft from the drafts on the evidence
+ * the plan kept for its job. Its digest must be that text's at the batch's model and the request's own effort, and
+ * its ceiling that text's at the plan's reviewer. So no request's ceiling can be moved onto another's, whatever they
+ * add up to, and the custom_id OpenAI answers under names exactly that text.
+ */
+export function batchRequestsProblem(p: Plan, drafts: DraftState, batch: ReviewBatch, reviewer: Reviewer): string | null {
+  const textOf = (r: BatchRequest): { user: string; basis: string } | null => {
+    if (r.planted) {
+      const x = p.planted.find((x) => x.id === r.id && x.ticker === r.ticker);
+      return x ? { user: reviewUserMessage(x.evidence, x.memo), basis: PLANTED_BASIS } : null;
+    }
+    const job = p.jobs.find((j) => j.id === r.id && j.ticker === r.ticker);
+    const drafted = drafts.records.filter((d) => d.id === r.id && d.status === "drafted" && d.memo);
+    return job?.evidence && drafted.length === 1 ? { user: reviewUserMessage(job.evidence, drafted[0]!.memo!), basis: job.basis } : null;
+  };
+  for (const r of batch.requests) {
+    const text = textOf(r);
+    if (!text) return `request ${requestKey(r)} is not one its run's plan and drafts make`;
+    if (r.digest !== reviewDigest({ id: r.id, ticker: r.ticker, model: batch.model, effort: r.effort ?? batch.effort, ...text })) return `request ${requestKey(r)} is not for the text its run's plan and drafts give`;
+    if (r.ceiling !== reviewCeiling(reviewer, REVIEW_SYSTEM, text.user)) return `request ${requestKey(r)}'s ceiling is not its own text's`;
   }
   return null;
 }
@@ -622,7 +677,6 @@ export async function submitReviewBatch(p: Plan, drafts: DraftState, inputs: Rec
   };
   const before = late();
   if (before) return withdraw(before);
-  const ids = new Set(requests.map((r) => r.customId));
   const failed = (failure: { kind: FailureKind; message: string; billing: Billing }) => {
     batch.failure = { kind: failure.kind, message: failure.message };
     return new Map(requests.map((r) => [r.customId, { id: r.customId, ok: false as const, kind: failure.kind, message: failure.message, usage: failure.billing === "none" ? NO_USAGE : null }]));
@@ -671,7 +725,7 @@ export async function submitReviewBatch(p: Plan, drafts: DraftState, inputs: Rec
   }
   options.save(batch);
   if (!BATCH_ENDED.has(current.status)) return { batch, reviews: null };
-  const read = await readEnded(client, current, ids, batch.model);
+  const read = await readEnded(client, current, effortsOf(batch), batch.model);
   if (!read) return { batch, reviews: null };
   if (read.mismatch) return mismatched(batch, config, `The batch's results are not this run's: ${read.mismatch}`, options.save);
   return done(read.outcomes, "No result line was read for this review");
@@ -698,7 +752,6 @@ export async function collectReviewBatch(batch: ReviewBatch, recorded: LaneConfi
   // Priced at no less than the verified Batch rate, whatever price the earlier run recorded.
   const config: LaneConfig = { ...recorded, reviewer: { ...recorded.reviewer, price: collectionPrice(recorded.reviewer.price) } };
   const overdue = now().getTime() - Date.parse(batch.submitted) >= BATCH_WINDOW_MS;
-  const ids = new Set(batch.requests.map((r) => r.customId));
   const final = (outcomes: Map<string, Outcome>, missing: string) => ({ batch, reviews: batchReviews(batch, outcomes, config, missing) });
   const problem = batchRecordProblem(batch);
   if (problem) return mismatched(batch, config, `The batch's record cannot be trusted: ${problem}`);
@@ -730,7 +783,7 @@ export async function collectReviewBatch(batch: ReviewBatch, recorded: LaneConfi
     if (error instanceof Mismatch) return mismatched(batch, config, error.message);
     throw error;
   }
-  const read = await readEnded(client, current, ids, batch.model);
+  const read = await readEnded(client, current, effortsOf(batch), batch.model);
   if (read?.mismatch) return mismatched(batch, config, `The batch's results are not this run's: ${read.mismatch}`);
   if (read) return final(read.outcomes, "No result line was read for this review");
   return overdue ? final(new Map(), "The batch's results could not be read a day after it was sent") : { batch, reviews: null };
@@ -752,9 +805,9 @@ export interface LaneResult {
    */
   planted: { fault: Fault; ticker: string; code: "caught" | "missed"; reviewer: "reject" | "edits" | "approve" | "not reviewed"; reviewerCaught: boolean }[];
   counts: { attempted: number; rewritten: number; rejected: number; failed: number; deferred: number; pending: number; dated: number; withdrawn: number };
-  /** Spend includes, at its ceiling, every request whose billing is unknown (`unknown`). */
+  /** Spend includes, at its ceiling, every request whose billing is unknown (`unknown`). `byEffort`: a comparison pilot's reviews, split. */
   spend: { drafts: number; reviews: number; total: number; allowance: number | null; usage: { drafts: TokenUsage; reviews: TokenUsage };
-    unknown: { requests: number; dollars: number } };
+    unknown: { requests: number; dollars: number }; byEffort?: EffortSpend[] };
   /** The most the planned first attempts could cost, reserved before any call: compare with `spend.total`. */
   reserved: number;
   /** How the reviews were made, and the run that collected them when it was not the one that drafted them. */
@@ -816,18 +869,18 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     }
     return record;
   };
-  // A comparison pilot's second review of the same request, checked the same way but only ever measured: a missing or
-  // mismatched one is left out of the comparison, and never touches what is published.
+  // A comparison pilot's reviews, checked the same way but only ever measured: a missing or mismatched one is left out
+  // of the comparison, and never touches what is published.
   const compare = reviews.comparison && config.compare === reviews.comparison.effort ? reviews.comparison : null;
-  const comparedFor = (id: string, ticker: string, user: string, basis: string): ReviewRecord | undefined => {
-    const found = compare?.records.filter((r) => r.id === id) ?? [];
+  /** The only review of a request, checked to answer exactly it; else a failed copy (or undefined with none). Pure. */
+  const answering = (found: readonly ReviewRecord[], effort: Effort, id: string, ticker: string, user: string, basis: string): ReviewRecord | undefined => {
     const record = found[0];
     if (!record || record.status !== "reviewed") return record;
-    const why = found.length > 1 ? "two comparison reviews for one request"
-      : record.digest !== reviewDigest({ id, ticker, model: config.reviewer.model, effort: compare!.effort, user, basis }) ? "the verdict is not for this draft, evidence, basis, model and effort" : null;
+    const why = found.length > 1 ? "two reviews for one request"
+      : record.digest !== reviewDigest({ id, ticker, model: config.reviewer.model, effort, user, basis }) ? "the verdict is not for this draft, evidence, basis, model and effort" : null;
     return why ? { ...record, status: "failed", verdict: undefined, attempts: [...record.attempts, { kind: "mismatch", detail: [why] }] } : record;
   };
-  const pairs: PilotPair[] = [];
+  const comparedFor = (id: string, ticker: string, user: string, basis: string) => answering(compare?.records.filter((r) => r.id === id) ?? [], compare!.effort, id, ticker, user, basis);
 
   let changed = 0;
   for (const job of p.jobs) {
@@ -843,7 +896,6 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     }
     if (!drafted || drafted.status !== "drafted" || !drafted.memo) { done("failed", "no draft passed the code checks"); continue; }
     const reviewed = reviewFor(job.id, job.ticker, reviewUserMessage(evidenceOf(source), drafted.memo), job.basis);
-    if (compare) pairs.push({ ticker: job.ticker, primary: reviewed, comparison: comparedFor(job.id, job.ticker, reviewUserMessage(evidenceOf(source), drafted.memo), job.basis) });
     if (!reviewed || reviewed.status !== "reviewed" || !reviewed.verdict) {
       done("failed", `review: ${reviewed?.status ?? "not run"}${reviewed?.attempts.length ? " (" + reviewed.attempts.map((a) => a.kind + (a.detail.length ? ": " + a.detail.join("; ") : "")).join(", ") + ")" : ""}`);
       continue;
@@ -897,13 +949,27 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
   for (const deferred of p.deferred) memos.push({ ticker: deferred.ticker, outcome: "deferred", detail: [deferred.reason] });
   const count = (o: MemoOutcome) => memos.filter((m) => m.outcome === o).length;
   const rejectedByReviewer = reviews.records.filter((r) => !r.planted && r.status === "reviewed" && r.verdict?.verdict === "reject").length;
-  // Measured after the decision above, from records it never read.
+  // Measured after the decision above, from records it never read. The population is every drafted memo whose reviews
+  // were sent, whatever happened to it for publication since: one deferred because its data changed is still
+  // compared, on the request it was sent as (the draft on the evidence the plan kept for it), not on today's data.
+  const sent = (records: readonly ReviewRecord[]) => records.some((r) => r.billing !== undefined && r.billing !== "unsent");
+  const pairs: PilotPair[] = !compare ? [] : p.jobs.flatMap((job) => {
+    const own = reviews.records.filter((r) => r.id === job.id), other = compare.records.filter((r) => r.id === job.id);
+    if (!sent(own) && !sent(other)) return [];
+    const drafted = drafts.records.filter((r) => r.id === job.id && r.status === "drafted" && r.memo);
+    const user = job.evidence && drafted.length === 1 ? reviewUserMessage(job.evidence, drafted[0]!.memo!) : null;
+    const check = (found: ReviewRecord[], effort: Effort) => (user === null ? undefined : answering(found, effort, job.id, job.ticker, user, job.basis));
+    return [{ ticker: job.ticker, primary: check(own, config.reviewer.effort), comparison: check(other, compare.effort) }];
+  });
+  const seen = (record: ReviewRecord | undefined, fault: Fault): CanaryResult =>
+    record?.status === "reviewed" && record.verdict ? (rejectedFor(record, fault) ? "caught" : "missed") : "not reviewed";
   const pilot = compare && p.decision === "go" ? pilotReport({
     efforts: { primary: config.reviewer.effort, comparison: compare.effort },
     records: { primary: reviews.records, comparison: compare.records },
     memos: pairs,
-    canaries: p.planted.map((x, n) => ({ fault: x.fault, primary: planted[n]!.reviewerCaught,
-      comparison: rejectedFor(comparedFor(x.id, x.ticker, reviewUserMessage(x.evidence, x.memo), PLANTED_BASIS), x.fault) })),
+    canaries: p.planted.map((x, n) => ({ fault: x.fault,
+      primary: planted[n]!.reviewer === "not reviewed" ? "not reviewed" as const : planted[n]!.reviewerCaught ? "caught" as const : "missed" as const,
+      comparison: seen(comparedFor(x.id, x.ticker, reviewUserMessage(x.evidence, x.memo), PLANTED_BASIS), x.fault) })),
   }) : null;
   return {
     schema: 1,
@@ -915,7 +981,9 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
       dated: stale.dated.length, withdrawn: Object.keys(stale.stale).length },
     spend: { drafts: drafts.spent, reviews: reviews.spent, total: drafts.spent + reviews.spent, allowance: p.allowance?.dollars ?? null,
       usage: { drafts: drafts.usage, reviews: reviews.usage },
-      unknown: { requests: (drafts.unknown?.requests ?? 0) + (reviews.unknown?.requests ?? 0), dollars: (drafts.unknown?.dollars ?? 0) + (reviews.unknown?.dollars ?? 0) } },
+      unknown: { requests: (drafts.unknown?.requests ?? 0) + (reviews.unknown?.requests ?? 0), dollars: (drafts.unknown?.dollars ?? 0) + (reviews.unknown?.dollars ?? 0) },
+      // A comparison pilot's review spend by effort: the propose job carries it into the settle record of a collected batch.
+      ...(config.compare && reviews.byEffort ? { byEffort: reviews.byEffort } : {}) },
     reserved: p.ceiling,
     review: reviewOf(reviews, config, input.collected),
     ...measures(p, drafts, reviews, rejectedByReviewer),

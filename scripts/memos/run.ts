@@ -29,7 +29,7 @@ import { upCents } from "./budget";
 import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, recordsOf, settleName, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
 import { laneConfig, reviewEfforts, type LaneConfig } from "./config";
 import { paidAI } from "../refresh/policy";
-import { assemble, BATCH_WINDOW_MS, batchRecordProblem, collectReviewBatch, draft, pendingResult, plan, review, submitReviewBatch, writeRewritten, type DraftState, type LaneResult,
+import { assemble, BATCH_WINDOW_MS, batchRecordProblem, batchRequestsProblem, collectReviewBatch, draft, pendingResult, plan, review, submitReviewBatch, writeRewritten, type DraftState, type LaneResult,
   type Plan, type ReviewBatch, type ReviewState, type StaleList } from "./lane";
 import { pilotMarkdown } from "./pilot";
 import { readMemoSet, type MemoSet } from "../../src/workspace/memoSet";
@@ -182,9 +182,10 @@ type SavedPlan = Plan & { config: LaneConfig; keys?: { anthropic: boolean; opena
 /**
  * The plan and drafts a run left with its batch, or null when they cannot be read or do not agree with each other and
  * with the ledger: the batch record must be in the form the lane writes, for that run and attempt, with each request's
- * custom_id its own; the plan's reviewer, effort, comparison effort and month the batch's; every request one the plan made; and the
- * drafts' spend and the requests' ceilings must add up to what the run counted in the ledger for that batch. Not a
- * full schema of the plan and drafts: assemble checks each memo again, down to the digest each verdict was given for.
+ * custom_id its own; the plan's reviewer, effort, comparison effort and month the batch's; every request exactly one
+ * the plan and drafts make, its digest and its own ceiling recomputed from the text it reviewed (`batchRequestsProblem`);
+ * and the drafts' spend and the requests' ceilings must add up to what the run counted in the ledger for that batch.
+ * Not a full schema of the plan and drafts: assemble checks each memo again, down to the digest each verdict was given for.
  */
 function pendingState(folder: string, ref: { run: number; attempt: number }, counted: { pending?: number; batch?: string }): { plan: SavedPlan; drafts: DraftState; batch: ReviewBatch } | null {
   const batch = readChecked(folder, "review-batch.json", PendingBatchRecord) as ReviewBatch | null;
@@ -198,7 +199,7 @@ function pendingState(folder: string, ref: { run: number; attempt: number }, cou
       (plan.config.compare ?? null) === (batch.compare ?? null) &&
       Array.isArray(drafts.records) && Number.isFinite(drafts.spent) && drafts.spent >= 0 &&
       counted.pending !== undefined && upCents(drafts.spent + held) === counted.pending && counted.batch === batch.batch &&
-      batch.requests.every((r) => r.planted ? plan.planted.some((x) => x.id === r.id && x.ticker === r.ticker) : plan.jobs.some((j) => j.id === r.id && j.ticker === r.ticker));
+      batchRequestsProblem(plan, drafts, batch, plan.config.reviewer) === null;
     return ok ? { plan, drafts, batch } : null;
   } catch {
     return null;

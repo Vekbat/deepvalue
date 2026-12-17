@@ -166,10 +166,13 @@ function choice<T extends string>(text: string | undefined, allowed: readonly T[
   return value as T;
 }
 
+/** The one comparison the pilot runs: medium effort decides publication, and low is reviewed alongside, for comparison only. */
+export const PILOT_COMPARISON = { decides: "medium", compared: "low" } as const;
+
 /**
  * DEEPVALUE_MEMO_PILOT_COMPARE: the second effort a comparison pilot reviews each memo at, or null when unset. Parsed as
- * strictly as the pilot switch, and refused outside a batch pilot or at the reviewer's own effort: a comparison never
- * runs, or silently stops running, by accident.
+ * strictly as the pilot switch, and refused outside a batch pilot and for any pair but low compared against a medium
+ * reviewer: a comparison never runs, runs the other way round, or silently stops running, by accident.
  */
 function comparison(env: NodeJS.ProcessEnv, pilot: boolean, mode: ReviewMode, effort: Effort): Effort | null {
   const value = env.DEEPVALUE_MEMO_PILOT_COMPARE?.trim();
@@ -177,7 +180,9 @@ function comparison(env: NodeJS.ProcessEnv, pilot: boolean, mode: ReviewMode, ef
   const compare = choice(value, EFFORTS, effort, "DEEPVALUE_MEMO_PILOT_COMPARE");
   if (!pilot) throw new Error("DEEPVALUE_MEMO_PILOT_COMPARE is only valid in a pilot: set DEEPVALUE_MEMO_PILOT to true, or clear it");
   if (mode !== "batch") throw new Error("DEEPVALUE_MEMO_PILOT_COMPARE needs batch reviews: both efforts go in the same batch");
-  if (compare === effort) throw new Error(`DEEPVALUE_MEMO_PILOT_COMPARE must differ from the reviewer's effort (${effort})`);
+  if (compare !== PILOT_COMPARISON.compared || effort !== PILOT_COMPARISON.decides) {
+    throw new Error(`DEEPVALUE_MEMO_PILOT_COMPARE compares ${PILOT_COMPARISON.compared} effort against a ${PILOT_COMPARISON.decides}-effort reviewer only: set it to ${PILOT_COMPARISON.compared}, with DEEPVALUE_MEMO_REVIEWER_EFFORT ${PILOT_COMPARISON.decides} or unset (it is ${effort})`);
+  }
   return compare;
 }
 

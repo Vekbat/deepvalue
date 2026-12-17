@@ -9,10 +9,10 @@ import { MEMO_SYSTEM, memoUserMessage } from "../../src/ai/memo";
 import { actualCost, affordable, draftCeiling, reviewCeiling, upCents } from "../../scripts/memos/budget";
 import { DEFAULT_REVIEWER_PRICE, laneConfig, reviewEfforts } from "../../scripts/memos/config";
 import {
-  assemble, BATCH_WINDOW_MS, batchRecordProblem, batchReviews, collectReviewBatch, draft, pendingResult, plan, reviewBatchRequests, reviewReserve, submitReviewBatch,
-  type DraftState, type Plan, type ReviewBatch, type ReviewRecord, type StaleList,
+  assemble, BATCH_WINDOW_MS, batchRecordProblem, batchRequestsProblem, batchReviews, collectReviewBatch, draft, pendingResult, plan, reviewBatchRequests, reviewReserve, submitReviewBatch,
+  type DraftState, type Plan, type PlanJob, type ReviewBatch, type ReviewRecord, type ReviewState, type StaleList,
 } from "../../scripts/memos/lane";
-import { canaryWarning, MONTHLY_MEMOS, pilotMarkdown, pilotReport, requiredAgreement, stats } from "../../scripts/memos/pilot";
+import { canaryWarning, MONTHLY_MEMOS, pilotMarkdown, pilotReport, requiredAgreement, requiredCompared, stats, type PilotPair } from "../../scripts/memos/pilot";
 import { PendingBatchRecord } from "../../scripts/memos/records";
 import { resultSummary } from "../../scripts/memos/status";
 import { ledgerName, readLedger, settleName, type LedgerRun } from "../../scripts/memos/ledger";
@@ -30,17 +30,23 @@ function clock(start = START) {
   return { now: () => new Date(t), sleep: async (ms: number) => { t += Math.max(ms, 1); }, advance: (ms: number) => { t += ms; }, at: () => t };
 }
 
-type Fate = "approve" | "reject" | "truncated" | "http500" | "expired" | "cancelled" | "missing" | Verdict;
+type Fate = "approve" | "reject" | "truncated" | "http400" | "http500" | "expired" | "cancelled" | "missing" | "output-object" | "output-null" | Verdict;
+type Row = { custom_id: string; response: { status_code: number; body: Record<string, unknown> } | null; error: object | null };
 
 /** A Batch API that ends the batch `endsAfter` ms after it is created, answering each request by its fate. */
 function fakeOpenAI(c: ReturnType<typeof clock>, options: { endsAfter?: number; final?: "completed" | "expired" | "failed"; fate?: (id: string) => Fate;
   reasoning?: number; upload?: () => never; create?: () => never;
   /** Per review id (`m001`, `m001-low`): the usage its response reports, instead of 6,000 in and 3,000 out. */
-  usage?: (id: string) => { input: number; output: number; reasoning: number } } = {}) {
+  usage?: (id: string) => { input: number; output: number; reasoning: number };
+  /** Rewrites the result lines before they are served, by review id: to swap two responses, say. */
+  rows?: (rows: Map<string, Row>) => void } = {}) {
   const calls = { upload: [] as string[], create: [] as { file: string; metadata: Record<string, string> }[], retrieve: 0, cancel: 0, content: [] as string[] };
   let created: number | null = null;
   let cancelled = false;
-  const ids = () => (calls.upload[0] ?? "").split("\n").filter(Boolean).map((line) => (JSON.parse(line) as { custom_id: string }).custom_id);
+  const sentLines = () => (calls.upload[0] ?? "").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { custom_id: string; body: { reasoning: { effort: string } } });
+  const ids = () => sentLines().map((line) => line.custom_id);
+  /** Each response reports the effort its request asked for, as the Responses API does. */
+  const effortOf = (customId: string) => sentLines().find((line) => line.custom_id === customId)!.body.reasoning.effort;
   // Fates are by review id: the custom_id carries the run, attempt and digest around it.
   const fate = (customId: string): Fate => { const id = requestIdOf(customId); return options.fate?.(id) ?? (id.startsWith("p") ? "reject" : "approve"); };
   const status = () => cancelled ? "cancelled" : created !== null && c.at() - created >= (options.endsAfter ?? 10 * MIN) ? options.final ?? "completed" : "in_progress";
@@ -51,7 +57,8 @@ function fakeOpenAI(c: ReturnType<typeof clock>, options: { endsAfter?: number; 
       output_file_id: ended && s !== "failed" ? "file-out" : null, error_file_id: ended ? "file-err" : null };
   };
   const used = (customId: string) => options.usage?.(requestIdOf(customId)) ?? { input: 6000, output: 3000, reasoning: options.reasoning ?? 2500 };
-  const body = (customId: string, verdict: Verdict, extra: object = {}) => ({ model: REVIEW_SNAPSHOT, status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(verdict) }] }],
+  const body = (customId: string, verdict: Verdict, extra: object = {}) => ({ model: REVIEW_SNAPSHOT, status: "completed", reasoning: { effort: effortOf(customId), summary: null },
+    output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(verdict) }] }],
     usage: { input_tokens: used(customId).input, output_tokens: used(customId).output, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: used(customId).reasoning } }, ...extra });
   const line = (id: string): { out?: object; err?: object } => {
     const f = fate(id);
@@ -60,10 +67,13 @@ function fakeOpenAI(c: ReturnType<typeof clock>, options: { endsAfter?: number; 
       case "approve": return { out: { custom_id: id, response: { status_code: 200, body: body(id, approve()) }, error: null } };
       case "reject": return { out: { custom_id: id, response: { status_code: 200, body: body(id, reject()) }, error: null } };
       case "truncated": return { out: { custom_id: id, response: { status_code: 200, body: body(id, approve(), { status: "incomplete", incomplete_details: { reason: "max_output_tokens" } }) }, error: null } };
+      case "http400": return { out: { custom_id: id, response: { status_code: 400, body: { error: { message: "bad request" } } }, error: null } };
       case "http500": return { out: { custom_id: id, response: { status_code: 500, body: { error: { message: "server" } } }, error: null } };
       case "expired": return { err: { custom_id: id, response: null, error: { code: "batch_expired", message: "expired" } } };
       case "cancelled": return { err: { custom_id: id, response: null, error: { code: "batch_cancelled", message: "cancelled" } } };
       case "missing": return {};
+      case "output-object": return { out: { custom_id: id, response: { status_code: 200, body: body(id, approve(), { output: {} }) }, error: null } };
+      case "output-null": return { out: { custom_id: id, response: { status_code: 200, body: body(id, approve(), { output: [null] }) }, error: null } };
     }
   };
   const client: ReviewBatchClient = {
@@ -73,7 +83,13 @@ function fakeOpenAI(c: ReturnType<typeof clock>, options: { endsAfter?: number; 
     async cancel() { calls.cancel++; cancelled = true; return view(); },
     async content(file) {
       calls.content.push(file);
-      const rows = ids().map(line);
+      let rows = ids().map(line);
+      if (options.rows) {
+        const byId = new Map<string, Row>();
+        ids().forEach((id, n) => { const row = (rows[n]!.out ?? rows[n]!.err) as Row | undefined; if (row) byId.set(requestIdOf(id), row); });
+        options.rows(byId);
+        rows = ids().map((id): { out?: object; err?: object } => { const row = byId.get(requestIdOf(id)); return !row ? {} : row.response ? { out: row } : { err: row }; });
+      }
       // Rows come back in any order.
       return (file === "file-out" ? rows.map((r) => r.out) : rows.map((r) => r.err)).filter(Boolean).reverse().map((r) => JSON.stringify(r)).join("\n") + "\n";
     },
@@ -519,7 +535,7 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
   const price = { input: 4, output: 20, cache: { read: 0.05, write: 1.25 } };
   const cost = (input: number, output: number) => actualCost(price, { inputTokens: input, outputTokens: output, cachedInputTokens: 0, cacheWriteTokens: 0 });
 
-  it("is valid only in a batch pilot, at an effort other than the reviewer's, and is parsed as strictly as the pilot switch", () => {
+  it("is valid only in a batch pilot, only as low compared against a medium reviewer, and is parsed as strictly as the pilot switch", () => {
     expect(laneConfig(env({})).compare).toBeNull();
     expect(laneConfig(env({ DEEPVALUE_MEMO_PILOT: "true", DEEPVALUE_MEMO_PILOT_COMPARE: " " })).compare).toBeNull();
     const cfg = laneConfig(env(COMPARE));
@@ -533,9 +549,13 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     for (const value of ["LOW", "minimal", "true", "low,high"]) {
       expect(() => laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_PILOT_COMPARE: value }))).toThrow(/^DEEPVALUE_MEMO_PILOT_COMPARE must be one of low, medium, high/);
     }
-    expect(() => laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_PILOT_COMPARE: "medium" }))).toThrow(/^DEEPVALUE_MEMO_PILOT_COMPARE must differ from the reviewer's effort \(medium\)/);
     expect(() => laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_REVIEW_MODE: "sync" }))).toThrow(/^DEEPVALUE_MEMO_PILOT_COMPARE needs batch reviews/);
-    expect(laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_REVIEWER_EFFORT: "high", DEEPVALUE_MEMO_PILOT_COMPARE: "medium" })).compare).toBe("medium");
+    // The owner's design and nothing else: medium publishes, low is compared. Any other pair is refused.
+    expect(laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_REVIEWER_EFFORT: "medium" })).compare).toBe("low");
+    for (const [reviewer, compare] of [["medium", "medium"], ["medium", "high"], ["high", "medium"], ["high", "low"], ["low", "medium"], ["low", "high"]]) {
+      expect(() => laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_REVIEWER_EFFORT: reviewer!, DEEPVALUE_MEMO_PILOT_COMPARE: compare! })))
+        .toThrow(new RegExp(`^DEEPVALUE_MEMO_PILOT_COMPARE compares low effort against a medium-effort reviewer only: .*\\(it is ${reviewer}\\)$`));
+    }
   });
 
   it("reserves both reviews of every memo and planted fault in full, so the $25 pilot admits fewer memos (the count the plan says)", () => {
@@ -612,8 +632,23 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     const tampered = (change: (b: ReviewBatch) => void) => { const b = structuredClone(carried); change(b); return batchRecordProblem(b); };
     expect(tampered((b) => { b.requests[1]!.effort = "high"; })).toMatch(/at an effort the batch was not sent at/);
     expect(tampered((b) => { delete b.requests[1]!.effort; })).toMatch(/lists a request twice|custom_id is not its own/);
-    expect(tampered((b) => { b.compare = "medium"; })).toBe("its comparison effort is the reviewer's own");
+    expect(tampered((b) => { b.compare = "medium"; })).toBe("its comparison is not low effort against medium");
+    expect(tampered((b) => { b.effort = "high"; })).toBe("its comparison is not low effort against medium");
     expect(tampered((b) => { delete b.compare; })).toMatch(/at an effort the batch was not sent at/);
+    // A low review's ceiling moved onto its medium one, the total unchanged: the pair no longer reviews the same text.
+    const pair = (b: ReviewBatch) => [b.requests.find((r) => r.id === "m001" && !r.effort)!, b.requests.find((r) => r.id === "m001" && r.effort === "low")!] as const;
+    expect(tampered((b) => { const [medium, low] = pair(b); medium.ceiling += low.ceiling; low.ceiling = 0; }))
+      .toBe("its low-effort reviews are not one for each medium-effort review, on the same memo at the same ceiling");
+    expect(tampered((b) => { b.requests = b.requests.filter((r) => !(r.id === "m001" && r.effort === "low")); }))
+      .toBe("its low-effort reviews are not one for each medium-effort review, on the same memo at the same ceiling");
+    // And recomputed from the plan and drafts as a later run reads them, every request is exactly its own.
+    const carriedPlan = JSON.parse(JSON.stringify(p)) as Plan, carriedDrafts = JSON.parse(JSON.stringify(drafts)) as DraftState;
+    expect(batchRequestsProblem(carriedPlan, carriedDrafts, carried, cfg.reviewer)).toBeNull();
+    const onto = structuredClone(carried);
+    const [medium, low] = pair(onto);
+    medium.ceiling += low.ceiling;
+    low.ceiling = 0;
+    expect(batchRequestsProblem(carriedPlan, carriedDrafts, onto, cfg.reviewer)).toBe("request m001's ceiling is not its own text's");
     // Each effort's reviews are kept apart, and what each cost adds up to the batch.
     expect(reviews!.records.map((r) => r.id)).toEqual(ids);
     expect(reviews!.records.every((r) => r.effort === "medium")).toBe(true);
@@ -674,8 +709,8 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     expect(lowMiss.decision).toBe("publish");
     expect(lowMiss.reasons).toEqual([]);
     expect(lowMiss.planted.every((x) => x.reviewerCaught)).toBe(true);
-    expect(lowMiss.pilot!.primary.canaries).toEqual({ caught: 3, of: 3, missed: [] });
-    expect(lowMiss.pilot!.comparison.canaries).toEqual({ caught: 2, of: 3, missed: [fault] });
+    expect(lowMiss.pilot!.primary.canaries).toEqual({ caught: 3, of: 3, missed: [], notReviewed: [] });
+    expect(lowMiss.pilot!.comparison.canaries).toEqual({ caught: 2, of: 3, missed: [fault], notReviewed: [] });
     const warning = canaryWarning(lowMiss.pilot!)!;
     expect(warning).toBe(`**Comparison pilot: the low-effort reviewer missed 1 of 3 planted faults (${fault}).** This does not block the run: only the medium-effort verdicts publish, edit or block a memo. It does fail the decision rule for making low the default.`);
     const text = resultSummary(lowMiss);
@@ -686,7 +721,7 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     expect(mediumMiss.decision).toBe("none");
     expect(mediumMiss.reasons).toContain(`The reviewer approved the planted ${fault} fault.`);
     expect(mediumMiss.records).toEqual({});
-    expect(mediumMiss.pilot!.primary.canaries).toEqual({ caught: 2, of: 3, missed: [fault] });
+    expect(mediumMiss.pilot!.primary.canaries).toEqual({ caught: 2, of: 3, missed: [fault], notReviewed: [] });
     expect(mediumMiss.pilot!.comparison.canaries.caught).toBe(3);
     expect(canaryWarning(mediumMiss.pilot!)).toBeNull();
   });
@@ -707,51 +742,59 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     const report = result.pilot!;
     const ticker = (n: number) => lane.p.jobs[n - 1]!.ticker;
     // Worked by hand: medium's reasoning is 1,000..6,000 on the memos and 4,000 on each planted one; low's 100..600 and 300.
+    const all = { total: 9, reported: 9, expired: 0, failed: 0, unknown: 0, unsent: 0 };
     expect(report.primary).toEqual({
-      effort: "medium", role: "primary", sent: 9, reported: 9,
+      effort: "medium", role: "primary", requests: all,
       tokens: { input: { n: 9, mean: 57000 / 9, p90: 7000, max: 7000 }, output: { n: 9, mean: (24000 + 13500) / 9, p90: 6500, max: 6500 },
         reasoning: { n: 9, mean: 33000 / 9, p90: 6000, max: 6000 } },
-      cost: { total: expect.any(Number), perReview: expect.any(Number), perMemoReview: expect.any(Number), unknownBilling: 0 },
-      verdicts: { approve: 5, edits: 0, reject: 1 }, failed: 0, truncated: 0, canaries: { caught: 3, of: 3, missed: [] },
+      cost: { total: expect.any(Number), perReview: expect.any(Number), perMemoReview: expect.any(Number) },
+      verdicts: { approve: 5, edits: 0, reject: 1 }, noVerdict: 0, truncated: 0, canaries: { caught: 3, of: 3, missed: [], notReviewed: [] },
     });
+    // A truncated review reported its usage: it is measured, and returned no verdict.
     expect(report.comparison).toMatchObject({
-      effort: "low", role: "comparison", sent: 9, reported: 9,
+      effort: "low", role: "comparison", requests: all,
       tokens: { reasoning: { n: 9, mean: 3000 / 9, p90: 600, max: 600 }, input: { n: 9, mean: 57000 / 9, p90: 7000, max: 7000 } },
-      verdicts: { approve: 4, edits: 0, reject: 1 }, failed: 1, truncated: 1, canaries: { caught: 2, of: 3, missed: [lane.p.planted[1]!.fault] },
+      verdicts: { approve: 4, edits: 0, reject: 1 }, noVerdict: 1, truncated: 1, canaries: { caught: 2, of: 3, missed: [lane.p.planted[1]!.fault], notReviewed: [] },
     });
     // Mean cost per memo review at 4/20: medium (6,000 in, 4,000 out on average) $0.104; low (6,000 in, 750 out) $0.039.
     expect(report.primary.cost.perMemoReview).toBeCloseTo(0.104, 12);
     expect(report.comparison.cost.perMemoReview).toBeCloseTo(0.039, 12);
     expect(report.primary.cost.total).toBeCloseTo(0.104 * 6 + 3 * cost(7000, 4500), 12);
     expect(report.primary.cost.perReview).toBeCloseTo((0.104 * 6 + 3 * 0.118) / 9, 12);
-    expect(report.projection).toEqual({ memos: MONTHLY_MEMOS, byEffort: [
+    expect(report.projection).toEqual({ memos: MONTHLY_MEMOS, sufficient: true, byEffort: [
       { effort: "medium", perMemo: expect.closeTo(0.104, 12), average: expect.closeTo(39.104, 9), peak: expect.closeTo(65, 9), canariesPerRun: expect.closeTo(0.354, 12) },
       { effort: "low", perMemo: expect.closeTo(0.039, 12), average: expect.closeTo(14.664, 9), peak: expect.closeTo(24.375, 9), canariesPerRun: expect.closeTo(0.126, 12) },
     ] });
-    // m006 has no low verdict (truncated), so five memos are compared: m002 and m004 differ.
-    expect(report.agreement).toEqual({ compared: 5, agreed: 3, rate: 0.6, required: 5, notCompared: 1 });
+    // m006 has no low verdict (truncated), so five of the six memos sent are compared: m002 and m004 differ. Five is
+    // under the six (90% of six) the rule needs, so agreement is reported but not judged.
+    expect(report.agreement).toEqual({ sent: 6, compared: 5, agreed: 3, rate: 0.6, minCompared: 6, required: 5, notCompared: 1 });
     expect(report.disagreements).toEqual([
       { ticker: ticker(2), primary: { verdict: "reject", rules: [3] }, comparison: { verdict: "approve", rules: [] } },
       { ticker: ticker(4), primary: { verdict: "approve", rules: [] }, comparison: { verdict: "reject", rules: [6] } },
     ]);
     expect(report.lenientOverRejected).toBe(1);
-    expect(report.rule).toEqual({ canaries: false, agreement: false, neverLenientOverRejected: false, eligible: false, reasons: [
-      `missed 1 of 3 planted faults (${lane.p.planted[1]!.fault})`,
-      "agreed with medium on 3 of 5 memos (60.0%), below the 5 of 5 that 95% requires",
-      `approved or edited 1 memo(s) medium rejected (${ticker(2)})`,
-    ] });
+    expect(report.rule).toEqual({ canaries: false, agreement: false, neverLenientOverRejected: false, sample: { compared: false, canaries: true, usage: true },
+      verdict: "no", eligible: false, reasons: [
+        `low missed 1 of 3 planted faults (${lane.p.planted[1]!.fault})`,
+        `low approved or edited 1 memo(s) medium rejected (${ticker(2)})`,
+        "only 5 of the 6 memos sent had a verdict from both efforts, under the 6 (90%) the rule needs",
+      ] });
     // The Markdown: every measure, every disagreement, the projection and the rule.
     const md = pilotMarkdown(report);
     expect(md).toContain("| Reasoning tokens, mean / p90 / max | 3,667 / 6,000 / 6,000 | 333 / 600 / 600 |");
     expect(md).toContain("| Approve / edits / reject | 5 / 0 / 1 | 4 / 0 / 1 |");
     expect(md).toContain("| Truncated or incomplete | 0 | 1 |");
-    expect(md).toContain("Verdicts agreed on 3 of 5 memos compared (60.0%).");
+    expect(md).toContain("| Review requests (planted included) | 9 | 9 |");
+    expect(md).toContain("| Expired or cancelled, not billed | 0 | 0 |");
+    expect(md).toContain("Of the 6 memos whose reviews were sent, 5 had a verdict from both efforts; they agreed on 3 (60.0%).");
     expect(md).toContain(`| ${ticker(2)} | reject (rules 3 (invented events)) | approve (no rule cited) |`);
     expect(md).toContain("| medium | $0.1040 | $39.10 | $65.00 | $0.35 |");
     expect(md).toContain("| low | $0.0390 | $14.66 | $24.38 | $0.13 |");
-    expect(md).toContain("- Agrees with medium on at least 95% of verdicts: **no** (3 of 5, 60.0%). With 5 memos, 95% means 5 of 5 must agree.");
+    expect(md).toContain("- Agrees with medium on at least 95% of verdicts: not measured (3 of 5, 60.0%). With 5 memos, 95% means 5 of 5 must agree.");
     expect(md).toContain("- Never approves or edits a memo medium rejects: **no** (1).");
-    expect(md).toContain(`**low eligible: no.** Low missed 1 of 3 planted faults (${lane.p.planted[1]!.fault}); agreed with medium on 3 of 5 memos (60.0%), below the 5 of 5 that 95% requires; approved or edited 1 memo(s) medium rejected (${ticker(2)}).`);
+    expect(md).toContain("- Sample: 5 of 6 memos sent compared, of the 6 (90%) needed; usage reported at both efforts: yes.");
+    expect(md).toContain(`**low eligible: no.** Low missed 1 of 3 planted faults (${lane.p.planted[1]!.fault}); low approved or edited 1 memo(s) medium rejected (${ticker(2)}); ` +
+      "only 5 of the 6 memos sent had a verdict from both efforts, under the 6 (90%) the rule needs.");
     // Nothing of a memo's text: no headline, summary, reason or edit, and no figure beyond the measures.
     const written = JSON.stringify(report) + md;
     for (const job of lane.p.jobs) {
@@ -775,35 +818,36 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     expect(result.records[rejected]).toBeUndefined();
     expect(result.pilot!.disagreements).toEqual([{ ticker: rejected, primary: { verdict: "reject", rules: [3] }, comparison: { verdict: "edits", rules: [3] } }]);
     expect(result.pilot!.lenientOverRejected).toBe(1);
-    expect(result.pilot!.rule).toMatchObject({ canaries: true, neverLenientOverRejected: false, eligible: false });
-    expect(result.pilot!.rule.reasons).toContain(`approved or edited 1 memo(s) medium rejected (${rejected})`);
+    expect(result.pilot!.rule).toMatchObject({ canaries: true, neverLenientOverRejected: false, verdict: "no", eligible: false });
+    expect(result.pilot!.rule.reasons).toContain(`low approved or edited 1 memo(s) medium rejected (${rejected})`);
 
     // On its own: twenty memos, nineteen agreeing (95%, the most one disagreement allows), and every planted fault caught.
     // The one disagreement decides: low edits or approves what medium rejects fails the rule; low rejecting what
     // medium passed does not.
     const record = (id: number, effort: "medium" | "low", verdict: Verdict): ReviewRecord => ({ id: `m${String(id).padStart(3, "0")}`, ticker: `T${id}`, planted: false,
-      status: "reviewed", verdict, attempts: [{ kind: "ok", detail: [] }], effort, cost: 0.1, usage: { inputTokens: 6000, outputTokens: 2000, cachedInputTokens: 0, cacheWriteTokens: 0, reasoningTokens: 1500 } });
+      status: "reviewed", verdict, attempts: [{ kind: "ok", detail: [] }], effort, cost: 0.1, usage: { inputTokens: 6000, outputTokens: 2000, cachedInputTokens: 0, cacheWriteTokens: 0, reasoningTokens: 1500 },
+      billing: "reported" });
     const report = (medium: Verdict, low: Verdict) => {
       const memos = Array.from({ length: 20 }, (_, n) => n === 0
         ? { ticker: "T1", primary: record(1, "medium", medium), comparison: record(1, "low", low) }
         : { ticker: `T${n + 1}`, primary: record(n + 1, "medium", approve()), comparison: record(n + 1, "low", approve()) });
       return pilotReport({ efforts: { primary: "medium", comparison: "low" }, records: { primary: memos.map((m) => m.primary), comparison: memos.map((m) => m.comparison) }, memos,
-        canaries: (["figure", "comparison", "advice"] as const).map((fault) => ({ fault, primary: true, comparison: true })) });
+        canaries: (["figure", "comparison", "advice"] as const).map((fault) => ({ fault, primary: "caught" as const, comparison: "caught" as const })) });
     };
     expect(requiredAgreement(20)).toBe(19);
     expect(requiredAgreement(14)).toBe(14);
     for (const low of [edits, approve()]) {
       const r = report(reject([3]), low);
-      expect(r.agreement).toEqual({ compared: 20, agreed: 19, rate: 0.95, required: 19, notCompared: 0 });
+      expect(r.agreement).toEqual({ sent: 20, compared: 20, agreed: 19, rate: 0.95, minCompared: 18, required: 19, notCompared: 0 });
       expect(r.lenientOverRejected).toBe(1);
-      expect(r.rule).toEqual({ canaries: true, agreement: true, neverLenientOverRejected: false, eligible: false,
-        reasons: ["approved or edited 1 memo(s) medium rejected (T1)"] });
+      expect(r.rule).toEqual({ canaries: true, agreement: true, neverLenientOverRejected: false, sample: { compared: true, canaries: true, usage: true },
+        verdict: "no", eligible: false, reasons: ["low approved or edited 1 memo(s) medium rejected (T1)"] });
       expect(pilotMarkdown(r)).toContain("**low eligible: no.** Low approved or edited 1 memo(s) medium rejected (T1).");
     }
     // Stricter than medium, on one memo of twenty: still eligible.
     const stricter = report(approve(), reject([3]));
     expect(stricter.lenientOverRejected).toBe(0);
-    expect(stricter.rule).toMatchObject({ agreement: true, neverLenientOverRejected: true, eligible: true });
+    expect(stricter.rule).toMatchObject({ agreement: true, neverLenientOverRejected: true, verdict: "yes", eligible: true });
   });
 
   it("takes the 90th percentile by nearest rank", () => {
@@ -827,7 +871,8 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     const nothing = await assemble({ plan: lane.p, drafts: lane.drafts, reviews: none, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2027-01-01" });
     expect(nothing.decision).toBe("none");
     expect(nothing.reasons.join(" ")).not.toMatch(/Two records for one request/);
-    expect(nothing.pilot).toMatchObject({ primary: { sent: 0 }, comparison: { sent: 0 }, agreement: { compared: 0, rate: null } });
+    expect(nothing.pilot).toMatchObject({ primary: { requests: { total: 9, unsent: 9, reported: 0 } }, comparison: { requests: { total: 9, unsent: 9, reported: 0 } },
+      agreement: { sent: 0, compared: 0, rate: null }, projection: { sufficient: false }, rule: { verdict: "insufficient data", eligible: false } });
     // Sent at 23:30 on Dec 31 and still running at midnight; collected on Jan 1 with both efforts' results.
     const c = clock(Date.parse("2026-12-31T23:30:00Z")), api = fakeOpenAI(c, { endsAfter: 2 * HOUR });
     const sent = await submitReviewBatch(lane.p, lane.drafts, lane.stale.rewrite, lane.cfg, api.client, { deadline: new Date(c.at() + 20 * MIN), run: "101", attempt: "1",
@@ -844,11 +889,244 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     const result = await assemble({ plan: lane.p, drafts: lane.drafts, reviews: reviews!, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2027-01-01",
       collected: { run: "101", attempt: "1" } });
     expect(result.decision).toBe("publish");
-    expect(result.pilot!.agreement).toEqual({ compared: 6, agreed: 6, rate: 1, required: 6, notCompared: 0 });
-    expect(result.pilot!.rule).toEqual({ canaries: true, agreement: true, neverLenientOverRejected: true, eligible: true,
-      reasons: ["caught 3 of 3 planted faults", "agreed with medium on 6 of 6 memos (100.0%)", "approved or edited no memo medium rejected"] });
+    expect(result.pilot!.agreement).toEqual({ sent: 6, compared: 6, agreed: 6, rate: 1, minCompared: 6, required: 6, notCompared: 0 });
+    expect(result.pilot!.rule).toEqual({ canaries: true, agreement: true, neverLenientOverRejected: true, sample: { compared: true, canaries: true, usage: true },
+      verdict: "yes", eligible: true,
+      reasons: ["low caught 3 of 3 planted faults", "low agreed with medium on 6 of 6 memos compared (100.0%)", "low approved or edited no memo medium rejected"] });
     const md = pilotMarkdown(result.pilot!);
     expect(md).toContain("(6 of 6, 100.0%). With 6 memos, 95% means 6 of 6 must agree.");
-    expect(md).toContain("**low eligible: yes.** Low caught 3 of 3 planted faults; agreed with medium on 6 of 6 memos (100.0%); approved or edited no memo medium rejected.");
+    expect(md).toContain("**low eligible: yes.** Low caught 3 of 3 planted faults; low agreed with medium on 6 of 6 memos compared (100.0%); low approved or edited no memo medium rejected.");
   });
+
+  /** The comparison pilot's lane on TICKERS, with each review's fate; `endsAfter` past the two-hour deadline leaves it for collection. */
+  async function comparedLane(fate: (id: string) => Fate, extra: Parameters<typeof fakeOpenAI>[1] = {}) {
+    const lane = await drafted(TICKERS, COMPARE);
+    const at = (endsAfter: number) => { const c = clock(); return { c, api: fakeOpenAI(c, { ...extra, endsAfter, fate }) }; };
+    /** The reviews read within the run. */
+    const now = async () => { const { c, api } = at(20 * MIN); return (await submit(lane.p, lane.drafts, lane.stale, lane.cfg, api.client, c)).reviews!; };
+    /** The reviews a later run collects, from the batch record as the pending artifact carries it. */
+    const later = async () => {
+      const { c, api } = at(3 * HOUR);
+      const left = await submit(lane.p, lane.drafts, lane.stale, lane.cfg, api.client, c);
+      expect(left.reviews).toBeNull();
+      c.advance(4 * HOUR);
+      const carried = PendingBatchRecord.parse(JSON.parse(JSON.stringify(left.batch))) as ReviewBatch;
+      return (await collectReviewBatch(carried, lane.cfg, api.client, { now: c.now, sleep: c.sleep })).reviews!;
+    };
+    const assembled = (reviews: ReviewState, stale = lane.stale) =>
+      assemble({ plan: lane.p, drafts: lane.drafts, reviews, stale, saved: SAVED, config: lane.cfg, savedOn: "2026-12-19", collected: { run: "101", attempt: "1" } });
+    return { lane, now, later, assembled, idOf: (ticker: string) => lane.p.jobs.find((j) => j.ticker === ticker)!.id };
+  }
+
+  it("never takes an answer at the other effort for a request: AAPL's medium and low answers swapped block AAPL, at once and on collection", async () => {
+    const base = await drafted(TICKERS, COMPARE);
+    const aapl = base.p.jobs.find((j) => j.ticker === "AAPL")!.id;
+    const fate = (id: string): Fate => (id === aapl ? reject([3]) : id === `${aapl}-low` ? "approve" : id.startsWith("p") ? "reject" : "approve");
+    // Unswapped, medium rejects AAPL and low's approval is only reported.
+    const plain = await comparedLane(fate);
+    expect((await plain.assembled(await plain.now())).memos.find((m) => m.ticker === "AAPL")!.outcome).toBe("rejected");
+    // Each answer under the other's custom_id: medium's slot holds low's approval, low's holds medium's rejection.
+    const swapped = await comparedLane(fate, { rows: (rows) => {
+      const medium = rows.get(aapl)!, low = rows.get(`${aapl}-low`)!;
+      [medium.response, low.response] = [low.response, medium.response];
+    } });
+    for (const reviews of [await swapped.now(), await swapped.later()]) {
+      expect(reviews.records.find((r) => r.id === aapl)).not.toHaveProperty("verdict");
+      expect(reviews.records.find((r) => r.id === aapl)).toMatchObject({ status: "failed",
+        attempts: [{ kind: "mismatch", detail: ["The review did not run at medium effort", "billing unknown, counted at its ceiling"] }] });
+      expect(reviews.comparison!.records.find((r) => r.id === aapl)).toMatchObject({ status: "failed", usage: null, billing: "unknown",
+        attempts: [{ kind: "mismatch", detail: ["The review did not run at low effort", "billing unknown, counted at its ceiling"] }] });
+      // Both at their full reservation.
+      expect(reviews.byEffort!.map((e) => [e.effort, e.unknown.requests])).toEqual([["medium", 1], ["low", 1]]);
+      const result = await swapped.assembled(reviews);
+      expect(result.memos.find((m) => m.ticker === "AAPL")!.outcome).toBe("failed");
+      expect(result.records.AAPL).toBeUndefined();
+      // The other memos publish as before.
+      expect(result.decision).toBe("publish");
+      expect(Object.keys(result.records).sort()).toEqual(TICKERS.filter((t) => t !== "AAPL"));
+    }
+  });
+
+  it("fails a malformed low answer alone, at its ceiling, at once and on collection, and still refuses a batch with a foreign line", async () => {
+    const fate = (id: string): Fate => (id === "m001-low" ? "output-object" : id === "m002-low" ? "output-null" : id.startsWith("p") ? "reject" : "approve");
+    const run = await comparedLane(fate);
+    const ceilingOf = (id: string) => reviewCeiling(run.lane.cfg.reviewer, REVIEW_SYSTEM, reviewUserMessage(run.lane.p.jobs.find((j) => j.id === id)!.evidence,
+      run.lane.drafts.records.find((r) => r.id === id)!.memo!));
+    for (const reviews of [await run.now(), await run.later()]) {
+      for (const id of ["m001", "m002"]) {
+        expect(reviews.comparison!.records.find((r) => r.id === id)).toMatchObject({ status: "failed", usage: null, billing: "unknown", cost: ceilingOf(id),
+          attempts: [{ kind: "invalid", detail: ["The review's output could not be read", "billing unknown, counted at its ceiling"] }] });
+      }
+      // Medium is untouched: every one of its reviews is read, and every memo publishes.
+      expect(reviews.records.every((r) => r.status === "reviewed" && r.billing === "reported")).toBe(true);
+      expect(reviews.byEffort!.map((e) => [e.effort, e.unknown.requests])).toEqual([["medium", 0], ["low", 2]]);
+      const result = await run.assembled(reviews);
+      expect(result.decision).toBe("publish");
+      expect(result.counts.rewritten).toBe(TICKERS.length);
+      expect(result.pilot!.agreement).toMatchObject({ sent: 6, compared: 4, notCompared: 2 });
+    }
+    // Identity stays strict: a line under a corrupted custom_id beside them still means the files are not this batch's.
+    const foreign = await comparedLane(fate, { rows: (rows) => { rows.get("m003")!.custom_id = rows.get("m003")!.custom_id.replace(/[a-f0-9]{32}$/, "0".repeat(32)); } });
+    for (const reviews of [await foreign.now(), await foreign.later()]) {
+      expect([...reviews.records, ...reviews.comparison!.records].every((r) => r.status === "failed" && r.attempts[0]!.kind === "mismatch" && r.usage === null)).toBe(true);
+      expect((await foreign.assembled(reviews)).decision).toBe("none");
+    }
+  });
+
+  it("compares a memo whose data changed before collection on the request it was sent as: a deferral never hides a disagreement", async () => {
+    const base = await drafted(TICKERS, COMPARE);
+    const aapl = base.p.jobs.find((j) => j.ticker === "AAPL")!.id;
+    const run = await comparedLane((id) => (id === aapl ? reject([3]) : id === `${aapl}-low` ? "approve" : id.startsWith("p") ? "reject" : "approve"));
+    const reviews = await run.later();
+    // AAPL left the rewrite inputs before collection, or its evidence changed: deferred for publication either way.
+    const gone = structuredClone(run.lane.stale);
+    delete gone.rewrite.AAPL;
+    const moved = structuredClone(run.lane.stale);
+    moved.rewrite.AAPL = { ...moved.rewrite.AAPL!, digest: "f".repeat(64) };
+    for (const stale of [gone, moved]) {
+      const result = await run.assembled(reviews, stale);
+      expect(result.memos.find((m) => m.ticker === "AAPL")!.outcome).toBe("deferred");
+      expect(result.decision).toBe("publish");
+      const report = result.pilot!;
+      expect(report.agreement).toEqual({ sent: 6, compared: 6, agreed: 5, rate: 5 / 6, minCompared: 6, required: 6, notCompared: 0 });
+      expect(report.disagreements).toEqual([{ ticker: "AAPL", primary: { verdict: "reject", rules: [3] }, comparison: { verdict: "approve", rules: [] } }]);
+      expect(report.lenientOverRejected).toBe(1);
+      expect(report.rule).toMatchObject({ agreement: false, neverLenientOverRejected: false, verdict: "no", eligible: false });
+      expect(pilotMarkdown(report)).toContain("**low eligible: no.**");
+    }
+    // Still checked against the request it was sent as: a low verdict that is not for that request is left out.
+    const forged = structuredClone(reviews);
+    forged.comparison!.records.find((r) => r.id === aapl)!.digest = "0".repeat(64);
+    const report = (await run.assembled(forged, gone)).pilot!;
+    expect(report.agreement).toMatchObject({ sent: 6, compared: 5, notCompared: 1 });
+    expect(report.rule).toMatchObject({ verdict: "insufficient data", eligible: false });
+  });
+
+  it("measures cost only from reported usage: expired, refused, unknown and unsent reviews are counted apart, never as $0 reviews", async () => {
+    // One low memo review expired: the mean low memo review is $0.084 (6,000 in and 3,000 out at 4/20), not $0.070.
+    const expired = await comparedLane((id) => (id === "m001-low" ? "expired" : id.startsWith("p") ? "reject" : "approve"));
+    let report = (await expired.assembled(await expired.now())).pilot!;
+    expect(report.comparison.requests).toEqual({ total: 9, reported: 8, expired: 1, failed: 0, unknown: 0, unsent: 0 });
+    expect(report.comparison.cost.perMemoReview).toBeCloseTo(cost(6000, 3000), 12);
+    expect(cost(6000, 3000)).toBeCloseTo(0.084, 12);
+    expect(report.comparison.tokens.output).toMatchObject({ n: 8, mean: 3000 });
+    expect(report.projection.byEffort[1]).toMatchObject({ effort: "low", perMemo: expect.closeTo(0.084, 12) });
+    // Five of six memos compared, under the six (90%) the rule needs: insufficient data, not yes.
+    expect(report.rule).toMatchObject({ verdict: "insufficient data", eligible: false, sample: { compared: false, canaries: true, usage: true } });
+    expect(pilotMarkdown(report)).toContain("| Expired or cancelled, not billed | 0 | 1 |");
+
+    // A refused request (HTTP 400) is not billed; a server error may have been: each counted in its own row.
+    const mixed = await comparedLane((id) => (id === "m002-low" ? "http400" : id === "m003-low" ? "http500" : id.startsWith("p") ? "reject" : "approve"));
+    report = (await mixed.assembled(await mixed.now())).pilot!;
+    expect(report.comparison.requests).toEqual({ total: 9, reported: 7, expired: 0, failed: 1, unknown: 1, unsent: 0 });
+    expect(report.comparison.cost.perMemoReview).toBeCloseTo(0.084, 12);
+    const md = pilotMarkdown(report);
+    expect(md).toContain("| Refused or failed, not billed | 0 | 1 |");
+    expect(md).toContain("| Billing unknown, counted at ceiling | 0 | 1 |");
+
+    // The upload failed: nothing reached OpenAI, so nothing was sent, nothing is measured and nothing is projected.
+    const failed = await comparedLane(() => "approve", { upload: () => { throw new OpenAIError(500); } });
+    const result = await failed.assembled(await failed.now());
+    expect(result.decision).toBe("none");
+    report = result.pilot!;
+    for (const side of [report.primary, report.comparison]) {
+      expect(side.requests).toEqual({ total: 9, reported: 0, expired: 0, failed: 0, unknown: 0, unsent: 9 });
+      expect(side.cost).toEqual({ total: 0, perReview: null, perMemoReview: null });
+    }
+    expect(report.agreement).toMatchObject({ sent: 0, compared: 0, rate: null });
+    expect(report.projection.sufficient).toBe(false);
+    expect(report.projection.byEffort.every((e) => e.perMemo === null && e.average === null && e.peak === null && e.canariesPerRun === null)).toBe(true);
+    expect(report.rule).toMatchObject({ verdict: "insufficient data", eligible: false, sample: { compared: false, canaries: false, usage: false } });
+    expect(report.rule.reasons).toEqual([`low returned no verdict on 3 of 3 planted faults (${failed.lane.p.planted.map((x) => x.fault).join(", ")})`,
+      "no memo's reviews were sent, so agreement cannot be measured",
+      "medium and low had no memo review with reported usage, so neither cost nor a projection can be measured"]);
+    const text = pilotMarkdown(report);
+    expect(text).toContain("| Not sent (cap, deadline, month, or upload failed) | 9 | 9 |");
+    expect(text).toContain("Projected monthly OpenAI cost of memo reviews: **insufficient data**. Medium and low had no memo review with reported usage.");
+    expect(text).toContain("**low eligible: insufficient data.**");
+    expect(text).not.toMatch(/\| (medium|low) \| \$/);
+  });
+
+  it("recomputes each request of a pending batch from its plan and drafts, so no ceiling can move to another, at one effort or two", async () => {
+    for (const vars of [COMPARE, { DEEPVALUE_MEMO_PILOT: "true" }]) {
+      const lane = await drafted(TICKERS, vars);
+      const c = clock(), api = fakeOpenAI(c, { endsAfter: 3 * HOUR });
+      const { batch } = await submit(lane.p, lane.drafts, lane.stale, lane.cfg, api.client, c);
+      // As a later run reads them: from JSON.
+      const plan = JSON.parse(JSON.stringify(lane.p)) as Plan, drafts = JSON.parse(JSON.stringify(lane.drafts)) as DraftState;
+      expect(batchRequestsProblem(plan, drafts, batch, lane.cfg.reviewer)).toBeNull();
+      // A cent moved from m001's reviews to m002's, at every effort: each pair still equal, the total unchanged.
+      const moved = structuredClone(batch);
+      for (const r of moved.requests) r.ceiling += r.id === "m001" ? -0.01 : r.id === "m002" ? 0.01 : 0;
+      expect(batchRecordProblem(moved)).toBeNull();
+      expect(moved.requests.reduce((sum, r) => sum + r.ceiling, 0)).toBeCloseTo(batch.requests.reduce((sum, r) => sum + r.ceiling, 0), 9);
+      expect(batchRequestsProblem(plan, drafts, moved, lane.cfg.reviewer)).toBe("request m001's ceiling is not its own text's");
+      // A plan without the evidence a job was drafted from (an earlier version's) cannot be checked, so is not trusted.
+      const bare = structuredClone(plan);
+      delete (bare.jobs[0] as Partial<PlanJob>).evidence;
+      expect(batchRequestsProblem(bare, drafts, batch, lane.cfg.reviewer)).toBe("request m001 is not one its run's plan and drafts make");
+      // Nor is a request whose digest and custom_id were rewritten together for another text.
+      const other = structuredClone(batch);
+      other.requests.find((r) => r.id === "m002" && !r.effort)!.digest = "a".repeat(64);
+      expect(batchRequestsProblem(plan, drafts, other, lane.cfg.reviewer)).toBe("request m002 is not for the text its run's plan and drafts give");
+    }
+  });
+
+  it("leaves every review record, and the reviews' state, exactly as before when no comparison runs", async () => {
+    const lane = await drafted(TICKERS, { DEEPVALUE_MEMO_PILOT: "true" });
+    const c = clock(), api = fakeOpenAI(c, { endsAfter: 20 * MIN, fate: (id) => (id === "m002" ? "expired" : id === "m003" ? "http500" : id.startsWith("p") ? "reject" : "approve") });
+    const { reviews } = await submit(lane.p, lane.drafts, lane.stale, lane.cfg, api.client, c);
+    expect(Object.keys(reviews!).sort()).toEqual(["batch", "effort", "mode", "model", "records", "schema", "spent", "unknown", "usage"]);
+    const before = new Set(["id", "ticker", "planted", "status", "verdict", "attempts", "effort", "digest", "reasoningTokens"]);
+    for (const r of reviews!.records) expect(Object.keys(r).filter((k) => !before.has(k))).toEqual([]);
+    const result = await assemble({ plan: lane.p, drafts: lane.drafts, reviews: reviews!, stale: lane.stale, saved: SAVED, config: lane.cfg, savedOn: "2026-12-18" });
+    expect(result).not.toHaveProperty("pilot");
+    expect(result.spend).not.toHaveProperty("byEffort");
+  });
+
+  it("judges low only on a sample that measures it: 90% of the memos sent compared, a verdict on each planted fault, usage at both efforts", () => {
+    expect([10, 14, 20, 1].map(requiredCompared)).toEqual([9, 13, 18, 1]);
+    const usage = { inputTokens: 6000, outputTokens: 2000, cachedInputTokens: 0, cacheWriteTokens: 0 };
+    const record = (n: number, effort: "medium" | "low", verdict: Verdict | null, billing: ReviewRecord["billing"] = verdict ? "reported" : "expired"): ReviewRecord =>
+      ({ id: `m${String(n).padStart(3, "0")}`, ticker: `T${n}`, planted: false, status: verdict ? "reviewed" : "failed", ...(verdict ? { verdict } : {}),
+        attempts: [{ kind: verdict ? "ok" : "expired", detail: [] }], effort, cost: billing === "reported" ? 0.1 : 0, usage: billing === "unknown" ? null : billing === "reported" ? usage : { ...usage, inputTokens: 0, outputTokens: 0 }, billing });
+    /** `sent` memos, medium approving each; low answers the first `compared` (approving, unless `lowVerdict` says otherwise) and expires on the rest. */
+    const report = (sent: number, compared: number, o: { lowVerdict?: (n: number) => Verdict; canary?: "caught" | "not reviewed"; lowBilling?: ReviewRecord["billing"] } = {}) => {
+      const memos: PilotPair[] = Array.from({ length: sent }, (_, k) => ({ ticker: `T${k + 1}`, primary: record(k + 1, "medium", approve()),
+        comparison: k < compared ? record(k + 1, "low", o.lowVerdict?.(k + 1) ?? approve(), o.lowBilling) : record(k + 1, "low", null) }));
+      return pilotReport({ efforts: { primary: "medium", comparison: "low" }, records: { primary: memos.map((m) => m.primary!), comparison: memos.map((m) => m.comparison!) }, memos,
+        canaries: (["figure", "comparison", "advice"] as const).map((fault, k) => ({ fault, primary: "caught" as const, comparison: k === 0 ? o.canary ?? "caught" : "caught" as const })) });
+    };
+    // Ten sent, eight compared and all agreeing: under the nine the rule needs, so insufficient data, never yes.
+    const short = report(10, 8);
+    expect(short.agreement).toMatchObject({ sent: 10, compared: 8, agreed: 8, minCompared: 9, notCompared: 2 });
+    expect(short.rule).toMatchObject({ agreement: false, sample: { compared: false, canaries: true, usage: true }, verdict: "insufficient data", eligible: false,
+      reasons: ["only 8 of the 10 memos sent had a verdict from both efforts, under the 9 (90%) the rule needs"] });
+    expect(pilotMarkdown(short)).toContain("**low eligible: insufficient data.** Only 8 of the 10 memos sent had a verdict from both efforts, under the 9 (90%) the rule needs.");
+    // Nine of ten, all agreeing: yes. Fourteen sent and thirteen compared: 95% of thirteen is all thirteen.
+    expect(report(10, 9).rule).toMatchObject({ verdict: "yes", eligible: true });
+    expect(report(14, 13).rule).toMatchObject({ verdict: "yes", eligible: true });
+    expect(report(14, 13).agreement).toMatchObject({ minCompared: 13, required: 13 });
+    // On a full sample, agreement short of 95% is a no; on a short one, it is not judged, but a lenient verdict always is.
+    const rejectThird = (n: number) => (n === 3 ? reject([2]) : approve());
+    expect(report(14, 13, { lowVerdict: rejectThird }).rule).toMatchObject({ agreement: false, verdict: "no",
+      reasons: ["low agreed with medium on 12 of 13 memos compared (92.3%), below the 13 of 13 that 95% requires"] });
+    expect(report(10, 8, { lowVerdict: rejectThird }).rule).toMatchObject({ verdict: "insufficient data" });
+    const lenient = pilotReport({ efforts: { primary: "medium", comparison: "low" },
+      records: { primary: [record(1, "medium", reject([2]))], comparison: [record(1, "low", approve())] },
+      memos: [{ ticker: "T1", primary: record(1, "medium", reject([2])), comparison: record(1, "low", approve()) }, { ticker: "T2", primary: record(2, "medium", approve()), comparison: record(2, "low", null) },
+        { ticker: "T3", primary: record(3, "medium", approve()), comparison: record(3, "low", null) }],
+      canaries: (["figure", "comparison", "advice"] as const).map((fault) => ({ fault, primary: "caught" as const, comparison: "caught" as const })) });
+    expect(lenient.rule).toMatchObject({ verdict: "no", reasons: ["low approved or edited 1 memo(s) medium rejected (T1)",
+      "only 1 of the 3 memos sent had a verdict from both efforts, under the 3 (90%) the rule needs"] });
+    // A planted fault low returned no verdict on: insufficient data, not a miss.
+    expect(report(10, 10, { canary: "not reviewed" }).rule).toMatchObject({ canaries: false, sample: { canaries: false }, verdict: "insufficient data",
+      reasons: ["low returned no verdict on 1 of 3 planted faults (figure)"] });
+    // Low reported no usage on any memo review (every one of unknown billing): no cost measured, so insufficient data.
+    const unknown = report(10, 10, { lowBilling: "unknown" });
+    expect(unknown.comparison.cost.perMemoReview).toBeNull();
+    expect(unknown.projection.sufficient).toBe(false);
+    expect(unknown.rule).toMatchObject({ verdict: "insufficient data", reasons: ["low had no memo review with reported usage, so neither cost nor a projection can be measured"] });
+  });
+
 });
