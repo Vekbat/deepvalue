@@ -101,6 +101,11 @@ export interface CompanyLens {
    * it is not one of the kinds above.
    */
   differentLens?: string | null;
+  /**
+   * True when the terminal-value rule had the comparables lead at the last release the universe report wrote
+   * (UniverseEntry.terminalComps): kept while the DCF's terminal share stays within TERMINAL_SHARE_BAND (terminalRule).
+   */
+  terminalComps?: boolean;
 }
 
 /**
@@ -111,6 +116,26 @@ export const lowerFirst = (text: string): string => (/^[A-Z][A-Z0-9&]/.test(text
 
 /** The headline leads with comps when the DCF's terminal value is more than this share of enterprise value. */
 export const TERMINAL_SHARE_LIMIT = 0.9;
+
+/**
+ * A two-point band below the limit: the comparables take the lead above 90% and give it back to the DCF only below
+ * 88%. From 88% to 90% inclusive the method the last release published stays, so a terminal share sitting on 90%
+ * (Alphabet's 89.8% at the Dec 11, 2026 close) does not switch method on a small move in rates or price.
+ */
+export const TERMINAL_SHARE_BAND = { low: 0.88, high: TERMINAL_SHARE_LIMIT } as const;
+
+/**
+ * Whether the terminal-value rule has the comparables lead: above the band, yes; below it, no; within it, as it did at
+ * the last release (`published`, the lens's terminalComps). Deterministic, and applying it twice to the same share
+ * gives the same answer, so a release that records its result reads back the lead it published. Null (no finite
+ * share) never leads on this rule.
+ */
+export function terminalRule(terminalShare: number | null, published: boolean): boolean {
+  if (terminalShare === null || !Number.isFinite(terminalShare)) return false;
+  if (terminalShare > TERMINAL_SHARE_BAND.high) return true;
+  if (terminalShare < TERMINAL_SHARE_BAND.low) return false;
+  return published;
+}
 
 export interface HeadlineLens {
   /** The method the headline leads with; none when neither the comparables nor the DCF gives the shares a positive value. */
@@ -152,8 +177,9 @@ const signedMoney = (value: number): string => `${value < 0 ? "−" : ""}$${Math
 /**
  * Where the headline leads: with the comparables for a regulated utility, a managed care insurer, a consolidated
  * captive finance company, any company valued on a different lens, a company whose figures are under review, one with
- * negative EBITDA over the last twelve months, or one whose DCF rests more than 90% on its terminal value. The DCF
- * leads otherwise. Managed care, utilities and captives lead on P/E, the rest on EV / EBITDA.
+ * negative EBITDA over the last twelve months, or one whose DCF rests more than 90% on its terminal value (or from 88%
+ * to 90%, where the comparables led at the last release: terminalRule). The DCF leads otherwise. Managed care,
+ * utilities and captives lead on P/E, the rest on EV / EBITDA.
  */
 export function headlineLens(
   lens: CompanyLens | null | undefined,
@@ -176,8 +202,13 @@ export function headlineLens(
   if (lens?.differentLens) reasons.push(`it is valued on a different lens: ${lowerFirst(lens.differentLens).replace(/\.$/, "")}`);
   if (lens?.review && !lens.reviewKeepsLead) reasons.push(`its ${lens.reviewEdited ? "figures on the assumptions in use fail a check" : "default figures are under review"}: ${lowerFirst(lens.review).replace(/\.$/, "")}`);
   if (figures.ltmEbitda !== null && figures.ltmEbitda < 0) reasons.push("EBITDA over the last twelve months is negative");
-  if (figures.terminalShare !== null && figures.terminalShare > TERMINAL_SHARE_LIMIT) {
-    reasons.push(`the DCF rests ${Math.round(figures.terminalShare * 100)}% on its terminal value`);
+  if (figures.terminalShare !== null && terminalRule(figures.terminalShare, lens?.terminalComps === true)) {
+    reasons.push(
+      figures.terminalShare > TERMINAL_SHARE_LIMIT
+        ? `the DCF rests ${Math.round(figures.terminalShare * 100)}% on its terminal value`
+        : // Within the band: the share is stated truncated to a tenth, so a share just under 90% never reads as 90%.
+          `the DCF rests ${(Math.floor(figures.terminalShare * 1000) / 10).toFixed(1)}% on its terminal value, and the comparables, which took the lead above ${Math.round(TERMINAL_SHARE_BAND.high * 100)}%, keep it until that falls below ${Math.round(TERMINAL_SHARE_BAND.low * 100)}%`,
+    );
   }
   if (reasons.length === 0) return { lead: "dcf", multiple: "evEbitda", reason: null, notMeaningful: null };
   const onEarnings = Boolean(lens?.utility || lens?.managedCare || lens?.captiveFinance);

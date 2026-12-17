@@ -29,7 +29,7 @@ import { DEMO_DIR, readManifest, writeManifest, type GateResult, type ManifestEn
 import { kindDataGates } from "./kindGates";
 import { kindModel, sectorKindOf } from "./kindModel";
 import { extremeReason, headlineOf, knifeEdge, knifeEdgeReason, type Headline, type KnifeEdge } from "./stability";
-import type { CompanyLens } from "../../src/workspace/lens";
+import { terminalRule, type CompanyLens } from "../../src/workspace/lens";
 import type { CompanyValue } from "./refreshLib";
 
 export { dataGates, inputChecks, outputChecks };
@@ -104,7 +104,7 @@ export function bridgeFlag(enterpriseValue: number, equityValue: number, setting
 /** Runs the default models: the DCF must compute, and the LBO solve or say why it cannot. Then the output checks. */
 async function modelChecks(
   snapshot: CompanySnapshot,
-): Promise<{ gate: GateResult; flags: string[]; output: CheckFailure[]; statements: CheckFailure[]; value?: number; dcfGap?: string | null }> {
+): Promise<{ gate: GateResult; flags: string[]; output: CheckFailure[]; statements: CheckFailure[]; value?: number; dcfGap?: string | null; terminalShare?: number | null }> {
   const flags: string[] = [];
   try {
     const data = await assembleWorkspace(snapshot.financials, snapshot.quote, {
@@ -149,7 +149,7 @@ async function modelChecks(
     const dcfGap = dcfGapDriver({ results, quote: snapshot.quote, evToEbitda, acquisitionSinceYearEnd })?.text ?? null;
     // A starting value the history could not set with confidence (an upside one-off in the starting margin).
     const statements = startingValueChecks(data.fieldNotes);
-    return { gate: pass, flags, output, statements, value: dcf.impliedSharePrice, dcfGap };
+    return { gate: pass, flags, output, statements, value: dcf.impliedSharePrice, dcfGap, terminalShare: Number.isFinite(tvShare) ? tvShare : null };
   } catch (error) {
     return { gate: fail(`model error: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`), flags, output: [], statements: [] };
   }
@@ -190,6 +190,7 @@ const lensFor =
       review: entry.review ?? null,
       reviewKeepsLead: entry.reviewKeepsLead === true,
       differentLens: entry.state === "covered-different-lens" && !kindKnown ? (entry.lens ?? entry.reason ?? entry.note ?? null) : null,
+      terminalComps: entry.terminalComps === true,
     };
   };
 
@@ -237,6 +238,7 @@ async function main(): Promise<void> {
       entry.state = dataFailed.length === 0 ? (Object.keys(failures).length === 0 ? "covered" : "pending") : dataFailed.length === 1 && entry.note ? "covered-with-notes" : "pending";
       delete entry.review;
       delete entry.lens;
+      delete entry.terminalComps;
       if ((entry.state === "covered" || entry.state === "covered-with-notes") && checks.length > 0) {
         entry.state = "covered-with-review";
         entry.review = reviewReason(checks)!;
@@ -249,6 +251,12 @@ async function main(): Promise<void> {
     const gates = dataGates(snapshot.financials);
     const flags = dataFlags(snapshot.financials, snapshot.quote?.asOf);
     const model = await modelChecks(snapshot);
+    // The terminal-value rule's lead at this release, from the one the last release recorded (lens.ts, terminalRule):
+    // above 90% the comparables lead, below 88% the DCF, and in between the recorded lead stands. It reads the model's
+    // own terminal share, as the refresh's comparison of model methods does, so a withheld company's is kept current. A
+    // DCF that gives no finite terminal share drops it.
+    if (terminalRule(model.terminalShare ?? null, entry.terminalComps === true)) entry.terminalComps = true;
+    else delete entry.terminalComps;
     gates.models = model.gate;
     flags.push(...model.flags);
     gates.price = snapshot.quote ? pass : fail("no saved price");

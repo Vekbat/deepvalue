@@ -45,6 +45,8 @@ export interface MemberWalk {
   peers: string[];
   /** The starting peers that are neither a saved company nor a saved peer's figures. */
   unresolvedPeers: string[];
+  /** An operating company's base DCF terminal value as a share of enterprise value; null where it is not finite. */
+  terminalShare?: number | null;
 }
 
 const finite = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -89,6 +91,7 @@ async function walkMember(entry: UniverseEntry, savedPeerTickers: ReadonlySet<st
       const results = evaluate(adjusted, snapshot.quote, data.defaults);
       const dcf = results.dcf.base;
       const base = dcf.impliedSharePrice;
+      walk.terminalShare = Number.isFinite(dcf.terminalValue.tvAsPctOfEV) ? dcf.terminalValue.tvAsPctOfEV : null;
       step = "headline";
       const lens = headlineLens(data.lens, { ltmEbitda: adjusted.ltm.incomeStatement?.ebitda ?? adjusted.annual.incomeStatements.at(-1)?.ebitda ?? null, terminalShare: Number.isFinite(dcf.terminalValue.tvAsPctOfEV) ? dcf.terminalValue.tvAsPctOfEV : null });
       if (!finite(base)) walk.badFigures.push(`dcf.impliedSharePrice=${String(base)}`);

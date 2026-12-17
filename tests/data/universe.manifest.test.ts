@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { BUILT_KINDS } from "@/data/kinds";
 import { UNIVERSE } from "@/data/universe";
+import { terminalRule } from "@/workspace/lens";
 import type { MemberWalk } from "./universeWalk";
 
 vi.mock("server-only", () => ({}));
@@ -75,6 +76,24 @@ describe("the universe manifest", () => {
     expect(failing((m) => (m.entry.state === "covered-with-review" && !(m.entry.review ?? "").trim() ? "covered-with-review with an empty review reason" : null))).toEqual([]);
     expect(failing((m) => (m.entry.state === "covered-different-lens" && !(m.entry.lens ?? m.entry.review ?? m.entry.note ?? "").trim() ? "covered-different-lens with no lens reason" : null))).toEqual([]);
     expect(failing((m) => (m.entry.state === "covered-with-notes" && !(m.entry.note ?? "").trim() ? "covered-with-notes with no note" : null))).toEqual([]);
+  });
+
+  it("records each operating member's terminal-value lead as the band reads it back on the saved figures", () => {
+    // The release's recorded lead is a fixed point of the rule on its own figures (lens.ts, terminalRule): above 90% the
+    // comparables lead, below 88% the DCF, and between them the recorded lead. A stale record would change the method.
+    expect(failing((m) => {
+      const recorded = m.entry.terminalComps === true;
+      if (m.kind !== "operating") return recorded ? "a specialist with a terminal-value lead" : null;
+      const share = m.terminalShare ?? null;
+      return terminalRule(share, recorded) === recorded ? null : `recorded ${recorded} at a terminal share of ${share}`;
+    })).toEqual([]);
+    // Dec 11, 2026: Alphabet (89.8%) and Dollar Tree (88.4%) sit inside the band on the DCF, Targa (91.5%) above it.
+    const share = (ticker: string) => walk.find((m) => m.entry.ticker === ticker)!;
+    expect(share("GOOGL").terminalShare).toBeCloseTo(0.89828, 5);
+    expect(share("DLTR").terminalShare).toBeCloseTo(0.8838, 4);
+    expect(share("OKE").terminalShare).toBeCloseTo(0.87767, 5);
+    expect(share("TRGP").terminalShare).toBeCloseTo(0.91519, 5);
+    expect(["GOOGL", "DLTR", "OKE", "TRGP"].map((t) => share(t).entry.terminalComps === true)).toEqual([false, false, false, true]);
   });
 
   it("resolves every member's starting peers to saved companies or saved peer figures", () => {
