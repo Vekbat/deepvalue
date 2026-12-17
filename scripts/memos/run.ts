@@ -28,7 +28,7 @@ import { upCents } from "./budget";
 import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, recordsOf, settleName, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
 import { laneConfig, type LaneConfig } from "./config";
 import { paidAI } from "../refresh/policy";
-import { assemble, BATCH_WINDOW_MS, collectReviewBatch, draft, pendingResult, plan, review, submitReviewBatch, writeRewritten, type DraftState, type LaneResult,
+import { assemble, BATCH_WINDOW_MS, batchRecordProblem, collectReviewBatch, draft, pendingResult, plan, review, submitReviewBatch, writeRewritten, type DraftState, type LaneResult,
   type Plan, type ReviewBatch, type ReviewState, type StaleList } from "./lane";
 import { readMemoSet, type MemoSet } from "../../src/workspace/memoSet";
 import { batchDrafter, batchFailure, sdkBatches } from "./providers/anthropic";
@@ -177,15 +177,24 @@ const stateOf = <T>(name: string): T | null => (existsSync(file(name)) ? read<T>
 /** A run's plan as it saved it, with the settings it ran under and the keys it found. */
 type SavedPlan = Plan & { config: LaneConfig; keys?: { anthropic: boolean; openai: boolean } };
 
-/** The plan and drafts a run left with its batch: enough to check, not a full schema (the run on main wrote them). */
-function pendingState(folder: string, ref: { run: number; attempt: number }): { plan: SavedPlan; drafts: DraftState; batch: ReviewBatch } | null {
+/**
+ * The plan and drafts a run left with its batch, or null when they cannot be read or do not agree with each other and
+ * with the ledger: the batch record must be in the form the lane writes, for that run and attempt, with each request's
+ * custom_id its own; the plan's reviewer, effort and month the batch's; every request one the plan made; and the
+ * drafts' spend and the requests' ceilings must add up to what the run counted in the ledger for that batch. Not a
+ * full schema of the plan and drafts: assemble checks each memo again, down to the digest each verdict was given for.
+ */
+function pendingState(folder: string, ref: { run: number; attempt: number }, counted: number | undefined): { plan: SavedPlan; drafts: DraftState; batch: ReviewBatch } | null {
   const batch = readChecked(folder, "review-batch.json", PendingBatchRecord) as ReviewBatch | null;
-  if (!batch || batch.run !== String(ref.run) || batch.attempt !== String(ref.attempt)) return null;
+  if (!batch || batch.run !== String(ref.run) || batch.attempt !== String(ref.attempt) || batchRecordProblem(batch)) return null;
   try {
     const plan = JSON.parse(readFileSync(join(folder, "plan.json"), "utf8")) as SavedPlan;
     const drafts = JSON.parse(readFileSync(join(folder, "drafts.json"), "utf8")) as DraftState;
+    const held = batch.requests.reduce((sum, r) => sum + r.ceiling, 0);
     const ok = plan.decision === "go" && plan.month === batch.month && Array.isArray(plan.jobs) && Array.isArray(plan.planted) && plan.config?.reviewer?.price &&
+      plan.config.reviewer.mode === "batch" && plan.config.reviewer.model === batch.model && plan.config.reviewer.effort === batch.effort &&
       Array.isArray(drafts.records) && Number.isFinite(drafts.spent) && drafts.spent >= 0 &&
+      counted !== undefined && upCents(drafts.spent + held) === counted &&
       batch.requests.every((r) => r.planted ? plan.planted.some((x) => x.id === r.id && x.ticker === r.ticker) : plan.jobs.some((j) => j.id === r.id && j.ticker === r.ticker));
     return ok ? { plan, drafts, batch } : null;
   } catch {
@@ -226,29 +235,29 @@ async function collectFindStep() {
     output("mode", "plan");
     return;
   }
+  const earlier = runs.find((run) => run.id === target.run);
+  const own = earlier ? recordsOf(earlier, target.attempt) : {};
   const folder = download(target.run, target.artifact);
-  const state = folder ? pendingState(folder, target) : null;
+  const state = folder ? pendingState(folder, target, own.pending) : null;
   if (state) {
     write("collecting.json", { month, target: { run: target.run, attempt: target.attempt }, ...state } satisfies Collecting);
     output("mode", "read");
     return;
   }
   if (clock().getTime() - Date.parse(target.created) < BATCH_WINDOW_MS) {
-    summary(`**Memo lane: no calls.** The review batch run ${target.run} left running could not be read yet; the next run tries again.`);
+    summary(`**Memo lane: no calls.** The review batch run ${target.run} left running could not be read or verified yet; the next run tries again.`);
     output("mode", "wait");
     return;
   }
   // Its reviews are lost; what the earlier run counted for it stands, and its memos stay withdrawn.
-  const earlier = runs.find((run) => run.id === target.run);
-  const own = earlier ? recordsOf(earlier, target.attempt) : {};
   const cents = own.actual ?? own.pending ?? own.reserve;
   if (cents === undefined) {
     summary(`**Memo lane: no calls.** Run ${target.run} left a review batch with no ledger record; the ledger cannot settle it.`);
     output("mode", "wait");
     return;
   }
-  summary(`**Memo lane:** the review batch run ${target.run} left running could not be read a day after it was sent. It is settled at the ${money(cents / 100)} that run counted for it; its memos stay withdrawn for the next run.`);
-  settle(month, target, cents, "unreadable a day after it was sent: settled at what the run counted", "plan");
+  summary(`**Memo lane:** the review batch run ${target.run} left running could not be read or verified a day after it was sent. It is settled at the ${money(cents / 100)} that run counted for it; its memos stay withdrawn for the next run.`);
+  settle(month, target, cents, "unreadable or unverifiable a day after it was sent: settled at what the run counted", "plan");
 }
 
 /** The settle record that replaces an earlier run's count for its review batch, and what this run does next. */

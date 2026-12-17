@@ -7,10 +7,10 @@ vi.mock("server-only", () => ({}));
 
 import { MemoSchema } from "../../src/ai/memo";
 import { batchClient, batchDrafter, batchFailure, readResult, type BatchClient } from "../../scripts/memos/providers/anthropic";
-import { batchCreateFailure, batchLine, fetchBatches, OpenAIError, readBatchRows, readResponse, responsesReviewer, usageOf } from "../../scripts/memos/providers/openai";
+import { batchCreateFailure, batchLine, batchMismatch, fetchBatches, OpenAIError, readBatchRows, readResponse, responsesReviewer, usageOf } from "../../scripts/memos/providers/openai";
 import { actualCost, NO_USAGE } from "../../scripts/memos/budget";
 import { VERDICT_JSON_SCHEMA, VerdictSchema } from "../../scripts/memos/review";
-import { config, savedMemo } from "../helpers/memoLane";
+import { config, REVIEW_SNAPSHOT, savedMemo } from "../helpers/memoLane";
 
 type Row = Anthropic.Messages.MessageBatchIndividualResponse;
 const cfg = config();
@@ -357,26 +357,68 @@ describe("memo lane: OpenAI Batch API", () => {
     expect(batchCreateFailure(new Error("sk-secret"), "create").message).not.toContain("sk-secret");
   });
 
-  it("reads result lines in any order by id: completed ones by their usage, expired, cancelled and errored ones unbilled", () => {
-    const ok = { custom_id: "m001", response: { status_code: 200, body: body() }, error: null };
+  it("reads result lines in any order by id: completed ones by their usage, only expired, cancelled and refused ones unbilled", () => {
+    const model = "gpt-6.3-astra";
+    const answered = (extra: object = {}) => ({ response: { status_code: 200, body: body({ model: REVIEW_SNAPSHOT, ...extra }) }, error: null });
     const lines = [
       JSON.stringify({ custom_id: "m003", response: null, error: { code: "batch_expired", message: "x" } }),
       "not json",
-      JSON.stringify(ok),
+      JSON.stringify({ custom_id: "m001", ...answered() }),
       JSON.stringify({ custom_id: "m002", response: { status_code: 429, body: { error: {} } }, error: null }),
       JSON.stringify({ custom_id: "m004", response: null, error: { code: "batch_cancelled", message: "x" } }),
       JSON.stringify({ custom_id: "m005", response: null, error: { code: "server_error", message: "x" } }),
-      JSON.stringify({ custom_id: "m001", response: { status_code: 200, body: body({ status: "failed" }) }, error: null }),
-      JSON.stringify({ custom_id: "x99", response: { status_code: 200, body: body() }, error: null }),
+      JSON.stringify({ custom_id: "m007", response: { status_code: 500, body: { error: {} } }, error: null }),
     ];
-    const rows = readBatchRows([lines.slice(0, 4).join("\n"), lines.slice(4).join("\n")], new Set(["m001", "m002", "m003", "m004", "m005", "m006"]));
+    const ids = new Set(["m001", "m002", "m003", "m004", "m005", "m006", "m007"]);
+    const read = readBatchRows([lines.slice(0, 4).join("\n"), lines.slice(4).join("\n")], ids, model);
+    expect(read.mismatch).toBeNull();
+    const rows = read.outcomes;
     expect(rows.get("m001")).toMatchObject({ ok: true, value: verdict, usage: { inputTokens: 6000, outputTokens: 2000 } });
     expect(rows.get("m002")).toMatchObject({ ok: false, kind: "errored", usage: NO_USAGE });
     expect(rows.get("m003")).toMatchObject({ ok: false, kind: "expired", usage: NO_USAGE });
     expect(rows.get("m004")).toMatchObject({ ok: false, kind: "canceled", usage: NO_USAGE });
-    expect(rows.get("m005")).toMatchObject({ ok: false, kind: "errored", usage: NO_USAGE });
-    // No line: not in the map, so the lane counts it at its ceiling. A line for a request not sent is ignored.
+    // Any other error code, and a server error with no usage, may have run: unknown, counted at the ceiling.
+    expect(rows.get("m005")).toMatchObject({ ok: false, kind: "errored", usage: null });
+    expect(rows.get("m007")).toMatchObject({ ok: false, kind: "errored", usage: null });
+    // No line: not in the map, so the lane counts it at its ceiling.
     expect(rows.has("m006")).toBe(false);
-    expect(rows.has("x99")).toBe(false);
+  });
+
+  it("counts a malformed line, a second line and a response from another model as unknown with no verdict, and a foreign line as not this batch's", () => {
+    const model = "gpt-6.3-astra";
+    const line = (id: string, extra: object) => JSON.stringify({ custom_id: id, ...extra });
+    const ok = (bodyModel: unknown, text: object = verdict) => ({ response: { status_code: 200, body: body({ model: bodyModel, output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(text) }] }] }) }, error: null });
+    const ids = new Set(["m001", "m002", "m003", "m004", "m005", "m006", "m007"]);
+    const { outcomes: rows, mismatch } = readBatchRows([[
+      // Only a custom_id; an error with no code; an error with an unknown code.
+      line("m001", {}), line("m002", { response: null, error: {} }), line("m003", { response: null, error: { code: "weird_code" } }),
+      // Two lines for one request, with conflicting verdicts.
+      line("m004", ok(REVIEW_SNAPSHOT)), line("m004", ok(REVIEW_SNAPSHOT, { ...verdict, verdict: "reject", rules: [1] })),
+      // Another model, no model, and the model itself.
+      line("m005", ok("gpt-5.9-mini")), line("m006", ok(undefined)), line("m007", ok(model)),
+    ].join("\n")], ids, model);
+    expect(mismatch).toBeNull();
+    for (const id of ["m001", "m002", "m003"]) expect(rows.get(id)).toMatchObject({ ok: false, kind: "errored", usage: null });
+    expect(rows.get("m004")).toEqual({ id: "m004", ok: false, kind: "mismatch", message: "Two result lines for this review", usage: null });
+    for (const id of ["m005", "m006"]) expect(rows.get(id)).toEqual({ id, ok: false, kind: "mismatch", message: "The review did not come from gpt-6.3-astra", usage: null });
+    expect(rows.get("m007")).toMatchObject({ ok: true });
+    // A line for a request this run never sent: the files are not this batch's.
+    const foreign = readBatchRows([line("m001", ok(REVIEW_SNAPSHOT)) + "\n" + line("r9-a1-m001-" + "0".repeat(32), ok(REVIEW_SNAPSHOT))], new Set(["m001"]), model);
+    expect(foreign.mismatch).toBe("a result line names a request this run did not send");
+  });
+
+  it("tells a batch that is not the one sent by its id, input file, endpoint, run, attempt or month", () => {
+    const sent = { batch: "batch_abc123", inputFile: "file-in", run: "101", attempt: "1", month: "2026-12" };
+    const found = { id: "batch_abc123", status: "completed", input_file_id: "file-in", endpoint: "/v1/responses", metadata: { run: "101", attempt: "1", month: "2026-12" } };
+    expect(batchMismatch(found, sent)).toBeNull();
+    expect(batchMismatch(found, { ...sent, batch: null })).toBeNull();
+    expect(batchMismatch({ ...found, id: "batch_other" }, sent)).toBe("it is batch_other, not batch_abc123");
+    expect(batchMismatch({ ...found, id: "../files" }, { ...sent, batch: null })).toBe("its id is not a batch id");
+    expect(batchMismatch({ ...found, input_file_id: "file-b" }, sent)).toBe("its input file is not the one this run uploaded");
+    expect(batchMismatch({ ...found, input_file_id: undefined }, sent)).toBe("its input file is not the one this run uploaded");
+    expect(batchMismatch({ ...found, endpoint: "/v1/chat/completions" }, sent)).toBe("its endpoint is not /v1/responses");
+    for (const metadata of [{ run: "102", attempt: "1", month: "2026-12" }, { run: "101", attempt: "2", month: "2026-12" }, { run: "101", attempt: "1", month: "2027-01" }, null]) {
+      expect(batchMismatch({ ...found, metadata }, sent)).toBe("its run, attempt or month is not this run's");
+    }
   });
 });

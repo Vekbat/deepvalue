@@ -82,8 +82,9 @@ export const PlanKeys = z.object({ keys: z.object({ anthropic: z.boolean(), open
 /** The review batch a run left running, as it saved it (scripts/memos/lane.ts, ReviewBatch). */
 export const PendingBatchRecord = z.object({
   schema: z.literal(1), run: z.string(), attempt: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/), submitted: z.iso.datetime(),
-  model: z.string(), effort, created: z.literal("yes"), inputFile: z.string().nullable(), batch: z.string().min(1), status: z.string().nullable(),
-  requests: z.array(z.object({ id: z.string(), ticker: z.string(), planted: z.boolean(), ceiling: money })).min(1),
+  model: z.string(), effort, created: z.literal("yes"), inputFile: z.string().min(1), batch: z.string().regex(/^batch_[A-Za-z0-9]+$/), status: z.string().nullable(),
+  requests: z.array(z.object({ id: z.string(), ticker: z.string(), planted: z.boolean(), ceiling: money, digest: z.string().regex(/^[a-f0-9]{64}$/),
+    customId: z.string().min(1) })).min(1),
   unsent: z.array(z.object({ id: z.string(), ticker: z.string(), planted: z.boolean(), status: z.literal("failed"),
     attempts: z.array(z.object({ kind: z.string(), detail: z.array(z.string()) })), effort: effort.optional() })),
   failure: z.object({ kind: z.string(), message: z.string() }).optional(),

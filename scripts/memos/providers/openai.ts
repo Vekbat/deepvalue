@@ -14,8 +14,14 @@
 // connection, a server error, a body that cannot be read, usage missing or
 // malformed) is unknown, and the lane counts it at its ceiling.
 // Billing, batch: a request that completed is billed by the usage in its
-// result line; an expired, cancelled or errored request is not billed; a
-// request with no result line once the batch has ended is unknown.
+// result line; an expired or cancelled request, and one the API refused with
+// an HTTP 4xx status, is not billed; any other error, a line with no response
+// or error, a second line for one request, and a request with no result line
+// once the batch has ended are unknown.
+// A batch or a line that is not the lane's (another batch id, input file,
+// endpoint, run, attempt or month; a request id this run did not send; a
+// response from another model) is a mismatch: every request it touches counts
+// at its ceiling and has no verdict.
 // =============================================================================
 
 import type { Reviewer } from "../config";
@@ -35,6 +41,7 @@ interface ResponseUsage {
 }
 
 export interface ResponseBody {
+  model?: string;
   status?: string;
   incomplete_details?: { reason?: string } | null;
   error?: { code?: string } | null;
@@ -153,6 +160,9 @@ export function responsesReviewer(reviewer: Reviewer, apiKey: string, fetchImpl:
 export interface OpenAIBatch {
   id: string;
   status: string;
+  input_file_id?: string | null;
+  endpoint?: string | null;
+  metadata?: Record<string, string> | null;
   output_file_id?: string | null;
   error_file_id?: string | null;
   request_counts?: { total?: number; completed?: number; failed?: number } | null;
@@ -160,6 +170,31 @@ export interface OpenAIBatch {
 
 /** Statuses after which a batch runs nothing more and its files are final. */
 export const BATCH_ENDED: ReadonlySet<string> = new Set(["completed", "expired", "cancelled", "failed"]);
+
+/** A batch id as OpenAI writes it. */
+export const BATCH_ID = /^batch_[A-Za-z0-9]+$/;
+/** The endpoint every review request in a batch goes to. */
+export const BATCH_ENDPOINT = "/v1/responses";
+
+/** What identifies the batch a run sent: its id once known, the file it uploaded, and the run, attempt and month it is for. */
+export interface SentBatch { batch: string | null; inputFile: string | null; run: string; attempt: string; month: string }
+
+/**
+ * Why a batch OpenAI returned is not the one the run sent, or null: its id (when the run knows it), input file,
+ * endpoint and the run, attempt and month the run put in its metadata must all match.
+ */
+export function batchMismatch(found: OpenAIBatch, sent: SentBatch): string | null {
+  if (!BATCH_ID.test(found.id)) return "its id is not a batch id";
+  if (sent.batch !== null && found.id !== sent.batch) return `it is ${found.id}, not ${sent.batch}`;
+  if (!sent.inputFile || found.input_file_id !== sent.inputFile) return "its input file is not the one this run uploaded";
+  if (found.endpoint !== BATCH_ENDPOINT) return `its endpoint is not ${BATCH_ENDPOINT}`;
+  const meta = found.metadata ?? {};
+  if (meta.run !== sent.run || meta.attempt !== sent.attempt || meta.month !== sent.month) return "its run, attempt or month is not this run's";
+  return null;
+}
+
+/** Whether a response came from the configured model: the model itself or one of its dated snapshots. */
+export const fromModel = (body: ResponseBody, model: string) => typeof body.model === "string" && (body.model === model || body.model.startsWith(model + "-"));
 
 export interface ReviewBatchClient {
   /** Uploads the requests, one JSON object per line, as a file for a batch. */
@@ -177,8 +212,8 @@ export class OpenAIError extends Error {
   constructor(readonly status: number) { super(status ? `OpenAI returned HTTP ${status}` : "OpenAI could not be reached, or did not answer in time"); }
 }
 
-/** One request line of a review batch. */
-export const batchLine = (reviewer: Reviewer, job: Job) => JSON.stringify({ custom_id: job.id, method: "POST", url: "/v1/responses", body: responsesBody(reviewer, job) });
+/** One request line of a review batch: `job.id` is the request's custom_id. */
+export const batchLine = (reviewer: Reviewer, job: Job) => JSON.stringify({ custom_id: job.id, method: "POST", url: BATCH_ENDPOINT, body: responsesBody(reviewer, job) });
 
 /** The Batch API through `fetch`: one HTTP request per call, never retried here. */
 export function fetchBatches(apiKey: string, fetchImpl: Fetch = fetch, timeoutMs = 120_000): ReviewBatchClient {
@@ -211,7 +246,7 @@ export function fetchBatches(apiKey: string, fetchImpl: Fetch = fetch, timeoutMs
       return { id: body.id };
     },
     create: (inputFile, metadata) => json("/batches", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ input_file_id: inputFile, endpoint: "/v1/responses", completion_window: "24h", metadata }) }),
+      body: JSON.stringify({ input_file_id: inputFile, endpoint: BATCH_ENDPOINT, completion_window: "24h", metadata }) }),
     retrieve: (id) => json(`/batches/${encodeURIComponent(id)}`),
     cancel: (id) => json(`/batches/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
     content: async (fileId) => (await call(`/files/${encodeURIComponent(fileId)}/content`)).text(),
@@ -224,36 +259,57 @@ interface BatchRow {
   error?: { code?: unknown; message?: unknown } | null;
 }
 
+/** An ended batch's result lines read: an outcome per request id, and why the lines are not this batch's, if they are not. */
+export interface BatchRows { outcomes: Map<string, Outcome>; mismatch: string | null }
+
+const unknown = (id: string, kind: FailureKind, message: string): Outcome => ({ id, ok: false, kind, message, usage: null });
+
 /**
- * The result lines of an ended batch (its output and error files) as outcomes, by request id. Lines arrive in any
- * order and are matched by custom_id; a line for a request not sent, a second line for one, and a line that cannot
- * be read are ignored. A request with no line here is not in the map: the caller counts it as unknown.
+ * The result lines of an ended batch (its output and error files) as outcomes, by request id (the custom_id). Lines
+ * arrive in any order and are matched by custom_id. A line that cannot be read is skipped: its request then has no
+ * line. A request with no line is not in the map, and the caller counts it as unknown. A second line for a request
+ * makes it unknown, with no verdict, whatever either says. A line for a request this run did not send means the
+ * files are not this batch's (`mismatch`): the caller then trusts none of them.
  */
-export function readBatchRows(files: readonly string[], ids: ReadonlySet<string>): Map<string, Outcome> {
+export function readBatchRows(files: readonly string[], ids: ReadonlySet<string>, model: string): BatchRows {
   const outcomes = new Map<string, Outcome>();
+  const twice = new Set<string>();
+  let mismatch: string | null = null;
   for (const text of files) {
     for (const line of text.split("\n")) {
       if (!line.trim()) continue;
       let row: BatchRow;
       try { row = JSON.parse(line) as BatchRow; } catch { continue; }
-      const id = typeof row?.custom_id === "string" ? row.custom_id : null;
-      if (!id || !ids.has(id) || outcomes.has(id)) continue;
-      const response = row.response;
-      if (response && typeof response === "object" && typeof response.status_code === "number") {
-        const body = (response.body && typeof response.body === "object" ? response.body : {}) as ResponseBody;
-        if (response.status_code === 200) { outcomes.set(id, readResponse(id, body)); continue; }
-        // A request the API answered with an error: billed only by any usage it reports.
-        outcomes.set(id, { id, ok: false, kind: statusKind(response.status_code), message: `The reviewer returned HTTP ${response.status_code}`, usage: usageOf(body) ?? NO_USAGE });
-        continue;
-      }
-      const code = typeof row.error?.code === "string" ? row.error.code : "";
-      // Expired, cancelled and errored requests are not billed.
-      outcomes.set(id, code === "batch_expired" ? { id, ok: false, kind: "expired", message: "The batch expired before this review ran", usage: NO_USAGE }
-        : code === "batch_cancelled" ? { id, ok: false, kind: "canceled", message: "The batch was cancelled before this review ran", usage: NO_USAGE }
-        : { id, ok: false, kind: "errored", message: `The review was not run (${code || "no code given"})`, usage: NO_USAGE });
+      if (!row || typeof row !== "object") continue;
+      const id = typeof row.custom_id === "string" ? row.custom_id : null;
+      if (!id) continue;
+      if (!ids.has(id)) { mismatch ??= "a result line names a request this run did not send"; continue; }
+      if (outcomes.has(id)) { twice.add(id); continue; }
+      outcomes.set(id, readRow(id, row, model));
     }
   }
-  return outcomes;
+  for (const id of twice) outcomes.set(id, unknown(id, "mismatch", "Two result lines for this review"));
+  return { outcomes, mismatch };
+}
+
+/** One result line as an outcome. */
+function readRow(id: string, row: BatchRow, model: string): Outcome {
+  const response = row.response;
+  if (response && typeof response === "object" && typeof response.status_code === "number") {
+    const body = (response.body && typeof response.body === "object" ? response.body : {}) as ResponseBody;
+    if (response.status_code === 200) {
+      if (!fromModel(body, model)) return unknown(id, "mismatch", `The review did not come from ${model}`);
+      return readResponse(id, body);
+    }
+    // A request the API refused (HTTP 4xx) was not billed unless it reports usage; any other answer may have run.
+    const refused = response.status_code >= 400 && response.status_code < 500;
+    return { id, ok: false, kind: statusKind(response.status_code), message: `The reviewer returned HTTP ${response.status_code}`, usage: usageOf(body) ?? (refused ? NO_USAGE : null) };
+  }
+  const code = typeof row.error?.code === "string" ? row.error.code : "";
+  // Only an expired or cancelled request is known not to have run; any other error, or none given, is unknown.
+  if (code === "batch_expired") return { id, ok: false, kind: "expired", message: "The batch expired before this review ran", usage: NO_USAGE };
+  if (code === "batch_cancelled") return { id, ok: false, kind: "canceled", message: "The batch was cancelled before this review ran", usage: NO_USAGE };
+  return unknown(id, "errored", `The review was not run (${code || "no response and no error code given"})`);
 }
 
 /**

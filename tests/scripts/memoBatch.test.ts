@@ -16,7 +16,7 @@ import { ledgerName, readLedger, settleName, type LedgerRun } from "../../script
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { OpenAIError, type OpenAIBatch, type ReviewBatchClient } from "../../scripts/memos/providers/openai";
 import { REVIEW_SYSTEM, type Verdict } from "../../scripts/memos/review";
-import { approve, config, KEYS, mockDrafter, NAMES, reject, SAVED, staleList } from "../helpers/memoLane";
+import { approve, config, KEYS, mockDrafter, NAMES, reject, requestIdOf, REVIEW_SNAPSHOT, SAVED, staleList } from "../helpers/memoLane";
 
 const TICKERS = ["AAPL", "ABBV", "ABNB", "ABT", "ACGL", "ACN"];
 const START = Date.parse("2026-12-18T15:00:00Z");
@@ -36,13 +36,16 @@ function fakeOpenAI(c: ReturnType<typeof clock>, options: { endsAfter?: number; 
   let created: number | null = null;
   let cancelled = false;
   const ids = () => (calls.upload[0] ?? "").split("\n").filter(Boolean).map((line) => (JSON.parse(line) as { custom_id: string }).custom_id);
-  const fate = (id: string): Fate => options.fate?.(id) ?? (id.startsWith("p") ? "reject" : "approve");
+  // Fates are by review id: the custom_id carries the run, attempt and digest around it.
+  const fate = (customId: string): Fate => { const id = requestIdOf(customId); return options.fate?.(id) ?? (id.startsWith("p") ? "reject" : "approve"); };
   const status = () => cancelled ? "cancelled" : created !== null && c.at() - created >= (options.endsAfter ?? 10 * MIN) ? options.final ?? "completed" : "in_progress";
-  const view = (): OpenAIBatch => {
-    const s = status(), ended = ["completed", "expired", "cancelled", "failed"].includes(s);
-    return { id: "batch_1", status: s, output_file_id: ended && s !== "failed" ? "file-out" : null, error_file_id: ended ? "file-err" : null };
+  /** The batch as OpenAI reports it: its id, the file it was made from, its endpoint and the metadata it was created with. */
+  const view = (s = status()): OpenAIBatch => {
+    const ended = ["completed", "expired", "cancelled", "failed"].includes(s);
+    return { id: "batch_1", status: s, input_file_id: "file-in", endpoint: "/v1/responses", metadata: calls.create[0]?.metadata ?? null,
+      output_file_id: ended && s !== "failed" ? "file-out" : null, error_file_id: ended ? "file-err" : null };
   };
-  const body = (verdict: Verdict, extra: object = {}) => ({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(verdict) }] }],
+  const body = (verdict: Verdict, extra: object = {}) => ({ model: REVIEW_SNAPSHOT, status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(verdict) }] }],
     usage: { input_tokens: 6000, output_tokens: 3000, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: options.reasoning ?? 2500 } }, ...extra });
   const line = (id: string): { out?: object; err?: object } => {
     const f = fate(id);
@@ -69,7 +72,7 @@ function fakeOpenAI(c: ReturnType<typeof clock>, options: { endsAfter?: number; 
       return (file === "file-out" ? rows.map((r) => r.out) : rows.map((r) => r.err)).filter(Boolean).reverse().map((r) => JSON.stringify(r)).join("\n") + "\n";
     },
   };
-  return { client, calls, requests: () => calls.upload[0]!.split("\n").filter(Boolean).map((l) => JSON.parse(l) as { custom_id: string; method: string; url: string; body: Record<string, unknown> }) };
+  return { client, calls, view, requests: () => calls.upload[0]!.split("\n").filter(Boolean).map((l) => JSON.parse(l) as { custom_id: string; method: string; url: string; body: Record<string, unknown> }) };
 }
 
 /** Plans and drafts in batch mode; the default price unless `env` sets one. */
@@ -91,7 +94,9 @@ describe("memo lane: reviews through one OpenAI batch", () => {
     const c = clock(), api = fakeOpenAI(c, { endsAfter: 40 * MIN }), saved: ReviewBatch[] = [];
     const { batch, reviews } = await submit(p, drafts, stale, cfg, api.client, c, saved);
     const requests = api.requests();
-    expect(requests.map((r) => r.custom_id)).toEqual(["p1", "p2", "p3", ...p.jobs.map((j) => j.id)]);
+    expect(requests.map((r) => requestIdOf(r.custom_id))).toEqual(["p1", "p2", "p3", ...p.jobs.map((j) => j.id)]);
+    // Each custom_id is unique to this run and attempt, and carries the digest of its exact request.
+    expect(requests.map((r) => r.custom_id)).toEqual(batch.requests.map((r) => `r101-a1-${r.id}-${r.digest.slice(0, 32)}`));
     for (const r of requests) {
       expect(r).toMatchObject({ method: "POST", url: "/v1/responses" });
       expect(r.body).toMatchObject({ model: "gpt-6.3-astra", reasoning: { effort: "medium" }, max_output_tokens: 25_000, store: false, prompt_cache_options: { mode: "explicit" } });
@@ -116,7 +121,7 @@ describe("memo lane: reviews through one OpenAI batch", () => {
     expect(result.spend.total).toBeLessThan(result.reserved);
   });
 
-  it("bills completed reviews by usage, leaves expired, cancelled and errored ones unbilled and their memos withdrawn, and counts a missing line at its ceiling", async () => {
+  it("bills completed reviews by usage, leaves expired and cancelled ones unbilled and their memos withdrawn, and counts a missing line or a server error at its ceiling", async () => {
     const { cfg, p, drafts, stale } = await drafted(TICKERS);
     const [m1, m2, m3, m4, m5] = p.jobs.map((j) => j.id);
     const fates: Record<string, Fate> = { [m2!]: "expired", [m3!]: "missing", [m4!]: "http500", [m5!]: "cancelled" };
@@ -125,18 +130,17 @@ describe("memo lane: reviews through one OpenAI batch", () => {
     const record = (id: string) => reviews!.records.find((r) => r.id === id)!;
     expect(record(m1!).status).toBe("reviewed");
     expect(record(m2!)).toMatchObject({ status: "failed", attempts: [{ kind: "expired" }] });
-    expect(record(m4!)).toMatchObject({ status: "failed", attempts: [{ kind: "errored", detail: ["The reviewer returned HTTP 500"] }] });
+    expect(record(m4!)).toMatchObject({ status: "failed", attempts: [{ kind: "errored", detail: ["The reviewer returned HTTP 500", "billing unknown, counted at its ceiling"] }] });
     expect(record(m5!)).toMatchObject({ status: "failed", attempts: [{ kind: "canceled" }] });
     expect(record(m3!)).toMatchObject({ status: "failed", attempts: [{ kind: "timeout", detail: ["No result line was read for this review", "billing unknown, counted at its ceiling"] }] });
-    // Only the missing line is unknown; the expired, cancelled and errored ones cost nothing.
-    const ceiling = api.requests().find((r) => r.custom_id === m3)!;
-    const m3Ceiling = reviewCeiling(cfg.reviewer, REVIEW_SYSTEM, ceiling.body.input as string);
-    expect(reviews!.unknown.requests).toBe(1);
-    expect(reviews!.unknown.dollars).toBeCloseTo(m3Ceiling, 9);
+    // The missing line and the server error are unknown, at their ceilings; the expired and cancelled ones cost nothing.
+    const ceilingOf = (id: string) => reviewCeiling(cfg.reviewer, REVIEW_SYSTEM, api.requests().find((r) => requestIdOf(r.custom_id) === id)!.body.input as string);
+    expect(reviews!.unknown.requests).toBe(2);
+    expect(reviews!.unknown.dollars).toBeCloseTo(ceilingOf(m3!) + ceilingOf(m4!), 9);
     const billed = actualCost(cfg.reviewer.price!, { inputTokens: 6000, outputTokens: 3000, cachedInputTokens: 0, cacheWriteTokens: 0 });
     const answered = reviews!.records.filter((r) => r.status === "reviewed").length;
     expect(answered).toBe(3 + p.jobs.length - 4);
-    expect(reviews!.spent).toBeCloseTo(answered * billed + m3Ceiling, 9);
+    expect(reviews!.spent).toBeCloseTo(answered * billed + ceilingOf(m3!) + ceilingOf(m4!), 9);
     // No retry in batch mode: the failed memos stay withdrawn for the next run, and with more than 20% failed none publishes.
     const result = await assemble({ plan: p, drafts, reviews: reviews!, stale, saved: SAVED, config: cfg, savedOn: "2026-12-18" });
     expect(result.decision).toBe("none");
@@ -289,7 +293,7 @@ describe("memo lane: a review batch collected by a later run", () => {
     const a = await runA(48 * HOUR);
     a.c.advance(BATCH_WINDOW_MS);
     // The cancel leaves it cancelling past the grace period: nothing more can be read, so every review is final, at its ceiling.
-    a.api.client.cancel = async () => { a.api.calls.cancel++; return { id: "batch_1", status: "cancelling" }; };
+    a.api.client.cancel = async () => { a.api.calls.cancel++; return a.api.view("cancelling"); };
     const stuck = await collectReviewBatch(a.carried.batch, a.carried.plan.config, a.api.client, { now: a.c.now, sleep: a.c.sleep, graceMs: 10 * MIN });
     expect(a.api.calls.cancel).toBe(1);
     expect(stuck.reviews!.unknown.requests).toBe(a.sent.batch.requests.length);
@@ -315,6 +319,140 @@ describe("memo lane: a review batch collected by a later run", () => {
     // An actual record ends with the job.
     const done = { ...run, artifacts: [ledgerName("2026-12", "7", "1", "actual", 4200)] };
     expect(readLedger([done], "2027-01", new Date("2027-01-01T12:00:00Z")).entries).toEqual([]);
+  });
+});
+
+describe("memo lane: a review counts only for the request it answers", () => {
+  /** Run 101 sends the batch and stops waiting; what it leaves is carried as JSON to the run that collects it. */
+  async function leftRunning(options: Parameters<typeof fakeOpenAI>[1] = {}) {
+    const lane = await drafted(TICKERS);
+    const c = clock(), api = fakeOpenAI(c, { endsAfter: 5 * HOUR, ...options });
+    const sent = await submit(lane.p, lane.drafts, lane.stale, lane.cfg, api.client, c);
+    const carried = JSON.parse(JSON.stringify({ plan: { ...lane.p, config: lane.cfg }, drafts: lane.drafts, batch: sent.batch })) as
+      { plan: Plan & { config: typeof lane.cfg }; drafts: DraftState; batch: ReviewBatch };
+    c.advance(6 * HOUR);
+    const collect = (client: ReviewBatchClient = api.client, carry = carried) => collectReviewBatch(carry.batch, carry.plan.config, client, { now: c.now, sleep: c.sleep });
+    const assembled = (reviews: Awaited<ReturnType<typeof collect>>["reviews"], carry = carried) => assemble({ plan: carry.plan, drafts: carry.drafts, reviews: reviews!,
+      stale: lane.stale, saved: SAVED, config: carry.plan.config, savedOn: "2026-12-18", collected: { run: "101", attempt: "1" } });
+    return { ...lane, c, api, sent, carried, collect, assembled };
+  }
+  const held = (batch: ReviewBatch) => batch.requests.reduce((sum, r) => sum + r.ceiling, 0);
+
+  it("publishes a collected batch that is exactly the one sent (the baseline for the cases below)", async () => {
+    const a = await leftRunning();
+    const { reviews } = await a.collect();
+    expect((await a.assembled(reviews)).decision).toBe("publish");
+  });
+
+  it.each([
+    ["another batch id", { id: "batch_B" }],
+    ["another input file", { input_file_id: "file-B" }],
+    ["another run's metadata", { metadata: { run: "99", attempt: "1", month: "2026-12" } }],
+    ["another endpoint", { endpoint: "/v1/chat/completions" }],
+  ])("refuses a completed batch with %s: every review at its ceiling, no verdict, nothing published", async (_, other) => {
+    const a = await leftRunning();
+    const replay: ReviewBatchClient = { ...a.api.client, retrieve: async () => ({ ...a.api.view("completed"), ...other }) };
+    const { batch, reviews } = await a.collect(replay);
+    expect(batch.mismatch).toMatch(/^OpenAI returned a batch that is not this run's: /);
+    expect(reviews!.records.filter((r) => r.status === "reviewed")).toEqual([]);
+    expect(reviews!.records.filter((r) => batch.requests.some((q) => q.id === r.id)).every((r) => r.attempts[0]!.kind === "mismatch")).toBe(true);
+    expect(reviews!.unknown.requests).toBe(batch.requests.length);
+    expect(reviews!.spent).toBeCloseTo(held(batch), 9);
+    expect(a.api.calls.content).toEqual([]);
+    const result = await a.assembled(reviews);
+    expect(result.decision).toBe("none");
+    expect(result.records).toEqual({});
+  });
+
+  it("refuses results from another model, and a batch whose create answer is not this run's", async () => {
+    const a = await leftRunning();
+    const other: ReviewBatchClient = { ...a.api.client, content: async (file) => (await a.api.client.content(file)).replaceAll(REVIEW_SNAPSHOT, "gpt-5.9-mini") };
+    const { reviews } = await a.collect(other);
+    expect(reviews!.records.filter((r) => r.status === "reviewed")).toEqual([]);
+    expect((await a.assembled(reviews)).decision).toBe("none");
+    // At creation: an answer for another run's batch leaves its id untrusted, and every review at its ceiling.
+    const lane = await drafted(TICKERS.slice(0, 2));
+    const c = clock(), api = fakeOpenAI(c);
+    const wrong: ReviewBatchClient = { ...api.client, create: async (file, metadata) => ({ ...(await api.client.create(file, metadata)), metadata: { run: "7", attempt: "1", month: "2026-12" } }) };
+    const made = await submit(lane.p, lane.drafts, lane.stale, lane.cfg, wrong, c);
+    expect(made.batch).toMatchObject({ created: "unknown", batch: null });
+    expect(made.batch.mismatch).toMatch(/^OpenAI answered the create with a batch that is not this run's/);
+    expect(made.reviews!.unknown.requests).toBe(made.batch.requests.length);
+    expect(api.calls.retrieve).toBe(0);
+  });
+
+  it("replays of another run's results are not read: the request ids are unique to each run", async () => {
+    const a = await leftRunning();
+    // The same reviews, under the custom_ids another run (99) would have used.
+    const replay: ReviewBatchClient = { ...a.api.client, content: async (file) => (await a.api.client.content(file)).replaceAll('"r101-a1-', '"r99-a1-') };
+    const { batch, reviews } = await a.collect(replay);
+    expect(batch.mismatch).toBe("The batch's results are not this run's: a result line names a request this run did not send");
+    expect(reviews!.records.filter((r) => r.status === "reviewed")).toEqual([]);
+    expect(reviews!.spent).toBeCloseTo(held(batch), 9);
+  });
+
+  it("gives no verdict to a review answered twice, even when both lines agree", async () => {
+    const a = await leftRunning();
+    const twice: ReviewBatchClient = { ...a.api.client, content: async (file) => {
+      const text = await a.api.client.content(file);
+      // A second, conflicting line for planted review p1: an approval.
+      const p1 = text.split("\n").find((line) => line.includes('-p1-'));
+      return p1 ? text + p1.replace(/\\"verdict\\":\\"reject\\"/, '\\"verdict\\":\\"approve\\"') + "\n" : text;
+    } };
+    const { reviews } = await a.collect(twice);
+    expect(reviews!.records.find((r) => r.id === "p1")).toMatchObject({ status: "failed", attempts: [{ kind: "mismatch", detail: ["Two result lines for this review", "billing unknown, counted at its ceiling"] }] });
+    const result = await a.assembled(reviews);
+    expect(result.decision).toBe("none");
+    expect(result.reasons.join(" ")).toMatch(/planted \w+ fault was not reviewed/);
+  });
+
+  it("refuses a verdict for a draft edited after its review was sent, and two records for one request", async () => {
+    const a = await leftRunning();
+    const { reviews } = await a.collect();
+    const edited = structuredClone(a.carried);
+    const record = edited.drafts.records.find((r) => r.status === "drafted")!;
+    record.memo!.summary = record.memo!.summary.replace(/\.$/, ", and more.");
+    const result = await a.assembled(reviews, edited);
+    expect(result.decision).toBe("none");
+    expect(result.records).toEqual({});
+    expect(result.reasons.join(" ")).toContain(`The review of ${record.id} is not of the request it answers (its digest differs), so nothing is published.`);
+    expect(result.memos.find((m) => m.ticker === record.ticker)!.detail.join(" ")).toContain("mismatch: the verdict is not for this draft, evidence, basis, model and effort");
+    // The same verdict, also refused after a change of model or effort in the recorded plan.
+    const effort = structuredClone(a.carried);
+    effort.plan.config = { ...effort.plan.config, reviewer: { ...effort.plan.config.reviewer, effort: "high" } };
+    expect((await a.assembled(reviews, effort)).decision).toBe("none");
+    // A second review record for one request: neither verdict is trusted.
+    const doubled = { ...reviews!, records: [...reviews!.records, { ...reviews!.records.at(-1)!, verdict: approve() }] };
+    const twice = await a.assembled(doubled);
+    expect(twice.decision).toBe("none");
+    expect(twice.reasons.join(" ")).toMatch(/^Two records for one request \(m\d{3}\)/);
+  });
+
+  it("collects at no less than the verified Batch rate, whatever price the earlier run's record says", async () => {
+    const a = await leftRunning();
+    const honest = await a.collect();
+    const cheap = structuredClone(a.carried);
+    cheap.plan.config.reviewer.price = { input: 0, output: 0, cache: { read: 0, write: 0 } };
+    const lowered = await a.collect(a.api.client, cheap);
+    expect(lowered.reviews!.spent).toBeGreaterThan(0);
+    expect(lowered.reviews!.spent).toBeCloseTo(honest.reviews!.spent, 9);
+  });
+
+  it.each([
+    ["the review deadline passes", 2 * HOUR, 3 * HOUR, "timeout", "Not sent: the review deadline had passed"],
+    ["the billing month changes", 12 * HOUR, 9 * HOUR + 1, "cap", "Not sent: the billing month changed during the run"],
+  ] as const)("creates no batch when %s during the upload", async (_, wait, takes, kind, detail) => {
+    const lane = await drafted(TICKERS.slice(0, 2));
+    // 15:00 on Dec 31: an upload that takes long enough crosses the deadline, or midnight into January.
+    const c = clock(Date.parse("2026-12-31T15:00:00Z")), api = fakeOpenAI(c);
+    const slow: ReviewBatchClient = { ...api.client, upload: async (jsonl) => { c.advance(takes); return api.client.upload(jsonl); } };
+    const { batch, reviews } = await submitReviewBatch(lane.p, lane.drafts, lane.stale.rewrite, lane.cfg, slow,
+      { deadline: new Date(c.at() + wait), run: "101", attempt: "1", now: c.now, sleep: c.sleep, save: () => {} });
+    expect(api.calls.upload).toHaveLength(1);
+    expect(api.calls.create).toEqual([]);
+    expect(batch).toMatchObject({ created: "no", batch: null, requests: [] });
+    expect(reviews!.records.every((r) => r.attempts[0]!.kind === kind && r.attempts[0]!.detail[0] === detail)).toBe(true);
+    expect(reviews!.spent).toBe(0);
   });
 });
 

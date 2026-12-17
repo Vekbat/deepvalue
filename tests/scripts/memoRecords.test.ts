@@ -14,7 +14,8 @@ import { ledgerName, LedgerError, readLedger, settleName, type LedgerRun } from 
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import type { ReviewBatchClient } from "../../scripts/memos/providers/openai";
 import { latestResult, pendingArtifact, pendingBatches, ResultRecord, resultArtifact } from "../../scripts/memos/records";
-import { approve, config, KEYS, mockDrafter, NAMES, reject, SAVED, staleList } from "../helpers/memoLane";
+import { upCents } from "../../scripts/memos/budget";
+import { approve, config, KEYS, mockDrafter, NAMES, reject, requestIdOf, REVIEW_SNAPSHOT, SAVED, staleList } from "../helpers/memoLane";
 
 const REPO = "Vekbat/deepvalue";
 // Every step here, in this process and in run.ts, reads one fixed clock (tests/helpers/fixedClock.mjs), whatever the real date.
@@ -179,6 +180,8 @@ describe("memo lane: the weekly status reads only a verified record of a run on 
 });
 
 describe("memo lane: the collect step", () => {
+  /** What identifies run 200's batch to OpenAI: the file it uploaded, the endpoint, and the run, attempt and month. */
+  const IDENTITY = { input_file_id: "file-in", endpoint: "/v1/responses", metadata: { run: "200", attempt: "1", month: MONTH } };
   /** Run 200's pending record, from a real plan, drafts and batch submission against a fake Batch API. */
   async function pendingRun(endsAt: "running" | "completed") {
     const stale = staleList(["AAPL", "ABBV"]);
@@ -186,18 +189,17 @@ describe("memo lane: the collect step", () => {
     const p = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "c", month: MONTH });
     const drafts = await draft(p, stale.rewrite, cfg, mockDrafter().provider, { deadline: new Date(NOW + 3_600_000), classify: batchFailure, now: testNow });
     let uploaded = "";
+    const view = (status: string) => ({ id: "batch_77", status, ...IDENTITY });
     const client: ReviewBatchClient = {
       upload: async (jsonl) => { uploaded = jsonl; return { id: "file-in" }; },
-      create: async () => ({ id: "batch_77", status: "in_progress" }),
-      retrieve: async () => ({ id: "batch_77", status: "in_progress" }),
-      cancel: async () => ({ id: "batch_77", status: "cancelling" }), content: async () => "",
+      create: async () => view("in_progress"), retrieve: async () => view("in_progress"), cancel: async () => view("cancelling"), content: async () => "",
     };
     let t = NOW;
     const { batch } = await submitReviewBatch(p, drafts, stale.rewrite, cfg, client, { deadline: new Date(NOW + 1000), run: "200", attempt: "1",
       now: () => new Date(t), sleep: async (ms) => { t += Math.max(ms, 1); }, save: () => {} });
     // What the fake OpenAI answers when the next run reads the batch.
     const rows = uploaded.split("\n").filter(Boolean).map((line) => (JSON.parse(line) as { custom_id: string }).custom_id).map((id) => JSON.stringify({ custom_id: id,
-      response: { status_code: 200, body: { status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(id.startsWith("p") ? reject() : approve()) }] }],
+      response: { status_code: 200, body: { model: REVIEW_SNAPSHOT, status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(requestIdOf(id).startsWith("p") ? reject() : approve()) }] }],
         usage: { input_tokens: 5000, output_tokens: 2000, output_tokens_details: { reasoning_tokens: 1500 } } } }, error: null })).join("\n");
     return { p: { ...p, config: cfg, keys: KEYS }, drafts, batch, stale, rows, status: endsAt === "running" ? "in_progress" : "completed" };
   }
@@ -206,7 +208,7 @@ describe("memo lane: the collect step", () => {
     const path = join(root, "fetch-mock.mjs");
     writeFileSync(path, `globalThis.fetch = async (url) => {
   const u = String(url);
-  if (u.endsWith("/batches/batch_77")) return new Response(JSON.stringify({ id: "batch_77", status: ${JSON.stringify(status)}, output_file_id: "file-out", error_file_id: null }), { status: 200 });
+  if (u.endsWith("/batches/batch_77")) return new Response(JSON.stringify({ id: "batch_77", status: ${JSON.stringify(status)}, ...${JSON.stringify(IDENTITY)}, output_file_id: "file-out", error_file_id: null }), { status: 200 });
   if (u.endsWith("/files/file-out/content")) return new Response(${JSON.stringify(rows)}, { status: 200 });
   return new Response("{}", { status: 404 });
 };
@@ -233,7 +235,7 @@ describe("memo lane: the collect step", () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
     const gh = fakeGitHub(root);
     const left = await pendingRun("completed");
-    const pendingCents = Math.ceil((left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0)) * 100);
+    const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
     gh.runs([{ id: 200, created: `${MONTH}-02T10:00:00Z`, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents), pendingArtifact(200, 1)] },
       // A branch run's pending record is never collected.
       { id: 201, created: `${MONTH}-01T10:00:00Z`, branch: "feature", artifacts: [pendingArtifact(201, 1)] }]);
@@ -256,11 +258,55 @@ describe("memo lane: the collect step", () => {
     expect(find.out.stderr + find.out.stdout + step.out.stderr + step.out.stdout + step.summary).not.toContain("sk-test");
   }, 120_000);
 
+  it("never trusts a pending record that was changed after its run: lowered spend waits, lowered prices count at the verified rate, an edited draft never publishes", async () => {
+    const left = await pendingRun("completed");
+    const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
+    const collectWith = (carried: { p: typeof left.p; drafts: typeof left.drafts; batch: typeof left.batch }, created = new Date(NOW - 3_600_000).toISOString()) => {
+      const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
+      const gh = fakeGitHub(root);
+      gh.runs([{ id: 200, created, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents), pendingArtifact(200, 1)] }]);
+      gh.artifact(200, pendingArtifact(200, 1), { "plan.json": carried.p, "drafts.json": carried.drafts, "review-batch.json": carried.batch });
+      writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
+      return collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) });
+    };
+    const honest = collectWith(left).read!;
+    const honestCents = (honest.lane("settle.json") as { cents: number }).cents;
+    expect(honestCents).toBeGreaterThan(0);
+
+    // The drafts' spend and the reviews' ceilings lowered: they no longer add up to what run 200 counted, so the record is not read.
+    const lowered = structuredClone(left);
+    lowered.drafts.spent = 0;
+    for (const r of lowered.batch.requests) r.ceiling = 0;
+    const waiting = collectWith(lowered);
+    expect(waiting.read).toBeNull();
+    expect(waiting.find.output).toBe("mode=wait\n");
+    expect(waiting.find.summary).toContain("could not be read or verified yet");
+    // A day after it was sent, it is settled at the whole amount run 200 counted for it, never at the lowered one.
+    const late = collectWith(lowered, `${MONTH}-02T10:00:00Z`);
+    expect(late.find.lane("settle.json")).toMatchObject({ cents: pendingCents, settled: { run: 200, attempt: 1 } });
+
+    // The reviewer's price lowered to nothing: collected at the verified Batch rate, settled at what it cost.
+    const free = structuredClone(left);
+    free.p.config.reviewer.price = { input: 0, output: 0, cache: { read: 0, write: 0 } };
+    expect((collectWith(free).read!.lane("settle.json") as { cents: number }).cents).toBe(honestCents);
+
+    // A draft edited after its review was sent: read and settled, but its verdict is for another text, so nothing publishes.
+    const edited = structuredClone(left);
+    const record = edited.drafts.records.find((r) => r.status === "drafted")!;
+    record.memo!.summary = record.memo!.summary.replace(/\.$/, ", and more.");
+    const step = collectWith(edited).read!;
+    const result = await assemble({ plan: step.lane("plan.json"), drafts: step.lane("drafts.json"), reviews: step.lane("reviews.json"), stale: left.stale, saved: SAVED,
+      config: step.lane("plan.json").config, savedOn: "2026-12-18", collected: { run: "200", attempt: "1" } });
+    expect(result.decision).toBe("none");
+    expect(result.records).toEqual({});
+  }, 240_000);
+
   it("waits, calling nothing new, while the batch still runs; plans when nothing is pending", async () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
     const gh = fakeGitHub(root);
     const left = await pendingRun("running");
-    gh.runs([{ id: 200, created: new Date(NOW - 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", 500), pendingArtifact(200, 1)] }]);
+    const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
+    gh.runs([{ id: 200, created: new Date(NOW - 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents), pendingArtifact(200, 1)] }]);
     gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
     writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
     const waiting = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, "in_progress", "") }).read!;

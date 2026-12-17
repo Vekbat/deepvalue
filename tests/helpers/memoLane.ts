@@ -35,6 +35,10 @@ export function staleList(tickers: readonly string[], held: readonly string[] = 
 }
 
 /** OpenAI's Batch price for the reviewer: the lowest the lane accepts without an override. */
+/** The review id inside a batch request's custom_id (`r<run>-a<attempt>-<id>-<digest>`, scripts/memos/lane.ts batchCustomId). */
+export const requestIdOf = (customId: string) => /^r\d+-a\d+-(.+)-[a-f0-9]{32}$/.exec(customId)?.[1] ?? customId;
+/** The model a review response names: a dated snapshot of the configured reviewer. */
+export const REVIEW_SNAPSHOT = "gpt-6.3-astra-2026-11-20";
 export const TEST_PRICE = "gpt-6.3-astra:4/20";
 export function config(env: Record<string, string> = {}): LaneConfig {
   return laneConfig({ DEEPVALUE_MEMO_AI: "true", DEEPVALUE_MEMO_REVIEWER_PRICE: TEST_PRICE, ...env } as unknown as NodeJS.ProcessEnv);

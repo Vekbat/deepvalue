@@ -105,6 +105,19 @@ export const OPENAI_CACHE = { read: 0.05, write: 1.25 } as const;
  */
 export const VERIFIED_PRICES = { reviewerBatch: { input: 4, output: 20 }, drafterList: { input: 2, output: 10 } } as const;
 const below = (price: { input: number; output: number }, floor: { input: number; output: number }) => price.input < floor.input || price.output < floor.output;
+
+/**
+ * The price a later run collects a review batch at: each part the higher of what the sending run recorded and the
+ * verified Batch rate (with OpenAI's cache multiples), so a record whose price was lowered after the run, or never
+ * set, can never count the batch below what it costs.
+ */
+export function collectionPrice(recorded: Price | null | undefined): Price {
+  const floor = VERIFIED_PRICES.reviewerBatch;
+  const valid = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
+  const at = (n: unknown, least: number) => (valid(n) ? Math.max(n, least) : least);
+  return { input: at(recorded?.input, floor.input), output: at(recorded?.output, floor.output),
+    cache: { read: at(recorded?.cache?.read, OPENAI_CACHE.read), write: at(recorded?.cache?.write, OPENAI_CACHE.write) } };
+}
 /** OpenAI's advice for reasoning models: leave at least 25,000 output tokens. */
 export const REVIEWER_MAX_OUTPUT = 25_000;
 

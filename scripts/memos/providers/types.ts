@@ -6,7 +6,9 @@ import type { TokenUsage } from "../budget";
 
 export type FailureKind =
   | "refused" | "truncated" | "invalid" | "errored" | "invalid-request" | "auth"
-  | "expired" | "canceled" | "timeout";
+  | "expired" | "canceled" | "timeout"
+  /** What came back is not an answer to what was sent: another batch, request, model or a second answer. Never retried. */
+  | "mismatch";
 
 /** Worth one more attempt: the request itself was not at fault and the answer was not a refusal. */
 export const RETRYABLE: ReadonlySet<FailureKind> = new Set(["truncated", "invalid", "errored", "expired", "canceled", "timeout"]);
