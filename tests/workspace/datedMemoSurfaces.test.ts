@@ -62,15 +62,16 @@ const words = (text: string) => text.replace(/[^A-Za-z]+/g, " ").trim();
 /** A Dec 18 index entry: the local brief for the new evidence, pinned to the Dec 11 memo it replaces. */
 function refreshed(ticker: string, stale?: DatedPin["stale"], withdrawn = "2026-12-18"): Record<string, PublishedBrief> {
   const draft = drafts[ticker]!;
-  const dated: DatedPin = { digest: draft.digest, reviewDigest: draft.reviewDigest!, asOf: REVIEWED, ...(stale ? { stale, withdrawn } : {}) };
+  const { cik, company } = basis.issuers[ticker]!;
+  const dated: DatedPin = { digest: draft.digest, reviewDigest: draft.reviewDigest!, asOf: REVIEWED, cik, company, ...(stale ? { stale, withdrawn } : {}) };
   return { [ticker]: { digest: "f".repeat(64), savedOn: "2026-12-18", model: null, memo: { headline: "Brief", summary: "Check margins.",
     sections: [{ heading: "Forecast", paragraphs: ["Review the base case."] }], caveats: [] }, dated } };
 }
 
-async function served(ticker: string, entry = refreshed(ticker), memos: Record<string, Draft> = drafts) {
+async function served(ticker: string, entry = refreshed(ticker), memos: Record<string, Draft> = drafts, cik?: string) {
   const loaded = await loadCompany(ticker, source);
   if (!loaded.ok) throw new Error(ticker);
-  return { loaded, result: await datedMemoFor(ticker, loaded.data.company.identity.name, entry, memos) };
+  return { loaded, result: await datedMemoFor(ticker, cik ?? loaded.data.company.identity.cik, entry, memos) };
 }
 
 async function operatingHtml(ticker: string, extra: Partial<WorkspaceData>) {
@@ -107,7 +108,7 @@ function expectDated(html: string, dated: DatedMemo, ticker: string) {
   expect(html, ticker).not.toContain('role="alert"');
   expect(words(visible(section)), ticker).toContain(words(dated.memo.summary));
   expect(visible(section), ticker).toContain("Saved AI memo · Reviewed by AI");
-  const request = { company: "", asOf: dated.asOf, facts: dated.facts };
+  const request = { company: dated.company, asOf: dated.asOf, facts: dated.facts };
   const figures = memoSegments(memoText(dated.memo), request).filter((s) => s.kind === "figure");
   const cells = [...section.matchAll(/data-cell-id="dated\/[^"]+"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]!);
   expect(cells.length, ticker).toBe(figures.length);
@@ -138,7 +139,7 @@ describe("the published index on the snapshot under test", () => {
 
   it("serves each issuer exactly what its entry says: the current memo, a dated one, a withdrawal or nothing", async () => {
     for (const [ticker, entry] of Object.entries(index)) {
-      const result = await datedMemoFor(ticker, snapshot(ticker).financials.identity.name);
+      const result = await datedMemoFor(ticker, snapshot(ticker).financials.identity.cik);
       const pin = "memo" in entry ? entry.dated : undefined;
       if (!pin) {
         expect(result, ticker).toBeUndefined();
@@ -165,7 +166,8 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
       const { result } = await served(ticker, entry);
       expect(result && "dated" in result, ticker).toBe(true);
       const dated = (result as { dated: DatedMemo }).dated;
-      expect(dated).toMatchObject({ asOf: REVIEWED, savedOn: drafts[ticker]!.savedOn, model: "AI", reviewedBy: "AI" });
+      expect(dated).toMatchObject({ cik: basis.issuers[ticker]!.cik, company: basis.issuers[ticker]!.company, asOf: REVIEWED,
+        savedOn: drafts[ticker]!.savedOn, model: "AI", reviewedBy: "AI" });
       expect(dated.memo, ticker).toEqual(drafts[ticker]!.memo);
       expect(dated.facts, ticker).toEqual(storedEvidence(drafts[ticker]!.evidence)!.facts);
     }
@@ -203,6 +205,37 @@ describe("a reviewed memo after a refresh moves its evidence", () => {
     expect((await served("APD", {})).result).toBeUndefined();
     // A stale pin still has to belong to the reviewed memo before its reasons are shown.
     expect((await served("APD", { APD: { ...entry.APD!, dated: { ...pin, stale: ["age"], reviewDigest: "0".repeat(64) } } as PublishedBrief })).result).toBeUndefined();
+  });
+
+  it("is never attached to another issuer that holds the ticker later", async () => {
+    const ticker = OPERATING[0]!;
+    const entry = refreshed(ticker);
+    const pin = (entry[ticker] as { dated: DatedPin }).dated;
+    // The page's issuer is another company (another CIK): nothing, dated or withdrawn.
+    expect((await served(ticker, entry, drafts, "0000000001")).result).toBeUndefined();
+    expect((await served(ticker, refreshed(ticker, ["age"]), drafts, "0000000001")).result).toBeUndefined();
+    // A pin naming another issuer, or none, is refused too.
+    for (const change of [{ cik: "0000000001" }, { cik: undefined }, { company: "" }]) {
+      const tampered = { [ticker]: { ...entry[ticker]!, dated: { ...pin, ...change } } as PublishedBrief };
+      expect((await served(ticker, tampered)).result, JSON.stringify(change)).toBeUndefined();
+    }
+    // And the Memo tab drops a dated memo handed to it for another issuer.
+    const { result } = await served(ticker);
+    const dated = (result as { dated: DatedMemo }).dated;
+    expect(await operatingHtml(ticker, { datedMemo: { ...dated, cik: "0000000001" } })).not.toContain('id="reviewed-memo"');
+  });
+
+  it("is read against the issuer's name at its close, so a rename later does not drop it", async () => {
+    // A name with a number in it is a figure unless the name is known: the memo was checked against this one.
+    const ticker = subject("PSX", (t) => kindOf(t) === "operating" && /\d/.test(basis.issuers[t]!.company));
+    const { result } = await served(ticker);
+    const dated = (result as { dated: DatedMemo }).dated;
+    expect(dated.company, ticker).toBe(basis.issuers[ticker]!.company);
+    const loaded = await loadCompany(ticker, source);
+    if (!loaded.ok || loaded.kind !== "operating") throw new Error(ticker);
+    const renamed = { ...loaded.data.company, identity: { ...loaded.data.company.identity, name: "Renamed Holdings" } };
+    const html = await operatingHtml(ticker, { company: renamed, datedMemo: dated });
+    expectDated(html, dated, ticker);
   });
 
   it("shows beneath an operating company's live brief, every figure linked to its stored evidence at its close", async () => {

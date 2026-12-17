@@ -75,10 +75,10 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
   const invalid = !verified(memoText(memo));
   // Once the evidence has moved on: the reviewed memo as dated research beneath the live brief, read from its own
   // stored evidence whatever the settings on screen, or why it was withdrawn. Never for a held issuer.
-  const dated = filingHold ? undefined : verifiedDated(datedMemo, company.identity.name);
+  const dated = filingHold ? undefined : verifiedDated(datedMemo, company.identity.cik);
   const refresh = filingHold ? undefined : memoRefresh;
   const research = <><ResearchLink ticker={company.identity.ticker} asOf={reviewedAsOf} /><DatedMemoLink dated={dated} /></>;
-  const datedSection = dated ? <DatedMemoSection dated={dated} company={company.identity.name} /> : null;
+  const datedSection = dated ? <DatedMemoSection dated={dated} /> : null;
   if (invalidQuote || invalid) return (
     <>
       <Exhibit lead title="Current model brief unavailable" actions={research} source={source}>

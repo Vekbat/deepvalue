@@ -13,8 +13,9 @@ vi.mock("server-only", () => ({}));
 
 type Draft = { digest: string; evidence: string; memo: Memo };
 const drafts: Record<string, Draft> = JSON.parse(readFileSync("src/ai/saved/memos-2026-12-11.json", "utf8"));
-const names: Record<string, string> = Object.fromEntries(readFileSync("src/ai/saved/research-2026-12-08.jsonl", "utf8")
-  .trimEnd().split("\n").map((line) => { const row = JSON.parse(line); return [row.ticker, row.company]; }));
+const research: Record<string, { company: string; cik: string }> = Object.fromEntries(readFileSync("src/ai/saved/research-2026-12-08.jsonl", "utf8")
+  .trimEnd().split("\n").map((line) => { const row = JSON.parse(line); return [row.ticker, row]; }));
+const names: Record<string, string> = Object.fromEntries(Object.entries(research).map(([ticker, row]) => [ticker, row.company]));
 const basis = readMemoBasis();
 
 /** The model exactly as the memo was written on it: no rule may fire. */
@@ -98,6 +99,14 @@ describe("the stored evidence of the Dec 11, 2026 memos", () => {
   it("is fixed by its checksum", () => {
     expect(() => readMemoBasis(MEMO_BASIS, "0".repeat(64))).toThrow("Memo basis checksum mismatch");
   });
+
+  it("names the issuer each memo is about by CIK, as the Dec 8 research archive does independently", () => {
+    for (const [ticker, b] of Object.entries(basis.issuers)) {
+      expect(b.cik, ticker).toMatch(/^\d{10}$/);
+      expect(b.cik, ticker).toBe(research[ticker]!.cik);
+      expect(b.company, ticker).toBe(research[ticker]!.company);
+    }
+  });
 });
 
 describe("amounts and dates", () => {
@@ -123,7 +132,7 @@ describe("amounts and dates", () => {
 
 // A memo on an operating company at a $100.00 close, a $120.00 DCF headline and a $90.00 to $110.00 peer range.
 const BASIS: MemoBasis = {
-  digest: "a".repeat(64), kind: "operating", method: "dcf", multiple: "evEbitda",
+  digest: "a".repeat(64), cik: "0000000001", company: "Example", kind: "operating", method: "dcf", multiple: "evEbitda",
   report: { form: "10-Q", accession: "0000000001-26-000001", filed: "2026-11-01" }, transaction: null,
 };
 const ANCHOR: MemoAnchor = { asOf: "2026-12-11", price: 10000, headline: 12000, range: [9000, 11000] };
@@ -255,7 +264,7 @@ describe("the staleness rules", () => {
 
 describe("withdrawal, which only a new reviewed memo undoes", () => {
   const memo = { digest: "a".repeat(64), reviewDigest: "b".repeat(64) };
-  const pin = (change: Partial<DatedPin> = {}): DatedPin => ({ ...memo, asOf: "2026-12-11", ...change });
+  const pin = (change: Partial<DatedPin> = {}): DatedPin => ({ ...memo, asOf: "2026-12-11", cik: "0000000001", company: "Example", ...change });
 
   it("starts at the close a rule first fires", () => {
     expect(withdrawal(undefined, memo, [], "2026-12-18")).toBeUndefined();

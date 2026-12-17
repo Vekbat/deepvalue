@@ -5,6 +5,8 @@
   "issuers": {
     "A": {
       "digest": "4ec294a950e179d21f6b143ffe598233ec814612521eab2c718ef75ad7c92cd9",
+      "cik": "0001090872",
+      "company": "Agilent Technologies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -17,6 +19,8 @@
     },
     "AAPL": {
       "digest": "deb5d3345d5843f32cdee7843e51841782c4e1a03a8f9659be933301cc638d87",
+      "cik": "0000320193",
+      "company": "Apple",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -29,6 +33,8 @@
     },
     "ABBV": {
       "digest": "d3bee69e0a1f6032bac5055608e8b0f0cc642e7b84f1f2586fd1734092e2a1ee",
+      "cik": "0001551152",
+      "company": "AbbVie",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -41,6 +47,8 @@
     },
     "ABNB": {
       "digest": "b78543dd096c5ede6112564501e71899dbbc35c8c5d004152bbbb887029aef64",
+      "cik": "0001559720",
+      "company": "Airbnb",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -53,6 +61,8 @@
     },
     "ABT": {
       "digest": "1faa45b18d5b5cf3988c598223001657c0bc3e798800585a7aafa1688baa13c2",
+      "cik": "0000001800",
+      "company": "Abbott Laboratories",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -65,6 +75,8 @@
     },
     "ACGL": {
       "digest": "73e90499f7b5729839d5facbba9405c64e5b5c34f531cfc87aa29ed31133d694",
+      "cik": "0000947484",
+      "company": "Arch Capital Group",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -77,6 +89,8 @@
     },
     "ACN": {
       "digest": "bb225895a0f46627a02ac0cd7e89b51c0f01d5f3b3024281fda0aba42024f4ed",
+      "cik": "0001467373",
+      "company": "Accenture",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -89,6 +103,8 @@
     },
     "ADBE": {
       "digest": "738446d5710165aade64b5d237fd7e35baa3aa8b9770a039f52f7499262c5df1",
+      "cik": "0000796343",
+      "company": "Adobe",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -101,6 +117,8 @@
     },
     "ADI": {
       "digest": "1647f46e2a6cabab1be68d4a26e8f0bbe5e97b0a26109f0317c460134c651697",
+      "cik": "0000006281",
+      "company": "Analog Devices",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -113,6 +131,8 @@
     },
     "ADM": {
       "digest": "6a18350990fe86e327bcae82f396ea3bb087e60f6b32285e3c8642f0099e0f0b",
+      "cik": "0000007084",
+      "company": "Archer Daniels Midland",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -125,6 +145,8 @@
     },
     "ADP": {
       "digest": "985171a873bfda24bf3f85a774018be26f3c5d7aec5b47fb6c3755a3b6505b63",
+      "cik": "0000008670",
+      "company": "Automatic Data Processing",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -137,6 +159,8 @@
     },
     "ADSK": {
       "digest": "26f7db9f258e13df37aaafe6e357268959d46dc717b20ab89c6ea83c379f3eab",
+      "cik": "0000769397",
+      "company": "Autodesk",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -149,6 +173,8 @@
     },
     "AEE": {
       "digest": "b6b5b3d8450b712131917a59c308e225b704c7f2d309488fa5e2b11af4d01fd4",
+      "cik": "0001002910",
+      "company": "Ameren",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -161,6 +187,8 @@
     },
     "AEP": {
       "digest": "0e237cfe0cdd9bfab2a26e0ba2947bdd14aa9c3d39d5f7473debd34d45e64b34",
+      "cik": "0000004904",
+      "company": "American Electric Power",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -173,6 +201,8 @@
     },
     "AFL": {
       "digest": "87c302f95c3a07fa8dbb09064f3e22297a17d8839fd7d0ca53f7b862540d7849",
+      "cik": "0000004977",
+      "company": "Aflac",
       "kind": "insurer",
       "method": "excess return on book value excluding AOCI",
       "multiple": null,
@@ -185,6 +215,8 @@
     },
     "AIG": {
       "digest": "6672da0e40fedbf208986ef028b00b6d529426633c5ed9f25a4a6050a43747ec",
+      "cik": "0000005272",
+      "company": "American International Group",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -197,6 +229,8 @@
     },
     "AIZ": {
       "digest": "b88998aa0244a90e3bbfadee15de03a3951b54c76bdb0f989a2aec1b33977df7",
+      "cik": "0001267238",
+      "company": "Assurant",
       "kind": "insurer",
       "method": "P/E against peers",
       "multiple": null,
@@ -209,6 +243,8 @@
     },
     "AJG": {
       "digest": "5b0aa5c5c3fc69e0008a5d62462f84f780c65994e6a0891db0fcd722fde2b35f",
+      "cik": "0000354190",
+      "company": "Arthur J. Gallagher",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -221,6 +257,8 @@
     },
     "AKAM": {
       "digest": "44a850d56ab7e351584ae1302498b7bdb5e65bc8d982a7bfbfec5c5dd1826141",
+      "cik": "0001086222",
+      "company": "Akamai Technologies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -233,6 +271,8 @@
     },
     "ALB": {
       "digest": "70009ed36a5be3c05bdf55d5864ec9455269bb7ec4dfb9d94ae47857ac4e4ce9",
+      "cik": "0000915913",
+      "company": "Albemarle",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -245,6 +285,8 @@
     },
     "ALGN": {
       "digest": "1954e9f559919a81ae1e7e78e2434b9eef6f3190fdb7c2f1ab112c69c2b5b795",
+      "cik": "0001097149",
+      "company": "Align Technology",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -257,6 +299,8 @@
     },
     "ALL": {
       "digest": "448c4116e51f29f75bcdbe60ff60408cee03cff27f896b719430ecbe940b5e43",
+      "cik": "0000899051",
+      "company": "Allstate",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -269,6 +313,8 @@
     },
     "ALLE": {
       "digest": "a7d00d755ba0c83112311ab5483bb93694721a2d890b0518eff7d8634e21a969",
+      "cik": "0001579241",
+      "company": "Allegion",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -281,6 +327,8 @@
     },
     "AMAT": {
       "digest": "3bbec91553f5a3fdf6da4c6967eefe4e984cfc04e41d5c6ec225661c2004f632",
+      "cik": "0000006951",
+      "company": "Applied Materials",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -293,6 +341,8 @@
     },
     "AMCR": {
       "digest": "af9e1d75573e562ba78a0c3476e78da37e18d15d5dd9dc59b91c065ca2a75e0a",
+      "cik": "0001748790",
+      "company": "Amcor",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -305,6 +355,8 @@
     },
     "AMD": {
       "digest": "a262c2bd3734c37608ffc39425fe739e914d6b504e06933a8be46eb755902876",
+      "cik": "0000002488",
+      "company": "Advanced Micro Devices",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -317,6 +369,8 @@
     },
     "AME": {
       "digest": "128d37138d6b576ef3b2f5574c12e676a0e62e8033cfd21c3f709e5aecdfd3f8",
+      "cik": "0001037868",
+      "company": "Ametek",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -329,6 +383,8 @@
     },
     "AMGN": {
       "digest": "2ea82f422f8114720062bb06e320f5a432cc4b36f90d466ec7bd5846afd9c60e",
+      "cik": "0000318154",
+      "company": "Amgen",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -341,6 +397,8 @@
     },
     "AMP": {
       "digest": "40d4ad3f56119e9e0b5a197b7387c1dc295ec7d84eb3a37cac761fba12c2be79",
+      "cik": "0000820027",
+      "company": "Ameriprise Financial",
       "kind": "insurer",
       "method": "P/E against peers",
       "multiple": null,
@@ -353,6 +411,8 @@
     },
     "AMT": {
       "digest": "7c27502b18b60849a33f366b087cc66d7d45e50498dc0422ad35d76468552727",
+      "cik": "0001053507",
+      "company": "American Tower",
       "kind": "reit",
       "method": "EV/EBITDA against peers",
       "multiple": null,
@@ -365,6 +425,8 @@
     },
     "AMZN": {
       "digest": "fa3ace5f7b558509912bda441c1a65f8a8604aeb9996f774a16d5f2d6f7dcd8e",
+      "cik": "0001018724",
+      "company": "Amazon",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -377,6 +439,8 @@
     },
     "ANET": {
       "digest": "a5ccc4a6d2626023921d0dd003891e9420fc7f99c2b9ca7c739b65635977af01",
+      "cik": "0001596532",
+      "company": "Arista Networks",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -389,6 +453,8 @@
     },
     "AON": {
       "digest": "ce68423ec49829c5c4cb40234183212d6e73bcadb316637d7866d891844516b9",
+      "cik": "0000315293",
+      "company": "Aon",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -401,6 +467,8 @@
     },
     "AOS": {
       "digest": "589ff23fdd8c85b83c8f7f4a1a18a04d1c7553b21ea38e01e067aadbb7bf2654",
+      "cik": "0000091142",
+      "company": "A. O. Smith",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -413,6 +481,8 @@
     },
     "APA": {
       "digest": "6d65df1800b501627e671a9f31c8591d9d3e3cdcfa71f14454a3497080de715e",
+      "cik": "0001841666",
+      "company": "APA",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -425,6 +495,8 @@
     },
     "APD": {
       "digest": "a9b8d0844a3eac3b50608715caa9b0443ab6bcd67ff8bce185412fb6529508f0",
+      "cik": "0000002969",
+      "company": "Air Products",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -437,6 +509,8 @@
     },
     "APH": {
       "digest": "441c9fc2c3be6fd9421e387ce7b183b75651ba11486ef841f9c4217e1dbe3d9e",
+      "cik": "0000820313",
+      "company": "Amphenol",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -449,6 +523,8 @@
     },
     "APO": {
       "digest": "49d5be67996e88bcd490a7a92d7bb3c71348ce2798e73c527a4095018b4ad579",
+      "cik": "0001858681",
+      "company": "Apollo Global Management",
       "kind": "parts",
       "method": "Sum of the parts",
       "multiple": null,
@@ -461,6 +537,8 @@
     },
     "APP": {
       "digest": "51fdb5575c07800f83896013d011f5b68788360a269bcf5c425c7f393f23a84d",
+      "cik": "0001751008",
+      "company": "AppLovin",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -473,6 +551,8 @@
     },
     "APTV": {
       "digest": "57ae01c24cde17a8a47f91f099f9803b91f2640ab90b1c470cb89e555fdcd488",
+      "cik": "0001521332",
+      "company": "Aptiv",
       "kind": "operating",
       "method": "none",
       "multiple": "evEbitda",
@@ -485,6 +565,8 @@
     },
     "ARE": {
       "digest": "537a8a615ad197486f521c3183a85db96b43f2273319a6cbf34008707f6b4255",
+      "cik": "0001035443",
+      "company": "Alexandria Real Estate Equities",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -497,6 +579,8 @@
     },
     "ARES": {
       "digest": "32f13e37a38da01363447135f17cef3ed88c7455ada2f4665dea2922691ddcb6",
+      "cik": "0001176948",
+      "company": "Ares Management",
       "kind": "parts",
       "method": "Sum of the parts",
       "multiple": null,
@@ -509,6 +593,8 @@
     },
     "ATO": {
       "digest": "e2c9549617f247c42ec0aa7f758ffb2b707bf80ca11b62de8f2ff757bacda6a3",
+      "cik": "0000731802",
+      "company": "Atmos Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -521,6 +607,8 @@
     },
     "AVGO": {
       "digest": "2c6089351fd7f60feefe0955ef1f8f9b923a9ab546fca7323f61e83ab8b26f7e",
+      "cik": "0001730168",
+      "company": "Broadcom",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -533,6 +621,8 @@
     },
     "AVY": {
       "digest": "ae587d0e547b41ff9aea5c5209f7a12e55b1472380a687d5851afb63c70bd03d",
+      "cik": "0000008818",
+      "company": "Avery Dennison",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -545,6 +635,8 @@
     },
     "AWK": {
       "digest": "790d9c67e1f500e969656bf4c4f4ceebf55578cc87fd16fe6ba3b33d5187687e",
+      "cik": "0001410636",
+      "company": "American Water Works",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -557,6 +649,8 @@
     },
     "AXON": {
       "digest": "c47160f9966936e9235172bf12cd8796eb39be1eef96aa12e5a8013ce855748c",
+      "cik": "0001069183",
+      "company": "Axon Enterprise",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -569,6 +663,8 @@
     },
     "AXP": {
       "digest": "c1ce682befa74edbf85bb26e8d24f6a366b6f715584a0020b62e0b099681683f",
+      "cik": "0000004962",
+      "company": "American Express",
       "kind": "bank",
       "method": "P/E against peers",
       "multiple": null,
@@ -581,6 +677,8 @@
     },
     "AZO": {
       "digest": "99c80b48bd917b5ce03e9b1cf81f09d46973492d46053ba8735d14b94de75f22",
+      "cik": "0000866787",
+      "company": "AutoZone",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -593,6 +691,8 @@
     },
     "BA": {
       "digest": "4b77dcc65435d0696ab297be7b4e809448991ccaad2fbeabe2d35ce3fc0a4ef5",
+      "cik": "0000012927",
+      "company": "Boeing",
       "kind": "operating",
       "method": "none",
       "multiple": "evEbitda",
@@ -605,6 +705,8 @@
     },
     "BAC": {
       "digest": "70ac8fc976cee0b034f2d5cc6a95cedfd124fb56b42ada4cab0f2f16144d54ce",
+      "cik": "0000070858",
+      "company": "Bank of America",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -617,6 +719,8 @@
     },
     "BALL": {
       "digest": "c5dd4c94290ca4e4ae450db279c7b116111c9448d91a0daca86130ffadd69128",
+      "cik": "0000009389",
+      "company": "Ball",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -629,6 +733,8 @@
     },
     "BAX": {
       "digest": "998f851bed563a76d526c64fa61377cc268cc8fcdcf8b88a5c263883066d45ed",
+      "cik": "0000010456",
+      "company": "Baxter International",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -641,6 +747,8 @@
     },
     "BBY": {
       "digest": "0fe04a3966a4ce8290c27addf0d65801a6e1c21f2788e5062daeaa8ef3a7500f",
+      "cik": "0000764478",
+      "company": "Best Buy",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -653,6 +761,8 @@
     },
     "BDX": {
       "digest": "b8896375b856c2625d10571768034036e354178c90e33062643f3266cf955fd7",
+      "cik": "0000010795",
+      "company": "Becton Dickinson",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -665,6 +775,8 @@
     },
     "BE": {
       "digest": "09925a80f14eb6285b42962f32e905916671b2d9c1af4c2239588dee82ba063d",
+      "cik": "0001664703",
+      "company": "Bloom Energy",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -677,6 +789,8 @@
     },
     "BEN": {
       "digest": "4f9564ba5b717fa6e958907cb549ec567388ea07001850a805efac31ab2f5e9c",
+      "cik": "0000038777",
+      "company": "Franklin Resources",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -689,6 +803,8 @@
     },
     "BF-B": {
       "digest": "4620ad05a142f89d403ad32a48559a62f8b5af3e3b393bd125fe21d87b4d2a0f",
+      "cik": "0000014693",
+      "company": "Brown–Forman",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -701,6 +817,8 @@
     },
     "BG": {
       "digest": "1f36f29e3e5974f9782c548d21d74e1dbc1f9def6c9f21fb4cbc8dee970f40d6",
+      "cik": "0001996862",
+      "company": "Bunge Global",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -713,6 +831,8 @@
     },
     "BIIB": {
       "digest": "d2d3c43f457fa25eb811f7e488355cf5866ac60ab3b2e8aac4c8bd291808c3c1",
+      "cik": "0000875045",
+      "company": "Biogen",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -725,6 +845,8 @@
     },
     "BKNG": {
       "digest": "ac578334a19495536cba19fd917233d2feed52aa0c051cf23e9ec6b65aa74981",
+      "cik": "0001075531",
+      "company": "Booking Holdings",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -737,6 +859,8 @@
     },
     "BKR": {
       "digest": "5eb197c35254d94db017e2e3d98d1e4a4babcd41b3b487c296f0d5540b0ca18e",
+      "cik": "0001701605",
+      "company": "Baker Hughes",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -749,6 +873,8 @@
     },
     "BLK": {
       "digest": "79fb808945b86d969dfbb59c73663b362762a617e91a6aca70f4f3ce8ac87a4e",
+      "cik": "0002012383",
+      "company": "BlackRock",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -761,6 +887,8 @@
     },
     "BMY": {
       "digest": "f8022a6c3dda4e9746243889a840b8174298f2417f90a6c62bff3c1188f5d0cc",
+      "cik": "0000014272",
+      "company": "Bristol Myers Squibb",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -773,6 +901,8 @@
     },
     "BNY": {
       "digest": "f9a91dc7f809cd7974ab703cf22319e0fb5277da2ecc0e107fde5fb17e9f6a8d",
+      "cik": "0001390777",
+      "company": "BNY Mellon",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -785,6 +915,8 @@
     },
     "BR": {
       "digest": "ac57bf00feba5975e36d687305aacaf8f6ece1f9cd0ab23234ea32db11f50cf1",
+      "cik": "0001383312",
+      "company": "Broadridge Financial Solutions",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -797,6 +929,8 @@
     },
     "BRK-B": {
       "digest": "6e1305bac85b0525307ad0387109a88eab41f37d9c70580533686eacf29978e9",
+      "cik": "0001067983",
+      "company": "Berkshire Hathaway",
       "kind": "parts",
       "method": "Sum of the parts",
       "multiple": null,
@@ -809,6 +943,8 @@
     },
     "BRO": {
       "digest": "a69bb3afed261a0641da83c57f15f31f2c4c5ca413e5176742cc103740bf2557",
+      "cik": "0000079282",
+      "company": "Brown & Brown",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -821,6 +957,8 @@
     },
     "BSX": {
       "digest": "92e86c49220c27c4a48e94f6b3183b2384347dcf200c2e620cdda9b23cfa112d",
+      "cik": "0000885725",
+      "company": "Boston Scientific",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -833,6 +971,8 @@
     },
     "BX": {
       "digest": "06e6cee861ad9610a2c096c8fabbae03017b120d760b316f3759fd0dd9994e8f",
+      "cik": "0001393818",
+      "company": "Blackstone",
       "kind": "parts",
       "method": "Sum of the parts",
       "multiple": null,
@@ -845,6 +985,8 @@
     },
     "BXP": {
       "digest": "7f4c952d2b2be7792b3734d4bd6d642b961a1f70c887aa9903291975931a95f2",
+      "cik": "0001037540",
+      "company": "BXP",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -857,6 +999,8 @@
     },
     "C": {
       "digest": "f45d127304cb8b9c1c731252ea228b34a0323d824857afda40845dd74ad38042",
+      "cik": "0000831001",
+      "company": "Citigroup",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -869,6 +1013,8 @@
     },
     "CAH": {
       "digest": "b42af61f464e9f21055235a546b5d1db0e8ef4c767e6772d0ad8820ebc903784",
+      "cik": "0000721371",
+      "company": "Cardinal Health",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -881,6 +1027,8 @@
     },
     "CARR": {
       "digest": "6095dcac3dbad9e462d4cfb64f993cfd201c45a0ddfedaaddbffeb51b2d68994",
+      "cik": "0001783180",
+      "company": "Carrier Global",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -893,6 +1041,8 @@
     },
     "CASY": {
       "digest": "8871cb1764e2c89e9704a5570ee6b74b8177c878ceabd5e92265f2fcfbbb82c4",
+      "cik": "0000726958",
+      "company": "Casey's",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -905,6 +1055,8 @@
     },
     "CAT": {
       "digest": "04b5665446ef10f67e9791e0d7c0623fe2b903717ef7a1d227a3367518931139",
+      "cik": "0000018230",
+      "company": "Caterpillar",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -917,6 +1069,8 @@
     },
     "CB": {
       "digest": "8e6b92861e763dc55d1517cc6b2c8869aafc43a1ad000e9200dc2636173aae25",
+      "cik": "0000896159",
+      "company": "Chubb",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -929,6 +1083,8 @@
     },
     "CBOE": {
       "digest": "299f63f1fb0d8337e2392e4663333495b93b81d55253b88d7104a9c46d2236d5",
+      "cik": "0001374310",
+      "company": "Cboe Global Markets",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -941,6 +1097,8 @@
     },
     "CBRE": {
       "digest": "061281457ed4608717a2827d8ae3a198747a00e0f55aea65b474132ad9a29b37",
+      "cik": "0001138118",
+      "company": "CBRE Group",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -953,6 +1111,8 @@
     },
     "CCI": {
       "digest": "a73dab8f9ac053c5a8105090e64e94ee98989c2445885a765812436794a6ca68",
+      "cik": "0001051470",
+      "company": "Crown Castle",
       "kind": "reit",
       "method": "EV/EBITDA against peers",
       "multiple": null,
@@ -965,6 +1125,8 @@
     },
     "CCL": {
       "digest": "3963034af8d7c7e1ac14cc8917469aaddc25eba92055001faf28094bcc92dd3c",
+      "cik": "0000815097",
+      "company": "Carnival",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -977,6 +1139,8 @@
     },
     "CDNS": {
       "digest": "b1ca882d7c534fd1c1318fd5159042e75af1003ee9501fd2d2efb4301c469fe0",
+      "cik": "0000813672",
+      "company": "Cadence Design Systems",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -989,6 +1153,8 @@
     },
     "CDW": {
       "digest": "28475b5c658f926c41e78a5a403e118d80dad7a080be5509273a0807dcf2435d",
+      "cik": "0001402057",
+      "company": "CDW",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1001,6 +1167,8 @@
     },
     "CEG": {
       "digest": "5f2103fd6ba9c7deaf6f0d8418c70d623a9c3e9c6e5977375bd58882e40b3853",
+      "cik": "0001868275",
+      "company": "Constellation Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1013,6 +1181,8 @@
     },
     "CF": {
       "digest": "f900aaeb6abf012f5f34344ad1f7f7294f1ebff2cd30c4d26fb0bc4774960fea",
+      "cik": "0001324404",
+      "company": "CF Industries",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1025,6 +1195,8 @@
     },
     "CFG": {
       "digest": "e26b696125a4f4c9b8aa579b7e05511b7134ba09be484fa8944e1a050dacbce6",
+      "cik": "0000759944",
+      "company": "Citizens Financial Group",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -1037,6 +1209,8 @@
     },
     "CHD": {
       "digest": "0638d05c4397fd0f6e47233413b854d82e64f29002da19ee2a400c1cc72c5e5a",
+      "cik": "0000313927",
+      "company": "Church & Dwight",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1049,6 +1223,8 @@
     },
     "CHRW": {
       "digest": "a68e66b69b5762821e6898b25a6c6564167c1652c27bb644d1df6ab56e63cd97",
+      "cik": "0001043277",
+      "company": "C.H. Robinson",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1061,6 +1237,8 @@
     },
     "CHTR": {
       "digest": "6b03d6d1d530fb71b3dbd88fa758d840f6348d53ce7b9097d2a0cf9a8333c423",
+      "cik": "0001091667",
+      "company": "Charter Communications",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1073,6 +1251,8 @@
     },
     "CI": {
       "digest": "104784686a0e3778e8be9a61ad024f150ad0b0d0e8596c25a281d2539ded041d",
+      "cik": "0001739940",
+      "company": "Cigna",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1085,6 +1265,8 @@
     },
     "CIEN": {
       "digest": "5b9af8440b9ce77e8d23d0d039c01dd6a3df521e096a7a6e28254fabe1179ee7",
+      "cik": "0000936395",
+      "company": "Ciena",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1097,6 +1279,8 @@
     },
     "CINF": {
       "digest": "276da57d0cea4f18be85daea25f3a6ff68a5bb42b1cc51cac72e98f8e8d077c6",
+      "cik": "0000020286",
+      "company": "Cincinnati Financial",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -1109,6 +1293,8 @@
     },
     "CL": {
       "digest": "67cf55b1d35cbc41afe67c64e80a65a8d74c7a358e151b7c922b51a2c849a206",
+      "cik": "0000021665",
+      "company": "Colgate-Palmolive",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1121,6 +1307,8 @@
     },
     "CLX": {
       "digest": "4b41fd1e49e16ee9bc6c4af83e4bb973d26697b8495d11e1de4d626d21797508",
+      "cik": "0000021076",
+      "company": "Clorox",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1133,6 +1321,8 @@
     },
     "CMCSA": {
       "digest": "cbea9bdd4ce7cee4b3eb7401e1c30ff81b286b9d5f0341c8c01a13cc52cbd486",
+      "cik": "0001166691",
+      "company": "Comcast",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1145,6 +1335,8 @@
     },
     "CME": {
       "digest": "c885c97ed1317028f1f9512313efed1559ebad369801ceac00fc63f952204f93",
+      "cik": "0001156375",
+      "company": "CME Group",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1157,6 +1349,8 @@
     },
     "CMG": {
       "digest": "5d10dc8065b70533fedd009ee146e6e984fc776ec0d3193b428c55532669aea6",
+      "cik": "0001058090",
+      "company": "Chipotle Mexican Grill",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1169,6 +1363,8 @@
     },
     "CMI": {
       "digest": "907679f576b9ff81889ce9de99d030fac54e365c0b8089da27c88afbc3e2b691",
+      "cik": "0000026172",
+      "company": "Cummins",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1181,6 +1377,8 @@
     },
     "CMS": {
       "digest": "8da4120978d3a6307d1539f73c6695c2beddbf480dffd08a2f8a80a235342a0e",
+      "cik": "0000811156",
+      "company": "CMS Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1193,6 +1391,8 @@
     },
     "CNC": {
       "digest": "be28a56c1333d7a19f173564e188079f4c4ca56cd530bf70b6ff6b69680e23c8",
+      "cik": "0001071739",
+      "company": "Centene",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1205,6 +1405,8 @@
     },
     "CNP": {
       "digest": "01d8c414341efbbe55bb59e75aabb54f2f59832e940f22bd20bc9c7c1b223435",
+      "cik": "0001130310",
+      "company": "CenterPoint Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1217,6 +1419,8 @@
     },
     "COF": {
       "digest": "810d25324f2db5c4769448ea6d3712cee5800caa9fe7b37f7392eeb336f9985e",
+      "cik": "0000927628",
+      "company": "Capital One",
       "kind": "bank",
       "method": "P/E against peers",
       "multiple": null,
@@ -1229,6 +1433,8 @@
     },
     "COHR": {
       "digest": "2f4722ea6d0b4b648a7d4d2c155c484345e92cfe840aa443ab9831d1934387af",
+      "cik": "0000820318",
+      "company": "Coherent",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -1241,6 +1447,8 @@
     },
     "COIN": {
       "digest": "30b4f158b98cc9730e4e97ae1f5cc87c672ac62f6cf9c088bd93b1cd433e8afc",
+      "cik": "0001679788",
+      "company": "Coinbase",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1253,6 +1461,8 @@
     },
     "COO": {
       "digest": "8c29dc6ad43bc4d7ded92fc45802d384e8021dcf135adb4288b8bb6e29381e65",
+      "cik": "0000711404",
+      "company": "Cooper Companies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1265,6 +1475,8 @@
     },
     "COP": {
       "digest": "fb9a4a5924eeb40c341bf18c01870782af6a9b58e8c698de89be186c54286438",
+      "cik": "0001163165",
+      "company": "ConocoPhillips",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1277,6 +1489,8 @@
     },
     "COR": {
       "digest": "0aafcaa188730e5f02bc9683b0d43faebf9e7b729c04dde9e4e7e8e9aa109266",
+      "cik": "0001140859",
+      "company": "Cencora",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1289,6 +1503,8 @@
     },
     "COST": {
       "digest": "c89ca7fa2a55c4d9cd1fb282e8c30f5feaa495dd90bdcd7a95eeaa44565ee8d6",
+      "cik": "0000909832",
+      "company": "Costco",
       "kind": "operating",
       "method": "none",
       "multiple": "evEbitda",
@@ -1301,6 +1517,8 @@
     },
     "CPAY": {
       "digest": "60e682ea65bdcae39e081d4d808a935c39db56da0f717bf27ab1cf4622bfcde0",
+      "cik": "0001175454",
+      "company": "Corpay",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1313,6 +1531,8 @@
     },
     "CPRT": {
       "digest": "bddfa0ce8e3ebd4e8fb48b666368a0424191f8ee02e049a64476cabe240ba1e3",
+      "cik": "0000900075",
+      "company": "Copart",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1325,6 +1545,8 @@
     },
     "CPT": {
       "digest": "4a9a21a7d80bf4e71a02f7699213c4c33bde12f5b2b55e95dc6f0dd2ab729bd5",
+      "cik": "0000906345",
+      "company": "Camden Property Trust",
       "kind": "reit",
       "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
       "multiple": null,
@@ -1337,6 +1559,8 @@
     },
     "CRH": {
       "digest": "a9a91e3d2e8aac7eaa643388a39e75e8747364854bcfa4394e3f8c49c0a1d6c1",
+      "cik": "0000849395",
+      "company": "CRH",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1349,6 +1573,8 @@
     },
     "CRL": {
       "digest": "07d647d916b5602a1650c4bd8c9258a19945a6ab8894ba5610faa6ab00f4ce48",
+      "cik": "0001100682",
+      "company": "Charles River Laboratories",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1361,6 +1587,8 @@
     },
     "CRM": {
       "digest": "4533706914676386a1036f136b24d848abafe2dfaed46c7455bd1ad9a4d0e3d9",
+      "cik": "0001108524",
+      "company": "Salesforce",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1373,6 +1601,8 @@
     },
     "CRWD": {
       "digest": "9c4476f5ecb947ef8b22c52631695394fb9ecbbc59f06bb07520d498386910e9",
+      "cik": "0001535527",
+      "company": "CrowdStrike",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -1385,6 +1615,8 @@
     },
     "CSCO": {
       "digest": "5647afd460a7fd8726a4c0a027d75277afb73ab7a270077dc0fcc17de4abccd7",
+      "cik": "0000858877",
+      "company": "Cisco",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1397,6 +1629,8 @@
     },
     "CSGP": {
       "digest": "2699fd141c09ea089c81d3a59b3249060a6cf493700b69c62baad181d6b3f43a",
+      "cik": "0001057352",
+      "company": "CoStar Group",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -1409,6 +1643,8 @@
     },
     "CSX": {
       "digest": "787a13a5819485dc5ec3190b6f1a811bdd4e84dcf890da72caa9252d8b0d2b1a",
+      "cik": "0000277948",
+      "company": "CSX",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1421,6 +1657,8 @@
     },
     "CTAS": {
       "digest": "8356fcafcf49ee8e9891b75adbb7b862897a5f9e09f8698dfd862638fc129d87",
+      "cik": "0000723254",
+      "company": "Cintas",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1433,6 +1671,8 @@
     },
     "CTSH": {
       "digest": "daf3570365ff3e51c7d8e306d54c245125b53e5cbcaba8179bba7282c555d8fd",
+      "cik": "0001058290",
+      "company": "Cognizant",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1445,6 +1685,8 @@
     },
     "CVNA": {
       "digest": "244cfb47a96e8ac16f70c3ea7271db67c508e654de5ff1653750eb6fb72ae20e",
+      "cik": "0001690820",
+      "company": "Carvana",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1457,6 +1699,8 @@
     },
     "CVS": {
       "digest": "559f0f0bb1738e4c80ce43cf9bd4b97af4512b52acc5facfbd57a376f5e87068",
+      "cik": "0000064803",
+      "company": "CVS Health",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1469,6 +1713,8 @@
     },
     "CVX": {
       "digest": "c812406b82fc598cf9971a28faeaed7e3f5158abf4d7adeaef06f8a553e5430f",
+      "cik": "0000093410",
+      "company": "Chevron",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1481,6 +1727,8 @@
     },
     "D": {
       "digest": "1963fa6e371661b4cf15bd8923157f575367fa1543ea631958b4f10ab018aebe",
+      "cik": "0000715957",
+      "company": "Dominion Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1493,6 +1741,8 @@
     },
     "DAL": {
       "digest": "0710f711a60841d3ec146eed3e3511f081ff4d3349b129d862c8d2a975ec86c2",
+      "cik": "0000027904",
+      "company": "Delta Air Lines",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1505,6 +1755,8 @@
     },
     "DASH": {
       "digest": "c103e0f9c68590fb87be5853959bed5b84686cca9105928935d232c7c1ce36e7",
+      "cik": "0001792789",
+      "company": "DoorDash",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1517,6 +1769,8 @@
     },
     "DD": {
       "digest": "f44bbb1fc66df5669d3193b1d740fbbf9822437d9bd35dd581028b7807133228",
+      "cik": "0001666700",
+      "company": "DuPont",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1529,6 +1783,8 @@
     },
     "DDOG": {
       "digest": "d7b6bc84d99c1ffaf5a75f4337f7ee4d82ea8c06037fbe5a16ee4e48994edff5",
+      "cik": "0001561550",
+      "company": "Datadog",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -1541,6 +1797,8 @@
     },
     "DE": {
       "digest": "8e649814981389cabb1e786b55ef15f8b4cc451cfb43e3acebabc9c018499982",
+      "cik": "0000315189",
+      "company": "Deere",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1553,6 +1811,8 @@
     },
     "DECK": {
       "digest": "d680233d3a3031997b426cac6991b6168b2f0bfef0844fc5771087d01815bc10",
+      "cik": "0000910521",
+      "company": "Deckers Brands",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1565,6 +1825,8 @@
     },
     "DELL": {
       "digest": "2313f9195ca835348f3d08bc43ead693d237243e83d40073702083fd31d2ad29",
+      "cik": "0001571996",
+      "company": "Dell Technologies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1577,6 +1839,8 @@
     },
     "DG": {
       "digest": "324ba87ac7eb36847be743729091eb85d8504886d481fa4b92d973de6333a2a8",
+      "cik": "0000029534",
+      "company": "Dollar General",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1589,6 +1853,8 @@
     },
     "DGX": {
       "digest": "89e4f62e5395fc923cb96419590e49cb9dd1ef591a812c3136f9cc803ea016e9",
+      "cik": "0001022079",
+      "company": "Quest Diagnostics",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1601,6 +1867,8 @@
     },
     "DHI": {
       "digest": "81e6e49656d709a257b2566616eabd6622180b9d4c2475bb825f636bec86f83e",
+      "cik": "0000882184",
+      "company": "D. R. Horton",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1613,6 +1881,8 @@
     },
     "DHR": {
       "digest": "83a435cbe372d3a541b2e8795f89b1c8d6b90c2ab2f040293bb72bb160ea83cb",
+      "cik": "0000313616",
+      "company": "Danaher",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1625,6 +1895,8 @@
     },
     "DIS": {
       "digest": "100c963014f8ebc6f9d5634b6a18457e07f0f2719d49c61679c930cf642b17f7",
+      "cik": "0001744489",
+      "company": "Walt Disney",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1637,6 +1909,8 @@
     },
     "DLR": {
       "digest": "c8efc300a7ab88e64e70ef89bd7681136c15c3fdfba69f732e550812e52e83ef",
+      "cik": "0001297996",
+      "company": "Digital Realty",
       "kind": "reit",
       "method": "EV/EBITDA against peers",
       "multiple": null,
@@ -1649,6 +1923,8 @@
     },
     "DLTR": {
       "digest": "361f149fad8819c859eb2adcd21b8cb9a392e7c136e3745f2c04f451d1b2c3cf",
+      "cik": "0000935703",
+      "company": "Dollar Tree",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1661,6 +1937,8 @@
     },
     "DOC": {
       "digest": "aea312122b90d21f849b7745e6d778aa6c3696c372a15ac6cab46d4356e62330",
+      "cik": "0000765880",
+      "company": "Healthpeak Properties",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -1673,6 +1951,8 @@
     },
     "DOV": {
       "digest": "215962557bd2eb555cf3fb319c4d865b8de52fc1a354874aa6e527c320f79bcd",
+      "cik": "0000029905",
+      "company": "Dover",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1685,6 +1965,8 @@
     },
     "DOW": {
       "digest": "cefa4917c9dac14e1c13d6e0684bcf910588dfb2f932dd7825022f952290833e",
+      "cik": "0001751788",
+      "company": "Dow",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1697,6 +1979,8 @@
     },
     "DPZ": {
       "digest": "c408b04cd51ebe95bd2da3eb9aa4f4298078044b2d5ceb978d3563c304fbc744",
+      "cik": "0001286681",
+      "company": "Domino's",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1709,6 +1993,8 @@
     },
     "DRI": {
       "digest": "a36f0d4b8fe0d06a3d08955456f5b9d67081f0d5d142756c384c6b47b73d75a3",
+      "cik": "0000940944",
+      "company": "Darden Restaurants",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1721,6 +2007,8 @@
     },
     "DTE": {
       "digest": "8eb2df4c7a1038424fd5c6cc2ed73c36b9a91ea5d379d23f0fe3f602178feedf",
+      "cik": "0000936340",
+      "company": "DTE Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1733,6 +2021,8 @@
     },
     "DUK": {
       "digest": "f74d8c1ca5fe7066774e1d2d0fd3d32d1205b0f50ab072c6df9cc3bedd4a2849",
+      "cik": "0001326160",
+      "company": "Duke Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1745,6 +2035,8 @@
     },
     "DVA": {
       "digest": "99b8ed4fb6da34b0a0b9967763f07ea78c5b9f79778c26fe85fb378df772052c",
+      "cik": "0000927066",
+      "company": "DaVita",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1757,6 +2049,8 @@
     },
     "DVN": {
       "digest": "22f9aefff059207522f9ca72ab35527b013251f3946b4cea7183750d6133dcfb",
+      "cik": "0001090012",
+      "company": "Devon Energy",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1769,6 +2063,8 @@
     },
     "DXCM": {
       "digest": "d937a10b8714411f2f2d95a39a1f870dcfbcf46cf59edf8baed206f8826d8e97",
+      "cik": "0001093557",
+      "company": "Dexcom",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1781,6 +2077,8 @@
     },
     "EBAY": {
       "digest": "86fd82f0bdd43413e817ec446ab2b9076988706ae26d0b8ee9594d47907bb424",
+      "cik": "0001065088",
+      "company": "eBay",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1793,6 +2091,8 @@
     },
     "ECHO": {
       "digest": "e3df85ef459568c2fd91b3e3599a15e480560fc4af9b8f1673bae434d0128e26",
+      "cik": "0001415404",
+      "company": "EchoStar",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -1805,6 +2105,8 @@
     },
     "ECL": {
       "digest": "33f7599d67b8531c9d2a4616a9c8caae9889f0d8f1fcbf0a98f6717b255596fe",
+      "cik": "0000031462",
+      "company": "Ecolab",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1817,6 +2119,8 @@
     },
     "ED": {
       "digest": "7cf67dcd006880370361a2e27bb4da108d186dd61ab51938d97f9dc54d7f16f1",
+      "cik": "0001047862",
+      "company": "Consolidated Edison",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1829,6 +2133,8 @@
     },
     "EFX": {
       "digest": "17c2a8fa34f613ec43ef2fd62a44b814fc90385b91f66c2e2468b43acb654eb6",
+      "cik": "0000033185",
+      "company": "Equifax",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1841,6 +2147,8 @@
     },
     "EG": {
       "digest": "e748037106ee195597ac5e67a41ee8d2543cb680ff8482550562a0fc0bcca648",
+      "cik": "0001095073",
+      "company": "Everest Group",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -1853,6 +2161,8 @@
     },
     "EIX": {
       "digest": "fea837b16def7d91be4e163f85bff14e1c1a27c10595994e3e24a88ddfa20064",
+      "cik": "0000827052",
+      "company": "Edison International",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1865,6 +2175,8 @@
     },
     "EL": {
       "digest": "1179201027b9544c2c57c219c3cc264fd0ff16c0476d18c756fb885715051d1e",
+      "cik": "0001001250",
+      "company": "Estée Lauder Companies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1877,6 +2189,8 @@
     },
     "ELV": {
       "digest": "aa704394cb27f6d183407545ed96a48d00ddfd4464e194027ca3a3708b60c539",
+      "cik": "0001156039",
+      "company": "Elevance Health",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1889,6 +2203,8 @@
     },
     "EME": {
       "digest": "5ac5f02edcd87e6f74f3dcad2b05d1037886dfedd9f60356a03f6a3aefe88011",
+      "cik": "0000105634",
+      "company": "Emcor",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1901,6 +2217,8 @@
     },
     "EMR": {
       "digest": "f95a284feb1e08e3238cda588a15c7f9a21064debf104641fd38cb7e409c415a",
+      "cik": "0000032604",
+      "company": "Emerson Electric",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1913,6 +2231,8 @@
     },
     "EOG": {
       "digest": "8b99ed76eb824638c5fe849d4b20bfe7483f30cd08ffdf6cbf7067b221d8f16c",
+      "cik": "0000821189",
+      "company": "EOG Resources",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1925,6 +2245,8 @@
     },
     "EQIX": {
       "digest": "c02d5851a96474474f02a47cc7fb563d78337305f6f1ad58c00c995194a4b74b",
+      "cik": "0001101239",
+      "company": "Equinix",
       "kind": "reit",
       "method": "EV/EBITDA against peers",
       "multiple": null,
@@ -1937,6 +2259,8 @@
     },
     "EQT": {
       "digest": "27fff6ecf33147ff6fb582f0658f15260c5746b849b46dae32b28cd5aaae22d4",
+      "cik": "0000033213",
+      "company": "EQT",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1949,6 +2273,8 @@
     },
     "ERIE": {
       "digest": "2f2d44042e36ad13f62968edfba4ce0e6e3ceb88aa9c03735237471561d50371",
+      "cik": "0000922621",
+      "company": "Erie Indemnity",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1961,6 +2287,8 @@
     },
     "ES": {
       "digest": "99c7e42bbfb39965de989892d5e8f33586134bb02cf4ed11c69e5684bc7f23f5",
+      "cik": "0000072741",
+      "company": "Eversource Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -1973,6 +2301,8 @@
     },
     "ESS": {
       "digest": "1c628328ca66ec7232369467a5566ef70089699b7545bea4ca8ba3b9af8a8c75",
+      "cik": "0000920522",
+      "company": "Essex Property Trust",
       "kind": "reit",
       "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
       "multiple": null,
@@ -1985,6 +2315,8 @@
     },
     "ETN": {
       "digest": "1881b4e78c4914083693173df9bbaf8d6f69f4338bab8bbbf457f8805181472f",
+      "cik": "0001551182",
+      "company": "Eaton",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -1997,6 +2329,8 @@
     },
     "ETR": {
       "digest": "ecfcf39d3b27ff7b1a92a0b3c9dffd0b4db6dcd4a54715ad6e780a42a125eeab",
+      "cik": "0000065984",
+      "company": "Entergy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -2009,6 +2343,8 @@
     },
     "EVRG": {
       "digest": "8ce49d8e00c681761e07f8e6175453562b63d4c59c8da4194fdd0e606f180b56",
+      "cik": "0001711269",
+      "company": "Evergy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -2021,6 +2357,8 @@
     },
     "EW": {
       "digest": "21f107a4579939c0e263f11db7884c54eed1068e11e680396c5a3ab582753932",
+      "cik": "0001099800",
+      "company": "Edwards Lifesciences",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2033,6 +2371,8 @@
     },
     "EXC": {
       "digest": "e53b3a5287ea0e19d997126eab54edc132d67cf8173c8d397017e041817781ba",
+      "cik": "0001109357",
+      "company": "Exelon",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -2045,6 +2385,8 @@
     },
     "EXE": {
       "digest": "1b0daf0464cee2221f6bd7ce542c788f1a1f88302a389f274d4a8d49880fb279",
+      "cik": "0000895126",
+      "company": "Expand Energy",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2057,6 +2399,8 @@
     },
     "EXPD": {
       "digest": "b68b85c71ee31b9095fc0471229186f85058d371b7e0f31c37ee3f22b263d94a",
+      "cik": "0000746515",
+      "company": "Expeditors International",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2069,6 +2413,8 @@
     },
     "EXPE": {
       "digest": "8d752b8ec1d4db8b8ecfd5c07bc2f019c59f28ee78e1c7be677fff3f1b077a95",
+      "cik": "0001324424",
+      "company": "Expedia Group",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2081,6 +2427,8 @@
     },
     "EXR": {
       "digest": "c8acbf9d0d17c11359ed31c8febd7d6afeb71011b4eda70f9943d5eaabe2c384",
+      "cik": "0001289490",
+      "company": "Extra Space Storage",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -2093,6 +2441,8 @@
     },
     "F": {
       "digest": "82ef05e8cbdb7ee4620b348c1e34cf64d53e7df268de76901f21b09f9d4cdaac",
+      "cik": "0000037996",
+      "company": "Ford Motor",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2105,6 +2455,8 @@
     },
     "FANG": {
       "digest": "df2b0380c90ca8ebb5ea1b28ba4f5084c51b13615e8d9f77b60d3f5683e39c40",
+      "cik": "0001539838",
+      "company": "Diamondback Energy",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -2117,6 +2469,8 @@
     },
     "FAST": {
       "digest": "868b3780944c59b828a9df285cceaebd0e9b1c3c3a0c9b1509394dd01474d608",
+      "cik": "0000815556",
+      "company": "Fastenal",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2129,6 +2483,8 @@
     },
     "FCX": {
       "digest": "f83a2abd8e13c0a2cda2adecb02ccea2a581b40b19acb2f75d919fa17852ce5a",
+      "cik": "0000831259",
+      "company": "Freeport-McMoRan",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2141,6 +2497,8 @@
     },
     "FDS": {
       "digest": "3f7d24aa1f524a1a658879255ecc7d5e6bd044ce9343f3c427e3aef75f6a5c08",
+      "cik": "0001013237",
+      "company": "FactSet",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2153,6 +2511,8 @@
     },
     "FDX": {
       "digest": "d00f03c97df5b13cfdce81f8a1e6b06b4073d136867beb1ef3dd83b64cb734b6",
+      "cik": "0001048911",
+      "company": "FedEx",
       "kind": "operating",
       "method": "none",
       "multiple": "evEbitda",
@@ -2165,6 +2525,8 @@
     },
     "FDXF": {
       "digest": "6bade67c0231e10f39514521ac2aa70616f2a49a19997b33b34d68b2823eb6ba",
+      "cik": "0002082247",
+      "company": "FedEx Freight",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2177,6 +2539,8 @@
     },
     "FE": {
       "digest": "258ab6c0547a30b3a9ea14159ef777e61da3732af6024483f05d1dd0d47c968b",
+      "cik": "0001031296",
+      "company": "FirstEnergy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -2189,6 +2553,8 @@
     },
     "FERG": {
       "digest": "3b71d56647de8dfa4be20b3cb8447867cbedc90fcd82ae167d55c4c128b2e359",
+      "cik": "0002011641",
+      "company": "Ferguson Enterprises",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2201,6 +2567,8 @@
     },
     "FFIV": {
       "digest": "dbaf594d52f3c1647087eec125e6e77b0f2d2c3801ecfb61a1197d13762acca0",
+      "cik": "0001048695",
+      "company": "F5",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2213,6 +2581,8 @@
     },
     "FICO": {
       "digest": "7d3c4e6df677877dbd82894d8f0d2b2a797f8c8822d781df27d27b5b6ae18e61",
+      "cik": "0000814547",
+      "company": "Fair Isaac",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2225,6 +2595,8 @@
     },
     "FIS": {
       "digest": "37466d724969627edf15b01e3b5ad4556b074e066aaba09483f20b598e8fd67d",
+      "cik": "0001136893",
+      "company": "Fidelity National Information Services",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2237,6 +2609,8 @@
     },
     "FISV": {
       "digest": "87b2bff2e8063bd4c26279940500689e4cc55c34b1af310ed4d9cf9d797d8d4f",
+      "cik": "0000798354",
+      "company": "Fiserv",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2249,6 +2623,8 @@
     },
     "FITB": {
       "digest": "c19bed3b4219cd270ed7c89363e465a96f4616ab32be70e7c423a133f8efcaa1",
+      "cik": "0000035527",
+      "company": "Fifth Third Bancorp",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -2261,6 +2637,8 @@
     },
     "FIX": {
       "digest": "e83dfb5757c10afc02249c941459f0122f9ba5ce68813fda9a91e6914eca020d",
+      "cik": "0001035983",
+      "company": "Comfort Systems USA",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2273,6 +2651,8 @@
     },
     "FLEX": {
       "digest": "05d5e0178b72046450e4fb7320e9803c13890e14430ae18e0b53be34c8eea852",
+      "cik": "0000866374",
+      "company": "Flex",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2285,6 +2665,8 @@
     },
     "FOXA": {
       "digest": "f03c2073e7820341ca725448e96632df837ceb6017ae4a286e0538b9cde66323",
+      "cik": "0001754301",
+      "company": "Fox",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2297,6 +2679,8 @@
     },
     "FRT": {
       "digest": "c54d9e792fa1028b03552334941f49732400413f52b92dfae1bb0cb9377b33c3",
+      "cik": "0000034903",
+      "company": "Federal Realty Investment Trust",
       "kind": "reit",
       "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
       "multiple": null,
@@ -2309,6 +2693,8 @@
     },
     "FSLR": {
       "digest": "50e1e81343e7525a3481c4eb16c3b1006df60c9391ddbcc5c26c2745e120d953",
+      "cik": "0001274494",
+      "company": "First Solar",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -2321,6 +2707,8 @@
     },
     "FTNT": {
       "digest": "21b15ce25fe3cee1c22d09add73a0d64824ace097088e21203c8ee7e6c594815",
+      "cik": "0001262039",
+      "company": "Fortinet",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2333,6 +2721,8 @@
     },
     "FTV": {
       "digest": "a234af069996c275fbd95eefaadc3e9481c107c1d9c0ee6c7142dda042635e5a",
+      "cik": "0001659166",
+      "company": "Fortive",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2345,6 +2735,8 @@
     },
     "GD": {
       "digest": "c86414b9179ddcdb76f8e1f191b8cb6a2565bac2b321d6cbeb6408456a40357e",
+      "cik": "0000040533",
+      "company": "General Dynamics",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2357,6 +2749,8 @@
     },
     "GDDY": {
       "digest": "ec552f1754096cc4c17aae49d7dcbcd58758358a2157f5edbaa5011e56cef3f4",
+      "cik": "0001609711",
+      "company": "GoDaddy",
       "kind": "operating",
       "method": "none",
       "multiple": "evEbitda",
@@ -2369,6 +2763,8 @@
     },
     "GE": {
       "digest": "8bc01c2e5fbaefd315b49ee5e39b15f21a36de474773dffb708b1432922d246b",
+      "cik": "0000040545",
+      "company": "GE Aerospace",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2381,6 +2777,8 @@
     },
     "GEHC": {
       "digest": "ed916f14a87a1a0a97ee22ddd16d9f01525abf1c5fbf95d0435e3900264dc03b",
+      "cik": "0001932393",
+      "company": "GE HealthCare",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2393,6 +2791,8 @@
     },
     "GEN": {
       "digest": "3bd8b3227f9ad66959f58c7920d8ab4fb3adf9109898bd0295e54e0bab234d71",
+      "cik": "0000849399",
+      "company": "Gen Digital",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2405,6 +2805,8 @@
     },
     "GEV": {
       "digest": "e06a2710d3905a66125dcfae3bf5fc28e753cb10416619f14ed407dac1071c3e",
+      "cik": "0001996810",
+      "company": "GE Vernova",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2417,6 +2819,8 @@
     },
     "GILD": {
       "digest": "85fabc6c13eef9ccefc3c704c65c3e7209a890568b5e1096e946706ad8c19986",
+      "cik": "0000882095",
+      "company": "Gilead Sciences",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2429,6 +2833,8 @@
     },
     "GIS": {
       "digest": "ec64fe30612ecf5c27258efad5295f0cb9a4ad33ddded1b1bb464d8ae39bbb73",
+      "cik": "0000040704",
+      "company": "General Mills",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2441,6 +2847,8 @@
     },
     "GL": {
       "digest": "af6d910e504ff2f8b1683eaf5cbedae0c3202ce2ee2700b780264e93adacfc60",
+      "cik": "0000320335",
+      "company": "Globe Life",
       "kind": "insurer",
       "method": "excess return on book value excluding AOCI",
       "multiple": null,
@@ -2453,6 +2861,8 @@
     },
     "GLW": {
       "digest": "c2d593e64b134f96235cde2308e7078d607fc471704d570882ef5f9395d96657",
+      "cik": "0000024741",
+      "company": "Corning",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2465,6 +2875,8 @@
     },
     "GM": {
       "digest": "9dc4957aeb94553933cbc8acfb4f4f410308e2bf95a98326a1ec1abd9f269466",
+      "cik": "0001467858",
+      "company": "General Motors",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -2477,6 +2889,8 @@
     },
     "GNRC": {
       "digest": "aa49d2bf4131b26b7ab01648f7581319f9758a2f6f30fa148c0889ae46c4f0ec",
+      "cik": "0001474735",
+      "company": "Generac",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2489,6 +2903,8 @@
     },
     "GOOGL": {
       "digest": "4befaae2bd65dfeca1c7478b184ceaafe2c15ac6b8ce0af9327b437d1305dd03",
+      "cik": "0001652044",
+      "company": "Alphabet",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2501,6 +2917,8 @@
     },
     "GPC": {
       "digest": "bc19c7d0000d996de33d56964a1290e0cd350d7b6331790e12bdd474b649fb11",
+      "cik": "0000040987",
+      "company": "Genuine Parts",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -2513,6 +2931,8 @@
     },
     "GPN": {
       "digest": "3729ebb4d67a36372c724d38e709028da84774c0eab411124f54edb38ae3d396",
+      "cik": "0001123360",
+      "company": "Global Payments",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2525,6 +2945,8 @@
     },
     "GRMN": {
       "digest": "de29e922b1afa66847a427db3f736a615c7dd22627ea93c98a38ecb796c9663b",
+      "cik": "0001121788",
+      "company": "Garmin",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2537,6 +2959,8 @@
     },
     "GS": {
       "digest": "617020f1eb672da98ae490683d8804169f28cf6131ffc7591031806191916c6e",
+      "cik": "0000886982",
+      "company": "Goldman Sachs",
       "kind": "bank",
       "method": "P/E against peers",
       "multiple": null,
@@ -2549,6 +2973,8 @@
     },
     "GWW": {
       "digest": "3d3aa3e4f50bd2ccc2922d20abeeda2c56b03c8f2268aadb82b6ac6c0750f006",
+      "cik": "0000277135",
+      "company": "W. W. Grainger",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2561,6 +2987,8 @@
     },
     "HAL": {
       "digest": "fe36da5ab418a493a146dfe2314700ea3542b23adabc804b4df943cdb7a63df8",
+      "cik": "0000045012",
+      "company": "Halliburton",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2573,6 +3001,8 @@
     },
     "HAS": {
       "digest": "7e8bcf5a6543292f3931289f93f1b37347dbb44538f1afdac2ed840fdd1ea21d",
+      "cik": "0000046080",
+      "company": "Hasbro",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2585,6 +3015,8 @@
     },
     "HBAN": {
       "digest": "312054085f7a2719c6155bfb24e36cf257cf45dfdd6fa0415c3d05a82829c177",
+      "cik": "0000049196",
+      "company": "Huntington Bancshares",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -2597,6 +3029,8 @@
     },
     "HCA": {
       "digest": "5919414ee50c2c97798a9a48c1ac43afc0f72abf81da8b8872c75e002131ef6c",
+      "cik": "0000860730",
+      "company": "HCA Healthcare",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2609,6 +3043,8 @@
     },
     "HD": {
       "digest": "22b26550aa4b6a8eda084af6a0e41838db6ceb5a17347e9d461a756928e860ca",
+      "cik": "0000354950",
+      "company": "Home Depot",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2621,6 +3057,8 @@
     },
     "HIG": {
       "digest": "b15bac0bd08d934ed75b9f0eca3f48dd6e0827a20775ad44bbfc1aff1844d676",
+      "cik": "0000874766",
+      "company": "Hartford",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -2633,6 +3071,8 @@
     },
     "HII": {
       "digest": "e1477e405e1b7cc2a9d040893acf7cf2a4ba6d72cb67d4ecd44b126bfb8242f1",
+      "cik": "0001501585",
+      "company": "Huntington Ingalls Industries",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2645,6 +3085,8 @@
     },
     "HLT": {
       "digest": "d331009e566685e9ecb6ee67d2ad77af7fff507c511e41479afa9534fbc1114f",
+      "cik": "0001585689",
+      "company": "Hilton Worldwide",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2657,6 +3099,8 @@
     },
     "HON": {
       "digest": "650adb5ec23499a10238005f46196c1e58c6a9b5afcc2b728ed2f22d1e7798bb",
+      "cik": "0000773840",
+      "company": "Honeywell Technologies",
       "kind": "operating",
       "method": "none",
       "multiple": "evEbitda",
@@ -2669,6 +3113,8 @@
     },
     "HONA": {
       "digest": "25a0f6c0c3e0c6e7dea74ff4cf08cc957bf7b8aa2a4e04255821af3cfef8ab9f",
+      "cik": "0002089271",
+      "company": "Honeywell Aerospace",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2681,6 +3127,8 @@
     },
     "HOOD": {
       "digest": "eea5842a7a10287e620d5497e888cad2247c6b8e62b2d57c3e6fddbba365191b",
+      "cik": "0001783879",
+      "company": "Robinhood Markets",
       "kind": "bank",
       "method": "P/E against peers",
       "multiple": null,
@@ -2693,6 +3141,8 @@
     },
     "HPE": {
       "digest": "52fd5da6431e16808b6c9f7af71ec856d66b266e824171e734cba0f16db1c03a",
+      "cik": "0001645590",
+      "company": "Hewlett Packard Enterprise",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2705,6 +3155,8 @@
     },
     "HPQ": {
       "digest": "071086282d9cc638157ee0c570822934e100aa0c3667e350981cfddeab0548d3",
+      "cik": "0000047217",
+      "company": "HP",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2717,6 +3169,8 @@
     },
     "HRL": {
       "digest": "b9655a98dbf4751f76a7c542f1eddf572d0210f0199eee6585bbc3d60e7dcaa9",
+      "cik": "0000048465",
+      "company": "Hormel Foods",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2729,6 +3183,8 @@
     },
     "HSIC": {
       "digest": "c32f07d61832150050148731d2de0b9c5f0fa493c572bbabf5f8c7de33e71083",
+      "cik": "0001000228",
+      "company": "Henry Schein",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2741,6 +3197,8 @@
     },
     "HST": {
       "digest": "5a7aa54ceeb7124fc323cd65826279bdd956f82f66d139ac4cde029c65ee79ca",
+      "cik": "0001070750",
+      "company": "Host Hotels & Resorts",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -2753,6 +3211,8 @@
     },
     "HSY": {
       "digest": "702315e2c8c5af8bf3eace678467a08fd2c45385bb3499bb6cd31aa20ae70dd5",
+      "cik": "0000047111",
+      "company": "Hershey",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2765,6 +3225,8 @@
     },
     "HUBB": {
       "digest": "e759885740084e693407a7c69957f23cbfec536f67a4b61da4e1477738057f80",
+      "cik": "0000048898",
+      "company": "Hubbell",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2777,6 +3239,8 @@
     },
     "HUM": {
       "digest": "a38aa4f63a2c7abc7c0114d0c380ad67a77f7b114e3a232b7eff8789fe3f0233",
+      "cik": "0000049071",
+      "company": "Humana",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -2789,6 +3253,8 @@
     },
     "HWM": {
       "digest": "ec0d1fca0b2a502b2215765f6c56a1516ce54d24361d1871cec5752590225781",
+      "cik": "0000004281",
+      "company": "Howmet Aerospace",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2801,6 +3267,8 @@
     },
     "IBKR": {
       "digest": "48f6d67bdf3341b6d639cc1e1606739b7c14da420b41a0b91ad42c96703ee764",
+      "cik": "0001381197",
+      "company": "Interactive Brokers",
       "kind": "bank",
       "method": "P/E against peers",
       "multiple": null,
@@ -2813,6 +3281,8 @@
     },
     "IBM": {
       "digest": "01f18a2839e715dd97f6cb49724fcb693e400ec01145a172af94867495aa314e",
+      "cik": "0000051143",
+      "company": "IBM",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2825,6 +3295,8 @@
     },
     "ICE": {
       "digest": "00eb66b5b7033321359946985b15443127774fd598acf102cced50aac0530671",
+      "cik": "0001571949",
+      "company": "Intercontinental Exchange",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2837,6 +3309,8 @@
     },
     "IDXX": {
       "digest": "1a2c4ccf7747aaa59543382c5358ccdb54e44775465f3d6aaba231b4f94c65b7",
+      "cik": "0000874716",
+      "company": "Idexx Laboratories",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2849,6 +3323,8 @@
     },
     "IEX": {
       "digest": "4a5f2717158aed7135e31d601a464ea65f72bba045b83f7202349708c21627b4",
+      "cik": "0000832101",
+      "company": "IDEX",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2861,6 +3337,8 @@
     },
     "IFF": {
       "digest": "b1c230b526443ab17951afdc634457ecf99a9314e4bdb4e95fbbf35fdea97d4b",
+      "cik": "0000051253",
+      "company": "International Flavors & Fragrances",
       "kind": "operating",
       "method": "none",
       "multiple": "evEbitda",
@@ -2873,6 +3351,8 @@
     },
     "ILMN": {
       "digest": "ed3880703401d22f01eb279e19ea425a827f1b2dd0818955972ba77ea3627eab",
+      "cik": "0001110803",
+      "company": "Illumina",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2885,6 +3365,8 @@
     },
     "INCY": {
       "digest": "70d7a08687fc7d4d40b0037f7cc7386dcd01ccdc50224d5fdfdf30e1d3b753e9",
+      "cik": "0000879169",
+      "company": "Incyte",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2897,6 +3379,8 @@
     },
     "INTC": {
       "digest": "3af92c50044dfeffbeac5294705e1c684f5bd4ca02e8e5c05f7a2d8ba0186309",
+      "cik": "0000050863",
+      "company": "Intel",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -2909,6 +3393,8 @@
     },
     "INTU": {
       "digest": "77fe4341f7b8118a073da61ada0900406af18c0851695352105023c109a9de1f",
+      "cik": "0000896878",
+      "company": "Intuit",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2921,6 +3407,8 @@
     },
     "INVH": {
       "digest": "57bf4c3d64de926d34164c0c4a3398e64cc2b59b145dbcbdffa260e5532ba2fd",
+      "cik": "0001687229",
+      "company": "Invitation Homes",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -2933,6 +3421,8 @@
     },
     "IP": {
       "digest": "33dde2ebcd5c071b45cef7860c0e6be6795e4f6a1ded7bf02fa01e82c4099e76",
+      "cik": "0000051434",
+      "company": "International Paper",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2945,6 +3435,8 @@
     },
     "IQV": {
       "digest": "ed904608629dfb837ea41e7aaecd8d0d9e5adcc12e3ca281dfc8d76a060267ee",
+      "cik": "0001478242",
+      "company": "IQVIA",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2957,6 +3449,8 @@
     },
     "IR": {
       "digest": "b0dfec9cc759398c044b5411a9541faa1463c71656ac62a1e98ae90e253d5eb2",
+      "cik": "0001699150",
+      "company": "Ingersoll Rand",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2969,6 +3463,8 @@
     },
     "IRM": {
       "digest": "8b4721e2107647ed152edbe3fa5f9cf07127b158bf24bc843dd24d74181510e8",
+      "cik": "0001020569",
+      "company": "Iron Mountain",
       "kind": "reit",
       "method": "EV/EBITDA against peers",
       "multiple": null,
@@ -2981,6 +3477,8 @@
     },
     "ISRG": {
       "digest": "439cc4ad8ec61dda9b702919dfc0bb5a8784bb22d1c57c1d1a6642c359b6bdb6",
+      "cik": "0001035267",
+      "company": "Intuitive Surgical",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -2993,6 +3491,8 @@
     },
     "IT": {
       "digest": "6fcb6f0f3a055767f32f4fc5322e44914e170e23dcf89b19f196d696858599d4",
+      "cik": "0000749251",
+      "company": "Gartner",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3005,6 +3505,8 @@
     },
     "ITW": {
       "digest": "ec8fd68302b6086df8f3a7279909530de0811fbfe5d5d42a8180a53c027dd7c8",
+      "cik": "0000049826",
+      "company": "Illinois Tool Works",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3017,6 +3519,8 @@
     },
     "IVZ": {
       "digest": "0fe62f625590eedd62add6572aa3baa6259b4c042007398d5379f2cf2c21341c",
+      "cik": "0000914208",
+      "company": "Invesco",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3029,6 +3533,8 @@
     },
     "J": {
       "digest": "9f7ed5783ec9b8a0b633f2e365377db0ef3b91f56cf06cd524307be16bb5d928",
+      "cik": "0000052988",
+      "company": "Jacobs Solutions",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3041,6 +3547,8 @@
     },
     "JBHT": {
       "digest": "d94e726dc266c30d104a66afc7e59d28d7b0016438ffd39922f6f9b319a60ce5",
+      "cik": "0000728535",
+      "company": "J.B. Hunt",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3053,6 +3561,8 @@
     },
     "JBL": {
       "digest": "25ed5fdd2a9a7f8472b3591ce1cf665f82094ddf25c30a358d55aac4c428adfb",
+      "cik": "0000898293",
+      "company": "Jabil",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3065,6 +3575,8 @@
     },
     "JCI": {
       "digest": "c201fdc6596deb199e719ac8bc45831794170a28d48ba3b4bf5e89f221ed75f9",
+      "cik": "0000833444",
+      "company": "Johnson Controls",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3077,6 +3589,8 @@
     },
     "JKHY": {
       "digest": "e834cab7dc3939590cfdbf16e8f62d877c4cb517af16a15f63c678d352a71b6a",
+      "cik": "0000779152",
+      "company": "Jack Henry & Associates",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3089,6 +3603,8 @@
     },
     "JNJ": {
       "digest": "2678cb555d8d9f1955ba33d645c304ad113283192c20fd5b58d891f96c3761ab",
+      "cik": "0000200406",
+      "company": "Johnson & Johnson",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3101,6 +3617,8 @@
     },
     "JPM": {
       "digest": "40013a2268ed5d334bb14cf9d11ada977c6c97d085bde61f13e7f55e03f593e6",
+      "cik": "0000019617",
+      "company": "JPMorgan Chase",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -3113,6 +3631,8 @@
     },
     "KDP": {
       "digest": "d04f425923d85ad5bd2cd7fe52da4e14760c4843ab7357aa42624717de54fe88",
+      "cik": "0001418135",
+      "company": "Keurig Dr Pepper",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3125,6 +3645,8 @@
     },
     "KEY": {
       "digest": "1645831a92affcb6c25e67daead6116f84207ebfd4c4b1db7108bb06de3445fb",
+      "cik": "0000091576",
+      "company": "KeyCorp",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -3137,6 +3659,8 @@
     },
     "KEYS": {
       "digest": "c37d6832b7c06372fbdcaa9732c41ffe4da01b95ab3d520a26c772d6936e366b",
+      "cik": "0001601046",
+      "company": "Keysight Technologies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3149,6 +3673,8 @@
     },
     "KHC": {
       "digest": "7732719a432551f239ad94d7b7339b74d9562ff2e4d25f4519c2316d97e73ab3",
+      "cik": "0001637459",
+      "company": "Kraft Heinz",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3161,6 +3687,8 @@
     },
     "KIM": {
       "digest": "d94fa71a07adee75a9e689055537d0cbfc13ae9873e57c28a46e5f5c8c6e06b8",
+      "cik": "0000879101",
+      "company": "Kimco Realty",
       "kind": "reit",
       "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
       "multiple": null,
@@ -3173,6 +3701,8 @@
     },
     "KKR": {
       "digest": "777a511ca3ca03dd361fb3baa1526d20c0b003776d89486aa8fbec452acd5f05",
+      "cik": "0001404912",
+      "company": "KKR",
       "kind": "parts",
       "method": "Partial sum (excluding Global Atlantic, unreconciled investments)",
       "multiple": null,
@@ -3185,6 +3715,8 @@
     },
     "KLAC": {
       "digest": "cf70bc50492cbf0a7fb28873dc1551b9d0c4a5022b41a73522e99f76f941a69b",
+      "cik": "0000319201",
+      "company": "KLA",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3197,6 +3729,8 @@
     },
     "KMB": {
       "digest": "5696f125470f8d7d1749beb1358181299fda9285fe458517a229af0e11830494",
+      "cik": "0000055785",
+      "company": "Kimberly-Clark",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3209,6 +3743,8 @@
     },
     "KMI": {
       "digest": "498433376695137d62088ebbdca57f0183878dac6f9907a47dc6d8e962753bc4",
+      "cik": "0001506307",
+      "company": "Kinder Morgan",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3221,6 +3757,8 @@
     },
     "KO": {
       "digest": "8508e51ff9dd8b4ac981f52d87f2c9c1e57fb0ab30ab1a49c211ca12416213e5",
+      "cik": "0000021344",
+      "company": "Coca-Cola",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3233,6 +3771,8 @@
     },
     "KR": {
       "digest": "a60795c061d3b98f4b955ba18b1d796c5705a57082d7380b3ecd89f8e5d908de",
+      "cik": "0000056873",
+      "company": "Kroger",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3245,6 +3785,8 @@
     },
     "L": {
       "digest": "400f0ff0db220c6830ed88f5ad5857e28bac85e1b0cfbd739b9369ea07455d94",
+      "cik": "0000060086",
+      "company": "Loews",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -3257,6 +3799,8 @@
     },
     "LDOS": {
       "digest": "aecc40acb43590d3ed38f4db3c2842f2fb209f98752cc56dd6226660f7e36bd0",
+      "cik": "0001336920",
+      "company": "Leidos",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3269,6 +3813,8 @@
     },
     "LEN": {
       "digest": "9118ea217e8c7fde2e8444c35302183acbb169bcc24169dea0690540b728816e",
+      "cik": "0000920760",
+      "company": "Lennar",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -3281,6 +3827,8 @@
     },
     "LH": {
       "digest": "5f4c8e5f7c478e7880add8b000fe1f46b9ef1143315e820f8690671bd01679b2",
+      "cik": "0000920148",
+      "company": "Labcorp",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3293,6 +3841,8 @@
     },
     "LHX": {
       "digest": "62aeb32de38308f946e57bfcf029c5d4c459c5c549f3d9fc85cb6677b27fc861",
+      "cik": "0000202058",
+      "company": "L3Harris",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3305,6 +3855,8 @@
     },
     "LII": {
       "digest": "0e558ca8163b7b81cf96882d183d1e8f602475fcebf4898ad03b03af99098aad",
+      "cik": "0001069202",
+      "company": "Lennox International",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3317,6 +3869,8 @@
     },
     "LIN": {
       "digest": "a5ced70b16f1b91454f2bcdbdd4bf1af100cf79a02ac4aca823609346a3ae86e",
+      "cik": "0001707925",
+      "company": "Linde",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3329,6 +3883,8 @@
     },
     "LITE": {
       "digest": "99a9d68c406a6bb0f943661bf9bcc923766485937c97bddf0e0b76a21f9532c2",
+      "cik": "0001633978",
+      "company": "Lumentum",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -3341,6 +3897,8 @@
     },
     "LLY": {
       "digest": "fc154a00f6c1096b9d60f8793baa3a1712554b1a0844e3d8bfe3cc2ebbba817c",
+      "cik": "0000059478",
+      "company": "Eli Lilly",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3353,6 +3911,8 @@
     },
     "LMT": {
       "digest": "b21cb88aacca69b83c1a1ee8c161a96d29c02a5147cdc1b49e93b774d7c5fbbe",
+      "cik": "0000936468",
+      "company": "Lockheed Martin",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3365,6 +3925,8 @@
     },
     "LNT": {
       "digest": "890757796b1d0aaf5a29711fbc43a3a0847ccdbade17a721955c0e26967735d2",
+      "cik": "0000352541",
+      "company": "Alliant Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -3377,6 +3939,8 @@
     },
     "LOW": {
       "digest": "35fcf296977a2b04e2752abde10b3f36bb8989aa3f30e7c4d7518b98f8a5c2cc",
+      "cik": "0000060667",
+      "company": "Lowe's",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3389,6 +3953,8 @@
     },
     "LRCX": {
       "digest": "9287097c7ec37e383f9ddecc74dc5c762d46893e8437c955b65d206f11a44684",
+      "cik": "0000707549",
+      "company": "Lam Research",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3401,6 +3967,8 @@
     },
     "LULU": {
       "digest": "a6e40c3a6dbd62260ae41dd336264734ee0a61bef9a76e0ef4e4d7ea520441c2",
+      "cik": "0001397187",
+      "company": "Lululemon Athletica",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3413,6 +3981,8 @@
     },
     "LUV": {
       "digest": "13fade8f975aa4cf500edcc92cd48705000386412b1dd97e7719fb99fb238115",
+      "cik": "0000092380",
+      "company": "Southwest Airlines",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -3425,6 +3995,8 @@
     },
     "LVS": {
       "digest": "18babb44765e98ac93ae73fb97479c3f28417b526d2bf79a6b3c4c55c983d750",
+      "cik": "0001300514",
+      "company": "Las Vegas Sands",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3437,6 +4009,8 @@
     },
     "LYB": {
       "digest": "1a7b8f7d346a4272aeb83c142c150fe3ec171a52c666ff7c6e6bbda6e5e2f311",
+      "cik": "0001489393",
+      "company": "LyondellBasell",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3449,6 +4023,8 @@
     },
     "LYV": {
       "digest": "fbd4e93f809cb31e8852086d62c5bf406d4261343c5934e897e08772f0694426",
+      "cik": "0001335258",
+      "company": "Live Nation Entertainment",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3461,6 +4037,8 @@
     },
     "MA": {
       "digest": "aadb8988b9e412bd2839aa70f48d17925173b3efcf3e052dd0d9f67a3abab42e",
+      "cik": "0001141391",
+      "company": "Mastercard",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3473,6 +4051,8 @@
     },
     "MAA": {
       "digest": "9ef61eee3360e8be8ea8374936a05982a313f33f151b6da52b4c78f099345b88",
+      "cik": "0000912595",
+      "company": "Mid-America Apartment Communities",
       "kind": "reit",
       "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
       "multiple": null,
@@ -3485,6 +4065,8 @@
     },
     "MAR": {
       "digest": "ef646e5e79869bc368ba34faf8bf9fb3cf36018dea9a31fd9f59ce0a07d48f86",
+      "cik": "0001048286",
+      "company": "Marriott International",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3497,6 +4079,8 @@
     },
     "MAS": {
       "digest": "a62d38d4184e36e534020adc18a0ffb2fdb720ae88bfd9239ca95c07b152ff7e",
+      "cik": "0000062996",
+      "company": "Masco",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3509,6 +4093,8 @@
     },
     "MCD": {
       "digest": "d6eeddeaf5313a118b2fa8046d0af66def7cae72563fae20d31ab60989c95554",
+      "cik": "0000063908",
+      "company": "McDonald's",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3521,6 +4107,8 @@
     },
     "MCHP": {
       "digest": "817db548f8cbe4fec8a19ccf62722da160f7a121ba5c77bd6be527315a87fde3",
+      "cik": "0000827054",
+      "company": "Microchip Technology",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3533,6 +4121,8 @@
     },
     "MCK": {
       "digest": "90a39367af96cc1b347140c9da3a838c21974b8d438a6b9667d92c6c3fd1737d",
+      "cik": "0000927653",
+      "company": "McKesson",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3545,6 +4135,8 @@
     },
     "MCO": {
       "digest": "dfbec8af27eaac5264eef52ed967e6ddc45f11a90e791cb69f799f5afba0eb8d",
+      "cik": "0001059556",
+      "company": "Moody's",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3557,6 +4149,8 @@
     },
     "MDLZ": {
       "digest": "01e2aa9bb1154a87b2098b40e3d353f69d6554f6f810466d36ff2c0b47f8e65b",
+      "cik": "0001103982",
+      "company": "Mondelez International",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3569,6 +4163,8 @@
     },
     "MDT": {
       "digest": "58aabac75389d6b1b107494abdbc87ce9beaa8e04c05d2c3cd98557f41f0c66f",
+      "cik": "0001613103",
+      "company": "Medtronic",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3581,6 +4177,8 @@
     },
     "MET": {
       "digest": "d08f9e24cf7c68abeb38571e8669536a7045267306450f53f85de07222ce114b",
+      "cik": "0001099219",
+      "company": "MetLife",
       "kind": "insurer",
       "method": "excess return on book value excluding AOCI",
       "multiple": null,
@@ -3593,6 +4191,8 @@
     },
     "META": {
       "digest": "1e605c036ad7e2f82e64447cfc5f2b046535c293ebc54c5e2e6e13fed0cc739d",
+      "cik": "0001326801",
+      "company": "Meta Platforms",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -3605,6 +4205,8 @@
     },
     "MGM": {
       "digest": "6f3bcc2fb7adeddcff353328cbcd0242aa7c93b7cdabe4df0d0d3aca489f32b9",
+      "cik": "0000789570",
+      "company": "MGM Resorts",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3617,6 +4219,8 @@
     },
     "MKC": {
       "digest": "f042b8210341564db08b4bcdbfeac654808b1f50dbe1a2f69af3d69bc0652ce6",
+      "cik": "0000063754",
+      "company": "McCormick",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3629,6 +4233,8 @@
     },
     "MLM": {
       "digest": "258fdbff5929bcb2600562cb5fbac31066137810ccfd6012852a0e38235750c1",
+      "cik": "0000916076",
+      "company": "Martin Marietta Materials",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3641,6 +4247,8 @@
     },
     "MMM": {
       "digest": "1eb8ba45c38222378233f5768eaa0f199cb12db3d440d0c1f2c6724749148066",
+      "cik": "0000066740",
+      "company": "3M",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3653,6 +4261,8 @@
     },
     "MNST": {
       "digest": "00026a113e617556a1dc550719792015744740e1f8f4c0ec6f638627b7c361db",
+      "cik": "0000865752",
+      "company": "Monster Beverage",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3665,6 +4275,8 @@
     },
     "MO": {
       "digest": "d48318c6ae7b016f2517392e09a183ea0a5737125f87d3961b33ba5fad6243f2",
+      "cik": "0000764180",
+      "company": "Altria",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3677,6 +4289,8 @@
     },
     "MOS": {
       "digest": "7e9406d4cfc46f92dcc8bdd03b38fd3fb83b25ebd587c9e33cef8da7026782fe",
+      "cik": "0001285785",
+      "company": "Mosaic",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3689,6 +4303,8 @@
     },
     "MPC": {
       "digest": "7de304e847ff382da3eb46036d26b6664ab4a26eedc34b3371faa9307a726b2a",
+      "cik": "0001510295",
+      "company": "Marathon Petroleum",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3701,6 +4317,8 @@
     },
     "MPWR": {
       "digest": "4430c63d11481abab598842bd78452af76dd6bb839c079163d6e6518a5a2b50f",
+      "cik": "0001280452",
+      "company": "Monolithic Power Systems",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3713,6 +4331,8 @@
     },
     "MRK": {
       "digest": "6d8a279ed0fb67492dca8b3e507f7a0adb5460d62c39ead360c552018fa5ae1b",
+      "cik": "0000310158",
+      "company": "Merck",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3725,6 +4345,8 @@
     },
     "MRNA": {
       "digest": "4cd27de60718fba36ae920c1652298be7518956af52d2a649280487fe51432e0",
+      "cik": "0001682852",
+      "company": "Moderna",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -3737,6 +4359,8 @@
     },
     "MRSH": {
       "digest": "6591fba32e533dc884b87addf0345406e9851e166073b14cf093d19be6f529df",
+      "cik": "0000062709",
+      "company": "Marsh McLennan",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3749,6 +4373,8 @@
     },
     "MRVL": {
       "digest": "cec8d91a4a6aab1b9993dada39506e8b8add3201d4709b551a01f134d03cf95a",
+      "cik": "0001835632",
+      "company": "Marvell Technology",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3761,6 +4387,8 @@
     },
     "MS": {
       "digest": "2374e00f8b414664f0ac976a3e313629835c52088cd16c767183fc726ef363c5",
+      "cik": "0000895421",
+      "company": "Morgan Stanley",
       "kind": "bank",
       "method": "P/E against peers",
       "multiple": null,
@@ -3773,6 +4401,8 @@
     },
     "MSCI": {
       "digest": "24ab4768ce0ed1c4cf57ed5b4b4233588fc69757079c8e7f5fc21341e116906a",
+      "cik": "0001408198",
+      "company": "MSCI",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3785,6 +4415,8 @@
     },
     "MSFT": {
       "digest": "5b4876081dde8ea0ef991bf3bcb3ebdc5037e95082bdad757e66f9670fb512c1",
+      "cik": "0000789019",
+      "company": "Microsoft",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3797,6 +4429,8 @@
     },
     "MSI": {
       "digest": "a52c7e418b7f3bb46f079ed31ba13b762f27e557e847bf48ea9e36c26a6765ae",
+      "cik": "0000068505",
+      "company": "Motorola Solutions",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3809,6 +4443,8 @@
     },
     "MTB": {
       "digest": "d53437a1425ab76560a7a404b8b11e44dd9cd20cbab0ed1535896babc6239ebe",
+      "cik": "0000036270",
+      "company": "M&T Bank",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -3821,6 +4457,8 @@
     },
     "MTD": {
       "digest": "49b7440036ab4566ad81c631d4b7fd6cffb5afea4be8d1787d37643acfc5bf97",
+      "cik": "0001037646",
+      "company": "Mettler Toledo",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3833,6 +4471,8 @@
     },
     "MU": {
       "digest": "27c6ca3155b2c4ee47ef7e2cf7d4709e24dcc789f123b480e79b2589fc8ab815",
+      "cik": "0000723125",
+      "company": "Micron Technology",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3845,6 +4485,8 @@
     },
     "NCLH": {
       "digest": "65b06259a7f4ed95f1023ecaa915741ca99f22e57a7c0ac5624215be988d8a2f",
+      "cik": "0001513761",
+      "company": "Norwegian Cruise Line Holdings",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -3857,6 +4499,8 @@
     },
     "NDAQ": {
       "digest": "1d6c178754629fa6e3f54c9abc49130d4798215d83a4699cca165f69a84ebe44",
+      "cik": "0001120193",
+      "company": "Nasdaq",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3869,6 +4513,8 @@
     },
     "NDSN": {
       "digest": "00fcbce2dca173a6cb62666440cb7be7ceb10d02f33423197d8fdcc70edb758c",
+      "cik": "0000072331",
+      "company": "Nordson",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3881,6 +4527,8 @@
     },
     "NEE": {
       "digest": "344203183bc3d6232f9c3d3af064a537d37b5aa718ddc3716873cc592080659b",
+      "cik": "0000753308",
+      "company": "NextEra Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -3893,6 +4541,8 @@
     },
     "NEM": {
       "digest": "ead6d0d4c7137647eb7c6026a4a7f9aaec6583d227c05ea45b341b00fdedc414",
+      "cik": "0001164727",
+      "company": "Newmont",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3905,6 +4555,8 @@
     },
     "NFLX": {
       "digest": "21b202849367f4bc13ef804ea30c6e543eb64c5265eb756a30f6c7db7b631497",
+      "cik": "0001065280",
+      "company": "Netflix",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3917,6 +4569,8 @@
     },
     "NI": {
       "digest": "b76e28c02582b7456aa61835827daeec6c5268f3eeddd0199f9ce69740b95191",
+      "cik": "0001111711",
+      "company": "NiSource",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -3929,6 +4583,8 @@
     },
     "NKE": {
       "digest": "91ee472c7071f9a8a093b33f9d4c6ba64b4e163e19e99e793c0cdd78ceaa3549",
+      "cik": "0000320187",
+      "company": "Nike",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3941,6 +4597,8 @@
     },
     "NOC": {
       "digest": "836c170043b05f87d7bc8e5820e69587e7748926eea9fbce3522db35ccde7b78",
+      "cik": "0001133421",
+      "company": "Northrop Grumman",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3953,6 +4611,8 @@
     },
     "NOW": {
       "digest": "7ccb2b80581ef8816ebc535439a962c7b56301f164c3c3374112a5453f7f210b",
+      "cik": "0001373715",
+      "company": "ServiceNow",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3965,6 +4625,8 @@
     },
     "NRG": {
       "digest": "a7976a847cda170d0d637482ee15ae30042d89189fe7f7a4f4b85c7f56cef674",
+      "cik": "0001013871",
+      "company": "NRG Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -3977,6 +4639,8 @@
     },
     "NSC": {
       "digest": "6269ea40dc936638626cd164451b5a936f9644f26149322f5a1884166e07896a",
+      "cik": "0000702165",
+      "company": "Norfolk Southern",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -3989,6 +4653,8 @@
     },
     "NTAP": {
       "digest": "f8daac41455add3ee4e9d38db5d4b6194e398ffe101a75503ecf195bb58d4707",
+      "cik": "0001002047",
+      "company": "NetApp",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4001,6 +4667,8 @@
     },
     "NTRS": {
       "digest": "746b0e3a63ed464cba342a4936e74d9baaaf8cc018d1165ebeabcec9ea8a81f4",
+      "cik": "0000073124",
+      "company": "Northern Trust",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -4013,6 +4681,8 @@
     },
     "NUE": {
       "digest": "53b3e53c74b57bd9e7f0c26d633f7a3aaae76f32e7ab15092cc84ca004db1b60",
+      "cik": "0000073309",
+      "company": "Nucor",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4025,6 +4695,8 @@
     },
     "NVDA": {
       "digest": "a60038eb98d3a987420e8f7ec8ebbe36a30ad233a238a3659e334baff409d8a3",
+      "cik": "0001045810",
+      "company": "NVIDIA",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4037,6 +4709,8 @@
     },
     "NVR": {
       "digest": "b05331c17edc1921db7b2a0e0077b9360de90d43d1bcc6ebe86aa893b8016bf4",
+      "cik": "0000906163",
+      "company": "NVR",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4049,6 +4723,8 @@
     },
     "NWSA": {
       "digest": "f81b07003a1b1c564c0c663872e5abedac799f469a6e3338fba1ec384b8a63be",
+      "cik": "0001564708",
+      "company": "News",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4061,6 +4737,8 @@
     },
     "NXPI": {
       "digest": "11e0d4310298ceb7148b1a1f6655cfebb5551221782b1829b8898d8eae20c160",
+      "cik": "0001413447",
+      "company": "NXP Semiconductors",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4073,6 +4751,8 @@
     },
     "O": {
       "digest": "6c5b6e400a87c1928f45c0f31ef291214c309bfce40c68f0513d751f6edbd0c1",
+      "cik": "0000726728",
+      "company": "Realty Income",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -4085,6 +4765,8 @@
     },
     "ODFL": {
       "digest": "6eacb23dda02c8fbee9cb358b675c73b0d71256b6d63902f4c9e3e5e04b792ce",
+      "cik": "0000878927",
+      "company": "Old Dominion",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4097,6 +4779,8 @@
     },
     "OKE": {
       "digest": "a02942e3ab422bd5785c408cbab36ea99de610aa6f8db2a3bced58565cc78798",
+      "cik": "0001039684",
+      "company": "Oneok",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4109,6 +4793,8 @@
     },
     "OKTA": {
       "digest": "f6c225c092fdc2e3d51e65927af339fbc3d5bfd456703e4aa761467c8ecbf76d",
+      "cik": "0001660134",
+      "company": "Okta",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -4121,6 +4807,8 @@
     },
     "OMC": {
       "digest": "0e822e933bbcd08eec1a15524202ef3ff2decb48afe4634b0f4d3dceed513531",
+      "cik": "0000029989",
+      "company": "Omnicom Group",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4133,6 +4821,8 @@
     },
     "ON": {
       "digest": "09505282e83283c0ec2e9e92263b391f2109e674c4aa051ce2e1baec9818f654",
+      "cik": "0001097864",
+      "company": "ON Semiconductor",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4145,6 +4835,8 @@
     },
     "ORCL": {
       "digest": "a0229d124af4a11f1f9e33918f0eae8856b43d1308519052a131c166f92b00e4",
+      "cik": "0001341439",
+      "company": "Oracle",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -4157,6 +4849,8 @@
     },
     "ORLY": {
       "digest": "5e9c49f046554b3c61ce4edddf04b3bdec8e3f32ff813b574f17112d4f177de3",
+      "cik": "0000898173",
+      "company": "O'Reilly Automotive",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4169,6 +4863,8 @@
     },
     "OTIS": {
       "digest": "5102330b409d4c4f508758c83ff854345f293a17e96e3814e56298a09e3155ee",
+      "cik": "0001781335",
+      "company": "Otis Worldwide",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4181,6 +4877,8 @@
     },
     "OXY": {
       "digest": "c19b0590cf6d0e2fd69a1ca9f50912586fca9f72ac5c04d807038d983f1db6ec",
+      "cik": "0000797468",
+      "company": "Occidental Petroleum",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4193,6 +4891,8 @@
     },
     "P": {
       "digest": "c186e2c76de6cf145d106d5eb0086dc10dc4114baf1d32838b245aa37535e7a4",
+      "cik": "0001474432",
+      "company": "Everpure",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -4205,6 +4905,8 @@
     },
     "PANW": {
       "digest": "f549a1708c7e4f8316227c2318124f06146f245a01250a698b6492aa34ee863b",
+      "cik": "0001327567",
+      "company": "Palo Alto Networks",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -4217,6 +4919,8 @@
     },
     "PAYX": {
       "digest": "6ce6d363aed5969a5dc2c829bc05a17a8b2d0e8d5f061b8ba69b625973a56602",
+      "cik": "0000723531",
+      "company": "Paychex",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4229,6 +4933,8 @@
     },
     "PCAR": {
       "digest": "aa5d1facd7f547243ad3a4b52033a1446d7f7b2952e152901aedff2423279d58",
+      "cik": "0000075362",
+      "company": "Paccar",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4241,6 +4947,8 @@
     },
     "PCG": {
       "digest": "56a8ed95f4126348a19d58329d1eedbc19670a305169f0cd1f6b12ad7dc51b3b",
+      "cik": "0001004980",
+      "company": "PG&E",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -4253,6 +4961,8 @@
     },
     "PEG": {
       "digest": "592de240c7b4acc1ab63798b6955ae0e8169b8bdb0d797feb9da30165f7f8cec",
+      "cik": "0000788784",
+      "company": "Public Service Enterprise Group",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -4265,6 +4975,8 @@
     },
     "PEP": {
       "digest": "86789d175f163bafe201eeb4a0c49db4c22d23f91fb32c78f23865feb6abaf04",
+      "cik": "0000077476",
+      "company": "PepsiCo",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4277,6 +4989,8 @@
     },
     "PFE": {
       "digest": "c7693eb9b9c0d608916aa1ff396ef96cd02226722b934e4e8c89f5878034f869",
+      "cik": "0000078003",
+      "company": "Pfizer",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4289,6 +5003,8 @@
     },
     "PFG": {
       "digest": "89be6b49d9da22436fcfa2201ed28b7d9dccf6e1a7cb1843176b9af0e269bb12",
+      "cik": "0001126328",
+      "company": "Principal Financial Group",
       "kind": "insurer",
       "method": "excess return on book value excluding AOCI",
       "multiple": null,
@@ -4301,6 +5017,8 @@
     },
     "PG": {
       "digest": "dffdf67fcbed840f6b10f5a726d61f54a34b3d752e7903a7f71e3e831e414256",
+      "cik": "0000080424",
+      "company": "Procter & Gamble",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4313,6 +5031,8 @@
     },
     "PGR": {
       "digest": "879d851db1cd50dd08928b5204079543dda70d61b666b90ca602011aed1e9835",
+      "cik": "0000080661",
+      "company": "Progressive",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -4325,6 +5045,8 @@
     },
     "PH": {
       "digest": "bec4c74a42d11f2434d80001cb28d13547f8a68508fa675709164562c2490afd",
+      "cik": "0000076334",
+      "company": "Parker Hannifin",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4337,6 +5059,8 @@
     },
     "PHM": {
       "digest": "725a0e53b378c1c35ed650e9317a74cfe95fb9e5d0e058ee872b161cb0d88d8e",
+      "cik": "0000822416",
+      "company": "PulteGroup",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4349,6 +5073,8 @@
     },
     "PKG": {
       "digest": "f4680f39413955d0d2c55ad9afa6b9a5ed0520c6bab8ca52746eb79213d10444",
+      "cik": "0000075677",
+      "company": "Packaging Corporation of America",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4361,6 +5087,8 @@
     },
     "PLD": {
       "digest": "5d1f748f15939eaf7c5108fe7ffc098873089aef9ec0ff38db5bd060145c167f",
+      "cik": "0001045609",
+      "company": "Prologis",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -4373,6 +5101,8 @@
     },
     "PLTR": {
       "digest": "911ac70feb5f14056fb0ed8b39e62678075de2a42c00dbf16612db81275c9c71",
+      "cik": "0001321655",
+      "company": "Palantir Technologies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4385,6 +5115,8 @@
     },
     "PM": {
       "digest": "48e93fef9460fcbc45e8d9cbde7d8b851de2c9e3cfe4be734f2580a5da240262",
+      "cik": "0001413329",
+      "company": "Philip Morris International",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4397,6 +5129,8 @@
     },
     "PNC": {
       "digest": "20b80a3e49e128362b305fc6e6275f3c26ae9e4316a61b22e390e94de83bd302",
+      "cik": "0000713676",
+      "company": "PNC Financial Services",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -4409,6 +5143,8 @@
     },
     "PNR": {
       "digest": "74d656665a78588bdfbb940d8e85f85d976a97e9dcda71c0908eb25b8e5dba27",
+      "cik": "0000077360",
+      "company": "Pentair",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4421,6 +5157,8 @@
     },
     "PNW": {
       "digest": "eb24c624a1fb52b5d0e16a9d0bd8a477e23f8a79a40baa88d1236dc16aea79e7",
+      "cik": "0000764622",
+      "company": "Pinnacle West Capital",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -4433,6 +5171,8 @@
     },
     "PODD": {
       "digest": "b5905cf98d6a95ae84f5700847030c425ac06147288f9f9420b0fdc443613afc",
+      "cik": "0001145197",
+      "company": "Insulet",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4445,6 +5185,8 @@
     },
     "PPG": {
       "digest": "c32009bab7112eb17d100a8ee0463d95f4362265c852e2dd515f2a691717d76e",
+      "cik": "0000079879",
+      "company": "PPG Industries",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4457,6 +5199,8 @@
     },
     "PPL": {
       "digest": "d5975fcd01236ddcf7df2c853f7f7e118b2a898168606701f58c1ed6d3ee93f4",
+      "cik": "0000922224",
+      "company": "PPL",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -4469,6 +5213,8 @@
     },
     "PRU": {
       "digest": "c58f2efed2510a5adedcf9a255fbbdee5b42db023302e11dfab2f7710cb99d42",
+      "cik": "0001137774",
+      "company": "Prudential Financial",
       "kind": "insurer",
       "method": "excess return on book value excluding AOCI",
       "multiple": null,
@@ -4481,6 +5227,8 @@
     },
     "PSA": {
       "digest": "4122f8fe4a5d2a98db08fd749c5d1ce5a478e3e5a2645f7e3879bea286f3cf22",
+      "cik": "0001393311",
+      "company": "Public Storage",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -4493,6 +5241,8 @@
     },
     "PSX": {
       "digest": "267cbb9dc65b2a0441dbbc720248a32a12fb225e00112ccf57a2517919223e9b",
+      "cik": "0001534701",
+      "company": "Phillips 66",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4505,6 +5255,8 @@
     },
     "PTC": {
       "digest": "172ecf17103f1a53fca7ff56f9dbab8dae3fc2f6a915f4b90db74412408b8ea8",
+      "cik": "0000857005",
+      "company": "PTC",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4517,6 +5269,8 @@
     },
     "PWR": {
       "digest": "b596edbd060eef54cf165d08d103d6075cf2bfdf067033669cffce0bacd1f9e8",
+      "cik": "0001050915",
+      "company": "Quanta Services",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4529,6 +5283,8 @@
     },
     "PYPL": {
       "digest": "726ab50c1f104648d37bb651fc134a4440027a634b884d9e5fe7e30d7dcece1f",
+      "cik": "0001633917",
+      "company": "PayPal",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4541,6 +5297,8 @@
     },
     "Q": {
       "digest": "0267f7f708c4944d2fe0e199a8300b56b6720f1dff3020fba478ad5e72358cdb",
+      "cik": "0002058873",
+      "company": "Qnity Electronics",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4553,6 +5311,8 @@
     },
     "QCOM": {
       "digest": "c5e5b6e761664b5cf89dd33944fbe5252511a9b932cf777c18bbddb0019fded4",
+      "cik": "0000804328",
+      "company": "Qualcomm",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4565,6 +5325,8 @@
     },
     "RCL": {
       "digest": "f46dfb26af539822d85eb2a96e3df70e57290add9a72270fb818ab0a65df4bc8",
+      "cik": "0000884887",
+      "company": "Royal Caribbean Group",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4577,6 +5339,8 @@
     },
     "RDDT": {
       "digest": "6d2773b0012ea3a4958cf6a3c9667502febd9f6f626e9e3aae21f5deafe9ec21",
+      "cik": "0001713445",
+      "company": "Reddit",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4589,6 +5353,8 @@
     },
     "REG": {
       "digest": "a34807fc6c0ea8350f7e3eb48879a9c8da81b8f794844398de39c7ae30cdae29",
+      "cik": "0000910606",
+      "company": "Regency Centers",
       "kind": "reit",
       "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
       "multiple": null,
@@ -4601,6 +5367,8 @@
     },
     "REGN": {
       "digest": "eed8a0fe3fc83b902e5db8a4e1f176330b8dee63699cb962114483a59f4e8e32",
+      "cik": "0000872589",
+      "company": "Regeneron Pharmaceuticals",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4613,6 +5381,8 @@
     },
     "RF": {
       "digest": "d4f609c19e73ffedcf7d360dfa7ee96058ad70f777f625eda515c7c9a6f4c497",
+      "cik": "0001281761",
+      "company": "Regions Financial",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -4625,6 +5395,8 @@
     },
     "RJF": {
       "digest": "224a07d075890012e34637c9160ed5a7cb1e6fffe982ba28925863d064186f94",
+      "cik": "0000720005",
+      "company": "Raymond James Financial",
       "kind": "bank",
       "method": "P/E against peers",
       "multiple": null,
@@ -4637,6 +5409,8 @@
     },
     "RKT": {
       "digest": "5765edc7d6470fbcff2509540705714902f21534ddc44ae3c7d7af6d46188ce3",
+      "cik": "0001805284",
+      "company": "Rocket Companies",
       "kind": "bank",
       "method": "P/TBV against peers",
       "multiple": null,
@@ -4649,6 +5423,8 @@
     },
     "RL": {
       "digest": "d2770da64ee289c1e9d47fd9c07cad33dcc178954ca078dd3dfec79959d18dbc",
+      "cik": "0001037038",
+      "company": "Ralph Lauren",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4661,6 +5437,8 @@
     },
     "RMD": {
       "digest": "07aa4cb7c2cb95e40aefd30339134d8ab5288a89d345134a808f8ae72959bf86",
+      "cik": "0000943819",
+      "company": "ResMed",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4673,6 +5451,8 @@
     },
     "ROK": {
       "digest": "2c66f60f2eb5467bed0d600fb938f04c6a59722c8dfb73bcbba440df77e18600",
+      "cik": "0001024478",
+      "company": "Rockwell Automation",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4685,6 +5465,8 @@
     },
     "ROL": {
       "digest": "33497f7d80363e21c47abbba0f548843c14e7bcceceaf6258362322d3a3b8079",
+      "cik": "0000084839",
+      "company": "Rollins",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4697,6 +5479,8 @@
     },
     "ROP": {
       "digest": "cec601fbdf79ca26de89da9eb0a0bf91ffee22bfe4bf54d9f96481ea65aa9c57",
+      "cik": "0000882835",
+      "company": "Roper Technologies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4709,6 +5493,8 @@
     },
     "ROST": {
       "digest": "f1bd306622dd22a8bde22a261001c9e3b9d1842639f26702ae2a45ce1f40f54d",
+      "cik": "0000745732",
+      "company": "Ross Stores",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4721,6 +5507,8 @@
     },
     "RSG": {
       "digest": "f881793d0311fbaa990ee77e11dd7e0501b90b0e3fdadd33e08317409ba29b09",
+      "cik": "0001060391",
+      "company": "Republic Services",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4733,6 +5521,8 @@
     },
     "RTX": {
       "digest": "f243748f00952e967de70e2c2c4a79ae9f8f6f1e0198e6a46d968769202c5ec5",
+      "cik": "0000101829",
+      "company": "RTX",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4745,6 +5535,8 @@
     },
     "RVTY": {
       "digest": "c0a1c6fe8815b2b98830146a2bd809faca6bb1f8eee189acf30d5d10fa20955e",
+      "cik": "0000031791",
+      "company": "Revvity",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4757,6 +5549,8 @@
     },
     "SBAC": {
       "digest": "971698f1c3a47a65bf716343378ecd5240656609e9160a58341b88e467ebcba9",
+      "cik": "0001034054",
+      "company": "SBA Communications",
       "kind": "reit",
       "method": "EV/EBITDA against peers",
       "multiple": null,
@@ -4769,6 +5563,8 @@
     },
     "SBUX": {
       "digest": "0d1678ce2f94ff1f80fa8243b017b971596c4ec479677cbb0d0d3d19c896ff99",
+      "cik": "0000829224",
+      "company": "Starbucks",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4781,6 +5577,8 @@
     },
     "SCHW": {
       "digest": "119c2c2b7c83d4198293f9cb2c670aac520ba5ebb7e3aec809aba9a1e2070698",
+      "cik": "0000316709",
+      "company": "Charles Schwab",
       "kind": "bank",
       "method": "P/E against peers",
       "multiple": null,
@@ -4793,6 +5591,8 @@
     },
     "SHW": {
       "digest": "a2d5e936d69ac3a087e5bfd0f2365e7dc11e68e3e933b7947e8ebdaac45747f0",
+      "cik": "0000089800",
+      "company": "Sherwin-Williams",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4805,6 +5605,8 @@
     },
     "SJM": {
       "digest": "217c7c00e6a0d4c996ca95aef76738c57a41e9321acda795e1d784d2b6b3ff59",
+      "cik": "0000091419",
+      "company": "J.M. Smucker",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4817,6 +5619,8 @@
     },
     "SKYD": {
       "digest": "8fead8d421d8e2567c8358ca4ad45d4715d38cb54a98c95447614964f4dc7cd9",
+      "cik": "0002041610",
+      "company": "Skydance",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4829,6 +5633,8 @@
     },
     "SLB": {
       "digest": "e285679700e8fba91ecb39d80f94818893fd284be699d9a304df9f8393e46aa5",
+      "cik": "0000087347",
+      "company": "Schlumberger",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4841,6 +5647,8 @@
     },
     "SMCI": {
       "digest": "8c30765495be488280a8147d9aa8bbd91a2095b28ab61cb69b39b2c5da8185d7",
+      "cik": "0001375365",
+      "company": "Supermicro",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4853,6 +5661,8 @@
     },
     "SN": {
       "digest": "e19564649cfe0f3d5ed3e5d6f76da3af2d1e22382a21698407dcb45663fd89e4",
+      "cik": "0001957132",
+      "company": "SharkNinja",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4865,6 +5675,8 @@
     },
     "SNA": {
       "digest": "5c0bf89e5dab4810d1c39d5f9eeadd8a51f117ae806cea2a4641e9d6476869a8",
+      "cik": "0000091440",
+      "company": "Snap-on",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4877,6 +5689,8 @@
     },
     "SNDK": {
       "digest": "86fe7d034a41804353622cfea9b88bcde55788250e6f5fbc8fe100b0489fb486",
+      "cik": "0002023554",
+      "company": "Sandisk",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4889,6 +5703,8 @@
     },
     "SNPS": {
       "digest": "a17c549dd388f81cda03404974aeabf52648d855aa005aeaa5a2c58edb2c6b07",
+      "cik": "0000883241",
+      "company": "Synopsys",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4901,6 +5717,8 @@
     },
     "SO": {
       "digest": "603f1f04754c35353ce5b4cff0b2558bde5ccf38ae9a75a883c218b96c0824e7",
+      "cik": "0000092122",
+      "company": "Southern",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -4913,6 +5731,8 @@
     },
     "SOLV": {
       "digest": "36a7024cfdacd924b30fd110e13689512f1eb627906e2e00d5f42299a8e55f05",
+      "cik": "0001964738",
+      "company": "Solventum",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4925,6 +5745,8 @@
     },
     "SPG": {
       "digest": "b44c209e1416179fa8ee77603f5e3c7bcc3f6c1071a0072197f996bb4ce3554e",
+      "cik": "0001063761",
+      "company": "Simon Property Group",
       "kind": "reit",
       "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
       "multiple": null,
@@ -4937,6 +5759,8 @@
     },
     "SPGI": {
       "digest": "395b40a4a4c94ea2ffb904650899cdfe1060276c2fcd2306e614342e269099a8",
+      "cik": "0000064040",
+      "company": "S&P Global",
       "kind": "operating",
       "method": "none",
       "multiple": "evEbitda",
@@ -4949,6 +5773,8 @@
     },
     "SRE": {
       "digest": "7d8416ec8cc4105fb84f1388b86b52e88e801cf0b5a18132bfefcbe0afee9011",
+      "cik": "0001032208",
+      "company": "Sempra",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -4961,6 +5787,8 @@
     },
     "STE": {
       "digest": "52c5d3e020f370e9ec953afa0fbbb6e804eda07cc72cbc6a41f259087b317f47",
+      "cik": "0001757898",
+      "company": "Steris",
       "kind": "operating",
       "method": "none",
       "multiple": "evEbitda",
@@ -4973,6 +5801,8 @@
     },
     "STLD": {
       "digest": "138a26ca65a1b739b075b4619bbcb5f6dc312612ad51c9072dd680a5d9206a4b",
+      "cik": "0001022671",
+      "company": "Steel Dynamics",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -4985,6 +5815,8 @@
     },
     "STT": {
       "digest": "adfd8e6c321e4269427fb98d1c1faab921693c189b6c222a3cb002a76eedc59d",
+      "cik": "0000093751",
+      "company": "State Street",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -4997,6 +5829,8 @@
     },
     "STX": {
       "digest": "e742deb5016c4d8109893c6a1851d591933c06f805a290323d0cd6b41837267a",
+      "cik": "0001137789",
+      "company": "Seagate Technology",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5009,6 +5843,8 @@
     },
     "STZ": {
       "digest": "f746577e1652e8a0b4241744ac9e9eef5f9eae464a737981597c8beba7c10a61",
+      "cik": "0000016918",
+      "company": "Constellation Brands",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5021,6 +5857,8 @@
     },
     "SW": {
       "digest": "da5f66c3307eeccbf7c57a6354974b2ba7c4ed42b8af81bafea1c52107a8d06a",
+      "cik": "0002005951",
+      "company": "Smurfit Westrock",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5033,6 +5871,8 @@
     },
     "SWK": {
       "digest": "459486ef471b1a4599e52ffefad67a9989a1333c12faa5d714287b40f587bf79",
+      "cik": "0000093556",
+      "company": "Stanley Black & Decker",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5045,6 +5885,8 @@
     },
     "SWKS": {
       "digest": "f6ab3dee3360b67949e674b526763dacdeb18760a581a40aae6ea6af6625d22f",
+      "cik": "0000004127",
+      "company": "Skyworks Solutions",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5057,6 +5899,8 @@
     },
     "SYF": {
       "digest": "db22d163b353a33c51db8f2e5340615cd6c03f3abab73255bf8644455419f62e",
+      "cik": "0001601712",
+      "company": "Synchrony Financial",
       "kind": "bank",
       "method": "P/E against peers",
       "multiple": null,
@@ -5069,6 +5913,8 @@
     },
     "SYK": {
       "digest": "cc6262122b9c784501e8c7b50080fe4c9bdf801bcd26b4f413b5914b116824ae",
+      "cik": "0000310764",
+      "company": "Stryker",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5081,6 +5927,8 @@
     },
     "SYY": {
       "digest": "8ddaedd26556735693791983b688e047ebd4789f2f822649bf77fbc20c1c5b90",
+      "cik": "0000096021",
+      "company": "Sysco",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5093,6 +5941,8 @@
     },
     "T": {
       "digest": "ff61b89704d701aafd9e4670632a7cc7d62198565b311b13d30f4a049ed54f9c",
+      "cik": "0000732717",
+      "company": "AT&T",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5105,6 +5955,8 @@
     },
     "TDG": {
       "digest": "6995977e925565fc43e629f645487a37cf96912b2b59ae815903aa00a6320932",
+      "cik": "0001260221",
+      "company": "TransDigm Group",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5117,6 +5969,8 @@
     },
     "TDY": {
       "digest": "eefb0de55652025b3e5ee65fe4a04dc185340fb0eb52f4bc2e90fa65d30d1cbe",
+      "cik": "0001094285",
+      "company": "Teledyne Technologies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5129,6 +5983,8 @@
     },
     "TEL": {
       "digest": "ef6f1c2e5738dd988c8004673b6ea0572e8233d0c423b1dcd9251355aed03fb8",
+      "cik": "0001385157",
+      "company": "TE Connectivity",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5141,6 +5997,8 @@
     },
     "TER": {
       "digest": "0da0eed2199b4c3d5b65da9ac3874fc9e01ec4464ede66e3d92cdade4f7923b6",
+      "cik": "0000097210",
+      "company": "Teradyne",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5153,6 +6011,8 @@
     },
     "TFC": {
       "digest": "fe29de46c3dfc9f52c6f749732efcf951935d78d88c042d9bfc419948742f535",
+      "cik": "0000092230",
+      "company": "Truist Financial",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -5165,6 +6025,8 @@
     },
     "TGT": {
       "digest": "b164e138b66f26a69a13c355f22ca1953beaf491a400861b52f9946abf2c4ad4",
+      "cik": "0000027419",
+      "company": "Target",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5177,6 +6039,8 @@
     },
     "TJX": {
       "digest": "e2d9bdfc9f54847fb2832632a65dc5644afd88934cd0fe7e5ee0a792b411be27",
+      "cik": "0000109198",
+      "company": "TJX Companies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5189,6 +6053,8 @@
     },
     "TKO": {
       "digest": "4c929555c82754096088200e9064647fdcfc1d40290509f598dc3655519e7687",
+      "cik": "0001973266",
+      "company": "TKO Group Holdings",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5201,6 +6067,8 @@
     },
     "TMO": {
       "digest": "8c662d9797da30340cc8c67d73bd3ac30511fd8e6f3870a2eccdff86295debaf",
+      "cik": "0000097745",
+      "company": "Thermo Fisher Scientific",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5213,6 +6081,8 @@
     },
     "TMUS": {
       "digest": "aabcb9f45a8604a607904595a50ac338b2d397ba8b09c5b7d350cf7af9a82594",
+      "cik": "0001283699",
+      "company": "T-Mobile US",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5225,6 +6095,8 @@
     },
     "TPL": {
       "digest": "6fcec16fe9380ad3061f54b279c1ca64f2595eb12e01a031b4ed6da6f1b69599",
+      "cik": "0001811074",
+      "company": "Texas Pacific Land",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5237,6 +6109,8 @@
     },
     "TPR": {
       "digest": "effa0af6d1bd87d45ba3ac5c1774f32d5d2d02c807e169777f35049e6d0da903",
+      "cik": "0001116132",
+      "company": "Tapestry",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5249,6 +6123,8 @@
     },
     "TRGP": {
       "digest": "13c9cdc38f0a250e1e9377e4f8e4906f0589967ce9c28ddca503866f1bf8d99e",
+      "cik": "0001389170",
+      "company": "Targa Resources",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -5261,6 +6137,8 @@
     },
     "TRMB": {
       "digest": "ff6ae3df6be739a30bd386b7ba89402b7d99dd7f1b2a73c98024f25d2ca99a3b",
+      "cik": "0000864749",
+      "company": "Trimble",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5273,6 +6151,8 @@
     },
     "TROW": {
       "digest": "ed9408f31de53ecb22c154a95bdc5f759eebc60adbcab9566124eabeebc56f5e",
+      "cik": "0001113169",
+      "company": "T. Rowe Price",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5285,6 +6165,8 @@
     },
     "TRV": {
       "digest": "9674d8173518cffc6db0bd6e7a3d63ffef88a9c7693ade55d41dd35c1464b9c2",
+      "cik": "0000086312",
+      "company": "Travelers Companies",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -5297,6 +6179,8 @@
     },
     "TSCO": {
       "digest": "48c75cf2543e71609fc82a08dacc0fca63d8f74f998d316cfea1f0820399b0eb",
+      "cik": "0000916365",
+      "company": "Tractor Supply",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5309,6 +6193,8 @@
     },
     "TSLA": {
       "digest": "96d54a43784ef7603842233fd8c0ba360b4db07ee9b8c39b49947166a99d2605",
+      "cik": "0001318605",
+      "company": "Tesla",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -5321,6 +6207,8 @@
     },
     "TSN": {
       "digest": "2432c95976e4f7eee019d2de8b0835092dd89801e9555644142d9c1771cc71ff",
+      "cik": "0000100493",
+      "company": "Tyson Foods",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5333,6 +6221,8 @@
     },
     "TT": {
       "digest": "fa9547eebc938d4b14a26d8ec82fc433cd0cad52c72108a9cbc3d61d3bc01237",
+      "cik": "0001466258",
+      "company": "Trane Technologies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5345,6 +6235,8 @@
     },
     "TTWO": {
       "digest": "e330adcc01e72522cce01b2b5b06bb1e60ddbeb24dfba25ab5c83074dfde4932",
+      "cik": "0000946581",
+      "company": "Take-Two Interactive",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5357,6 +6249,8 @@
     },
     "TWLO": {
       "digest": "c9b0a358a9c60758e13913b4c512c550e14024dba2297254bbaae293c8a0b946",
+      "cik": "0001447669",
+      "company": "Twilio",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5369,6 +6263,8 @@
     },
     "TXN": {
       "digest": "669fd4b77493996317ad898aa54caf18fd53245b4ee3054539dc937117c44181",
+      "cik": "0000097476",
+      "company": "Texas Instruments",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5381,6 +6277,8 @@
     },
     "TXT": {
       "digest": "da98da285ac608e47c92add36c9f7c46a09bcd7b18779a18a94d4c4ce094143c",
+      "cik": "0000217346",
+      "company": "Textron",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5393,6 +6291,8 @@
     },
     "TYL": {
       "digest": "5c7cc597116274ec3084c5f315a550cf98b62c068d3d602ab58ba7606ee6437a",
+      "cik": "0000860731",
+      "company": "Tyler Technologies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5405,6 +6305,8 @@
     },
     "UAL": {
       "digest": "9e9a02bca5f56e1ef1d24121c800227e3bc0368f9d1c61353e1e456235e67682",
+      "cik": "0000100517",
+      "company": "United Airlines Holdings",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -5417,6 +6319,8 @@
     },
     "UBER": {
       "digest": "9e7ea1b2b5e309ea4a5c0f903bc42c0f8df1be82e6a72d3cf51fa86d405a2c0a",
+      "cik": "0001543151",
+      "company": "Uber",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5429,6 +6333,8 @@
     },
     "UDR": {
       "digest": "8ed6c8ccb71b4d7c1a5636f63ef2b655abe85d2daa7d2960646032c68cbb295b",
+      "cik": "0000074208",
+      "company": "UDR",
       "kind": "reit",
       "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
       "multiple": null,
@@ -5441,6 +6347,8 @@
     },
     "UHS": {
       "digest": "50ad83cd1f3c858803c9e373d4f370f0ce762ffbafda37755a336ea7862c4467",
+      "cik": "0000352915",
+      "company": "Universal Health Services",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5453,6 +6361,8 @@
     },
     "ULTA": {
       "digest": "41e3f4b3ea19f67abffc3e1e14f79546161ecd14f35ecaa287d7e0fc7e8a798d",
+      "cik": "0001403568",
+      "company": "Ulta Beauty",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5465,6 +6375,8 @@
     },
     "UNH": {
       "digest": "a2a4aade7ebd851238775b2979d33911e8f71d8619935b8bc5506176d01a3698",
+      "cik": "0000731766",
+      "company": "UnitedHealth Group",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -5477,6 +6389,8 @@
     },
     "UNP": {
       "digest": "80ef0ff1a60300bafe6226d4fc2590bb6004776e3845da5c2e7f7a8c3ec2412a",
+      "cik": "0000100885",
+      "company": "Union Pacific",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5489,6 +6403,8 @@
     },
     "UPS": {
       "digest": "2b17107b11e63d49df9338f7faf8fae9326b85a17c1c52faecba7cdb600932a6",
+      "cik": "0001090727",
+      "company": "United Parcel Service",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5501,6 +6417,8 @@
     },
     "URI": {
       "digest": "2123dd760b6dd4df739c763a2050b3c8fd334236f40130be29bb506d25bcd5b8",
+      "cik": "0001067701",
+      "company": "United Rentals",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5513,6 +6431,8 @@
     },
     "USB": {
       "digest": "391339cb8b998bda83e83dd5dbeb3cc5ffd1821a6b4c0874481aff9fcb71e185",
+      "cik": "0000036104",
+      "company": "U.S. Bancorp",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -5525,6 +6445,8 @@
     },
     "V": {
       "digest": "d60617eac436495f7ef266a24be22c7b1aa363949265feffa0ea7cee4758a704",
+      "cik": "0001403161",
+      "company": "Visa",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5537,6 +6459,8 @@
     },
     "VEEV": {
       "digest": "b7e46ed52bad765d88d605cc6c5342d582694f1b0a4a22a25ec84cf64d564a06",
+      "cik": "0001393052",
+      "company": "Veeva Systems",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5549,6 +6473,8 @@
     },
     "VICI": {
       "digest": "bf560aa40346fe3d742cea1e66cfec21c7cc1f1cc1a993dead385e47863daf11",
+      "cik": "0001705696",
+      "company": "Vici Properties",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -5561,6 +6487,8 @@
     },
     "VLO": {
       "digest": "90b851825b41e892a242b4e55c416e3872c92de73e7a0c7f13bf25fe50e9b5ca",
+      "cik": "0001035002",
+      "company": "Valero Energy",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5573,6 +6501,8 @@
     },
     "VLTO": {
       "digest": "9e0bcc3fe467ba2ce11cf4ca73358a05f2a41f7333eaefb62b5f680cf4943363",
+      "cik": "0001967680",
+      "company": "Veralto",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5585,6 +6515,8 @@
     },
     "VMC": {
       "digest": "adf5e2baf6ea3f05d0ad52de7f630f591a6c2eea32ed52d3593cfdc5be8805e3",
+      "cik": "0001396009",
+      "company": "Vulcan Materials",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5597,6 +6529,8 @@
     },
     "VMRK": {
       "digest": "5cc5f61e12a4705bb0d3fb36e1517dceb2f7451e165287a425159f5f328bb4de",
+      "cik": "0000906107",
+      "company": "Vivmark Residential",
       "kind": "reit",
       "method": "Net asset value at peers' implied cap rates (relative value, not a private-market appraisal)",
       "multiple": null,
@@ -5609,6 +6543,8 @@
     },
     "VRSK": {
       "digest": "9da2da71edd2c1f9f7ebef98c23b1f1312b5786fcab67475463a371c4465a335",
+      "cik": "0001442145",
+      "company": "Verisk Analytics",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5621,6 +6557,8 @@
     },
     "VRSN": {
       "digest": "d2d3e58f539c55a5239a0183817fc58c29ff352666a7428fd3ffdf495a14b4c0",
+      "cik": "0001014473",
+      "company": "Verisign",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5633,6 +6571,8 @@
     },
     "VRT": {
       "digest": "3c79e4e26e15eb33295cd46d33908dc52c403dcf5e85be76a4ebc479fb9a06f7",
+      "cik": "0001674101",
+      "company": "Vertiv",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5645,6 +6585,8 @@
     },
     "VRTX": {
       "digest": "53d90891d1a819fb2810d03a1dc6510675f510874a72340345c42573e923c434",
+      "cik": "0000875320",
+      "company": "Vertex Pharmaceuticals",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5657,6 +6599,8 @@
     },
     "VST": {
       "digest": "95375821fd44467b557d5ef51f1edd175c81c94ab869c2faac63890172a5d4d1",
+      "cik": "0001692819",
+      "company": "Vistra",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -5669,6 +6613,8 @@
     },
     "VTR": {
       "digest": "cb197cfdf07676f613855b8801c0d25a64d47b0508f1ef72430694533d5a40e4",
+      "cik": "0000740260",
+      "company": "Ventas",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -5681,6 +6627,8 @@
     },
     "VTRS": {
       "digest": "e71192140a1c2652d817aea985297974d39d2187fd9a809bc887cb20a684604b",
+      "cik": "0001792044",
+      "company": "Viatris",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5693,6 +6641,8 @@
     },
     "VYLR": {
       "digest": "5aa922be2f9a5fe4c399e1420cf4e83d3ee8d8be2f2f6c5ee71a5a3377006d5a",
+      "cik": "0002128626",
+      "company": "Vylor",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5705,6 +6655,8 @@
     },
     "VZ": {
       "digest": "af60a9c4fbbaf96dca39ccbe045a0988cb548e123a903d3da20c0d1d7f38f2af",
+      "cik": "0000732712",
+      "company": "Verizon",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5717,6 +6669,8 @@
     },
     "WAB": {
       "digest": "bce1da170d71bb988f0f8d60b78ac570d2443bf4708286ff9b653393b32a8d82",
+      "cik": "0000943452",
+      "company": "Wabtec",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5729,6 +6683,8 @@
     },
     "WAT": {
       "digest": "639c6e789be72dd10bd41c44c4cf7c10ae8dc645664639dbbeb4bcb04506a1f6",
+      "cik": "0001000697",
+      "company": "Waters",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5741,6 +6697,8 @@
     },
     "WDAY": {
       "digest": "bb4419b6b8d3b264566c14b68751c038f3b36e0eef830237b49eb2d03989b63f",
+      "cik": "0001327811",
+      "company": "Workday",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5753,6 +6711,8 @@
     },
     "WDC": {
       "digest": "7e0680b514fe010ecf80e9d7e88508364ad621512e1933d9411c1f374e883afd",
+      "cik": "0000106040",
+      "company": "Western Digital",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5765,6 +6725,8 @@
     },
     "WEC": {
       "digest": "d1f5f60b454cb6af1f8fa816f6bc98a8b9e2db7005c8c25e81485a4f9f5d8ba0",
+      "cik": "0000783325",
+      "company": "WEC Energy Group",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -5777,6 +6739,8 @@
     },
     "WELL": {
       "digest": "0eb3f071bfc89af2bee2bbab033f6d92ce060b105f8fa54fe0c63d8e459235bc",
+      "cik": "0000766704",
+      "company": "Welltower",
       "kind": "reit",
       "method": "Net asset value at the property type's conventional cap rate (not a private-market appraisal)",
       "multiple": null,
@@ -5789,6 +6753,8 @@
     },
     "WFC": {
       "digest": "e96b647c93de58d937af984604deed94906fe7217f14b62b8a66803d6bf41b28",
+      "cik": "0000072971",
+      "company": "Wells Fargo",
       "kind": "bank",
       "method": "excess return on tangible book",
       "multiple": null,
@@ -5801,6 +6767,8 @@
     },
     "WM": {
       "digest": "1bf5e72892ece7b5a4f8f2cfcb008ec447b523e5776964c71f33baac1dfb2b0e",
+      "cik": "0000823768",
+      "company": "Waste Management",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5813,6 +6781,8 @@
     },
     "WMB": {
       "digest": "b2fabc31a105213e706635ef283b3c630a518b827325cd4f467dd5c33393f9c4",
+      "cik": "0000107263",
+      "company": "Williams Companies",
       "kind": "operating",
       "method": "evEbitda",
       "multiple": "evEbitda",
@@ -5825,6 +6795,8 @@
     },
     "WMT": {
       "digest": "805092541b8936a3dfde1feab11bf9eb0b7fb6ba7d850eddd8c4ee66beb19ba3",
+      "cik": "0000104169",
+      "company": "Walmart",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5837,6 +6809,8 @@
     },
     "WRB": {
       "digest": "c409452d59ed5ff9a30ed325f0938ce9aaa5dac36a5caf7365df3f215c4458c8",
+      "cik": "0000011544",
+      "company": "W. R. Berkley",
       "kind": "insurer",
       "method": "excess return on book value",
       "multiple": null,
@@ -5849,6 +6823,8 @@
     },
     "WSM": {
       "digest": "60c17989478aa44a3047ababe915a444c85f0e446abac815bebeb44a789aed1c",
+      "cik": "0000719955",
+      "company": "Williams-Sonoma",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5861,6 +6837,8 @@
     },
     "WST": {
       "digest": "25b8ddefa52994f381799848546a08f850be84f2e68336bb360cec9bc152cac7",
+      "cik": "0000105770",
+      "company": "West Pharmaceutical Services",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5873,6 +6851,8 @@
     },
     "WTW": {
       "digest": "164539be8960cfa0f66183d348a9dfc57c948cf2772d5d5c46603bf90bcf21f3",
+      "cik": "0001140536",
+      "company": "Willis Towers Watson",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5885,6 +6865,8 @@
     },
     "WY": {
       "digest": "ca557490baf610151653bbe3515705c2a47cb036aa696292c7f14f68d460a267",
+      "cik": "0000106535",
+      "company": "Weyerhaeuser",
       "kind": "reit",
       "method": "EV/EBITDA against peers (indicative: no timber peer in the index)",
       "multiple": null,
@@ -5897,6 +6879,8 @@
     },
     "WYNN": {
       "digest": "a3aec9ad4bd713e2918b2fe0595ad0152ec9a6a7124e233fdefb0815341ce079",
+      "cik": "0001174922",
+      "company": "Wynn Resorts",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5909,6 +6893,8 @@
     },
     "XEL": {
       "digest": "afdb038204e7d4f2f6df1a65928c3eb016c4be4251ee75aa970b05f28b1c6bf6",
+      "cik": "0000072903",
+      "company": "Xcel Energy",
       "kind": "operating",
       "method": "priceEarnings",
       "multiple": "priceEarnings",
@@ -5921,6 +6907,8 @@
     },
     "XOM": {
       "digest": "981a5a980ecf32f10a99a0c69c0e02497debfddc489d82d1b8da9e67c36e7045",
+      "cik": "0002115436",
+      "company": "ExxonMobil",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5933,6 +6921,8 @@
     },
     "XYL": {
       "digest": "452d4dbaec1506ff63d99a78798d8d08044c0fa2800a86e0b313be87d4da3769",
+      "cik": "0001524472",
+      "company": "Xylem",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5945,6 +6935,8 @@
     },
     "XYZ": {
       "digest": "c96da77ad91a0edb8efc27cedf0dd2104cabacd89b7f6ab60a0526a2e724cf5d",
+      "cik": "0001512673",
+      "company": "Block",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5957,6 +6949,8 @@
     },
     "YUM": {
       "digest": "9dd87a68da64c979d82fe895c125e947f93c990ef29a1b9867a484b7814f7b93",
+      "cik": "0001041061",
+      "company": "Yum! Brands",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5969,6 +6963,8 @@
     },
     "ZBH": {
       "digest": "b420eaf7c841ae2afb4a11ed67c6af08840d193929101b27670357e05c691018",
+      "cik": "0001136869",
+      "company": "Zimmer Biomet",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5981,6 +6977,8 @@
     },
     "ZBRA": {
       "digest": "e3f1ef37a4c01f3e65f4c3d76b97854d891be89c0bec49370e4e8948126565b1",
+      "cik": "0000877212",
+      "company": "Zebra Technologies",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",
@@ -5993,6 +6991,8 @@
     },
     "ZTS": {
       "digest": "fbe5993ce66dbf77cea940b3bf182547dbc12b3dcd9c5ea271e365b3d0ed85e8",
+      "cik": "0001555280",
+      "company": "Zoetis",
       "kind": "operating",
       "method": "dcf",
       "multiple": "evEbitda",

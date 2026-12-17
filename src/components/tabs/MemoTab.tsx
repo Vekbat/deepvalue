@@ -145,7 +145,7 @@ export function MemoTab() {
   const held = Boolean(lens?.filingHold);
   // Once the evidence has moved on: the reviewed memo as dated research beneath the live brief, read from its own
   // stored evidence whatever is on screen, or why it was withdrawn. Never for a held issuer.
-  const dated = useMemo(() => (held ? undefined : verifiedDated(datedMemo, name)), [held, datedMemo, name]);
+  const dated = useMemo(() => (held ? undefined : verifiedDated(datedMemo, company.identity.cik)), [held, datedMemo, company.identity.cik]);
   const refresh = held ? undefined : memoRefresh;
 
   const evidence = useMemo(() => ({ company, subject, quote, inputs, results, comps, precedents, notes, lens }), [company, subject, quote, inputs, results, comps, precedents, notes, lens]);
@@ -268,7 +268,7 @@ export function MemoTab() {
       : "Saved assumptions and filings. Edit the model to test a different case. For educational use only.";
 
   const research = <><ResearchLink ticker={ticker} asOf={reviewedAsOf} /><DatedMemoLink dated={dated} /></>;
-  const datedSection = dated ? <DatedMemoSection dated={dated} company={name} /> : null;
+  const datedSection = dated ? <DatedMemoSection dated={dated} /> : null;
   if (invalidQuote || (!custom && struck.length) || unsupportedDates(memoText(shown.memo), reading).length) return (
     <>
       <Exhibit lead title="Current model brief unavailable" actions={research} source={sourceLine}>

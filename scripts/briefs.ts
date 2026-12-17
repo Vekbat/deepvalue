@@ -62,6 +62,8 @@ async function run() {
   const basis: Record<string, MemoBasis> = {};
   const staleReport: Record<string, { since: string; reasons: StaleReason[] }> = {};
   const datedShown: string[] = [];
+  // Reviewed memos not attached because their ticker now names another issuer (a different CIK).
+  const unbound: string[] = [];
   let reviewedClose: string | null = null;
   const headlines = new Set<string>();
   const summaries = new Set<string>();
@@ -161,11 +163,15 @@ async function run() {
     if (review) {
       const stored = storedEvidence(review.evidence ?? "");
       const fixed: MemoBasis | undefined = draft
-        ? { digest, kind: w.kind, method, multiple, report: now.report, transaction: now.transaction }
+        ? { digest, cik: company.identity.cik, company: company.identity.name, kind: w.kind, method, multiple, report: now.report, transaction: now.transaction }
         : recorded?.issuers[ticker];
       const anchor = stored && fixed ? memoAnchor(stored, fixed) : null;
       if (!stored || stored.ticker !== ticker || !fixed || fixed.digest !== review.digest || !anchor) {
         errors.push([ticker, "Reviewed memo has no readable basis or dated evidence"]);
+      } else if (!draft && fixed.cik !== company.identity.cik) {
+        // The ticker now names another issuer: the memo was about the company it was reviewed on, so it is not attached
+        // here at all, dated or withdrawn. The review queue already records the new issuer.
+        unbound.push(ticker);
       } else if (draft) {
         basis[ticker] = fixed;
         reviewedClose ??= anchor.asOf;
@@ -181,7 +187,8 @@ async function run() {
         }
       } else {
         // Still exactly the memo that was reviewed, and every figure and date in it found in its own stored evidence.
-        const evidenceOf = { company: req.company, asOf: stored.asOf, facts: stored.facts };
+        // Against the issuer's name at the memo's close, as it was written: a later rename does not unsettle a figure.
+        const evidenceOf = { company: fixed.company, asOf: stored.asOf, facts: stored.facts };
         const text = memoText(review.memo);
         if (!review.model || !review.reviewedBy || !review.reviewDigest || review.reviewDigest !== await digestOf(reviewKey(ticker, review)) ||
             memoSegments(text, evidenceOf).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, evidenceOf).length) {
@@ -192,7 +199,7 @@ async function run() {
           const withdrawn = withdrawal(before && "memo" in before ? before.dated : undefined,
             { digest: review.digest, reviewDigest: review.reviewDigest }, found.map(r => r.code), asOf);
           if (withdrawn === null) errors.push([ticker, "The published withdrawal of this memo cannot be read"]);
-          dated = { digest: review.digest, reviewDigest: review.reviewDigest, asOf: anchor.asOf, ...(withdrawn ?? {}) };
+          dated = { digest: review.digest, reviewDigest: review.reviewDigest, asOf: anchor.asOf, cik: fixed.cik, company: fixed.company, ...(withdrawn ?? {}) };
           if (withdrawn) {
             // This week's reasons with their figures; any still carried from an earlier week are named as such.
             const carried = withdrawn.stale.filter(code => !found.some(r => r.code === code))
@@ -240,7 +247,7 @@ async function run() {
   if (Object.keys(reviewQueue).length) console.error(JSON.stringify({ reviewQueue }));
   console.error({
     historical: research.size, historicalCitations, currentCitations, queued: Object.keys(reviewQueue).length,
-    count, operating, authored, local: count - authored, dated: datedShown.length, stale: Object.keys(staleReport).length,
+    count, operating, authored, local: count - authored, dated: datedShown.length, stale: Object.keys(staleReport).length, unbound: unbound.length,
     figures, citations, meanWords: count ? Math.round(words / count) : null, failures: errors.length,
   }, errors.slice(0,12));
   if (process.argv.includes("--require-reviewed") && (count !== authored || authored !== Object.keys(drafts).length)) {
@@ -260,6 +267,6 @@ async function run() {
   else if (!process.argv.includes("--evidence") && readFileSync(file, "utf8") !== output) throw new Error("Stale memo archive. Review changes and run npm run memos:refresh.");
   // For the memo-rewrite lane: every dated memo a rule withdrew, and why, with the figures on both sides.
   if (staleMode) console.log(JSON.stringify({ memos: SAVED_MEMOS, reviewedClose: recorded?.asOf ?? null,
-    dated: datedShown, stale: staleReport }, null, 2));
+    dated: datedShown, stale: staleReport, unbound }, null, 2));
 }
 void run();

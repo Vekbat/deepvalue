@@ -20,10 +20,13 @@ import { MemoEvidence } from "./MemoEvidence";
 
 export const DATED_MEMO_ID = "reviewed-memo";
 
-/** The dated memo, if every figure and date in it is found in its own stored evidence; otherwise none is shown. */
-export function verifiedDated(dated: DatedMemo | undefined, company: string): DatedMemo | undefined {
-  if (!dated) return undefined;
-  const request = { company, asOf: dated.asOf, facts: dated.facts };
+/**
+ * The dated memo, if it is about this issuer (its SEC CIK) and every figure and date in it is found in its own stored
+ * evidence, read against the issuer's name at the memo's close; otherwise none is shown.
+ */
+export function verifiedDated(dated: DatedMemo | undefined, cik: string): DatedMemo | undefined {
+  if (!dated || dated.cik !== cik) return undefined;
+  const request = { company: dated.company, asOf: dated.asOf, facts: dated.facts };
   const text = memoText(dated.memo);
   return memoSegments(text, request).some((s) => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length
     ? undefined : dated;
@@ -52,11 +55,11 @@ export function MemoRefreshNotice({ refresh }: { refresh: MemoRefresh | undefine
 }
 
 /** The reviewed memo, dated, beneath the live brief. Every figure opens the stored fact it was written from. */
-export function DatedMemoSection({ dated, company }: { dated: DatedMemo; company: string }) {
+export function DatedMemoSection({ dated }: { dated: DatedMemo }) {
   const { store } = useShell();
   const selected = useSelection((state) => state.selected?.id);
   const close = closeLabel(dated.asOf);
-  const request = { company, asOf: dated.asOf, facts: dated.facts };
+  const request = { company: dated.company, asOf: dated.asOf, facts: dated.facts };
   // Each stored fact, sourced as itself at that close: a dated figure never opens a current one.
   const facts: KindMemoFact[] = dated.facts.map((fact) => ({
     group: close, label: fact.label, value: fact.value,

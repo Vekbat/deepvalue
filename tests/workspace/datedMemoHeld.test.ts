@@ -14,6 +14,7 @@ import type { SavedBrief } from "@/workspace/brief";
 import { storedEvidence, type DatedMemo } from "@/workspace/datedMemo";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
 import { loadCompany } from "@/workspace/load";
+import { readMemoBasis } from "@/workspace/memoBasis";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
@@ -27,7 +28,7 @@ const drafts: Record<string, SavedBrief & { evidence: string }> = JSON.parse(rea
 const source = resolveDataSources({ DATA_MODE: "demo" });
 /** The operating workspace around its Memo tab. */
 const withTab = (data: WorkspaceData) => ({ data, children: createElement(MemoTab) });
-const dated = (ticker: string): DatedMemo => ({ asOf: "2026-12-11", savedOn: "2026-12-15", model: "AI", reviewedBy: "AI",
+const dated = (ticker: string): DatedMemo => ({ cik: readMemoBasis().issuers[ticker]!.cik, company: readMemoBasis().issuers[ticker]!.company, asOf: "2026-12-11", savedOn: "2026-12-15", model: "AI", reviewedBy: "AI",
   memo: drafts[ticker]!.memo, facts: storedEvidence(drafts[ticker]!.evidence)!.facts });
 const refresh = { asOf: "2026-12-11", since: "2026-12-18", reasons: ["filing-hold" as const] };
 const perShare = /\$\d[\d,]*\.\d{2}/g;

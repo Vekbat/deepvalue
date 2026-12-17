@@ -26,6 +26,10 @@ export const STALE_AFTER_DAYS = 91;
 export interface MemoBasis {
   /** The digest of the memo's evidence key: the basis belongs to exactly that evidence. */
   digest: string;
+  /** The issuer the memo was written about, by SEC CIK: a ticker later given to another issuer never carries it over. */
+  cik: string;
+  /** The issuer's name at that close, as the memo's figures were checked against it. */
+  company: string;
   kind: CompanyKind;
   /** The headline's method: "dcf", "evEbitda", "priceEarnings" or "none" for an operating company; the method's name for a specialist. */
   method: string;
@@ -85,6 +89,9 @@ export const STALE_TEXT: Record<StaleCode, string> = {
 
 /** A reviewed memo as the page receives it once the evidence has moved on: the memo, its close and its stored evidence. */
 export interface DatedMemo {
+  /** The issuer the memo is about, by SEC CIK, and its name at the memo's close. */
+  cik: string;
+  company: string;
   /** The close the memo's evidence was taken at, ISO. */
   asOf: string;
   savedOn: string;
@@ -105,12 +112,15 @@ export interface MemoRefresh {
 /**
  * The pin a local brief keeps to the reviewed memo it replaces (src/data/briefs.json). `stale` holds StaleCode
  * values; it is typed as strings because a JSON import widens it, and readers narrow it with staleCodes().
- * `withdrawn` is the close at which a rule first withdrew the memo: present exactly when `stale` is.
+ * `withdrawn` is the close at which a rule first withdrew the memo: present exactly when `stale` is. `cik` and `company`
+ * name the issuer the memo is about, from its basis: a page for any other issuer never shows it.
  */
 export interface DatedPin {
   digest: string;
   reviewDigest: string;
   asOf: string;
+  cik: string;
+  company: string;
   stale?: string[];
   withdrawn?: string;
 }

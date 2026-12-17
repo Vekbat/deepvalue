@@ -31,15 +31,16 @@ export async function savedMemoFor(ticker: string, index: Record<string, Publish
 /**
  * Once a refresh moves the evidence, the reviewed memo the issuer's local brief is pinned to (briefs.json `dated`):
  * dated research with the stored evidence it was written from, or, when a rule has withdrawn it, only its close and
- * the rules' reasons. Nothing when the pin, digests, review or any figure or date in it fails to verify against its
- * own stored evidence. A held issuer's page never asks (src/app/company/[ticker]/page.tsx).
+ * the rules' reasons. Nothing when the page's issuer is not the one the memo is about (its SEC CIK), or when the pin,
+ * digests, review or any figure or date in it fails to verify against its own stored evidence and the issuer's name
+ * at that close. A held issuer's page never asks (src/app/company/[ticker]/page.tsx).
  */
-export async function datedMemoFor(ticker: string, company: string, index: Record<string, PublishedBrief> = published as Record<string, PublishedBrief>,
+export async function datedMemoFor(ticker: string, cik: string, index: Record<string, PublishedBrief> = published as Record<string, PublishedBrief>,
   memos: Record<string, Draft> = drafts()): Promise<{ dated: DatedMemo } | { refresh: MemoRefresh } | undefined> {
   if (!Object.hasOwn(index, ticker) || !Object.hasOwn(memos, ticker)) return undefined;
   const entry = index[ticker]!;
   const pin = "memo" in entry ? entry.dated : undefined;
-  if (!pin) return undefined;
+  if (!pin || typeof pin.cik !== "string" || pin.cik !== cik || typeof pin.company !== "string" || !pin.company.trim()) return undefined;
   const draft = memos[ticker]!;
   if (typeof draft.evidence !== "string" || sha(draft.evidence) !== draft.digest) return undefined;
   const stored = storedEvidence(draft.evidence);
@@ -52,9 +53,9 @@ export async function datedMemoFor(ticker: string, company: string, index: Recor
     const since = pin.withdrawn;
     return reasons && since && /^\d{4}-\d{2}-\d{2}$/.test(since) && since > pin.asOf ? { refresh: { asOf: pin.asOf, since, reasons } } : undefined;
   }
-  const request = { company, asOf: stored.asOf, facts: stored.facts };
+  const request = { company: pin.company, asOf: stored.asOf, facts: stored.facts };
   const text = memoText(brief.memo);
   if (memoSegments(text, request).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length) return undefined;
-  return { dated: { asOf: stored.asOf, savedOn: brief.savedOn, model: brief.model, ...(brief.reviewedBy ? { reviewedBy: brief.reviewedBy } : {}),
+  return { dated: { cik: pin.cik, company: pin.company, asOf: stored.asOf, savedOn: brief.savedOn, model: brief.model, ...(brief.reviewedBy ? { reviewedBy: brief.reviewedBy } : {}),
     memo: brief.memo, facts: stored.facts } };
 }
