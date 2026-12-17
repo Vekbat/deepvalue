@@ -127,6 +127,7 @@ jobs:
       prior: ${{ steps.stage.outputs.prior || steps.market.outputs.prior }}
       patch: ${{ steps.stage.outputs.patch }}
       evidence: ${{ steps.stage.outputs.evidence }}
+      release: ${{ steps.outcome.outputs.release }}
     env:
       DATA_MODE: demo
       NEXT_TELEMETRY_DISABLED: "1"
@@ -202,8 +203,11 @@ jobs:
       - name: Record non-retryable hold
         if: failure() && (steps.filings.outputs.result == 'hold' || steps.stage.outputs.result == 'hold')
         run: echo 'Manual review required. Catch-up collection suspended for this Friday.' >> "$GITHUB_STEP_SUMMARY"
+      # Uploaded for a release and for a dry run (DEEPVALUE_PUBLISH not true), never under DEEPVALUE_STOP. Only the
+      # publish job, which runs when the outcome below sets release=true, reads it as a proposal.
       - name: Upload normalized candidate and evidence
-        if: steps.stage.outputs.tree != '' && vars.DEEPVALUE_PUBLISH == 'true' && vars.DEEPVALUE_STOP != 'true'
+        id: upload
+        if: steps.stage.outputs.tree != '' && vars.DEEPVALUE_STOP != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: proposal-${{ github.run_attempt }}
@@ -212,24 +216,35 @@ jobs:
             ${{ runner.temp }}/evidence.json
           if-no-files-found: error
           retention-days: 7
+      # release=true is the only route to the publish job, under exactly the controls that let this step pass before
+      # dry runs existed. A dry run with a staged, uploaded candidate passes without it.
       - name: Check collection outcome
+        id: outcome
         if: always()
         env:
           REASON: ${{ steps.plan.outputs.reason }}
           STATE: ${{ steps.market.outputs.state }}
           TREE: ${{ steps.stage.outputs.tree }}
+          STAGED: ${{ steps.stage.outcome }}
+          UPLOADED: ${{ steps.upload.outcome }}
           ENABLED: ${{ vars.DEEPVALUE_PUBLISH == 'true' && vars.DEEPVALUE_STOP != 'true' }}
+          DRY_RUN: ${{ vars.DEEPVALUE_PUBLISH != 'true' && vars.DEEPVALUE_STOP != 'true' }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
           if [[ "$REASON" == duplicate || "$REASON" == active || "$STATE" == current ]]; then
             echo "No new session to publish ($REASON $STATE)." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$DRY_RUN" == true && -n "$TREE" && "$STAGED" == success && "$UPLOADED" == success ]]; then
+            echo "Dry run complete. Publishing is off (DEEPVALUE_PUBLISH), so nothing was proposed or merged. The candidate tree $TREE is in artifact proposal-$ATTEMPT (data.patch, evidence.json)." >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$ENABLED" != true || ( -z "$TREE" && "$STATE" != resume ) ]]; then
             echo "No release. Check collection, reconciliation and publication controls." >> "$GITHUB_STEP_SUMMARY"
             exit 1
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
           fi
 
   publish:
     needs: collect
-    if: needs.collect.result == 'success' && (needs.collect.outputs.state == 'collected' || needs.collect.outputs.state == 'resume') && needs.collect.outputs.tree != '' && github.ref == 'refs/heads/main'
+    if: needs.collect.result == 'success' && needs.collect.outputs.release == 'true' && (needs.collect.outputs.state == 'collected' || needs.collect.outputs.state == 'resume') && needs.collect.outputs.tree != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 115
     permissions:
