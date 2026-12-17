@@ -23,6 +23,7 @@ import { MemoSchema } from "../../src/ai/memo";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { VERDICT_JSON_SCHEMA } from "../../scripts/memos/review";
 import { config, KEYS, NAMES, SAVED, staleList, usage } from "../helpers/memoLane";
+import { expectKeysScoped } from "../helpers/workflowSecrets";
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 const NO_CACHE = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
@@ -604,18 +605,10 @@ describe("memo lane: the workflow", () => {
   });
 
   it("exposes each key only to the steps that call its service, in the one job with the environment", () => {
-    const uses = { ANTHROPIC_API_KEY: ["Draft (Anthropic Batches)"],
-      OPENAI_API_KEY: ["Read that batch (OpenAI, no paid call)", "Review (OpenAI)"] };
-    for (const [secret, names] of Object.entries(uses)) {
-      expect(workflow.split(`\${{ secrets.${secret} }}`)).toHaveLength(names.length + 1);
-      for (const name of names) expect(step(job("lane"), name)).toContain(`${secret}: \${{ secrets.${secret} }}`);
-    }
-    // The GitHub token never reaches a step that holds a key (the plan sees only whether each is set).
-    for (const block of job("lane").split(/\n {6}- /).slice(1)) if (/\$\{\{ secrets\.[A-Z_]+_API_KEY \}\}/.test(block)) expect(block).not.toMatch(/GH_TOKEN|GITHUB_TOKEN|github\.token/i);
-    expect(workflow.match(/environment:/g)).toHaveLength(1);
-    expect(job("lane")).toContain("environment: memo-ai");
+    // The rule the AI filing reader's step in refresh.yml follows too (tests/refresh/filingReaderWorkflow.test.ts).
+    expectKeysScoped(workflow, "lane", "memo-ai", { ANTHROPIC_API_KEY: ["Draft (Anthropic Batches)"],
+      OPENAI_API_KEY: ["Read that batch (OpenAI, no paid call)", "Review (OpenAI)"] });
     for (const name of ["propose", "status", "post-status"]) expect(job(name)).not.toMatch(/secrets\.|environment:/);
-    expect(workflow).not.toMatch(/echo .*secrets\.|set -x/);
   });
 
   it("reserves the allowance before the first call and records actual spend even after a failure", () => {
