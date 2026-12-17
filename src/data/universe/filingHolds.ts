@@ -201,7 +201,7 @@ export function noteTitle(event: FilingCitation): string {
 /**
  * The cited note for a filing on the filed statements. Not a hold: prices and the model are this week's; only the
  * filing's own figures wait for a periodic report.
- * - An earnings release: "Earnings release 8-K items 2.02, 9.01 filed Dec 15, 2026 (SEC …) is not yet reflected. Values
+ * - An earnings release: "Earnings release 8-K items 2.02, 9.01 filed Dec 15, 2026 (SEC …) is not read into the model. Values
  *   use the filed statements for the period ended Sep 30, 2026, last filed Nov 5, 2026 (10-Q, SEC …)."
  * - A pending deal: "Pending transaction: 425 filed Dec 14, 2026 (SEC …). Values are standalone and use the filed
  *   statements for the period ended …, last filed … (10-Q, SEC …). They include no effect of the transaction."
@@ -219,7 +219,10 @@ export function releaseNote(release: FiledRelease, basis: Omit<StatementBasis, "
   if (noteKind(release.event) === "filing")
     return filingLabel(release.event) + " has not been reviewed. Values use the filed statements" + period + filing +
       ", and do not reflect it.";
-  return "Earnings release " + filingLabel(release.event) + " is not yet reflected. Values use the filed statements" + period + filing + ".";
+  // The LTM end may be missing or later than the last period supported by the issuer's own report.
+  const timing = basis.period && basis.period < release.event.filed ? ", which end before the release date" : "";
+  return "Earnings release " + filingLabel(release.event) + " is not read into the model. Values use the filed statements" +
+    period + filing + timing + ".";
 }
 
 /** One line for tables and summaries. */

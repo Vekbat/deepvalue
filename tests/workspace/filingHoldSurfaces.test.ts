@@ -224,10 +224,13 @@ describe("an earnings release on the filed statements", async () => {
     expect(apple.data.lens?.filingHold).toBeUndefined();
     const basis = statementBasis(apple.data.company);
     const note = releaseNote(aapl, basis);
-    expect(note).toContain("is not yet reflected. Values use the filed statements for the period ended");
+    expect(note).toContain("is not read into the model. Values use the filed statements for the period ended");
     expect(note).toContain(basis.accession!);
     const html = renderToStaticMarkup(createElement(FiledReleaseNotice, { releases: [aapl], basis }));
     expect(html).toContain(escape(note));
+    expect(html).toContain('aria-label="Earnings release on filed statements"');
+    expect(renderToStaticMarkup(createElement(FiledReleaseNotice, { releases: [itwNote], basis })))
+      .toContain('aria-label="SEC filing on filed statements"');
     expect(html).toContain('href="' + filingLink(aapl.event) + '"');
     expect(html).not.toContain("Valuation withheld");
     // The hold's notice is a warning; the release's is a note.

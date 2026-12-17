@@ -288,8 +288,13 @@ it("notes an earnings release routed to the filed statements until a periodic re
   expect(next({})).toEqual(dec18.releases);
   expect(next({ ITW: covers("2026-12-31") })).toEqual([]);
   expect(releaseNote(dec18.releases[0], { form: "10-Q", accession: "0000049826-26-000123", filed: "2026-11-05", period: "2026-09-30" }))
-    .toBe("Earnings release 8-K items 2.02, 9.01 filed Dec 15, 2026 (SEC " + release.accession + ") is not yet reflected. " +
-      "Values use the filed statements for the period ended Sep 30, 2026, last filed Nov 5, 2026 (10-Q, SEC 0000049826-26-000123).");
+    .toBe("Earnings release 8-K items 2.02, 9.01 filed Dec 15, 2026 (SEC " + release.accession + ") is not read into the model. " +
+      "Values use the filed statements for the period ended Sep 30, 2026, last filed Nov 5, 2026 (10-Q, SEC 0000049826-26-000123), which end before the release date.");
+  for (const period of [null, release.filed, "2026-12-31"]) {
+    const note = releaseNote(dec18.releases[0], { form: "10-Q", accession: null, filed: "2026-12-18", period });
+    expect(note).toContain("is not read into the model.");
+    expect(note).not.toContain("before the release date");
+  }
   // Only a results 8-K can be listed.
   const wrong = { ...dec18, releases: [{ ...dec18.releases[0], event: { ...release, form: "10-Q" } }] };
   expect(PendingFilings.safeParse(wrong).success).toBe(false);

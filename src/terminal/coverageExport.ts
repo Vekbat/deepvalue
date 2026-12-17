@@ -91,7 +91,7 @@ export function coverageWorkbook(
       "Accession",
       "Latest SEC filing",
       ...(fields.includes("priceToFfo") ? ["FFO annual filing"] : []),
-      ...(sec ? ["Withheld pending SEC review", "SEC filing not yet reflected"] : []),
+      ...(sec ? ["Withheld pending SEC review", "SEC filing noted on filed statements"] : []),
       "Snapshot",
     ],
     ...rows.map((r, i) => [

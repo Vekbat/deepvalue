@@ -10,7 +10,7 @@ import { filingLink, noteTitle, releaseNote, type FiledRelease, type StatementBa
 export function FiledReleaseNotice({ releases, basis }: { releases: readonly FiledRelease[]; basis: StatementBasis }) {
   if (!releases.length) return null;
   const label = releases.every((release) => noteTitle(release.event) === "Earnings release")
-    ? "Earnings release not yet reflected" : "SEC filing not yet reflected";
+    ? "Earnings release on filed statements" : "SEC filing on filed statements";
   return (
     <section className="mb-4 max-w-[85ch]" aria-label={label} data-filed-release={releases[0]!.ticker}>
       <Notice tone="info">
