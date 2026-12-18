@@ -395,7 +395,7 @@ describe("the paid steps, against a fake GitHub", () => {
 
   it("reserves what is left of the month under the filing ledger's own name, counting only this workflow's filing records", () => withRoot((root, gh) => {
     gh.runs([
-      { id: 300, created: "2026-12-11T23:30:00Z", steps: [READ_STEP], artifacts: [ledgerName(MONTH, "300", "1", "reserve", 800, null, FILING_LEDGER),
+      { id: 300, created: "2026-12-11T23:30:00Z", steps: [READ_STEP], artifacts: [ledgerName(MONTH, "300", "1", "reserve", 1200, null, FILING_LEDGER),
         ledgerName(MONTH, "300", "1", "actual", 5250, null, FILING_LEDGER)] },
       // A memo ledger record under this workflow is not the filing reader's.
       { id: 301, created: "2026-12-12T23:30:00Z", steps: ["Collect SEC filings", READ_STEP + " (skipped)"], artifacts: [ledgerName(MONTH, "301", "1", "actual", 900)] },

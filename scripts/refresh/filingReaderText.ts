@@ -120,22 +120,71 @@ const FOREIGN = new RegExp([
 // ISO codes must be uppercase. Common words such as "try" are not currencies.
 const FOREIGN_CODE = new RegExp(String.raw`\b(?:${ISO})\s?\d|\b\d[\d,.]*(?:\s?(?:[Tt]housand|[Mm]illion|[Bb]illion|[Tt]rillion|[MmBbTt][Nn]|[KkMmBbTt]))?\s?(?:${ISO})\b`, "g");
 export interface Foreign { text: string; index: number }
-/** Every amount in another currency: a currency sign, a prefixed dollar ("C$", "HK$"), an ISO code or a currency's name with a figure. */
-export function scanForeign(text: string): Foreign[] {
+/**
+ * Every amount in another currency: a currency sign, a prefixed dollar ("C$", "HK$"), an ISO code or a currency's name with a
+ * figure. Given the 8-K's cover page, a share's par or nominal value there is not one (parValue).
+ */
+export function scanForeign(text: string, cover?: Span): Foreign[] {
   return [...text.matchAll(FOREIGN), ...text.matchAll(FOREIGN_CODE)].sort((a, b) => a.index - b.index)
+    .filter(m => !(cover && m.index >= cover[0] && m.index < cover[1] && parValue(text, m.index, m.index + m[0].length)))
     .map(m => ({ text: text.slice(Math.max(0, m.index - 10), m.index + m[0].length + 20).trim().slice(0, 80), index: m.index }));
+}
+
+/**
+ * The cover page lists the securities registered under Section 12(b) by their titles, and a foreign issuer's share class is
+ * titled by its par or nominal value: "Common shares, EUR 0.20 par value", "Ordinary Shares of €0.32 each". That is the
+ * class's name, never an amount of the event. Only such a title: a figure in a cell or line that names shares or stock,
+ * with "par value", "nominal value" or "each" right after it or "par value" right before it. Any other foreign figure on
+ * the cover page, and every one in the body or an exhibit (a par value included), withholds as before.
+ */
+function parValue(text: string, index: number, end: number): boolean {
+  const start = text.lastIndexOf("\n", index - 1) + 1, stop = text.indexOf("\n", end) < 0 ? text.length : text.indexOf("\n", end);
+  const before = text.slice(start, index), after = text.slice(end, stop).replace(/^[\d,.]*/, "");
+  return /\b(?:shares?|stock)\b/i.test(text.slice(start, stop)) &&
+    (/^\s?(?:par value|nominal value|each)\b/i.test(after) || /\b(?:par|nominal) value(?: of)?\s?$/i.test(before));
 }
 
 /** Two amounts are the same figure within half a percent (rounding: "$1.25 billion" against "$1,250,000,000"). */
 export const sameAmount = (a: number, b: number) => Math.abs(a - b) <= 0.005 * Math.max(a, b);
 
-/** With no currency to establish a conversion, a scaled figure cannot safely be compared with EV. */
+/**
+ * A figure with a scale and no currency of its own: "1.2 billion", "15bn", "300 M". Its digits are whole: never a date's
+ * year and the comma after it ("December 8, 2026, M&T" is not "2026, M").
+ */
+const SCALED = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[\s-]?(?:thousand|million|billion|trillion|mil|mm|mn|bn|tn)| ?[kmbt])`;
+/**
+ * Written like a scaled figure but a number of a rule, form or outline: a scale letter joined to its digits and then to
+ * more of the number ("Rule 12b-2", "§240.12b-2", "Rule 10b-18", question "3B.1"), unless what follows is another scaled
+ * figure ("5m-10m" is a range), or right after a label ("Part 3B", "Item 1B", "Phase 1b", "Rule\n12b-2").
+ */
+const NUMBERED = /^(?:-\d+(?![\d.,]*\s?[kmbt]\b)|\.\d)/i;
+const LABEL = /(?:\b(?:items?|parts?|rules?|sections?|articles?|clauses?|schedules?|appendix|annex|phases?|questions?|regulations?|paragraphs?|chapters?)|§)\s*$/i;
+/**
+ * A count, not money: a scaled figure directly followed by what it counts ("2.6 million shares", "5.6 million customers",
+ * "43 million legal-age consumers"). A closed list of nouns, after at most a class of shares or one hyphenated word: any
+ * other word after the figure ("15 billion florins", "12 million in shares") leaves it unknown, and so does a figure
+ * listed before a count ("300 million and 10 million shares" may be money and shares).
+ */
+const COUNTED = new RegExp(String.raw`^ (?:(?:common|ordinary|preferred|restricted|[a-z]+-[a-z]+) )?(?:shares|people|persons|customers|consumers|` +
+  String.raw`clients|homes|households|members|employees|subscribers|users|patients|parts|miles|square feet|barrels|tons|tonnes)\b`, "i");
+/** Whether the scaled figure at [index, end) is a citation, a label or a count rather than an amount of money. */
+function notMoney(text: string, index: number, end: number): boolean {
+  if (/\d[kmbt]$/i.test(text.slice(index, end)) && (NUMBERED.test(text.slice(end, end + 20)) || LABEL.test(text.slice(Math.max(0, index - 20), index))))
+    return true;
+  return COUNTED.test(text.slice(end, end + 200));
+}
+
+/**
+ * With no currency to establish a conversion, a scaled figure cannot safely be compared with EV: the first one in the text
+ * that is not a US dollar amount already found (`amounts`) and is not a citation, label or count (notMoney).
+ */
 export function unknownScale(text: string, amounts: readonly Amount[]): string | undefined {
-  const scaled = /\b\d[\d,]*(?:\.\d+)?(?:[\s-]?(?:thousand|million|billion|trillion|mil|mm|mn|bn|tn)| ?[kmbt])\b/gi;
+  const scaled = new RegExp(String.raw`\b` + SCALED + String.raw`\b`, "gi");
   let i = 0;
   for (const m of text.matchAll(scaled)) {
     while (i < amounts.length && amounts[i]!.end <= m.index) i++;
-    if (!amounts[i] || amounts[i]!.index > m.index || amounts[i]!.end < m.index + m[0].length) return m[0];
+    const dollars = amounts[i] && amounts[i]!.index <= m.index && amounts[i]!.end >= m.index + m[0].length;
+    if (!dollars && !notMoney(text, m.index, m.index + m[0].length)) return m[0];
   }
 }
 
@@ -152,11 +201,16 @@ export function total(values: readonly number[]): number {
  */
 export function boilerplateRegions(primary: string): Span[] {
   const regions: Span[] = [];
-  const item = /\bitem\s+\d{1,2}\.\d{2}\b/i.exec(primary);
-  if (item) regions.push([0, item.index]);
+  const cover = coverPage(primary);
+  if (cover) regions.push(cover);
   const signature = [...primary.matchAll(/\bSIGNATURES?\b/gi)].at(-1);
-  if (signature && signature.index > (item?.index ?? 0)) regions.push([signature.index, primary.length]);
+  if (signature && signature.index > (cover?.[1] ?? 0)) regions.push([signature.index, primary.length]);
   return regions;
+}
+/** The 8-K's cover page: everything before its first "Item N.NN" heading, or none without one. */
+export function coverPage(primary: string): Span | undefined {
+  const item = /\bitem\s+\d{1,2}\.\d{2}\b/i.exec(primary);
+  return item ? [0, item.index] : undefined;
 }
 
 const BOILERPLATE = [

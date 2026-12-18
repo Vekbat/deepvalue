@@ -7,7 +7,9 @@
 // a verbatim quote. Code then decides, never the model, and the model may never
 // reach a better outcome than the evidence code derives itself supports:
 // - code screens the full documents first (filingReaderText.ts): any amount in
-//   another currency withholds; with no saved enterprise value any dollar amount
+//   another currency, or a scaled figure of no known currency, withholds (a
+//   rule's number, a label, a count or a share class's par value on the cover
+//   page is not an amount); with no saved enterprise value any dollar amount
 //   withholds; every amount of 2% of enterprise value or more, alone or summed
 //   across the filing, is material and must be accounted for;
 // - every quote must be substantive (not a heading, the cover page, the
@@ -47,7 +49,7 @@ import { noteKind } from "../../src/data/universe/filingRules";
 import { actualCost, type TokenUsage } from "../memos/budget";
 import { VERIFIED_PRICES } from "../memos/config";
 import {
-  type Amount, boilerplateRegions, DONE_STRONG, distance, EFFECT_WORDS, type Foreign, masked, NEAR, normalized, occurrences, OTHER_WORDS,
+  type Amount, boilerplateRegions, coverPage, DONE_STRONG, distance, EFFECT_WORDS, type Foreign, masked, NEAR, normalized, occurrences, OTHER_WORDS,
   passage, PENDING, PENDING_PASSAGE, PENDING_STRONG, readerText, sameAmount, scanAmounts, scanForeign, type Span, substantive, total, unknownScale,
 } from "./filingReaderText";
 import { unsafeText } from "./sensitive";
@@ -56,7 +58,7 @@ import { EventEntry, type EventTarget } from "./submissionWindow";
 export { normalized, sameAmount, scanAmounts, scanForeign, type Amount } from "./filingReaderText";
 
 /** Bumped whenever the prompt, the checks or the table change: part of every decision's inputs digest. */
-export const READER_VERSION = 3;
+export const READER_VERSION = 4;
 export type Pass = "first" | "second";
 export interface ReadModel { pass: Pass; model: string; effort: "medium" | "high"; maxTokens: number; price: { input: number; output: number } }
 /** A model's list price per million tokens (src/ai/spend.ts), never below the rate it was verified at (scripts/memos/config.ts). */
@@ -69,7 +71,8 @@ const verifiedPrice = (model: string, verified: { input: number; output: number 
  * Dec 17, 2026), never below the memo lane's verified rates; Batches bill half. Output covers thinking: the cost estimate
  * expects 0.8K to 5K output tokens for a first read and 2K to 8K for a second, so a read that needs more than its limit
  * is cut off and withholds. The limit is most of a first read's ceiling ($0.04 of about $0.09 for a filing of average
- * length): at 8,000 the $8 run cap admits a typical week's 60 first reads by ceiling, which 12,000 did not.
+ * length): at 8,000 the run cap, then $8, admitted a typical week's 60 first reads by ceiling, which 12,000 did not. The
+ * run cap is $12 since Dec 18, 2026, which admits a p90 week's first and second reads whole (docs/market-refresh.md).
  */
 export const FIRST_READ: ReadModel = { pass: "first", model: "claude-sonnet-5-5", effort: "medium", maxTokens: 8_000,
   price: verifiedPrice("claude-sonnet-5-5", VERIFIED_PRICES.drafterList) };
@@ -79,7 +82,7 @@ export const BATCH_DISCOUNT = 0.5;
 /** The exhibit sent to the model: its first 20,000 o200k tokens (about 30,000 Claude tokens). The code's scan reads all of it. */
 export const EXHIBIT_TOKENS = 20_000;
 /** Dollars. A run reserves its whole allowance, the smaller of these, before its first call (filingReaderRun.ts). */
-export const RUN_CAP = 8;
+export const RUN_CAP = 12;
 export const MONTH_CAP = 60;
 /** The table's bounds, as fractions of enterprise value. Compared exactly: 50 x amount >= EV, 10 x amount <= EV. */
 export const LOW = 0.02;
@@ -234,7 +237,7 @@ export const material = (usd: number, ev: EvTrace) => ev.value === null || 50 * 
 export interface Screen { scanned: Amount[]; foreign: Foreign[]; material: Amount[]; withhold: { rule: Rule; reason: string } | null }
 export function screen(prepared: Prepared, ev: EvTrace): Screen {
   const scanned = scanAmounts(prepared.full, prepared.documents);
-  const foreign = scanForeign(prepared.full);
+  const foreign = scanForeign(prepared.full, coverPage(prepared.primary));
   const counted = scanned.filter(a => !a.perShare);
   // Screen the whole filing together. No prose gap or exhibit boundary can separate related tranches.
   const materialAmounts = material(total(counted.map(a => a.usd)), ev) ? counted : [];

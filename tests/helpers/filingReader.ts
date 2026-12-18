@@ -24,20 +24,42 @@ const doc = (e: EventTarget, name: string, body: string) => ({ name, url: folder
 export const COVER = "Check the appropriate box below if the Form 8-K filing is intended to simultaneously satisfy the filing obligation of the registrant under any of the following provisions";
 /** Its signature block. */
 export const SIGNATURE = "the registrant has duly caused this report to be signed on its behalf by the undersigned hereunto duly authorized";
+/**
+ * The rest of an 8-K's cover page as the Dec 8-11, 2026 filings write it: file numbers, the check boxes' rule citations,
+ * the Section 12(b) table with `title` as its registered class, and the emerging growth company sentence. A packet has it
+ * only when asked (`cover`).
+ */
+export function formCover(title = "Common Stock, par value $0.0001 per share"): string {
+  return `<table><tr><td>Delaware</td><td>0-15175</td><td>77-0019522</td></tr>
+<tr><td>(State or other jurisdiction of incorporation)</td><td>(Commission File Number)</td><td>(IRS Employer Identification No.)</td></tr></table>
+<p>345 Park Avenue, San Jose, California 95110-2704</p><p>(408) 536-6000</p>
+<p>\u2610 Written communications pursuant to Rule 425 under the Securities Act (17 CFR 230.425)</p>
+<p>\u2610 Soliciting material pursuant to Rule 14a-12 under the Exchange Act (17 CFR 240.14a-12)</p>
+<p>\u2610 Pre-commencement communications pursuant to Rule 14d-2(b) under the Exchange Act (17 CFR 240.14d-2(b))</p>
+<p>\u2610 Pre-commencement communications pursuant to Rule 13e-4(c) under the Exchange Act (17 CFR 240.13e-4(c))</p>
+<p>Securities registered pursuant to Section 12(b) of the Act:</p>
+<table><tr><td>Title of each class</td><td>Trading Symbol(s)</td><td>Name of each exchange on which registered</td></tr>
+<tr><td>${title}</td><td>ADBE</td><td>The Nasdaq Stock Market LLC</td></tr></table>
+<p>Indicate by check mark whether the registrant is an emerging growth company as defined in Rule 405 of the Securities Act of 1933 (&#167;230.405 of this chapter) or Rule 12b-2 of the Securities Exchange Act of 1934 (&#167;240.12b-2 of this chapter).</p>
+<p>Emerging growth company \u2610</p>
+<p>If an emerging growth company, indicate by check mark if the registrant has elected not to use the extended transition period for complying with any new or revised financial accounting standards provided pursuant to Section 13(a) of the Exchange Act. \u2610</p>`;
+}
 
+/** `cover`: more of the cover page, after its check-the-box sentence (formCover). */
+type PacketOptions = { symbol?: string; ticker?: string; event?: EventTarget; cover?: string };
 /** An 8-K whose Item 8.01 says `text`, linking its exhibit, and that exhibit (a press release) saying `release`. */
-export function packet(text: string, release: string | null, options: { symbol?: string; ticker?: string; event?: EventTarget } = {}): ReaderPacket {
+export function packet(text: string, release: string | null, options: PacketOptions = {}): ReaderPacket {
   return ReaderPacket.parse(anyPacket(text, release, options));
 }
 /** The same for any 8-K, one the weekly reader would not read included (the backtest's `--all`). */
-export function anyPacket(text: string, release: string | null, options: { symbol?: string; ticker?: string; event?: EventTarget } = {}): FilingPacket {
+export function anyPacket(text: string, release: string | null, options: PacketOptions = {}): FilingPacket {
   const e = options.event ?? event();
   const symbol = options.symbol ?? "ADBE", ticker = options.ticker ?? symbol;
   const primary = doc(e, "adbe-20261215.htm", `<html><body><div style="display:none"><ix:header>hidden</ix:header></div>
 <p>UNITED STATES SECURITIES AND EXCHANGE COMMISSION</p><p>Washington, D.C. 20549</p><p>FORM 8-K</p>
 <p>CURRENT REPORT Pursuant to Section 13 or 15(d) of the Securities Exchange Act of 1934</p>
 <p>Date of Report (Date of earliest event reported): ${e.filed}</p><p>${ticker} Inc. (Exact name of registrant as specified in its charter)</p>
-<p>${COVER}:</p>
+<p>${COVER}:</p>${options.cover ?? ""}
 <p>Item 8.01 Other Events.</p><p>${text}</p>
 <p>Item 9.01 Financial Statements and Exhibits.</p>${release === null ? "" : `<p><a href="ex991-20261215.htm">Exhibit 99.1</a> Press release.</p>`}
 <p>SIGNATURES</p><p>Pursuant to the requirements of the Securities Exchange Act of 1934, ${SIGNATURE}.</p>

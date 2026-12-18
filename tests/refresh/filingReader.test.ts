@@ -13,10 +13,10 @@ import {
   ReaderReads, readerRequest, ReaderRequests, retryKeys, scanAmounts, screen, SECOND_READ, verifyReaderRegister, type FilingDecision, type RawRead,
   type ValidRead,
 } from "../../scripts/refresh/filingReader";
-import { readerText, scanForeign } from "../../scripts/refresh/filingReaderText";
+import { readerText, scanForeign, unknownScale } from "../../scripts/refresh/filingReaderText";
 import { PendingFilings } from "../../scripts/refresh/pendingFilings";
 import { checkedJson } from "../../scripts/refresh/tree";
-import { answer, COMPARABLES, COVER, event, failed, ok, packet, raw, reads, second, SESSION, SIGNATURE } from "../helpers/filingReader";
+import { answer, COMPARABLES, COVER, event, failed, formCover, ok, packet, raw, reads, second, SESSION, SIGNATURE } from "../helpers/filingReader";
 
 const EV = enterpriseValue("ADBE", COMPARABLES);
 type Reads = Partial<Record<"first" | "second", RawRead>>;
@@ -174,7 +174,7 @@ describe("every failure withholds the issuer", () => {
     withheld(run(missing as never), "documents-unavailable", true);
   });
   it("a filing the reader did not send, with the reason", () => {
-    const d = run(p, {}, { first: "this run's allowance ($8.00) does not cover this read by its ceiling" });
+    const d = run(p, {}, { first: "this run's allowance ($12.00) does not cover this read by its ceiling" });
     withheld(d, "not-read", true);
     expect(d.reason).toContain("allowance");
     expect(d.reads).toEqual([{ pass: "first", model: FIRST_READ.model, effort: "medium", status: "not-sent", message: expect.stringContaining("allowance"), read: null }]);
@@ -451,6 +451,80 @@ describe("reading the documents", () => {
     expect(firstExhibit('<a href="adbe.htm">8-K</a><a href="adbe.xsd">x</a><a href="https://example.com/x.htm">x</a><a href="' + folder +
       'ex101.htm#p1">10.1</a><a href="ex991.htm">99.1</a>', e, "adbe.htm")).toBe("ex101.htm");
     expect(firstExhibit('<a href="../other/ex99.htm">x</a><a href="ex99.pdf">x</a>', e, "adbe.htm")).toBeUndefined();
+  });
+});
+
+describe("figures the scan must not take for amounts: the cover page, citations, labels and counts", () => {
+  // The backtest's dry run of Dec 18, 2026 on the 35 reviewed December filings withheld all 35 before any read: 31 on
+  // "the currency of 12b" (every cover page's "Rule 12b-2 ... (\u00a7240.12b-2 of this chapter)"), NXPI (0001413447-26-000066)
+  // and CRH on the par value that titles their share class in the Section 12(b) table, and BDX (0001140361-26-047566) on
+  // its euro notes, rightly.
+  const covered = (text: string, title?: string) => packet(text, null, { cover: formCover(title) });
+  const sentence = (amount: string) => "On December 15, 2026, the Company completed the acquisition of Example Corp for " + amount + " in cash.";
+  const unknown = (text: string) => { const t = readerText(text); return unknownScale(t, scanAmounts(t)); };
+
+  it("reads a filing whose cover page cites rules, sections and file numbers, as every 8-K's does", () => {
+    const p = covered(GOVERNANCE);
+    expect(prepare(p).primary).toContain("Rule 12b-2 of the Securities Exchange Act of 1934 (\u00a7240.12b-2 of this chapter)");
+    expect(prepare(p).primary).toContain("Rule 14d-2(b) under the Exchange Act (17 CFR 240.14d-2(b))");
+    expect(screen(prepare(p), EV).withhold).toBeNull();
+    expect(run(p, { first: raw(p, EV, ok(governance())) })).toMatchObject({ outcome: "clear", rule: "no-effect" });
+  });
+
+  it("does not take a share class's par value in the cover page's Section 12(b) table for an amount (NXPI, CRH)", () => {
+    for (const title of ["Common shares, EUR 0.20 par value", "Ordinary Shares of \u20ac0.32 each", "Ordinary shares, nominal value \u00a30.25 per share"]) {
+      const prepared = prepare(covered(GOVERNANCE, title));
+      // Seen as a foreign figure anywhere, it is a class's title on the cover page.
+      expect(scanForeign(prepared.full), title).toHaveLength(1);
+      expect(screen(prepared, EV), title).toMatchObject({ foreign: [], withhold: null });
+    }
+  });
+
+  it("still withholds a par value outside the cover page, and any other foreign figure on it", () => {
+    withheld(run(covered("On December 15, 2026, the Company issued 10,000,000 common shares, EUR 0.20 par value, to the sellers.")), "foreign-currency");
+    withheld(run(covered(GOVERNANCE, "\u20ac500,000,000 1.250% Notes due 2030")), "foreign-currency");
+  });
+
+  it("still withholds BDX's euro notes (0001140361-26-047566)", () => {
+    const bdx = "On December 9, 2026, Becton, Dickinson and Company (\"BD\") issued \u20ac500,000,000 aggregate principal amount of its 3.901% Notes due 2029.";
+    const d = run(covered(bdx, "Common stock, par value $1.00"));
+    withheld(d, "foreign-currency");
+    expect(d.reason).toContain("\u20ac500,000,000");
+  });
+
+  it("still finds every amount written with a scale, and withholds one of no known currency", () => {
+    for (const [amount, usd] of [["$1.2 billion", 1.2e9], ["$12b", 1.2e10], ["US$500 million", 5e8], ["1.2 billion dollars", 1.2e9]] as const) {
+      const s = screen(prepare(covered(sentence(amount))), EV);
+      expect(s.withhold, amount).toBeNull();
+      expect(s.scanned.filter(a => !a.perShare).map(a => a.usd), amount).toEqual([usd]);
+    }
+    for (const amount of ["12 billion", "1.2b", "15 billion florins", "12 million in shares", "R19.506 billion"])
+      withheld(run(covered(sentence(amount))), "currency-unknown");
+    withheld(run(covered(sentence("\u20ac500,000,000"))), "foreign-currency");
+  });
+
+  it.each([
+    "Rule 12b-2 of the Securities Exchange Act of 1934 (\u00a7240.12b-2 of this chapter)",
+    "or Rule<br>12b-2<br>of the Securities Exchange Act of 1934 (&#167;<br>240.12b-2<br>of this chapter)",
+    "(17 CFR \u00a7240.12b-2)", "open market purchases in compliance with Rule 10b-18 under the Exchange Act",
+    "Rules 10b5-1 and 10b-18", "Rule 3b-6 promulgated thereunder", "Part 3B - Buy-back restrictions and conditions",
+    "<p>3B.1</p><p>*Does the buy-back require security holder approval?</p>", "Item 1B. Unresolved Staff Comments", "a Phase 1b/2 trial",
+    "On December 8, 2026, M&T Bank Corporation (\"M&T\") posted an investor presentation",
+    "the Company repurchased 2.6 million shares of its common stock", "Repurchased approximately 1.3 million shares",
+    "deliver energy to 5.6 million customers in 11 states", "used by over 43 million legal-age consumers", "issued 10 million ordinary shares",
+  ])("reads %s as no amount", text => {
+    expect(unknown(text)).toBeUndefined();
+  });
+
+  it.each([
+    ["sold for 12 billion", "12 billion"], ["raised 12b in new financing", "12b"], ["a range of 5m-10m", "5m"], ["a cost of 300 M", "300 M"],
+    ["revenues of 15 billion florins", "15 billion"], ["paid 12 million in shares", "12 million"], ["commitments of R19.506 billion", "506 billion"],
+    ["paid 300 million and 10 million shares", "300 million"], ["repurchased 0.3 million and 1.3 million shares", "0.3 million"],
+    // What it counts is not right after it, or it may be money: left unknown, so the filing withholds.
+    ["fully diluted shares of approximately 111.1 million, in each case", "111.1 million"], ["<p>1.4b</p><p>*Reason for update</p>", "1.4b"],
+    ["~25K Commercial payments related clients", "25K"],
+  ])("still reads %s as a figure of no known currency", (text, figure) => {
+    expect(unknown(text)).toBe(figure);
   });
 });
 
