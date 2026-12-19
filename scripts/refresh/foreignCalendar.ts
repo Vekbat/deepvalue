@@ -15,7 +15,10 @@ const calendars = {
     "0103 0126 0414 0417 0425 0612 1225 1226",
   ],
 };
-// The earliest local time a session's closing auction can match. A settled closing print is stamped no earlier.
+// The earliest local time a session's closing auction can match. This is a conservative threshold for accepting a
+// repeated final bar, not proof of how Yahoo stamps every official close: when no auction match occurs, ASX can fall
+// back to the last trade and HKEX to a reference price, and such a close may carry an earlier stamp. A repeat stamped
+// before this time is rejected and the run fails closed; a single bar is unaffected.
 // HKEX: the Closing Auction Session ends at a random time between 16:08 and 16:10, or between 12:08 and 12:10 on a
 // half day, which has no afternoon session. Trading hours:
 // https://www.hkex.com.hk/Services/Trading-hours-and-Severe-Weather-Arrangements/Trading-Hours/Securities-Market?sc_lang=en
