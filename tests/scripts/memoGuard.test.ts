@@ -624,7 +624,6 @@ describe("memo lane: the workflow", () => {
   });
 
   it("exposes each key only to the steps that call its service, in the one job with the environment", () => {
-    // The rule the AI filing reader's step in refresh.yml follows too (tests/refresh/filingReaderWorkflow.test.ts).
     expectKeysScoped(workflow, "lane", "memo-ai", { ANTHROPIC_API_KEY: ["Draft (Anthropic Batches)"],
       OPENAI_API_KEY: ["Read that batch (OpenAI, no paid call)", "Review (OpenAI)"] });
     for (const name of ["propose", "status", "post-status"]) expect(job(name)).not.toMatch(/secrets\.|environment:/);

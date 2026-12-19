@@ -91,21 +91,10 @@ const Issuer = z.strictObject({
   /** Checks its own model or report failed (plan P4). Absent, never empty, when only filings hold the issuer. */
   checks: z.array(Check).min(1).max(20).optional(),
 });
-/**
- * The AI filing reader's specific note for a filing it published with one (scripts/refresh/filingReader.ts, plan Q1):
- * what it read, the amount it found against the saved enterprise value and the quote, in words, and the digest of the
- * decision's inputs in src/data/universe/filing-decisions.json, which the proposal verifier recomputes.
- */
-export const ReaderNote = z.strictObject({
-  note: z.string().min(1).max(900).refine(text => !/[\u0000-\u001f\u007f<>]/.test(text), "Unsafe reader note"),
-  decision: z.string().regex(/^[a-f0-9]{64}$/),
-});
 const Release = z.strictObject({
   ticker: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/),
   symbol: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/),
   event: EventEntry,
-  /** Present only on an 8-K or 8-K/A no rule covers that the filing reader read and noted (2% to 10% of the saved EV). */
-  reader: ReaderNote.optional(),
 });
 /**
  * The committed register of unresolved SEC filings (src/data/universe/pending-filings.json). One entry per withheld
@@ -155,12 +144,10 @@ export const PendingFilings = z.strictObject({
   const listed = releases.map(r => r.symbol + "/" + r.event.accession);
   if (new Set(listed).size !== listed.length) fail("Duplicate filed-basis release");
   if (listed.join() !== [...listed].sort((a, b) => a.localeCompare(b, "en-US")).join()) fail("Unsorted filed-basis releases");
-  for (const { ticker, symbol, event, reader } of releases) {
+  for (const { ticker, symbol, event } of releases) {
     // Only a filing a standing rule publishes with a note is listed (src/data/universe/filingRules.ts, the rules
     // transactionReview's route applies), and only a member has a page to note it on.
     const kind = noteKind(event);
-    // The reader reads only current reports no rule covers (filingReader.ts readerForm).
-    if (reader && (kind !== "filing" || !/^8-K(?:\/A)?$/.test(event.form))) fail(ticker + " " + event.form + " carries a reader note the reader never writes");
     if (kind === null) fail(ticker + " " + event.form + " is not a filing the rules publish with a note");
     // A filing no rule covers is noted only where an issuer hold would be safe (transactionReview.ts siteLevel).
     if (kind === "filing" && (PERIODIC_AMENDMENT.test(event.form) || RECEIPT_ISSUERS.includes(ticker)))
@@ -172,8 +159,6 @@ export const PendingFilings = z.strictObject({
 });
 export type PendingFilings = z.infer<typeof PendingFilings>;
 export type PendingEvent = { symbol: string; ticker: string; event: EventTarget };
-/** A filing published on the filed statements with a note; `reader` when the filing reader wrote it (plan Q1). */
-export type NotedEvent = PendingEvent & { reader?: z.infer<typeof ReaderNote> };
 type Row = { ticker: string; price: number | null; value: number | null; method: string | null; gap: number | null };
 
 /**
@@ -185,7 +170,7 @@ export type FilingReview = {
   /** This week's unresolved filings, carried ones included (reviewTransactions' `pending`). */
   pending: readonly PendingEvent[];
   /** This week's filings routed automatically to the filed statements with a note (reviewTransactions' `filedBasis`). */
-  releases: readonly NotedEvent[];
+  releases: readonly PendingEvent[];
   /**
    * Each issuer's statements in this week's saved data (statementBasis `covers`: its own 10-Q or 10-K whose figures run
    * latest, and the period they end): a hold or note they reflect retires (filingReflected, plan P3). An issuer absent
@@ -196,7 +181,7 @@ export type FilingReview = {
 /** A rehearsal reviews no filings: the published register is carried forward exactly. */
 export const carriedReview = (register: PendingFilings): FilingReview => ({
   pending: pendingEvents(register),
-  releases: register.releases.map(({ ticker, symbol, event, reader }) => ({ ticker, symbol, event, ...(reader ? { reader } : {}) })),
+  releases: register.releases.map(({ ticker, symbol, event }) => ({ ticker, symbol, event })),
   statements: {},
 });
 
@@ -232,7 +217,7 @@ export function nextRegister(session: string, review: FilingReview, prior: Pendi
   const seen = new Set(current.map(id));
   const releases = [...current, ...prior.releases.filter(r => !seen.has(id(r)))]
     .filter(r => !reflected(r))
-    .map(({ ticker, symbol, event, reader }) => ({ ticker, symbol, event, ...(reader ? { reader } : {}) }))
+    .map(({ ticker, symbol, event }) => ({ ticker, symbol, event }))
     .sort((a, b) => id(a).localeCompare(id(b), "en-US"));
   return PendingFilings.parse({ schema: 1, asOf: session, issuers, releases });
 }

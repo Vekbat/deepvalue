@@ -16,14 +16,11 @@ import { carriedReview, type Check, nextRegister, PendingFilings, pendingPath, t
 // rehearsal supplies none and carries the published register forward.
 // `contain` decides this run's containment (plan P4, containment.ts) from the unmasked comparison and each member's
 // failing checks, or throws to hold the release. Without it the published register's checks are carried unchanged.
-// `onRegister` writes whatever else follows from the register (the AI filing reader's decisions file) each time the
-// register is written, so it is in place before every build that hashes it: the market id and the Terminal key hash
-// every saved data file (scripts/universe/manifest.ts), and CI rebuilds both from the tree (ci.yml).
 export type Containing = (staged:{moves:ReturnType<typeof compare>;coverageChanges:ReturnType<typeof compareCoverage>;
   gates:Record<string,string[]>}) => Record<string,Check[]>;
 export function stageData(home:string, result:ReturnType<typeof calculateSecurities> & {rates:unknown},
   beforeManifest:ReturnType<typeof MarketManifest.parse>,session:string, outside?:unknown, review?:FilingReview,
-  contain?:Containing, onRegister?:(register:PendingFilings)=>void) {
+  contain?:Containing) {
   assert(process.env.DATA_MODE==="demo" && process.env.NODE_OPTIONS?.includes("offline.cjs"));
   const steps:Record<string,number> = {};
   const completed:{script:string;ms:number}[]=[];
@@ -53,7 +50,6 @@ export function stageData(home:string, result:ReturnType<typeof calculateSecurit
   const carried=Object.fromEntries(prior.issuers.filter(i=>i.checks).map(i=>[i.ticker,i.checks!]));
   let register=nextRegister(session,filings,prior,published,carried);
   write(pendingPath,register,2);
-  onRegister?.(register);
   if (outside) write("reference/outside-filings",outside);
   const measurements:{group:string;rows:Snapshot["rows"]}[] = [];
   // Use cumulative observations. A future beta loaded against an old quote is
@@ -97,7 +93,6 @@ export function stageData(home:string, result:ReturnType<typeof calculateSecurit
       // (containment.ts CONTAINMENT_STEPS, which the proposal's computation receipts accept).
       register=next;
       write(pendingPath,register,2);
-      onRegister?.(register);
       const models=financials;
       financials=publish();
       for(const key of ["headlines","companies","counts"])

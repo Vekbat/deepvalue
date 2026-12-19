@@ -13,9 +13,7 @@ const started = Date.now();
 const root = realpathSync(process.cwd());
 const base = commit.parse(execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 const full = process.argv.slice(2).includes("--full");
-// --reader: the stage runs with the AI filing reader on (stage.ts), and the decisions file is part of the candidate.
-const reader = process.argv.slice(2).includes("--reader");
-assert(process.argv.slice(2).every(v => v === "--full" || v === "--reader"), "Unknown rehearsal option");
+assert(process.argv.slice(2).every(v => v === "--full"), "Unknown rehearsal option");
 const cache = full ? execFileSync("npm", ["config", "get", "cache"], { encoding: "utf8" }).trim() : undefined;
 const read = (home: string, path: string) => JSON.parse(readFileSync(join(home, path), "utf8"));
 const run = (name: string, ...args: string[]) => ["--conditions=react-server", "--import", "tsx", "scripts/" + name + ".ts", ...args];
@@ -80,7 +78,7 @@ function stage(shared?: string) {
   execFileSync(process.execPath, run("buildTerminal"), { ...options, stdio: "inherit" });
   const proof = execFileSync(process.execPath, run("refresh/collectFixture"), { ...options, encoding: "utf8" }).trim();
   assert.match(proof, /^[a-f0-9]{64}$/);
-  execFileSync(process.execPath, run("refresh/stage", proof, ...reader ? ["--reader"] : []), { ...options, stdio: "inherit" });
+  execFileSync(process.execPath, run("refresh/stage", proof), { ...options, stdio: "inherit" });
   const tickers = read(cwd, "src/data/universe/manifest.json").entries.map((t: {ticker:string}) => t.ticker);
   const validated = candidateTree(cwd, base, tickers);
   writeFileSync(join(home, "tree.json"), JSON.stringify(validated), { flag: "wx" });
@@ -92,11 +90,6 @@ function stage(shared?: string) {
   const proofOfTree = verifyRehearsal(home);
   assert.equal(proofOfTree.localDataTree, validated.tree);
   assert.equal(proofOfTree.files, validated.changes.length);
-  assert.equal(summary.reader, reader);
-  if (reader) {
-    assert.equal(summary.decisionsAsOf, summary.afterManifest.date, "The reader's decisions file is not this session's");
-    assert(validated.changes.some(c => c.path === "src/data/universe/filing-decisions.json"), "The candidate leaves out the reader's decisions file");
-  }
   const rebuilt = rebuild(box, cwd, validated, MarketManifest.parse(summary.afterManifest), shared);
   return { ...box, cwd, options, tickers, validated, summary, proofOfTree, proof, rebuilt };
 }
@@ -152,7 +145,7 @@ if (full) {
   assert.deepEqual(failures, [], "Fixture checks failed");
 }
 const receipt = {
-  schema: 1, mode: "rehearsal", base, eligible: false, full, reader, duplicateMs, rebuilt: { id: rebuilt.id, key: rebuilt.key },
+  schema: 1, mode: "rehearsal", base, eligible: false, full, duplicateMs, rebuilt: { id: rebuilt.id, key: rebuilt.key },
   smoke: full ? read(home, "smoke.json") : undefined, recovery: full ? read(home, "recovery.json") : undefined,
   tree: validated.tree, pathsHash: validated.pathsHash, files: validated.changes.length,
   frozen: proof, independentTree: proofOfTree.localDataTree, prior: MarketManifest.parse(summary.beforeManifest),
@@ -164,7 +157,6 @@ const report = [
   "### Isolated rehearsal", "", "Synthetic " + receipt.actual.date + " · no publication · paid spend $0",
   "Base " + base + " · tree " + receipt.tree + " · " + receipt.files + " files",
   "Snapshot " + receipt.actual.id + " · Terminal " + receipt.actual.key + " · rebuilt as CI builds it: identical",
-  reader ? "AI filing reader on: decisions file dated " + summary.decisionsAsOf + " in the candidate" : "AI filing reader off",
   receipt.review + " moves for review · " + receipt.coverageHolds + " coverage holds",
   receipt.contained.newly.length + " issuers newly contained · " + (receipt.contained.applied
     ? receipt.contained.issuers.length + " contained in the tree" : "a live run would hold the release (" + receipt.contained.release.length + " reasons)"),
