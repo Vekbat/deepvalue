@@ -174,7 +174,10 @@ interface YahooChart {
     error?: unknown;
     result?: {
       timestamp?: number[];
-      meta?: { symbol?: string; exchangeTimezoneName?: string; currency?: string; firstTradeDate?: number; dataGranularity?: string };
+      meta?: {
+        symbol?: string; exchangeTimezoneName?: string; currency?: string; firstTradeDate?: number; dataGranularity?: string;
+        regularMarketTime?: unknown; regularMarketPrice?: unknown;
+      };
       indicators?: {
         quote?: { open?: unknown[]; high?: unknown[]; low?: unknown[]; close?: unknown[] }[];
         adjclose?: { adjclose?: unknown[] }[];
@@ -220,16 +223,30 @@ export function decodeYahooHistory(body: unknown, request: MarketHistoryRequest,
   if (!Array.isArray(timestamps) || timestamps.length === 0 || ![quote?.open, quote?.high, quote?.low, quote?.close, adjusted]
     .every((values) => Array.isArray(values) && values.length === timestamps.length)) return fail("missing daily OHLC or adjusted close data.");
 
+  const { regularMarketTime: printTime, regularMarketPrice: printPrice } = result.meta!;
   const bars: MarketBar[] = [];
+  let kept: { date: string; index: number; timestamp: number; raw: unknown[] } | undefined;
   for (const [i, timestamp] of timestamps.entries()) {
     const date = unixDay(timestamp, exchangeTimezoneName);
     if (date > actionThrough || date < from) fail(`unexpected observation ${date}.`);
     // Tomorrow's inputs never enter the historical candidate or its returns.
     if (date > through) continue;
-    const [open, high, low, close, adjustedClose] = [quote!.open![i], quote!.high![i], quote!.low![i], quote!.close![i], adjusted![i]];
+    const raw = [quote!.open![i], quote!.high![i], quote!.low![i], quote!.close![i], adjusted![i]];
+    const [open, high, low, close, adjustedClose] = raw;
     if (!marketPrice(open) || !marketPrice(high) || !marketPrice(low) || !marketPrice(close) || !marketPrice(adjustedClose)) {
       return fail(`blank or nonpositive daily prices on ${date}.`);
     }
+    // Until Yahoo merges it, a session's closing print can follow its daily bar as a second, identical bar for that
+    // day (REA.AX on 2026-12-18). Drop that one repeat only as the feed's own settled close: it directly follows the
+    // kept bar with a later timestamp, is stamped meta.regularMarketTime at or after the XNYS close for the date
+    // (early closes included), repeats the kept bar's open, high, low, close and adjusted close exactly, and its
+    // close equals meta.regularMarketPrice at Yahoo's single precision (56.779998779296875 for 56.78). Any other
+    // repeat stays in the bars and fails validation as a duplicate.
+    if (kept?.date === date && kept.index === i - 1 && timestamp > kept.timestamp && timestamp === printTime
+      && exchangeTimezoneName === US_EASTERN && isSession(date) && timestamp * 1000 >= Date.parse(closeInstant(date))
+      && typeof printPrice === "number" && Math.fround(close) === Math.fround(printPrice)
+      && raw.every((value, k) => value === kept!.raw[k])) continue;
+    kept = { date, index: i, timestamp, raw };
     bars.push({ date, open: open * factor, high: high * factor, low: low * factor, close: close * factor, adjustedClose });
   }
   return validateMarketHistory(request, {
