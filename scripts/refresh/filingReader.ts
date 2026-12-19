@@ -8,8 +8,9 @@
 // reach a better outcome than the evidence code derives itself supports:
 // - code screens the full documents first (filingReaderText.ts): any amount in
 //   another currency, or a scaled figure of no known currency, withholds (a
-//   rule's number, a label, a count or a share class's par value on the cover
-//   page is not an amount); with no saved enterprise value any dollar amount
+//   cited rule's number, a numbered part, a count or a share class titled by
+//   its par value in the cover page's Section 12(b) table is not an amount, on
+//   positive evidence only); with no saved enterprise value any dollar amount
 //   withholds; every amount of 2% of enterprise value or more, alone or summed
 //   across the filing, is material and must be accounted for;
 // - every quote must be substantive (not a heading, the cover page, the
@@ -49,8 +50,8 @@ import { noteKind } from "../../src/data/universe/filingRules";
 import { actualCost, type TokenUsage } from "../memos/budget";
 import { VERIFIED_PRICES } from "../memos/config";
 import {
-  type Amount, boilerplateRegions, coverPage, DONE_STRONG, distance, EFFECT_WORDS, type Foreign, masked, NEAR, normalized, occurrences, OTHER_WORDS,
-  passage, PENDING, PENDING_PASSAGE, PENDING_STRONG, readerText, sameAmount, scanAmounts, scanForeign, type Span, substantive, total, unknownScale,
+  type Amount, boilerplateRegions, DONE_STRONG, distance, EFFECT_WORDS, type Foreign, masked, NEAR, normalized, occurrences, OTHER_WORDS,
+  passage, PENDING, PENDING_PASSAGE, PENDING_STRONG, readerText, sameAmount, scanAmounts, scanForeign, securitiesTable, type Span, substantive, total, unknownScale,
 } from "./filingReaderText";
 import { unsafeText } from "./sensitive";
 import { EventEntry, type EventTarget } from "./submissionWindow";
@@ -237,7 +238,7 @@ export const material = (usd: number, ev: EvTrace) => ev.value === null || 50 * 
 export interface Screen { scanned: Amount[]; foreign: Foreign[]; material: Amount[]; withhold: { rule: Rule; reason: string } | null }
 export function screen(prepared: Prepared, ev: EvTrace): Screen {
   const scanned = scanAmounts(prepared.full, prepared.documents);
-  const foreign = scanForeign(prepared.full, coverPage(prepared.primary));
+  const foreign = scanForeign(prepared.full, securitiesTable(prepared.primary));
   const counted = scanned.filter(a => !a.perShare);
   // Screen the whole filing together. No prose gap or exhibit boundary can separate related tranches.
   const materialAmounts = material(total(counted.map(a => a.usd)), ev) ? counted : [];

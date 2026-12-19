@@ -122,26 +122,39 @@ const FOREIGN_CODE = new RegExp(String.raw`\b(?:${ISO})\s?\d|\b\d[\d,.]*(?:\s?(?
 export interface Foreign { text: string; index: number }
 /**
  * Every amount in another currency: a currency sign, a prefixed dollar ("C$", "HK$"), an ISO code or a currency's name with a
- * figure. Given the 8-K's cover page, a share's par or nominal value there is not one (parValue).
+ * figure. Given the 8-K's Section 12(b) table (securitiesTable), a share class titled there by its par value is not one.
  */
-export function scanForeign(text: string, cover?: Span): Foreign[] {
+export function scanForeign(text: string, titles?: Span): Foreign[] {
   return [...text.matchAll(FOREIGN), ...text.matchAll(FOREIGN_CODE)].sort((a, b) => a.index - b.index)
-    .filter(m => !(cover && m.index >= cover[0] && m.index < cover[1] && parValue(text, m.index, m.index + m[0].length)))
+    .filter(m => !(titles && m.index >= titles[0] && m.index < titles[1] && classTitle(text, m.index)))
     .map(m => ({ text: text.slice(Math.max(0, m.index - 10), m.index + m[0].length + 20).trim().slice(0, 80), index: m.index }));
 }
 
 /**
- * The cover page lists the securities registered under Section 12(b) by their titles, and a foreign issuer's share class is
- * titled by its par or nominal value: "Common shares, EUR 0.20 par value", "Ordinary Shares of €0.32 each". That is the
- * class's name, never an amount of the event. Only such a title: a figure in a cell or line that names shares or stock,
- * with "par value", "nominal value" or "each" right after it or "par value" right before it. Any other foreign figure on
- * the cover page, and every one in the body or an exhibit (a par value included), withholds as before.
+ * The cover page's table of the securities registered under Section 12(b): from its heading to the end of the cover page.
+ * Positions in the 8-K's own text, which begins `full`.
  */
-function parValue(text: string, index: number, end: number): boolean {
-  const start = text.lastIndexOf("\n", index - 1) + 1, stop = text.indexOf("\n", end) < 0 ? text.length : text.indexOf("\n", end);
-  const before = text.slice(start, index), after = text.slice(end, stop).replace(/^[\d,.]*/, "");
-  return /\b(?:shares?|stock)\b/i.test(text.slice(start, stop)) &&
-    (/^\s?(?:par value|nominal value|each)\b/i.test(after) || /\b(?:par|nominal) value(?: of)?\s?$/i.test(before));
+export function securitiesTable(primary: string): Span | undefined {
+  const cover = coverPage(primary);
+  const heading = cover && /securities registered pursuant to section 12\(b\)/i.exec(primary.slice(0, cover[1]));
+  return cover && heading ? [heading.index, cover[1]] : undefined;
+}
+/** A par value as a class is titled by it: a currency and a figure under 10,000 with no thousands separator. */
+const PAR_FIGURE = String.raw`(?:(?:${ISO}) ?|[\u20ac\u00a3\u00a5\u20a3] ?)\d{1,4}(?:\.\d{1,6})?`;
+/** A class of shares: "Common shares", "Ordinary Shares", "Class A ordinary shares", "Common Stock". */
+const SHARE_CLASS = String.raw`(?:class [a-z] )?(?:(?:common|ordinary|registered|preferred) )?(?:shares|share|stock)`;
+/**
+ * A foreign issuer's class titled by its par or nominal value in the Section 12(b) table, the whole of its cell and nothing
+ * else: "Common shares, EUR 0.20 par value", "Ordinary Shares of €0.32 each", "Ordinary shares, nominal value £0.25 per
+ * share". The title names the class, never an amount of the event. A cell or line with anything more ("..., sold in two
+ * blocks for EUR 3,000,000,000 each", "Upon the sale of common stock for €3,000,000,000, ..."), a larger figure or one
+ * outside the table withholds as before.
+ */
+const CLASS_TITLE = new RegExp(String.raw`^${SHARE_CLASS}(?:,? (?:(?:par|nominal) value(?: of)? ${PAR_FIGURE}|${PAR_FIGURE} (?:par|nominal) value)` +
+  String.raw`(?: per share)?| of ${PAR_FIGURE} each)$`, "i");
+function classTitle(text: string, index: number): boolean {
+  const start = text.lastIndexOf("\n", index - 1) + 1, stop = text.indexOf("\n", index);
+  return CLASS_TITLE.test(text.slice(start, stop < 0 ? text.length : stop).trim());
 }
 
 /** Two amounts are the same figure within half a percent (rounding: "$1.25 billion" against "$1,250,000,000"). */
@@ -153,24 +166,38 @@ export const sameAmount = (a: number, b: number) => Math.abs(a - b) <= 0.005 * M
  */
 const SCALED = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[\s-]?(?:thousand|million|billion|trillion|mil|mm|mn|bn|tn)| ?[kmbt])`;
 /**
- * Written like a scaled figure but a number of a rule, form or outline: a scale letter joined to its digits and then to
- * more of the number ("Rule 12b-2", "§240.12b-2", "Rule 10b-18", question "3B.1"), unless what follows is another scaled
- * figure ("5m-10m" is a range), or right after a label ("Part 3B", "Item 1B", "Phase 1b", "Rule\n12b-2").
+ * Figures that are not money pass the scan only on positive evidence of what they are; anything less stays a figure of no
+ * known currency, and the filing withholds.
+ *
+ * An SEC rule's number: "12b-2", "10b-18", "3b-6" as the rules write it (one or two digits, a lowercase letter, a hyphen,
+ * at most three digits, optionally after its CFR part, "240.12b-2"), ending there (not "-10%", "-10-year" or
+ * "-4,000,000,000"), and cited as a rule: "Rule", "Rules", "§" or "CFR" just before it, or before the rules it is listed
+ * with ("Rules 10b5-1 and 10b-18"). Dashes are normalized to a hyphen, so the shape and the citation are both required.
  */
-const NUMBERED = /^(?:-\d+(?![\d.,]*\s?[kmbt]\b)|\.\d)/i;
-const LABEL = /(?:\b(?:items?|parts?|rules?|sections?|articles?|clauses?|schedules?|appendix|annex|phases?|questions?|regulations?|paragraphs?|chapters?)|§)\s*$/i;
+const RULE_NUMBER = /^(?:\d{3}\.)?\d{1,2}[kmbt]-\d{1,3}(?=$|[\s);:(]|[.,](?!\d))/;
+const RULE_CITED = /(?:\bRules?|§|\bCFR)\s*(?:§\s*)?(?:(?:\d{3}\.)?\d{1,2}[a-z]\d?-\d{1,3}(?:\([a-z0-9]\))?,? (?:and |or )?)*$/i;
 /**
- * A count, not money: a scaled figure directly followed by what it counts ("2.6 million shares", "5.6 million customers",
- * "43 million legal-age consumers"). A closed list of nouns, after at most a class of shares or one hyphenated word: any
- * other word after the figure ("15 billion florins", "12 million in shares") leaves it unknown, and so does a figure
- * listed before a count ("300 million and 10 million shares" may be money and shares).
+ * A numbered part of a document: "Item 1B", "Part 3B", "Appendix 3B", "Phase 1b". The capitalised label, one space and a
+ * whole number with its letter, in the same run of text (never across a cell or line), ending there.
  */
-const COUNTED = new RegExp(String.raw`^ (?:(?:common|ordinary|preferred|restricted|[a-z]+-[a-z]+) )?(?:shares|people|persons|customers|consumers|` +
-  String.raw`clients|homes|households|members|employees|subscribers|users|patients|parts|miles|square feet|barrels|tons|tonnes)\b`, "i");
-/** Whether the scaled figure at [index, end) is a citation, a label or a count rather than an amount of money. */
+const LABELLED = /(?:\b(?:Item|ITEM|Part|PART|Appendix|APPENDIX|Phase|PHASE) )$/;
+const LABEL_NUMBER = /^\d{1,2}[kmbt](?=$|[\s;:)/]|[.,-](?!\d))/i;
+/**
+ * A count: a scaled figure, then directly a closed list of plural nouns ("2.6 million shares", "5.6 million customers"),
+ * at most "common", "ordinary", "preferred" or "outstanding" between, and the noun phrase ending right there: punctuation,
+ * a preposition or relative word ("of", "in", "across", "who"), or "and"/"or" and one more word that ends it ("3.6 million
+ * homes and businesses in"). A noun that goes on to modify another ("3 billion parts supply contract", "3 billion fixed-price
+ * parts"), any other word after the figure ("15 billion florins", "12 million in shares") or a figure listed before a count
+ * ("300 million and 10 million shares") leaves it unknown.
+ */
+const ENDS = String.raw`(?=$|[\n,.;:)]| (?:of|in|across|to|for|at|on|from|under|with|who|that|which|worldwide|globally|around|throughout|outstanding|each|as|by)\b)`;
+const COUNTED = new RegExp(String.raw`^ (?:(?:common|ordinary|preferred|outstanding) )?(?:shares|people|persons|customers|consumers|clients|homes|` +
+  String.raw`households|members|employees|subscribers|users|patients|miles|square feet|barrels|tons|tonnes)(?:${ENDS}| (?:and|or) [a-z]+${ENDS})`, "i");
+/** Whether the scaled figure at [index, end) is a cited rule, a numbered part or a count rather than an amount of money. */
 function notMoney(text: string, index: number, end: number): boolean {
-  if (/\d[kmbt]$/i.test(text.slice(index, end)) && (NUMBERED.test(text.slice(end, end + 20)) || LABEL.test(text.slice(Math.max(0, index - 20), index))))
-    return true;
+  const before = text.slice(Math.max(0, index - 60), index), figure = text.slice(index, end + 12);
+  if (RULE_NUMBER.test(figure) && RULE_CITED.test(before)) return true;
+  if (LABEL_NUMBER.test(figure) && LABELLED.test(before)) return true;
   return COUNTED.test(text.slice(end, end + 200));
 }
 

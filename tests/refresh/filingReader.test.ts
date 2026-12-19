@@ -508,10 +508,11 @@ describe("figures the scan must not take for amounts: the cover page, citations,
     "or Rule<br>12b-2<br>of the Securities Exchange Act of 1934 (&#167;<br>240.12b-2<br>of this chapter)",
     "(17 CFR \u00a7240.12b-2)", "open market purchases in compliance with Rule 10b-18 under the Exchange Act",
     "Rules 10b5-1 and 10b-18", "Rule 3b-6 promulgated thereunder", "Part 3B - Buy-back restrictions and conditions",
-    "<p>3B.1</p><p>*Does the buy-back require security holder approval?</p>", "Item 1B. Unresolved Staff Comments", "a Phase 1b/2 trial",
+    "Item 1B. Unresolved Staff Comments", "a Phase 1b/2 trial", "Appendix 3B",
     "On December 8, 2026, M&T Bank Corporation (\"M&T\") posted an investor presentation",
     "the Company repurchased 2.6 million shares of its common stock", "Repurchased approximately 1.3 million shares",
-    "deliver energy to 5.6 million customers in 11 states", "used by over 43 million legal-age consumers", "issued 10 million ordinary shares",
+    "deliver energy to 5.6 million customers in 11 states", "provides regulated electricity service to 3.6 million homes and businesses in Virginia",
+    "electricity to approximately 12 million people across Florida", "issued 10 million ordinary shares",
   ])("reads %s as no amount", text => {
     expect(unknown(text)).toBeUndefined();
   });
@@ -522,9 +523,51 @@ describe("figures the scan must not take for amounts: the cover page, citations,
     ["paid 300 million and 10 million shares", "300 million"], ["repurchased 0.3 million and 1.3 million shares", "0.3 million"],
     // What it counts is not right after it, or it may be money: left unknown, so the filing withholds.
     ["fully diluted shares of approximately 111.1 million, in each case", "111.1 million"], ["<p>1.4b</p><p>*Reason for update</p>", "1.4b"],
-    ["~25K Commercial payments related clients", "25K"],
+    ["~25K Commercial payments related clients", "25K"], ["<p>3B.1</p><p>*Does the buy-back require security holder approval?</p>", "3B"],
+    ["used by over 43 million legal-age consumers", "43 million"], ["more than 10 million parts and supplies", "10 million"],
+    // A rule's shape without a rule cited, or a cited rule's number that runs on into a figure.
+    ["The Company paid 3b-4 in cash.", "3b"], ["under Rule 3b-10% of the price", "3b"], ["the construction phase 3B", "3B"],
   ])("still reads %s as a figure of no known currency", (text, figure) => {
     expect(unknown(text)).toBe(figure);
+  });
+
+  // The review of f0091f96 (Astra 6.3, Dec 19, 2026): each reproduced through prepare, screen and decide with the $100
+  // billion enterprise value and a first read that reports only a governance event. f0091f96 cleared each as no effect;
+  // the code's own evidence must withhold each, as the base did.
+  const governed = (p: ReturnType<typeof packet>) => run(p, { first: raw(p, EV, ok(governance())) });
+  const body = (text: string) => GOVERNANCE + " " + text;
+
+  it.each(["Common shares, EUR 0.20 par value, sold in two blocks for EUR 3,000,000,000 each.",
+    "Upon the sale of common stock for \u20ac3,000,000,000, each director resigned."])("keeps every amount in %s on the cover page (review 1)", line => {
+    // Before the first Item heading, as a paragraph of the cover page and as the Section 12(b) table's title cell.
+    withheld(governed(packet(GOVERNANCE, null, { cover: "<p>" + line + "</p>" })), "foreign-currency");
+    withheld(governed(covered(GOVERNANCE, line)), "foreign-currency");
+  });
+  it("passes only a title's own par value, and only in the Section 12(b) table (review 1)", () => {
+    withheld(governed(packet(GOVERNANCE, null, { cover: "<p>Common shares, EUR 0.20 par value</p>" })), "foreign-currency");
+    withheld(governed(covered(GOVERNANCE, "Common shares, EUR 2,000.00 par value")), "foreign-currency");
+    expect(governed(covered(GOVERNANCE, "Common shares, EUR 0.20 par value"))).toMatchObject({ outcome: "clear", rule: "no-effect" });
+  });
+
+  it.each(["Construction phase", "Spare parts", "Phase", "Part"])("never takes a table cell's figure after a %s cell for a numbered part (review 2)", label => {
+    const table = "The Company paid cash as follows (in USD):<table><tr><td>" + label + "</td><td>3.5B</td></tr><tr><td>" + label +
+      "</td><td>3B</td></tr></table>";
+    withheld(governed(packet(body(table), null)), "currency-unknown");
+    withheld(governed(packet(GOVERNANCE, table)), "currency-unknown");
+  });
+
+  it.each(["Cash consideration (in USD): 3B\u201310% paid at closing, the balance deferred.", "The Company issued 3B\u201310-year notes at par.",
+    "The Company paid 3B\u20134,000,000,000 in cash.", "The Company paid 3b-4 in cash.", "The Company paid 3b\u201310% at closing."])(
+    "never takes %s for a rule's number (review 3)", text => {
+      withheld(governed(packet(body(text), null)), "currency-unknown");
+      withheld(governed(packet(GOVERNANCE, text)), "currency-unknown");
+    });
+
+  it.each(["The Company signed a 3 billion fixed-price parts supply contract, denominated in U.S. dollars.",
+    "The Company signed a 3 billion parts supply contract.", "The Company signed a 3 billion customers and partners program agreement.",
+    "The Company recorded 3 billion members' equity."])("never takes %s for a count (review 4)", text => {
+    withheld(governed(packet(body(text), null)), "currency-unknown");
+    withheld(governed(packet(GOVERNANCE, text)), "currency-unknown");
   });
 });
 
