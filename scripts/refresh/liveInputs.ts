@@ -64,7 +64,9 @@ export async function liveMembership(friday:string, prior:Manifest) {
 }
 
 const chart=z.object({chart:z.object({error:z.null(),result:z.array(z.object({
-  meta:z.object({symbol:z.string(),exchangeTimezoneName:z.string(),currency:z.string(),dataGranularity:z.string()}),
+  meta:z.object({symbol:z.string(),exchangeTimezoneName:z.string(),currency:z.string(),dataGranularity:z.string(),
+    // Read only to recognise a repeated closing print. A missing or malformed value just withholds that exception.
+    regularMarketTime:z.int().positive().optional().catch(undefined),regularMarketPrice:z.number().positive().optional().catch(undefined)}),
   events:z.object({splits:z.record(z.string(),z.object({date:z.int()})).optional()}).optional(),
   timestamp:z.array(z.int().positive()), indicators:z.object({quote:z.array(z.object({close:z.array(z.number().positive().nullable())})).length(1)})
 })).length(1)})});
@@ -88,11 +90,21 @@ export function observation(raw:unknown,symbol:string,currency:keyof typeof zone
     if(fx && new Date(at).toLocaleTimeString("en-GB",{timeZone:zones.USD})>"18:00:00")return [];
     return [{price,at}];
   });
-  // Until Yahoo merges it, a session's live quote can follow its daily bar as a second bar for the same day
-  // (REA.AX on 2026-12-18: 10:00 and 16:10:08 AEDT, same close). Repeated daily bars pass only when every
-  // close agrees. Keep the first, regular-session bar so the observation matches the merged feed.
+  // Until Yahoo merges it, a session's closing print can follow its daily bar as a second bar for that day
+  // (REA.AX on 2026-12-18: 10:00 and 16:10:08 AEDT). Accept that one repeat only as the feed's own settled close:
+  // the day's only other row, stamped meta.regularMarketTime at or after the exchange's regular close (the XNYS
+  // calendar with its early closes; 16:00 local, when ASX and HKEX continuous trading ends and the closing auction
+  // starts), with both closes equal to meta.regularMarketPrice. Yahoo stores bar prices in single precision
+  // (159.88999938964844 for 159.89), so the quote is compared at that precision. Keep the regular-session bar.
+  const repeat=()=>{
+    const sameDay=timestamp.filter(t=>day(t)===priceDate), [first,second]=candidates, quote=meta.regularMarketPrice;
+    if(candidates.length!==2 || sameDay.length!==2 || sameDay[1]!==meta.regularMarketTime || quote===undefined) return false;
+    const settled=currency==="USD" ? sameDay[1]*1000>=Date.parse(closeInstant(priceDate)) :
+      new Date(sameDay[1]*1000).toLocaleTimeString("en-GB",{timeZone})>="16:00:00";
+    return settled && second.price===first.price && Math.fround(first.price)===Math.fround(quote);
+  };
   const row=fx ? candidates.at(-1) : candidates[0];
-  assert(row && (fx ? row.at>=Date.parse(closeInstant(session)) : candidates.every(c=>c.price===row.price)),
+  assert(row && (fx ? row.at>=Date.parse(closeInstant(session)) : candidates.length===1 || repeat()),
     symbol+" missing or ambiguous close");
   return {...row,priceDate,closure:closure?.reference??null};
 }
