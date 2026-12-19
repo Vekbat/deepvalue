@@ -28,20 +28,38 @@ const NAMED: Readonly<Record<string, string>> = {
  * normalized and spacing collapsed. Angle brackets become single guillemets, so no document can close the prompt's
  * <document> wrapper or spell a tokenizer's special token.
  */
-export function readerText(body: string): string {
-  return normalized(body.replace(/<!--[\s\S]*?-->/g, "")
+export function readerText(body: string, tables?: Span[]): string {
+  // Remember actual table edges before all block breaks become indistinguishable in the reader's text.
+  let start: number | undefined, removed = 0;
+  const marked = normalized(body.replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<(style|script|ix:header)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
     .replace(INLINE, "")
+    .replace(/[\ue001\ue002]/g, " ")
+    .replace(/<table\b[^>]*>/gi, "\ue001").replace(/<\/table\s*>/gi, "\ue002")
     // Keep one character for a cell/block boundary. Quote matching folds it to a space at the same offset.
-    .replace(/<\/?(?:td|th|tr|table|p|br|div|li|h[1-6]|section|article|hr)\b[^>]*>/gi, "\ue000")
+    .replace(/<\/?(?:td|th|tr|p|br|div|li|h[1-6]|section|article|hr)\b[^>]*>/gi, "\ue000")
     .replace(/<[^>]*>/g, " ")
     .replace(/&#(x[0-9a-f]+|\d+);?/gi, (_, n: string) => {
       const value = /^x/i.test(n) ? parseInt(n.slice(1), 16) : Number(n);
-      return value > 0 && value <= 0x10ffff ? String.fromCodePoint(value) : " ";
+      return value !== 0xe001 && value !== 0xe002 && value > 0 && value <= 0x10ffff ? String.fromCodePoint(value) : " ";
     })
     .replace(/&([a-z]+);/gi, (entity, name: string) => NAMED[name.toLowerCase()] ?? entity)
-    .replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, ""))
-    .replace(/[ \ue000]*\ue000[ \ue000]*/g, "\n").trim()
+    .replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, ""));
+  return marked.replace(/[ \ue000-\ue002]*[\ue000-\ue002][ \ue000-\ue002]*/g, (breaks, offset: number) => {
+    const boundary = offset - removed;
+    const newline = offset === 0 || offset + breaks.length === marked.length ? "" : "\n";
+    if (tables) {
+      for (const edge of breaks) {
+        if (edge === "\ue001") start = boundary + newline.length;
+        if (edge === "\ue002") {
+          if (start !== undefined && boundary > start) tables.push([start, boundary]);
+          start = undefined;
+        }
+      }
+    }
+    removed += breaks.length - newline.length;
+    return newline;
+  })
     .replace(/</g, "\u2039").replace(/>/g, "\u203a");
 }
 
@@ -130,14 +148,14 @@ export function scanForeign(text: string, titles?: Span): Foreign[] {
     .map(m => ({ text: text.slice(Math.max(0, m.index - 10), m.index + m[0].length + 20).trim().slice(0, 80), index: m.index }));
 }
 
-/**
- * The cover page's table of the securities registered under Section 12(b): from its heading to the end of the cover page.
- * Positions in the 8-K's own text, which begins `full`.
- */
-export function securitiesTable(primary: string): Span | undefined {
+/** Only a complete table immediately under the Section 12(b) heading, wholly on the cover page. */
+export function securitiesTable(primary: string, tables: readonly Span[]): Span | undefined {
   const cover = coverPage(primary);
-  const heading = cover && /securities registered pursuant to section 12\(b\)/i.exec(primary.slice(0, cover[1]));
-  return cover && heading ? [heading.index, cover[1]] : undefined;
+  if (!cover) return;
+  const heading = /\bsecurities registered pursuant to section 12\(b\)(?: of the act)? *:?\n/i.exec(primary.slice(0, cover[1]));
+  if (!heading) return;
+  const start = heading.index + heading[0].length;
+  return tables.find(([from, to]) => from === start && to <= cover[1] && /^title of each class\b/i.test(primary.slice(from, to)));
 }
 /** A par value as a class is titled by it: a currency and a figure under 10,000 with no thousands separator. */
 const PAR_FIGURE = String.raw`(?:(?:${ISO}) ?|[\u20ac\u00a3\u00a5\u20a3] ?)\d{1,4}(?:\.\d{1,6})?`;
@@ -160,55 +178,45 @@ function classTitle(text: string, index: number): boolean {
 /** Two amounts are the same figure within half a percent (rounding: "$1.25 billion" against "$1,250,000,000"). */
 export const sameAmount = (a: number, b: number) => Math.abs(a - b) <= 0.005 * Math.max(a, b);
 
-/**
- * A figure with a scale and no currency of its own: "1.2 billion", "15bn", "300 M". Its digits are whole: never a date's
- * year and the comma after it ("December 8, 2026, M&T" is not "2026, M").
- */
-const SCALED = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[\s-]?(?:thousand|million|billion|trillion|mil|mm|mn|bn|tn)| ?[kmbt])`;
+/** Keep even ambiguous comma-separated figures. A date followed by M&T is the specific false match. */
+const SCALED = /\b\d[\d,]*(?:\.\d+)?(?:[\s-]?(?:thousand|million|billion|trillion|mil|mm|mn|bn|tn)| ?[kmbt])\b/gi;
+const MONTH_DAY = /\b(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, $/;
 /**
  * Figures that are not money pass the scan only on positive evidence of what they are; anything less stays a figure of no
  * known currency, and the filing withholds.
  *
- * An SEC rule's number: "12b-2", "10b-18", "3b-6" as the rules write it (one or two digits, a lowercase letter, a hyphen,
- * at most three digits, optionally after its CFR part, "240.12b-2"), ending there (not "-10%", "-10-year" or
- * "-4,000,000,000"), and cited as a rule: "Rule", "Rules", "§" or "CFR" just before it, or before the rules it is listed
- * with ("Rules 10b5-1 and 10b-18"). Dashes are normalized to a hyphen, so the shape and the citation are both required.
+ * A cited SEC rule has a lowercase b and a complete rule number. Only an explicit conjunction can
+ * introduce another rule in the same run of text. Require a citation ending even then: a payment
+ * range can follow a real rule (“Rule 10b-18 and 3b-5 in cash”).
  */
-const RULE_NUMBER = /^(?:\d{3}\.)?\d{1,2}[kmbt]-\d{1,3}(?=$|[\s);:(]|[.,](?!\d))/;
-const RULE_CITED = /(?:\bRules?|§|\bCFR)\s*(?:§\s*)?(?:(?:\d{3}\.)?\d{1,2}[a-z]\d?-\d{1,3}(?:\([a-z0-9]\))?,? (?:and |or )?)*$/i;
-/**
- * A numbered part of a document: "Item 1B", "Part 3B", "Appendix 3B", "Phase 1b". The capitalised label, one space and a
- * whole number with its letter, in the same run of text (never across a cell or line), ending there.
- */
-const LABELLED = /(?:\b(?:Item|ITEM|Part|PART|Appendix|APPENDIX|Phase|PHASE) )$/;
-const LABEL_NUMBER = /^\d{1,2}[kmbt](?=$|[\s;:)/]|[.,-](?!\d))/i;
-/**
- * A count: a scaled figure, then directly a closed list of plural nouns ("2.6 million shares", "5.6 million customers"),
- * at most "common", "ordinary", "preferred" or "outstanding" between, and the noun phrase ending right there: punctuation,
- * a preposition or relative word ("of", "in", "across", "who"), or "and"/"or" and one more word that ends it ("3.6 million
- * homes and businesses in"). A noun that goes on to modify another ("3 billion parts supply contract", "3 billion fixed-price
- * parts"), any other word after the figure ("15 billion florins", "12 million in shares") or a figure listed before a count
- * ("300 million and 10 million shares") leaves it unknown.
- */
-const ENDS = String.raw`(?=$|[\n,.;:)]| (?:of|in|across|to|for|at|on|from|under|with|who|that|which|worldwide|globally|around|throughout|outstanding|each|as|by)\b)`;
-const COUNTED = new RegExp(String.raw`^ (?:(?:common|ordinary|preferred|outstanding) )?(?:shares|people|persons|customers|consumers|clients|homes|` +
-  String.raw`households|members|employees|subscribers|users|patients|miles|square feet|barrels|tons|tonnes)(?:${ENDS}| (?:and|or) [a-z]+${ENDS})`, "i");
-/** Whether the scaled figure at [index, end) is a cited rule, a numbered part or a count rather than an amount of money. */
+const RULE_NUMBER = /^(?:\d{3}\.)?\d{1,2}b-\d{1,3}(?=$|[\n);:(]|[.,](?!\d)| (?:of|under|promulgated|and|or|as)\b)/;
+const RULE_CITED = /(?:\bRules? |\bCFR |§ ?)(?:(?:\d{3}\.)?\d{1,2}[a-z]\d?-\d{1,3}(?:\([a-z0-9]\))?,? (?:and|or) )?$/;
+/** Only the form's specific statutory wording can establish a citation across a block break. */
+function splitCoverCitation(before: string, after: string): boolean {
+  return (/\bRule\n$/.test(before) && /^12b-2\sof the Securities Exchange Act of 1934\b/.test(after)) ||
+    (/§\n$/.test(before) && /^240\.12b-2\sof this chapter\b/.test(after));
+}
+/** A numbered part in the same run of text, with a complete B/b suffix ("Part 3B", "Phase 1b/2"). */
+const LABELLED = /\b(?:Item|ITEM|Part|PART|Appendix|APPENDIX|Phase|PHASE) $/;
+const LABEL_NUMBER = /^\d{1,2}[Bb](?=$|[\n;:)]|[.,](?!\d)| - |\/\d+\b| (?:clinical )?trial\b)/;
+/** The utility service populations in the reviewed filings. Securities and commodities can be consideration. */
+const SERVICE = /\b(?:energy|electricity|electricity service) to (?:approximately )?$/i;
+const POPULATION = /^ (?:customers|people|homes and businesses) (?:in|across)\b/i;
 function notMoney(text: string, index: number, end: number): boolean {
-  const before = text.slice(Math.max(0, index - 60), index), figure = text.slice(index, end + 12);
-  if (RULE_NUMBER.test(figure) && RULE_CITED.test(before)) return true;
+  const before = text.slice(Math.max(0, index - 60), index), figure = text.slice(index, end + 60);
+  if (/^\d{4}, M&T\b/.test(figure) && MONTH_DAY.test(before)) return true;
+  if (RULE_NUMBER.test(figure) && (RULE_CITED.test(before) || splitCoverCitation(before, figure))) return true;
   if (LABEL_NUMBER.test(figure) && LABELLED.test(before)) return true;
-  return COUNTED.test(text.slice(end, end + 200));
+  return SERVICE.test(before) && POPULATION.test(text.slice(end, end + 40));
 }
 
 /**
  * With no currency to establish a conversion, a scaled figure cannot safely be compared with EV: the first one in the text
- * that is not a US dollar amount already found (`amounts`) and is not a citation, label or count (notMoney).
+ * that is not a US dollar amount already found (`amounts`) and is not a date, citation, label or service population (notMoney).
  */
 export function unknownScale(text: string, amounts: readonly Amount[]): string | undefined {
-  const scaled = new RegExp(String.raw`\b` + SCALED + String.raw`\b`, "gi");
   let i = 0;
-  for (const m of text.matchAll(scaled)) {
+  for (const m of text.matchAll(SCALED)) {
     while (i < amounts.length && amounts[i]!.end <= m.index) i++;
     const dollars = amounts[i] && amounts[i]!.index <= m.index && amounts[i]!.end >= m.index + m[0].length;
     if (!dollars && !notMoney(text, m.index, m.index + m[0].length)) return m[0];

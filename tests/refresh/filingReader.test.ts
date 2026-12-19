@@ -510,14 +510,15 @@ describe("figures the scan must not take for amounts: the cover page, citations,
     "Rules 10b5-1 and 10b-18", "Rule 3b-6 promulgated thereunder", "Part 3B - Buy-back restrictions and conditions",
     "Item 1B. Unresolved Staff Comments", "a Phase 1b/2 trial", "Appendix 3B",
     "On December 8, 2026, M&T Bank Corporation (\"M&T\") posted an investor presentation",
-    "the Company repurchased 2.6 million shares of its common stock", "Repurchased approximately 1.3 million shares",
     "deliver energy to 5.6 million customers in 11 states", "provides regulated electricity service to 3.6 million homes and businesses in Virginia",
-    "electricity to approximately 12 million people across Florida", "issued 10 million ordinary shares",
+    "electricity to approximately 12 million people across Florida",
   ])("reads %s as no amount", text => {
     expect(unknown(text)).toBeUndefined();
   });
 
   it.each([
+    ["the Company repurchased 2.6 million shares of its common stock", "2.6 million"],
+    ["Repurchased approximately 1.3 million shares", "1.3 million"], ["issued 10 million ordinary shares", "10 million"],
     ["sold for 12 billion", "12 billion"], ["raised 12b in new financing", "12b"], ["a range of 5m-10m", "5m"], ["a cost of 300 M", "300 M"],
     ["revenues of 15 billion florins", "15 billion"], ["paid 12 million in shares", "12 million"], ["commitments of R19.506 billion", "506 billion"],
     ["paid 300 million and 10 million shares", "300 million"], ["repurchased 0.3 million and 1.3 million shares", "0.3 million"],
@@ -536,6 +537,72 @@ describe("figures the scan must not take for amounts: the cover page, citations,
   // the code's own evidence must withhold each, as the base did.
   const governed = (p: ReturnType<typeof packet>) => run(p, { first: raw(p, EV, ok(governance())) });
   const body = (text: string) => GOVERNANCE + " " + text;
+
+  // d5786d53 cleared these on a governance-only read at $100 billion EV. Check both the decision and the
+  // pre-read stop: even a price per share is no substitute for measuring the whole transaction.
+  describe("transaction safeguards", () => {
+    it.each([
+      "The Company completed the acquisition of Example Corp by issuing 3 billion shares at $10.00.",
+      "The Company completed the acquisition of Example Corp by issuing 3 billion shares at $10.00 each.",
+      "The Company completed the repurchase of 300 million shares at $50.00 per share.",
+      "The Company completed the issuance of 200 million common shares at $50.00 per share.",
+      "The Company redeemed 100 million preferred shares at $25.00 per share.",
+      "The Company completed the acquisition of Example Corp for 300 million shares of its common stock.",
+      "The Company acquired 100 million barrels of oil at $80 per barrel.",
+      ...["3 billion shares or euros at closing", "3 billion shares or dollars at closing", "3 billion shares and cash at closing",
+        "3 billion shares and notes of its subsidiary", "3 billion shares or debt in exchange", "3B shares and cash",
+        "3 billion customers or euros at closing", "3 billion people and cash at closing"].map(amount =>
+        "The Company acquired Example Corp for " + amount + "."),
+      "The Company paid 3, billion in cash at closing.",
+      "The Company paid 3, M at closing (in USD).",
+      "Pursuant to Rule 10b-18, 3b–5 in cash was paid at closing.",
+      "Cash consideration (in USD): pursuant to Rule 10b5-1, 3b–500 paid at closing.",
+      "Cash (in USD): in accordance with 17 CFR 240.10b-18, 3b–5 paid at closing.",
+      "Pursuant to Rule 10b-18, 5m–10 paid at closing.",
+      "Pursuant to rule 3b–5 paid at closing.",
+      "Pursuant to Rule 5m–10 paid at closing.",
+      "<table><tr><td>Governing rule</td><td>3b–5</td></tr></table>",
+      "Cash (in USD): <table><tr><td>Rule</td><td>12b–20</td></tr></table>",
+      "Pursuant to Rule 10b-18 and 3b–5 in cash was paid at closing.",
+      "Pursuant to Rule 10b-18 or 3b–5 paid at closing.",
+      "The Company agreed to pay under Part 3B shares at $10 each.",
+      "Part 12M", "Part 3B-dollar",
+    ])("holds %s in either document", text => {
+      for (const p of [packet(body(text), null), packet(GOVERNANCE, text)]) {
+        withheld(governed(p), "currency-unknown");
+        expect(screen(prepare(p), EV).withhold?.rule).toBe("currency-unknown");
+      }
+    });
+
+    it("holds a $30 billion acquisition even if the read lists the $10 million fee as its only effect", () => {
+      const deal = "The Company completed the acquisition of Example Corp for 3 billion shares at $10.00 per share and paid $10 million in advisory fees.";
+      const read = answer(deal, { event: { kind: "acquisition", quote: deal },
+        amounts: [{ ...effect(1e7, "paid $10 million in advisory fees"), description: "advisory fees" }] });
+      for (const p of [packet(body(deal), null), packet(GOVERNANCE, deal)]) {
+        withheld(run(p, { first: raw(p, EV, ok(read)) }), "currency-unknown");
+        expect(screen(prepare(p), EV).withhold?.rule).toBe("currency-unknown");
+      }
+    });
+
+    it.each(["<p>Common shares, EUR 0.20 par value</p>", "<table><tr><td>Ordinary Shares of €0.32 each</td></tr></table>"])(
+      "holds %s immediately after the securities table, before the next cover paragraph", extra => {
+        const cover = formCover().replace("<p>Indicate", extra + "<p>Indicate");
+        const p = packet(GOVERNANCE, null, { cover });
+        withheld(governed(p), "foreign-currency");
+        expect(screen(prepare(p), EV).withhold?.rule).toBe("foreign-currency");
+      });
+  });
+
+  it.each(["repurchased", "issued", "redeemed"])("holds a per-share price alone when the company %s unscaled shares", verb => {
+    const p = packet(body("The Company " + verb + " 300,000,000 shares at $50.00 per share."), null);
+    expect(screen(prepare(p), EV).withhold).toBeNull();
+    withheld(governed(p), "no-amount");
+  });
+
+  it.each(["units", "ADS", "notes", "warrants", "options", "ounces", "tons", "tonnes"])(
+    "holds a count of %s as possible consideration", noun => {
+      withheld(governed(packet(body("The Company acquired Example Corp for 3 billion " + noun + "."), null)), "currency-unknown");
+    });
 
   it.each(["Common shares, EUR 0.20 par value, sold in two blocks for EUR 3,000,000,000 each.",
     "Upon the sale of common stock for \u20ac3,000,000,000, each director resigned."])("keeps every amount in %s on the cover page (review 1)", line => {
