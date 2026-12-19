@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  decide, decideAll, enterpriseValue, FIRST_READ, prepare, readCeiling, readCost, ReaderEvidence, readerEvidence, readerRequest, ReaderRequests,
-  SECOND_READ, secondReadFor, type ReaderPacket, type ReaderReads, type ValidRead,
+  decide, decideAll, enterpriseValue, FIRST_READ, MONTH_CAP, prepare, readCeiling, readCost, ReaderEvidence, readerEvidence, readerRequest, ReaderRequests,
+  RUN_CAP, SECOND_READ, secondReadFor, type ReaderPacket, type ReaderReads, type ValidRead,
 } from "../../scripts/refresh/filingReader";
 import { FILING_LEDGER, FIRST_SHARE, nothingRead, readFilings, READ_STEP } from "../../scripts/refresh/filingReaderRun";
 import { ledgerName, readLedger } from "../../scripts/memos/ledger";
@@ -395,7 +395,7 @@ describe("the paid steps, against a fake GitHub", () => {
 
   it("reserves what is left of the month under the filing ledger's own name, counting only this workflow's filing records", () => withRoot((root, gh) => {
     gh.runs([
-      { id: 300, created: "2026-12-11T23:30:00Z", steps: [READ_STEP], artifacts: [ledgerName(MONTH, "300", "1", "reserve", 800, null, FILING_LEDGER),
+      { id: 300, created: "2026-12-11T23:30:00Z", steps: [READ_STEP], artifacts: [ledgerName(MONTH, "300", "1", "reserve", 1200, null, FILING_LEDGER),
         ledgerName(MONTH, "300", "1", "actual", 5250, null, FILING_LEDGER)] },
       // A memo ledger record under this workflow is not the filing reader's.
       { id: 301, created: "2026-12-12T23:30:00Z", steps: ["Collect SEC filings", READ_STEP + " (skipped)"], artifacts: [ledgerName(MONTH, "301", "1", "actual", 900)] },
@@ -440,6 +440,15 @@ describe("the paid steps, against a fake GitHub", () => {
     writeFileSync(join(root, "reader", "reads.json"), "{");
     expect(step(root, gh.bin, "actual").output).toBe("");
   }), 240_000);
+
+  it("reserves the whole run cap, $12, in a month with nothing spent, under the $60 month cap", () => withRoot((root, gh) => {
+    expect([RUN_CAP, MONTH_CAP]).toEqual([12, 60]);
+    gh.runs([]);
+    const planned = step(root, gh.bin, "plan", ON);
+    expect(planned.out.status, planned.out.stderr).toBe(0);
+    expect(planned.output, planned.summary).toBe("go=true\nreserve=filing-ledger-2026-12-r400-a1-reserve-1200\n");
+    expect(planned.summary).toContain("This run may spend up to $12.00 (run cap $12.00, month cap $60.00, spent this month $0.00).");
+  }), 120_000);
 
   it("spends nothing when the month's spend cannot be read, or the month's cap is spent", () => withRoot((root, gh) => {
     const unread = step(root, gh.bin, "plan", ON);

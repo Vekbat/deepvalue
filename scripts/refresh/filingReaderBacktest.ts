@@ -8,7 +8,7 @@
 //   dry run is offline), and prints what a paid run would cost: at most (every read at its ceiling) and expected.
 //
 //   Paid (owner approval first; ANTHROPIC_API_KEY in the environment):
-//     node --conditions=react-server --import tsx scripts/refresh/filingReaderBacktest.ts --confirm-spend --max-dollars 8
+//     node --conditions=react-server --import tsx scripts/refresh/filingReaderBacktest.ts --confirm-spend --max-dollars 12
 //   reads every filing through Message Batches with the weekly reader's models, prompts and checks, at most
 //   --max-dollars by ceiling, decides each in code, and compares the decisions with the reviewer's. It exits 1 if the
 //   reader published a filing the reviewer withheld or noted.
