@@ -12,7 +12,7 @@ import { LISTED_SUBSIDIARIES, REVIEWED_OWNERSHIP, validateMinorities, type Minor
 import { requirePublicMarketFeed } from "./marketData";
 import { bounded, Transient } from "./sources";
 import baseline from "./issuer-baseline.json";
-import { foreignClosures } from "./foreignCalendar";
+import { closingAuction, foreignClosures } from "./foreignCalendar";
 import basis from "./shareBasis.json";
 
 async function request(url:string) {
@@ -93,14 +93,14 @@ export function observation(raw:unknown,symbol:string,currency:keyof typeof zone
   // Until Yahoo merges it, a session's closing print can follow its daily bar as a second bar for that day
   // (REA.AX on 2026-12-18: 10:00 and 16:10:08 AEDT). Accept that one repeat only as the feed's own settled close:
   // the day's only other row, stamped meta.regularMarketTime at or after the exchange's regular close (the XNYS
-  // calendar with its early closes; 16:00 local, when ASX and HKEX continuous trading ends and the closing auction
-  // starts), with both closes equal to meta.regularMarketPrice. Yahoo stores bar prices in single precision
+  // calendar with its early closes; for ASX and HKEX the earliest closing-auction match, including half days, from
+  // foreignCalendar.ts), with both closes equal to meta.regularMarketPrice. Yahoo stores bar prices in single precision
   // (159.88999938964844 for 159.89), so the quote is compared at that precision. Keep the regular-session bar.
   const repeat=()=>{
     const sameDay=timestamp.filter(t=>day(t)===priceDate), [first,second]=candidates, quote=meta.regularMarketPrice;
     if(candidates.length!==2 || sameDay.length!==2 || sameDay[1]!==meta.regularMarketTime || quote===undefined) return false;
-    const settled=currency==="USD" ? sameDay[1]*1000>=Date.parse(closeInstant(priceDate)) :
-      new Date(sameDay[1]*1000).toLocaleTimeString("en-GB",{timeZone})>="16:00:00";
+    const settled=currency==="USD" ? sameDay[1]*1000>=Date.parse(closeInstant(priceDate)) : currency!=="FX" &&
+      new Date(sameDay[1]*1000).toLocaleTimeString("en-GB",{timeZone})>=closingAuction(currency,priceDate);
     return settled && second.price===first.price && Math.fround(first.price)===Math.fround(quote);
   };
   const row=fx ? candidates.at(-1) : candidates[0];
