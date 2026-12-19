@@ -143,8 +143,8 @@ describe("no AI in the weekly refresh", () => {
     for (const entry of readdirSync("scripts/refresh", { recursive: true, withFileTypes: true })) {
       if (!entry.isFile() || !/\.(?:[cm]?[jt]s)$/.test(entry.name)) continue;
       const text = readFileSync(join(entry.parentPath, entry.name), "utf8");
-      // No AI SDK, and nothing of the memo lane's (its providers, ledger and budget), imported or required.
-      expect(text, entry.name).not.toMatch(/(?:from|import|require\()\s*["'](?:@anthropic-ai\/|openai|[./]*\/memos\/)/);
+      // No AI SDK, and nothing of the memo lane's (its providers, ledger and budget), imported (statically or dynamically) or required.
+      expect(text, entry.name).not.toMatch(/(?:from|import\s*\(?|require\s*\()\s*["'](?:@anthropic-ai\/|openai|[./]*\/memos\/)/);
     }
   });
 });
