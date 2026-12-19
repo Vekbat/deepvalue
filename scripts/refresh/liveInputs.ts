@@ -88,8 +88,12 @@ export function observation(raw:unknown,symbol:string,currency:keyof typeof zone
     if(fx && new Date(at).toLocaleTimeString("en-GB",{timeZone:zones.USD})>"18:00:00")return [];
     return [{price,at}];
   });
-  const row=candidates.at(-1);
-  assert(row && (fx ? row.at>=Date.parse(closeInstant(session)) : candidates.length===1),symbol+" missing or ambiguous close");
+  // Until Yahoo merges it, a session's live quote can follow its daily bar as a second bar for the same day
+  // (REA.AX on 2026-12-18: 10:00 and 16:10:08 AEDT, same close). Repeated daily bars pass only when every
+  // close agrees. Keep the first, regular-session bar so the observation matches the merged feed.
+  const row=fx ? candidates.at(-1) : candidates[0];
+  assert(row && (fx ? row.at>=Date.parse(closeInstant(session)) : candidates.every(c=>c.price===row.price)),
+    symbol+" missing or ambiguous close");
   return {...row,priceDate,closure:closure?.reference??null};
 }
 
