@@ -39,9 +39,10 @@ const auctions = {
   AUD: { full: "16:10:00", half: "14:10:00", days: ["1224 1231", "1224 1231", ""] },
 };
 export function closingAuction(currency:keyof typeof auctions, day:string) {
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw Error("Not a calendar date "+day);
   const {full,half,days}=auctions[currency], dates=days[Number(day.slice(0,4))-2026];
   if(dates===undefined) throw Error("Unreviewed foreign calendar year "+day);
-  return dates.split(" ").includes(day.slice(5).replace("-","")) ? half : full;
+  return dates.split(" ").filter(Boolean).includes(day.slice(5).replace("-","")) ? half : full;
 }
 
 export type Closures = Partial<Record<keyof typeof calendars, {session:string;previous:string;reference:string}>>;

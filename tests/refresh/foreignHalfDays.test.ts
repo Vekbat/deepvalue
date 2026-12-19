@@ -98,3 +98,13 @@ it("lists only exchange-published half days, each an open weekday, and fails clo
   expect(read("HKD", "2028-01-25", feed("HKD", "2028-01-25", "16:08:42"), "2028-01-28")).toMatchObject({ priceDate: "2028-01-25",
     price: price.HKD[1], closure: expect.stringContaining("provisional") });
 });
+
+it("refuses a closing-auction lookup that is not a calendar date", () => {
+  for (const day of ["2028", "2026-12", "2026-1224", ""]) {
+    expect(() => closingAuction("HKD", day)).toThrow(/Not a calendar date/);
+    expect(() => closingAuction("AUD", day)).toThrow(/Not a calendar date/);
+  }
+  expect(closingAuction("HKD", "2028-01-25")).toBe("16:08:00");
+  expect(closingAuction("AUD", "2028-12-22")).toBe("16:10:00");
+  expect(closingAuction("HKD", "2026-12-24")).toBe("12:08:00");
+});
