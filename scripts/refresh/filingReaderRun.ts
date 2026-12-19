@@ -6,7 +6,7 @@
 //   filingReaderRun.ts actual   no key: the name of this run's actual-spend record
 // The reads are decided in the stage, offline (filingReader.ts decide), never here. The spend guard is the memo
 // lane's: its ledger (scripts/memos/ledger.ts) under its own prefix, read from this workflow's runs, and its caps
-// (scripts/memos/budget.ts): $8 a run, $60 a month, reserved whole before the first call. A read is sent only when
+// (scripts/memos/budget.ts): $12 a run, $60 a month, reserved whole before the first call. A read is sent only when
 // its ceiling, the most it could cost, fits what is left. Every step ends green and writes reads.json, so a step that
 // cannot read leaves each filing withheld (to be read again next week) and never stops the release. Nothing here
 // prints a key or a request. State lives under FILING_READER_DIR (default $RUNNER_TEMP/filing-reader).

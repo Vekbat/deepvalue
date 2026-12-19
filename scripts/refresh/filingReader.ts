@@ -7,7 +7,10 @@
 // a verbatim quote. Code then decides, never the model, and the model may never
 // reach a better outcome than the evidence code derives itself supports:
 // - code screens the full documents first (filingReaderText.ts): any amount in
-//   another currency withholds; with no saved enterprise value any dollar amount
+//   another currency, or a scaled figure of no known currency, withholds (a
+//   cited rule's number, a numbered part, a service population or a share class titled by
+//   its par value in the cover page's Section 12(b) table is not an amount, on
+//   positive evidence only); with no saved enterprise value any dollar amount
 //   withholds; every amount of 2% of enterprise value or more, alone or summed
 //   across the filing, is material and must be accounted for;
 // - every quote must be substantive (not a heading, the cover page, the
@@ -48,7 +51,7 @@ import { actualCost, type TokenUsage } from "../memos/budget";
 import { VERIFIED_PRICES } from "../memos/config";
 import {
   type Amount, boilerplateRegions, DONE_STRONG, distance, EFFECT_WORDS, type Foreign, masked, NEAR, normalized, occurrences, OTHER_WORDS,
-  passage, PENDING, PENDING_PASSAGE, PENDING_STRONG, readerText, sameAmount, scanAmounts, scanForeign, type Span, substantive, total, unknownScale,
+  passage, PENDING, PENDING_PASSAGE, PENDING_STRONG, readerText, sameAmount, scanAmounts, scanForeign, securitiesTable, type Span, substantive, total, unknownScale,
 } from "./filingReaderText";
 import { unsafeText } from "./sensitive";
 import { EventEntry, type EventTarget } from "./submissionWindow";
@@ -56,7 +59,7 @@ import { EventEntry, type EventTarget } from "./submissionWindow";
 export { normalized, sameAmount, scanAmounts, scanForeign, type Amount } from "./filingReaderText";
 
 /** Bumped whenever the prompt, the checks or the table change: part of every decision's inputs digest. */
-export const READER_VERSION = 3;
+export const READER_VERSION = 5;
 export type Pass = "first" | "second";
 export interface ReadModel { pass: Pass; model: string; effort: "medium" | "high"; maxTokens: number; price: { input: number; output: number } }
 /** A model's list price per million tokens (src/ai/spend.ts), never below the rate it was verified at (scripts/memos/config.ts). */
@@ -69,7 +72,8 @@ const verifiedPrice = (model: string, verified: { input: number; output: number 
  * Dec 17, 2026), never below the memo lane's verified rates; Batches bill half. Output covers thinking: the cost estimate
  * expects 0.8K to 5K output tokens for a first read and 2K to 8K for a second, so a read that needs more than its limit
  * is cut off and withholds. The limit is most of a first read's ceiling ($0.04 of about $0.09 for a filing of average
- * length): at 8,000 the $8 run cap admits a typical week's 60 first reads by ceiling, which 12,000 did not.
+ * length): at 8,000 the run cap, then $8, admitted a typical week's 60 first reads by ceiling, which 12,000 did not. The
+ * run cap is $12 since Dec 18, 2026, which admits a p90 week's first and second reads whole (docs/market-refresh.md).
  */
 export const FIRST_READ: ReadModel = { pass: "first", model: "claude-sonnet-5-5", effort: "medium", maxTokens: 8_000,
   price: verifiedPrice("claude-sonnet-5-5", VERIFIED_PRICES.drafterList) };
@@ -79,7 +83,7 @@ export const BATCH_DISCOUNT = 0.5;
 /** The exhibit sent to the model: its first 20,000 o200k tokens (about 30,000 Claude tokens). The code's scan reads all of it. */
 export const EXHIBIT_TOKENS = 20_000;
 /** Dollars. A run reserves its whole allowance, the smaller of these, before its first call (filingReaderRun.ts). */
-export const RUN_CAP = 8;
+export const RUN_CAP = 12;
 export const MONTH_CAP = 60;
 /** The table's bounds, as fractions of enterprise value. Compared exactly: 50 x amount >= EV, 10 x amount <= EV. */
 export const LOW = 0.02;
@@ -190,6 +194,8 @@ export function enterpriseValue(ticker: string, saved: SavedComparables): EvTrac
 
 export interface Prepared {
   primary: string; exhibit: string; exhibitSent: string;
+  /** The cover's Section 12(b) table in the primary document, when identified. */
+  securities?: Span;
   /** What the model reads: the 8-K, a newline and the exhibit as sent. A prefix of `full`, so positions agree. */
   supplied: string;
   /** What code scans: the 8-K, a newline and the whole exhibit. */
@@ -206,7 +212,8 @@ export interface Prepared {
 const tokens = (text: string) => encode(text, { disallowedSpecial: new Set() });
 /** The 8-K's text in full, the exhibit's in full (for the scan) and as sent (its first EXHIBIT_TOKENS o200k tokens). */
 export function prepare(packet: Pick<FilingPacket, "primary" | "exhibit">): Prepared {
-  const primary = packet.primary ? readerText(packet.primary.body) : "";
+  const tables: Span[] = [];
+  const primary = packet.primary ? readerText(packet.primary.body, tables) : "";
   const exhibit = packet.exhibit ? readerText(packet.exhibit.body) : "";
   const exhibitTokens = tokens(exhibit);
   const truncated = exhibitTokens.length > EXHIBIT_TOKENS;
@@ -219,7 +226,8 @@ export function prepare(packet: Pick<FilingPacket, "primary" | "exhibit">): Prep
   const boilerplate = boilerplateRegions(primary);
   return { primary, exhibit, exhibitSent, supplied: packet.exhibit ? normalized(primary) + "\n" + normalized(exhibitSent) : normalized(primary), full,
     documents: packet.exhibit ? [[0, primary.length], [primary.length + 1, full.length]] : [[0, primary.length]],
-    boilerplate, words: masked(full, boilerplate), exhibitTokens: exhibitTokens.length, primaryTokens: tokens(primary).length, truncated };
+    securities: securitiesTable(primary, tables), boilerplate, words: masked(full, boilerplate),
+    exhibitTokens: exhibitTokens.length, primaryTokens: tokens(primary).length, truncated };
 }
 
 /** Material: at least 2% of enterprise value, or any amount when none is saved. */
@@ -234,7 +242,7 @@ export const material = (usd: number, ev: EvTrace) => ev.value === null || 50 * 
 export interface Screen { scanned: Amount[]; foreign: Foreign[]; material: Amount[]; withhold: { rule: Rule; reason: string } | null }
 export function screen(prepared: Prepared, ev: EvTrace): Screen {
   const scanned = scanAmounts(prepared.full, prepared.documents);
-  const foreign = scanForeign(prepared.full);
+  const foreign = scanForeign(prepared.full, prepared.securities);
   const counted = scanned.filter(a => !a.perShare);
   // Screen the whole filing together. No prose gap or exhibit boundary can separate related tranches.
   const materialAmounts = material(total(counted.map(a => a.usd)), ev) ? counted : [];
@@ -524,6 +532,13 @@ export function evaluate(c: Extract<Checked, { ok: true }>, s: Screen, prepared:
   if (read.completed.status === "yes" && !effects.length && s.scanned.some(a => a.perShare &&
     (read.event.kind === "acquisition" || /\b(?:acquired|acquisition|merger)\b/i.test(passage(prepared.words, a, prepared.documents)))))
     return no("no-amount", "a per-share price alone cannot measure a completed acquisition");
+  // A count written in full (300,000,000 shares) has no scale word to stop it at screen().
+  if (read.completed.status === "yes" && !effects.length && s.scanned.some(a => {
+    if (!a.perShare) return false;
+    const words = passage(prepared.words, a, prepared.documents);
+    return /\b(?:repurchase[ds]?|repurchasing|buyback|issuance|issued|issuing|redeemed|redemption)\b/i.test(words) &&
+      /\b\d[\d,]* (?:common |preferred |ordinary )?(?:shares|units|ADS|notes)\b/i.test(words);
+  })) return no("no-amount", "a per-share price alone cannot measure a repurchase, issuance or redemption");
   const roles = new Map<number, "effect" | "other">(), unlisted: Amount[] = [], questioned: Amount[] = [];
   const materialPositions = new Set(s.material.map(m => m.index));
   for (const m of s.scanned) {
