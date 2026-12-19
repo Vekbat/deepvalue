@@ -68,15 +68,7 @@ export type FilingHold = {
  * or 10-K and none of the filing's figures is used. It stays listed until a periodic report that reflects it reaches
  * the saved statements (filingReflected).
  */
-export type FiledRelease = {
-  ticker: string; symbol: string; event: FilingCitation;
-  /**
-   * Set when the AI filing reader read the filing (an 8-K or 8-K/A no rule covers) and published it with a specific
-   * note: what it found, the amount against the saved enterprise value, and the quote (scripts/refresh/filingReader.ts,
-   * plan Q1). `decision` is the digest of the decision's inputs in filing-decisions.json.
-   */
-  reader?: { note: string; decision: string };
-};
+export type FiledRelease = { ticker: string; symbol: string; event: FilingCitation };
 export type FilingRegister = { schema: 1; asOf: string; issuers: FilingHold[]; releases: FiledRelease[] };
 
 const saved = register as FilingRegister;
@@ -340,10 +332,6 @@ export function noteTitle(event: FilingCitation): string {
  *   statements for the period ended …, last filed … (10-Q, SEC …). They include no effect of the transaction."
  * - A filing no rule covers (D6): "8-K items 8.01, 9.01 filed Dec 15, 2026 (SEC …) has not been reviewed. Values use
  *   the filed statements for the period ended …, last filed … (10-Q, SEC …), and do not reflect it."
- * - One the AI filing reader noted (plan Q1): "8-K items 8.01, 9.01 filed Dec 15, 2026 (SEC …) was read by an AI model
- *   and checked in code: a completed debt financing of $1.25 billion, 4.1% of the $30.4 billion enterprise value saved
- *   for Dec 11, 2026 ("…"). Values use the filed statements for the period ended …, last filed … (10-Q, SEC …), and do
- *   not reflect it."
  */
 export function releaseNote(release: FiledRelease, basis: Omit<StatementBasis, "covers">): string {
   const period = basis.period ? " for the period ended " + day(basis.period) : "";
@@ -354,8 +342,8 @@ export function releaseNote(release: FiledRelease, basis: Omit<StatementBasis, "
     return "Pending transaction: " + filingLabel(release.event) + ". Values are standalone and use the filed statements" + period +
       filing + ". They include no effect of the transaction.";
   if (noteKind(release.event) === "filing")
-    return filingLabel(release.event) + (release.reader ? " was read by an AI model and checked in code: " + release.reader.note + "."
-      : " has not been reviewed.") + " Values use the filed statements" + period + filing + ", and do not reflect it.";
+    return filingLabel(release.event) + " has not been reviewed. Values use the filed statements" + period + filing +
+      ", and do not reflect it.";
   // The LTM end may be missing or later than the last period supported by the issuer's own report.
   const timing = basis.period && basis.period < release.event.filed ? ", which end before the release date" : "";
   return "Earnings release " + filingLabel(release.event) + " is not read into the model. Values use the filed statements" +

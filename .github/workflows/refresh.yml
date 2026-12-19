@@ -117,12 +117,7 @@ jobs:
   collect:
     if: github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.mode == 'weekly')
     runs-on: ubuntu-latest
-    # 75 minutes for collection and the stage, and up to 80 more for the AI filing reader's step when it is on
-    # (scripts/refresh/filingReaderRun.ts DEADLINES).
-    timeout-minutes: 160
-    # The AI filing reader's key lives in this environment, and only its read step sees it. Give the environment no
-    # required reviewers: the weekly job would wait for one.
-    environment: filing-ai
+    timeout-minutes: 75
     outputs:
       state: ${{ steps.market.outputs.state }}
       tree: ${{ steps.stage.outputs.tree || steps.market.outputs.tree }}
@@ -195,56 +190,7 @@ jobs:
         env:
           TARGET_FRIDAY: ${{ steps.plan.outputs.friday }}
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
-          DEEPVALUE_FILING_AI: ${{ vars.DEEPVALUE_FILING_AI }}
-          DEEPVALUE_STOP: ${{ vars.DEEPVALUE_STOP }}
         run: node --conditions=react-server --import tsx scripts/refresh/liveFilings.ts
-      # The AI filing reader (plan Q1), off unless DEEPVALUE_FILING_AI is true. The plan and the ledger steps hold the
-      # GitHub token and no key; the read step holds the key and no token. Each ends green: a filing it cannot read is
-      # withheld, never the release. The stage decides every filing from the reads, offline.
-      - name: Plan filing reads
-        id: reader-plan
-        if: steps.filings.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HAS_ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
-          DEEPVALUE_FILING_AI: ${{ vars.DEEPVALUE_FILING_AI }}
-          DEEPVALUE_STOP: ${{ vars.DEEPVALUE_STOP }}
-        run: node --conditions=react-server --import tsx scripts/refresh/filingReaderRun.ts plan
-      # The reserve is in the ledger, and listed under this run, before the first call; otherwise nothing is called.
-      - name: Reserve the filing reader's allowance in the ledger
-        if: steps.reader-plan.outputs.go == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: ${{ steps.reader-plan.outputs.reserve }}
-          path: ${{ runner.temp }}/filing-reader/reserve.json
-          if-no-files-found: error
-          retention-days: 62
-      - name: Confirm the filing reader's reserve is in the ledger
-        id: reader-confirm
-        if: steps.reader-plan.outputs.go == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node --conditions=react-server --import tsx scripts/refresh/filingReaderRun.ts confirm
-      - name: Read filings (Anthropic Batches)
-        if: steps.reader-confirm.outputs.confirmed == 'true'
-        timeout-minutes: 80
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          DEEPVALUE_FILING_AI: ${{ vars.DEEPVALUE_FILING_AI }}
-          DEEPVALUE_STOP: ${{ vars.DEEPVALUE_STOP }}
-        run: node --conditions=react-server --import tsx scripts/refresh/filingReaderRun.ts read
-      - name: Record the filing reader's actual spend
-        id: reader-ledger
-        if: ${{ always() && steps.reader-plan.outputs.go == 'true' }}
-        run: node --conditions=react-server --import tsx scripts/refresh/filingReaderRun.ts actual
-      - name: Record the filing reader's actual spend in the ledger
-        if: ${{ always() && steps.reader-ledger.outputs.actual != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: ${{ steps.reader-ledger.outputs.actual }}
-          path: ${{ runner.temp }}/filing-reader/actual.json
-          if-no-files-found: error
-          retention-days: 62
       - name: Rebuild all companies and verify the data-only tree offline
         id: stage
         if: steps.market.outputs.state == 'collected'
@@ -268,7 +214,6 @@ jobs:
           path: |
             ${{ runner.temp }}/data.patch
             ${{ runner.temp }}/evidence.json
-            ${{ runner.temp }}/filing-reads.json
             ${{ runner.temp }}/filing-documents.json
           if-no-files-found: error
           retention-days: 7
@@ -296,7 +241,7 @@ jobs:
           elif [[ "$REASON" == duplicate || "$REASON" == active || "$STATE" == current ]]; then
             echo "No new session to publish ($REASON $STATE)." >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$DRY_RUN" == true && -n "$TREE" && "$STAGED" == success && "$UPLOADED" == success ]]; then
-            echo "Dry run complete. Publishing is off (DEEPVALUE_PUBLISH), so nothing was proposed or merged. The candidate tree $TREE is in artifact proposal-$ATTEMPT (data.patch, evidence.json, filing-reads.json, filing-documents.json)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Dry run complete. Publishing is off (DEEPVALUE_PUBLISH), so nothing was proposed or merged. The candidate tree $TREE is in artifact proposal-$ATTEMPT (data.patch, evidence.json, filing-documents.json)." >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$ENABLED" != true || ( -z "$TREE" && "$STATE" != resume ) ]]; then
             echo "No release. Check collection, reconciliation and publication controls." >> "$GITHUB_STEP_SUMMARY"
             exit 1

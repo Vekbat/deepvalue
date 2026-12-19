@@ -6,8 +6,7 @@ import { Activity } from "./secActivity";
 import type { EventTarget, PeriodicTarget } from "./submissionWindow";
 import { filingLabel, filingReflected, type StatementBasis } from "../../src/data/universe/filingHolds";
 import { filingRoute, noteKind } from "../../src/data/universe/filingRules";
-import { isMember, PendingFilings, pendingEvents, PERIODIC_AMENDMENT, RECEIPT_ISSUERS, workspaceTicker, type NotedEvent, type PendingEvent } from "./pendingFilings";
-import { readerFiling, readerKey, type ReaderOutcome } from "./filingReader";
+import { isMember, PendingFilings, pendingEvents, PERIODIC_AMENDMENT, RECEIPT_ISSUERS, workspaceTicker, type PendingEvent } from "./pendingFilings";
 
 const previousClose = "2026-12-08";
 const key = (symbol: string, accession: string) => symbol + "/" + accession;
@@ -69,14 +68,6 @@ export function siteLevel(event: EventTarget, ticker: string, coversArchive: boo
   return null;
 }
 
-/**
- * The AI filing reader's part in a week's review (plan Q1, filingReader.ts). `retry`: carried filings, by
- * symbol/accession, whose published decision decided nothing (a timeout, no key, an error), read again this week.
- * `outcomes`: the reader's decisions, by symbol/accession. Absent, the reader is off and a filing no rule covers takes the
- * generic note (D6); present, each candidate takes its decision, and a candidate without one is withheld.
- */
-export type ReaderReview = { retry: ReadonlySet<string>; outcomes?: ReadonlyMap<string, ReaderOutcome> };
-
 /** Preserve every issuer-accession pair, even for filings indexed under both
  * parties. A release hold is separate from a reviewed valuation exclusion.
  * `prior` is the register the published release carries: its filings stay
@@ -87,7 +78,7 @@ export type ReaderReview = { retry: ReadonlySet<string>; outcomes?: ReadonlyMap<
  * every coverage or archive failure. `site` is the part of it that holds the
  * whole release; the rest is `pending`, which withholds only its issuers. */
 export function reviewTransactions(input: Activity, evidence: EventEvidence = [],
-  prior?: PendingFilings, decisions: readonly ReviewedEvent[] = reviewedEvents, reader?: ReaderReview) {
+  prior?: PendingFilings, decisions: readonly ReviewedEvent[] = reviewedEvents) {
   const documents = EventEvidence.parse(evidence);
   const a = Activity.parse(input);
   const register = PendingFilings.parse(prior ?? { schema: 1, asOf: a.previous, issuers: [], releases: [] });
@@ -98,25 +89,7 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
   const reviews: EventReview[] = [];
   const withheld: string[] = [];
   const pending: PendingEvent[] = [];
-  const filedBasis: NotedEvent[] = [];
-  // The filings the AI filing reader reads this week (filingReader.ts readerFiling): an 8-K or 8-K/A no rule covers that
-  // no document settled, of a member, where an issuer hold is safe; and carried ones marked to be read again.
-  const candidates: PendingEvent[] = [];
-  /** The reader's decision on one candidate: published (no-impact), noted on the filed statements, or left unresolved. */
-  const read = (row: EventReview, symbol: string, ticker: string, event: EventTarget) => {
-    candidates.push({ symbol, ticker, event });
-    if (!reader?.outcomes) return false;
-    const outcome = reader.outcomes.get(key(symbol, event.accession));
-    if (!outcome || outcome.outcome === "withhold") return true;
-    if (outcome.eventDigest !== digest({ symbol, event })) throw Error(key(symbol, event.accession) + " reader decision is for another filing");
-    if (outcome.outcome === "clear") Object.assign(row, { disposition: "no-impact", sources: outcome.sources, note: null });
-    else {
-      Object.assign(row, { disposition: "filed-basis", sources: outcome.sources,
-        note: "Filing read by an AI model and checked in code (" + filingLabel(event) + "): " + outcome.note + ". Values stay on the filed statements and do not reflect it." });
-      filedBasis.push({ symbol, ticker, event, reader: { note: outcome.note!, decision: outcome.decision } });
-    }
-    return true;
-  };
+  const filedBasis: PendingEvent[] = [];
   if (a.interrupted || a.checked !== a.expected || a.failures.length) site.push("Incomplete SEC event coverage");
   const coversArchive = a.previous <= previousClose && a.session >= reviewClose;
   const missing = new Set(coversArchive ? decemberReviews.map(row => key(row[0], row[1])) : []);
@@ -146,10 +119,6 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
             periodicAccession: decision.periodicAccession });
           if (decision.withholds) withheld.push(ticker);
         }
-      } else if (carried) {
-        // A carried filing whose published reader decision decided nothing is read again; nothing else re-routes one.
-        if (reader?.retry.has(readerKey(symbol, event.accession)) && readerFiling(event) && isMember(ticker) && !siteLevel(event, ticker, coversArchive))
-          read(row, symbol, ticker, event);
       } else if (!carried && (!archive.size || a.previous !== previousClose || a.session !== reviewClose)) {
         // A carried filing is never re-routed by this week's classifier or
         // periodic reports. Only an explicit, evidence-bound review clears it.
@@ -174,15 +143,11 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
         }
         // A filing no rule covers and no document cleared publishes on the filed statements with a generic cited note
         // (owner decision D6, Dec 17 2026), except where an issuer hold is the only safe outcome: a periodic report's
-        // amendment, the receipt issuer and the December archive window keep the whole release held (siteLevel). With
-        // the AI filing reader on, a member's 8-K or 8-K/A among them takes the reader's decision instead (plan Q1).
-        let decided = false;
-        if (row.disposition === "unresolved" && noteKind(event) === "filing" && !siteLevel(event, ticker, coversArchive)) {
-          if (readerFiling(event) && isMember(ticker)) decided = read(row, symbol, ticker, event);
-          if (!decided) row.disposition = "filed-basis";
-        }
+        // amendment, the receipt issuer and the December archive window keep the whole release held (siteLevel).
+        if (row.disposition === "unresolved" && noteKind(event) === "filing" && !siteLevel(event, ticker, coversArchive))
+          row.disposition = "filed-basis";
         if (row.disposition === "reconciled") row.periodicAccession = supersedingReport(event, reports)!.accession;
-        if (row.disposition === "filed-basis" && !decided) {
+        if (row.disposition === "filed-basis") {
           // Cited, so the page, the Terminal, the memo and the workbook name the filing they do not yet reflect.
           row.note = filedBasisNote(event);
           if (isMember(ticker)) filedBasis.push({ symbol, ticker, event });
@@ -206,12 +171,11 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
   reviews.sort((a,b) => key(a.symbol,a.accession).localeCompare(key(b.symbol,b.accession), "en-US"));
   pending.sort((a,b) => key(a.symbol,a.event.accession).localeCompare(key(b.symbol,b.event.accession), "en-US"));
   filedBasis.sort((a,b) => key(a.symbol,a.event.accession).localeCompare(key(b.symbol,b.event.accession), "en-US"));
-  candidates.sort((a,b) => key(a.symbol,a.event.accession).localeCompare(key(b.symbol,b.event.accession), "en-US"));
   withheld.sort();
   site.sort();
   const holds = [...site, ...pending.map(p => unresolved(key(p.symbol, p.event.accession), p.event) + "withholds " + p.ticker +
     withholdRule(p.event))].sort();
-  return { reviews, holds, site, withheld, pending, filedBasis, released, candidates, carried: pendingEvents(register).length,
+  return { reviews, holds, site, withheld, pending, filedBasis, released, carried: pendingEvents(register).length,
     digest: digest({ previous: a.previous, session: a.session, reviews, holds: site, withheld, pending }) };
 }
 
@@ -265,15 +229,13 @@ export function carriedClearance(symbol: string, event: EventTarget, session: st
  * Completeness of a new register against the published one. Every filing that leaves it has a recorded reason: a
  * reviewed decision on record that clears it (carriedClearance), or the statements this release saves for its issuer
  * reflect it (`statements`: the issuer's own 10-Q or 10-K whose figures run latest, for a period ending on or after the
- * filing; filingReflected, plan P3), or the AI filing reader read it again this week and published or noted it
- * (`readerCleared`, from the decisions the caller recomputed, plan Q1). Every note that leaves it is reflected the same way. Neither the date the last
+ * filing; filingReflected, plan P3). Every note that leaves it is reflected the same way. Neither the date the last
  * twelve months end nor a report's filing date is evidence, and a report for an older period clears nothing (audit I8). An empty register after a populated one therefore needs
  * evidence for each filing, and an entry it keeps must match the published entry in every field. Throws on the first gap.
  */
 export function verifyCleared(register: PendingFilings, prior: PendingFilings,
   statements: (ticker: string) => Pick<StatementBasis, "covers"> | null,
-  decisions: readonly ReviewedEvent[] = reviewedEvents,
-  readerCleared: (symbol: string, event: EventTarget) => boolean = () => false) {
+  decisions: readonly ReviewedEvent[] = reviewedEvents) {
   // An entry the register keeps must be the published one exactly: its issuer and every field of the filing (the event
   // digest), so a changed filing date cannot retire a note, or a changed form or item re-route a filing, unseen.
   const kept = (rows: readonly { symbol: string; ticker: string; event: EventTarget }[]) =>
@@ -288,8 +250,6 @@ export function verifyCleared(register: PendingFilings, prior: PendingFilings,
     const retained = listed.get(key(symbol, event.accession));
     if (retained) { unchanged(row, retained); continue; }
     if (filingReflected(event, statements(ticker))) continue;
-    // A carried filing the AI filing reader read again this week and published or noted (plan Q1).
-    if (readerCleared(symbol, event)) continue;
     const reason = carriedClearance(symbol, event, register.asOf, decisions);
     if (reason) throw Error(ticker + " " + event.accession + " left the register without clearance: " + reason +
       ", and the saved statements include no 10-Q or 10-K for a period ending on or after " + event.filed);

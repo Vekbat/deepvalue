@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -8,9 +8,9 @@ import { type CompanySnapshot, type SavedPeers } from "../../src/data/providers/
 import { digest,sha } from "../../src/data/contentDigest";
 import { YieldTable } from "../../src/data/reference/yields";
 import { readManifest } from "../universe/manifest";
-import { calculateSecurities,read,write } from "./construct";
+import { calculateSecurities,read } from "./construct";
 import { type MarketHistory } from "./marketData";
-import { applyReports,carriedRetry,checkActivity,reportTicker,type Updates } from "./liveFilings";
+import { applyReports,checkActivity,reportTicker,type Updates } from "./liveFilings";
 import { contain,containmentSummary,type Decision,type Levels,type Unmapped,unmappedIssue,verifyContainment } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
 import { liveRun,readJson } from "./liveMarket";
@@ -28,12 +28,7 @@ import { weeklyPolicy } from "./policy";
 import { RISK_FIELDS,type RiskReview,reviewed,reviewsFor,shown } from "./riskReviews";
 import { BETA_SUBJECT, type Check, isMember, PendingFilings, pendingPath, RECEIPT_ISSUERS, registerSummary, verifyRegister, withheldAnomaly } from "./pendingFilings";
 import { verifyCleared } from "./transactionReview";
-import { type FilingCitation, filingReflected, statementBasis } from "../../src/data/universe/filingHolds";
-import { decideAll, enterpriseValue, FilingDecisions, nextDecisions, readerEvidence, readerKey, readerOutcome, ReaderReads, ReaderRequests,
-  type ReaderEvidence, type SavedComparables, verifyReaderRegister, type FilingDecision } from "./filingReader";
-
-/** JSON text, or null when it does not parse; the caller's schema then rejects it. */
-const parsedOrNull=(text:string):unknown=>{ try { return JSON.parse(text); } catch { return null; } };
+import { statementBasis } from "../../src/data/universe/filingHolds";
 
 type Staged=ReturnType<typeof stageData>;
 type Coverage=Staged["coverageChanges"][number];
@@ -197,35 +192,7 @@ async function main() {
   assert.deepEqual(inputs.vintages,savedVintages());
   const {sec,updates,documents,failed}:{sec:unknown;updates:Updates;documents:import("./eventEvidence").EventEvidence;
     failed:Unmapped[]}=readJson(join(home,"mapped.json"));
-  // The AI filing reader (plan Q1): the SEC step's requests and the paid step's reads, decided here offline against the
-  // enterprise values main saves (read before anything below rewrites them), and applied to this week's review.
-  const comparables=read<SavedComparables>("reference/peer-multiples");
-  const publishedDecisions=FilingDecisions.parse(read("universe/filing-decisions"));
-  const requests=ReaderRequests.parse(readJson(join(home,"filing-reader","requests.json")));
-  assert.equal(requests.session,session,"The filing reader's requests are for another session");
-  // With the reader off nothing is read again: a carried filing the reader withheld stays withheld (transactionReview.ts).
-  const retry=carriedRetry(requests.enabled);
-  assert.deepEqual(requests.retry,[...retry].sort(),"The filing reader's carried filings differ from the published decisions");
-  const readsPath=join(home,"filing-reader","reads.json");
-  const candidates=requests.enabled ? checkActivity(sec,prior.date,session,documents,undefined,undefined,{retry}).events.candidates : [];
-  // Reads the paid step left that do not parse, or that name the wrong session or filing, are set aside: every
-  // candidate is then withheld as not read this week, rather than the week's review failing.
-  const offered=requests.enabled && existsSync(readsPath) ? ReaderReads.safeParse(parsedOrNull(readFileSync(readsPath,"utf8"))) : null;
-  let readsRejected:string|undefined=offered && !offered.success ? "the reads file does not parse" : undefined;
-  let readerFile:ReaderEvidence;
-  let decisions:FilingDecision[];
-  try {
-    readerFile=readerEvidence(requests,offered?.success ? offered.data : null,candidates);
-    decisions=decideAll(readerFile,t=>enterpriseValue(t,comparables),session);
-  } catch(error) {
-    if(!offered?.success) throw error;
-    readsRejected=error instanceof Error ? error.message : "the reads file does not match this week's filings";
-    readerFile=readerEvidence(requests,null,candidates);
-    decisions=decideAll(readerFile,t=>enterpriseValue(t,comparables),session);
-  }
-  const {reports:filed,unmapped:untied,events,counts,details}=checkActivity(sec,prior.date,session,documents,undefined,undefined,
-    requests.enabled ? {retry,outcomes:new Map(decisions.map(d=>[readerKey(d.symbol,d.accession),readerOutcome(d)]))} : undefined);
-  assert.deepEqual(events.candidates,candidates,"The filing reader's candidates changed between reviews");
+  const {reports:filed,unmapped:untied,events,counts,details}=checkActivity(sec,prior.date,session,documents);
   const previous=await readManifest();
   const members:typeof previous=inputs.members;
   const tickers=previous.entries.map(e=>e.ticker);
@@ -275,35 +242,21 @@ async function main() {
     [...reviewChanges(compared,events.withheld,reviewsFor(session)),...unmapped.map(unmappedIssue)];
   let decision:Decision|undefined, gates:Record<string,string[]>={};
   const published=PendingFilings.parse(read(pendingPath));
-  // The reader's decisions file: this week's, and every earlier one the register still cites. Written with each register,
-  // before the builds that hash it (stageData onRegister), so the market id and Terminal key are the ones CI rebuilds from
-  // the tree. Unchanged with the reader off.
-  const reflected=(t:string,e:{filed:string})=>filingReflected(e as FilingCitation,statements[t] ?? null);
-  const decisionsFor=(register:PendingFilings)=>{
-    const next=nextDecisions(session,decisions,publishedDecisions,register);
-    verifyReaderRegister(next.decisions,register,reflected);
-    return next;
-  };
   const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>reportTicker(r) in filingData)?filingData:undefined,
     {pending:events.pending,releases:events.filedBasis,statements},compared=>{
       gates=compared.gates;
       decision=contain(session,issuesFor(compared),published,levelsFor(gates),tickers.length);
       if(decision.release.length) throw new ReviewHold("Unresolved moves: "+decision.release.join(", "));
       return decision.checks;
-    },requests.enabled ? register=>write("universe/filing-decisions",decisionsFor(register),2) : undefined);
+    });
   const {afterManifest:snapshot,financials,coverageChanges,steps}=staged;
   // The operator's findings name no value this run computed for a withheld or contained issuer (audit N3); the unmasked
   // comparison is the evidence's `rows`, for the proposal verifier.
   const findings=operatorFindings(staged.moves,new Set(staged.register.issuers.map(i=>i.ticker)));
-  // The decisions file the final build hashed is the one the final register calls for; with the reader off, main's.
-  assert.deepEqual(FilingDecisions.parse(read("universe/filing-decisions")),requests.enabled ? decisionsFor(staged.register) : publishedDecisions,
-    "The saved filing decisions are not the final register's");
   // Every held value is the prior register's or the prior release's own headline, and every filing that left the
   // register was cleared (both rebuilt again in verifyProposal, from main's own release).
   verifyRegister(staged.register,staged.priorRegister,staged.priorHeadlines);
-  const readerCleared=(symbol:string,event:{accession:string})=>decisions.some(d=>d.symbol===symbol && d.accession===event.accession &&
-    d.outcome!=="withhold" && d.eventDigest===digest({symbol,event}));
-  verifyCleared(staged.register,staged.priorRegister,t=>statements[t] ?? null,undefined,readerCleared);
+  verifyCleared(staged.register,staged.priorRegister,t=>statements[t] ?? null);
   // Issuers that left the register: by a reviewed decision or by their saved statements.
   const released=staged.priorRegister.issuers.map(i=>i.ticker).filter(t=>!staged.register.issuers.some(i=>i.ticker===t)).sort();
   const anomaly=withheldAnomaly(staged.register,staged.priorRegister);
@@ -315,13 +268,10 @@ async function main() {
   const holds=contained.release;
   const tree=candidateTree(process.cwd(),base,tickers);
   assert(tree.changes.length>0 && snapshot.date===session && snapshot.key!==prior.key);
-  // The packets and reads every reader decision is recomputed from, for the proposal verifier; bound by hash below.
-  const readerBytes=Buffer.from(JSON.stringify(readerFile));
-  writeFileSync(join(home,"filing-reads.json"),readerBytes,{flag:"wx"});
-  // The documents this week's review screened (eventEvidence.ts), for the verifier to replay the whole review.
+  // The documents this week's review screened (eventEvidence.ts), for the proposal verifier to replay the whole review;
+  // bound by hash below.
   const documentBytes=Buffer.from(JSON.stringify(documents));
   writeFileSync(join(home,"filing-documents.json"),documentBytes,{flag:"wx"});
-  const readerCount=(outcome:string)=>decisions.filter(d=>d.outcome===outcome).length;
   const evidence={durationMs:Date.now()-Date.parse(collected.collected),run:collected,snapshot,prior,...tree,counts,details,regression,withheld:events.withheld,events:events.digest,
     eventReviews:events.reviews,inputs:digest(inputs),market:digest(result.hashes),sec:digest(sec),rates:inputs.rates.evidence,fx:inputs.subsidiaries.fx,
     references:inputs.vintages.referencePin,filings:reports.map(r=>r.reports[0].target),fallback:result.fallback,
@@ -329,10 +279,7 @@ async function main() {
     splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),
     providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
     financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds,
-    register:staged.register,released,reader:{enabled:readerFile.enabled,reason:readerFile.reason,...readsRejected ? {readsRejected} : {},sha256:sha(readerBytes),
-      documents:sha(documentBytes),decisions:digest(decisions),
-      counts:{read:decisions.length,clear:readerCount("clear"),note:readerCount("note"),withhold:readerCount("withhold"),retry:decisions.filter(d=>d.retry).length}},
-    containment:{...containmentEvidence(contained,unmapped,gates,staged.priorRegister,staged.register),
+    register:staged.register,released,documents:sha(documentBytes),containment:{...containmentEvidence(contained,unmapped,gates,staged.priorRegister,staged.register),
       failed:unmapped.slice(untied.length),sec}};
   writeFileSync(join(home,"evidence.json"),JSON.stringify(evidence,null,2));
   const patch=execFileSync("git",["diff","--binary","--full-index","--no-ext-diff",base,tree.tree],{maxBuffer:350*1024*1024});
@@ -350,11 +297,6 @@ async function main() {
     financials.counts.companies+" reconciled companies, "+financials.limitations.length+" known limitations.",
     snapshot.reviewed+" reviewed briefs, "+snapshot.local+" rule-based updates. "+findings.length+" explained moves.",
     "Staged candidate "+snapshot.id+". The collection outcome below says what happens to it.","",
-    readerFile.enabled
-      ? "AI filing reader: "+decisions.length+" filing(s) decided: "+readerCount("clear")+" published, "+readerCount("note")+" noted, "+
-        readerCount("withhold")+" withheld ("+decisions.filter(d=>d.retry).length+" to be read again next week)."
-      : "AI filing reader off ("+readerFile.reason.replace(/[^a-zA-Z0-9 _.,()-]/g," ")+").",
-    ...readsRejected ? ["The filing reads were set aside ("+readsRejected.replace(/[^a-zA-Z0-9 _.,()'-]/g," ")+"); every candidate is withheld."] : [],
     registerSummary(staged.register,released,anomaly),
     containmentSummary(contained),
   ].join("\n"));

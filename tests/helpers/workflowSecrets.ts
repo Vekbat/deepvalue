@@ -1,7 +1,7 @@
-// The rule every workflow that calls an AI service follows, the memo lane (memos.yml) and the AI filing reader
-// (refresh.yml), checked the same way for both: each API key reaches only the steps that call its service, all in one
-// job that runs in its own environment; no step that holds a key holds the GitHub token; a step may learn only whether
-// a key is set; and that job's checkout leaves no token on disk for a later step to read.
+// The rule a workflow that calls an AI service follows (the memo lane, memos.yml, the only one): each API key reaches
+// only the steps that call its service, all in one job that runs in its own environment; no step that holds a key holds
+// the GitHub token; a step may learn only whether a key is set; and that job's checkout leaves no token on disk for a
+// later step to read.
 import { expect } from "vitest";
 
 /** One job of a workflow, from its name to the next job. */
