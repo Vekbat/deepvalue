@@ -221,15 +221,22 @@ export function decodeYahooHistory(body: unknown, request: MarketHistoryRequest,
     .every((values) => Array.isArray(values) && values.length === timestamps.length)) return fail("missing daily OHLC or adjusted close data.");
 
   const bars: MarketBar[] = [];
+  let kept: { date: string; timestamp: number; raw: unknown[] } | undefined;
   for (const [i, timestamp] of timestamps.entries()) {
     const date = unixDay(timestamp, exchangeTimezoneName);
     if (date > actionThrough || date < from) fail(`unexpected observation ${date}.`);
     // Tomorrow's inputs never enter the historical candidate or its returns.
     if (date > through) continue;
-    const [open, high, low, close, adjustedClose] = [quote!.open![i], quote!.high![i], quote!.low![i], quote!.close![i], adjusted![i]];
+    const raw = [quote!.open![i], quote!.high![i], quote!.low![i], quote!.close![i], adjusted![i]];
+    const [open, high, low, close, adjustedClose] = raw;
     if (!marketPrice(open) || !marketPrice(high) || !marketPrice(low) || !marketPrice(close) || !marketPrice(adjustedClose)) {
       return fail(`blank or nonpositive daily prices on ${date}.`);
     }
+    // Until Yahoo merges it, a session's live quote can follow its daily bar as a later, identical bar for the
+    // same day (REA.AX on 2026-12-18). Drop only that exact repeat. Any other second bar for a date is still
+    // passed on and fails validation as a duplicate.
+    if (kept?.date === date && timestamp > kept.timestamp && raw.every((value, k) => value === kept!.raw[k])) continue;
+    kept = { date, timestamp, raw };
     bars.push({ date, open: open * factor, high: high * factor, low: low * factor, close: close * factor, adjustedClose });
   }
   return validateMarketHistory(request, {
