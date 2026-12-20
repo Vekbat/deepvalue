@@ -106,6 +106,9 @@ export const OVERRIDE_BASIS = /^[A-Za-z0-9 $,.()&%'+:/-]{1,120}$/;
  *   when the SEC lists one. The issuer is never mapped to another CIK automatically.
  * - override: a reviewed mapping rule (overrideGuards.ts pinnedPeriods) applies through `through`, and the saved statements
  *   now run to `period`: the new statements wait for the rule to be reviewed.
+ * - contained: this run contains the member for its own filing data (`check`, the same check its `checks` list): a periodic
+ *   report the mapping could not read into its statements, or saved statements with a figure no filing can date
+ *   (SOURCE_DATES). The carry lasts while the containment does (carried.ts filingCarries).
  */
 export const CarryReason = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -118,10 +121,19 @@ export const CarryReason = z.discriminatedUnion("kind", [
     }).nullable(),
   }),
   z.strictObject({ kind: z.literal("override"), basis: z.string().regex(OVERRIDE_BASIS), through: day, period: day.nullable() }),
+  z.strictObject({ kind: z.literal("contained"), check: Check }),
 ]);
 export type CarryReason = z.infer<typeof CarryReason>;
 /** A reason's identity within its issuer, for sorting and comparing week to week. */
-export const carryKey = (r: CarryReason): string => r.kind === "identity" ? "identity/" + r.symbol : "override/" + r.through;
+export const carryKey = (r: CarryReason): string =>
+  r.kind === "identity" ? "identity/" + r.symbol : r.kind === "override" ? "override/" + r.through : "contained/" + checkKey(r.check);
+/**
+ * A containment for the issuer's own filing data rather than its model (PR #44): a periodic report the mapping could not
+ * read (liveFilings.ts checkMapped, provider failures), or saved statements with impossible source dates. A member
+ * contained for one is carried forward from its last good release (carried.ts filingCarries).
+ */
+export const filingContainment = (c: Check): boolean =>
+  (c.kind === "report" && c.subject === "mapping") || (c.kind === "check" && c.subject === SOURCE_DATES);
 /**
  * An issuer not updated this run: since when, why, and the release its published values are carried from (`from`). `from`
  * names that release's date, the SHA-256 of the company file it published (src/data/demo/<ticker>.json, byte for byte)
@@ -176,9 +188,11 @@ export const PendingFilings = z.strictObject({
         fail(ticker + " carried values are not the ones it is held at");
       const keys = carry.reasons.map(carryKey);
       if (new Set(keys).size !== keys.length || keys.join() !== [...keys].sort().join()) fail(ticker + " duplicate or unsorted carry reasons");
-      for (const reason of carry.reasons)
+      for (const reason of carry.reasons) {
         if (reason.kind === "identity" && (!pinnedIdentity(reason.symbol, reason.cik) || workspaceTicker(reason.symbol, reason.cik) !== ticker))
           fail(ticker + " carried for another issuer's SEC identity");
+        if (reason.kind === "contained" && !filingContainment(reason.check)) fail(ticker + " carried for a containment of its model, not its filing data");
+      }
     }
     if (checks) {
       // An outside peer has no model headline. Only its own filing data can be contained.

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Notice } from "@/components/ui/Notice";
 import {
-  carriedAsOf, carriedFrom, carryReasonText, containmentKey, day, containmentText, filingLabel, filingLink, heldValuation, holdExpiry, holdTitle,
+  carriedAsOf, carriedFrom, carryReasonKey, carryReasonText, containmentKey, day, containmentText, filingLabel, filingLink, heldValuation, holdExpiry, holdTitle, modelChecks,
   type FilingHold,
 } from "@/data/universe/filingHolds";
 
@@ -13,13 +13,14 @@ import {
  */
 export function FilingHoldNotice({ hold, id, action }: { hold: FilingHold; id: string; action?: ReactNode }) {
   const several = hold.events.length > 1;
-  const checks = hold.checks ?? [];
+  // The checks the model review lists: a containment a carry already names is not repeated.
+  const checks = modelChecks(hold);
   const model = checks.some((check) => check.kind !== "report");
   const reports = checks.filter((check) => check.kind === "report");
   const from = carriedFrom(hold);
   const reasons = hold.carry?.reasons ?? [];
   return (
-    <section className="mb-6" aria-labelledby={id} data-filing-hold={hold.ticker} data-contained={checks.length ? hold.ticker : undefined}
+    <section className="mb-6" aria-labelledby={id} data-filing-hold={hold.ticker} data-contained={hold.checks?.length ? hold.ticker : undefined}
       data-carried={from ? hold.ticker : undefined} data-carried-as-of={from?.asOf}>
       <Notice tone="warning">
         <div className="grid items-start gap-x-5 sm:grid-cols-[1fr_auto]">
@@ -29,7 +30,7 @@ export function FilingHoldNotice({ hold, id, action }: { hold: FilingHold; id: s
             {reasons.length > 0 && (
               <ul className="mt-2 list-disc pl-5" data-carried-reasons>
                 {reasons.map((reason) => (
-                  <li key={reason.kind + (reason.kind === "identity" ? reason.symbol : reason.through)}>{carryReasonText(reason)}</li>
+                  <li key={carryReasonKey(reason)}>{carryReasonText(reason)}</li>
                 ))}
               </ul>
             )}

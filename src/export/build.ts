@@ -39,7 +39,7 @@ import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { PeerFigures } from "@/workspace/peers";
 import { headlineOn, type Headline } from "@/workspace/headlineBand";
 import type { CompanyLens } from "@/workspace/lens";
-import { carriedAsOf, carriedFrom, carryReasonText, contained, containmentText, day, filingLabel, filingLink, heldFor, heldValuation, holdExpiry, holdNote, holdTitle, releaseNote, statementBasis, type FilingHold } from "@/data/universe/filingHolds";
+import { carriedAsOf, carriedFrom, carryReasonText, contained, containmentText, day, filingLabel, filingLink, heldFor, heldValuation, holdExpiry, holdNote, holdTitle, modelChecks, releaseNote, statementBasis, type FilingHold } from "@/data/universe/filingHolds";
 import type { CompsFigures, CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
 import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
@@ -1265,7 +1265,7 @@ export function heldLines(hold: FilingHold): string[] {
     (from ? carriedAsOf(from) + " " : "") + heldValuation(hold.held),
     ...(hold.carry?.reasons ?? []).map(reason => "Not updated: " + carryReasonText(reason)),
     ...hold.events.map(({ event }) => "Awaiting review: " + filingLabel(event) + " " + filingLink(event)),
-    ...(hold.checks ?? []).map(check => "Model review: " + containmentText(check)),
+    ...modelChecks(hold).map(check => "Model review: " + containmentText(check)),
     heldSheetsNote(hold),
   ];
 }

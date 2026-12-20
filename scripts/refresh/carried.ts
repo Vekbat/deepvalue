@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { canonical, digest, sha } from "../../src/data/contentDigest";
-import { type Carry, type CarryReason, carryKey, isMember, PendingFilings, pinnedIdentity, RECEIPT_ISSUERS, workspaceTicker } from "./pendingFilings";
+import { type Carry, type CarryReason, carryKey, checkKey, filingContainment, isMember, PendingFilings, pinnedIdentity, RECEIPT_ISSUERS,
+  workspaceTicker } from "./pendingFilings";
+import { contain, type Levels } from "./containment";
+import type { Issue } from "./liveStage";
 import { pinnedPeriods } from "./overrideGuards";
 import { isMarketDate } from "./marketData";
 import type { SecProbeReport } from "./secProbe";
@@ -15,12 +18,15 @@ import type { SecProbeReport } from "./secProbe";
  * the date the values are from. Its live inputs keep their weekly update underneath, so every other company's model,
  * the common price date and the peer files stay consistent; only what is published for the issuer is carried.
  *
- * Two conditions carry an issuer:
+ * Three conditions carry an issuer:
  * - identity: the SEC ticker directory lists its symbol missing, under another CIK, or more than once (secProbe.ts). The
  *   issuer's SEC filings are not read while it is carried (secActivity.ts skips its CIK), and it is never moved to another
  *   CIK automatically: a reviewed change to issuer-baseline.json and the membership ends it.
  * - override: a reviewed mapping rule (overrideGuards.ts pinnedPeriods) stopped applying because the saved statements now
  *   run past it. It ends when the rule is reviewed for the new period.
+ * - contained: this run contains the member for its own filing data (PR #44, pendingFilings.ts filingContainment): a
+ *   periodic report the mapping could not read, or saved statements with a figure no filing can date. It lasts while
+ *   that containment does (filingCarries), and the issuer's statements stay as main saved them.
  *
  * An issuer the published release withheld (pending-filings.json, without a carry) has no good values to carry: it stays
  * withheld, with the reason added (`from: null`). The whole release still holds for anything that breaks the system: an
@@ -59,7 +65,8 @@ export function identityCiks(sec: Pick<SecProbeReport, "identities">): Set<strin
  * each pinned issuer's saved period in the candidate (`periods`, its statements' latestFiledPeriod). `release` names what
  * holds the whole release instead: an identity change or expired rule of an outside peer or of the receipt issuer.
  */
-export function carryReasons(sec: Pick<SecProbeReport, "identities">, periods?: Readonly<Record<string, string | undefined>>) {
+export function carryReasons(sec: Pick<SecProbeReport, "identities">, periods?: Readonly<Record<string, string | undefined>>,
+  contained: Readonly<Record<string, readonly CarryReason[]>> = {}) {
   const reasons: Record<string, CarryReason[]> = {};
   const release: string[] = [];
   const carry = (ticker: string, reason: CarryReason, what: string) => {
@@ -79,8 +86,32 @@ export function carryReasons(sec: Pick<SecProbeReport, "identities">, periods?: 
     carry(t, { kind: "override", basis, through, period: period && isMarketDate(period) ? period : null },
       "override requires review for " + (period ?? "missing period") + " (" + basis + ", mapped through " + through + ")");
   }
+  // A containment for the issuer's filing data (filingCarries): only a member's, and never the receipt issuer's, reaches here.
+  for (const [t, list] of Object.entries(contained)) for (const reason of list) {
+    assert(reason.kind === "contained" && isMember(t) && !RECEIPT_ISSUERS.includes(t), t + " cannot be carried for " + carryKey(reason));
+    (reasons[t] ??= []).push(reason);
+  }
   for (const list of Object.values(reasons)) list.sort((a, b) => carryKey(a).localeCompare(carryKey(b)));
   return { reasons: Object.fromEntries(Object.entries(reasons).sort(([a], [b]) => a.localeCompare(b))), release };
+}
+
+/**
+ * The members this run contains for their own filing data (pendingFilings.ts filingContainment), each with a carry reason
+ * per such check: by contain()'s own rules, from the issues that raise them (`issues`: the unread reports, unmappedIssue,
+ * and the saved statements' source dates, savedSourceIssue) and main's register, with this run's backed coverage
+ * (`statements`) deciding whether an unread report's check still applies. The stage and the proposal verifier both derive
+ * them before the comparison, from inputs each has on its own; contain() later puts the same checks in the register,
+ * which verifyCarried requires. An outside peer stays contained only (no page to carry), and the receipt issuer's issue
+ * holds the release (containment.ts).
+ */
+export function filingCarries(session: string, issues: readonly Issue[], prior: PendingFilings,
+  statements: Levels["statements"]): Record<string, CarryReason[]> {
+  const { checks } = contain(session, issues, prior, { gates: {}, statements }, Number.MAX_SAFE_INTEGER);
+  return Object.fromEntries(Object.entries(checks).flatMap(([t, list]) => {
+    const own = list.filter(filingContainment);
+    return own.length && isMember(t) && !RECEIPT_ISSUERS.includes(t)
+      ? [[t, own.map(check => ({ kind: "contained" as const, check }))]] : [];
+  }));
 }
 
 /**
@@ -150,19 +181,23 @@ export function verifyCarriedActivity(sec: Pick<SecProbeReport, "identities" | "
  */
 export function verifyCarried(input: { session: string; register: PendingFilings; prior: PendingFilings;
   sec: Pick<SecProbeReport, "identities" | "activity">; periods: Readonly<Record<string, string | undefined>>;
-  store: unknown; priorStore: unknown; sources: CarrySources }) {
+  contained?: Readonly<Record<string, readonly CarryReason[]>>; store: unknown; priorStore: unknown; sources: CarrySources }) {
   const register = PendingFilings.parse(input.register), prior = PendingFilings.parse(input.prior);
   verifyCarriedActivity(input.sec);
-  const { reasons, release } = carryReasons(input.sec, input.periods);
+  const { reasons, release } = carryReasons(input.sec, input.periods, input.contained);
   assert.deepEqual(release, [], "The release holds: " + release.join("; "));
   const want = nextCarry(input.session, reasons, prior, input.sources);
   const have = Object.fromEntries(register.issuers.filter(i => i.carry).map(i => [i.ticker, i.carry!]));
   for (const t of new Set([...Object.keys(have), ...Object.keys(want)])) {
-    assert(want[t], t + " is carried without an identity or mapping condition this run");
+    assert(want[t], t + " is carried without an identity, mapping rule or filing containment condition this run");
     assert(have[t], t + " " + want[t].reasons.map(carryKey).join(", ") + " this run but is not carried");
     assert(isDeepStrictEqual(have[t], want[t]), t + " carry differs from this run's: " + JSON.stringify(have[t]) + " against " +
       JSON.stringify(want[t]));
   }
+  // A carry for a containment mirrors a check the register contains the issuer for, exactly.
+  for (const [t, carry] of Object.entries(want)) for (const reason of carry.reasons) if (reason.kind === "contained")
+    assert(register.issuers.find(i => i.ticker === t)?.checks?.some(c => isDeepStrictEqual(c, reason.check)),
+      t + " is carried for " + checkKey(reason.check) + ", which the register does not contain it for");
   const store = CarriedStore.parse(input.store);
   assert.equal(canonical(store), canonical(nextStore(input.session, want, CarriedStore.parse(input.priorStore), input.sources)),
     "The carried values differ from the ones last published");

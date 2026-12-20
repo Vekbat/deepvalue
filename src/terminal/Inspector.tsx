@@ -9,7 +9,7 @@ import type { OpenEvidence, SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
 import { dollarsAsMillions, longDate, signedPercent } from "@/workspace/format";
 import { reviewSummary } from "./reviewSummary";
-import { carriedAsOf, carriedFrom, carryReasonText, containmentKey, containmentText, filingLabel, filingLink, heldValuation, holdExpiry, holdLead, pendingReleases, releaseNote, rowHold, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
+import { carriedAsOf, carriedFrom, carryReasonKey, carryReasonText, containmentKey, containmentText, filingLabel, filingLink, heldValuation, holdExpiry, holdLead, modelChecks, pendingReleases, releaseNote, rowHold, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
 import {
   comparisonText,
   finite,
@@ -205,7 +205,7 @@ function Estimate({
 
 /** Every filing a hold waits on, each a link to its SEC index: the note's bare addresses are never shown as text. */
 function HeldFilings({ hold }: { hold: FilingHold }) {
-  const checks = hold.checks ?? [];
+  const checks = modelChecks(hold);
   const from = carriedFrom(hold);
   return (
     <>
@@ -213,7 +213,7 @@ function HeldFilings({ hold }: { hold: FilingHold }) {
       {hold.carry && (
         <ul className="dv-held-filings" data-carried-reasons>
           {hold.carry.reasons.map((reason) => (
-            <li key={reason.kind + (reason.kind === "identity" ? reason.symbol : reason.through)}>{carryReasonText(reason)}</li>
+            <li key={carryReasonKey(reason)}>{carryReasonText(reason)}</li>
           ))}
         </ul>
       )}

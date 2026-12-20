@@ -15,7 +15,7 @@ import { pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
-import { type Carry, carryKey, Check, checkKey, nextRegister, PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
+import { type Carry, carryKey, type CarryReason, Check, checkKey, nextRegister, PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
 import { requiredOutsidePeers } from "../capture-peers";
 import { containmentEvidence, type Issue, reviewChanges } from "./liveStage";
 import { type Decision, type Unmapped, savedSourceIssue, unmappedIssue, verifyContainment, verifyGates } from "./containment";
@@ -23,7 +23,7 @@ import { PeriodicEntry, type PeriodicTarget } from "./submissionWindow";
 import { readableReports, reportTicker } from "./liveFilings";
 import { backedStatements, type Coverage } from "./coverage";
 import { type Activity, activityCounts, reportKey, reviewCounts, windowComplete } from "./secActivity";
-import { carryReasons, type CarrySources, verifyCarried } from "./carried";
+import { carryReasons, type CarrySources, filingCarries, verifyCarried } from "./carried";
 import { SecProbeReport } from "./secProbe";
 import { compare, compareCoverage, coverageReasons, type Move, operatorFindings, requiredReasons } from "./moves";
 import { isDeepStrictEqual } from "node:util";
@@ -60,9 +60,10 @@ export async function verifyHeld(register:PendingFilings,priorRegister:PendingFi
  * issuers, and store exactly those bytes. Returns the issuers newly carried, which count toward the containment limit.
  */
 export async function verifyCarriedRelease(input:{tree:string;session:string;register:PendingFilings;priorRegister:PendingFilings;
-  sec:SecProbeReport;periods:Readonly<Record<string,string|undefined>>}):Promise<ReturnType<typeof verifyCarried>> {
+  sec:SecProbeReport;periods:Readonly<Record<string,string|undefined>>;contained:Readonly<Record<string,readonly CarryReason[]>>}):
+  Promise<ReturnType<typeof verifyCarried>> {
   const show=(rev:string,path:string)=>execFileSync("git",["show",rev+":"+path],{encoding:"utf8",maxBuffer:16*1024*1024});
-  const {reasons}=carryReasons(input.sec,input.periods);
+  const {reasons}=carryReasons(input.sec,input.periods,input.contained);
   const starting=Object.keys(reasons).filter(t=>!input.priorRegister.issuers.find(i=>i.ticker===t)?.carry);
   // Main's Terminal rows are built only when a carry starts: they are what that issuer keeps.
   const rows=starting.length ? (await (await import("../../src/terminal/data")).buildSnapshot()).rows : [];
@@ -71,7 +72,7 @@ export async function verifyCarriedRelease(input:{tree:string;session:string;reg
     row:t=>{ const row=rows.find(r=>r.ticker===t); assert(row,t+" missing from main's Terminal"); return row; },
   };
   return verifyCarried({session:input.session,register:input.register,prior:input.priorRegister,sec:input.sec,periods:input.periods,
-    store:JSON.parse(show(input.tree,"src/data/universe/carried.json")),priorStore:JSON.parse(show("HEAD","src/data/universe/carried.json")),
+    contained:input.contained,store:JSON.parse(show(input.tree,"src/data/universe/carried.json")),priorStore:JSON.parse(show("HEAD","src/data/universe/carried.json")),
     sources});
 }
 
@@ -403,6 +404,8 @@ export const ProposalEvidence=z.strictObject({
   rows:z.array(z.unknown()),financialHash:hash,financials:z.unknown(),limitations:z.int(),coverageChanges:z.array(z.unknown()),
   findings:z.array(z.unknown()),steps:z.unknown(),holds:strings,register:PendingFilings,released:strings,documents:hash,
   containment:ContainmentEvidence,
+  // What the stage carried (carried.ts), for the operator; the carries themselves are derived again below.
+  carried:z.strictObject({periods:z.record(z.string(),z.string()),newly:strings,issuers:strings,contained:strings}),
 });
 
 /** The operator-facing summaries must agree with the verified comparison, SEC activity and both registers. */
@@ -517,8 +520,12 @@ async function main() {
   }));
   // Carried issuers (carried.ts), rebuilt from the evidence and main's release: the carries go through nextRegister with
   // the rest of the register, and the issuers newly carried count toward the containment limit with the newly contained.
-  const carried=await verifyCarriedRelease({tree,session:snapshot.date,register,priorRegister,sec,periods});
-  if(report.carried) assert.deepEqual(report.carried.newly,carried.newly,"Newly carried issuers differ from the evidence");
+  // A member contained for its own filing data is carried too (carried.ts filingCarries), derived here from the reports
+  // not read and the source dates of the statements, as this verifier finds them, with the backed coverage.
+  const filingContained=filingCarries(snapshot.date,[...unmapped.map(unmappedIssue),...savedIssues],priorRegister,coverage);
+  const carried=await verifyCarriedRelease({tree,session:snapshot.date,register,priorRegister,sec,periods,contained:filingContained});
+  assert.deepEqual(report.carried,{periods:report.carried.periods,newly:carried.newly,issuers:Object.keys(carried.carries),
+    contained:Object.keys(filingContained)},"Carried issuers differ from the evidence");
   verifyGates(priorRegister,register,gates,report.coverageChanges);
   const contained=verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
     withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue),...savedIssues],{gates,statements:coverage},members.length,carried.newly);

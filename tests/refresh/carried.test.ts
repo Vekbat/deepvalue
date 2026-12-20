@@ -17,26 +17,27 @@ import savedStore from "@/data/universe/carried.json";
 import manifest from "@/data/universe/manifest.json";
 import { lastSession } from "@/data/reference/exchangeCalendar";
 import {
-  CARRY_ESCALATION_WEEKS, carriedFlag, carriedIssuers, day, holdLead, holdNote, holdSummary, holdTitle, rowHold, type FilingHold,
-  type FilingRegister,
+  CARRY_ESCALATION_WEEKS, carriedFlag, carriedIssuers, day, holdEnds, holdLead, holdNote, holdParts, holdSummary, holdTitle, rowHold,
+  type FilingHold, type FilingRegister,
 } from "@/data/universe/filingHolds";
 import { carriedCompany, carriedRow } from "@/data/universe/carried";
 import { buildSnapshot } from "@/terminal/data";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import {
-  CarriedStore, carriedSummary, carryReasons, nextCarry, nextStore, newlyCarried, verifyCarried, verifyCarriedActivity,
+  CarriedStore, carriedSummary, carryReasons, filingCarries, nextCarry, nextStore, newlyCarried, verifyCarried, verifyCarriedActivity,
   type CarrySources,
 } from "../../scripts/refresh/carried";
-import { contain, verifyContainment } from "../../scripts/refresh/containment";
+import { contain, savedSourceIssue, type Unmapped, unmappedIssue, verifyContainment } from "../../scripts/refresh/containment";
 import { ReviewHold } from "../../scripts/refresh/holds";
 import { checkActivity } from "../../scripts/refresh/liveFilings";
 import { checkCarriedRow, checkCarriedStore } from "../../scripts/refresh/manifest";
 import { overrideHolds, pinnedPeriods } from "../../scripts/refresh/overrideGuards";
-import { carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS } from "../../scripts/refresh/pendingFilings";
+import { carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, SOURCE_DATES } from "../../scripts/refresh/pendingFilings";
 import { proposalReview } from "../../scripts/refresh/proposalReview";
 import { Activity, inspectActivity, windowComplete } from "../../scripts/refresh/secActivity";
 import { SecProbeReport, type Identity } from "../../scripts/refresh/secProbe";
-import { derivedRegister, registerDifferences } from "../../scripts/refresh/verifyProposal";
+import { derivedRegister, proposalCoverage, registerDifferences } from "../../scripts/refresh/verifyProposal";
+import type { Issue } from "../../scripts/refresh/liveStage";
 
 vi.mock("server-only", () => ({}));
 
@@ -168,7 +169,7 @@ describe("SYY, whose SEC identity changed (Dec 18 2026)", () => {
       r.issuers.push({ ticker: other, held: { asOf: previous, price: row.price, value: row.value, method: row.method, gap: row.gap }, events: [],
         carry: { since: session, reasons: [{ kind: "override", basis: pinnedPeriods.NVDA[1], through: pinnedPeriods.NVDA[0], period: null }], from: null } });
       r.issuers.sort((a, b) => a.ticker.localeCompare(b.ticker));
-    }) }, new RegExp(other + " is carried without an identity or mapping condition this run"));
+    }) }, new RegExp(other + " is carried without an identity, mapping rule or filing containment condition this run"));
 
     // The store must hold main's published bytes: one byte more, another row value, or this week's company file is rejected,
     // even with the register's digests rewritten to match it.
@@ -289,7 +290,7 @@ describe("a reviewed mapping rule that stopped applying", () => {
     expect(verifyCarried({ session, register, prior: published, sec, periods, store, priorStore, sources }).newly).toEqual(["NVDA"]);
     // The verifier reads the periods from the candidate: a rule that still applies carries nothing.
     expect(() => verifyCarried({ session, register, prior: published, sec, periods: savedPeriods, store, priorStore, sources }))
-      .toThrow(/NVDA is carried without an identity or mapping condition this run/);
+      .toThrow(/NVDA is carried without an identity, mapping rule or filing containment condition this run/);
     // The proposal review names it for information only where the register carries it; otherwise it holds, as on main.
     const findings = (r?: PendingFilings) => proposalReview({ rows: [], coverageChanges: [], withheld: [], holds: [], register: r }, periods, "id", [])
       .findings.filter(f => f.step === "financials").map(f => f.severity);
@@ -355,4 +356,155 @@ describe("what still holds the whole release", () => {
     // An incomplete window is never complete because an issuer was carried.
     expect(windowComplete({ ...window, checked: window.checked - 1 })).toBe(false);
   }, 60_000);
+});
+
+// PR #44 (claude/verify-register 7d5fc0d4) contains a member for its own filing data instead of stopping the stage: a report
+// the mapping could not read (liveFilings.ts checkMapped, e.g. a figure ending after the filing it cites was filed) and
+// saved statements with a figure no filing can date (SOURCE_DATES). There it is withheld at its held headline with this
+// week's quote beside it. Under the owner policy it is carried forward from its last good release and flagged, like SYY.
+describe("a member PR #44 contains for its own filing data", () => {
+  const subject = "MSFT";
+  const cik = manifest.entries.find(e => e.ticker === subject)!.cik;
+  /** A 10-Q the mapping could not read into MSFT's statements this week. */
+  const report: Unmapped["report"] = { cik, accession: cik + "-26-990001", form: "10-Q", filed: addDays(session, -4),
+    accepted: addDays(session, -4) + "T20:00:00.000Z", period: addDays(session, -18) };
+  const unread = (t = subject, r = report): Issue => unmappedIssue({ ticker: t, subject: "mapping", report: r });
+  const none = () => null;
+  /** This week's register, store and carries as the stage builds them: the carries first, the containment after it. */
+  async function staged(issues: readonly Issue[], statements: (t: string) => ReturnType<typeof none> | { covers: { form: string; accession: string; period: string } | null } = none,
+    prior = published, store = priorStore, at = session) {
+    const { rows, sources } = await release();
+    const contained = filingCarries(at, issues, prior, statements);
+    const { reasons } = carryReasons(probe([], [], at, prior.asOf), savedPeriods, contained);
+    const carries = nextCarry(at, reasons, prior, sources);
+    const decision = contain(at, issues, prior, { gates: {}, statements }, members, newlyCarried(carries, at));
+    const register = nextRegister(at, carriedReview(prior), prior, { date: prior.asOf, rows }, decision.checks, carries);
+    return { contained, carries, decision, register, store: nextStore(at, carries, store, sources), rows, sources };
+  }
+
+  it("carries a member whose report could not be mapped, where PR #44 alone withheld it with a fresh quote", async () => {
+    const check = { kind: "report", subject: "mapping", report, since: session };
+    expect(filingCarries(session, [unread()], published, none)).toEqual({ [subject]: [{ kind: "contained", check }] });
+    // What 7d5fc0d4 does: the containment alone, no carry (the issuer would show this week's quote beside held values).
+    expect(carryReasons(probe([]), savedPeriods).reasons[subject]).toBeUndefined();
+    expect(contain(session, [unread()], published, { gates: {}, statements: none }, members).checks).toEqual({ [subject]: [check] });
+
+    const { carries, decision, register, store, rows } = await staged([unread()]);
+    const text = readFileSync(join("src/data/demo", subject + ".json"), "utf8");
+    const row = rows.find(r => r.ticker === subject)!;
+    expect(carries[subject]).toEqual({ since: session, reasons: [{ kind: "contained", check }],
+      from: { asOf: previous, snapshot: sha(text), row: digest(json(row)) } });
+    // Contained and carried at once, counted once toward the limit; nothing else joins the register.
+    expect(decision.newly).toEqual([subject]);
+    expect(decision.release).toEqual([]);
+    expect(register.issuers.map(i => i.ticker)).toEqual([subject]);
+    expect(issuer(register, subject).checks).toEqual([check]);
+    expect(store.issuers[subject].company).toBe(text);
+
+    // The flag: why, and the date its values are from; the check is not repeated as a model review.
+    const hold = issuer(register, subject) as unknown as FilingHold;
+    expect(holdNote(hold, session)).toBe("Not updated this week: The 10-Q for the period ended " + day(report.period) + ", filed " +
+      day(report.filed) + " (SEC " + report.accession + ") could not be read into the statements; the model waits for a report it " +
+      "can read. Values are as of " + day(previous) + ".");
+    expect(holdTitle(hold, session)).toBe("Not updated this week: values as of " + day(previous));
+    expect(holdSummary(hold)).toMatch(/pending filing data review/);
+    expect(holdParts(hold).filter(p => p.label === "Model review")).toEqual([]);
+    expect(holdEnds(hold)).toBe("a 10-Q or 10-K for a period ending on or after " + day(report.period) + " is read into the statements");
+  }, 120_000);
+
+  it("is derived again by the verifier, which rejects a missing, extra or altered filing carry", async () => {
+    const { contained, register, store, sources } = await staged([unread()]);
+    const sec = probe([]);
+    const input = { session, register, prior: published, sec, periods: savedPeriods, contained, store, priorStore, sources };
+    expect(verifyCarried(input).newly).toEqual([subject]);
+    // Carried without this run's containment behind it.
+    expect(() => verifyCarried({ ...input, contained: {} })).toThrow(new RegExp(subject + " is carried without an identity, mapping " +
+      "rule or filing containment condition this run"));
+    // Contained but not carried: the register 7d5fc0d4 writes.
+    const bare = PendingFilings.parse({ ...register, issuers: register.issuers.map(i => { const kept = { ...i }; delete kept.carry; return kept; }) });
+    expect(() => verifyCarried({ ...input, register: bare, store: priorStore })).toThrow(new RegExp(subject + " contained/report/mapping"));
+    // A carry naming a containment the register does not hold.
+    const unbacked = PendingFilings.parse({ ...register, issuers: register.issuers.map(i => { const kept = { ...i }; delete kept.checks; return kept; }) });
+    expect(() => verifyCarried({ ...input, register: unbacked })).toThrow(/which the register does not contain it for/);
+    // Another report in the reason.
+    const moved = structuredClone(register);
+    const reason = issuer(moved, subject).carry!.reasons[0];
+    if (reason.kind === "contained") reason.check.report!.period = addDays(session, -11);
+    expect(() => verifyCarried({ ...input, register: moved })).toThrow(new RegExp(subject + " carry differs from this run's"));
+    // Only a containment of the filing data carries: a model check never does.
+    const model = structuredClone(register);
+    const own = issuer(model, subject);
+    own.checks = [{ kind: "sign", subject: "value", since: session }];
+    own.carry!.reasons = [{ kind: "contained", check: own.checks[0] }];
+    expect(() => PendingFilings.parse(model)).toThrow(/carried for a containment of its model, not its filing data/);
+  }, 120_000);
+
+  it("carries a member whose saved statements give a figure no filing can date, found as the verifier finds it", async () => {
+    // PR #44's fixture: one revenue figure re-dated to end after the 10-Q it cites was filed.
+    const main = () => JSON.parse(readFileSync(join("src/data/demo", subject + ".json"), "utf8")).financials;
+    const bad = main();
+    const revenue = bad.quarterly.incomeStatements.at(-1).revenue.source;
+    revenue.end = addDays(session, -3);
+    const savedIssues: Issue[] = [];
+    const coverage = proposalCoverage({ activity: activity([]), read: [], candidate: () => structuredClone(bad), published: () => bad,
+      session, tickers: [subject], savedIssues });
+    expect(coverage(subject)).toBeNull();
+    expect(savedIssues.map(i => i.containment)).toEqual([{ kind: "check", subject: SOURCE_DATES }]);
+    const check = { kind: "check", subject: SOURCE_DATES, since: session };
+    expect(filingCarries(session, savedIssues, published, coverage)).toEqual({ [subject]: [{ kind: "contained", check }] });
+    const { register } = await staged(savedIssues, coverage);
+    const hold = issuer(register, subject) as unknown as FilingHold;
+    expect(holdNote(hold, session)).toBe("Not updated this week: A figure in the saved statements has dates no filing can give: it " +
+      "cites a filing the statements do not list, or ends after its filing was filed or after the week's close; the model waits " +
+      "for statements it can date. Values are as of " + day(previous) + ".");
+    expect(holdParts(hold).filter(p => p.label === "Model review")).toEqual([]);
+  }, 120_000);
+
+  it("keeps its first week's values and date while contained, and publishes again when the containment ends", async () => {
+    const first = await staged([unread()]);
+    const next = weekAfter(session);
+    // No new failure this week: the unread report's check stays until a report as late is read, and so does the carry.
+    const second = await staged([], none, first.register, first.store, next);
+    expect(second.carries[subject]).toEqual(first.carries[subject]);
+    expect(second.store).toEqual({ ...first.store, asOf: next });
+    expect(newlyCarried(second.carries, next)).toEqual([]);
+    expect(holdNote(issuer(second.register, subject) as unknown as FilingHold, next)).toMatch(/^Not updated this week: /);
+    // A 10-Q for that period or later read into the statements ends both.
+    const covered = () => ({ covers: { form: "10-Q", accession: cik + "-26-990002", period: report.period } });
+    const third = await staged([], covered, first.register, first.store, next);
+    expect(third.carries).toEqual({});
+    expect(third.register.issuers).toEqual([]);
+    // A saved-date containment is raised again each run while the dates are wrong, and ends the run they are not.
+    const dated = [savedSourceIssue(subject, subject + " saved statements have a figure no filing can date")];
+    const once = await staged(dated);
+    expect((await staged([], none, once.register, once.store, next)).carries).toEqual({});
+    expect((await staged(dated, none, once.register, once.store, next)).carries[subject]).toEqual(once.carries[subject]);
+  }, 120_000);
+
+  it("leaves an outside peer contained and holds the release for HCA, as PR #44 does", () => {
+    const outside = Object.keys(JSON.parse(readFileSync("src/data/reference/outside-filings.json", "utf8"))).find(t => !isMember(t))!;
+    const issues = [savedSourceIssue(outside, outside + " saved statements have a figure no filing can date"),
+      savedSourceIssue("HCA", "HCA saved statements have a figure no filing can date")];
+    expect(filingCarries(session, issues, published, none)).toEqual({});
+    const decision = contain(session, issues, published, { gates: {}, statements: none }, members);
+    expect(Object.keys(decision.checks)).toEqual([outside]);
+    expect(decision.release).toEqual(["HCA saved statements have a figure no filing can date"]);
+    expect(() => carryReasons(probe([]), savedPeriods, { HCA: [{ kind: "contained", check: { kind: "check", subject: SOURCE_DATES, since: session } }] }))
+      .toThrow("HCA cannot be carried for contained/check/" + SOURCE_DATES);
+  });
+
+  it("counts toward the containment limit once per issuer, contained and carried alike", () => {
+    const tickers = manifest.entries.map(e => e.ticker).filter(t => !RECEIPT_ISSUERS.includes(t)).slice(0, 11).sort();
+    const issues = tickers.map((t, n) => {
+      const c = manifest.entries.find(e => e.ticker === t)!.cik;
+      return unread(t, { ...report, cik: c, accession: c + "-26-99" + String(n).padStart(4, "0") });
+    });
+    const contained = filingCarries(session, issues, published, none);
+    expect(Object.keys(contained)).toEqual([...tickers].sort());
+    const at = (n: number) => contain(session, issues.slice(0, n), published, { gates: {}, statements: none }, members,
+      Object.keys(contained).slice(0, n));
+    expect(at(10).release).toEqual([]);
+    expect(at(11).release[0]).toBe("11 issuers newly contained or carried in one run, more than 10 or 3% of " + members + " members: " +
+      [...tickers].sort().join(", "));
+  });
 });
