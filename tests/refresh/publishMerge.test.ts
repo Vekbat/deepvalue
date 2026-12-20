@@ -102,7 +102,7 @@ function merge(scenario: "clean" | "held" | "refuse") {
   put("temp/output", "");
   const result = spawnSync(process.execPath, ["--import", join(root, "fetch.mjs"), join(process.cwd(), "scripts/refresh/publish.mjs"), "merge"], {
     cwd: root, encoding: "utf8", timeout: 60_000, env: {
-      PATH: join(root, "bin") + ":" + dirname(process.execPath) + ":" + process.env.PATH, HOME: root, TMPDIR: root,
+      NODE_ENV: "test", PATH: join(root, "bin") + ":" + dirname(process.execPath) + ":" + process.env.PATH, HOME: root, TMPDIR: root,
       GIT_CONFIG_NOSYSTEM: "1", SCENARIO: scenario, GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "Vekbat/deepvalue",
       GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "schedule", GITHUB_SHA: base, GITHUB_RUN_ID: "50630870640",
       RUNNER_TEMP: join(root, "temp"), GITHUB_STEP_SUMMARY: join(root, "temp/summary.md"), GITHUB_OUTPUT: join(root, "temp/output"),
