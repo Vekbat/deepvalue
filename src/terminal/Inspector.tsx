@@ -885,7 +885,8 @@ function Issuer({
             <PeerTest row={row} group={group} selected={selected} names={names} choose={omit} explain={explain} />
           )}
           {detail && !group && row.kind === "operating" && !row.note?.startsWith("Valuation withheld") && (
-            <p>No saved peer set is available.</p>
+            // A carried row's peer value is its last good release's; the peer test is not rebuilt on this week's peers.
+            <p>{row.carriedAsOf ? "The peer test is not rebuilt while " + row.ticker + " is not updated: the peer value above is the one published " + longDate(row.carriedAsOf) + "." : "No saved peer set is available."}</p>
           )}
           <details className="dv-issuer-evidence" ref={evidence}>
             <summary>

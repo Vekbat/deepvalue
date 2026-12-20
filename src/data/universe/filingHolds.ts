@@ -41,7 +41,8 @@ export type ReportCitation = { cik: string; accession: string; form: string; fil
  * - beta: a beta input moved the value or a peer beta beyond the review limit (`subject`, the input: "valuation" for
  *   the beta step over its limit, "headline" for a move over 10% the beta inputs drove);
  * - report: a newly filed 10-Q or 10-K did not tie, could not be read, or came with a second report (`subject` "tie",
- *   "mapping" or "multiple"; `report`). Each unread report is its own check.
+ *   "mapping" or "multiple"), or an amended or transition report was filed (`subject` "form"; `report`). Each unread
+ *   report is its own check.
  */
 export type ContainmentKind = "method" | "check" | "availability" | "sign" | "beta" | "report";
 export type Containment = {
@@ -81,7 +82,9 @@ export const carryReasonKey = (reason: CarryReason): string => reason.kind === "
  * release's date and the digests of the company file and Terminal row it published, which the release stores byte for
  * byte). `from` is null when it had no good published values to keep: it is then withheld instead, with the reason.
  */
-export type Carry = { since: string; reasons: CarryReason[]; from: { asOf: string; snapshot: string; row: string } | null };
+export type Carry = { since: string; reasons: CarryReason[]; from: { asOf: string; snapshot: string; row: string } | null;
+  /** While an identity reason leaves its SEC submissions unread: the release through which they were last read. */
+  observed?: string };
 export type FilingHold = {
   ticker: string;
   /** Null only for an outside peer, which has no published valuation of its own. */
@@ -134,8 +137,13 @@ export const carriedFrom = (hold: Pick<FilingHold, "carry"> | null | undefined):
  * Every member the release carries (scripts/refresh/carried.ts), in ticker order: the date its values are from (null where
  * it had none to carry and is withheld) and the run that first carried it. The status API and the market dates list them.
  */
-export function carriedIssuers(from: FilingRegister = saved): { ticker: string; asOf: string | null; since: string }[] {
-  return from.issuers.filter(i => i.carry).map(i => ({ ticker: i.ticker, asOf: i.carry!.from?.asOf ?? null, since: i.carry!.since }));
+/** The saved release's date: its register's. */
+export const savedRegisterDate = (): string => saved.asOf;
+export function carriedIssuers(from: FilingRegister = saved): { ticker: string; asOf: string | null; since: string; flag: string; reasons: string[] }[] {
+  return from.issuers.filter(i => i.carry).map(i => ({
+    ticker: i.ticker, asOf: i.carry!.from?.asOf ?? null, since: i.carry!.since,
+    flag: i.carry!.from ? carriedFlag(i.carry!, from.asOf) : "Withheld", reasons: i.carry!.reasons.map(carryReasonText),
+  }));
 }
 /** A check's identity within its issuer: its kind and subject, and for an unread report its accession, so every unread
  * report of an issuer is kept (scripts/refresh/pendingFilings.ts checkKey). */
@@ -322,6 +330,8 @@ export function containmentText(check: Containment): string {
         "are not both reported. It is not read into the statements.";
       if (check.subject === "multiple") return report + " came in the same week as another periodic report. Neither is read " +
         "into the statements.";
+      if (check.subject === "form") return report + " is an amended or transition report, which the model does not read " +
+        "automatically. It is not read into the statements.";
       return report + " could not be read into the statements.";
     }
   }
@@ -375,6 +385,12 @@ export function carriedWeeks(carry: Pick<Carry, "since">, asOf: string): number 
 export function carriedFlag(carry: Pick<Carry, "since">, asOf: string): string {
   const weeks = carriedWeeks(carry, asOf);
   return weeks >= CARRY_ESCALATION_WEEKS ? "Not updated for " + weeks + " weeks" : "Not updated this week";
+}
+
+/** A carried issuer's date stamp (MarketDate): the date its values are from and its flag; undefined for any other hold. */
+export function carriedStamp(hold: FilingHold | null | undefined, asOf: string = saved.asOf): { asOf: string; flag: string } | undefined {
+  const from = carriedFrom(hold);
+  return from ? { asOf: from.asOf, flag: carriedFlag(hold!.carry!, asOf) } : undefined;
 }
 
 /**
@@ -535,5 +551,15 @@ export function publishedRow<T extends {
   return {
     ...row, state: "review", note: holdNote(hold), value: null, method: null, gap: null,
     ...(row.valuation ? { valuation: { dcf: null, evEbitda: null, priceEarnings: null, review: holdReason(hold) } } : {}),
+    // Carried without good values to keep (`from: null`): withheld with no close at all, never this week's beside it.
+    ...(withheldCarry(hold) ? Object.fromEntries(PRICED.filter(k => k in row).map(k => [k, null])) : {}),
   };
 }
+/** A row's figures that rest on its close: what a carry with no good values to keep shows none of (withheldCarry). */
+export const PRICED = ["price", "marketCap", "evEbitda", "priceEarnings", "priceToBook", "dividendYield", "priceToFfo", "enterprise",
+  "evSales", "fcfYield", "dispersion"] as const;
+/**
+ * Whether a hold is a carry with no good values to keep (its last release withheld it): the issuer is withheld, and no
+ * surface shows a close for it, neither the one last published (its hold's held values say that, dated) nor this week's.
+ */
+export const withheldCarry = (hold: Pick<FilingHold, "carry"> | null | undefined): boolean => !!hold?.carry && !hold.carry.from;

@@ -9,6 +9,7 @@ import type { Issue } from "./liveStage";
 import { pinnedPeriods } from "./overrideGuards";
 import { isMarketDate } from "./marketData";
 import type { SecProbeReport } from "./secProbe";
+import { resumedWindows } from "./secActivity";
 
 /**
  * Carried issuers (owner policy, Dec 20 2026: "never hold the whole release because of one company unless it breaks the
@@ -38,22 +39,36 @@ export const carriedPath = "universe/carried";
 
 const day = z.iso.date();
 const ticker = z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/);
-/** The stored values: each carried issuer's published company file (its text) and Terminal row (src/data/universe/carried.ts). */
+/** The US ten-year Treasury yield a release valued its members on (src/data/reference/yields.json USD). */
+const RiskFree = z.strictObject({
+  value: z.number().min(-0.05).max(0.5), asOf: day, source: z.string().min(1), url: z.url({ protocol: /^https$/ }),
+});
+/**
+ * The stored values: each carried issuer's published company file (its text), Terminal row and the risk-free rate its
+ * release valued it on, all from that release (src/data/universe/carried.ts). Every member reports in US dollars
+ * (manifest.ts), so no exchange rate is carried.
+ */
 export const CarriedStore = z.strictObject({
   schema: z.literal(1),
   asOf: day,
   issuers: z.record(ticker, z.strictObject({
     company: z.string().min(2).max(2 * 1024 * 1024),
     row: z.record(z.string(), z.unknown()).refine(row => typeof row.ticker === "string"),
+    riskFree: RiskFree,
   })),
 }).superRefine((store, ctx) => {
-  for (const [t, { row }] of Object.entries(store.issuers))
+  for (const [t, { row, riskFree }] of Object.entries(store.issuers)) {
     if (row.ticker !== t) ctx.addIssue({ code: "custom", message: t + " carries another issuer's row" });
+    if (riskFree.asOf > store.asOf) ctx.addIssue({ code: "custom", message: t + " carries a rate dated after its release" });
+  }
 });
 export type CarriedStore = z.infer<typeof CarriedStore>;
 
-/** The prior release's own published values for an issuer newly carried: its company file's text and its Terminal row. */
-export type CarrySources = { company(ticker: string): string; row(ticker: string): unknown };
+/**
+ * The prior release's own published values for an issuer newly carried: its company file's text, its Terminal row and
+ * the release's risk-free rate (its reference/yields.json USD entry).
+ */
+export type CarrySources = { company(ticker: string): string; row(ticker: string): unknown; riskFree(): z.infer<typeof RiskFree> };
 
 /** The pinned CIKs whose SEC filings are not read this run: every symbol the directory comparison could not confirm. */
 export function identityCiks(sec: Pick<SecProbeReport, "identities">): Set<string> {
@@ -130,7 +145,9 @@ export function nextCarry(session: string, reasons: Readonly<Record<string, read
     const before = prior.issuers.find(i => i.ticker === t);
     const from = before?.carry ? before.carry.from : before ? null
       : { asOf: prior.asOf, snapshot: sha(sources.company(t)), row: digest(json(sources.row(t))) };
-    out[t] = { since: before?.carry?.since ?? session, reasons: [...list], from };
+    // An identity reason leaves its submissions unread from this run: they were last read through main's release.
+    const observed = list.some(r => r.kind === "identity") ? before?.carry?.observed ?? prior.asOf : undefined;
+    out[t] = { since: before?.carry?.since ?? session, reasons: [...list], from, ...(observed ? { observed } : {}) };
   }
   return out;
 }
@@ -138,8 +155,10 @@ export function nextCarry(session: string, reasons: Readonly<Record<string, read
 const json = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 /**
- * The store this run publishes: for each issuer carried with values, its company file text and Terminal row, kept from
- * main's store while the carry continues, or taken from main's release when it starts. Every entry matches its digests.
+ * The store this run publishes: for each issuer carried with values, its company file text, Terminal row and risk-free
+ * rate, kept from main's store while the carry continues, or taken from main's release when it starts. Every entry
+ * matches its digests. With nothing carried this run or before, main's store is published unchanged: an empty store is
+ * not rewritten each week (its date is then the last release that carried anything, or the first).
  */
 export function nextStore(session: string, carries: Readonly<Record<string, Carry>>, priorStore: CarriedStore,
   sources: CarrySources): CarriedStore {
@@ -147,12 +166,16 @@ export function nextStore(session: string, carries: Readonly<Record<string, Carr
   for (const [t, carry] of Object.entries(carries).sort(([a], [b]) => a.localeCompare(b))) {
     if (!carry.from) continue;
     const entry = carry.since === session
-      ? { company: sources.company(t), row: json(sources.row(t)) as CarriedStore["issuers"][string]["row"] }
+      ? { company: sources.company(t), row: json(sources.row(t)) as CarriedStore["issuers"][string]["row"], riskFree: sources.riskFree() }
       : priorStore.issuers[t];
     assert(entry, t + " carry continues without its stored values");
     assert(sha(entry.company) === carry.from.snapshot && digest(entry.row) === carry.from.row,
       t + " carried values differ from the release they are carried from");
     issuers[t] = entry;
+  }
+  if (!Object.keys(issuers).length && !Object.keys(priorStore.issuers).length) {
+    assert(priorStore.asOf <= session, "Main's carried values are dated after this run");
+    return CarriedStore.parse(priorStore);
   }
   return CarriedStore.parse({ schema: 1, asOf: session, issuers });
 }
@@ -163,9 +186,11 @@ export const newlyCarried = (carries: Readonly<Record<string, Carry>>, session: 
 
 /**
  * The SEC submissions this run did not read must be exactly those of the issuers whose identity it could not confirm
- * (secActivity.ts `carried`): a carry never hides another issuer's filings.
+ * (secActivity.ts `carried`): a carry never hides another issuer's filings. And each issuer main's release left unread
+ * (`prior`, its identity carries) whose identity this run confirms again is read from the release through which it was
+ * last read (secActivity.ts resumedWindows), never from main's release alone, so no filing made while it was unread is lost.
  */
-export function verifyCarriedActivity(sec: Pick<SecProbeReport, "identities" | "activity">) {
+export function verifyCarriedActivity(sec: Pick<SecProbeReport, "identities" | "activity">, prior: Parameters<typeof resumedWindows>[0]) {
   const activity = sec.activity;
   assert(activity, "Missing SEC submissions window");
   const skipped = new Set(activity.carried ?? []);
@@ -174,6 +199,8 @@ export function verifyCarriedActivity(sec: Pick<SecProbeReport, "identities" | "
   assert.equal(skipped.size, ciks.size, "The SEC submissions left unread differ from the identities not confirmed");
   for (const cik of ciks) assert([...skipped].some(symbol => pinnedIdentity(symbol, cik)),
     "CIK " + Number(cik) + " was read though its SEC identity is not confirmed");
+  assert.deepEqual(activity.resumed ?? [], resumedWindows(prior, ciks).map(({ symbol, previous }) => ({ symbol, previous })),
+    "The SEC submissions read again differ from the identity carries main's release ends");
 }
 
 /**
@@ -186,7 +213,7 @@ export function verifyCarried(input: { session: string; register: PendingFilings
   sec: Pick<SecProbeReport, "identities" | "activity">; periods: Readonly<Record<string, string | undefined>>;
   contained?: Readonly<Record<string, readonly CarryReason[]>>; store: unknown; priorStore: unknown; sources: CarrySources }) {
   const register = PendingFilings.parse(input.register), prior = PendingFilings.parse(input.prior);
-  verifyCarriedActivity(input.sec);
+  verifyCarriedActivity(input.sec, input.prior);
   const { reasons, release } = carryReasons(input.sec, input.periods, input.contained);
   assert.deepEqual(release, [], "The release holds: " + release.join("; "));
   const want = nextCarry(input.session, reasons, prior, input.sources);

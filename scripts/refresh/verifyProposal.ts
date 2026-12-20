@@ -11,7 +11,7 @@ import { verifyTree } from "./tree";
 import { weeklyPolicy } from "./policy";
 import { ciReceipts,computationReceipts } from "./checkReceipts";
 import { proposalReview } from "./proposalReview";
-import { pinnedPeriods } from "./overrideGuards";
+import { pastRule, pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
@@ -24,7 +24,7 @@ import { readableReports, reportTicker } from "./liveFilings";
 import { backedStatements, type Coverage } from "./coverage";
 import { type Activity, activityCounts, reportKey, reviewCounts, windowComplete } from "./secActivity";
 import { carryReasons, type CarrySources, filingCarries, verifyCarried } from "./carried";
-import { SecProbeReport } from "./secProbe";
+import { IDENTITY_EVIDENCE, IdentityEvidence, replayIdentities, SecProbeReport } from "./secProbe";
 import { compare, compareCoverage, coverageReasons, type Move, operatorFindings, requiredReasons } from "./moves";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -70,6 +70,7 @@ export async function verifyCarriedRelease(input:{tree:string;session:string;reg
   const sources:CarrySources={
     company:t=>show("HEAD","src/data/demo/"+t+".json"),
     row:t=>{ const row=rows.find(r=>r.ticker===t); assert(row,t+" missing from main's Terminal"); return row; },
+    riskFree:()=>JSON.parse(show("HEAD","src/data/reference/yields.json")).USD,
   };
   return verifyCarried({session:input.session,register:input.register,prior:input.priorRegister,sec:input.sec,periods:input.periods,
     contained:input.contained,store:JSON.parse(show(input.tree,"src/data/universe/carried.json")),priorStore:JSON.parse(show("HEAD","src/data/universe/carried.json")),
@@ -246,6 +247,12 @@ export function verifyReports(activity:Activity,read:readonly PeriodicTarget[],f
       !failures.has(id),row.ticker+" "+row.report.accession+" is not a readable report of this window");
     failures.set(id,row);
   }
+  // A reviewed mapping rule applies through one period (overrideGuards.ts pastRule): a pinned issuer's report for any
+  // other is never read, whatever the candidate's statements cite. Checked here on its own, not taken from the stage.
+  for(const [id,report] of readableBy) {
+    const past=pastRule(reportTicker(report),report.reports[0].target);
+    assert(!past || failures.has(id),past+", but the candidate reads it");
+  }
   // Read: exactly the readable reports that did not fail, each once.
   const reading=new Set(filings.map(reportKey));
   assert.equal(reading.size,filings.length,"A report is read twice");
@@ -274,7 +281,11 @@ export function reportsRead(activity:Activity,read:readonly {cik:string;accessio
   const byTicker=new Map<string,PeriodicTarget[]>();
   for(const report of readableReports(activity.changes).reports) {
     const target=report.reports[0].target;
-    if(reading.has(reportKey(target))) byTicker.set(reportTicker(report),[...byTicker.get(reportTicker(report)) ?? [],target]);
+    if(!reading.has(reportKey(target))) continue;
+    // Coverage never advances on a report past a reviewed mapping rule (pastRule), however it got here.
+    const past=pastRule(reportTicker(report),target);
+    assert(!past,past+", but the candidate reads it");
+    byTicker.set(reportTicker(report),[...byTicker.get(reportTicker(report)) ?? [],target]);
   }
   return byTicker;
 }
@@ -293,6 +304,20 @@ export function proposalCoverage(input:{activity:Activity;read:readonly {cik:str
     session:input.session,invalidSaved:input.savedIssues ? (ticker,reason)=>input.savedIssues!.push(savedSourceIssue(ticker,reason)) : undefined});
   for(const ticker of [...new Set([...input.tickers,...read.keys()])].sort()) coverage(ticker);
   return coverage;
+}
+
+/**
+ * The stage's record of this run's carries (the evidence's `carried`), against what this verifier derived: the issuers
+ * newly carried, carried and contained, and each member's saved period read from the candidate's own statements
+ * (`company`), never from the record itself (on a81ec276 the periods were compared with themselves).
+ */
+export function verifyCarriedEvidence(recorded:unknown,members:readonly string[],company:(ticker:string)=>unknown,
+  derived:{newly:string[];issuers:string[];contained:string[]}) {
+  const periods=Object.fromEntries(members.flatMap(t=>{
+    const period=(company(t) as {source?:{latestFiledPeriod?:string}}|null)?.source?.latestFiledPeriod;
+    return period===undefined ? [] : [[t,period]];
+  }));
+  assert.deepEqual(recorded,{periods,...derived},"Carried issuers differ from the evidence");
 }
 
 type Headline = Parameters<typeof compare>[0][number] & { gap?: number | null };
@@ -384,7 +409,7 @@ export function verifyWithheld(activity:Activity,prior:PendingFilings,listed:rea
   return withheld;
 }
 
-const unread=z.strictObject({ticker:z.string(),subject:z.enum(["tie","mapping","multiple"]),report:PeriodicEntry});
+const unread=z.strictObject({ticker:z.string(),subject:z.enum(["tie","mapping","multiple","form"]),report:PeriodicEntry});
 const entered=z.strictObject({ticker:z.string(),check:Check});
 const explained=entered.extend({reason:z.string()});
 export const ContainmentEvidence=z.strictObject({
@@ -464,6 +489,9 @@ async function main() {
   const sec=containment.sec;
   assert(sec.success && sec.activity && sec.activity.previous===previous.date && sec.activity.session===snapshot.date &&
     windowComplete(sec.activity),"Incomplete SEC submissions window");
+  // Which pinned symbols the directory confirms, replayed from the directory bytes the report's digest binds and the
+  // successor pages the notes cite (secProbe.ts IdentityEvidence), never taken from the report's own claim.
+  replayIdentities(sec,IdentityEvidence.parse(JSON.parse(readFileSync(join(home,"proposal",IDENTITY_EVIDENCE),"utf8"))));
   assert.deepEqual(activityCounts(sec.activity),report.counts,"SEC counts differ from the activity");
   assert.equal(report.rows.length,snapshot.companies);
   assert.deepEqual(report.rows.map((r:{ticker:string})=>r.ticker).sort(),members.sort());
@@ -478,8 +506,12 @@ async function main() {
   // as main publishes them, from this checkout.
   const show=(path:string)=>JSON.parse(execFileSync("git",["show",tree+":"+path],{encoding:"utf8",maxBuffer:16*1024*1024}));
   let outside:Record<string,SavedStatements>|undefined, published:Record<string,SavedStatements>|undefined;
+  const candidates=new Map<string,SavedStatements>();
   const company=(ticker:string):SavedStatements|null=>{
-    if(members.includes(ticker)) return show("src/data/demo/"+ticker+".json").financials;
+    if(members.includes(ticker)) {
+      if(!candidates.has(ticker)) candidates.set(ticker,show("src/data/demo/"+ticker+".json").financials);
+      return candidates.get(ticker)!;
+    }
     outside??=show("src/data/reference/outside-filings.json") as Record<string,SavedStatements>;
     return outside[ticker] ?? null;
   };
@@ -524,8 +556,8 @@ async function main() {
   // not read and the source dates of the statements, as this verifier finds them, with the backed coverage.
   const filingContained=filingCarries(snapshot.date,[...unmapped.map(unmappedIssue),...savedIssues],priorRegister,coverage);
   const carried=await verifyCarriedRelease({tree,session:snapshot.date,register,priorRegister,sec,periods,contained:filingContained});
-  assert.deepEqual(report.carried,{periods:report.carried.periods,newly:carried.newly,issuers:Object.keys(carried.carries),
-    contained:Object.keys(filingContained)},"Carried issuers differ from the evidence");
+  verifyCarriedEvidence(report.carried,members,company,{newly:carried.newly,issuers:Object.keys(carried.carries),
+    contained:Object.keys(filingContained)});
   verifyGates(priorRegister,register,gates,report.coverageChanges);
   const contained=verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
     withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue),...savedIssues],{gates,statements:coverage},members.length,carried.newly);

@@ -23,16 +23,22 @@ interface PeerMultiplesFile {
   description: string;
   priceDate: string | null;
   written: string;
+  /** Every saved company's own figures at this release's close. */
   companies: Record<string, SeededPeer>;
+  /**
+   * An issuer the release carries (scripts/refresh/carried.ts), as a peer: its last good release's figures, dated by
+   * `carriedAsOf` and flagged. Absent when none is carried.
+   */
+  carried?: Record<string, SeededPeer>;
 }
 
 const FILE = file as unknown as PeerMultiplesFile;
 
-/** The saved figures for each of these peers that has them, by ticker, without the multiples. */
+/** The saved figures for each of these peers that has them, by ticker, without the multiples (peerMultiples). */
 export function seededPeers(tickers: readonly string[]): Record<string, PeerData> {
   const out: Record<string, PeerData> = {};
   for (const ticker of tickers) {
-    const entry = FILE.companies[ticker.toUpperCase()];
+    const entry = peerMultiples(ticker);
     if (!entry) continue;
     const { multiples: _multiples, ...peer } = entry;
     void _multiples;
@@ -41,9 +47,20 @@ export function seededPeers(tickers: readonly string[]): Record<string, PeerData
   return out;
 }
 
-/** A saved company's own comparables figures and the multiples they give at its saved price; null where it has none. */
+/**
+ * A saved company's own comparables figures and the multiples they give at this release's close; null where it has
+ * none. For the company itself: its own model, its Terminal row and the reconciliation. Never a peer's (peerMultiples).
+ */
 export function savedMultiples(ticker: string): SeededPeer | null {
   return FILE.companies[ticker.toUpperCase()] ?? null;
+}
+
+/**
+ * A company's figures as another company's peer or benchmark: a carried issuer's last good release's (dated, flagged),
+ * never this week's close on its old statements; otherwise its own (savedMultiples).
+ */
+export function peerMultiples(ticker: string): SeededPeer | null {
+  return FILE.carried?.[ticker.toUpperCase()] ?? savedMultiples(ticker);
 }
 
 /** The day the saved multiples' prices are from. */

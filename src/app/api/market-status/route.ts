@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { freshness } from "@/data/reference/exchangeCalendar";
-import { CARRIED_LISTED, MarketManifest, MarketStatus } from "@/data/marketStatus";
+import { CARRIED_LIST, CARRIED_LISTED, MarketManifest, MarketStatus } from "@/data/marketStatus";
 import { carriedIssuers } from "@/data/universe/filingHolds";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,8 @@ export async function GET() {
     const carried = carriedIssuers();
     return Response.json(MarketStatus.parse({
       ...data, ...freshness(data.date,new Date()), revision: process.env.VERCEL_GIT_COMMIT_SHA || null,
-      carried: { count: carried.length, issuers: carried.slice(0, CARRIED_LISTED) },
+      carried: { count: carried.length, issuers: carried.slice(0, CARRIED_LISTED).map(({ ticker, asOf, since }) => ({ ticker, asOf, since })),
+        list: CARRIED_LIST },
     }), { headers });
   } catch {
     return Response.json({error:"Market status unavailable"},{status:503,headers});

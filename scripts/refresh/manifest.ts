@@ -61,7 +61,8 @@ export function checkMultiples(p: SeededPeer) {
  */
 export function checkCarriedStore(register: PendingFilings, data: unknown, date: string): CarriedStore {
   const store = CarriedStore.parse(data);
-  assert.equal(store.asOf,date,"Carried values are from another release");
+  // An empty store is left as the last release that wrote it (carried.ts nextStore); one that carries is this release's.
+  assert(Object.keys(store.issuers).length ? store.asOf === date : store.asOf <= date,"Carried values are from another release");
   const carriedWith = register.issuers.filter(i => carriedFrom(i)).map(i => i.ticker);
   assert.deepEqual(Object.keys(store.issuers).sort(),carriedWith,"Carried values differ from the issuers carried");
   for (const t of carriedWith) {
@@ -96,8 +97,9 @@ export function marketManifest(screen: Snapshot) {
   const peers = read<SavedPeers>("demo/peers").peers;
   const required = outsidePeers(tickers);
   assert.deepEqual(Object.keys(peers).sort(),required,"Outside peer coverage");
-  const operating = read<{priceDate:string;companies:Record<string,SeededPeer>}>("reference/peer-multiples");
-  const others = read<{priceDate:string;companies:Record<string,{price:number;priceAsOf:string;ticker:string}>}>("reference/kind-peer-figures");
+  type Priced = {price:number;priceAsOf:string;ticker:string;carriedAsOf?:string};
+  const operating = read<{priceDate:string;companies:Record<string,SeededPeer>;carried?:Record<string,SeededPeer>}>("reference/peer-multiples");
+  const others = read<{priceDate:string;companies:Record<string,Priced>;carried?:Record<string,Priced>}>("reference/kind-peer-figures");
   assert(operating.priceDate === date && others.priceDate === date,"Peer dates");
   assert.deepEqual([...Object.keys(operating.companies),...Object.keys(others.companies)].sort(), [...tickers,...required].sort(), "Peer file membership");
   // Each member's close this week, from its company file: a carried issuer's Terminal row shows its last good release's.
@@ -125,10 +127,22 @@ export function marketManifest(screen: Snapshot) {
   }
   for (const { ticker, held } of register.issuers)
     assert(held ? byId.has(ticker) : required.includes(ticker), ticker + " withheld issuer outside the release");
+  // A carried issuer is a peer exactly as its last good release published it (peer-multiples.ts `carried`): that
+  // release's close, dated. Its own figures, which only its own unpublished model reads, stay at this week's close.
+  const carriedPeers = Object.keys({...operating.carried,...others.carried}).sort();
+  assert.deepEqual(carriedPeers,register.issuers.filter(i => carriedFrom(i)).map(i => i.ticker).sort(),"Carried peers");
+  for (const t of carriedPeers) {
+    const p = (operating.carried?.[t] ?? others.carried?.[t]) as Priced;
+    const from = carriedFrom(register.issuers.find(i => i.ticker === t))!;
+    const carried = JSON.parse(store.issuers[t].company) as CompanySnapshot;
+    assert(p.ticker === t && p.price === carried.quote?.price && p.priceAsOf === from.asOf && p.carriedAsOf === from.asOf,t + " carried peer");
+    assert(!!operating.carried?.[t] === !!operating.companies[t],t + " carried peer of another kind");
+    if (operating.carried?.[t]) checkMultiples(operating.carried[t]);
+  }
   for (const t of [...tickers,...required]) {
-    const p = operating.companies[t] ?? others.companies[t];
+    const p = (operating.companies[t] ?? others.companies[t]) as Priced;
     const q: { price: number | null } = peers[t] ? checkQuote(peers[t].quote,t,date) : { price: closes.get(t)! };
-    assert(p.ticker === t && p.price === q.price && p.priceAsOf === date,t + " stale peer");
+    assert(p.ticker === t && p.price === q.price && p.priceAsOf === date && p.carriedAsOf === undefined,t + " stale peer");
     if (operating.companies[t]) checkMultiples(operating.companies[t]);
     if (peers[t]) {
       const source = peers[t].figures.sources?.dilutedShares;

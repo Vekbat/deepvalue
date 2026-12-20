@@ -215,6 +215,7 @@ jobs:
             ${{ runner.temp }}/data.patch
             ${{ runner.temp }}/evidence.json
             ${{ runner.temp }}/filing-documents.json
+            ${{ runner.temp }}/sec-identity.json
           if-no-files-found: error
           retention-days: 7
       # DEEPVALUE_STOP=true is a full stop: this step ends red for every status, so neither the publish job nor the
@@ -241,7 +242,7 @@ jobs:
           elif [[ "$REASON" == duplicate || "$REASON" == active || "$STATE" == current ]]; then
             echo "No new session to publish ($REASON $STATE)." >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$DRY_RUN" == true && -n "$TREE" && "$STAGED" == success && "$UPLOADED" == success ]]; then
-            echo "Dry run complete. Publishing is off (DEEPVALUE_PUBLISH), so nothing was proposed or merged. The candidate tree $TREE is in artifact proposal-$ATTEMPT (data.patch, evidence.json, filing-documents.json)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Dry run complete. Publishing is off (DEEPVALUE_PUBLISH), so nothing was proposed or merged. The candidate tree $TREE is in artifact proposal-$ATTEMPT (data.patch, evidence.json, filing-documents.json, sec-identity.json)." >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$ENABLED" != true || ( -z "$TREE" && "$STATE" != resume ) ]]; then
             echo "No release. Check collection, reconciliation and publication controls." >> "$GITHUB_STEP_SUMMARY"
             exit 1

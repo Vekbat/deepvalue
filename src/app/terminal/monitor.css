@@ -477,6 +477,11 @@
   font-size: 10px;
   line-height: 1.05;
 }
+/* A carried issuer's close is its last good release's: dated under the price, in the flag's colour. */
+.dv-cell small.dv-carried {
+  color: var(--amber);
+  font-weight: 600;
+}
 .dv-terminal .dv-basis {
   display: flex;
   align-items: center;

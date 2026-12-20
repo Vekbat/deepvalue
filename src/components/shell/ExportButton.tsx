@@ -1,6 +1,7 @@
 "use client";
 
 import { companySources } from "@/export/market";
+import { carriedFrom } from "@/data/universe/filingHolds";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
@@ -44,7 +45,7 @@ export function ExportButton() {
         referenceNotes,
         generatedOn: new Date().toISOString().slice(0, 10),
         savedData: sources.demoFinancials,
-        marketSources: companySources(sources, company, quote, comps.peers),
+        marketSources: companySources(sources, company, quote, comps.peers, carriedFrom(lens?.filingHold)?.asOf),
       };
       const [{ buildWorkbook, workbookFileName }, { writeWorkbook }] = await Promise.all([import("@/export/build"), import("@/export/excel")]);
       const bytes = await writeWorkbook(buildWorkbook(input));

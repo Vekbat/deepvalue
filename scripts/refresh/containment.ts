@@ -26,7 +26,7 @@ export function overLimit(count: number, members: number): boolean {
 }
 
 /** A periodic report this run could not read into an issuer's statements (liveFilings.ts unmappedReports, liveStage.ts). */
-export type Unmapped = { ticker: string; subject: "tie" | "mapping" | "multiple"; report: NonNullable<Check["report"]> };
+export type Unmapped = { ticker: string; subject: "tie" | "mapping" | "multiple" | "form"; report: NonNullable<Check["report"]> };
 /** The public receipt requires an unmasked HCA valuation. Other issuers keep their prior filings, peers included. */
 export const savedSourceIssue = (ticker: string, text: string): Issue => ({ ticker, text,
   containment: RECEIPT_ISSUERS.includes(ticker) ? null : { kind: "check", subject: SOURCE_DATES } });
@@ -79,13 +79,16 @@ function stillFails(ticker: string, check: Check, levels: Levels): string | null
   if (check.kind === "check") return levels.gates[ticker]?.includes(check.subject) ? "the check still fails" : null;
   if (check.kind === "report") {
     const covers = levels.statements(ticker)?.covers;
-    return covers && check.report && covers.period >= check.report.period ? null : "no later 10-Q or 10-K is read into the statements yet";
+    // An amended or transition report is never read: it stays until a report for a later period is.
+    const later = covers && check.report && (check.subject === "form" ? covers.period > check.report.period : covers.period >= check.report.period);
+    return later ? null : "no later 10-Q or 10-K is read into the statements yet";
   }
   return null;
 }
 function expiry(check: Check): string {
   if (check.kind === "check") return "this run's model passes the check";
-  if (check.kind === "report") return "the saved statements cover a period ending on or after the report's";
+  if (check.kind === "report") return check.subject === "form" ? "the saved statements cover a period ending after the report's"
+    : "the saved statements cover a period ending on or after the report's";
   return "this run's comparison raises no " + check.kind + " change";
 }
 

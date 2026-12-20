@@ -10,7 +10,7 @@ import { hasSnapshot, UNIVERSE, type UniverseEntry } from "@/data/universe";
 import { displayName, lensNote, shortReason } from "@/data/universe/directory";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { loadCompany } from "@/workspace/load";
-import { kindPeerFigures } from "@/data/reference/kindPeerFigures";
+import { ownKindFigures } from "@/data/reference/kindPeerFigures";
 import { headlineOn } from "@/workspace/headlineBand";
 import { operatingBookAndYield, peerFigures, tradingMetrics } from "@/workspace/peers";
 import { tradingMultiples } from "@/engines/comps/engine";
@@ -107,7 +107,7 @@ async function build(): Promise<ScreenRow[]> {
       const share = spec.shareFigures(company, results, quote);
       // A missing REIT P/E cannot fall back to the REIT model's P/FFO or to peer data.
       const reit = loaded.kind === "reit" ? reitScreenFigures(company, results) : null;
-      const pe = reit ? reit.priceEarnings : share.priceEarnings ?? kindPeerFigures([entry.ticker])[entry.ticker]?.figures.priceEarnings;
+      const pe = reit ? reit.priceEarnings : share.priceEarnings ?? ownKindFigures(entry.ticker)?.figures.priceEarnings;
       rows.push({
         ticker: entry.ticker,
         name: displayName(entry.name),

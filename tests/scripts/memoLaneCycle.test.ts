@@ -118,7 +118,8 @@ let baseline: StaleList;
 beforeAll(() => {
   T = mkdtempSync(join(tmpdir(), "memo-cycle-"));
   // The data and the files fixed by checksum only: never the published index or the rewritten set.
-  for (const path of ["src/data/demo", MEMO_BASIS, HISTORICAL_MEMOS, "src/ai/saved/research-2026-12-08.jsonl"]) {
+  // The carried store too: a carried issuer (src/data/universe/carried.json) opens on the company file it stores.
+  for (const path of ["src/data/demo", "src/data/universe/carried.json", MEMO_BASIS, HISTORICAL_MEMOS, "src/ai/saved/research-2026-12-08.jsonl"]) {
     cpSync(join(ROOT, path), at(path), { recursive: true });
   }
   symlinkSync(join(ROOT, "node_modules"), at("node_modules"));

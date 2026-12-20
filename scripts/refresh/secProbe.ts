@@ -94,6 +94,14 @@ const row = z.strictObject({
   cik_str: z.int().positive().max(9999999999),
   title: z.string().trim().min(1).max(1024),
 });
+/**
+ * The directory comparison: each pinned symbol the directory confirms under its pinned CIK, or not (`blockers`, detailed
+ * in `identities` without the successor's filing), and the SHA-256 of the bytes compared. Pure, so the stage and the
+ * proposal verifier replay it from the bytes the probe kept (replayIdentities).
+ */
+export function classifyDirectory(bytes: Uint8Array) {
+  return compare(bytes);
+}
 function compare(bytes: Uint8Array) {
   const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   if (!data || typeof data !== "object" || Array.isArray(data)) throw Error(errors.invalid);
@@ -199,12 +207,60 @@ const succession = /^8-K12(?:B|G3)(?:\/A)?$/;
 const recent = z.object({ filings: z.object({ recent: z.object({
   form: z.array(z.string()), accessionNumber: z.array(z.string()), filingDate: z.array(z.string()),
 }) }) });
+/** The latest 8-K12B or 8-K12G3 in a registrant's submissions page, or null where there is none or it cannot be read. */
+export function successorFiling(bytes: Uint8Array): Identity["filing"] {
+  try {
+    const { filings: { recent: r } } = recent.parse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
+    const rows = r.form.map((form, i) => ({ form, accession: r.accessionNumber[i], filed: r.filingDate[i] }))
+      .filter(row => succession.test(row.form) && /^\d{10}-\d{2}-\d{6}$/.test(row.accession ?? "") &&
+        z.iso.date().safeParse(row.filed).success)
+      .sort((a, b) => b.filed.localeCompare(a.filed) || b.accession.localeCompare(a.accession));
+    return rows[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What the identity comparison read, kept with the evidence so the stage and the proposal verifier replay it
+ * (replayIdentities): the directory's bytes, whose SHA-256 the probe report records, and each successor registrant's
+ * submissions page the note's filing came from, by CIK. Base64, so the bytes are exactly the ones hashed. Public SEC data.
+ */
+/** Its file, beside the proposal's other evidence (runner temp, uploaded with the proposal). */
+export const IDENTITY_EVIDENCE = "sec-identity.json";
+export const IdentityEvidence = z.strictObject({
+  directory: z.base64(),
+  successors: z.record(cik, z.base64()),
+});
+export type IdentityEvidence = z.infer<typeof IdentityEvidence>;
+/**
+ * Replay the probe's identity classification from the bytes it kept (review round 2: a report naming SYY "missing",
+ * beside the real digest of a directory that lists SYY under its pinned CIK, passed). The directory must hash to the
+ * report's digest, and its comparison must give the report's blockers, identities and match count; each identity's
+ * filing must be the one its successor's kept page gives, and no other page may be kept.
+ */
+export function replayIdentities(report: SecProbeReport, evidence: IdentityEvidence) {
+  const bytes = Buffer.from(evidence.directory, "base64");
+  if (createHash("sha256").update(bytes).digest("hex") !== report.digest) throw Error("SEC directory differs from the report's digest");
+  const { blockers, identities } = compare(bytes);
+  const successors = new Map(Object.entries(evidence.successors));
+  const expected = identities.map(identity => {
+    const page = identity.listed.length === 1 ? successors.get(identity.listed[0].cik) : undefined;
+    return Identity.parse({ ...identity, filing: page === undefined ? null : successorFiling(Buffer.from(page, "base64")) });
+  });
+  const single = new Set(identities.flatMap(i => i.listed.length === 1 ? [i.listed[0].cik] : []));
+  if ([...successors.keys()].some(c => !single.has(c))) throw Error("SEC identity evidence keeps a page no identity names");
+  if (JSON.stringify(report.blockers) !== JSON.stringify(blockers) || report.matched !== baseline.length - blockers.length ||
+      JSON.stringify(report.identities ?? []) !== JSON.stringify(report.success ? expected : []))
+    throw Error("SEC identity classification differs from the directory");
+}
 /**
  * The successor's own record of the change, for the note on the carried issuer's page: the latest 8-K12B or 8-K12G3 in
  * the submissions of the one other registrant the directory now lists for a symbol. Its metadata only, from the fixed SEC
  * host. Anything unreadable leaves `filing` null, and the note names the registrant without it.
  */
-export async function probeSuccessors(identities: readonly Identity[], get = fetch): Promise<Identity[]> {
+export async function probeSuccessors(identities: readonly Identity[], get = fetch,
+  keep: (cik: string, bytes: Uint8Array) => void = () => {}): Promise<Identity[]> {
   assertTrusted();
   const load = secLoader(get)("submissions");
   const out: Identity[] = [];
@@ -212,13 +268,10 @@ export async function probeSuccessors(identities: readonly Identity[], get = fet
     if (identity.listed.length !== 1) { out.push(identity); continue; }
     let filing: Identity["filing"] = null;
     try {
-      const { filings: { recent: r } } = recent.parse(JSON.parse(new TextDecoder("utf-8", { fatal: true })
-        .decode(await load(identity.listed[0].cik))));
-      const rows = r.form.map((form, i) => ({ form, accession: r.accessionNumber[i], filed: r.filingDate[i] }))
-        .filter(row => succession.test(row.form) && /^\d{10}-\d{2}-\d{6}$/.test(row.accession ?? "") &&
-          z.iso.date().safeParse(row.filed).success)
-        .sort((a, b) => b.filed.localeCompare(a.filed) || b.accession.localeCompare(a.accession));
-      filing = rows[0] ?? null;
+      const bytes = await load(identity.listed[0].cik);
+      // Kept for the replay (IdentityEvidence), whatever it gives.
+      keep(identity.listed[0].cik, bytes);
+      filing = successorFiling(bytes);
     } catch (error) {
       // A rate limit or outage stops the run, to be retried; anything else only leaves the note without the filing.
       if (error instanceof Transient) throw error;
@@ -228,7 +281,8 @@ export async function probeSuccessors(identities: readonly Identity[], get = fet
   return out;
 }
 
-export async function probeSec(get = fetch, pause?: (ms: number) => Promise<void>): Promise<SecProbeReport> {
+export async function probeSec(get = fetch, pause?: (ms: number) => Promise<void>,
+  keep: (bytes: Uint8Array) => void = () => {}): Promise<SecProbeReport> {
   assertTrusted();
   const report = (error: SecProbeReport["error"], digest: string | null = null, blockers: string[] = [],
     identities: Identity[] = []) =>
@@ -241,7 +295,10 @@ export async function probeSec(get = fetch, pause?: (ms: number) => Promise<void
   const contact = z.email().max(254).safeParse(process.env.SEC_CONTACT_EMAIL);
   if (!contact.success) return report(errors.contact);
   try {
-    const { digest, blockers, identities } = compare(await requestSec(endpoint, maxBytes, contact.data, get, pause));
+    const bytes = await requestSec(endpoint, maxBytes, contact.data, get, pause);
+    const { digest, blockers, identities } = compare(bytes);
+    // The directory as compared, for the replay (IdentityEvidence).
+    keep(bytes);
     // A few unconfirmed symbols carry their issuers (carried.ts); more than the containment limit is the directory's fault.
     return report(massMismatch(blockers.length) ? errors.mismatch : null, digest, blockers, identities);
   } catch (e) {

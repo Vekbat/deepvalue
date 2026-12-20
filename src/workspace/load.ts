@@ -36,12 +36,12 @@ import {
 } from "@/data/reference";
 import { resolveDataSources, type DataSources } from "@/data/sources";
 import { limitations, reviewClose, transactionNote } from "@/data/universe/transactionNotes";
-import { carriedFrom, filingHold, holdNote, holdReason, pendingReleases, statementBasis, type FiledRelease, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
-import { carriedCompany, type CarriedStore } from "@/data/universe/carried";
+import { carriedFrom, filingHold, holdNote, holdReason, pendingReleases, statementBasis, withheldCarry, type FiledRelease, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
+import { carriedCompany, carriedRiskFree, type CarriedRate, type CarriedStore } from "@/data/universe/carried";
 import { affiliateReview, basisIssue } from "@/data/universe/eligibility";
 import { peerBeta, peerDebtWeight, regressionBeta } from "@/data/reference/betas";
 import { pandemicRevenue } from "@/data/reference/pandemic";
-import { savedMultiples, seededPeers } from "@/data/reference/peerMultiples";
+import { peerMultiples, savedMultiples, seededPeers } from "@/data/reference/peerMultiples";
 import { libraryDealsFor } from "@/data/precedents/library";
 import { MINIMUM_DEALS } from "@/engines/precedents/engine";
 import { baseCaseDcf, defaultInputs, netDebtBasisFor } from "./model";
@@ -121,13 +121,17 @@ export async function loadCompany(rawTicker: string, sources: DataSources = reso
   // A carried issuer opens on the company file its last good release published, statements and quote together, never a
   // fresh quote on old statements (scripts/refresh/carried.ts). Only the saved release's own register has its store.
   const carried = hold && (!register || store) ? await carriedCompany(hold, store) : null;
-  const { company, quote } = carried ? { company: carried.financials, quote: carried.quote } : fetched;
+  // Carried with no good values to keep: withheld, with no quote at all (withheldCarry).
+  const { company, quote } = carried ? { company: carried.financials, quote: carried.quote }
+    : withheldCarry(hold) ? { company: fetched.company, quote: null } : fetched;
+  // So is its risk-free rate: that release's, dated, never this week's on its values.
+  const carriedRate = carried ? await carriedRiskFree(hold, store) : undefined;
   const { info } = fetched;
   const releases = saved && !hold ? pendingReleases(company.identity.ticker, statementBasis(company), register) : [];
   try {
     const kind = openingKind(company);
     if (kind) {
-      const data = await assembleKindWorkspace(kind, company, quote, info);
+      const data = await assembleKindWorkspace(kind, company, quote, info, carriedRate);
       const note = transactionNote(company, quote?.asOf);
       if (note) data.defaults.notes.unshift(note);
       if (hold) {
@@ -139,7 +143,7 @@ export async function loadCompany(rawTicker: string, sources: DataSources = reso
       if (releases.length) data.filedReleases = releases;
       return { ok: true, kind, data };
     }
-    return { ok: true, kind: "operating", data: await assembleWorkspace(company, quote, info, { hold, releases }) };
+    return { ok: true, kind: "operating", data: await assembleWorkspace(company, quote, info, { hold, releases, carriedRate }) };
   } catch (error) {
     return { ok: false, failure: failureFor(error, company.identity.ticker) };
   }
@@ -214,12 +218,14 @@ function failureFor(error: unknown, ticker: string): LoadFailure {
  * Used for a company read from the SEC and for one read from an uploaded report.
  */
 export async function assembleWorkspace(company: CompanyFinancials, quote: MarketQuote | null, sources: DataSourceInfo,
-  { hold, releases = [] }: { hold?: FilingHold; releases?: FiledRelease[] } = {}): Promise<WorkspaceData> {
+  { hold, releases = [], carriedRate }: { hold?: FilingHold; releases?: FiledRelease[]; carriedRate?: CarriedRate } = {}): Promise<WorkspaceData> {
   // On saved data nothing is fetched, the risk-free rate included.
   // A company reporting in another currency starts from its own government's ten-year yield, where there is one.
   const localYield = localRiskFree(company.currency);
   const local = localYield ? risklessLocalRate(company.currency, localYield) : null;
-  const riskFree = local ?? (sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate());
+  // A carried issuer (every member reports in US dollars) keeps the rate its last good release valued it on.
+  const riskFree = carriedRate ? { ...carriedRate, live: false } :
+    local ?? (sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate());
   // Industry betas and multiples come from the region the reporting currency points to, and a
   // company outside the US carries its country's risk premium on top of the mature-market premium.
   const region = regionForCurrency(company.currency);
@@ -233,13 +239,14 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   // The beta starts from the peers' regression betas, on saved data where they were measured (a US company's).
   const peers = startingPeers(ticker, company.identity.sic).tickers;
   const issues = new Map(peers.flatMap(t => {
-    const reason = savedMultiples(t)?.exclusion;
+    // A peer as other companies see it: a carried one as its last good release published it (peerMultiples).
+    const reason = peerMultiples(t)?.exclusion;
     return reason ? [[t, reason] as const] : [];
   }));
   // Recent post-balance-sheet transaction holds exclude trading multiples, not
   // independently measured returns or leverage. Structural spin-offs and held-for-sale
   // separations pair pre-separation returns with post-separation leverage and stay out.
-  const riskPeers = peers.filter(t => !savedMultiples(t)?.separatedBasis);
+  const riskPeers = peers.filter(t => !peerMultiples(t)?.separatedBasis);
   const measured = (t: string) => regressionBeta(t, quote?.asOf ?? null);
   const reference = {
     riskFreeRate: riskFree.value,

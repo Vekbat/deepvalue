@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { digest, sha } from "@/data/contentDigest";
 import { resolveDataSources } from "@/data/sources";
-import { CARRIED_LISTED, MarketStatus } from "@/data/marketStatus";
+import { CARRIED_LIST, CARRIED_LISTED, CarriedList, MarketStatus } from "@/data/marketStatus";
 import {
   carriedIssuers, carryReasonText, holdNote, holdSummary, holdTitle, rowHold, type FilingHold, type FilingRegister,
 } from "@/data/universe/filingHolds";
@@ -51,7 +51,9 @@ vi.mock("@/data/universe/carried", async (original) => {
   const actual = await original<typeof import("@/data/universe/carried")>();
   return { ...actual, loadCarried: async () => FIXTURE.store,
     carriedRow: (hold: FilingHold | null | undefined, store?: CarriedStore) => actual.carriedRow(hold, store ?? FIXTURE.store),
-    carriedCompany: (hold: FilingHold | null | undefined, from?: CarriedStore) => actual.carriedCompany(hold, from ?? FIXTURE.store) };
+    carriedCompany: (hold: FilingHold | null | undefined, from?: CarriedStore) => actual.carriedCompany(hold, from ?? FIXTURE.store),
+    carriedRiskFree: (hold: FilingHold | null | undefined, from?: CarriedStore) => actual.carriedRiskFree(hold, from ?? FIXTURE.store),
+    carriedIssuer: (ticker: string, register?: FilingRegister, store?: CarriedStore) => actual.carriedIssuer(ticker, register, store ?? FIXTURE.store) };
 });
 
 // The Dec 11 release's SYY: the saved company file and Terminal row with a fixture close, 3.21 below the saved one.
@@ -66,10 +68,10 @@ const reason = { kind: "identity" as const, symbol: "SYY", cik: "0000096021", li
   filing: { form: "8-K12B", accession: "0001104659-26-137625", filed: "2026-12-16" } };
 const syy = {
   ticker: "SYY", held: { asOf: "2026-12-11", price: row.price, value: row.value, method: row.method, gap: row.gap }, events: [],
-  carry: { since: "2026-12-18", reasons: [reason], from: { asOf: "2026-12-11", snapshot: sha(company), row: digest(row) } },
+  carry: { since: "2026-12-18", reasons: [reason], from: { asOf: "2026-12-11", snapshot: sha(company), row: digest(row) }, observed: "2026-12-11" },
 } as unknown as FilingHold;
 FIXTURE.register.issuers.push(syy);
-FIXTURE.store.issuers.SYY = { company, row };
+FIXTURE.store.issuers.SYY = { company, row, riskFree: JSON.parse(readFileSync("src/data/reference/yields.json", "utf8")).USD };
 
 const NOTE = "Not updated this week: SEC now lists SYY under a different registrant (Sysco Holdings Corp, CIK 2134688) after an " +
   "8-K12B on Dec 16, 2026; the model waits for the successor's filings. Values are as of Dec 11, 2026.";
@@ -155,16 +157,24 @@ describe("SYY carried from the Dec 11 release", async () => {
   });
 
   it("reports the carried issuer in the market status", () => {
-    const carried = carriedIssuers();
-    expect(carried).toEqual([{ ticker: "SYY", asOf: "2026-12-11", since: "2026-12-18" }]);
-    // The status API's shape (src/app/api/market-status/route.ts): every carried issuer counted, at most 25 named.
+    const all = carriedIssuers();
+    expect(all).toEqual([{ ticker: "SYY", asOf: "2026-12-11", since: "2026-12-18", flag: "Not updated this week", reasons: [carryReasonText(reason)] }]);
+    const carried = all.map(({ ticker, asOf, since }) => ({ ticker, asOf, since }));
+    // The status API's shape (src/app/api/market-status/route.ts): every carried issuer counted, the first CARRIED_LISTED
+    // named, and /api/carried listing every one with its reasons.
     const status = { schema: 1, id: "a".repeat(64), key: "1".repeat(16), date: "2026-12-18", treasury: "2026-12-17", betaWeek: "2026-12-14",
       membership: "2026-12-09", companies: 1, outsidePeers: 0, reviewed: 0, local: 1, pointInTime: false, expected: "2026-12-18",
       status: "current", revision: null };
-    expect(MarketStatus.parse({ ...status, carried: { count: carried.length, issuers: carried } }).carried).toEqual({ count: 1, issuers: carried });
-    expect(MarketStatus.safeParse({ ...status, carried: { count: 2, issuers: carried } }).success).toBe(false);
+    const list = CARRIED_LIST;
+    expect(MarketStatus.parse({ ...status, carried: { count: carried.length, issuers: carried, list } }).carried).toEqual({ count: 1, issuers: carried, list });
+    expect(MarketStatus.safeParse({ ...status, carried: { count: 2, issuers: carried, list } }).success).toBe(false);
     const many = Array.from({ length: CARRIED_LISTED }, () => carried[0]);
-    expect(MarketStatus.safeParse({ ...status, carried: { count: 30, issuers: many } }).success).toBe(true);
-    expect(MarketStatus.safeParse({ ...status, carried: { count: 30, issuers: [...many, carried[0]] } }).success).toBe(false);
+    expect(MarketStatus.safeParse({ ...status, carried: { count: 30, issuers: many, list } }).success).toBe(true);
+    expect(MarketStatus.safeParse({ ...status, carried: { count: 30, issuers: [...many, carried[0]], list } }).success).toBe(false);
+    expect(MarketStatus.safeParse({ ...status, carried: { count: 1, issuers: carried } }).success).toBe(false);
+    // The full list gives every carried issuer with its reasons: a count it does not match is rejected.
+    expect(CarriedList.parse({ asOf: "2026-12-18", count: 1, issuers: all }).issuers).toEqual(all);
+    expect(CarriedList.safeParse({ asOf: "2026-12-18", count: 2, issuers: all }).success).toBe(false);
+    expect(CarriedList.safeParse({ asOf: "2026-12-18", count: 1, issuers: [{ ...all[0], reasons: [] }] }).success).toBe(false);
   });
 });

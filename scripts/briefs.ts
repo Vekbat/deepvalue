@@ -18,7 +18,8 @@ import { longDate, perShare, setDisplayCurrency } from "../src/workspace/format"
 import { digestOf, evidenceKey, specialistEvidence, unsupportedDates, validBriefQuote, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
 import { headlineOn } from "../src/workspace/headlineBand";
 import { transactionNote } from "../src/data/universe/transactionNotes";
-import { filingHold, latestPeriodic } from "../src/data/universe/filingHolds";
+import { carriedFrom, filingHold, latestPeriodic, savedRegisterDate, withheldCarry } from "../src/data/universe/filingHolds";
+import { loadSnapshot } from "../src/data/providers/demo";
 import { reviewChanges } from "./universe/briefReview";
 import { readArchive, verifyResearch } from "../src/workspace/research";
 import { createHash } from "node:crypto";
@@ -82,13 +83,18 @@ async function run() {
       errors.push([ticker, w.failure.kind]);
       continue;
     }
-    const { company, quote } = w.data;
+    const { company } = w.data;
+    const hold = filingHold(ticker);
+    // A carried issuer with no good values to keep shows no close on any surface (filingHolds.ts withheldCarry). Its
+    // brief states no value and no price while it is held (modelBrief, specialistBrief), and is computed on this week's
+    // saved close as any held issuer's is, so the memo step runs (review round 2).
+    const quote = w.data.quote ?? (withheldCarry(hold) ? (await loadSnapshot(ticker)).quote : null);
     if (!quote || quote.manual || !validBriefQuote(ticker, quote) || company.identity.ticker !== ticker) {
       errors.push([ticker, "Invalid quote or issuer"]);
       continue;
     }
     setDisplayCurrency(company.currency);
-    const held = filingHold(ticker) !== undefined;
+    const held = hold !== undefined;
     let method: string;
     let headline: number | null;
     let facts: Fact[];
@@ -208,8 +214,10 @@ async function run() {
           errors.push([ticker, "Dated memo does not verify against its stored evidence"]);
         } else {
           const found = staleReasons(fixed, anchor, now);
+          // A carried issuer's close is its last good release's, earlier than this release: its memo is withdrawn at
+          // this release, the register's date, and a later run reads the withdrawal on the same date (datedMemo.ts).
           const withdrawn = withdrawal(priorPin,
-            { digest: review.digest, reviewDigest: review.reviewDigest }, found.map(r => r.code), asOf);
+            { digest: review.digest, reviewDigest: review.reviewDigest }, found.map(r => r.code), carriedFrom(hold) ? savedRegisterDate() : asOf);
           if (withdrawn === null) errors.push([ticker, "The published withdrawal of this memo cannot be read"]);
           dated = { digest: review.digest, reviewDigest: review.reviewDigest, asOf: anchor.asOf, cik: fixed.cik, company: fixed.company, ...(withdrawn ?? {}) };
           if (withdrawn) {

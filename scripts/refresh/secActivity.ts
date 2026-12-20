@@ -40,19 +40,29 @@ export const Activity = z.strictObject({
   interrupted: z.boolean(), failures: z.array(symbol).max(issuers.size),
   // Issuers whose SEC identity the directory did not confirm: carried forward, their submissions not read (carried.ts).
   carried: z.array(symbol).max(issuers.size).optional(),
+  // Issuers main's release left unread for their identity, read again this run from the release through which they were
+  // last read (`previous`, before the window's): every filing since then is this run's (resumedWindows).
+  resumed: z.array(z.strictObject({ symbol, previous: z.iso.date() })).max(issuers.size).optional(),
   changes: z.array(changedIssuer).max(issuers.size), digest: z.string().regex(/^[0-9a-f]{64}$/),
 }).refine(r => {
   const symbols = [...r.failures, ...(r.carried ?? []), ...r.changes.map(row => row.symbol)];
   const complete = r.checked + r.failures.length + (r.carried?.length ?? 0);
   if (r.previous >= r.session) return false;
-  let from, to;
-  try { from = closeInstant(r.previous); to = closeInstant(r.session); }
+  const resumed = new Map((r.resumed ?? []).map(x => [x.symbol, x.previous]));
+  if (resumed.size !== (r.resumed ?? []).length || [...resumed].some(([s, start]) => start >= r.previous || r.carried?.includes(s)))
+    return false;
+  let to;
+  try { to = closeInstant(r.session); }
   catch { return false; }
   if (Date.parse(r.sampled) < Date.parse(to)) return false;
   for (const row of r.changes) {
+    const start = resumed.get(row.symbol) ?? r.previous;
+    let from;
+    try { from = closeInstant(start); }
+    catch { return false; }
     for (const filing of [...row.reports.map(x => x.target), ...row.queue]) {
       if (filing.filed > r.session || filing.accepted > to ||
-          (filing.filed <= r.previous && filing.accepted <= from)) return false;
+          (filing.filed <= start && filing.accepted <= from)) return false;
     }
   }
   return r.changes.length <= r.checked && new Set(symbols).size === symbols.length &&
@@ -114,6 +124,24 @@ export function unreadReports(register: Register =
   return new Set(register.issuers.flatMap(i => i.checks ?? []).flatMap(c => c.kind === "report" && c.report ? [reportKey(c.report)] : []));
 }
 
+/** A register's carries, as far as the SEC window reads them (pendingFilings.ts Carry). */
+type Carrying = { issuers: { carry?: { observed?: string; reasons: { kind: string; cik?: string }[] } }[] };
+/**
+ * The pinned CIKs main's release left unread for an identity carry whose identity this run confirms again (not in
+ * `skip`): each with the release through which its submissions were last read (the carry's `observed`), in the window's
+ * own order. The run reads each from there, so a filing made while it was unread is reviewed now: an 8-K is queued, and a
+ * 10-Q or 10-K is this run's report, read or containing that issuer alone, never a gap that holds the release.
+ */
+export function resumedWindows(register: Carrying = JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")) as Carrying,
+  skip: ReadonlySet<string> = new Set()): { cik: string; symbol: string; previous: string }[] {
+  const from = new Map<string, string>();
+  for (const { carry } of register.issuers) {
+    if (!carry?.observed) continue;
+    for (const reason of carry.reasons) if (reason.kind === "identity" && reason.cik && !skip.has(reason.cik)) from.set(reason.cik, carry.observed);
+  }
+  return [...issuers].flatMap(([cik, symbols]) => from.has(cik) ? [{ cik, symbol: symbols[0], previous: from.get(cik)! }] : []);
+}
+
 type Reader = (cik: string) => Promise<Uint8Array>;
 /**
  * `skip`: the pinned CIKs whose SEC identity the directory did not confirm this run (secProbe.ts). Their submissions are
@@ -122,13 +150,15 @@ type Reader = (cik: string) => Promise<Uint8Array>;
  */
 export async function inspectActivity(previous: string, session: string, load: Reader, loadFacts?: Reader,
   mapped: ReadonlyMap<string, string> = savedPeriods(), unread: ReadonlySet<string> = unreadReports(),
-  skip: ReadonlySet<string> = new Set()): Promise<Activity> {
+  skip: ReadonlySet<string> = new Set(), resume: readonly { cik: string; previous: string }[] = resumedWindows(undefined, skip)): Promise<Activity> {
   if (closeInstant(previous) >= closeInstant(session) || Date.parse(closeInstant(session)) > Date.now())
     throw Error("SEC observation window has not closed");
   const deadline = Date.now() + 30 * 60_000;
   const results = createHash("sha256").update(previous).update(session);
   const failures: string[] = [];
   const carried: string[] = [];
+  const resumed: { symbol: string; previous: string }[] = [];
+  const starts = new Map(resume.map(r => [r.cik, r.previous]));
   const changes: Activity["changes"] = [];
   const summarize = (ids: string[]) => ({ count: ids.length, example: ids[0] ?? null });
   let checked = 0, interrupted = false;
@@ -139,7 +169,10 @@ export async function inspectActivity(previous: string, session: string, load: R
       const bytes = await load(cik);
       const body = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
       const through = mapped.get(cik);
-      const window = inspectFilingQueue(body,cik,previous,session,through);
+      // An issuer read again after its identity carry: from the release through which it was last read.
+      const start = starts.get(cik) ?? previous;
+      const window = inspectFilingQueue(body,cik,start,session,through);
+      if (start !== previous) { resumed.push({ symbol: symbols[0], previous: start }); results.update("resumed:" + cik + ":" + start); }
       // A pre-window report cannot be certified as fresh activity. Hold the
       // issuer until its missing period has been mapped and reconciled, unless
       // the published register already contains the issuer for that report.
@@ -181,5 +214,5 @@ export async function inspectActivity(previous: string, session: string, load: R
     }
   }
   return Activity.parse({schema:2,previous,session,sampled:new Date().toISOString(),expected:issuers.size,checked,
-    interrupted,failures,...(carried.length ? {carried} : {}),changes,digest:results.digest("hex")});
+    interrupted,failures,...(carried.length ? {carried} : {}),...(resumed.length ? {resumed} : {}),changes,digest:results.digest("hex")});
 }

@@ -10,7 +10,7 @@ import type { CompanyFinancials } from "../../src/data/model";
 import { MarketManifest } from "../../src/data/marketStatus";
 import { target } from "../../src/data/reference/exchangeCalendar";
 import { digest } from "../../src/data/contentDigest";
-import { probeSec, probeActivity, probeSuccessors, SecProbeReport } from "./secProbe";
+import { IDENTITY_EVIDENCE, IdentityEvidence, probeSec, probeActivity, probeSuccessors, replayIdentities, SecProbeReport } from "./secProbe";
 import { activityCounts, reportKey, reviewCounts, windowComplete } from "./secActivity";
 import { carryReasons, identityCiks, verifyCarriedActivity } from "./carried";
 import { carryReasonText } from "../../src/data/universe/filingHolds";
@@ -19,7 +19,7 @@ import type { EventTarget } from "./submissionWindow";
 import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
 import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { backedCoverage } from "./coverage";
-import { pinnedPeriods } from "./overrideGuards";
+import { pastRule } from "./overrideGuards";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
@@ -39,7 +39,7 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
   // receipt issuer's holds the release. Their submissions, and only theirs, were left unread.
   const identity=carryReasons(sec);
   if(identity.release.length)throw new ReviewHold(identity.release.join("\n"));
-  verifyCarriedActivity(sec);
+  verifyCarriedActivity(sec,prior);
   const a=sec.activity;
   assert(a.previous===previous && a.session===session && windowComplete(a),"Incomplete SEC submissions window");
   const counts=activityCounts(a);
@@ -70,10 +70,12 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
 }
 
 /**
- * This week's periodic reports, split into those the mapping step reads and those it does not (plan P4). An amended
- * periodic report still holds the whole release (owner decision D1). A 10-Q or 10-K whose balance sheet totals do not tie
- * in the SEC's Company Facts, or whose facts could not be read, and an issuer with more than one report in the week, are
- * not read: the issuer keeps its saved statements and is contained (containment.ts) until a later report is read.
+ * This week's periodic reports, split into those the mapping step reads and those it does not (plan P4). A 10-Q or 10-K
+ * whose balance sheet totals do not tie in the SEC's Company Facts, or whose facts could not be read, an issuer with more
+ * than one report in the week, and an amended or transition report (10-K/A, 10-Q/A, 10-KT, 10-QT and their amendments;
+ * owner policy Dec 20 2026, which replaces decision D1's whole-release hold), are not read: the issuer keeps its saved
+ * statements and is contained (containment.ts), and a member is carried forward from its last good release (carried.ts),
+ * until a later report is read. The receipt issuer's still holds the release (containment.ts).
  */
 export function readableReports(changes:Activity["changes"]) {
   const reports=changes.filter(c=>c.reports.length);
@@ -84,8 +86,6 @@ export function readableReports(changes:Activity["changes"]) {
     accession:target.accession,review:typeof review==="string"?review:review.balance})));
   for(const change of reports) {
     const {reports:rows,symbol}=change;
-    if(rows.some(r=>!/^(10-Q|10-K)$/.test(r.target.form)))
-      throw new ReviewHold(symbol+" amendment or multiple reports require review");
     const ticker=workspaceTicker(symbol,rows[0].target.cik);
     const review=rows[0].review;
     // Two or more reports in a week: none is read, and each is kept, oldest first, so the next week's coverage finds every
@@ -93,7 +93,9 @@ export function readableReports(changes:Activity["changes"]) {
     // values: "exception") are a mapping failure; totals that differ or are not both reported ("failed", "missing"), a
     // failed tie.
     if(rows.length>1) for(const report of rows.map(r=>r.target).toSorted((x,y)=>x.accepted.localeCompare(y.accepted) ||
-      x.accession.localeCompare(y.accession))) unmapped.push({ticker,subject:"multiple",report});
+      x.accession.localeCompare(y.accession))) unmapped.push({ticker,subject:/^10-[KQ]$/.test(report.form)?"multiple":"form",report});
+    // An amended or transition report is never read automatically: its issuer keeps the statements it has.
+    else if(!/^10-[KQ]$/.test(rows[0].target.form)) unmapped.push({ticker,subject:"form",report:rows[0].target});
     else if(typeof review==="string" || review.balance==="exception")
       unmapped.push({ticker,subject:"mapping",report:rows[0].target});
     else if(review.balance!=="tied") unmapped.push({ticker,subject:"tie",report:rows[0].target});
@@ -162,9 +164,8 @@ export function checkMapped(ticker:string,f:CompanyFinancials,old:CompanyFinanci
     ticker+" mapped statements are another issuer's or in another currency");
   // A reviewed mapping rule applies through one period (overrideGuards.ts pinnedPeriods): a report for any other waits for
   // the rule to be reviewed, and the saved statements stay main's. The member is contained and carried (carried.ts).
-  const pin=(pinnedPeriods as Readonly<Record<string,readonly [string,string]>>)[ticker];
-  if(pin && row.period!==pin[0])
-    return ticker+" "+row.form+" for "+row.period+" runs past the reviewed mapping rule ("+pin[1]+", mapped through "+pin[0]+")";
+  const past=pastRule(ticker,row);
+  if(past) return past;
   try {
     backedCoverage(ticker,f,old,[row],session);
   } catch(error) {
@@ -219,12 +220,20 @@ async function main() {
   const {session,cutoff}=target(z.iso.date().parse(process.env.TARGET_FRIDAY));
   const home=process.env.RUNNER_TEMP;
   assert(home && session>base.date && new Date().toISOString()>=cutoff);
-  const sec=await probeSec();
+  // The bytes the identity comparison read, kept for the stage and the proposal verifier to replay it (IdentityEvidence).
+  let directory:Uint8Array|undefined;
+  const successors:Record<string,string>={};
+  const sec=await probeSec(fetch,undefined,bytes=>{directory=bytes;});
   if (!sec.success)throw Error(sec.error??"SEC unavailable");
   // An outside peer's or the receipt issuer's identity holds the release before any filing is read; a member's carries it.
   const identity=carryReasons(sec);
   if(identity.release.length)throw new ReviewHold(identity.release.join("\n"));
-  sec.identities=await probeSuccessors(sec.identities ?? []);
+  sec.identities=await probeSuccessors(sec.identities ?? [],fetch,(cik,bytes)=>{successors[cik]=Buffer.from(bytes).toString("base64");});
+  assert(directory,"SEC directory not kept");
+  const identityEvidence=IdentityEvidence.parse({directory:Buffer.from(directory).toString("base64"),successors});
+  replayIdentities(sec,identityEvidence);
+  writeFileSync(join(home,IDENTITY_EVIDENCE),JSON.stringify(identityEvidence),{mode:0o600,flag:"wx"});
+  // An issuer read again after an identity carry is read from the release it was last read through (resumedWindows).
   sec.activity=await probeActivity(base.date,session,fetch,identityCiks(sec));
   const client=new RefreshEdgarClient({contactEmail:z.email().parse(process.env.SEC_CONTACT_EMAIL),
     cacheDir:join(home,"filings"),minIntervalMs:310,maxAttempts:3});

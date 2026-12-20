@@ -78,7 +78,9 @@ export const Check = z.strictObject({
   if (c.kind === "check" && !/^[a-z]+:[A-Za-z0-9-]+$/.test(c.subject)) fail("a check is named by its id");
   if (c.kind === "sign" && c.subject !== "value") fail("a sign change is the value's");
   if (c.kind === "beta" && !BETA_SUBJECT.test(c.subject)) fail("unknown beta input");
-  if (c.kind === "report" && !["tie", "mapping", "multiple"].includes(c.subject)) fail("unknown report failure");
+  if (c.kind === "report" && !["tie", "mapping", "multiple", "form"].includes(c.subject)) fail("unknown report failure");
+  if (c.kind === "report" && c.report && (c.subject === "form") === /^10-[KQ]$/.test(c.report.form))
+    fail("an amended or transition report, and only one, is contained for its form");
 });
 export type Check = z.infer<typeof Check>;
 /**
@@ -130,12 +132,13 @@ export type CarryReason = z.infer<typeof CarryReason>;
 export const carryKey = (r: CarryReason): string =>
   r.kind === "identity" ? "identity/" + r.symbol : r.kind === "override" ? "override/" + r.through : "contained/" + checkKey(r.check);
 /**
- * A containment for the issuer's own filing data rather than its model (PR #44): a periodic report the mapping could not
- * read (liveFilings.ts checkMapped, provider failures), or saved statements with impossible source dates. A member
- * contained for one is carried forward from its last good release (carried.ts filingCarries).
+ * A containment for the issuer's own filing data rather than its model: every periodic report the mapping did not read
+ * (review round 2: a report that does not tie, a second report in one week and an amended or transition report, besides
+ * one the mapping could not read, liveFilings.ts readableReports and checkMapped), or saved statements with impossible
+ * source dates. A member contained for one is carried forward from its last good release (carried.ts filingCarries).
  */
 export const filingContainment = (c: Check): boolean =>
-  (c.kind === "report" && c.subject === "mapping") || (c.kind === "check" && c.subject === SOURCE_DATES);
+  c.kind === "report" || (c.kind === "check" && c.subject === SOURCE_DATES);
 /**
  * An issuer not updated this run: since when, why, and the release its published values are carried from (`from`). `from`
  * names that release's date, the SHA-256 of the company file it published (src/data/demo/<ticker>.json, byte for byte)
@@ -146,7 +149,14 @@ export const Carry = z.strictObject({
   since: day,
   reasons: z.array(CarryReason).min(1).max(10),
   from: z.strictObject({ asOf: day, snapshot: SHA256, row: SHA256 }).nullable(),
-});
+  /**
+   * While an identity reason leaves the issuer's SEC submissions unread: the release through which they were last read.
+   * The run that reads them again starts its window there (secActivity.ts resumedWindows), so no filing in between is
+   * missed (review round 2: SYY skipped Dec 18 and read again Dec 24 lost a Dec 16 8-K).
+   */
+  observed: day.optional(),
+}).refine(c => (c.observed !== undefined) === c.reasons.some(r => r.kind === "identity"),
+  "A carry names when its SEC submissions were last read exactly while an identity reason leaves them unread");
 export type Carry = z.infer<typeof Carry>;
 const Issuer = z.strictObject({
   ticker: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/),

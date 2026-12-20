@@ -2,6 +2,7 @@
 
 import { useStore } from "zustand";
 import { MarketDate } from "@/components/ui/MarketDate";
+import { carriedStamp } from "@/data/universe/filingHolds";
 import { Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
@@ -126,7 +127,7 @@ function PriceEntry() {
 
 /** The company in view, its price, the case being shown, and undo. */
 export function CompanyBar() {
-  const { company, quote, sources, hasMarketQuote, store, kept } = useWorkspace();
+  const { company, quote, sources, hasMarketQuote, store, kept, lens: companyLens } = useWorkspace();
   const unsaved = useStore(kept, state => Boolean(state["session/failed"]));
   const activeCase = useWorkspaceState((state) => state.inputs.activeCase);
   const canUndo = useWorkspaceState((state) => state.past.length > 0);
@@ -186,7 +187,7 @@ export function CompanyBar() {
             <>
               <div className="text-right max-[47.5rem]:flex max-[47.5rem]:items-baseline max-[47.5rem]:gap-2">
                 <p className="figures text-lead leading-tight font-semibold">{perShare(quote.price)}</p>
-                <div className="text-note text-shell-ink-2">{sources.demoPrices && !quote.manual ? <MarketDate date={quote.asOf} compact unsaved={unsaved} /> : dateFormat.format(new Date(`${quote.asOf}T00:00:00Z`))}</div>
+                <div className="text-note text-shell-ink-2">{sources.demoPrices && !quote.manual ? <MarketDate date={quote.asOf} compact unsaved={unsaved} carried={carriedStamp(companyLens?.filingHold)} /> : dateFormat.format(new Date(`${quote.asOf}T00:00:00Z`))}</div>
               </div>
               {quote.yearLow !== null && quote.yearHigh !== null && (
                 <div className="max-[56rem]:hidden">

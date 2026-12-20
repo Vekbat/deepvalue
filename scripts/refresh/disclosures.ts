@@ -135,13 +135,14 @@ export function verifyLens(file: Pick<LensFiguresFile,"captives"|"utilities">, l
 /** Separate repriced market terms from the filed evidence embedded in Ford's
  * industrial calculation. Only the market and DCF components may rotate. */
 export function verifyLensMultiples(file: Pick<LensFiguresFile,"captives">,
-  peers: {priceDate:string;companies:Record<string,SeededPeer>}) {
+  peers: {priceDate:string;companies:Record<string,SeededPeer>;carried?:Record<string,SeededPeer>}) {
   for (const [ticker,{multiple}] of Object.entries(file.captives)) {
     assert(multiple.priceDate === peers.priceDate,ticker + " stale lens multiple date");
     const all = [...multiple.eligible,...multiple.excluded,...multiple.exCaptive];
     for (const row of all) {
-      const entry = peers.companies[row.ticker];
-      assert(entry && entry.priceAsOf === peers.priceDate,row.ticker + " industrial peer date");
+      // A peer as the lens reads it: a carried one at its last good release's close (peer-multiples.ts `carried`).
+      const entry = peers.carried?.[row.ticker] ?? peers.companies[row.ticker];
+      assert(entry && entry.priceAsOf === (entry.carriedAsOf ?? peers.priceDate),row.ticker + " industrial peer date");
       if (row.ticker !== "F") {
         assert(!("exArm" in row) && row.evEbitda === entry.multiples.evEbitda,row.ticker + " stale industrial peer multiple");
       }

@@ -7,7 +7,30 @@ import { longDate } from "@/workspace/format";
 
 type Status = z.infer<typeof MarketStatus>;
 
-export function MarketDate({ date, version, compact = false, unsaved = false }: { date: string; version?: string; compact?: boolean; unsaved?: boolean }) {
+/**
+ * What the stamp says, from the page's close (`date`), the status the server last gave and the release the page was
+ * built with (`pinned`). A carried company's close is its carried release's: only a new release (another manifest, or
+ * a status dated after the pinned release) is an update for it, never its own earlier date.
+ */
+export function marketStamp({ date, version, unsaved = false, carried: own, status, pinned }: { date: string; version?: string;
+  unsaved?: boolean; carried?: { asOf: string; flag: string }; status: Status | null | undefined; pinned: ReturnType<typeof builtManifest> }) {
+  const ownCarry = own && own.asOf === date ? own : null;
+  const changed = Boolean(status && ((ownCarry ? pinned !== null && status.date !== pinned.date : status.date !== date) ||
+    (version && version !== status.key) || (pinned && pinned.id !== status.id)));
+  const carried = !changed && status?.carried?.count ? status.carried : null;
+  const label = unsaved ? "Changes unsaved" : changed ? "Reload for update" : ownCarry ? ownCarry.flag :
+    (status?.status === "overdue" ? "Update overdue" : status === null || status?.status === "unknown" ? "Status unavailable" : "Saved prices") +
+    (carried ? " · " + carried.count + " not updated" : "");
+  return { ownCarry, changed, carried, label };
+}
+
+/**
+ * The page's close and whether a newer release is out. `carried`: the company on this page is carried (scripts/refresh/
+ * carried.ts), so its `date` is its last good release's close by design: the stamp gives the carried flag, never a
+ * reload, which would open the same carried values (`flag`: "Not updated this week", or "Not updated for 5 weeks").
+ */
+export function MarketDate({ date, version, compact = false, unsaved = false, carried: own }: { date: string; version?: string; compact?: boolean;
+  unsaved?: boolean; carried?: { asOf: string; flag: string } }) {
   const [status, setStatus] = useState<Status | null | undefined>();
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<AbortController | null>(null);
@@ -60,13 +83,7 @@ export function MarketDate({ date, version, compact = false, unsaved = false }: 
       window.removeEventListener("pageshow",refresh);
     };
   }, [refresh]);
-  const pinned = builtManifest();
-  const changed = status && (status.date !== date || (version && version !== status.key) ||
-    (pinned && pinned.id !== status.id));
-  const carried = !changed && status?.carried?.count ? status.carried : null;
-  const label = (unsaved ? "Changes unsaved" : changed ? "Reload for update" : status?.status === "overdue" ? "Update overdue" :
-    status === null || status?.status === "unknown" ? "Status unavailable" : "Saved prices") +
-    (carried ? " · " + carried.count + " not updated" : "");
+  const { ownCarry, changed, carried, label } = marketStamp({ date, version, unsaved, carried: own, status, pinned: builtManifest() });
   return (
     <>
       <button type="button" className="market-stamp" aria-haspopup="dialog"
@@ -76,7 +93,13 @@ export function MarketDate({ date, version, compact = false, unsaved = false }: 
       </button>
       <dialog className="market-dates" aria-label="Market data dates" ref={dialog}>
         <form method="dialog"><h2>Market data dates</h2><button type="submit">Close</button></form>
-        <p>Prices on this page reflect the {longDate(date)} close.</p>
+        {ownCarry ? (
+          <p role="status" data-carried-stamp={ownCarry.asOf}>
+            <strong>{ownCarry.flag}.</strong> This company&apos;s values, its price included, are those its {longDate(ownCarry.asOf)} release
+            published{status && !changed ? ", carried into the " + longDate(status.date) + " release" : ""}. The notice on the page says why.
+            Reloading shows the same values until it is updated.
+          </p>
+        ) : <p>Prices on this page reflect the {longDate(date)} close.</p>}
         {unsaved && (
           <p role="alert"><strong>Changes unsaved.</strong> Another tab or a storage limit may have prevented saving. Copy your edits before leaving this page.</p>
         )}
@@ -94,7 +117,7 @@ export function MarketDate({ date, version, compact = false, unsaved = false }: 
                 <strong>{carried.count === 1 ? "1 company" : carried.count + " companies"} not updated this week:</strong>{" "}
                 {carried.issuers.map((c) => c.ticker + (c.asOf ? " (values as of " + longDate(c.asOf) + ")" : " (withheld)")).join(", ")}
                 {carried.count > carried.issuers.length && ", and " + (carried.count - carried.issuers.length) + " more"}. Each
-                company&apos;s page says why.
+                company&apos;s page says why; <a href={carried.list}>the full list</a> gives every one with its reasons.
               </p>
             )}
             <dl>

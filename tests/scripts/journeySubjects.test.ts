@@ -4,6 +4,8 @@
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 import saved from "@/data/universe/pending-filings.json";
+import savedStore from "@/data/universe/carried.json";
+import { carriedRow, type CarriedStore } from "@/data/universe/carried";
 import { filingHold, publishedRow, type FilingRegister } from "@/data/universe/filingHolds";
 import { PendingFilings } from "../../scripts/refresh/pendingFilings";
 import populated from "../fixtures/populated-register.json";
@@ -24,12 +26,18 @@ type Subjects = {
 };
 const { journeySubjects, checkHeld } = require("../../scripts/check/journeySubjects.cjs") as {
   journeySubjects: (register: FilingRegister, rows: Rows) => Subjects;
-  checkHeld: (register: FilingRegister, rows: Rows, date: string) => string[];
+  checkHeld: (register: FilingRegister, rows: Rows, date: string, store?: CarriedStore) => string[];
 };
 
+// A carried issuer publishes the row its last good release published (carriedRow), as the build does; only the saved
+// register carries one, from the saved store.
 async function release(register: FilingRegister) {
   const { rows, date } = await modelSnapshot();
-  return { rows: rows.map(row => publishedRow(row, filingHold(row.ticker, register))), date: date! };
+  const store = savedStore as unknown as CarriedStore;
+  return { rows: await Promise.all(rows.map(async row => {
+    const hold = filingHold(row.ticker, register);
+    return (await carriedRow<typeof row>(hold, store)) ?? publishedRow(row, hold);
+  })), date: date! };
 }
 
 // What each journey runs on: the Terminal's lead, the acceptance flows' subject, touch editing and saved cases, bank
@@ -47,7 +55,7 @@ const cases: [string, unknown, string[]][] = [
 async function pick(input: unknown) {
   const register = PendingFilings.parse(input) as FilingRegister;
   const { rows, date } = await release(register);
-  expect(checkHeld(register, rows, date)).toEqual([]);
+  expect(checkHeld(register, rows, date, savedStore as unknown as CarriedStore)).toEqual([]);
   const subjects = journeySubjects(register, rows);
   const picked = [subjects.peerSubject("APD").ticker, subjects.peerSubject("DIS").ticker, subjects.touch(),
     subjects.bank(), subjects.dcf()];

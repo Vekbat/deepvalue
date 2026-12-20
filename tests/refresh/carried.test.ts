@@ -7,7 +7,9 @@
 //
 // The trigger (weekly run 50550624715, Dec 18 2026): the SEC directory listed SYY under Sysco Holdings Corp (CIK 2134688)
 // after an 8-K12B filed Dec 16, and the release stopped at "Check and map SEC reports" because of that one company.
-// Nothing here names a value of the committed release: expectations are read from whichever release is committed.
+// Nothing here names a value of the committed release: expectations are read from whichever release is committed, taken
+// as one that carries nothing (the suite stages the first week of each carry). A committed release that already carries an
+// issuer, the state review round 2 reproduced with SYY carried from Dec 8, is tests/workspace/continuingCarry.test.ts.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -17,7 +19,7 @@ import savedStore from "@/data/universe/carried.json";
 import manifest from "@/data/universe/manifest.json";
 import { lastSession } from "@/data/reference/exchangeCalendar";
 import {
-  CARRY_ESCALATION_WEEKS, carriedFlag, carriedIssuers, day, holdEnds, holdLead, holdNote, holdParts, holdSummary, holdTitle, rowHold,
+  CARRY_ESCALATION_WEEKS, carriedFlag, carriedIssuers, carryReasonText, day, holdEnds, holdLead, holdNote, holdParts, holdSummary, holdTitle, rowHold,
   type FilingHold, type FilingRegister,
 } from "@/data/universe/filingHolds";
 import { carriedCompany, carriedRow } from "@/data/universe/carried";
@@ -40,9 +42,16 @@ import { derivedRegister, proposalCoverage, registerDifferences } from "../../sc
 import type { Issue } from "../../scripts/refresh/liveStage";
 
 vi.mock("server-only", () => ({}));
+// The committed register with any carry it holds taken out: an issuer it carried is published here as its saved file. On
+// a81ec276 the suite read the committed register as it is, and failed once a release carried SYY.
+vi.mock("@/data/universe/pending-filings.json", async (original) => {
+  const saved = (await original<{ default: { issuers: { carry?: unknown; events: unknown[]; checks?: unknown }[] } }>()).default;
+  return { default: { ...saved, issuers: saved.issuers.flatMap(({ carry, ...i }) => !carry ? [i] : i.events.length || i.checks ? [i] : []) } };
+});
 
 const published = PendingFilings.parse(savedRegister);
-const priorStore = CarriedStore.parse(savedStore);
+/** The store such a release writes: none of its issuers carried (the saved store may hold some). */
+const priorStore = CarriedStore.parse({ ...savedStore, asOf: published.asOf, issuers: {} });
 const addDays = (date: string, days: number) => new Date(Date.parse(date + "T00:00:00Z") + days * 864e5).toISOString().slice(0, 10);
 const weekAfter = (date: string) => lastSession(addDays(date, 7));
 /** The published release, and this week's session after it. */
@@ -83,6 +92,7 @@ const release = () => (world ??= buildSnapshot().then(({ rows, date }) => {
   return { rows, sources: {
     company: (t: string) => readFileSync(join("src/data/demo", t + ".json"), "utf8"),
     row: (t: string) => rows.find(r => r.ticker === t),
+    riskFree: () => JSON.parse(readFileSync("src/data/reference/yields.json", "utf8")).USD,
   } };
 }));
 /** This week's register and store for `sec` and `periods`, built as the stage builds them (stageData.ts). */
@@ -114,7 +124,7 @@ describe("SYY, whose SEC identity changed (Dec 18 2026)", () => {
     const text = readFileSync("src/data/demo/SYY.json", "utf8");
     const row = rows.find(r => r.ticker === "SYY")!;
     expect(carries).toEqual({ SYY: { since: session, reasons: carryReasons(probe([SYY])).reasons.SYY,
-      from: { asOf: previous, snapshot: sha(text), row: digest(json(row)) } } });
+      from: { asOf: previous, snapshot: sha(text), row: digest(json(row)) }, observed: previous } });
     // Only SYY joins the register; whatever the published register already held is unchanged.
     expect(register.issuers.map(i => i.ticker)).toEqual([...published.issuers.map(i => i.ticker), "SYY"].sort());
     expect(register.issuers.filter(i => i.carry).map(i => i.ticker)).toEqual(["SYY"]);
@@ -138,7 +148,8 @@ describe("SYY, whose SEC identity changed (Dec 18 2026)", () => {
     expect(holdTitle(hold, session)).toBe("Not updated this week: values as of " + day(previous));
     expect(holdLead(hold, session)).toBe("Not updated this week. Values are as of " + day(previous) + ".");
     expect(holdSummary(hold, session)).toBe("Not updated this week. Values as of " + day(previous) + ", pending SEC identity review.");
-    expect(carriedIssuers(register as FilingRegister)).toEqual([{ ticker: "SYY", asOf: previous, since: session }]);
+    expect(carriedIssuers(register as FilingRegister)).toEqual([{ ticker: "SYY", asOf: previous, since: session, flag: "Not updated this week",
+      reasons: [carryReasonText(carries.SYY.reasons[0])] }]);
     // The release's own checks (manifest.ts) accept exactly these values.
     expect(checkCarriedStore(register, store, session)).toEqual(store);
     expect(() => checkCarriedRow(shown, syy, store, session)).not.toThrow();
@@ -209,7 +220,7 @@ describe("SYY, whose SEC identity changed (Dec 18 2026)", () => {
     const next = weekAfter(session);
     // Main now serves the week-1 release: SYY's company file there took the week's quote; its carried values do not.
     const moved = first.sources.company("SYY").replace(/"price":\s*([0-9.]+)/, (_, p) => '"price": ' + (Number(p) + 1));
-    const sources: CarrySources = { company: t => t === "SYY" ? moved : first.sources.company(t), row: first.sources.row };
+    const sources: CarrySources = { ...first.sources, company: t => t === "SYY" ? moved : first.sources.company(t) };
     const sec = probe([SYY], ["SYY"], next, session);
     const { reasons } = carryReasons(sec, savedPeriods);
     const carries = nextCarry(next, reasons, first.register, sources);
@@ -245,7 +256,7 @@ describe("SYY, whose SEC identity changed (Dec 18 2026)", () => {
     const sec = probe([SYY]);
     const { reasons } = carryReasons(sec, savedPeriods);
     const company = vi.fn(sources.company);
-    const carries = nextCarry(session, reasons, prior, { company, row: sources.row });
+    const carries = nextCarry(session, reasons, prior, { ...sources, company });
     expect(carries.SYY.from).toBeNull();
     expect(company).not.toHaveBeenCalled();
     const store = nextStore(session, carries, priorStore, sources);
@@ -258,7 +269,8 @@ describe("SYY, whose SEC identity changed (Dec 18 2026)", () => {
     expect(holdTitle(hold, session)).toBe("Valuation withheld pending SEC identity review");
     expect(await carriedRow(hold, store as never)).toBeNull();
     expect(await carriedCompany(hold, store as never)).toBeNull();
-    expect(carriedIssuers(register as FilingRegister)).toEqual([{ ticker: "SYY", asOf: null, since: session }]);
+    expect(carriedIssuers(register as FilingRegister)).toEqual([{ ticker: "SYY", asOf: null, since: session, flag: "Withheld",
+      reasons: [carryReasonText(carries.SYY.reasons[0])] }]);
     expect(verifyCarried({ session, register, prior, sec, periods: savedPeriods, store, priorStore, sources }).newly).toEqual(["SYY"]);
     expect(carriedSummary(carries, session)).toContain("no good values to carry, withheld");
   }, 120_000);
@@ -349,10 +361,10 @@ describe("what still holds the whole release", () => {
     expect(windowComplete(window)).toBe(true);
     expect(load.mock.calls.map(([cik]) => cik)).not.toContain(syy);
     const sec = { identities: [SYY], activity: window };
-    expect(() => verifyCarriedActivity(sec)).not.toThrow();
-    expect(() => verifyCarriedActivity({ identities: [], activity: window })).toThrow(/differ from the identities not confirmed/);
+    expect(() => verifyCarriedActivity(sec, published)).not.toThrow();
+    expect(() => verifyCarriedActivity({ identities: [], activity: window }, published)).toThrow(/differ from the identities not confirmed/);
     const read = activity([]);
-    expect(() => verifyCarriedActivity({ identities: [SYY], activity: read })).toThrow(/differ from the identities not confirmed/);
+    expect(() => verifyCarriedActivity({ identities: [SYY], activity: read }, published)).toThrow(/differ from the identities not confirmed/);
     // An incomplete window is never complete because an issuer was carried.
     expect(windowComplete({ ...window, checked: window.checked - 1 })).toBe(false);
   }, 60_000);

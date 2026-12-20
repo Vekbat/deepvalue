@@ -131,8 +131,11 @@ export function stageData(home:string, result:ReturnType<typeof calculateSecurit
  */
 export function publishedSources(screen:Pick<Snapshot,"rows">,tickers:readonly string[]):CarrySources {
   const texts=new Map(tickers.map(t=>[t,readFileSync(join("src/data/demo",t+".json"),"utf8")]));
+  // The rate main's release valued its members on, read before the stage writes this week's.
+  const riskFree=JSON.parse(readFileSync("src/data/reference/yields.json","utf8")).USD;
   return {
     company:t=>{ const text=texts.get(t); assert(text!==undefined,t+" company file was not read before the stage"); return text; },
     row:t=>{ const row=screen.rows.find(r=>r.ticker===t); assert(row,t+" missing from the published Terminal"); return row; },
+    riskFree:()=>riskFree,
   };
 }

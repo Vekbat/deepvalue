@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { loadSnapshot } from "@/data/providers/demo";
+import { publishedSnapshot } from "@/data/universe/carried";
 import { filingUrl, type SourcedValue } from "@/data/model";
 import type { Snapshot } from "./data";
 import { metricPeriodEnd, metrics } from "./catalog";
@@ -17,8 +17,11 @@ const item = z.union([
   z.strictObject({ ticker, metric: z.literal("PRICE"), start: z.iso.date(), end: z.iso.date(), snapshot }),
 ]);
 export const batch = z.strictObject({ requests: z.array(z.unknown()).min(1).max(100) });
+/** The table's period, naming each carried issuer and the close its values are from. */
+const carriedPeriod = (rows: Snapshot["rows"]) => rows.filter((r) => r.carriedAsOf).map((r) => "; " + r.ticker + " not updated, values as of " + r.carriedAsOf).join("");
 export async function resolveRequests(data: Snapshot, requests: unknown[]) {
-  const cache = new Map<string, ReturnType<typeof loadSnapshot>>();
+  // A carried issuer's statements are its last good release's, like its row (src/data/universe/carried.ts).
+  const cache = new Map<string, ReturnType<typeof publishedSnapshot>>();
   return Promise.all(
     requests.map(async (raw) => {
       const result = item.safeParse(raw);
@@ -42,10 +45,12 @@ export async function resolveRequests(data: Snapshot, requests: unknown[]) {
               "EV / EBITDA x",
               "FY growth fraction",
               "Review",
+              "Close date",
             ],
-            ...rows.map((r) => [r.ticker, r.price, r.enterprise, r.revenue, r.ebitda, r.evEbitda, r.growth, r.state]),
+            // A carried issuer's row is its last good release's, dated by that release's close, not this one's.
+            ...rows.map((r) => [r.ticker, r.price, r.enterprise, r.revenue, r.ebitda, r.evEbitda, r.growth, r.state, r.carriedAsOf ?? data.date]),
           ],
-          period: "LTM · close " + data.date,
+          period: "LTM · close " + data.date + carriedPeriod(rows),
           unit: "USD, x, fraction",
           source: "Saved coverage basket · SEC EDGAR and saved quotes · " + data.key,
         };
@@ -68,22 +73,25 @@ export async function resolveRequests(data: Snapshot, requests: unknown[]) {
       if (def && q.period === def.periods[0]) {
         const value = row[def.field];
         if (value == null) return { error: "Field unavailable for this issuer" };
-        const periodEnd = metricPeriodEnd(row, def.field, data.date);
+        // A carried issuer's row is exactly its last good release's: its close and every value are dated by that release.
+        const close = row.carriedAsOf ?? data.date;
+        const periodEnd = metricPeriodEnd(row, def.field, close);
         return {
           ...base,
           value,
           unit: def.unit,
           periodEnd,
-          basis: "Saved screen · " + row.kind,
+          basis: "Saved screen · " + row.kind + (row.carriedAsOf ? " · " + row.note : ""),
           source: [
             q.ticker,
             def.formula,
             "SEC EDGAR and saved quotes",
             periodEnd,
-            data.date,
+            close,
             "mixed dates",
             data.key,
           ].join(" · "),
+          ...(row.carriedAsOf ? { carriedAsOf: row.carriedAsOf } : {}),
         };
       }
       const match = /^FY(\d{4})(Q[1-4])?$/.exec(q.period);
@@ -92,7 +100,7 @@ export async function resolveRequests(data: Snapshot, requests: unknown[]) {
         (!match && !(q.period === "LTM" && q.metric === "FCF"))
       )
         return { error: "Unsupported metric or period" };
-      if (!cache.has(q.ticker)) cache.set(q.ticker, loadSnapshot(q.ticker));
+      if (!cache.has(q.ticker)) cache.set(q.ticker, publishedSnapshot(q.ticker));
       const { financials: c } = await cache.get(q.ticker)!;
       const set = match?.[2] ? c.quarterly : c.annual;
       const same = (i: { fiscalYear: number; period: string }) =>
@@ -135,7 +143,7 @@ export async function resolveRequests(data: Snapshot, requests: unknown[]) {
         ...base,
         periodEnd: end,
         currency: c.currency,
-        basis: "Unadjusted statements",
+        basis: "Unadjusted statements" + (row.carriedAsOf ? " · " + row.note : ""),
         unit: q.metric === "EBITDA_MARGIN" ? "fraction" : c.currency,
         value,
         source: [q.ticker, end, ...refs].join(" · "),

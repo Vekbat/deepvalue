@@ -3,7 +3,7 @@ import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import { regressionBeta } from "@/data/reference/betas";
 import { validateMinorities } from "./minorities";
 import { LISTED_MINORITIES, listedMinority } from "@/data/reference/listedMinorities";
-import { savedMultiples } from "@/data/reference/peerMultiples";
+import { peerMultiples, savedMultiples } from "@/data/reference/peerMultiples";
 import { financeReceivablesFor } from "@/data/reference/receivables";
 import { inputChecks, outputChecks } from "@/data/universe/checks";
 import { VALUATION_CASES } from "@/engines/shared/defaults";
@@ -78,7 +78,7 @@ function funding(a: Audit, data: WorkspaceData, debt: number, cap: number) {
   // Rebuild the risk pool independently of trading-multiple exclusions, keeping out
   // structural separations whose multi-year returns predate the current balance sheet.
   const { ticker, sic } = data.company.identity;
-  const riskPeers = [...new Set(startingPeers(ticker, sic).tickers)].filter(t => !savedMultiples(t)?.separatedBasis);
+  const riskPeers = [...new Set(startingPeers(ticker, sic).tickers)].filter(t => !peerMultiples(t)?.separatedBasis);
   const weights = riskPeers.flatMap(t => {
     const ratio = regressionBeta(t,data.quote!.asOf)?.debtToEquity;
     return ratio != null && Number.isFinite(ratio) && ratio >= 0 ? [thousandth(ratio / (1+ratio))] : [];
@@ -120,7 +120,8 @@ function comparisons(a: Audit, data: WorkspaceData, row: Row, shares: number, cl
   const evRatios: number[] = [], peRatios: number[] = [];
   for (const t of defaults.peers) {
     const p = peerSeed?.[t];
-    if (!p || p.ticker !== t || p.priceAsOf !== data.quote!.asOf || p.exclusion || !(p.price && p.price > 0 && p.dilutedShares && p.dilutedShares > 0)) {
+    // A carried peer is priced at its last good release's close (peer-multiples.ts), dated so.
+    if (!p || p.ticker !== t || p.priceAsOf !== (p.carriedAsOf ?? data.quote!.asOf) || p.exclusion || !(p.price && p.price > 0 && p.dilutedShares && p.dilutedShares > 0)) {
       a.fail("peer","Missing, excluded or stale peer " + t); continue;
     }
     const cap = p.price * p.dilutedShares;

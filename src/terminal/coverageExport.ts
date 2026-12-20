@@ -96,7 +96,8 @@ export function coverageWorkbook(
     ],
     ...rows.map((r, i) => [
       ...values[i],
-      r.price == null ? null : data.date,
+      // A carried issuer's row is its last good release's: its close is that release's (src/data/universe/carried.ts).
+      r.price == null ? null : r.carriedAsOf ?? data.date,
       comparison(r),
       reviewSummary(r, register) || null,
       r.valuation?.review ?? r.note,
@@ -140,6 +141,8 @@ export function coverageWorkbook(
       "A crossing requires positive DCF, peer estimate and close, with one estimate strictly above and one strictly below. Equality does not qualify.",
       "Saved base estimates only. Peer omissions, stress tests, notes, positions and private imports are excluded. Open the valuation link for the separate editable company model.",
       `Saved close ${data.date ?? "date unavailable"} · Treasury ${data.treasury} · index membership ${data.membership}`,
+      // Each carried issuer's row is exactly its last good release's, with that release's close, rates and model.
+      ...rows.filter((r) => r.carriedAsOf).map((r) => `${r.ticker} · ${r.note} Its close, Treasury rate and model values are that release's.`),
       `Latest beta week starts ${data.beta} · beta retrieval ${data.betaRetrieved} · mixed dates prevent point-in-time use.`,
       "Saved quotes and SEC EDGAR filings. The latest filing is issuer context. Individual values may use other filings, adjustments or model assumptions.",
       "USD/share for the close, DCF, peer estimate and headline. USD millions ($m) for other dollar amounts. Percentages use percentage points and multiples use turns (x).",

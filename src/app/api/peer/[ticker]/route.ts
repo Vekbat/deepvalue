@@ -8,6 +8,8 @@ import { isDemoTicker, savedPeer } from "@/data/providers/demo";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
 import { basisIssue } from "@/data/universe/eligibility";
+import { carriedIssuer } from "@/data/universe/carried";
+import { filingHold, withheldCarry } from "@/data/universe/filingHolds";
 import { filedPeerFigures } from "@/workspace/peers";
 import { peerSources } from "@/workspace/peerSources";
 import type { PeerData } from "@/workspace/relative";
@@ -41,7 +43,10 @@ export async function GET(request: Request, context: { params: Promise<{ ticker:
       }
     }
 
-    const company = await sources.financials.getFinancials(ticker);
+    // A carried issuer (scripts/refresh/carried.ts) is a peer exactly as its last good release published it: that
+    // release's statements and close, dated, with its flag, as the saved peer figures carry it (peer-multiples.ts).
+    const carried = sources.demoFinancials ? await carriedIssuer(ticker) : null;
+    const company = carried ? carried.snapshot.financials : await sources.financials.getFinancials(ticker);
     // A bank, insurer, REIT or sum-of-the-parts company is never an operating company's peer, built or not.
     const companyKindOf = kindOf(company.identity);
     const industry = companyKindOf === "operating" ? null : KIND_LABEL[companyKindOf];
@@ -52,9 +57,10 @@ export async function GET(request: Request, context: { params: Promise<{ ticker:
       );
     }
 
-    // A missing or failed quote leaves the price to be typed.
-    let quote = null;
-    try {
+    // A missing or failed quote leaves the price to be typed. A member carried with no good values to keep is withheld,
+    // with no quote at all (filingHolds.ts withheldCarry).
+    let quote = carried ? carried.snapshot.quote : null;
+    if (!carried && !(sources.demoFinancials && withheldCarry(filingHold(ticker)))) try {
       quote = await sources.market.getQuote(ticker);
     } catch {
       quote = null;
@@ -70,6 +76,7 @@ export async function GET(request: Request, context: { params: Promise<{ ticker:
       price: quote?.price ?? null,
       priceSource: quote?.source ?? null,
       priceAsOf: quote?.asOf ?? null,
+      ...(carried ? { carriedAsOf: carried.asOf, carried: carried.note } : {}),
     };
     return peerReply(peer);
   } catch (error) {

@@ -14,6 +14,7 @@ import { applyReports,checkActivity,reportTicker,type Updates } from "./liveFili
 import { contain,containmentSummary,type Decision,type Levels,type Unmapped,savedSourceIssue,unmappedIssue,verifyContainment } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
 import { liveRun,readJson } from "./liveMarket";
+import { IDENTITY_EVIDENCE,IdentityEvidence,replayIdentities } from "./secProbe";
 import { savedVintages } from "./vintages";
 import { verifyRegressions } from "./verifyRegressions";
 import { stageData } from "./stageData";
@@ -193,6 +194,9 @@ async function main() {
   const {sec,updates,documents,failed}:{sec:unknown;updates:Updates;documents:import("./eventEvidence").EventEvidence;
     failed:Unmapped[]}=readJson(join(home,"mapped.json"));
   const {sec:secReport,reports:filed,unmapped:untied,events,counts,details}=checkActivity(sec,prior.date,session,documents);
+  // The identity classification, replayed from the directory and successor pages the SEC step kept (secProbe.ts), which
+  // the proposal verifier replays again from the same file.
+  replayIdentities(secReport,IdentityEvidence.parse(readJson(join(home,IDENTITY_EVIDENCE))));
   const previous=await readManifest();
   const members:typeof previous=inputs.members;
   const tickers=previous.entries.map(e=>e.ticker);

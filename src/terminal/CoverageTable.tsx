@@ -6,6 +6,13 @@ import type { Sort } from "./filters";
 import { Range } from "./ValuationMap";
 import { usd, type EvidenceField } from "./inspectorView";
 import { reviewSummary } from "./reviewSummary";
+import { longDate } from "@/workspace/format";
+
+/** "Dec 8, 2026" as "Dec 8 '26": a carried issuer's date in the row, narrow enough for the close column on a phone. */
+const shortDate = (iso: string) => {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) + " '" + String(year).slice(2);
+};
 
 // Preserve horizontal scroll and account for the sticky heading after a rotation.
 export function revealRow(row: HTMLElement | null | undefined) {
@@ -108,8 +115,9 @@ const CoverageRow = memo(function CoverageRow({
             <span className="dv-stock">
               <b>{tick}</b>{" "}
               {explanation && (
-                <span className="dv-flag" title={explanation}>
-                  Review
+                // A carried issuer's row is its last good release's (scripts/refresh/carried.ts): it says so in the row.
+                <span className="dv-flag" title={explanation} data-carried-flag={r.carriedAsOf}>
+                  {r.carriedAsOf ? "Not updated" : "Review"}
                 </span>
               )}{" "}
               <span className="dv-company">{r.name}</span>
@@ -126,13 +134,14 @@ const CoverageRow = memo(function CoverageRow({
         <button
           tabIndex={tab}
           className="dv-cell"
-          aria-label={tick + " saved close " + quote}
+          aria-label={tick + " saved close " + quote + (r.carriedAsOf ? ", as of " + longDate(r.carriedAsOf) + ", not updated" : "")}
           onClick={(e) => {
             e.stopPropagation();
             inspect(r, "price");
           }}
         >
           {quote}
+          {r.carriedAsOf && <small className="dv-carried" data-carried-asof={r.carriedAsOf}>as of {shortDate(r.carriedAsOf)}</small>}
         </button>
       </td>
       <td className="dv-visual">
