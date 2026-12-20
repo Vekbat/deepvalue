@@ -3,10 +3,13 @@
 // Finds every figure in a memo's prose and the fact it came from. Used by the
 // server's check and by the Memo view to trace and strike figures, so it is
 // kept apart from the schema and the instructions to the model (memo.ts): no
-// zod and no prompt reach the browser. Pure.
+// zod and no prompt reach the browser. A figure the first reading finds in no
+// fact is read a second time, with the same amount and more tolerance for the
+// words around it (memoContext.ts; docs/memos.md, "How figures are matched").
+// Pure.
 // =============================================================================
 
-import { claimMatches } from "./memoContext";
+import { amountLabel, claimMatches, claimMatchesAgain, roleMatches } from "./memoContext";
 import type { Memo, MemoRequest } from "./memo";
 
 /** Numbers as they appear in text: digits with separators and decimals, without their sign or unit. */
@@ -58,9 +61,50 @@ function figureKey(match: RegExpMatchArray, text: string): string {
 // The workspace prints losses as ($12.30), (8.0%) or $(125) million.
 // Normalize standalone accounting amounts, without treating the parenthetical
 // details in a disclosure or the bounds of a valuation range as losses.
+const accountingSigned = (text: string) => text.trim().replace(/^([$£€¥₹₩]?)\(([$£€¥₹₩]?\d[\d,.]*(?:%|x)?)\)( (?:million|billion))?$/i, "-$1$2$3");
+
 function keysOf(text: string): Set<string> {
-  const signed = text.trim().replace(/^([$£€¥₹₩]?)\(([$£€¥₹₩]?\d[\d,.]*(?:%|x)?)\)( (?:million|billion))?$/i, "-$1$2$3");
+  const signed = accountingSigned(text);
   return new Set([...signed.matchAll(FIGURE)].filter((match) => !match[1]).map((match) => figureKey(match, signed)));
+}
+
+/** A dollar amount written with the word after it ("12 billion dollars") is the same amount as "$12 billion". */
+const DOLLARS_AFTER = /^\s*(?:(?:thousand|million|billion|trillion)\s+)?(?:US\s+)?dollars?\b/i;
+const withDollar = (key: string) => key.replace(/^(-?)/, "$1$$");
+
+/** Keep each amount paired with its own description in a multi-figure disclosure. */
+function amountsIn(fact: MemoRequest["facts"][number]) {
+  const signed = accountingSigned(fact.value);
+  return [...signed.matchAll(FIGURE)].filter(m => !m[1]).map(m => {
+    const end = m.index + m[0].length;
+    const key = figureKey(m, signed);
+    const label = amountLabel(fact.label, signed, m.index, end);
+    return { key: !m[3] && DOLLARS_AFTER.test(signed.slice(end)) ? withDollar(key) : key, label };
+  });
+}
+
+/** For replay only. This lookup has no claim to validate and never decides a citation. */
+export function dollarCandidate(text: string, facts: MemoRequest["facts"]) {
+  if (!/^\$[\d,]+(?:\.\d+)? (?:million|billion)$/i.test(text)) return;
+  const match = text.matchAll(FIGURE).next().value;
+  if (!match) return;
+  const key = figureKey(match, text);
+  return facts.find(f => amountsIn(f).some(a => a.key === key && a.label === "Revenue"));
+}
+
+const SCALE_AFTER = /^\s*(thousand|million|billion|trillion|k|mm|mn|m|bn|b|tn)\b/i;
+
+// A currency outside parentheses or a scale after them makes the sign
+// unambiguous. Otherwise a positive parenthetical aside is possible too.
+function accountingForm(text: string, match: RegExpMatchArray) {
+  const [written, date, before, currency, after, digits, suffix] = match;
+  const start = match.index!, end = start + written!.length;
+  if (date || before || after || text[start - 1] !== "(" || text[end] !== ")") return null;
+  const scale = SCALE_AFTER.exec(text.slice(end + 1))?.[1]?.toLowerCase();
+  const outer = /[$£€¥₹₩]/.test(text[start - 2] ?? "") ? text[start - 2]! : "";
+  if (!outer && !currency && !scale && !suffix) return null;
+  const key = "-" + outer + currency + canonical(digits!) + (suffix ?? "").toLowerCase().replace("×", "x") + (scale ? scales[scale] : "");
+  return { start: start - 1 - outer.length, end: end + 1, key, required: !!(outer || scale) };
 }
 
 /** A year standing alone in a sentence ("in 2026", "FY2025"): words, not a figure. */
@@ -93,14 +137,15 @@ export function memoText(memo: Memo): string {
  * a fact states them, as are numbers from the company's name and the date,
  * which the model is given outside the facts.
  */
-export function memoSegments(text: string, request: Pick<MemoRequest, "company" | "asOf" | "facts">): MemoSegment[] {
+export function memoSegments(text: string, request: Pick<MemoRequest, "company" | "asOf" | "facts"> & { ticker?: string },
+  resolved?: (start: number, signedKey: string) => void): MemoSegment[] {
   // Some insurers publish their per-share interval under a generic label
   // and identify the actual peer method in a separate field.
   const peerPE = request.facts.some(f => f.label === "Method" && f.value === "P/E against peers");
   const inValue = request.facts.map((fact) => keysOf(fact.value));
   const inLabel = request.facts.map((fact) => keysOf(fact.label));
   const outside = new Set([...numbersOf(request.asOf.replace(/-/g, " ")), ...numbersOf(request.company)].map(canonical));
-
+  let valueAmounts: ReturnType<typeof amountsIn>[] | undefined;
   const segments: MemoSegment[] = [];
   const words = (piece: string): void => {
     if (!piece) return;
@@ -114,7 +159,8 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
     const start = match.index;
     words(text.slice(at, start));
     at = start + written.length;
-    const value = date ? "" : figureKey(match, text);
+    const accounting = accountingForm(text, match);
+    const value = accounting?.required ? accounting.key : date ? "" : figureKey(match, text);
     const unit = !date && value !== canonical(digits!);
     // The digits in names like L3Harris and in CET1 can coincide with a
     // count in a disclosure. Keep the whole name out of the source links.
@@ -143,19 +189,42 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
       words(written);
       continue;
     }
-    const matches = claimMatches(text, start, at);
+    // Both readings see the entire accounting token, including any outer currency.
+    const from = accounting?.start ?? start, to = accounting?.end ?? at;
+    const matches = claimMatches(text, from, to);
+    const role = roleMatches(text, from, to);
     const supports = (numbers: Set<string>, index: number) => {
       if (!numbers.has(value)) return false;
       const label = request.facts[index]!.label;
-      return matches(label) || (peerPE && label === "Value per share" && matches("Value per share on peer P/E"));
+      return role(label) && (matches(label) || (peerPE && label === "Value per share" && matches("Value per share on peer P/E")));
     };
     let fact = inValue.findIndex(supports);
-    // A label holds a figure only as part of what it names ("a 20% yearly return"), so only a figure with its unit is looked for there.
     if (fact < 0 && unit) fact = inLabel.findIndex(supports);
-    const isCount = /^\d+$/.test(digits!) && Number(digits) <= 12 && !unit;
-    if (fact >= 0) segments.push({ kind: "figure", text: written, fact });
-    else if ((!unit && outside.has(value)) || isCount) words(written);
-    else segments.push({ kind: "figure", text: written, fact: null });
+    if (fact < 0 && !unit && (outside.has(value) || (/^\d+$/.test(digits!) && Number(digits) <= 12))) {
+      words(written);
+      continue;
+    }
+    let key = value;
+    if (fact < 0) {
+      const again = claimMatchesAgain(text, from, to, request.company, request.ticker);
+      valueAmounts ??= request.facts.map(amountsIn);
+      const read = (wanted: string) => valueAmounts!.findIndex(amounts => amounts.some(a => a.key === wanted && role(a.label) && again(a.label)));
+      fact = read(value);
+      if (fact < 0 && accounting && !accounting.required) {
+        key = accounting.key;
+        fact = read(key);
+      }
+    }
+    if (fact >= 0) resolved?.(from, key);
+    if (accounting && key === accounting.key && fact >= 0) {
+      const last = segments.at(-1);
+      if (last?.kind === "text") {
+        last.text = last.text.slice(0, from - start);
+        if (!last.text) segments.pop();
+      }
+      segments.push({ kind: "figure", text: text.slice(from, to), fact });
+      at = to;
+    } else segments.push({ kind: "figure", text: written, fact: fact >= 0 ? fact : null });
   }
   words(text.slice(at));
   return segments;

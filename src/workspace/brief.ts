@@ -87,13 +87,27 @@ export function validBriefQuote(ticker: string, quote: MarketQuote): boolean {
     Number.isFinite(date) && new Date(date).toISOString().startsWith(quote.asOf);
 }
 
+const DATES = /\b(?:\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4})\b/gi;
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** The calendar day a date names, as YYYY-MM-DD, whichever of the two forms it is written in: 2026-11-16 or Nov 16, 2026. */
+function dayOf(date: string): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+  const match = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4})$/i.exec(date);
+  const month = match ? MONTHS.indexOf(match[1]!.toLowerCase()) + 1 : 0;
+  return month ? `${match![3]}-${String(month).padStart(2, "0")}-${match![2]!.padStart(2, "0")}` : null;
+}
+
 // The numeric reader deliberately treats dates as prose. A published date
-// still needs a source, either the quote date or an explicit dated fact.
+// still needs a source, either the quote date or an explicit dated fact. The
+// same day counts in either form the reader reads: a fact's 2026-11-16 supports
+// "Nov 16, 2026" in a memo, which is how the memo is asked to write dates.
 export function unsupportedDates(text: string, evidence: Pick<MemoRequest, "facts" | "asOf">) {
-  const dates = text.match(/\b(?:\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4})\b/gi) ?? [];
+  const dates = text.match(DATES) ?? [];
   if (!dates.length) return [];
   const given = [evidence.asOf, longDate(evidence.asOf), ...evidence.facts.flatMap(f => [f.label, f.value])];
-  return dates.filter(date => !given.some(value => value.includes(date)));
+  const days = new Set(given.flatMap(value => value.match(DATES) ?? []).map(dayOf));
+  return dates.filter(date => !given.some(value => value.includes(date)) && !(dayOf(date) !== null && days.has(dayOf(date))));
 }
 
 export async function digestOf(key: string) {

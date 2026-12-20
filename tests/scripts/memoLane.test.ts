@@ -7,8 +7,9 @@ vi.mock("server-only", () => ({}));
 import { MEMO_SYSTEM, memoUserMessage } from "../../src/ai/memo";
 import { digestOf, reviewKey } from "../../src/workspace/brief";
 import { actualCost, draftCeiling, NO_USAGE, reviewCeiling } from "../../scripts/memos/budget";
-import { assemble, draft, historicalPool, plan, review, reviewBatchRequests, reviewReserve, writeRewritten, type Plan } from "../../scripts/memos/lane";
+import { assemble, draft, draftRequest, historicalPool, LANE_RULES, plan, review, reviewBatchRequests, reviewReserve, writeRewritten, type Plan } from "../../scripts/memos/lane";
 import { REVIEW_SYSTEM } from "../../scripts/memos/review";
+import { replayDrafts, replayMarkdown } from "../../scripts/memos/replay";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { checkRewritten } from "../../scripts/memos/allowed.mjs";
 import {
@@ -84,7 +85,7 @@ describe("memo lane: the plan calls nothing unless every switch allows it", () =
     const tickers = ["AAPL", "ABBV", "ABNB", "ABT", "ACGL"];
     const open = planFor(tickers);
     expect(open.p.decision).toBe("go");
-    const costs = tickers.map((t) => draftCeiling(open.cfg.drafter, MEMO_SYSTEM, memoUserMessage(open.stale.rewrite[t]!)) +
+    const costs = tickers.map((t) => draftCeiling(open.cfg.drafter, MEMO_SYSTEM, draftRequest(open.stale.rewrite[t]!)) +
       reviewReserve(open.cfg, { company: NAMES[t]!, ticker: t, asOf: open.stale.rewrite[t]!.asOf, facts: open.stale.rewrite[t]!.facts }));
     const fixed = open.p.ceiling - costs.reduce((a, b) => a + b, 0);
     expect(fixed).toBeGreaterThan(0);
@@ -425,7 +426,7 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
   it("counts every request of a batch that may exist at its ceiling, and of one the API refused at nothing", async () => {
     const tickers = TICKERS.slice(0, 3);
     const ceilings = (lane: Awaited<ReturnType<typeof runLane>>) => lane.p.jobs.reduce((sum, job) =>
-      sum + draftCeiling(lane.cfg.drafter, MEMO_SYSTEM, memoUserMessage(lane.stale.rewrite[job.ticker]!)), 0);
+      sum + draftCeiling(lane.cfg.drafter, MEMO_SYSTEM, draftRequest(lane.stale.rewrite[job.ticker]!)), 0);
     const timeout = { batches: [] as unknown[], provider: { draft: async () => { throw new (await import("@anthropic-ai/sdk")).default.APIConnectionTimeoutError(); } } };
     const lost = await runLane(tickers, timeout as unknown as ReturnType<typeof mockDrafter>);
     // The first batch may be running: its three requests count at their ceilings. The redraft batch fails the same way.
@@ -454,7 +455,7 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
       { kind: "timeout", detail: ["The batch had not ended", "billing unknown, counted at its ceiling"] },
       { kind: "timeout", detail: ["No redraft: too little time before the drafting deadline"] },
     ]);
-    const ceilingA = draftCeiling(cfg.drafter, MEMO_SYSTEM, memoUserMessage(stale.rewrite.A!));
+    const ceilingA = draftCeiling(cfg.drafter, MEMO_SYSTEM, draftRequest(stale.rewrite.A!));
     expect(drafts.unknown).toEqual({ requests: 1, dollars: ceilingA });
     expect(drafts.spent).toBeCloseTo(ceilingA + actualCost({ input: 2, output: 10 }, usage(5000, 3000), 0.5), 9);
   });
@@ -478,6 +479,37 @@ describe("memo lane: the drafter's request", () => {
       expect(message.endsWith(`from these facts. Write any date the way the facts and this line write them, as "Dec 7, 2026".\n\n<<<FACTS\n` +
         `${input.facts.map((f) => `- ${f.label}: ${f.value}`).join("\n")}\nFACTS>>>`), ticker).toBe(true);
     }
+  });
+});
+
+describe("memo lane: drafts that failed the checks", () => {
+  it("keeps a failed draft's text with its failures, sends the drafter the lane's rules, and replays the run offline", async () => {
+    const [invented, fine] = ["AAPL", "ABBV"];
+    const drafter = mockDrafter((job, attempt, ticker) => {
+      if (attempt === 1 && ticker === invented) {
+        const memo = savedMemo(ticker);
+        memo.sections[0]!.paragraphs[0] += " The model's value is $9,876.54 per share.";
+        return { id: job.id, ok: true, value: memo, usage: usage(5000, 3000) };
+      }
+      return "memo";
+    });
+    const lane = await runLane([invented!, fine!], drafter);
+    expect(drafter.batches[0]!.every((job) => job.user.includes(LANE_RULES))).toBe(true);
+    expect(drafter.batches[0]![0]!.user).toBe(draftRequest(lane.stale.rewrite[invented!]!));
+    const record = lane.drafts.records.find((r) => r.ticker === invented)!;
+    expect(record.attempts.map((a) => a.kind)).toEqual(["checks", "ok"]);
+    expect(record.attempts[0]!.detail).toEqual(["figure: $9,876.54 is not in the facts"]);
+    expect(record.attempts[0]!.memo!.sections[0]!.paragraphs[0]).toMatch(/\$9,876\.54 per share\.$/);
+    expect(record.attempts[1]!.memo).toBeUndefined();
+
+    const replay = replayDrafts(lane.p, lane.drafts);
+    expect(replay.memos.find((m) => m.ticker === invented)!.attempts).toEqual([
+      { attempt: 1, now: "fails", problems: ["figure: $9,876.54 is not in the facts"] },
+      { attempt: 2, now: "passes", problems: [] },
+    ]);
+    expect(replay.memos.find((m) => m.ticker === fine)!.attempts).toEqual([{ attempt: 1, now: "passes", problems: [] }]);
+    expect(replay.classes).toEqual({});
+    expect(replayMarkdown(replay)).toContain(`- ${invented} draft 1: **fails**: figure: $9,876.54 is not in the facts`);
   });
 });
 

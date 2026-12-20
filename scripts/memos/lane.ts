@@ -26,7 +26,7 @@ import type { MemoBasis } from "../../src/workspace/datedMemo";
 import type { SavedRecord } from "../../src/workspace/memoSet";
 import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
 import { monthOf } from "./ledger";
-import { checkDraft, MAX_CHARS, problemLines, type Evidence, type Problem } from "./checks";
+import { checkDraft, MAX_CHARS, problemLines, SHAPE, type Evidence, type Problem } from "./checks";
 import { collectionPrice, reviewEfforts, type Effort, type LaneConfig, type ReviewMode, type Reviewer } from "./config";
 import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from "./planted";
 import { pilotReport, type CanaryResult, type PilotPair, type PilotReport, type ReviewBilling } from "./pilot";
@@ -108,8 +108,24 @@ export interface PlanInput {
   month: string;
 }
 
-const draftRequest = (input: RewriteInput, feedback?: string[]) =>
-  memoUserMessage({ company: input.company, ticker: input.ticker, asOf: input.asOf, facts: input.facts }) +
+/**
+ * The rules code checks in every draft (checks.ts), stated after the facts so the drafter has them before its first
+ * attempt and not only from a failed one. The Dec 18, 2026 pilot's drafts copied figures from the facts but lost what
+ * the checks read: the sign of an accounting negative, or the measure and case of the figure. The in-app request
+ * before these lines (src/ai/memo.ts) is unchanged.
+ */
+export const LANE_RULES = [
+  "Code checks this note before anyone reviews it, and a note that breaks any of these rules is not published:",
+  "- Every figure is one of the facts, copied exactly as the fact writes it, with its sign, parentheses, currency, scale and unit: a fact of (3.8%) is written (3.8%), and $(723) million is written $(723) million. Never round, rescale or compute a figure, and never state a difference, ratio or change between two figures.",
+  "- Describe each figure as its fact does: the same measure, case and period. A figure taken from a sentence among the facts keeps that sentence's meaning.",
+  "- Write a date only as the close or a fact gives it, as \"Dec 7, 2026\" or 2026-12-07, and name no other date, month or year.",
+  `- Exactly ${SHAPE.sections} sections of ${SHAPE.paragraphs} paragraphs each, at least ${SHAPE.minWords} words across the sections, 1 to ${SHAPE.maxCaveats} caveats, ` +
+    `and at most ${SHAPE.maxWords} words and ${SHAPE.maxChars.toLocaleString("en-US")} characters in all. No Markdown.`,
+].join("\n");
+
+/** What the drafter is sent for one memo: the in-app request, the lane's rules and, for a redraft, what failed. */
+export const draftRequest = (input: Pick<RewriteInput, "company" | "ticker" | "asOf" | "facts">, feedback?: string[]) =>
+  memoUserMessage({ company: input.company, ticker: input.ticker, asOf: input.asOf, facts: input.facts }) + "\n\n" + LANE_RULES +
   // A problem quotes the earlier draft, so it is kept to one line the same way a fact is.
   (feedback?.length ? `\n\nAn earlier draft from these facts broke these rules. Write a new note that does not:\n${feedback.map((line) => "- " + promptText(line)).join("\n")}` : "");
 
@@ -194,7 +210,11 @@ export function reviewReserve(config: LaneConfig, evidence: Evidence): number {
 
 // --- Draft --------------------------------------------------------------------------------------------------------
 
-export interface Attempt { kind: "ok" | "checks" | FailureKind | "cap"; detail: string[] }
+/**
+ * One attempt at a memo. A draft that failed the checks keeps its text (`memo`), never sent on or published, so a
+ * run's drafts can be checked again offline (`run.ts replay`): the Dec 18, 2026 pilot kept only the failures.
+ */
+export interface Attempt { kind: "ok" | "checks" | FailureKind | "cap"; detail: string[]; memo?: Memo }
 export interface DraftRecord { id: string; ticker: string; status: "drafted" | "failed"; memo?: Memo; attempts: Attempt[] }
 /**
  * `spent` is what the requests cost: their reported usage, and for each request whose billing is unknown its
@@ -272,7 +292,8 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
         record.memo = MemoSchema.parse(outcome.value);
         record.attempts.push({ kind: "ok", detail: unknown });
       } else {
-        record.attempts.push({ kind: "checks", detail: [...problemLines(check.problems), ...unknown] });
+        const failed = MemoSchema.safeParse(outcome.value);
+        record.attempts.push({ kind: "checks", detail: [...problemLines(check.problems), ...unknown], ...(failed.success ? { memo: failed.data } : {}) });
         retry.push({ job, feedback: problemLines(check.problems) });
       }
     }

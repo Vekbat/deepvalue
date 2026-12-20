@@ -6,6 +6,7 @@
 // - every figure is one of the facts, and every date is the close or in a fact
 //   (the same readers the site and memos:check use, src/ai/memoText.ts), and,
 //   for a new memo, every other way of writing a date, a month or a year too;
+//   a figure that fails says why, so a redraft can mend it (whyNotFound);
 // - a percentage written in words ("9 percent", "nine per cent", "150 basis
 //   points") is one of the facts, as the same figure written with % must be;
 // - a fiscal period ("FY2099", "Q3'99", "2099E") names a year the facts give;
@@ -21,8 +22,8 @@
 // Pure: no network, no files.
 // =============================================================================
 
-import { MemoSchema, type Memo, type MemoRequest } from "../../src/ai/memo";
-import { checkMemo, memoText } from "../../src/ai/memoText";
+import { MemoSchema, type Fact, type Memo, type MemoRequest } from "../../src/ai/memo";
+import { checkMemo, dollarCandidate, memoScale, memoSegments, memoText } from "../../src/ai/memoText";
 import { unsupportedDates } from "../../src/workspace/brief";
 
 export type CheckRule = "shape" | "figure" | "date" | "comparison" | "every-method" | "advice";
@@ -42,6 +43,8 @@ const MAX_CAVEATS = 6;
 /** The longest memo, in characters of prose, that passes: the reviewed set's longest is about 3,600. Bounds a review's cost. */
 export const MAX_CHARS = 6000;
 const SECTIONS = 4;
+/** The shape the checks hold a memo to, which the drafter is told (lane.ts, LANE_RULES). */
+export const SHAPE = { sections: SECTIONS, paragraphs: PARAGRAPHS, minWords: MIN_WORDS, maxWords: MAX_WORDS, maxCaveats: MAX_CAVEATS, maxChars: MAX_CHARS } as const;
 
 /** Every part of the memo that is prose, each on its own, so a sentence never runs from one part into the next. */
 function parts(memo: Memo): string[] {
@@ -60,16 +63,25 @@ const DATE = new RegExp(`\\d{4}-\\d{2}-\\d{2}|\\b${MONTH} \\d{1,2}, \\d{4}`, "g"
 const AMOUNT = /(?:([$£€¥₹₩])?(\())?([-−]?)([$£€¥₹₩])?([-−]?)(\d+(?:,\d{3})*(?:\.\d+)?)(%|[x×](?![a-z]))?(\))?(?:\s*(thousand|million|billion|trillion|bn|mm|mn|tn|k|m|b)\b)?/gi;
 const SCALE: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9, thousand: 1e3, million: 1e6, mm: 1e6, mn: 1e6, billion: 1e9, bn: 1e9, trillion: 1e12, tn: 1e12 };
 
-/** The amounts with a unit in a sentence: money, percentages and multiples. Bare numbers, years and dates are words. */
-export function amounts(sentence: string): Amount[] {
+/**
+ * The amounts with a unit in a sentence: money, percentages and multiples. Bare numbers, years and dates are words.
+ * Reuse the signed key selected for this exact occurrence by the citation
+ * reader. Identical digits in another fact cannot change a comparison.
+ */
+export function amounts(sentence: string, facts: Fact[] = [], company = "", ticker = ""): Amount[] {
+  const signed = new Map<number, string>();
+  if (facts.length && sentence.includes("(")) {
+    memoSegments(sentence, { company, ticker, asOf: "", facts }, (start, key) => signed.set(start, key));
+  }
   const masked = sentence.replace(DATE, (date) => "#".repeat(date.length));
   const found: Amount[] = [];
   for (const match of masked.matchAll(AMOUNT)) {
     const [text, outerCurrency, open, sign1, currency, sign2, digits, suffix, close, scale] = match;
     const unit: Unit | null = suffix === "%" ? "percent" : suffix ? "multiple" : currency || outerCurrency ? "money" : null;
     if (!unit) continue;
-    // As in memoText.keysOf, only a standalone accounting amount uses parentheses for a loss.
-    const negative = Boolean(sign1 || sign2 || (open && close && masked.trim() === text));
+    const cited = signed.get(match.index);
+    const negative = cited !== undefined ? cited.startsWith("-")
+      : Boolean(sign1 || sign2 || (open && close && (outerCurrency || scale || masked.trim() === text)));
     let value = Number(digits!.replaceAll(",", "")) * (scale ? SCALE[scale.toLowerCase()]! : 1);
     if (negative) value = -value;
     found.push({ start: match.index, end: match.index + text.length, text: text.trim(), unit, value });
@@ -113,8 +125,8 @@ const PREMIUM = /\b(?:at\s+)?(?:a|an|its|the)\s+(?:(?:wide|wider|steep|large|lar
  * ("$338.65 is 138% above $142.03"). Returns the comparisons whose direction the figures contradict, or that compare
  * two equal figures.
  */
-export function wrongComparisons(sentence: string, issuer?: Pick<Evidence, "ticker" | "company">): string[] {
-  const found = amounts(sentence);
+export function wrongComparisons(sentence: string, issuer?: Pick<Evidence, "ticker" | "company"> & Partial<Pick<Evidence, "facts">>): string[] {
+  const found = amounts(sentence, issuer?.facts, issuer?.company, issuer?.ticker);
   const wrong: string[] = [];
   for (let i = 0; i < found.length; i++) {
     const a = found[i]!;
@@ -323,26 +335,21 @@ function numberOf(text: string): number {
   return ten >= 2 ? ten * 10 + (ones ? ONES.indexOf(ones) : 0) : ONES.indexOf(tens!);
 }
 
-/**
- * The prose with each percentage written in words rewritten as a figure ("9 percent" is "9%", "150 basis points" is
- * "1.5%"), so the shared reader finds it among the facts like any other; and which phrase each figure came from. A
- * phrase the facts themselves state in words ("one percentage point", so also "1 percentage point" and "100 basis
- * points") is evidence as written and is left alone.
- */
+/** Normalize percentage levels only. A change measured in points needs
+ * separate evidence, even when its digits coincide with a percentage level. */
 export function spelledPercents(text: string, evidence: Pick<Evidence, "facts">): { text: string; spelled: Map<string, string> } {
   // A percentage point is a hundred basis points: "one percentage point" in a fact supports "100 basis points".
   const key = (number: string, unit: string) => {
     const points = /point|^b/i.test(unit);
-    return `${Number((numberOf(number) / (/^b/i.test(unit) ? 100 : 1)).toFixed(4))}${points ? " points" : "%"}`;
+    return `${numberOf(number) / (/^b/i.test(unit) ? 100 : 1)}${points ? " points" : "%"}`;
   };
   const inFacts = new Set([...evidence.facts.flatMap((f) => [f.label, f.value]).join("\n").matchAll(SPELLED)].map((x) => key(x[1]!, x[2]!)));
   const spelled = new Map<string, string>();
   const rewritten = text.replace(SPELLED, (phrase: string, number: string, unit: string) => {
     const said = key(number, unit);
     if (inFacts.has(said)) return phrase;
-    const figure = said.replace(" points", "%");
-    if (!spelled.has(figure)) spelled.set(figure, phrase);
-    return figure;
+    if (!spelled.has(said)) spelled.set(said, phrase);
+    return said.endsWith(" points") ? phrase : said;
   });
   return { text: rewritten, spelled };
 }
@@ -413,6 +420,54 @@ export function laneDates(text: string, evidence: Pick<Evidence, "asOf" | "facts
   return wrong;
 }
 
+// --- Why a figure was not found --------------------------------------------------------------------------------------
+
+/**
+ * A figure the reader found in no fact, looked for again with nothing around it, in the scale the memo gives it (or,
+ * where that is not known, each of `scales` in turn): as written (the words around it in the memo were not the
+ * fact's), or as a negative (its sign, or the parentheses of the fact's accounting form, were lost). A bare number is
+ * looked for as a negative first, because as written it also matches counts and spans in prose facts ("5-year").
+ * Null: no fact states the amount at all, which is how an invented, rounded, rescaled or computed figure reads.
+ */
+export function lookAlone(figure: string, scales: readonly string[], evidence: Evidence): { as: "written" | "negative"; fact: Fact } | null {
+  /** The fact the reader gives `text` alone, if it reads all of it as one figure. */
+  const lookup = (text: string) => {
+    for (const scale of scales) {
+      const dollars = dollarCandidate(text + scale, evidence.facts);
+      if (dollars) return dollars;
+      const segment = memoSegments(`${text}${scale}.`, evidence).find((s) => s.kind === "figure");
+      if (segment?.kind === "figure" && segment.fact !== null && segment.text === text) return evidence.facts[segment.fact]!;
+    }
+    return null;
+  };
+  const written = () => {
+    const fact = lookup(figure);
+    return fact ? { as: "written" as const, fact } : null;
+  };
+  const negative = () => {
+    if (/^[-−+(]/.test(figure)) return null;
+    // "−3.8%" reads the same as a fact's "(3.8%)", and "−$723 million" as "$(723) million". "(3.8%)" itself is no
+    // test: in a memo it may be an aside, and is read both ways.
+    const forms = [`−${figure}`, ...(/^\d/.test(figure) ? [`−$${figure}`] : [])];
+    const fact = forms.map(lookup).find(Boolean);
+    return fact ? { as: "negative" as const, fact } : null;
+  };
+  return /^[\d,.]+$/.test(figure) ? negative() ?? written() : written() ?? negative();
+}
+
+/** Why a figure the reader found in no fact was not found, in words a redraft can act on. */
+export function whyNotFound(figure: string, prose: string, evidence: Evidence): string {
+  const at = prose.indexOf(figure);
+  const tail = prose.slice(at + figure.length);
+  const prefix = /[$£€¥₹₩]?\($/.exec(prose.slice(0, at))?.[0];
+  const wrapped = prefix && tail.startsWith(")");
+  const scale = at >= 0 ? memoScale(wrapped ? tail.slice(1) : tail) : "";
+  const found = lookAlone(wrapped ? prefix + figure + ")" : figure, [scale], evidence);
+  if (found?.as === "written") return `is in the facts as "${found.fact.label}", but the words around it in the memo name another measure, case or period: describe it as that fact does, or leave it out`;
+  if (found?.as === "negative") return `is not in the facts: "${found.fact.label}" is ${found.fact.value.length <= 40 ? `${found.fact.value}, ` : ""}a negative amount; write it with its sign exactly as the fact does`;
+  return "is not in the facts";
+}
+
 // --- All checks ---------------------------------------------------------------------------------------------------
 
 /** Every check, on an object that should be a memo: anything that is not the memo schema fails on shape alone. */
@@ -447,8 +502,15 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
   const figures: Memo = { ...memo, headline: asFigures(memo.headline), summary: asFigures(memo.summary),
     sections: memo.sections.map((s) => ({ ...s, heading: asFigures(s.heading), paragraphs: s.paragraphs.map(asFigures) })),
     caveats: memo.caveats.map(asFigures) };
+  for (const [unit, phrase] of spelled) {
+    if (unit.endsWith(" points")) add("figure", `"${phrase}" is not supported by a change in percentage points in the facts`);
+  }
   const check = checkMemo(figures, evidence);
-  for (const figure of check.unsupported) add("figure", spelled.has(figure) ? `"${spelled.get(figure)}" (${figure}) is not in the facts` : `${figure} is not in the facts`);
+  const prose = memoText(figures);
+  for (const figure of check.unsupported) {
+    const said = spelled.has(figure) ? `"${spelled.get(figure)}" (${figure})` : figure;
+    add("figure", `${said} ${whyNotFound(figure, prose, evidence)}`);
+  }
   for (const date of unsupportedDates(memoText(memo), evidence)) add("date", `${date} is neither the close nor in a fact`);
   for (const date of laneDates(all.join("\n"), evidence)) add("date", `${date} is neither the close nor in a fact`);
 
