@@ -2,7 +2,7 @@ import { digest } from "../../src/data/contentDigest";
 import { limitations, noteCovers, reviewClose } from "../../src/data/universe/transactionNotes";
 import { decemberReviews, reviewedEvents, type Disposition, type Evidence, type ReviewedEvent } from "./reviewedEvents";
 import { EventEvidence, reviewEventEvidence } from "./eventEvidence";
-import { Activity } from "./secActivity";
+import { Activity, windowComplete } from "./secActivity";
 import type { EventTarget, PeriodicTarget } from "./submissionWindow";
 import { filingLabel, filingReflected, type StatementBasis } from "../../src/data/universe/filingHolds";
 import { filingRoute, noteKind } from "../../src/data/universe/filingRules";
@@ -90,7 +90,7 @@ export function reviewTransactions(input: Activity, evidence: EventEvidence = []
   const withheld: string[] = [];
   const pending: PendingEvent[] = [];
   const filedBasis: PendingEvent[] = [];
-  if (a.interrupted || a.checked !== a.expected || a.failures.length) site.push("Incomplete SEC event coverage");
+  if (!windowComplete(a)) site.push("Incomplete SEC event coverage");
   const coversArchive = a.previous <= previousClose && a.session >= reviewClose;
   const missing = new Set(coversArchive ? decemberReviews.map(row => key(row[0], row[1])) : []);
   const queue = [

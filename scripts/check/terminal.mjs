@@ -128,13 +128,17 @@ try {
     const warning = page.locator(".dv-issuer-warning");
     await warning.locator("summary").focus();
     await page.keyboard.press("Enter");
-    const filing = warning.locator(".dv-held-filings a").first();
-    await filing.waitFor();
-    assert.match(await filing.getAttribute("href"), /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//);
-    await page.keyboard.press("Tab");
-    assert(await filing.evaluate((el) => el === document.activeElement));
+    const carry = expected.carries.get(ticker);
+    if (carry) assert.equal(await warning.locator("[data-carried-reasons] li").count(), carry.reasons.length);
+    if (expected.heldFilings[ticker].length) {
+      const filing = warning.locator(".dv-held-filings a").first();
+      await filing.waitFor();
+      assert.match(await filing.getAttribute("href"), /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//);
+      await page.keyboard.press("Tab");
+      assert(await filing.evaluate((el) => el === document.activeElement));
+    }
     assert.equal(await page.getByLabel("Omit one peer").count(), 0);
-    assert.equal(await page.locator(".dv-base-chart").count(), 0);
+    assert.equal(await page.locator(".dv-base-chart").count(), carry?.from ? 1 : 0);
     await shot("held-" + ticker.toLowerCase());
     await page.keyboard.press("Escape");
   }
@@ -201,6 +205,10 @@ try {
         await page.getByText("Save group", { exact: true }).click();
       }
       if (desk === "Charts") await page.locator(".dv-plot").waitFor();
+      if (desk === "Portfolio" && !expected.exposure) {
+        await page.getByText(/Example unavailable/).waitFor();
+        continue;
+      }
       if (desk === "Portfolio" && width === 1440)
         await page
           .getByText(/Try one share/)

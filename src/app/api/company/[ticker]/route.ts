@@ -4,6 +4,8 @@ import { UnsupportedCompanyError } from "@/data/mapping/build";
 import { unbuiltKind } from "@/data/universe";
 import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers/types";
 import { resolveDataSources } from "@/data/sources";
+import { carriedIssuer } from "@/data/universe/carried";
+import { filingHold, holdNote, withheldCarry } from "@/data/universe/filingHolds";
 
 /**
  * One company's financials, with sources, plus its quote when a price source
@@ -21,12 +23,19 @@ export async function GET(request: Request, context: { params: Promise<{ ticker:
   const sources = resolveDataSources();
 
   try {
-    const financials = await sources.financials.getFinancials(ticker);
+    // An issuer the saved release carries (scripts/refresh/carried.ts) is served as that release publishes it: the company
+    // file of its last good release, statements and quote together, with the date its values are from and its flag.
+    // Never this week's close on those statements, whichever price source is set.
+    const carried = sources.demoFinancials ? await carriedIssuer(ticker) : null;
+    const financials = carried ? carried.snapshot.financials : await sources.financials.getFinancials(ticker);
+    // Carried with no good values to keep: withheld, with no quote at all (filingHolds.ts withheldCarry).
+    const hold = sources.demoFinancials && !carried ? filingHold(ticker) : null;
+    const withheld = withheldCarry(hold);
 
     // A missing or failed quote must not hide the statements.
-    let quote = null;
+    let quote = carried ? carried.snapshot.quote : null;
     let quoteError: string | null = null;
-    try {
+    if (!carried && !withheld) try {
       quote = await sources.market.getQuote(ticker);
     } catch (error) {
       quoteError = error instanceof Error ? error.message : "The price source failed.";
@@ -36,6 +45,7 @@ export async function GET(request: Request, context: { params: Promise<{ ticker:
       financials,
       quote,
       quoteError,
+      ...(carried ? { carried: { asOf: carried.asOf, note: carried.note } } : withheld ? { carried: { asOf: null, note: holdNote(hold!) } } : {}),
       unsupportedIndustry: unbuiltKind(financials.identity),
       sources: {
         financials: sources.financials.name,

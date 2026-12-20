@@ -2,6 +2,9 @@ import { expect, it, vi } from "vitest";
 import { loadSavedPeers } from "@/data/providers/demo";
 import { GET } from "@/app/api/peer/[ticker]/route";
 
+// The route reads the carried-issuer store (src/data/universe/carried.ts), a server-only module.
+vi.mock("server-only", () => ({}));
+
 const market = vi.hoisted(() => ({ getQuote: vi.fn(async () => ({ price: 1, asOf: "2027-01-15", source: "live" })) }));
 vi.mock("@/data/sources", () => ({
   resolveDataSources: () => ({ demoFinancials: true, demoPrices: false, market }),

@@ -54,7 +54,7 @@ export interface MemoAnchor {
 /** The model at the latest close, unrounded. */
 export interface MemoNow {
   asOf: string;
-  price: number;
+  price: number | null;
   headline: number | null;
   range: readonly [number, number] | null;
   method: string;
@@ -287,7 +287,7 @@ export function staleReasons(basis: MemoBasis, anchor: MemoAnchor, now: MemoNow)
     add("new-report", `Latest periodic report was ${was}, now ${is}`);
   }
   if (!now.held && basis.method !== now.method) add("method", `Headline method was ${basis.method}, now ${now.method}`);
-  if (movedOver10(anchor.price, now.price)) add("price-move", `Share price ${usd(anchor.price)} at ${anchor.asOf}, now ${unrounded(now.price)} at ${now.asOf}`);
+  if (now.price !== null && movedOver10(anchor.price, now.price)) add("price-move", `Share price ${usd(anchor.price)} at ${anchor.asOf}, now ${unrounded(now.price)} at ${now.asOf}`);
   // A filing hold masks the valuation, including the lens used to select a peer range.
   if (!now.held) {
     if ((anchor.headline === null) !== (now.headline === null)) {
@@ -296,10 +296,10 @@ export function staleReasons(basis: MemoBasis, anchor: MemoAnchor, now: MemoNow)
       add("headline-move", `Headline value ${usd(anchor.headline)}, now ${unrounded(now.headline)}`);
     }
     // Reaching the value from either side counts: a memo about a premium no longer describes a price at the value.
-    if (anchor.headline !== null && now.headline !== null && side(anchor.price, anchor.headline) !== side(now.price, now.headline)) {
+    if (now.price !== null && anchor.headline !== null && now.headline !== null && side(anchor.price, anchor.headline) !== side(now.price, now.headline)) {
       add("price-crossed-headline", `Price ${usd(anchor.price)} against ${usd(anchor.headline)}, now ${unrounded(now.price)} against ${unrounded(now.headline)}`);
     }
-    if (basis.multiple === now.multiple && anchor.range && now.range) {
+    if (now.price !== null && basis.multiple === now.multiple && anchor.range && now.range) {
       // Both sides in their own units: the stored amounts in cents, the model now in dollars.
       if (place(anchor.price, anchor.range) !== place(now.price, now.range)) {
         add("price-crossed-range", `Price ${usd(anchor.price)} against ${usd(anchor.range[0])} to ${usd(anchor.range[1])}, now ${unrounded(now.price)} against ${unrounded(now.range[0])} to ${unrounded(now.range[1])}`);

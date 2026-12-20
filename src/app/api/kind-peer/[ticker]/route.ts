@@ -2,6 +2,7 @@ import { guardSnapshot, peerReply } from "@/data/marketStatus";
 import { NextResponse } from "next/server";
 import { companyKind } from "@/data/kinds";
 import { kindPeerFigures } from "@/data/reference/kindPeerFigures";
+import { filingHold, withheldCarry } from "@/data/universe/filingHolds";
 import { UNIVERSE } from "@/data/universe";
 
 /**
@@ -23,5 +24,6 @@ export async function GET(request: Request, context: { params: Promise<{ ticker:
   }
   const peer = kindPeerFigures([ticker])[ticker];
   if (!peer) return NextResponse.json({ error: `No saved figures for ${ticker}.` }, { status: 404 });
+  if (withheldCarry(filingHold(ticker))) return peerReply({ ...peer, price: null, priceAsOf: null, figures: {} });
   return peerReply(peer);
 }

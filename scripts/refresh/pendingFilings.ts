@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { digest } from "../../src/data/contentDigest";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
-import { containmentKey, containmentText, filingLabel, filingLink, filingReflected, heldValuation, noteTitle, type Containment, type FilingRegister, type StatementBasis } from "../../src/data/universe/filingHolds";
+import { carryReasonText, containmentKey, containmentText, filingLabel, filingLink, filingReflected, heldValuation, noteTitle, type Containment, type FilingRegister, type StatementBasis } from "../../src/data/universe/filingHolds";
 import { EventEntry, PeriodicEntry, type EventTarget } from "./submissionWindow";
 import { noteKind } from "../../src/data/universe/filingRules";
 import baseline from "./issuer-baseline.json";
@@ -36,6 +36,8 @@ export function workspaceTicker(symbol: string, cik: string) {
   return primary.get(cik) ?? symbol;
 }
 export const isMember = (ticker: string) => members.entries.some(e => e.ticker === ticker);
+/** Whether the SEC symbol is pinned to this CIK in the reviewed issuer baseline (issuer-baseline.json). */
+export const pinnedIdentity = (symbol: string, cik: string) => baseline.some(row => row.ticker === symbol && row.cik_str === Number(cik));
 
 const day = z.iso.date();
 const money = z.number().finite().nullable();
@@ -76,7 +78,9 @@ export const Check = z.strictObject({
   if (c.kind === "check" && !/^[a-z]+:[A-Za-z0-9-]+$/.test(c.subject)) fail("a check is named by its id");
   if (c.kind === "sign" && c.subject !== "value") fail("a sign change is the value's");
   if (c.kind === "beta" && !BETA_SUBJECT.test(c.subject)) fail("unknown beta input");
-  if (c.kind === "report" && !["tie", "mapping", "multiple"].includes(c.subject)) fail("unknown report failure");
+  if (c.kind === "report" && !["tie", "mapping", "multiple", "form"].includes(c.subject)) fail("unknown report failure");
+  if (c.kind === "report" && c.report && (c.subject === "form") === /^10-[KQ]$/.test(c.report.form))
+    fail("an amended or transition report, and only one, is contained for its form");
 });
 export type Check = z.infer<typeof Check>;
 /**
@@ -85,12 +89,83 @@ export type Check = z.infer<typeof Check>;
  * accepts a lagging report only if the register contains it (secActivity.ts unreadReports).
  */
 export const checkKey = containmentKey;
+
+const CIK = z.string().regex(/^\d{10}$/).refine(c => Number(c) > 0);
+const SHA256 = z.string().regex(/^[0-9a-f]{64}$/);
+/**
+ * A registrant's name as the SEC ticker directory gives it, in the only alphabet a page shows it in. A name outside it
+ * is recorded as null: the note then names the registrant by CIK alone (secProbe.ts registrantTitle).
+ */
+export const REGISTRANT = /^[A-Za-z0-9 .,&'()/-]{1,120}$/;
+/** A reviewed mapping rule's basis, as overrideGuards.ts pinnedPeriods names it. */
+export const OVERRIDE_BASIS = /^[A-Za-z0-9 $,.()&%'+:/-]{1,120}$/;
+/**
+ * Why one issuer is not updated this week but carried forward from its last good release (owner policy, Dec 20 2026:
+ * one company's problem never holds the whole release). Each reason is derived again by the proposal verifier from the
+ * evidence it holds (carried.ts carryReasons), never taken from the proposal.
+ * - identity: the SEC ticker directory no longer lists the issuer's symbol under its pinned CIK: `listed` is what it lists
+ *   now (none: missing; one other CIK: changed; more than one: ambiguous), and `filing` the successor's 8-K12B or 8-K12G3
+ *   when the SEC lists one. The issuer is never mapped to another CIK automatically.
+ * - override: a reviewed mapping rule (overrideGuards.ts pinnedPeriods) applies through `through`, and the saved statements
+ *   now run to `period`: the new statements wait for the rule to be reviewed.
+ * - contained: this run contains the member for its own filing data (`check`, the same check its `checks` list): a periodic
+ *   report the mapping could not read into its statements, or saved statements with a figure no filing can date
+ *   (SOURCE_DATES). The carry lasts while the containment does (carried.ts filingCarries). `rule` names the reviewed
+ *   mapping rule an unread report runs past (liveFilings.ts checkMapped): the report waits for the rule to be reviewed.
+ */
+export const CarryReason = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("identity"),
+    symbol: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/),
+    cik: CIK,
+    listed: z.array(z.strictObject({ cik: CIK, title: z.string().regex(REGISTRANT).nullable() })).max(5),
+    filing: z.strictObject({
+      form: z.string().regex(/^8-K12(?:B|G3)(?:\/A)?$/), accession: z.string().regex(/^\d{10}-\d{2}-\d{6}$/), filed: day,
+    }).nullable(),
+  }),
+  z.strictObject({ kind: z.literal("override"), basis: z.string().regex(OVERRIDE_BASIS), through: day, period: day.nullable() }),
+  z.strictObject({ kind: z.literal("contained"), check: Check,
+    rule: z.strictObject({ basis: z.string().regex(OVERRIDE_BASIS), through: day }).optional() }),
+]);
+export type CarryReason = z.infer<typeof CarryReason>;
+/** A reason's identity within its issuer, for sorting and comparing week to week. */
+export const carryKey = (r: CarryReason): string =>
+  r.kind === "identity" ? "identity/" + r.symbol : r.kind === "override" ? "override/" + r.through : "contained/" + checkKey(r.check);
+/**
+ * A containment for the issuer's own filing data rather than its model: every periodic report the mapping did not read
+ * (review round 2: a report that does not tie, a second report in one week and an amended or transition report, besides
+ * one the mapping could not read, liveFilings.ts readableReports and checkMapped), or saved statements with impossible
+ * source dates. A member contained for one is carried forward from its last good release (carried.ts filingCarries).
+ */
+export const filingContainment = (c: Check): boolean =>
+  c.kind === "report" || (c.kind === "check" && c.subject === SOURCE_DATES);
+/**
+ * An issuer not updated this run: since when, why, and the release its published values are carried from (`from`). `from`
+ * names that release's date, the SHA-256 of the company file it published (src/data/demo/<ticker>.json, byte for byte)
+ * and the digest of its Terminal row; the values themselves are in src/data/universe/carried.json. `from` is null when
+ * the issuer had no good published values to carry (its last release withheld it): it is then withheld, with the reason.
+ */
+export const Carry = z.strictObject({
+  since: day,
+  reasons: z.array(CarryReason).min(1).max(10),
+  from: z.strictObject({ asOf: day, snapshot: SHA256, row: SHA256 }).nullable(),
+  /**
+   * While an identity reason leaves the issuer's SEC submissions unread: the release through which they were last read.
+   * The run that reads them again starts its window there (secActivity.ts resumedWindows), so no filing in between is
+   * missed (review round 2: SYY skipped Dec 18 and read again Dec 24 lost a Dec 16 8-K).
+   */
+  observed: day.optional(),
+}).refine(c => (c.observed !== undefined) === c.reasons.some(r => r.kind === "identity"),
+  "A carry names when its SEC submissions were last read exactly while an identity reason leaves them unread");
+export type Carry = z.infer<typeof Carry>;
 const Issuer = z.strictObject({
   ticker: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/),
   held: Held.nullable(),
   events: z.array(z.strictObject({ symbol: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/), event: EventEntry })).max(200),
   /** Checks its own model or report failed (plan P4). Absent, never empty, when only filings hold the issuer. */
   checks: z.array(Check).min(1).max(20).optional(),
+  /** Carried forward from its last good release instead of updated (carried.ts). Absent when nothing carries it. */
+  carry: Carry.optional(),
 });
 const Release = z.strictObject({
   ticker: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/),
@@ -114,9 +189,32 @@ export const PendingFilings = z.strictObject({
   if (tickers.join() !== [...tickers].sort().join()) fail("Unsorted withheld issuers");
   const ids = issuers.flatMap(i => i.events.map(e => e.symbol + "/" + e.event.accession));
   if (new Set(ids).size !== ids.length) fail("Duplicate pending filing");
-  for (const { ticker, held, events, checks } of issuers) {
+  for (const { ticker, held, events, checks, carry } of issuers) {
     if (RECEIPT_ISSUERS.includes(ticker)) fail(ticker + " anchors the public receipt and cannot be withheld");
-    if (!events.length && !checks) fail(ticker + " is withheld for nothing");
+    if (!events.length && !checks && !carry) fail(ticker + " is withheld for nothing");
+    if (carry) {
+      // Only a member has a page to carry, and a carry dates from a run after the values it carries.
+      if (!held || !isMember(ticker)) fail(ticker + " carried without a published valuation");
+      if (carry.since > asOf) fail(ticker + " carried from a later run");
+      if (carry.from && (!held || carry.from.asOf !== held.asOf || carry.from.asOf >= carry.since))
+        fail(ticker + " carried values are not the ones it is held at");
+      const keys = carry.reasons.map(carryKey);
+      if (new Set(keys).size !== keys.length || keys.join() !== [...keys].sort().join()) fail(ticker + " duplicate or unsorted carry reasons");
+      for (const reason of carry.reasons) {
+        if (reason.kind === "identity") {
+          // A prior register still names the predecessor after a reviewed remap. Only accept its
+          // sole listed successor when both reviewed files now bind that CIK to this workspace.
+          const successor = reason.listed.length === 1 ? reason.listed[0].cik : undefined;
+          const remapped = successor && successor !== reason.cik && pinnedIdentity(reason.symbol, successor) &&
+            primary.get(successor) === ticker && !baseline.some(row => row.cik_str === Number(reason.cik));
+          if (!remapped && (!pinnedIdentity(reason.symbol, reason.cik) || workspaceTicker(reason.symbol, reason.cik) !== ticker))
+            fail(ticker + " carried for another issuer's SEC identity");
+        }
+        if (reason.kind === "contained" && !filingContainment(reason.check)) fail(ticker + " carried for a containment of its model, not its filing data");
+        if (reason.kind === "contained" && reason.rule && (reason.check.kind !== "report" || reason.check.report?.period === reason.rule.through))
+          fail(ticker + " carried for a mapping rule its unread report does not run past");
+      }
+    }
     if (checks) {
       // An outside peer has no model headline. Only its own filing data can be contained.
       if (!held && checks.some(c => c.kind !== "report" && !(c.kind === "check" && c.subject === SOURCE_DATES)))
@@ -188,7 +286,8 @@ export const carriedReview = (register: PendingFilings): FilingReview => ({
 });
 
 export function nextRegister(session: string, review: FilingReview, prior: PendingFilings,
-  published: { date: string; rows: readonly Row[] }, containment: Readonly<Record<string, readonly Check[]>> = {}): PendingFilings {
+  published: { date: string; rows: readonly Row[] }, containment: Readonly<Record<string, readonly Check[]>> = {},
+  carries: Readonly<Record<string, Carry>> = {}): PendingFilings {
   // A filing the issuer's saved statements now reflect leaves the register: its hold or note has expired (plan P3).
   const reflected = (row: PendingEvent) => filingReflected(row.event, review.statements[row.ticker]);
   const pending = review.pending.filter(row => !reflected(row));
@@ -198,7 +297,8 @@ export function nextRegister(session: string, review: FilingReview, prior: Pendi
   for (const row of pending) byTicker.set(row.ticker, [...byTicker.get(row.ticker) ?? [], row]);
   // An issuer whose own model or report failed a check this run is held beside them (plan P4, containment.ts).
   const checked = Object.entries(containment).filter(([, checks]) => checks.length);
-  const tickers = [...new Set([...byTicker.keys(), ...checked.map(([ticker]) => ticker)])].sort();
+  // And an issuer carried forward from its last good release this run (carried.ts nextCarry).
+  const tickers = [...new Set([...byTicker.keys(), ...checked.map(([ticker]) => ticker), ...Object.keys(carries)])].sort();
   const issuers = tickers.map(ticker => {
     const carried = prior.issuers.find(i => i.ticker === ticker);
     let held: PendingFilings["issuers"][number]["held"] = null;
@@ -211,7 +311,8 @@ export function nextRegister(session: string, review: FilingReview, prior: Pendi
     const events = (byTicker.get(ticker) ?? []).map(({ symbol, event }) => ({ symbol, event }))
       .sort((a, b) => (a.symbol + "/" + a.event.accession).localeCompare(b.symbol + "/" + b.event.accession, "en-US"));
     const checks = [...containment[ticker] ?? []].sort((a, b) => checkKey(a).localeCompare(checkKey(b)));
-    return { ticker, held, events, ...(checks.length ? { checks } : {}) };
+    const carry = carries[ticker];
+    return { ticker, held, events, ...(checks.length ? { checks } : {}), ...(carry ? { carry } : {}) };
   });
   // A filing stays noted until the saved statements reflect it.
   const id = (r: { symbol: string; event: { accession: string } }) => r.symbol + "/" + r.event.accession;
@@ -282,7 +383,7 @@ export const pendingEvents = (register: PendingFilings): PendingEvent[] =>
 const clean = (text: string) => text.replace(/[^a-zA-Z0-9 $/.,:;()_+&%'-]/g, " ");
 /** Markdown for the GitHub step summary: who is withheld, at what, why, and how to clear each one. */
 type Listed = { ticker: string; held?: FilingRegister["issuers"][number]["held"]; events: readonly { symbol: string; event: EventTarget }[];
-  checks?: readonly Containment[] };
+  checks?: readonly Containment[]; carry?: Carry };
 /**
  * The SEC review's own summary, written before the stage settles containment (liveFilings.ts checkActivity): which
  * issuers' filings await review and which were cleared, never which issuers publish, since an issuer cleared of SEC review
@@ -311,9 +412,11 @@ export function registerSummary(register: { issuers: readonly Listed[]; releases
   const lines = ["### Withheld issuers · " + count, ""];
   if (anomaly) lines.push("**" + clean(anomaly) + "**", "");
   if (!count) lines.push("None. Every issuer publishes this week's valuation.", "");
-  for (const { ticker, held, events, checks } of register.issuers) {
+  for (const { ticker, held, events, checks, carry } of register.issuers) {
     // Before staging, a new hold's values are not yet read from the published release.
-    lines.push("- **" + ticker + "** · " + clean(held === undefined ? "Newly withheld. Keeps its last published valuation." : heldValuation(held)));
+    lines.push("- **" + ticker + "** · " + (carry?.from ? "Carried forward, values as of " + carry.from.asOf + " · " : carry ? "Carried without good values, withheld · " : "") +
+      clean(held === undefined ? "Newly withheld. Keeps its last published valuation." : heldValuation(held)));
+    for (const reason of carry?.reasons ?? []) lines.push("  - Not updated · " + clean(carryReasonText(reason)));
     for (const { symbol, event } of events)
       lines.push("  - [" + clean(filingLabel(event)) + "](" + filingLink(event) + ") · " + event.classification +
         " · clear with `" + clearanceRow(symbol, event) + "` in scripts/refresh/reviewedEvents.ts");

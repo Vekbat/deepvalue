@@ -9,7 +9,7 @@ import type { OpenEvidence, SavedCase } from "./preferences";
 import { Attribution } from "./Attribution";
 import { dollarsAsMillions, longDate, signedPercent } from "@/workspace/format";
 import { reviewSummary } from "./reviewSummary";
-import { containmentKey, containmentText, filingLabel, filingLink, heldValuation, holdExpiry, pendingReason, pendingReleases, releaseNote, rowHold, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
+import { carriedAsOf, carriedFrom, carryReasonKey, carryReasonText, containmentKey, containmentText, filingLabel, filingLink, heldValuation, holdExpiry, holdLead, modelChecks, pendingReleases, releaseNote, rowHold, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
 import {
   comparisonText,
   finite,
@@ -205,10 +205,18 @@ function Estimate({
 
 /** Every filing a hold waits on, each a link to its SEC index: the note's bare addresses are never shown as text. */
 function HeldFilings({ hold }: { hold: FilingHold }) {
-  const checks = hold.checks ?? [];
+  const checks = modelChecks(hold);
+  const from = carriedFrom(hold);
   return (
     <>
-      <p>{heldValuation(hold.held)}{hold.events.length > 0 && " Awaiting SEC review:"}</p>
+      <p>{from && carriedAsOf(from) + " "}{heldValuation(hold.held)}{hold.events.length > 0 && " Awaiting SEC review:"}</p>
+      {hold.carry && (
+        <ul className="dv-held-filings" data-carried-reasons>
+          {hold.carry.reasons.map((reason) => (
+            <li key={carryReasonKey(reason)}>{carryReasonText(reason)}</li>
+          ))}
+        </ul>
+      )}
       {hold.events.length > 0 && (
         <ul className="dv-held-filings">
           {hold.events.map(({ symbol, event }) => (
@@ -240,6 +248,8 @@ function SavedComparison({ row, explain, register }: { row: ScreenRow; explain: 
   const withheld = row.note?.startsWith("Valuation withheld");
   const warning = reviewSummary(row, register);
   const close = positive(row.price) ? usd(row.price) : "Unavailable";
+  // A carried row's close is its last good release's (scripts/refresh/carried.ts): dated, never "saved" as this week's.
+  const closeLabel = row.carriedAsOf ? "Close " + longDate(row.carriedAsOf) : "Saved close";
   // The row's own filing facts are the statement basis (src/terminal/facts.ts), as on the company page.
   const basis = { form: null, accession: row.accession, filed: row.latestFiled, period: row.periodEnd, covers: row.covers };
   // Only a row the release masked shows a hold, and only the one its note cites (rowHold).
@@ -254,7 +264,7 @@ function SavedComparison({ row, explain, register }: { row: ScreenRow; explain: 
             <button className="dv-saved-close" onClick={() => explain("price")}>
               <span aria-hidden="true">−100%</span>
               <span>
-                Saved close · USD/share<b>{close}</b>
+                {closeLabel} · USD/share<b>{close}</b>
               </span>
               <span aria-hidden="true">+100%</span>
             </button>
@@ -281,7 +291,7 @@ function SavedComparison({ row, explain, register }: { row: ScreenRow; explain: 
             <p className="dv-comparison-text">{row.state === "closed" ? row.note : specialistSummary(row)}</p>
           )}
           <button className="dv-single-value" onClick={() => explain("price")}>
-            <span>Saved close · USD/share</span>
+            <span>{closeLabel} · USD/share</span>
             <b>{close}</b>
           </button>
           {!withheld && row.state !== "closed" && (
@@ -564,7 +574,7 @@ function Evidence({
             <b>{usd(row.price)}</b> ·{" "}
           </>
         )}
-        {quoteSource} · {date ? longDate(date) : "Date unavailable"} close · USD/share
+        {quoteSource} · {(row.carriedAsOf ?? date) ? longDate((row.carriedAsOf ?? date)!) : "Date unavailable"} close · USD/share
       </p>
       {figure === "selected" && field !== "price" && (
         <div className="dv-evidence-focus">
@@ -624,7 +634,7 @@ function Evidence({
       {row.state === "review" &&
         (hold ? (
           <div className="dv-warn">
-            <p>Valuation withheld. {pendingReason(hold)}</p>
+            <p>{holdLead(hold, register?.asOf)}</p>
             <HeldFilings hold={hold} />
           </div>
         ) : (
@@ -875,7 +885,8 @@ function Issuer({
             <PeerTest row={row} group={group} selected={selected} names={names} choose={omit} explain={explain} />
           )}
           {detail && !group && row.kind === "operating" && !row.note?.startsWith("Valuation withheld") && (
-            <p>No saved peer set is available.</p>
+            // A carried row's peer value is its last good release's; the peer test is not rebuilt on this week's peers.
+            <p>{row.carriedAsOf ? "The peer test is not rebuilt while " + row.ticker + " is not updated: the peer value above is the one published " + longDate(row.carriedAsOf) + "." : "No saved peer set is available."}</p>
           )}
           <details className="dv-issuer-evidence" ref={evidence}>
             <summary>

@@ -7,12 +7,9 @@ import { tmpdir } from "node:os";
 import { parseArtifact,symbol } from "./artifacts";
 import { digest, sha } from "../../src/data/contentDigest";
 import { commit } from "./contract";
+import { GENERATED_DATA } from "./dataPaths.mjs";
 
-const generated = [
-  "universe/pending-filings","demo/peers","reference/outside-filings","universe/manifest","universe/companies","reference/yields",
-  "reference/peer-multiples","reference/kind-peer-figures","reference/listedMinorities","reference/lens-figures",
-  "reference/betas","briefs","share-figures",
-].map(name => "src/data/" + name + ".json");
+const generated: readonly string[] = GENERATED_DATA;
 const forbidden = /(?:^|[^a-z])(?:api[_ -]?key|access[_ -]?token|secret|password|authorization|SEC_CONTACT_EMAIL)\s*["']?\s*[:=]|-----BEGIN |gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}/i;
 export function checkedJson(path:string, buf:Buffer, members:ReadonlySet<string>) {
   const ticker = /^src\/data\/demo\/([A-Z][A-Z0-9-]{0,9})\.json$/.exec(path)?.[1];

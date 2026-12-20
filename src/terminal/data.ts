@@ -48,7 +48,8 @@ export async function buildSnapshot({ holds = true }: { holds?: boolean } = {}) 
   for (const row of core) {
     const data = isSavedTicker(row.ticker) ? await loadSnapshot(row.ticker) : null;
     hash.update(economicHash(JSON.stringify(data)));
-    rows.push(enrich(row, data?.financials ?? null, universeEntry(row.ticker)?.cik ?? ""));
+    // A carried issuer's row is already the Terminal row its last good release published (carried.ts), enriched then.
+    rows.push(row.carriedAsOf ? (row as ReturnType<typeof enrich>) : enrich(row, data?.financials ?? null, universeEntry(row.ticker)?.cik ?? ""));
   }
   const ends = Object.values(betas.betas).map((b) => b.end);
   const dates = {
@@ -96,7 +97,7 @@ export async function research(ticker: string, { holds = true }: { holds?: boole
     .sort((a, b) => b.filed.localeCompare(a.filed));
   const history = series(annual),
     quarters = series(company.quarterly);
-  const { priceSource, period } = savedMultiples(ticker) ?? {};
+  const { priceSource, period } = (quote ? savedMultiples(ticker) : null) ?? {};
   const base = {
     ticker,
     priceSource: priceSource ?? quote?.source ?? null,

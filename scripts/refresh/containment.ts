@@ -11,7 +11,8 @@ import type { Issue } from "./liveStage";
  * same register as an unresolved filing (pending-filings.json, `checks`). The whole release holds only when a shared
  * input or an integrity check fails (liveStage.ts reviewChanges: an Issue without a containment), or when more than
  * CONTAINMENT_LIMIT.issuers issuers, or more than CONTAINMENT_LIMIT.share of members, are newly contained in one run: so
- * many at once points to a shared cause, not to the issuers.
+ * many at once points to a shared cause, not to the issuers. Issuers newly carried forward (carried.ts, owner policy Dec 20
+ * 2026) count toward the same limit, together with the newly contained, each issuer once.
  */
 export const CONTAINMENT_LIMIT = { issuers: 10, share: 0.03 } as const;
 
@@ -25,7 +26,7 @@ export function overLimit(count: number, members: number): boolean {
 }
 
 /** A periodic report this run could not read into an issuer's statements (liveFilings.ts unmappedReports, liveStage.ts). */
-export type Unmapped = { ticker: string; subject: "tie" | "mapping" | "multiple"; report: NonNullable<Check["report"]> };
+export type Unmapped = { ticker: string; subject: "tie" | "mapping" | "multiple" | "form"; report: NonNullable<Check["report"]> };
 /** The public receipt requires an unmasked HCA valuation. Other issuers keep their prior filings, peers included. */
 export const savedSourceIssue = (ticker: string, text: string): Issue => ({ ticker, text,
   containment: RECEIPT_ISSUERS.includes(ticker) ? null : { kind: "check", subject: SOURCE_DATES } });
@@ -78,13 +79,16 @@ function stillFails(ticker: string, check: Check, levels: Levels): string | null
   if (check.kind === "check") return levels.gates[ticker]?.includes(check.subject) ? "the check still fails" : null;
   if (check.kind === "report") {
     const covers = levels.statements(ticker)?.covers;
-    return covers && check.report && covers.period >= check.report.period ? null : "no later 10-Q or 10-K is read into the statements yet";
+    // An amended or transition report is never read: it stays until a report for a later period is.
+    const later = covers && check.report && (check.subject === "form" ? covers.period > check.report.period : covers.period >= check.report.period);
+    return later ? null : "no later 10-Q or 10-K is read into the statements yet";
   }
   return null;
 }
 function expiry(check: Check): string {
   if (check.kind === "check") return "this run's model passes the check";
-  if (check.kind === "report") return "the saved statements cover a period ending on or after the report's";
+  if (check.kind === "report") return check.subject === "form" ? "the saved statements cover a period ending after the report's"
+    : "the saved statements cover a period ending on or after the report's";
   return "this run's comparison raises no " + check.kind + " change";
 }
 
@@ -94,7 +98,7 @@ function expiry(check: Check): string {
  * holds. A carried failure keeps the run that first found it (`since`), so it never counts as new again.
  */
 export function contain(session: string, issues: readonly Issue[], prior: PendingFilings, levels: Levels,
-  members: number): Decision {
+  members: number, carried: readonly string[] = []): Decision {
   const raised = new Map<string, Map<string, { containment: NonNullable<Issue["containment"]>; text: string }>>();
   for (const { ticker, text, containment } of issues) {
     if (!containment) continue;
@@ -129,8 +133,11 @@ export function contain(session: string, issues: readonly Issue[], prior: Pendin
   const held = new Set([...prior.issuers.map(i => i.ticker), ...Object.keys(checks)]);
   const release = [...new Set(issues.filter(i => !i.containment).map(i => held.has(i.ticker) ? issueWords(i.text) : i.text))];
   // So many at once is a shared cause: the release holds on the limit and on each newly contained issuer's own reasons.
-  if (overLimit(newly.length, members)) release.push(newly.length + " issuers newly contained in one run, more than " +
-    CONTAINMENT_LIMIT.issuers + " or " + CONTAINMENT_LIMIT.share * 100 + "% of " + members + " members: " + newly.join(", "),
+  // Issuers newly carried (carried.ts) count with them, once each.
+  const counted = [...new Set([...newly, ...carried])].sort();
+  if (overLimit(counted.length, members)) release.push(counted.length + " issuers newly " +
+    (carried.length ? "contained or carried" : "contained") + " in one run, more than " +
+    CONTAINMENT_LIMIT.issuers + " or " + CONTAINMENT_LIMIT.share * 100 + "% of " + members + " members: " + counted.join(", "),
   ...new Set(entered.filter(e => newly.includes(e.ticker)).map(e => e.reason)));
   return { checks: Object.fromEntries(Object.entries(checks).sort(([a], [b]) => a.localeCompare(b))), newly, entered, kept, released,
     release };
@@ -143,9 +150,9 @@ export function contain(session: string, issues: readonly Issue[], prior: Pendin
  * every check leaving needs the rule that retired it. Throws on the first difference, and when the release should hold.
  */
 export function verifyContainment(register: PendingFilings, prior: PendingFilings, issues: readonly Issue[], levels: Levels,
-  members: number): Decision {
+  members: number, newlyCarried: readonly string[] = []): Decision {
   PendingFilings.parse(register);
-  const decision = contain(register.asOf, issues, PendingFilings.parse(prior), levels, members);
+  const decision = contain(register.asOf, issues, PendingFilings.parse(prior), levels, members, newlyCarried);
   assert.deepEqual(decision.release, [], "The release holds: " + decision.release.join("; "));
   const carried = Object.fromEntries(register.issuers.filter(i => i.checks).map(i => [i.ticker, i.checks!]));
   for (const ticker of new Set([...Object.keys(carried), ...Object.keys(decision.checks)])) {

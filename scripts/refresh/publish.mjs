@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 
 import { operatorGuard, latestCheck, requiredCi } from "./publishControls.mjs";
 import { proposalBody, registerLines } from "./registerNote.mjs";
+import { checkProposalPaths } from "./dataPaths.mjs";
 
 const env=process.env;
 const [command]=process.argv.slice(2);
@@ -104,18 +105,8 @@ if(command==="propose") {
   assert.equal(createHash("sha256").update(readFileSync(file)).digest("hex"),env.PATCH);
   git("apply","--cached","--whitespace=nowarn",file);
   assert.equal(git("write-tree"),tree);
-  const paths=git("diff","--cached","--name-only","--diff-filter=M").split("\n");
-  assert.deepEqual(git("diff","--cached","--name-only").split("\n"),paths);
-  const approved=new Set(["universe/pending-filings","demo/peers","universe/manifest","universe/companies","reference/yields","reference/outside-filings",
-    "reference/peer-multiples","reference/kind-peer-figures","reference/listedMinorities","reference/lens-figures",
-    "reference/betas","briefs","share-figures"].map(p=>"src/data/"+p+".json"));
-  const members=JSON.parse(readFileSync("src/data/universe/manifest.json")).entries;
-  for(const e of members) {
-    const path="src/data/demo/"+e.ticker+".json";
-    approved.add(path);
-    assert(paths.includes(path));
-  }
-  assert(paths.every(p=>approved.has(p)) && git("diff","--cached","--summary")==="","Non-data edit");
+  // The data files the stage writes (dataPaths.mjs, shared with the candidate tree), carried values included.
+  checkProposalPaths(git,JSON.parse(readFileSync("src/data/universe/manifest.json")).entries);
   let head=refs();
   if(!head){
     head=git("-c","user.name=github-actions[bot]","-c","user.email=41898282+github-actions[bot]@users.noreply.github.com",

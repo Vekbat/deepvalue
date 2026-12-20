@@ -167,6 +167,8 @@ describe("no AI in the weekly refresh", () => {
     const workflow = readFileSync(".github/workflows/refresh.yml", "utf8");
     expect(workflow).not.toMatch(/_API_KEY|ANTHROPIC|OPENAI|DEEPVALUE_FILING_AI|environment:/);
     expect(workflow).toContain("            ${{ runner.temp }}/filing-documents.json\n");
+    // And the SEC identity comparison's bytes, which the verifier replays (secProbe.ts IdentityEvidence).
+    expect(workflow).toContain("            ${{ runner.temp }}/sec-identity.json\n");
   });
 
   it("calls no model from the refresh scripts", () => {

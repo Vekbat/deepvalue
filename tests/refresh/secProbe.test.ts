@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import baseline from "../../scripts/refresh/issuer-baseline.json";
-import { probeSec, SecProbeReport } from "../../scripts/refresh/secProbe";
+import { probeSec, probeSuccessors, SecProbeReport } from "../../scripts/refresh/secProbe";
 
 const fixture = "fixture@example.invalid";
 const rows = baseline.map(r => ({ ...r, title: "Example issuer" }));
@@ -41,22 +41,75 @@ it("checks all pinned securities against one bounded SEC request and returns onl
   ]) expect(SecProbeReport.safeParse({ ...report, ...tamper }).success).toBe(false);
 });
 
-it("blocks missing, reassigned and ambiguous symbols, including normalized share-class collisions", async () => {
+// Regression (Dec 18 2026, run 50550624715): one symbol the directory no longer confirmed (SYY, after Sysco's 8-K12B)
+// returned success: false, and liveFilings stopped the whole release. A few unconfirmed symbols are now each issuer's
+// own condition: the probe succeeds and details each, and the stage carries the issuers forward (carried.ts).
+it("reports missing, reassigned and ambiguous symbols, including normalized share-class collisions, without failing", async () => {
   const collision = rows.find(r => r.ticker.includes("-"))!;
   const list = rows.filter(r => r.ticker !== "AAPL")
-    .map(r => r.ticker === "MSFT" ? { ...r, cik_str: r.cik_str + 1 } : r);
+    .map(r => r.ticker === "MSFT" ? { ...r, cik_str: r.cik_str + 1, title: "Another <b>registrant</b>" } : r);
   list.push({ ...collision, ticker: collision.ticker.replace("-", ".") });
   const body = directory(list);
   const get = vi.fn(async () => response(body));
   const report = await probeSec(get);
+  const pad = (cik: number) => String(cik).padStart(10, "0");
+  const msft = rows.find(r => r.ticker === "MSFT")!, aapl = rows.find(r => r.ticker === "AAPL")!;
   expect(report).toMatchObject({
-    success: false, invalid: true, retryable: false, matched: 534, expected: 537,
+    success: true, invalid: false, retryable: false, error: null, matched: 534, expected: 537,
     digest: createHash("sha256").update(body).digest("hex"),
     blockers: ["AAPL", collision.ticker, "MSFT"].sort(),
+  });
+  expect(Object.fromEntries(report.identities!.map(i => [i.ticker, i]))).toEqual({
+    AAPL: { ticker: "AAPL", cik: pad(aapl.cik_str), listed: [], filing: null },
+    [collision.ticker]: { ticker: collision.ticker, cik: pad(collision.cik_str), filing: null,
+      listed: [{ cik: pad(collision.cik_str), title: "Example issuer" }, { cik: pad(collision.cik_str), title: "Example issuer" }] },
+    // A registrant name outside the safe alphabet is not repeated: the CIK alone names it.
+    MSFT: { ticker: "MSFT", cik: pad(msft.cik_str), listed: [{ cik: pad(msft.cik_str + 1), title: null }], filing: null },
   });
   expect(get).toHaveBeenCalledTimes(1);
   for (const blockers of [["AAPL", "AAPL", "MSFT"], ["AAPL", "MSFT", fixture]])
     expect(SecProbeReport.safeParse({ ...report, blockers }).success).toBe(false);
+  // Every unconfirmed symbol is detailed, and only those, each under its own pinned CIK.
+  for (const identities of [undefined, report.identities!.slice(1), [...report.identities!, report.identities![0]],
+    report.identities!.map(i => ({ ...i, cik: pad(msft.cik_str + 7) }))])
+    expect(SecProbeReport.safeParse({ ...report, identities }).success).toBe(false);
+  expect(SecProbeReport.safeParse({ ...report, success: false, error: "Missing, changed or ambiguous SEC issuers", invalid: true }).success).toBe(false);
+});
+
+it("holds the release when more symbols are unconfirmed than the containment limit allows", async () => {
+  const gone = new Set(rows.slice(0, 11).map(r => r.ticker));
+  const body = directory(rows.filter(r => !gone.has(r.ticker)));
+  const report = await probeSec(vi.fn(async () => response(body)));
+  expect(report).toMatchObject({ success: false, invalid: true, retryable: false, matched: 526,
+    error: "Missing, changed or ambiguous SEC issuers", blockers: [...gone] });
+  expect(report.identities).toBeUndefined();
+  const ten = new Set(rows.slice(0, 10).map(r => r.ticker));
+  const within = await probeSec(vi.fn(async () => response(directory(rows.filter(r => !ten.has(r.ticker))))));
+  expect(within).toMatchObject({ success: true, error: null, matched: 527 });
+  expect(within.identities).toHaveLength(10);
+});
+
+it("names Sysco's successor and its 8-K12B from the SEC's own submissions, and never maps SYY to it", async () => {
+  const syy = rows.find(r => r.ticker === "SYY")!;
+  expect(syy.cik_str).toBe(96021);
+  const body = directory(rows.map(r => r.ticker === "SYY" ? { ...r, cik_str: 2134688, title: "Sysco Holdings Corp" } : r));
+  const report = await probeSec(vi.fn(async () => response(body)));
+  expect(report).toMatchObject({ success: true, blockers: ["SYY"], matched: 536 });
+  expect(report.identities).toEqual([{ ticker: "SYY", cik: "0000096021", filing: null,
+    listed: [{ cik: "0002134688", title: "Sysco Holdings Corp" }] }]);
+  const submissions = { name: "Sysco Holdings Corp", filings: { recent: {
+    form: ["8-K", "8-K12B", "S-8 POS"], accessionNumber: ["0001104659-26-137700", "0001104659-26-137625", "0001104659-26-137610"],
+    filingDate: ["2026-12-17", "2026-12-16", "2026-12-16"],
+  } } };
+  const get = vi.fn<typeof fetch>(async () => response(JSON.stringify(submissions)));
+  const named = await probeSuccessors(report.identities!, get);
+  expect(get).toHaveBeenCalledExactlyOnceWith("https://data.sec.gov/submissions/CIK0002134688.json", expect.anything());
+  expect(named).toEqual([{ ticker: "SYY", cik: "0000096021", listed: [{ cik: "0002134688", title: "Sysco Holdings Corp" }],
+    filing: { form: "8-K12B", accession: "0001104659-26-137625", filed: "2026-12-16" } }]);
+  // The pinned CIK stays the reviewed one: the successor is evidence for the note, never the issuer's new identity.
+  expect(SecProbeReport.parse({ ...report, identities: named }).identities![0].cik).toBe("0000096021");
+  // Unreadable submissions leave the filing out rather than fail the run.
+  expect(await probeSuccessors(report.identities!, vi.fn(async () => response("{}")))).toEqual(report.identities);
 });
 
 it("rejects untrusted jobs, local weekly runs and invalid contacts before transport", async () => {

@@ -18,7 +18,7 @@ import type { PeerFigures } from "./peers";
 import type { CompsView } from "./relative";
 import type { FigureSource } from "./store";
 import { caseValuationNotice } from "./valuationNotice";
-import { heldFor, holdParts, holdReason } from "@/data/universe/filingHolds";
+import { carriedFrom, heldFor, holdNote, holdParts, holdReason, holdTitle } from "@/data/universe/filingHolds";
 
 /** Where a fact belongs in the list shown beside the memo. */
 export type FactGroup = "company" | "dcf" | "lbo" | "comps" | "precedents" | "notes";
@@ -118,7 +118,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
     const checks = parts.filter((part) => part.label === "Model review").length;
     let check = 0;
     for (const part of parts) {
-      const label = part.label === "Valuation withheld" ? "Caveat" : part.label === "Model review" && checks > 1
+      const label = part.label === "Valuation withheld" || part === parts[0] ? "Caveat" : part.label === "Model review" && checks > 1
         ? "Caveat: model review, " + ++check + " of " + checks : "Caveat: " + part.label.toLowerCase();
       say(label, part.text);
     }
@@ -131,7 +131,7 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   // Held for an unresolved SEC filing or a failed weekly check (plan P4): no view values the company, so the memo states
   // no model output at all.
   const held = Boolean(lens?.filingHold);
-  const pending = lens?.filingHold ? `Withheld pending ${heldFor(lens.filingHold)}.` : "";
+  const pending = lens?.filingHold ? (carriedFrom(lens.filingHold) ? holdTitle(lens.filingHold) + "." : `Withheld pending ${heldFor(lens.filingHold)}.`) : "";
   if (held) {
     say("DCF", pending);
   } else if (withheld) {
@@ -253,7 +253,9 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   for (const warning of company.warnings.filter((entry) => !entry.code.endsWith("-not-possible"))) say("Data note", warning.message);
   // A held company's first note is its whole withholding reason (load.ts), stated above as bounded caveats: repeated
   // whole, it can exceed the memo request's limit for one fact.
-  const heldNote = lens?.filingHold && lens.withheld ? "Valuation withheld. " + lens.withheld : null;
+  const heldNote = lens?.filingHold && lens.withheld
+    ? (carriedFrom(lens.filingHold) ? holdNote(lens.filingHold) + lens.withheld.slice(holdReason(lens.filingHold).length)
+      : "Valuation withheld. " + lens.withheld) : null;
   for (const note of notes) if (note !== heldNote) say("Note on the starting assumptions", note);
   if (!withheld && !base.errors.length && base.enterpriseValue > 0 && base.terminalValue.tvAsPctOfEV > 0.75) {
     say("Caveat", "The present value of cash flows beyond the explicit forecast accounts for most of enterprise value. Test the discount rate and the selected terminal assumptions.");

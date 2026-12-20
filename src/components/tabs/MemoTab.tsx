@@ -16,7 +16,7 @@ import { Sheet, type SheetColumn, type SheetRow } from "@/components/ui/Sheet";
 import { useKept, useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { asSent, FACT_GROUP_LABEL, memoFacts, type FactGroup, type ModelFact } from "@/workspace/memoFacts";
 import type { FigureSource } from "@/workspace/store";
-import { heldFor } from "@/data/universe/filingHolds";
+import { carriedFrom, heldFor, holdTitle } from "@/data/universe/filingHolds";
 
 interface Written {
   memo: Memo;
@@ -264,7 +264,9 @@ export function MemoTab() {
 
   const byline = custom ? "Custom AI memo" : saved ? memoByline(saved) : "Current model brief";
   const sourceLine = held
-    ? `No custom memo is written while the valuation is withheld pending ${heldFor(lens!.filingHold!)}. For educational use only.`
+    ? carriedFrom(lens!.filingHold!)
+      ? `No custom memo is written while the company is not updated (${holdTitle(lens!.filingHold!)}). For educational use only.`
+      : `No custom memo is written while the valuation is withheld pending ${heldFor(lens!.filingHold!)}. For educational use only.`
     : edited
     ? "The model brief follows your edits. Requesting a custom memo sends the full model evidence to the AI provider."
     : saved

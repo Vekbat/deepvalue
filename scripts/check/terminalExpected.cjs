@@ -10,7 +10,7 @@ const { historicalRows, comparisonGroups } = load("../../tests/helpers/compariso
 const { rows, date, key } = require("../../.generated/terminal.json");
 const market = require("../../.generated/market.json");
 const { entries } = require("../../src/data/universe/companies.json");
-const { companies, priceDate } = require("../../src/data/reference/peer-multiples.json");
+const { companies, priceDate, carried: carriedPeers = {} } = require("../../src/data/reference/peer-multiples.json");
 const { betas } = require("../../src/data/reference/betas.json");
 const peerGroups = require("../../src/data/universe/peers.json");
 const { APD } = peerGroups;
@@ -18,12 +18,20 @@ const { APD } = peerGroups;
 // check their held presentation and run their valuation steps on a published issuer instead (journeySubjects.cjs);
 // npm test and market:reconcile still check the models behind them, unpublished.
 const register = require("../../src/data/universe/pending-filings.json");
-const { journeySubjects, checkHeld } = require("./journeySubjects.cjs");
+const { journeySubjects, checkHeld, checkCarried } = require("./journeySubjects.cjs");
+// Carried issuers (scripts/refresh/carried.ts) publish their last good release's row, close and company file, stored here.
+const store = require("../../src/data/universe/carried.json");
 const subjects = journeySubjects(register, rows);
-const { held } = subjects;
+const { held, carries } = subjects;
 // Avoid retaining a full copy of every filing in each browser check process.
 const quoteFor = ticker => JSON.parse(readFileSync(join(__dirname, "../../src/data/demo", ticker + ".json"), "utf8")).quote;
-const usd = value => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
+// The close a company's page and row show: a carried issuer's is its carried release's (src/data/universe/carried.json).
+const closeFor = ticker => {
+  if (carries.get(ticker)?.from === null) return null;
+  const entry = carries.has(ticker) ? store.issuers[ticker] : null;
+  return (entry ? JSON.parse(entry.company).quote : quoteFor(ticker)).price;
+};
+const usd = value => value == null ? "—" : value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 const symbols = list => list.map(r => r.ticker);
 const byCap = (a, b) => b.marketCap - a.marketCap;
 const chemicals = ["APD", "DD", "ECL", "IFF", "LIN", "PPG", "SHW", "ALB", "LYB", "DOW", "CTVA", "CF", "MOS"];
@@ -36,7 +44,8 @@ const median = numbers => {
   return (a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2;
 };
 function exposure(list) {
-  const positions = basket.map(t => list.find(r => r.ticker === t));
+  const positions = basket.map(t => list.find(r => r.ticker === t)).filter(r => r.price !== null);
+  if (positions.length !== basket.length) return null;
   const total = positions.reduce((sum, r) => sum + r.price, 0);
   const review = positions.filter(r => r.state === "review").reduce((sum, r) => sum + r.price, 0);
   return { total: usd(total), review: (review / total).toLocaleString("en-US", { style: "percent", maximumFractionDigits: 2 }) };
@@ -62,13 +71,29 @@ assert.deepEqual(["APD", "DIS"].map(t => usd(historicalDcf(t).value)), ["$86.33"
 assert.deepEqual([market.date, market.key, market.companies], [date, key, entries.length]);
 assert.equal(priceDate, date);
 assert.deepEqual(symbols(rows).sort(), symbols(entries).sort());
-for (const { ticker, price, kind } of rows) {
-  const quote = quoteFor(ticker);
+for (const row of rows) {
+  const { ticker, price, kind } = row;
+  // A carried issuer's close is its carried release's, from the stored company file its carry records, never this week's;
+  // its figures as a peer are that release's too, dated (scripts/universe/peer-multiples.ts `carried`), while its own
+  // figures stay at this week's close for its own unpublished model.
+  const carry = register.issuers.find(i => i.ticker === ticker)?.carry;
+  if (carry?.from === null) {
+    assert.equal(price, null, ticker);
+    assert.equal(row.carriedAsOf, undefined, ticker);
+    // checkHeld below independently checks the whole mask, including every price-based field.
+    continue;
+  }
+  const carried = carry?.from ? checkCarried({ ticker, carry }, row, store) : null;
+  if (carried) assert.deepEqual(carried.failures, [], ticker);
+  const quote = carried ? carried.quote : quoteFor(ticker);
+  const close = carried ? carry.from.asOf : date;
   assert.ok(Number.isFinite(price) && price > 0, ticker);
-  assert.deepEqual([quote.ticker, quote.price, quote.asOf], [ticker, price, date], ticker);
+  assert.deepEqual([quote.ticker, quote.price, quote.asOf], [ticker, price, close], ticker);
   if (kind === "operating") {
-    const p = companies[ticker];
-    assert.deepEqual([p.price, p.priceAsOf], [price, date], ticker);
+    const p = carried ? carriedPeers[ticker] : companies[ticker];
+    assert.deepEqual([p.price, p.priceAsOf, p.carriedAsOf], [price, close, carried ? close : undefined], ticker);
+    const own = companies[ticker];
+    assert.deepEqual([own.price, own.priceAsOf, own.carriedAsOf], [quoteFor(ticker).price, date, undefined], ticker + " own figures");
   }
 }
 for (const ticker of ["AAPL", "APD", "DIS"]) {
@@ -84,18 +109,19 @@ const specialty = rows.filter(r => r.country === "US" && r.group === "Specialty 
   [r.evEbitda, r.growth, r.margin, r.leverage].every(Number.isFinite) &&
   r.evEbitda < 15 && r.growth > 0 && r.margin > 0.15 && r.leverage < 3);
 const holdings = basket.map(ticker => ({
-  ticker, price: quoteFor(ticker).price,
+  ticker, price: closeFor(ticker),
   state: held.has(ticker) || entries.find(e => e.ticker === ticker).state === "covered-with-review" ? "review" : "open",
 }));
 // Every withheld member is published masked, citing its first filing; its close is still the dated quote (checked
 // with every row above). A withheld outside peer has no row: it stays a saved peer quoted at this close.
-assert.deepEqual(checkHeld(register, rows, date), []);
+assert.deepEqual(checkHeld(register, rows, date, store), []);
 
 // A peer's enterprise value uses the unrounded share count and net claims.
 // For Apple's before-SBC comparison both issuer and peers add back SBC.
 const applePeers = ["MSFT", "GOOGL", "META", "AMZN", "NVDA"];
 const disneyPeers = ["CMCSA", "NFLX", "FOXA", "LYV", "TKO"];
-function implied(subject, peers, omit, lookup = ticker => companies[ticker]) {
+// Peers as the app seeds them: a carried issuer at its last good release (peer-multiples.json `carried`).
+function implied(subject, peers, omit, lookup = ticker => carriedPeers[ticker] ?? companies[ticker]) {
   const sbc = subject === "AAPL";
   const inputs = ticker => {
     const p = lookup(ticker);
@@ -141,14 +167,15 @@ assert.deepEqual([Math.round(priorApple.enterprise), usd(priorApple.price)], [24
 
 function estimate(ticker, peers, omit) {
   const row = rows.find(r => r.ticker === ticker);
-  if (held.has(ticker)) return { held: true, price: quoteFor(ticker).price };
+  if (held.has(ticker)) return { held: true, price: closeFor(ticker), carriedAsOf: row.carriedAsOf,
+    dcf: usd(row.valuation?.dcf), peer: row.valuation?.evEbitda };
   assert.ok(row && row.kind === "operating", ticker);
   const dcf = rollingDcf(ticker, date).value;
   const peer = implied(ticker, peers).price;
   const without = implied(ticker, peers, omit).price;
   assert.equal(usd(row.valuation.dcf), usd(dcf), ticker);
   assert.equal(usd(row.valuation.evEbitda), usd(peer), ticker);
-  const price = quoteFor(ticker).price;
+  const price = closeFor(ticker);
   const message = dcf === price && without === price ? "both estimates match the close" :
     dcf === price ? "the cash flow estimate matches the close" :
     without === price ? "the peer estimate matches the close" :
@@ -182,15 +209,22 @@ function bankCost(raw, riskFree, premium) {
 }
 assert.equal(bankCost((1.18 + 1.3255) / 2, 0.0501, 0.0423), "9.95%");
 
+// A filing containment already shown as a carry reason is not listed twice in the inspector.
+const checkKey = c => [c.kind, c.subject, c.report?.accession].filter(Boolean).join("/");
+function separateChecks(issuer) {
+  const carried = new Set((issuer.carry?.reasons ?? []).filter(r => r.kind === "contained").map(r => checkKey(r.check)));
+  return (issuer.checks ?? []).map(checkKey).filter(key => !carried.has(key));
+}
+
 module.exports = {
-  usd, date, day: quoteDay(date), ordered, prices: ordered.map(t => usd(quoteFor(t).price)),
+  usd, date, day: quoteDay(date), ordered, prices: ordered.map(t => usd(closeFor(t))),
   count: entries.length, universe, chemical, chemicalCount: chemicalRows.length, specialty: symbols(specialty).sort(),
   exposure: exposure(holdings), apd: estimate("APD", APD.tickers, "LIN"), dis: estimate("DIS", disneyPeers, "LYV"),
-  apple, comps: implied("AAPL", applePeers), desktop, held,
+  apple, comps: implied("AAPL", applePeers), desktop, held, carries,
   // The Terminal journey leads with Air Products and the acceptance flows with Disney, each the other's stand-in first.
   terminalSubject: peerSubject("APD"), flowsSubject: peerSubject("DIS"), touch: subjects.touch(),
   heldFilings: Object.fromEntries(register.issuers.map(i => [i.ticker, i.events.map(e => e.event.accession)])),
   // Each contained issuer's failed checks (plan P4), by kind and subject.
-  heldChecks: Object.fromEntries(register.issuers.map(i => [i.ticker, (i.checks ?? []).map(c => c.kind + "/" + c.subject)])),
+  heldChecks: Object.fromEntries(register.issuers.map(i => [i.ticker, separateChecks(i)])),
   bank: { ticker: bankTicker, cost: bankCost(rawBeta(bankTicker), RISK_FREE_RATE_SNAPSHOT.value, EQUITY_RISK_PREMIUM.value) },
 };

@@ -24,6 +24,12 @@ export interface PeerData extends PeerFigures {
   /** Where the price came from, for display. Null when there is none. */
   priceSource: string | null;
   priceAsOf: string | null;
+  /**
+   * Set only for an issuer the release carries (scripts/refresh/carried.ts): its figures and price are exactly its last
+   * good release's, dated `priceAsOf`, which equals this; `carried` is the flag every surface shows for it.
+   */
+  carriedAsOf?: string;
+  carried?: string;
 }
 
 /** The share price a peer is valued at: the market's when there is one, else the one typed. */

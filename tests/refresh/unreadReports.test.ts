@@ -141,10 +141,14 @@ describe("this week's periodic reports", () => {
     expect(reportKey(itw)).not.toBe(reportKey(ste));
   });
 
-  it("still holds the whole release for an amended periodic report", () => {
-    for (const form of ["10-Q/A", "10-K/A"])
-      expect(() => readableReports(week([{ symbol: "STE", reports: [{ target: target("STE", 1, form), balance: "tied" }] }])))
-        .toThrow(ReviewHold);
+  it("contains the issuer of an amended or transition report instead of holding the whole release (review round 2)", () => {
+    // Owner policy (Dec 20 2026) replaces decision D1 here: a member's amended report is that member's problem. It is not
+    // read, and the issuer is contained and carried (tests/refresh/singleIssuerTriggers.test.ts); HCA's still holds.
+    for (const form of ["10-Q/A", "10-K/A", "10-KT", "10-QT"]) {
+      const report = target("STE", 1, form);
+      expect(readableReports(week([{ symbol: "STE", reports: [{ target: report, balance: "tied" }] }])).unmapped)
+        .toEqual([{ ticker: "STE", subject: "form", report }]);
+    }
   });
 
   it("holds the release for a report the receipt issuer files that cannot be read", () => {

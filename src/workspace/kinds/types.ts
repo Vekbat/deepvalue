@@ -43,6 +43,9 @@ export interface KindPeerFigures {
   kind: CompanyKind;
   price: number | null;
   priceAsOf: string | null;
+  /** A carried issuer's (scripts/refresh/carried.ts): its last good release's date, which `priceAsOf` equals, and its flag. */
+  carriedAsOf?: string;
+  carried?: string;
   /** Keyed by KindMultiple id, plus any driver the kind names (e.g. "rotce"); null where the filings cannot give it. */
   figures: Record<string, number | null>;
 }

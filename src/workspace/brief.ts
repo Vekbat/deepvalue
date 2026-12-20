@@ -5,11 +5,11 @@ import type { SectorKind } from "@/data/sector";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
 import { discountStress } from "@/engines/dcf/engine";
 import { headlineWithComps } from "./lens";
-import type { KindHeadline } from "./kinds/types";
+import type { KindHeadline, KindMemoFact } from "./kinds/types";
 import type { MemoFactsInput } from "./memoFacts";
 import { longDate, percent, perShare } from "./format";
 import { caseValuationNotice } from "./valuationNotice";
-import { contained, heldFor, heldValuation, holdParts, holdReason, type FilingHold } from "@/data/universe/filingHolds";
+import { carriedFrom, contained, day, heldFor, heldValuation, holdParts, holdReason, holdTitle, type FilingHold } from "@/data/universe/filingHolds";
 import type { DatedPin, MemoBasis } from "./datedMemo";
 
 export interface SavedBrief {
@@ -132,6 +132,13 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
   if (lens?.filingHold) {
     const hold = lens.filingHold;
     const basis = lens.withheld !== undefined && lens.withheld !== holdReason(hold);
+    const from = carriedFrom(hold);
+    // Carried forward (scripts/refresh/carried.ts): the values shown are its last good release's, flagged; no new brief.
+    if (from) return { headline: `${name} is ${holdTitle(hold).replace(/^Not /, "not ")}`,
+      summary: "The model cannot support a base case while " + heldWhile(hold) + ". The statements, price and value shown are the ones " +
+        "published " + day(from.asOf) + "; no value is computed from this week's inputs until the review ends.",
+      sections, caveats: [holdTitle(hold) + ". The notice gives why and the value published then.",
+      ...(basis ? ["The reporting basis also differs from the filing. See the reporting discrepancy in the evidence below."] : [])] };
     return { headline: `${name}'s valuation is withheld pending ${heldFor(hold)}`,
       // The release gate admits a memo without sections only under this opening.
       summary: "The model cannot support a base case while " + heldWhile(hold) + ". No current value per share is stated until " +
@@ -229,7 +236,7 @@ export function heldFacts(hold: FilingHold): { group: string; label: string; val
   const checks = parts.filter((part) => part.label === "Model review").length;
   let check = 0;
   return [
-    { group, label: "Valuation", value: `Withheld pending ${heldFor(hold)}.` },
+    { group, label: "Valuation", value: carriedFrom(hold) ? holdTitle(hold) + "." : `Withheld pending ${heldFor(hold)}.` },
     { group, label: "Value last published", value: heldValuation(hold.held) },
     ...parts.map((part) => ({ group, value: part.text,
       label: part.label === "Model review" ? (checks > 1 ? "Why it is withheld, " + ++check + " of " + checks : "Why it is withheld") : part.label })),
@@ -238,6 +245,7 @@ export function heldFacts(hold: FilingHold): { group: string; label: string; val
 
 /** What a held issuer's brief waits on, in a clause: "a recent SEC filing awaits review" and the rest. */
 function heldWhile(hold: FilingHold): string {
+  if (hold.carry) return "its " + heldFor(hold) + " is unresolved";
   if (!contained(hold)) return "a recent SEC filing awaits review";
   return hold.events.length ? "a recent SEC filing and the weekly model review are unresolved" : "the weekly model review is unresolved";
 }
@@ -247,7 +255,7 @@ function heldWhile(hold: FilingHold): string {
  * alike, so both write the same brief: a held issuer's is the hold, never this week's model facts. The underwriting
  * paragraph follows the evidence (a bank's ROTCE, an insurer's combined ratio), so the model's facts must not pick it.
  */
-export function specialistEvidence(facts: readonly Fact[], hold: FilingHold | null | undefined): Fact[] {
+export function specialistEvidence(facts: readonly KindMemoFact[], hold: FilingHold | null | undefined): KindMemoFact[] {
   return hold ? heldFacts(hold) : [...facts];
 }
 
@@ -264,7 +272,9 @@ export function specialistBrief(kind: SectorKind, head: KindHeadline, price: num
     reit: ["What would support the implied property yield?", has(/outside NOI/) ? "The property valuation omits revenue outside rental income. Estimate the recurring earnings behind those fees before attributing the full difference to property cap rates." : "Compare the cap rate implied by the price with yields on similar properties after adjusting for lease terms. Deduct recurring leasing costs and maintenance spending before treating funds from operations as distributable cash."],
     parts: ["Which parts can support the group valuation?", has(/performance fees/i) ? "Separate fee-related earnings from carried interest. Test the effect of slower fundraising on recurring fees before giving any credit for future realizations." : "Reconcile segment values with corporate costs, holding company debt and minority interests. Check whether distributions from the largest businesses can actually reach the parent before applying a group discount."],
   }[kind] as [string, string];
-  const summary = hold ? (contained(hold)
+  const summary = hold ? (carriedFrom(hold)
+      ? `${holdTitle(hold)}, pending ${heldFor(hold)}. No value is computed from this week's inputs until the review ends.`
+      : contained(hold) || hold.carry
       ? `The valuation is withheld pending ${heldFor(hold)}. No current value per share is stated until the hold ends.`
       : "The valuation is withheld pending SEC review of a recent filing. No current value per share is stated until a reviewer records a decision.")
     : head.perShare == null || price == null ? "A direct price comparison is unavailable. Resolve the missing inputs before interpreting any discount."

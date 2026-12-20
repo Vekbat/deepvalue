@@ -6,7 +6,7 @@ const base = new URL(process.argv[2] || "http://127.0.0.1:3917");
 assert.ok(["localhost", "127.0.0.1"].includes(base.hostname));
 // Each journey runs on its usual subject, or on the next published issuer that has what it needs when this release
 // withholds that subject pending SEC review (journeySubjects.cjs); a withheld usual subject is checked for its held view.
-const { apple, desktop: model, usd, comps, bank, count, touch } = require("./terminalExpected.cjs");
+const { carries, apple, desktop: model, usd, comps, bank, count, touch } = require("./terminalExpected.cjs");
 const growth = "assumptions-dcf/revenueGrowth/y1";
 const cost = "bank-er-assumptions/costOfEquity/value";
 const cell = (p, id) => p.locator('[data-cell-id="' + id + '"]');
@@ -39,7 +39,9 @@ async function download(p, during) {
 async function heldView(p, ticker, view) {
   await go(p, "/company/" + ticker + "?view=" + view);
   const section = p.locator('[data-held-view="' + view + '"]');
-  await section.getByRole("heading", { name: /withheld pending (SEC|model|SEC and model) review/ }).waitFor();
+  const from = carries.get(ticker)?.from;
+  const heading = from ? /as published .+, not rebuilt/ : /withheld pending .+review/;
+  await section.getByRole("heading", { name: heading }).waitFor();
   assert.equal(await p.locator('[data-cell-id*="perShare"]').count(), 0, ticker + " " + view);
   await section.getByRole("button", { name: "Open the filed statements" }).press("Enter");
   await section.waitFor({ state: "detached" });

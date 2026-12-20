@@ -8,7 +8,7 @@ import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { atKindDefaults } from "@/workspace/kinds/store";
 import { industryName, perShare } from "@/workspace/format";
 import { dateFormat, IconButton, RangeBar } from "./CompanyBar";
-import { heldFor } from "@/data/universe/filingHolds";
+import { carriedStamp, holdTitle } from "@/data/universe/filingHolds";
 
 /** The company in view, its price, the method it is valued on, and undo: the operating bar without the cases. */
 /** "Net asset value" → "net asset value", but "EV/EBITDA against peers" and "P/E against peers" keep their capitals. */
@@ -49,7 +49,7 @@ export function KindCompanyBar() {
         </p>
         <p className="text-note leading-snug text-shell-ink-2 max-[47.5rem]:hidden">
           {filingHold ? (
-            <span className="font-semibold text-shell-ink">Valuation withheld pending {heldFor(filingHold)}</span>
+            <span className="font-semibold text-shell-ink" data-hold-title={filingHold.ticker}>{holdTitle(filingHold)}</span>
           ) : (
             <><span className="font-semibold text-shell-ink">Valued on:</span> {lowerFirst(spec.headline(results).method)}</>
           )}
@@ -64,7 +64,7 @@ export function KindCompanyBar() {
             <>
               <div className="text-right max-[47.5rem]:flex max-[47.5rem]:items-baseline max-[47.5rem]:gap-2">
                 <p className="figures text-lead leading-tight font-semibold">{perShare(quote.price)}</p>
-                <div className="text-note text-shell-ink-2">{sources.demoPrices && !quote.manual ? <MarketDate date={quote.asOf} compact unsaved={unsaved} /> : dateFormat.format(new Date(`${quote.asOf}T00:00:00Z`))}</div>
+                <div className="text-note text-shell-ink-2">{sources.demoPrices && !quote.manual ? <MarketDate date={quote.asOf} compact unsaved={unsaved} carried={carriedStamp(filingHold)} /> : dateFormat.format(new Date(`${quote.asOf}T00:00:00Z`))}</div>
               </div>
               {quote.yearLow !== null && quote.yearHigh !== null && (
                 <div className="max-[56rem]:hidden">

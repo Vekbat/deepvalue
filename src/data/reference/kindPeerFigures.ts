@@ -16,22 +16,31 @@ interface KindPeerFiguresFile {
   description: string;
   priceDate: string | null;
   written: string;
+  /** Every saved company's own figures at this release's close. */
   companies: Record<string, KindPeerFigures>;
+  /** An issuer the release carries, as a peer: its last good release's figures, dated and flagged (peerMultiples.ts). */
+  carried?: Record<string, KindPeerFigures>;
 }
 
 const FILE = file as unknown as KindPeerFiguresFile;
+const asPeer = (ticker: string) => FILE.carried?.[ticker] ?? FILE.companies[ticker];
 
-/** The saved figures for each of these peers that has them, by ticker. */
+/** The saved figures for each of these peers that has them, by ticker: a carried issuer's as its last good release's. */
 export function kindPeerFigures(tickers: readonly string[]): Record<string, KindPeerFigures> {
   const out: Record<string, KindPeerFigures> = {};
   for (const ticker of tickers) {
-    const entry = FILE.companies[ticker.toUpperCase()];
+    const entry = asPeer(ticker.toUpperCase());
     if (entry) out[ticker.toUpperCase()] = entry;
   }
   return out;
 }
 
-/** Every saved company of a kind, for a regression across the kind. */
+/** A saved company's own kind figures at this release's close, for the company itself (never a carried peer's). */
+export function ownKindFigures(ticker: string): KindPeerFigures | null {
+  return FILE.companies[ticker.toUpperCase()] ?? null;
+}
+
+/** Every saved company of a kind, as peers, for a regression across the kind. */
 export function kindCompanies(kind: SectorKind): KindPeerFigures[] {
-  return Object.values(FILE.companies).filter((entry) => entry.kind === kind);
+  return Object.keys(FILE.companies).map(asPeer).filter((entry) => entry.kind === kind);
 }

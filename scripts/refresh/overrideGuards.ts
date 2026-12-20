@@ -15,6 +15,19 @@ export const pinnedPeriods = {
   DELL: ["2026-10-30", "cover-page class share count (623,532,152)"],
 } as const;
 
+/**
+ * Why a pinned issuer's report waits for its reviewed mapping rule to be reviewed, or null: a rule applies through one
+ * period, so a 10-Q or 10-K for any other is never read into the issuer's statements. The stage applies it to each report
+ * it maps (liveFilings.ts checkMapped) and the proposal verifier, on its own, to each report a candidate reads
+ * (verifyProposal.ts verifyReports, reportsRead).
+ */
+export function pastRule(ticker: string, report: { form: string; period: string }): string | null {
+  const pin = (pinnedPeriods as Readonly<Record<string, readonly [string, string]>>)[ticker];
+  return pin && report.period !== pin[0]
+    ? ticker + " " + report.form + " for " + report.period + " runs past the reviewed mapping rule (" + pin[1] + ", mapped through " + pin[0] + ")"
+    : null;
+}
+
 export function overrideHolds(periods: Record<string, string | undefined>) {
   return Object.entries(pinnedPeriods).flatMap(([ticker,[expected,basis]])=>{
     const period=periods[ticker];

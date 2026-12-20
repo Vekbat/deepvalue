@@ -260,6 +260,11 @@
   }
   .market-detail > div { padding: 0; border: 0; }
   .market-detail .method-bars, .market-detail .market-notice, .market-detail .logo, .market-detail .eyebrow { display: none; }
+  .market-detail[data-carried] { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+  .market-detail[data-carried] .market-notice { display: block; grid-column: 1/-1; max-height: 15dvh; }
+  .market-detail[data-carried] .market-notice p { margin-top: 0; }
+  .market-detail[data-carried] .market-notice b { display: none; }
+  .market-detail[data-carried] .price-pair + p { flex-direction: column; align-items: end; }
   .market-detail h2 { font-size: 1.13rem; }
   .market-detail p { font-size: .78rem; }
   .market-mobile-method { display: block; color: var(--ink-2); }

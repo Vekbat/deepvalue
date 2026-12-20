@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { CompanySnapshot } from "@/data/providers/demo";
 import { fundingEvidence } from "../../scripts/refresh/fundingEvidence";
-import { captureFunding } from "../../scripts/refresh/fundingSchedule";
+import { IssuerDataError } from "@/data/providers/types";
+import { captureFunding, collectFunding } from "../../scripts/refresh/fundingSchedule";
 import legacy from "../../scripts/refresh/legacyFunding.json";
 import { snapshotLeverage } from "../../scripts/universe/betas";
 
@@ -123,7 +124,7 @@ describe("issuer-specific funding for Hamada unlevering", () => {
   });
 });
 
-for (const row of rows) it("recalculates "+row[0]+" from a simulated FY26 10-K and rejects mismatched facts",()=>{
+for (const row of rows) it("recalculates "+row[0]+" from a simulated FY26 10-K and rejects mismatched facts",async ()=>{
   const [ticker,cik,,,,,,,millions]=row;
   const f=snapshot(row);
   const period="2026-12-31";
@@ -152,6 +153,10 @@ for (const row of rows) it("recalculates "+row[0]+" from a simulated FY26 10-K a
       Object.entries(lines).map(([key,value])=>key+" "+value/scale+" 1").join(" ")+
       " Total liabilities "+b.totalLiabilities!.value/scale+note;
     const read=(html:string)=>captureFunding(next.financials,target,"next.htm","<html>"+html+"</html>");
+    await expect(collectFunding(next.financials, target, {
+      getJson: async <T>() => ({ filings: { recent: { accessionNumber: [target.accession], primaryDocument: ["next.htm"] } } }) as T,
+      getText: async () => "<html>" + body.replace(Object.keys(lines)[0], "Changed caption") + "</html>",
+    })).rejects.toBeInstanceOf(IssuerDataError);
     expect(read(body.replace("Total liabilities","Convertible notes 30 1 Total liabilities"))).toBe(false);
     if(note) expect(read(body.replace(note,""))).toBe(false);
     expect(captureFunding(next.financials,{...target,accession:cik+"-27-654321"},"wrong.htm",body)).toBe(false);

@@ -59,10 +59,10 @@ export function SpecialistBrief({ facts, head, children, source, warning }: {
 }) {
   const { company, kind, quote, reviewedAsOf, savedMemo, datedMemo, memoRefresh, settings, defaults, filingHold } = useKindWorkspace();
   // Written from the same evidence as the saved brief (scripts/briefs.ts): a held issuer's is the hold.
-  const local = specialistBrief(kind, head, quote?.price ?? null, specialistEvidence(facts, filingHold), filingHold);
+  const evidence = specialistEvidence(facts, filingHold);
+  const local = specialistBrief(kind, head, quote?.price ?? null, evidence, filingHold);
   // A held issuer's model evidence values it on current inputs: none of it is shown while the hold stands. The brief
   // states no figure, and the filing notice above it gives the value last published.
-  const evidence = filingHold ? [] : [...facts];
   const invalidQuote = quote && !validBriefQuote(company.identity.ticker, quote);
   if (quote && !invalidQuote && !filingHold) evidence.push({
     group: longDate(quote.asOf), label: "Share price", value: perShare(quote.price),

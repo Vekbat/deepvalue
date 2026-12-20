@@ -52,8 +52,20 @@ async function request(path, code = 200, peer = false) {
 }
 
 async function health() {
-  const { status, expected: due, revision, ...actual } = await request("market-status");
+  const { status, expected: due, revision, carried, ...actual } = await request("market-status");
   assert.deepEqual(actual, expected);
+  // Carried issuers (scripts/refresh/carried.ts): exactly the Terminal rows flagged with the date their values are from.
+  const flagged = rows.filter(row => row.carriedAsOf).map(row => row.ticker).sort();
+  // The status counts and names the first few; its full list gives every carried issuer with its reasons, none left out.
+  const list = await request("carried");
+  assert(carried && carried.list === "/api/carried" && carried.count === list.count && list.issuers.length === list.count,
+    "Carried issuers missing from the status");
+  assert.deepEqual(carried.issuers, list.issuers.slice(0, carried.issuers.length).map(({ ticker, asOf, since }) => ({ ticker, asOf, since })));
+  for (const { ticker, asOf, reasons } of list.issuers) {
+    assert(reasons.length && reasons.every(r => typeof r === "string" && r.length), ticker + " carried without its reasons");
+    if (asOf) assert.equal(company(ticker)?.carriedAsOf, asOf, ticker + " carried date");
+  }
+  assert.deepEqual(list.issuers.filter(c => c.asOf).map(c => c.ticker).sort(), flagged, "Carried rows differ from the status");
   assert.match(due, /^\d{4}-\d{2}-\d{2}$/);
   // The pinned Dec 18 fixture can be rehearsed before that close. The app
   // must explicitly withhold freshness until 4pm ET. Public verification
@@ -78,9 +90,32 @@ for (const [ticker, { quote, figures }] of Object.entries(peers)) {
   assert.equal(peer.priceAsOf, expected.date);
 }
 // Withheld issuers as served: a member's row masked and citing its filing, an outside peer served above as a peer at
-// this close and never as a row of its own.
-assert.deepEqual(checkHeld(read("src/data/universe/pending-filings.json"), results, expected.date), []);
-for (const ticker of ["HCA", "APD", "JPM", "HST"]) {
+// this close and never as a row of its own. A carried issuer's row is its last good release's, flagged and dated.
+const register = read("src/data/universe/pending-filings.json"), store = read("src/data/universe/carried.json");
+assert.deepEqual(checkHeld(register, results, expected.date, store), []);
+// Every API serves a carried issuer (scripts/refresh/carried.ts) exactly as its last good release published it: that
+// release's statements and close, dated, with its flag, never this week's close.
+for (const { ticker, carry } of register.issuers.filter(i => i.carry?.from)) {
+  const carried = JSON.parse(store.issuers[ticker].company);
+  const co = await request("company/" + ticker + "?snapshot=" + expected.id);
+  assert.deepEqual([co.quote, co.financials], [carried.quote, carried.financials], ticker + " company API is not its carried release's");
+  assert.equal(co.carried?.asOf, carry.from.asOf, ticker + " company API carried date");
+  assert.equal(co.carried?.note, company(ticker).note, ticker + " company API carried flag");
+  const endpoint = company(ticker).kind === "operating" ? "peer/" : "kind-peer/";
+  const { peer } = await request(endpoint + ticker + "?snapshot=" + expected.id, 200, true);
+  assert.deepEqual([peer.price, peer.priceAsOf, peer.carriedAsOf, peer.carried], [carried.quote.price, carry.from.asOf, carry.from.asOf, company(ticker).note],
+    ticker + " peer API is not its carried release's");
+}
+// One carried with no good values to keep is withheld with no close at all: none in its row (checkHeld) or its APIs.
+for (const { ticker } of register.issuers.filter(i => i.carry && !i.carry.from && company(i.ticker))) {
+  const co = await request("company/" + ticker + "?snapshot=" + expected.id);
+  assert(co.quote === null && co.carried?.asOf === null, ticker + " company API serves a close for an issuer withheld without values");
+  const endpoint = company(ticker).kind === "operating" ? "peer/" : "kind-peer/";
+  const { peer } = await request(endpoint + ticker + "?snapshot=" + expected.id, 200, true);
+  assert(peer.price === null && peer.priceAsOf === null, ticker + " peer API serves a close for an issuer withheld without values");
+}
+// The rest are served at this close (a carried one was checked above).
+for (const ticker of ["HCA", "APD", "JPM", "HST"].filter(t => !register.issuers.some(i => i.ticker === t && i.carry))) {
   const co = await request("company/" + ticker + "?snapshot=" + expected.id);
   assert.equal(co.sources.marketID, expected.id);
   assert(co.sources.demoFinancials && co.sources.demoPrices);
@@ -94,7 +129,8 @@ for (const ticker of ["JPM", "HST"]) {
   const row = company(ticker);
   const { peer } = await request("kind-peer/" + ticker + "?kind=" + row.kind + "&snapshot=" + expected.id, 200, true);
   assert.equal(peer.price, row.price);
-  assert.equal(peer.priceAsOf, expected.date);
+  assert.equal(peer.priceAsOf, row.price === null ? null : row.carriedAsOf ?? expected.date);
+  assert.equal(peer.carriedAsOf, row.carriedAsOf);
   assert.equal(peer.kind, row.kind);
 }
 const attribution = await request("terminal/attribution?ticker=HCA&snapshot=" + expected.key);

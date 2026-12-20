@@ -13,7 +13,7 @@ import type { MarketQuote } from "@/data/providers/types";
 import { EQUITY_RISK_PREMIUM, RISK_FREE_RATE_SNAPSHOT, riskFreeRate } from "@/data/reference";
 import { regressionBeta } from "@/data/reference/betas";
 import { kindCompanies, kindPeerFigures } from "@/data/reference/kindPeerFigures";
-import { SAVED_MULTIPLES_PRICE_DATE, savedMultiples } from "@/data/reference/peerMultiples";
+import { SAVED_MULTIPLES_PRICE_DATE, peerMultiples } from "@/data/reference/peerMultiples";
 import { kindDeals } from "@/data/precedents/kinds";
 import type { SectorKind } from "@/data/sector";
 import { UNIVERSE, universeEntry } from "@/data/universe";
@@ -33,7 +33,8 @@ export function benchmarkFigures(tickers: readonly string[]): Record<string, Kin
   const upper = tickers.map((ticker) => ticker.toUpperCase());
   const kindFigures = kindPeerFigures(upper);
   for (const ticker of upper) {
-    const operating = savedMultiples(ticker);
+    // As a benchmark: a carried company as its last good release published it (peerMultiples).
+    const operating = peerMultiples(ticker);
     const kind = kindFigures[ticker];
     if (!operating && !kind) continue;
     const entry: KindBenchmarkFigures = { ticker, figures: {}, priceAsOf: null, from: {} };
@@ -68,7 +69,7 @@ export function operatingPeerFigures(tickers: readonly string[]): Record<string,
   const kindFigures = kindPeerFigures(tickers);
   for (const raw of tickers) {
     const ticker = raw.toUpperCase();
-    const saved = kindFigures[ticker] ? null : savedMultiples(ticker);
+    const saved = kindFigures[ticker] ? null : peerMultiples(ticker);
     if (!saved || saved.exclusion) continue;
     const { priceEarnings, priceToBook, dividendYield } = saved.multiples;
     out[ticker] = {
@@ -76,6 +77,7 @@ export function operatingPeerFigures(tickers: readonly string[]): Record<string,
       name: saved.name,
       kind: "operating",
       price: saved.price,
+      ...(saved.carriedAsOf ? { carriedAsOf: saved.carriedAsOf, carried: saved.carried } : {}),
       priceAsOf: saved.priceAsOf ?? SAVED_MULTIPLES_PRICE_DATE,
       figures: { priceEarnings, ...(priceToBook !== undefined ? { priceToBook } : {}), ...(dividendYield !== undefined ? { dividendYield } : {}) },
     };
@@ -83,11 +85,13 @@ export function operatingPeerFigures(tickers: readonly string[]): Record<string,
   return out;
 }
 
-export async function assembleKindWorkspace(kind: SectorKind, company: CompanyFinancials, quote: MarketQuote | null, sources: DataSourceInfo): Promise<KindWorkspaceData> {
+/** `carriedRate`: a carried issuer's (src/data/universe/carried.ts), the rate its last good release valued it on. */
+export async function assembleKindWorkspace(kind: SectorKind, company: CompanyFinancials, quote: MarketQuote | null, sources: DataSourceInfo,
+  carriedRate?: { value: number; asOf: string; source: string; url: string }): Promise<KindWorkspaceData> {
   const ticker = company.identity.ticker;
   const entry = universeEntry(ticker);
-  const riskFree = sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate();
-  const peers = startingPeers(ticker, company.identity.sic).tickers.filter((t) => !savedMultiples(t)?.exclusion);
+  const riskFree = carriedRate ? { ...carriedRate, live: false } : sources.demoFinancials ? { ...RISK_FREE_RATE_SNAPSHOT, live: false } : await riskFreeRate();
+  const peers = startingPeers(ticker, company.identity.sic).tickers.filter((t) => !peerMultiples(t)?.exclusion);
   const beta = leveredPeerBeta(peers, (t) => regressionBeta(t, quote?.asOf ?? null));
   const spec = specFor(kind);
   const context: KindContext = {

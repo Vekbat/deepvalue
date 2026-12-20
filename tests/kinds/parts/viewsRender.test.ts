@@ -200,10 +200,12 @@ describe("the parts views render", () => {
 
 // Independently reconstruct the moving values behind the dated view tests.
 // Peer sets and filing amounts are explicit so a changed exclusion or scale fails.
+// A benchmark as the app reads it: a carried company at its last good release (peer-multiples.json `carried`).
 function enterpriseMultiples(tickers: string) {
+  const carried = (operatingFile as { carried?: Record<string, { priceAsOf: string; carriedAsOf?: string; multiples: { evEbitda: number | null } }> }).carried ?? {};
   return tickers.split(" ").map(t => {
-    const row = operatingFile.companies[t as keyof typeof operatingFile.companies];
-    expect(row.priceAsOf, t).toBe(operatingFile.priceDate);
+    const row = carried[t] ?? operatingFile.companies[t as keyof typeof operatingFile.companies];
+    expect(row.priceAsOf, t).toBe((row as { carriedAsOf?: string }).carriedAsOf ?? operatingFile.priceDate);
     expect(row.multiples.evEbitda, t).toBeGreaterThan(0);
     return row.multiples.evEbitda!;
   });

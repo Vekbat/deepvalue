@@ -17,6 +17,7 @@ import type { PartsResults } from "@/workspace/kinds/parts";
 import type { ReitResults } from "@/workspace/kinds/reit";
 import type { KindContext } from "@/workspace/kinds/types";
 import { companySources, type CompanySources } from "../market";
+import { carriedFrom } from "@/data/universe/filingHolds";
 import type { ReferenceLine } from "../build";
 import type { BankWorkbookInput } from "./bank";
 import type { InsurerWorkbookInput } from "./insurer";
@@ -47,7 +48,7 @@ const pageSources = (page: KindPage<unknown>) => ({
   fieldNotes: page.defaults.fieldNotes,
   referenceNotes: page.referenceNotes,
   savedData: page.sources.demoFinancials,
-  marketSources: companySources(page.sources, page.company, page.quote, Object.values(page.context.reference.peerFigures)),
+  marketSources: companySources(page.sources, page.company, page.quote, Object.values(page.context.reference.peerFigures), carriedFrom(page.filingHold)?.asOf),
   ...(page.filingHold ? { filingHold: page.filingHold } : {}),
   ...(page.filedReleases ? { filedReleases: page.filedReleases } : {}),
 });

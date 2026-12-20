@@ -1,5 +1,6 @@
 import "server-only";
 import { filingHold, publishedRow } from "@/data/universe/filingHolds";
+import { carriedRow } from "@/data/universe/carried";
 import { screenModelPrice } from "@/terminal/modelPrice";
 import { companyKind } from "@/data/kinds";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
@@ -9,7 +10,7 @@ import { hasSnapshot, UNIVERSE, type UniverseEntry } from "@/data/universe";
 import { displayName, lensNote, shortReason } from "@/data/universe/directory";
 import { adjustedFinancials } from "@/workspace/adjustments";
 import { loadCompany } from "@/workspace/load";
-import { kindPeerFigures } from "@/data/reference/kindPeerFigures";
+import { ownKindFigures } from "@/data/reference/kindPeerFigures";
 import { headlineOn } from "@/workspace/headlineBand";
 import { operatingBookAndYield, peerFigures, tradingMetrics } from "@/workspace/peers";
 import { tradingMultiples } from "@/engines/comps/engine";
@@ -106,7 +107,7 @@ async function build(): Promise<ScreenRow[]> {
       const share = spec.shareFigures(company, results, quote);
       // A missing REIT P/E cannot fall back to the REIT model's P/FFO or to peer data.
       const reit = loaded.kind === "reit" ? reitScreenFigures(company, results) : null;
-      const pe = reit ? reit.priceEarnings : share.priceEarnings ?? kindPeerFigures([entry.ticker])[entry.ticker]?.figures.priceEarnings;
+      const pe = reit ? reit.priceEarnings : share.priceEarnings ?? ownKindFigures(entry.ticker)?.figures.priceEarnings;
       rows.push({
         ticker: entry.ticker,
         name: displayName(entry.name),
@@ -202,11 +203,15 @@ export function modelRows(): Promise<ScreenRow[]> {
 /**
  * Every company's published row (once per build where the page is static). An issuer with an unresolved SEC filing
  * shows no current valuation: its row carries the cited hold note with the values last published
- * (src/data/universe/filingHolds.ts).
+ * (src/data/universe/filingHolds.ts). A carried issuer shows exactly the row its last good release published, flagged
+ * and dated (src/data/universe/carried.ts).
  */
 let published: Promise<ScreenRow[]> | null = null;
 export function screenRows(): Promise<ScreenRow[]> {
-  published ??= modelRows().then((rows) => rows.map((row) => publishedRow(row, filingHold(row.ticker)))).catch((error: unknown) => {
+  published ??= modelRows().then((rows) => Promise.all(rows.map(async (row) => {
+    const hold = filingHold(row.ticker);
+    return (await carriedRow<ScreenRow>(hold)) ?? publishedRow(row, hold);
+  }))).catch((error: unknown) => {
     published = null;
     throw error;
   });

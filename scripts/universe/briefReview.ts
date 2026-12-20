@@ -21,7 +21,7 @@ export function archivedAmounts(prior: Pick<Research, "kind" | "method" | "facts
 }
 
 export function reviewChanges(prior: Pick<Research, "kind" | "method" | "facts" | "asOf">,
-  current: { price: number; headline: number | null; transaction?: string }) {
+  current: { price: number | null; headline: number | null; transaction?: string }) {
   const reasons: string[] = [];
   const before = archivedAmounts(prior);
   if (current.transaction && !prior.facts.some(f => f.value === current.transaction ||

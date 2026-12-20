@@ -70,10 +70,12 @@ describe("the first page's table of companies", () => {
       expect(row, ticker).toEqual(publishedRow(model, hold));
       if (hold) expect([row.state, row.value, row.method, row.gap], ticker).toEqual(["review", null, null, null]);
     }
-    const { savedMultiples } = await import("@/data/reference/peerMultiples");
+    const { peerMultiples } = await import("@/data/reference/peerMultiples");
     const { returnOnEquity } = await import("@/components/landing/screenData");
     for (const row of rows.filter((entry) => entry.kind === "operating" && entry.state !== "closed")) {
-      const saved = savedMultiples(row.ticker)!.multiples;
+      // A carried issuer's row is its last good release's (src/data/universe/carried.ts), so its figures are the
+      // ones the peer file lists for it at that release's close (its `carried` entry), not this week's own figures.
+      const saved = peerMultiples(row.ticker)!.multiples;
       // The generator rounds its companion figures for the saved file. Screens retain raw values.
       const book = row.priceToBook === null ? null : Math.round(row.priceToBook * 100) / 100;
       const yieldRate = row.dividendYield === null ? null : Math.round(row.dividendYield * 10000) / 10000;

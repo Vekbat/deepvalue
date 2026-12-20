@@ -4,8 +4,10 @@
 // journey needs (its kind and the saved data its steps read), and fails only when no published issuer has it.
 // Pure over the register, the built Terminal rows and the saved files; tests/scripts/journeySubjects.test.ts runs it
 // on every fixture register.
+const { createHash } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
+const { isDeepStrictEqual } = require("node:util");
 
 const root = join(__dirname, "../..");
 const read = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
@@ -33,6 +35,7 @@ function choose(journey, candidates, eligible) {
 
 /** `register`: the release's register. `rows`: its published Terminal rows (.generated/terminal.json). */
 function journeySubjects(register, rows) {
+  const carries = new Map(register.issuers.filter(i => i.carry).map(i => [i.ticker, i.carry]));
   const held = new Set(register.issuers.map((issuer) => issuer.ticker));
   const row = (ticker) => rows.find((r) => r.ticker === ticker);
   const published = (ticker, kind) => !held.has(ticker) && row(ticker)?.kind === kind;
@@ -69,7 +72,37 @@ function journeySubjects(register, rows) {
   // and year-two growth edit the fixture rebuilds (rollingDcf).
   const dcf = () => choose("desktop DCF editing", ["AAPL", ...ROLLING], cashFlows);
 
-  return { held, peerTest, peerSubject, touch, bank, dcf, ROLLING };
+  return { held, carries, peerTest, peerSubject, touch, bank, dcf, ROLLING };
+}
+
+const DAY = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+/**
+ * A carried issuer (scripts/refresh/carried.ts) as the release must publish it, from its carry record and the stored
+ * values alone (`store`: src/data/universe/carried.json): the company file the record's digest names, and a Terminal row
+ * that is exactly the stored row, flagged for review with a note dated by the release its values are from, at that
+ * release's close. Returns the failures and, when there are none, the carried quote.
+ */
+function checkCarried(issuer, row, store) {
+  const failures = [];
+  const { ticker } = issuer;
+  const from = issuer.carry.from;
+  const entry = store?.issuers?.[ticker];
+  if (!entry) return { failures: [ticker + ": carried without its stored values"] };
+  if (createHash("sha256").update(entry.company).digest("hex") !== from.snapshot) failures.push(ticker + ": carried company file is not the one its carry records");
+  const { quote, financials } = JSON.parse(entry.company);
+  if (financials?.identity?.ticker !== ticker || quote?.ticker !== ticker || quote.asOf !== from.asOf || !(quote.price > 0))
+    failures.push(ticker + ": carried quote is not its release's close");
+  if (entry.riskFree?.asOf > from.asOf) failures.push(ticker + ": carried rate is dated after its release");
+  const { state, note, carriedAsOf, ...shown } = row;
+  const stored = { ...entry.row };
+  delete stored.state;
+  delete stored.note;
+  if (!isDeepStrictEqual(shown, stored)) failures.push(ticker + ": row is not the one its release published");
+  if (state !== "review" || carriedAsOf !== from.asOf) failures.push(ticker + ": row is not flagged with the date its values are from");
+  if (!/^Not updated (this week|for \d+ weeks): /.test(note ?? "") || !note.endsWith(" Values are as of " + DAY(from.asOf) + "."))
+    failures.push(ticker + ": note does not say why it is not updated and the date of its values");
+  if (quote && row.price !== quote.price) failures.push(ticker + ": row price is not its release's close");
+  return { failures, quote };
 }
 
 /**
@@ -78,13 +111,22 @@ function journeySubjects(register, rows) {
  * quote. An outside peer has no Terminal row of its own: it stays in other companies' peer sets on its saved filed
  * figures and this release's close, so it must be a saved peer, quoted at `date`, and never a row.
  */
-function checkHeld(register, rows, date) {
+/** A row's figures that rest on its close (src/data/universe/filingHolds.ts PRICED). */
+const PRICED = ["price", "marketCap", "evEbitda", "priceEarnings", "priceToBook", "dividendYield", "priceToFfo", "enterprise", "evSales",
+  "fcfYield", "dispersion"];
+function checkHeld(register, rows, date, store = read("src/data/universe/carried.json")) {
   const failures = [];
   const fail = (message) => failures.push(message);
   const members = new Set(entries.map((e) => e.ticker));
   for (const issuer of register.issuers) {
     const { ticker } = issuer;
     const row = rows.find((r) => r.ticker === ticker);
+    // A carried issuer with values shows exactly its last good release's row, flagged; it is not masked.
+    if (issuer.carry?.from && members.has(ticker)) {
+      if (!row) fail("Missing carried member " + ticker);
+      else failures.push(...checkCarried(issuer, row, store).failures);
+      continue;
+    }
     if (!members.has(ticker)) {
       if (row) fail(ticker + ": an outside peer has a Terminal row");
       const peer = savedPeers[ticker];
@@ -96,12 +138,15 @@ function checkHeld(register, rows, date) {
     if (!row) { fail("Missing withheld member " + ticker); continue; }
     if ([row.value, row.gap, row.method].some((v) => v !== null) || row.state !== "review") fail(ticker + ": row is not masked");
     for (const field of ["dcf", "evEbitda", "priceEarnings"]) if ((row.valuation?.[field] ?? null) !== null) fail(ticker + ": " + field + " published");
-    // A filing hold cites its first filing; a contained issuer (plan P4) says it is pending model review.
-    const reason = issuer.checks?.length ? (issuer.events.length ? "Pending SEC and model review." : "Pending model review.") : "Pending SEC review.";
+    // Carried with no good values to keep: no close at all, neither this week's nor a figure resting on it (withheldCarry).
+    if (issuer.carry) for (const field of PRICED) if (field in row && row[field] !== null) fail(ticker + ": " + field + " published without values to carry");
+    // A filing hold cites its first filing; a contained issuer (plan P4) says it is pending model review; one carried
+    // without good values to carry (carried.ts, `from: null`) that it is not updated.
+    const reason = issuer.carry ? "Not updated this week." : issuer.checks?.length ? (issuer.events.length ? "Pending SEC and model review." : "Pending model review.") : "Pending SEC review.";
     if (!row.note?.startsWith("Valuation withheld. " + reason)) fail(ticker + ": note does not give its hold's reason");
     else if (issuer.events.length && !row.note.includes(issuer.events[0].event.accession)) fail(ticker + ": note does not cite its filing");
   }
   return failures;
 }
 
-module.exports = { journeySubjects, checkHeld, read };
+module.exports = { journeySubjects, checkHeld, checkCarried, read };

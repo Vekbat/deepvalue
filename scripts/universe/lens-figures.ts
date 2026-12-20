@@ -1987,11 +1987,15 @@ interface PeerEntry {
   dilutedShares: number | null;
   price: number | null;
   priceAsOf: string | null;
+  /** A carried issuer's (scripts/refresh/carried.ts): its last good release's close date, which priceAsOf equals. */
+  carriedAsOf?: string;
   multiples: { evEbitda: number | null };
 }
 interface PeerMultiples {
   priceDate: string | null;
   companies: Record<string, PeerEntry>;
+  /** Carried issuers as peers, at their last good release's close (peer-multiples.ts). */
+  carried?: Record<string, PeerEntry>;
 }
 
 interface Damodaran {
@@ -2047,7 +2051,13 @@ function frozenFordCredit(date: string) {
  */
 async function exArmPeer(client: CachedClient | null, ticker: keyof typeof PEER_ARMS, entry: PeerEntry): Promise<CaptivePeer | null> {
   const arm = PEER_ARMS[ticker];
-  const snapshot = JSON.parse(await readFile(`${DEMO_DIR}${ticker}.json`, "utf8")) as CompanySnapshot;
+  // A carried peer's figures are its last good release's company file (src/data/universe/carried.json), as its entry's.
+  const text = entry.carriedAsOf
+    ? (JSON.parse(await readFile(fileURLToPath(new URL("../../src/data/universe/carried.json", import.meta.url)), "utf8")) as
+      { issuers: Record<string, { company: string }> }).issuers[ticker]?.company
+    : await readFile(`${DEMO_DIR}${ticker}.json`, "utf8");
+  if (!text) throw Error(ticker + " is carried without its published company file");
+  const snapshot = JSON.parse(text) as CompanySnapshot;
   const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
   const financials = adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments);
   const wacc = evaluate(financials, snapshot.quote, data.defaults).dcf.base.wacc;
@@ -2103,8 +2113,9 @@ async function industrialMultiple(client: CachedClient | null, ticker: CaptiveTi
   const exCaptive: CaptiveFigures["multiple"]["exCaptive"] = [];
   const tickers = [...new Set([...startingPeers(ticker).tickers, ...exArm])];
   for (const peer of tickers) {
-    const entry = file.companies[peer];
-    if (!entry || entry.priceAsOf !== file.priceDate) throw Error(peer + " missing or stale industrial multiple");
+    // A carried peer keeps its last good release's close (peer-multiples.ts `carried`).
+    const entry = file.carried?.[peer] ?? file.companies[peer];
+    if (!entry || entry.priceAsOf !== (entry.carriedAsOf ?? file.priceDate)) throw Error(peer + " missing or stale industrial multiple");
     const evEbitda = entry?.multiples.evEbitda ?? null;
     if (exArm.includes(peer) && peer in PEER_ARMS && entry) {
       const worked = await exArmPeer(client, peer as keyof typeof PEER_ARMS, entry);

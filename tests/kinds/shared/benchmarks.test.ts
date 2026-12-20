@@ -56,8 +56,9 @@ describe("the benchmark companies' saved figures", () => {
   it("keeps the December 8 BlackRock multiple's own provenance", () => {
     expect(blackRockClaims(dec8.prices.BLK)).toBeCloseTo(5746333333.333334, 4);
     expect(rowe(dec8.prices.TROW).evEbitda).toBe(5.82);
-    const saved = multiples.savedMultiples("BLK")!;
-    const spy = vi.spyOn(multiples, "savedMultiples").mockReturnValueOnce({
+    // A benchmark reads the peer figures (peerMultiples: a carried issuer's last good release, else its own).
+    const saved = multiples.peerMultiples("BLK")!;
+    const spy = vi.spyOn(multiples, "peerMultiples").mockReturnValueOnce({
       ...saved, price: 1135.08, priceAsOf: "2026-12-08",
       multiples: { ...saved.multiples, evEbitda: 16.81 },
     });

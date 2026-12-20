@@ -1,6 +1,7 @@
 // Parse only approved data structures from a candidate. All code, paths and
 // schemas here come from the trusted base. Cross-file/economic checks run too.
 import { PendingFilings } from "./pendingFilings";
+import { CarriedStore } from "./carried";
 import { requiredOutsidePeers } from "../capture-peers";
 import { z } from "zod";
 import { YieldTable } from "../../src/data/reference/yields";
@@ -33,9 +34,15 @@ const company = z.strictObject({
     kind:z.string().optional(),sector:record.optional(),
   }), quote,
 });
+// Every company's own figures are priced at the release's close. A carried issuer (carried.ts) is also listed as a peer
+// in `carried`, at its last good release's close, earlier, and only a company the file lists as its own.
+const priced = z.object({ticker:symbol,price:z.number().positive(),priceAsOf:session,carriedAsOf:session.optional()});
 const dates = z.strictObject({description:label,priceDate:session,written:day,
-  companies:z.record(symbol,z.object({ticker:symbol,price:z.number().positive(),priceAsOf:session})),
-}).refine(r=>Object.keys(r.companies).length>0 && Object.entries(r.companies).every(([t,q])=>t===q.ticker&&q.priceAsOf===r.priceDate));
+  companies:z.record(symbol,priced),carried:z.record(symbol,priced).optional(),
+}).refine(r=>Object.keys(r.companies).length>0 && Object.entries(r.companies).every(([t,q])=>t===q.ticker&&
+  q.carriedAsOf===undefined && q.priceAsOf===r.priceDate) && (r.carried===undefined || Object.keys(r.carried).length>0) &&
+  Object.entries(r.carried ?? {}).every(([t,q])=>t===q.ticker && t in r.companies && q.carriedAsOf!==undefined &&
+    q.priceAsOf===q.carriedAsOf && q.carriedAsOf<r.priceDate));
 const membership = z.strictObject({description:label,asOf:day,source:z.string().optional(),
   entries:z.array(z.object({ticker:symbol,cik:filingID,name:label})).min(1).max(700)});
 const brief = z.union([
@@ -85,6 +92,7 @@ export function parseArtifact(path:string,data:unknown, members:ReadonlySet<stri
   }
   switch(path) {
     case "universe/pending-filings": PendingFilings.parse(data); break;
+    case "universe/carried": CarriedStore.parse(data); break;
     case "reference/outside-filings": {
       const rows=z.record(symbol,company.shape.financials).parse(data);
       if(JSON.stringify(Object.keys(rows).sort())!==JSON.stringify(requiredOutsidePeers([...members]).sort()) ||

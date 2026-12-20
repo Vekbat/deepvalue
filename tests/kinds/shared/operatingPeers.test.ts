@@ -58,8 +58,9 @@ describe("an operating company among a kind company's peers", () => {
 
   it("keeps the December 8 TROW basis and date alongside the insurer", () => {
     expect(rowe(dec8.prices.TROW).shares).toBe(213331655.01519787);
-    const saved = multiples.savedMultiples("TROW")!;
-    const spy = vi.spyOn(multiples, "savedMultiples").mockReturnValueOnce({
+    // A kind company's operating peer reads the peer figures (peerMultiples: a carried issuer's last good release, else its own).
+    const saved = multiples.peerMultiples("TROW")!;
+    const spy = vi.spyOn(multiples, "peerMultiples").mockReturnValueOnce({
       ...saved, price: 101.33, priceAsOf: "2026-12-08",
       multiples: { ...saved.multiples, priceEarnings: 9.88, priceToBook: 1.9, dividendYield: 0.0528 },
     });

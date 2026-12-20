@@ -18,7 +18,7 @@ import { longDate, perShare, setDisplayCurrency } from "../src/workspace/format"
 import { digestOf, evidenceKey, specialistEvidence, unsupportedDates, validBriefQuote, reviewKey, modelBrief, specialistBrief, type PublishedBrief, type SavedBrief } from "../src/workspace/brief";
 import { headlineOn } from "../src/workspace/headlineBand";
 import { transactionNote } from "../src/data/universe/transactionNotes";
-import { filingHold, latestPeriodic } from "../src/data/universe/filingHolds";
+import { carriedFrom, filingHold, latestPeriodic, savedRegisterDate, withheldCarry } from "../src/data/universe/filingHolds";
 import { reviewChanges } from "./universe/briefReview";
 import { readArchive, verifyResearch } from "../src/workspace/research";
 import { createHash } from "node:crypto";
@@ -82,13 +82,19 @@ async function run() {
       errors.push([ticker, w.failure.kind]);
       continue;
     }
-    const { company, quote } = w.data;
-    if (!quote || quote.manual || !validBriefQuote(ticker, quote) || company.identity.ticker !== ticker) {
+    const { company } = w.data;
+    const hold = filingHold(ticker);
+    // A carry without published values has no quote. Date the hold by its register and
+    // keep the unpublished close out of the evidence, digest and withdrawal comparison.
+    const quote = w.data.quote;
+    if ((quote ? quote.manual || !validBriefQuote(ticker, quote) : !withheldCarry(hold)) || company.identity.ticker !== ticker) {
       errors.push([ticker, "Invalid quote or issuer"]);
       continue;
     }
     setDisplayCurrency(company.currency);
-    const held = filingHold(ticker) !== undefined;
+    const held = hold !== undefined;
+    const price = quote?.price ?? null;
+    const asOf = quote?.asOf ?? savedRegisterDate();
     let method: string;
     let headline: number | null;
     let facts: Fact[];
@@ -101,7 +107,6 @@ async function run() {
       const { defaults: inputs, notes, lens, peerSeed } = w.data;
       const f = adjustedFinancials(toHistoricalFinancials(company), inputs.ebitdaAdjustments);
       const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
-      const price = quote.price;
       const subject = { ...peerFigures(f, company.identity.name, income ? periodLabel(income) : "Latest", price), ticker, sources: peerSources(company, f, price) };
       const args = { company, quote, inputs, notes, lens, subject, results: evaluate(f, quote, inputs),
         comps: compsFor(subject, inputs, peerSeed ?? {}), precedents: precedentsFor(subject, inputs.deals, price, inputs.investmentsAsCash) };
@@ -126,13 +131,12 @@ async function run() {
       // A held specialist states no current value (the operating lens is withheld by loadCompany already).
       headline = w.data.filingHold ? null : choice.perShare;
       range = !w.data.filingHold && choice.low != null && choice.high != null ? [choice.low, choice.high] : null;
-      memo = specialistBrief(w.kind, choice, quote.price, facts, w.data.filingHold);
+      memo = specialistBrief(w.kind, choice, price, facts, w.data.filingHold);
     }
-    const key = w.kind === "operating" ? ticker : JSON.stringify([ticker, quote.price, quote.asOf]);
+    const key = w.kind === "operating" ? ticker : JSON.stringify([ticker, price, asOf]);
     const digest = await digestOf(evidenceKey(key, facts));
-    const asOf = quote.asOf;
     const req = { company: company.identity.name, ticker, asOf, facts };
-    const evidence = w.kind === "operating" ? req : { ...req, facts: [...facts, {
+    const evidence = w.kind === "operating" || !quote ? req : { ...req, facts: [...facts, {
       group: longDate(asOf), label: "Share price", value: perShare(quote.price),
       source: { kind: "market", source: quote.source, asOf },
     }] };
@@ -141,7 +145,7 @@ async function run() {
     const reasons: string[] = [];
     if (!prior || prior.cik !== company.identity.cik) reasons.push("new issuer");
     else {
-      reasons.push(...reviewChanges(prior, { price: quote.price, headline, transaction: transactionNote(company, asOf) }));
+      reasons.push(...reviewChanges(prior, { price, headline, transaction: transactionNote(company, asOf) }));
       if (prior.filingDigest !== await digestOf(JSON.stringify(company.filings))) reasons.push("filings");
       if (prior.kind !== w.kind || prior.method !== method) reasons.push("method");
       const thesis = memoText(memo).replace(/[0-9][0-9,.]*/g, "#");
@@ -164,7 +168,7 @@ async function run() {
     // withdraws it (src/workspace/datedMemo.ts). Neither changes the memo or what the page shows as current.
     const report = latestPeriodic(company.filings, company.identity.cik);
     const now: MemoNow = {
-      asOf, price: quote.price, headline, range, method, multiple, held,
+      asOf, price, headline, range, method, multiple, held,
       report: report ? { form: report.form, accession: report.accession, filed: report.filed } : null,
       transaction: transactionNote(company, asOf) ?? null,
     };
@@ -191,7 +195,7 @@ async function run() {
         }
         // The basis names the figures the rules compare; they must be the model's own, as the memo was written with them.
         const shown = (value: number | null) => (value === null ? null : cents(perShare(value)));
-        if (anchor.asOf !== asOf || anchor.price !== shown(quote.price) || anchor.headline !== shown(headline) ||
+        if (anchor.asOf !== asOf || anchor.price !== shown(price) || anchor.headline !== shown(headline) ||
             (anchor.range !== null && (range === null || anchor.range[0] !== shown(range[0]) || anchor.range[1] !== shown(range[1])))) {
           errors.push([ticker, "Memo anchor differs from the model it was reviewed on"]);
         }
@@ -208,8 +212,10 @@ async function run() {
           errors.push([ticker, "Dated memo does not verify against its stored evidence"]);
         } else {
           const found = staleReasons(fixed, anchor, now);
+          // A carried issuer's close is its last good release's, earlier than this release: its memo is withdrawn at
+          // this release, the register's date, and a later run reads the withdrawal on the same date (datedMemo.ts).
           const withdrawn = withdrawal(priorPin,
-            { digest: review.digest, reviewDigest: review.reviewDigest }, found.map(r => r.code), asOf);
+            { digest: review.digest, reviewDigest: review.reviewDigest }, found.map(r => r.code), carriedFrom(hold) ? savedRegisterDate() : asOf);
           if (withdrawn === null) errors.push([ticker, "The published withdrawal of this memo cannot be read"]);
           dated = { digest: review.digest, reviewDigest: review.reviewDigest, asOf: anchor.asOf, cik: fixed.cik, company: fixed.company, ...(withdrawn ?? {}) };
           if (withdrawn) {
@@ -240,7 +246,7 @@ async function run() {
         errors.push([ticker, "Missing review or changes since review"]);
       }
     }
-    if (process.argv.includes("--evidence")) console.log(JSON.stringify({ ...req, digest, kind: w.kind, close: perShare(quote.price), facts: facts.map(({label, value}) => ({label, value})) }));
+    if (process.argv.includes("--evidence")) console.log(JSON.stringify({ ...req, digest, kind: w.kind, close: quote ? perShare(quote.price) : null, facts: facts.map(({label, value}) => ({label, value})) }));
     for (const candidate of new Set([memo, saved.memo])) {
       MemoSchema.parse(candidate);
       const dates = unsupportedDates(memoText(candidate), evidence);

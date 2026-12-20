@@ -5,7 +5,7 @@ import { betaLimit, isRiskField, reviewChanges, riskNoise, slopeNoise } from "./
 import { type RiskReview, reviewed } from "./riskReviews";
 import { checkKey, PendingFilings, withheldAnomaly } from "./pendingFilings";
 import { issueWords } from "./containment";
-import { containmentText, filingLabel, filingLink, heldFor, heldValuation, noteTitle } from "../../src/data/universe/filingHolds";
+import { carryReasonText, containmentText, filingLabel, filingLink, heldFor, heldValuation, noteTitle } from "../../src/data/universe/filingHolds";
 
 export type ReviewInput = {
   rows: ReturnType<typeof compare>;
@@ -41,12 +41,17 @@ export function proposalReview(report: ReviewInput, periods: Record<string,strin
     .filter(issue=>!(issue.containment && checks.get(issue.ticker)?.has(checkKey(issue.containment))))
     .map(issue=>masked.has(issue.ticker) ? issueWords(issue.text) : issue.text);
   for(const reason of new Set([...report.holds,...open])) add("moves",reason);
-  for(const reason of overrideHolds(periods)) add("financials",reason);
+  // A pinned mapping rule the statements have run past carries its issuer forward instead (carried.ts), which
+  // verifyProposal rebuilds; only one the register does not carry for it holds.
+  const carriedFor=(ticker:string,kind:"identity"|"override")=>!!register?.issuers.find(i=>i.ticker===ticker)?.carry?.reasons.some(r=>r.kind===kind);
+  for(const reason of overrideHolds(periods)) add("financials",reason,null,null,null,carriedFor(reason.split(" ")[0],"override") ? "info" : "hold");
   // Name every withheld issuer, the value it is held at and each filing that
   // holds it, one finding per filing so no citation is cut, with the SEC symbol
   // its clearing row in reviewedEvents.ts uses (NWS for News Corp's NWSA page).
-  for(const {ticker,held,events,checks:failed} of register?.issuers ?? []) {
-    add("filings","withheld pending "+heldFor({events,checks:failed})+". "+heldValuation(held),ticker,held?.value ?? null,null,"info");
+  for(const {ticker,held,events,checks:failed,carry} of register?.issuers ?? []) {
+    add("filings",(carry?.from ? "not updated this week, carried from "+carry.from.asOf+". " : "withheld pending "+heldFor({events,checks:failed,carry})+". ")+
+      heldValuation(held),ticker,held?.value ?? null,null,"info");
+    for(const reason of carry?.reasons ?? []) add("filings","carried: "+carryReasonText(reason),ticker,null,null,"info");
     for(const check of failed ?? []) add("moves","contained: "+containmentText(check),ticker,null,null,"info");
     for(const {symbol,event} of events) {
       const clear="; clear with a "+symbol+" row";

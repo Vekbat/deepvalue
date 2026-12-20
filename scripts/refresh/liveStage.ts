@@ -14,6 +14,7 @@ import { applyReports,checkActivity,reportTicker,type Updates } from "./liveFili
 import { contain,containmentSummary,type Decision,type Levels,type Unmapped,savedSourceIssue,unmappedIssue,verifyContainment } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
 import { liveRun,readJson } from "./liveMarket";
+import { IDENTITY_EVIDENCE,IdentityEvidence,replayIdentities } from "./secProbe";
 import { savedVintages } from "./vintages";
 import { verifyRegressions } from "./verifyRegressions";
 import { stageData } from "./stageData";
@@ -23,7 +24,7 @@ import { Run } from "./contract";
 import baseline from "./issuer-baseline.json";
 import { citedNote,limitations } from "../../src/data/universe/transactionNotes";
 import { ReviewHold,recordHold } from "./holds";
-import { overrideHolds } from "./overrideGuards";
+import { carriedPath, carriedSummary, carryReasons, filingCarries, verifyCarried } from "./carried";
 import { weeklyPolicy } from "./policy";
 import { RISK_FIELDS,type RiskReview,reviewed,reviewsFor,shown } from "./riskReviews";
 import { BETA_SUBJECT, type Check, isMember, PendingFilings, pendingPath, RECEIPT_ISSUERS, registerSummary, verifyRegister, withheldAnomaly } from "./pendingFilings";
@@ -192,7 +193,10 @@ async function main() {
   assert.deepEqual(inputs.vintages,savedVintages());
   const {sec,updates,documents,failed}:{sec:unknown;updates:Updates;documents:import("./eventEvidence").EventEvidence;
     failed:Unmapped[]}=readJson(join(home,"mapped.json"));
-  const {reports:filed,unmapped:untied,events,counts,details}=checkActivity(sec,prior.date,session,documents);
+  const {sec:secReport,reports:filed,unmapped:untied,events,counts,details}=checkActivity(sec,prior.date,session,documents);
+  // The identity classification, replayed from the directory and successor pages the SEC step kept (secProbe.ts), which
+  // the proposal verifier replays again from the same file.
+  replayIdentities(secReport,IdentityEvidence.parse(readJson(join(home,IDENTITY_EVIDENCE))));
   const previous=await readManifest();
   const members:typeof previous=inputs.members;
   const tickers=previous.entries.map(e=>e.ticker);
@@ -211,8 +215,10 @@ async function main() {
     if(member) member.capturedAt=snapshots[member.ticker].source.retrievedAt;
   }
   const periods=Object.fromEntries(Object.entries(snapshots).map(([ticker,f])=>[ticker,f.source.latestFiledPeriod]));
-  const expired=overrideHolds(periods);
-  if(expired.length) throw new ReviewHold(expired.join(", "));
+  // A member whose SEC identity is not confirmed, or whose reviewed mapping rule its statements have run past, is carried
+  // forward from its last good release (carried.ts); an outside peer's or the receipt issuer's holds the release.
+  const identity=carryReasons(secReport,periods);
+  if(identity.release.length) throw new ReviewHold(identity.release.join(", "));
   const directory=join(home,"market-capture");
   const load=(name:string,hash:string)=>{
     const bytes=readFileSync(join(directory,name));
@@ -252,14 +258,20 @@ async function main() {
   const issuesFor=(compared:Pick<Staged,"moves"|"coverageChanges">)=>
     [...reviewChanges(compared,events.withheld,reviewsFor(session)),...unmapped.map(unmappedIssue),...savedIssues];
   let decision:Decision|undefined, gates:Record<string,string[]>={};
-  const published=PendingFilings.parse(read(pendingPath));
+  const published=PendingFilings.parse(read(pendingPath)), publishedStore=read(carriedPath);
+  // So is a member this run contains for its own filing data (an unread report, impossible source dates): carried.ts
+  // filingCarries, from the same issues and coverage containment uses, as verifyProposal derives them.
+  const filingContained=filingCarries(session,[...unmapped.map(unmappedIssue),...savedIssues],published,levelsFor({}).statements);
+  const carrying=carryReasons(secReport,periods,filingContained);
+  // Newly carried issuers count toward the containment limit with the newly contained (containment.ts).
+  const newlyCarried=Object.keys(carrying.reasons).filter(t=>!published.issuers.find(i=>i.ticker===t)?.carry).sort();
   const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>reportTicker(r) in filingData)?filingData:undefined,
     {pending:events.pending,releases:events.filedBasis,statements},compared=>{
       gates=compared.gates;
-      decision=contain(session,issuesFor(compared),published,levelsFor(gates),tickers.length);
+      decision=contain(session,issuesFor(compared),published,levelsFor(gates),tickers.length,newlyCarried);
       if(decision.release.length) throw new ReviewHold("Unresolved moves: "+decision.release.join(", "));
       return decision.checks;
-    });
+    },{reasons:carrying.reasons});
   const {afterManifest:snapshot,financials,coverageChanges,steps}=staged;
   // The operator's findings name no value this run computed for a withheld or contained issuer (audit N3); the unmasked
   // comparison is the evidence's `rows`, for the proposal verifier.
@@ -274,7 +286,11 @@ async function main() {
   // Withheld issuers' models are compared too (stageData), so every check below still applies to them. Only reviewed
   // transaction withholds blank. The containment the register carries is rebuilt from the comparison, as verifyProposal
   // rebuilds it from the evidence: every issuer entering, staying in or leaving containment has its reason.
-  const contained=verifyContainment(staged.register,staged.priorRegister,issuesFor(staged),levelsFor(gates),tickers.length);
+  // The carries and their stored values, rebuilt from the evidence and main's release as verifyProposal rebuilds them.
+  const carried=verifyCarried({session,register:staged.register,prior:staged.priorRegister,sec:secReport,periods,contained:filingContained,
+    store:staged.store,priorStore:publishedStore,sources:staged.sources});
+  assert.deepEqual(carried.newly,newlyCarried,"Newly carried issuers differ from the stage's");
+  const contained=verifyContainment(staged.register,staged.priorRegister,issuesFor(staged),levelsFor(gates),tickers.length,carried.newly);
   assert.deepEqual(contained,decision,"Containment differs from the stage's");
   const holds=contained.release;
   const tree=candidateTree(process.cwd(),base,tickers);
@@ -291,7 +307,7 @@ async function main() {
     providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
     financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds,
     register:staged.register,released,documents:sha(documentBytes),containment:{...containmentEvidence(contained,unmapped,gates,staged.priorRegister,staged.register),
-      failed:unmapped.slice(untied.length),sec}};
+      failed:unmapped.slice(untied.length),sec},carried:{periods,newly:carried.newly,issuers:Object.keys(carried.carries),contained:Object.keys(filingContained)}};
   writeFileSync(join(home,"evidence.json"),JSON.stringify(evidence,null,2));
   const patch=execFileSync("git",["diff","--binary","--full-index","--no-ext-diff",base,tree.tree],{maxBuffer:350*1024*1024});
   writeFileSync(join(home,"data.patch"),patch,{flag:"wx"});
@@ -310,6 +326,7 @@ async function main() {
     "Staged candidate "+snapshot.id+". The collection outcome below says what happens to it.","",
     registerSummary(staged.register,released,anomaly),
     containmentSummary(contained),
+    carriedSummary(carried.carries,session),
   ].join("\n"));
 }
 

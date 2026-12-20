@@ -4,7 +4,7 @@ import { filingWords } from "../../src/data/sector/text/filingWords";
 import { filingUrl, type CompanyFinancials } from "../../src/data/model";
 import type { RefreshEdgarClient } from "../../src/data/providers/edgar/client";
 import type { PeriodicTarget } from "./submissionWindow";
-import { ReviewHold } from "./holds";
+import { IssuerDataError } from "../../src/data/providers/types";
 
 // Full liability roll-ups, in presentation order, including operating rows.
 // A different label, additional line or missing subtotal requires review.
@@ -142,5 +142,5 @@ export async function collectFunding(f:CompanyFinancials,target:PeriodicTarget,c
   const at=recent.accessionNumber.indexOf(target.accession);
   const name=schedule.shape.document.parse(recent.primaryDocument[at]);
   const body=await client.getText(filingUrl(target.cik,target.accession)+name,86400000);
-  if(!captureFunding(f,target,name,body)) throw new ReviewHold(f.identity.ticker+" funded-debt schedule needs review");
+  if(!captureFunding(f,target,name,body)) throw new IssuerDataError(f.identity.ticker+" funded-debt schedule needs review");
 }
