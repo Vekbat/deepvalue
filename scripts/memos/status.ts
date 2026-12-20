@@ -8,6 +8,7 @@
 // =============================================================================
 
 import type { FilingCitation, FilingRegister } from "../../src/data/universe/filingHolds";
+import { publicDetail } from "./checks";
 import type { Ledger } from "./ledger";
 import type { LaneConfig } from "./config";
 import type { LaneResult, StaleList } from "./lane";
@@ -44,7 +45,7 @@ export function resultSummary(result: LaneResult): string {
     (unknown?.requests ? ` That includes ${unknown.requests} request(s) whose billing is unknown (a timeout, a lost connection, missing usage or a batch still running), counted at their ceiling of ${money(unknown.dollars)}.` : ""));
   lines.push(measuresLine(result));
   const notable = result.memos.filter((m) => m.outcome !== "rewritten" && m.outcome !== "deferred");
-  if (notable.length) lines.push("| Issuer | Outcome | Why |\n|---|---|---|\n" + notable.map((m) => `| ${m.ticker} | ${m.outcome} | ${cell(m.detail.join("; ")).slice(0, 400)} |`).join("\n"));
+  if (notable.length) lines.push("| Issuer | Outcome | Why |\n|---|---|---|\n" + notable.map((m) => `| ${m.ticker} | ${m.outcome} | ${cell(m.detail.map(publicDetail).join("; ")).slice(0, 400)} |`).join("\n"));
   if (result.pilot) lines.push(pilotMarkdown(result.pilot).trimEnd());
   return lines.join("\n\n");
 }

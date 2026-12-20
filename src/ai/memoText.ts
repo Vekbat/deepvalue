@@ -138,7 +138,7 @@ export function memoText(memo: Memo): string {
  * which the model is given outside the facts.
  */
 export function memoSegments(text: string, request: Pick<MemoRequest, "company" | "asOf" | "facts"> & { ticker?: string },
-  resolved?: (start: number, signedKey: string) => void): MemoSegment[] {
+  resolved?: (start: number, signedKey: string, end: number, fact: number) => void): MemoSegment[] {
   // Some insurers publish their per-share interval under a generic label
   // and identify the actual peer method in a separate field.
   const peerPE = request.facts.some(f => f.label === "Method" && f.value === "P/E against peers");
@@ -215,7 +215,7 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
         fact = read(key);
       }
     }
-    if (fact >= 0) resolved?.(from, key);
+    if (fact >= 0) resolved?.(from, key, to, fact);
     if (accounting && key === accounting.key && fact >= 0) {
       const last = segments.at(-1);
       if (last?.kind === "text") {

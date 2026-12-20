@@ -5,8 +5,10 @@
 //   plan     no keys. Decides whether to call anything at all, which memos to
 //            attempt within the spending caps, and plants three faults.
 //   draft    the Anthropic key only. Claude Sonnet 5.5 drafts each memo through
-//            Batches with the in-app prompt; code checks each draft; a draft
-//            that fails is redrafted once, told what failed.
+//            Batches with the in-app prompt, its facts numbered, and writes
+//            each figure's fact id after it; code checks each draft and its
+//            ids, and keeps it without them; a draft that fails is redrafted
+//            once, told what failed.
 //   review   the OpenAI key only. The reviewer reads the three planted memos
 //            and each draft that passed, and returns approve, edits or reject:
 //            by default in one OpenAI batch, at half price, which this run
@@ -26,7 +28,7 @@ import type { MemoBasis } from "../../src/workspace/datedMemo";
 import type { SavedRecord } from "../../src/workspace/memoSet";
 import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
 import { monthOf } from "./ledger";
-import { checkDraft, MAX_CHARS, problemLines, SHAPE, type Evidence, type Problem } from "./checks";
+import { checkDraft, checkMarkedDraft, factId, hasFactMarker, MAX_CHARS, problemLines, publicDetail, SHAPE, type Evidence, type Problem } from "./checks";
 import { collectionPrice, reviewEfforts, type Effort, type LaneConfig, type ReviewMode, type Reviewer } from "./config";
 import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from "./planted";
 import { pilotReport, type CanaryResult, type PilotPair, type PilotReport, type ReviewBilling } from "./pilot";
@@ -111,21 +113,47 @@ export interface PlanInput {
 /**
  * The rules code checks in every draft (checks.ts), stated after the facts so the drafter has them before its first
  * attempt and not only from a failed one. The Dec 18, 2026 pilot's drafts copied figures from the facts but lost what
- * the checks read: the sign of an accounting negative, or the measure and case of the figure. The in-app request
- * before these lines (src/ai/memo.ts) is unchanged.
+ * the checks read: the sign of an accounting negative, or the measure and case of the figure. So each figure now
+ * carries the id of the fact it is copied from, which code holds to the fact the reader links the figure to
+ * (checkMarkedDraft), and the drafter is told to describe each figure in its fact's own words. The shape is the
+ * checks' own (SHAPE).
  */
 export const LANE_RULES = [
   "Code checks this note before anyone reviews it, and a note that breaks any of these rules is not published:",
-  "- Every figure is one of the facts, copied exactly as the fact writes it, with its sign, parentheses, currency, scale and unit: a fact of (3.8%) is written (3.8%), and $(723) million is written $(723) million. Never round, rescale or compute a figure, and never state a difference, ratio or change between two figures.",
-  "- Describe each figure as its fact does: the same measure, case and period. A figure taken from a sentence among the facts keeps that sentence's meaning.",
-  "- Write a date only as the close or a fact gives it, as \"Dec 7, 2026\" or 2026-12-07, and name no other date, month or year.",
+  "- Each fact above begins with its id in square brackets: [F1] is the first fact. Every number you write in digits, except in a date or a year, is a figure copied from one fact: " +
+    "write that fact's id right after the figure, after its scale word if it has one, as in \"$74,878 million [F2]\", \"(3.8%) [F28]\" or \"9.4x [F43]\" (these ids are only examples). " +
+    "Give every figure its own id, each end of a range included: \"$149.59 [F41] to $393.21 [F41]\". Write a count that no fact gives in words (\"two methods\", \"five years\"); " +
+    "the digits in a name such as 3M take no id. The ids are removed before anyone reads the note, so every sentence must read correctly without them.",
+  "- Every figure is one of the facts, copied exactly as the fact writes it, with its sign, parentheses, currency, scale and unit: a fact of (3.8%) is written (3.8%), and $(723) million is written $(723) million. " +
+    "Never round, rescale or compute a figure, and never state a difference, ratio or change between two figures: no gap, sum, average or ratio unless a fact states that figure.",
+  "- Describe each figure as its fact's label does, in the same clause and before the figure: its measure, and its case, year or period when the label names one, " +
+    "as in \"the final-year EBITDA margin of 17.1% [F23]\", \"the share price of $222.15 [F7]\" or \"a WACC of 7.97% [F12]\". " +
+    "A clause runs to the next comma, semicolon, \"and\", \"while\", \"but\" or figure, and a figure's clause names no other measure, case or period, before the figure or after it: " +
+    "write \"the LTM EBITDA margin of 17.6% [F4], which the base case takes to a final-year EBITDA margin of 17.1% [F23]\", not \"the LTM EBITDA margin of 17.6% [F4] falls to the base case's 17.1% [F23]\". " +
+    "A figure taken from a note, caveat or other sentence among the facts keeps that sentence's meaning, and its clause names no measure such as revenue, EBITDA or a margin, as in \"the market pays 194.2x [F8]\".",
+  "- Write a date only as the close or a fact gives it, as \"Dec 7, 2026\" or 2026-12-07, and name no other date, month or year. Dates and years take no id.",
   `- Exactly ${SHAPE.sections} sections of ${SHAPE.paragraphs} paragraphs each, at least ${SHAPE.minWords} words across the sections, 1 to ${SHAPE.maxCaveats} caveats, ` +
-    `and at most ${SHAPE.maxWords} words and ${SHAPE.maxChars.toLocaleString("en-US")} characters in all. No Markdown.`,
+    `and at most ${SHAPE.maxWords} words and ${SHAPE.maxChars.toLocaleString("en-US")} characters in all. The ids do not count toward these limits. No Markdown.`,
 ].join("\n");
 
-/** What the drafter is sent for one memo: the in-app request, the lane's rules and, for a redraft, what failed. */
+/**
+ * The in-app request (src/ai/memo.ts, unchanged) with each fact's id before it: "- [F7] Share price, Dec 18, 2026:
+ * $222.15". Every fact is one line of the facts block, whatever it says (`promptText`), so its id is its line number.
+ */
+export function requestWithIds(input: Pick<RewriteInput, "company" | "ticker" | "asOf" | "facts">): string {
+  const request = memoUserMessage({ company: input.company, ticker: input.ticker, asOf: input.asOf, facts: input.facts });
+  const open = "\n\n<<<FACTS\n", close = "\nFACTS>>>";
+  const start = request.indexOf(open) + open.length, end = request.lastIndexOf(close);
+  const lines = request.slice(start, end).split("\n");
+  if (start < open.length || end < start || lines.length !== input.facts.length || lines.some((line) => !line.startsWith("- "))) {
+    throw new Error(`The facts for ${input.ticker} are not one line each`);
+  }
+  return request.slice(0, start) + lines.map((line, i) => `- ${factId(i)} ${line.slice(2)}`).join("\n") + request.slice(end);
+}
+
+/** What the drafter is sent for one memo: the in-app request with fact ids, the lane's rules and, for a redraft, what failed. */
 export const draftRequest = (input: Pick<RewriteInput, "company" | "ticker" | "asOf" | "facts">, feedback?: string[]) =>
-  memoUserMessage({ company: input.company, ticker: input.ticker, asOf: input.asOf, facts: input.facts }) + "\n\n" + LANE_RULES +
+  requestWithIds(input) + "\n\n" + LANE_RULES +
   // A problem quotes the earlier draft, so it is kept to one line the same way a fact is.
   (feedback?.length ? `\n\nAn earlier draft from these facts broke these rules. Write a new note that does not:\n${feedback.map((line) => "- " + promptText(line)).join("\n")}` : "");
 
@@ -211,8 +239,9 @@ export function reviewReserve(config: LaneConfig, evidence: Evidence): number {
 // --- Draft --------------------------------------------------------------------------------------------------------
 
 /**
- * One attempt at a memo. A draft that failed the checks keeps its text (`memo`), never sent on or published, so a
- * run's drafts can be checked again offline (`run.ts replay`): the Dec 18, 2026 pilot kept only the failures.
+ * One attempt at a memo. Every draft keeps its text as the drafter wrote it, fact ids included (`memo`), never sent on
+ * or published, so a run's drafts can be checked again offline (`run.ts replay`): the Dec 18, 2026 pilot kept only the
+ * failures. A record's own `memo` is the draft that passed, without its ids: what is reviewed and published.
  */
 export interface Attempt { kind: "ok" | "checks" | FailureKind | "cap"; detail: string[]; memo?: Memo }
 export interface DraftRecord { id: string; ticker: string; status: "drafted" | "failed"; memo?: Memo; attempts: Attempt[] }
@@ -221,7 +250,8 @@ export interface DraftRecord { id: string; ticker: string; status: "drafted" | "
  * ceiling (`unknown` counts those). It is what the ledger records, so an unknown request is never released.
  */
 export interface Spend { spent: number; usage: TokenUsage; unknown: { requests: number; dollars: number } }
-export interface DraftState extends Spend { schema: 1; records: DraftRecord[]; note?: string }
+/** `factIds`: the drafts were asked for with fact ids and checked with them (checkMarkedDraft); absent before that. */
+export interface DraftState extends Spend { schema: 1; factIds?: true; records: DraftRecord[]; note?: string }
 
 const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
   inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens,
@@ -247,7 +277,7 @@ export interface DraftOptions {
 }
 
 export async function draft(p: Plan, inputs: Record<string, RewriteInput>, config: LaneConfig, provider: DraftProvider, options: DraftOptions): Promise<DraftState> {
-  const state: DraftState = { schema: 1, records: [], ...NO_SPEND() };
+  const state: DraftState = { schema: 1, factIds: true, records: [], ...NO_SPEND() };
   if (p.decision !== "go" || !p.allowance || !config.drafter.price) return { ...state, note: "Not run: the plan made no calls." };
   const price = config.drafter.price;
   const now = options.now ?? (() => new Date());
@@ -285,12 +315,14 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
         if (RETRYABLE.has(outcome.kind)) retry.push({ job });
         continue;
       }
-      const check = checkDraft(outcome.value, evidenceOf(inputs[job.ticker]!));
+      // The draft with its fact ids; every check but the ids' own reads it without them.
+      const check = checkMarkedDraft(outcome.value, evidenceOf(inputs[job.ticker]!));
       if (check.ok) {
         record.status = "drafted";
-        // The parsed memo: anything the model added beyond the schema is dropped, never stored.
-        record.memo = MemoSchema.parse(outcome.value);
-        record.attempts.push({ kind: "ok", detail: unknown });
+        // The parsed memo without its ids, which is what is reviewed and published: anything the model added beyond
+        // the schema is dropped, never stored. The attempt keeps the draft as written, ids and all.
+        record.memo = check.memo!;
+        record.attempts.push({ kind: "ok", detail: unknown, memo: MemoSchema.parse(outcome.value) });
       } else {
         const failed = MemoSchema.safeParse(outcome.value);
         record.attempts.push({ kind: "checks", detail: [...problemLines(check.problems), ...unknown], ...(failed.success ? { memo: failed.data } : {}) });
@@ -929,6 +961,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
       if (!edited.ok) { done("rejected", `reviewer's edits did not apply: ${edited.reason}`); continue; }
       memo = edited.memo;
     }
+    if (hasFactMarker(memo, evidenceOf(source))) { done("rejected", "a fact id or square bracket remains after review"); continue; }
     const check = checkDraft(memo, evidenceOf(source));
     if (!check.ok) { done("rejected", `failed the code checks after review: ${problemLines(check.problems).join("; ")}`); continue; }
     if (headlines.has(memo.headline) || summaries.has(memo.summary)) { done("rejected", "repeats another memo's headline or summary"); continue; }
@@ -996,7 +1029,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     schema: 1,
     decision: publish ? "publish" : "none",
     reasons,
-    memos,
+    memos: memos.map((m) => ({ ...m, detail: m.detail.map(publicDetail) })),
     planted,
     counts: { attempted, rewritten: count("rewritten"), rejected: count("rejected"), failed: count("failed"), deferred: count("deferred"), pending: 0,
       dated: stale.dated.length, withdrawn: Object.keys(stale.stale).length },
@@ -1032,7 +1065,7 @@ export function pendingResult(p: Plan, drafts: DraftState, batch: ReviewBatch, s
   return {
     schema: 1, decision: "none",
     reasons: [`The reviews are in OpenAI batch ${batch.batch}, sent ${batch.submitted}, which had not ended when this run stopped waiting. A later run collects them; nothing publishes until then, and each review counts at its ceiling until it is read.`],
-    memos,
+    memos: memos.map((m) => ({ ...m, detail: m.detail.map(publicDetail) })),
     planted: p.planted.map((x) => ({ fault: x.fault, ticker: x.ticker, code: checkDraft(x.memo, x.evidence).problems.some((problem) => problem.rule === x.fault) ? "caught" as const : "missed" as const,
       reviewer: "not reviewed" as const, reviewerCaught: false })),
     counts: { attempted: p.jobs.length, rewritten: 0, rejected: 0, failed: count("failed"), deferred: count("deferred"), pending: count("pending"),

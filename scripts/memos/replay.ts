@@ -1,8 +1,9 @@
 // =============================================================================
 // MEMO LANE: CHECKING A RUN'S DRAFTS AGAIN, OFFLINE
 // Reads a lane run's plan and drafts (the memo-result artifact) and checks
-// them again with the code checks as they are now. A draft that failed keeps
-// its text (lane.ts, Attempt.memo) and is checked again in full. A run from
+// them again with the code checks as they are now. A draft keeps its text
+// (lane.ts, Attempt.memo) and is checked again in full: with its fact ids
+// (checkMarkedDraft) when the run asked for them, as written otherwise. A run from
 // before that, such as the Dec 18, 2026 pilot, kept only its failures: each is
 // read against the facts its memo was drafted from, which says whether the
 // figure is in the facts as written, in the facts with another sign, or in no
@@ -11,7 +12,7 @@
 // =============================================================================
 
 import { unsupportedDates } from "../../src/workspace/brief";
-import { checkDraft, laneDates, lookAlone, problemLines, type Evidence } from "./checks";
+import { checkDraft, checkMarkedDraft, laneDates, lookAlone, problemLines, publicDetail, type Evidence } from "./checks";
 import type { DraftState, Plan } from "./lane";
 
 /** What one failure line of a run without draft texts is, read against the facts. */
@@ -37,7 +38,8 @@ export interface ReplayedAttempt {
   lines?: ReplayedLine[];
 }
 export interface ReplayedMemo { id: string; ticker: string; attempts: ReplayedAttempt[] }
-export interface Replay { memos: ReplayedMemo[]; classes: Partial<Record<FailureClass, number>> }
+/** `factIds`: the run's drafts were written with fact ids, and are checked with them. */
+export interface Replay { factIds: boolean; memos: ReplayedMemo[]; classes: Partial<Record<FailureClass, number>> }
 
 const SCALES = ["", " million", " billion", " thousand", " trillion"];
 
@@ -57,15 +59,17 @@ export function classifyLine(line: string, evidence: Evidence): ReplayedLine {
 }
 
 /** Every draft attempt of a run, checked again: in full where its text was kept, line by line otherwise. */
-export function replayDrafts(plan: Pick<Plan, "jobs">, drafts: Pick<DraftState, "records">): Replay {
+export function replayDrafts(plan: Pick<Plan, "jobs">, drafts: Pick<DraftState, "records" | "factIds">): Replay {
   const classes: Replay["classes"] = {};
+  const factIds = drafts.factIds === true;
   const memos = drafts.records.map((record): ReplayedMemo => {
     const job = plan.jobs.find((j) => j.id === record.id && j.ticker === record.ticker);
     if (!job) throw new Error(`${record.id} (${record.ticker}) is not one of the plan's memos`);
     const attempts = record.attempts.flatMap((attempt, n): ReplayedAttempt[] => {
-      const memo = attempt.kind === "ok" ? record.memo : attempt.memo;
+      // A run with fact ids keeps every draft as written; one before kept a passing draft only as the record's memo.
+      const memo = attempt.memo ?? (attempt.kind === "ok" && !factIds ? record.memo : undefined);
       if (memo) {
-        const check = checkDraft(memo, job.evidence);
+        const check = factIds ? checkMarkedDraft(memo, job.evidence) : checkDraft(memo, job.evidence);
         return [{ attempt: n + 1, now: check.ok ? "passes" : "fails", problems: problemLines(check.problems) }];
       }
       if (attempt.kind !== "checks") return [];
@@ -75,12 +79,14 @@ export function replayDrafts(plan: Pick<Plan, "jobs">, drafts: Pick<DraftState, 
     });
     return { id: record.id, ticker: record.ticker, attempts };
   });
-  return { memos, classes };
+  return { factIds, memos, classes };
 }
 
 /** The replay as Markdown, for the console or a step summary. */
 export function replayMarkdown(replay: Replay): string {
-  const out = ["# Memo drafts checked again", ""];
+  const out = ["# Memo drafts checked again", "", replay.factIds
+    ? "Drafted with fact ids: each draft is checked with them (checkMarkedDraft)."
+    : "Drafted before fact ids: each draft is checked as written (checkDraft).", ""];
   for (const memo of replay.memos) {
     for (const a of memo.attempts) {
       if (a.now !== "unknown") {
@@ -93,5 +99,5 @@ export function replayMarkdown(replay: Replay): string {
   }
   const counts = Object.entries(replay.classes).map(([k, v]) => `${k} ${v}`).join(", ");
   if (counts) out.push("", `Failure lines by class: ${counts}.`);
-  return out.join("\n") + "\n";
+  return out.map(publicDetail).join("\n") + "\n";
 }

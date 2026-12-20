@@ -10,11 +10,11 @@ import type { Fact, Memo } from "../../src/ai/memo";
 import { checkMemo, memoCitations, memoSegments, memoText } from "../../src/ai/memoText";
 import { unsupportedDates } from "../../src/workspace/brief";
 import { storedEvidence } from "../../src/workspace/datedMemo";
-import { amounts, checkDraft, laneDates, lookAlone, SHAPE, whyNotFound, wrongComparisons, type Evidence } from "../../scripts/memos/checks";
+import { amounts, checkDraft, checkMarkedDraft, laneDates, lookAlone, SHAPE, whyNotFound, wrongComparisons, type Evidence } from "../../scripts/memos/checks";
 import { draftRequest, LANE_RULES } from "../../scripts/memos/lane";
 import { FAULTS, plant, plantSubstitution } from "../../scripts/memos/planted";
 import { classifyLine } from "../../scripts/memos/replay";
-import { BASIS, SAVED } from "../helpers/memoLane";
+import { BASIS, SAVED, withClaimedIds, withIdsOf } from "../helpers/memoLane";
 
 const facts = (lines: string): Fact[] => lines.trim().split("\n").map((line) => {
   const [label, value] = line.trim().split(" :: ");
@@ -157,6 +157,10 @@ describe("pilot evidence binds a figure to its financial role", () => {
     for (const section of memo.sections) section.paragraphs = section.paragraphs.map(() => "Read the assumptions carefully. ".repeat(10));
     const problems = checkDraft(memo, evidence).problems;
     expect(problems.map(p => p.rule), summary).toContain(rule);
+    // Written with fact ids, even with the id of a fact that states the figure, it is rejected under the same rule.
+    const marked = checkMarkedDraft(withClaimedIds(memo, evidence), evidence);
+    expect(marked.ok, summary).toBe(false);
+    expect(marked.problems.map(p => p.rule), summary).toContain(rule);
   };
 
   it.each([
@@ -221,6 +225,17 @@ describe("pilot evidence binds a figure to its financial role", () => {
     expect(unsupported(evidence, correct)).toEqual([]);
     expect(wrongComparisons(correct, evidence)).toEqual([]);
   });
+
+  // The sentence-level repros further down, each as a whole memo, so each is also held to the check with fact ids.
+  it.each([
+    [ACN, "The base case DCF value is $222.15."], [ACN, "The downside case DCF value is $319.18."], [ACN, "First-year revenue growth is 3.0%."],
+    [ACN, "EBITDA growth of 17.6% a year."], [ACN, "Cost of capital, at 17.6%, exceeds growth."], [ACN, "The upside case IRR is (1.6%)."],
+    [AMD, "The DCF's 82x shows the gap."], [ACN, "The price implies 3.8% revenue growth."], [BAX, "Net income was $723 million."],
+    [ANET, "Net debt is $14,359 million."], [AMAT, "The base case IRR is (6.7%)."], [BAX, "Net income was $(724) million."],
+    [ANET, "At $13 billion of revenue, growth is hard."], [ALL, "Prior-year reserve development was a favourable 5.0 points of premium."],
+    [ALL, "The share price is $2.82 above the value per share."], [ACN, "The share price of $222 is below the base case."],
+    [ACN, "Revenue over the last twelve months was $74.9 billion."], [ACN, "The base case DCF value is $326.40."],
+  ] as const)("rejects in a whole memo, with fact ids or without — $1", (evidence, sentence) => reject(evidence, sentence));
 
   it("binds fiscal-year ROE and scaled accounting losses", () => {
     expect(cite(ALL, "In FY2023, ROE was -2.0%.")).toEqual([["-2.0%", "ROE, on average book value"]]);
@@ -395,6 +410,10 @@ describe("memo lane, the Dec 18 pilot's figures in a whole memo", () => {
       const planted = plant({ ticker: "ACN", evidence: ACN, memo: acnMemo() }, fault);
       expect(planted, fault).not.toBeNull();
       expect(checkDraft(planted!.memo, ACN).problems.map((p) => p.rule), fault).toContain(fault);
+      // In a draft written with fact ids, the fault keeps the replaced figure's id, or claims a fact that states it.
+      for (const marked of [withIdsOf(acnMemo(), planted!.memo, ACN), withClaimedIds(planted!.memo, ACN)]) {
+        expect(checkMarkedDraft(marked, ACN).problems.map((p) => p.rule), fault).toContain(fault);
+      }
     }
   });
 });

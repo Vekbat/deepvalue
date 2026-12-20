@@ -18,7 +18,11 @@
 //   facts give a value for, and no method in it was withheld, unless the claim
 //   itself names an exception;
 // - no recommendation, rating, price target or forecast of the share price, and
-//   no order that names the issuer ("Hold AAPL", "Our rating is Strong Buy").
+//   no order that names the issuer ("Hold AAPL", "Our rating is Strong Buy");
+// - in a draft the memo lane asked for with fact ids ("$222.15 [F7]"), every
+//   figure has exactly one, and the fact it names states the figure and suits
+//   the words around it; every other check reads the draft without its ids,
+//   which is the memo that is reviewed and published (checkMarkedDraft).
 // Pure: no network, no files.
 // =============================================================================
 
@@ -127,6 +131,10 @@ const PREMIUM = /\b(?:at\s+)?(?:a|an|its|the)\s+(?:(?:wide|wider|steep|large|lar
  */
 export function wrongComparisons(sentence: string, issuer?: Pick<Evidence, "ticker" | "company"> & Partial<Pick<Evidence, "facts">>): string[] {
   const found = amounts(sentence, issuer?.facts, issuer?.company, issuer?.ticker);
+  return contradicted(sentence, found, issuer);
+}
+
+function contradicted(sentence: string, found: Amount[], issuer?: Pick<Evidence, "ticker" | "company">): string[] {
   const wrong: string[] = [];
   for (let i = 0; i < found.length; i++) {
     const a = found[i]!;
@@ -395,13 +403,15 @@ function knownDates(evidence: Pick<Evidence, "asOf" | "facts">) {
  * period ("FY2099", "Q3'99", "2099E") and a bare year ("in 2099"). A month or a year counts when a date in the facts
  * has it.
  */
-export function laneDates(text: string, evidence: Pick<Evidence, "asOf" | "facts">): string[] {
+export function laneDates(text: string, evidence: Pick<Evidence, "asOf" | "facts">, onDate?: (start: number, end: number) => void): string[] {
   const known = knownDates(evidence);
   const wrong: string[] = [];
   let rest = text;
   const take = (pattern: RegExp, supported: (x: RegExpMatchArray) => boolean) => {
     rest = rest.replace(pattern, (...args) => {
       const match = args.slice(0, -2) as unknown as RegExpMatchArray;
+      const start = args.at(-2) as number;
+      onDate?.(start, start + match[0].length);
       if (!supported(match)) wrong.push(match[0]);
       return "#".repeat(match[0].length);
     });
@@ -474,8 +484,17 @@ export function whyNotFound(figure: string, prose: string, evidence: Evidence): 
 export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult {
   const parsed = MemoSchema.safeParse(candidate);
   if (!parsed.success) return { ok: false, problems: [{ rule: "shape", detail: "Not a memo in the form asked for" }] };
-  const memo = parsed.data;
+  const { problems } = everyCheck(parsed.data, evidence);
+  return { ok: problems.length === 0, problems };
+}
+
+/** A figure the reader found in no fact, and the problem that says so. */
+interface Unsupported { figure: string; spelled: boolean; problem: Problem }
+
+/** Every check on a memo, and which of its problems are figures the reader found in no fact. */
+function everyCheck(memo: Memo, evidence: Evidence): { problems: Problem[]; unsupported: Unsupported[] } {
   const problems: Problem[] = [];
+  const unsupported: Unsupported[] = [];
   const add = (rule: CheckRule, detail: string) => problems.push({ rule, detail });
 
   const all = parts(memo);
@@ -510,6 +529,7 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
   for (const figure of check.unsupported) {
     const said = spelled.has(figure) ? `"${spelled.get(figure)}" (${figure})` : figure;
     add("figure", `${said} ${whyNotFound(figure, prose, evidence)}`);
+    unsupported.push({ figure, spelled: spelled.has(figure), problem: problems.at(-1)! });
   }
   for (const date of unsupportedDates(memoText(memo), evidence)) add("date", `${date} is neither the close nor in a fact`);
   for (const date of laneDates(all.join("\n"), evidence)) add("date", `${date} is neither the close nor in a fact`);
@@ -521,7 +541,236 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
       for (const advice of adviceIn(sentence, evidence)) add("advice", advice);
     }
   }
-  return { ok: problems.length === 0, problems };
+  return { problems, unsupported };
+}
+
+// --- Fact ids after figures ------------------------------------------------------------------------------------------
+//
+// The lane shows the drafter each fact with an id ("- [F7] Share price, Dec 18, 2026: $222.15", lane.ts), and the
+// drafter writes the id of the fact each figure is copied from right after it: "$222.15 [F7]". The ids are removed
+// before anything else reads the memo: the reviewer, memos:check and the site read the text without them, and the
+// reader links each figure from the words around it, as it does for every published memo. So the id never decides a
+// citation and never relaxes a check. It adds one: the fact it names must state the figure, with its sign, currency,
+// scale and unit, and suit the words around it, read by the reader's own checks as if it were the only fact. The
+// reader, reading every fact, must link this same occurrence to that same fact with the same signed key.
+
+/** A fact's id as the lane's request shows it: [F1] is the first fact. */
+export const factId = (index: number) => `[F${index + 1}]`;
+/** An id as a draft writes it, with the spaces before it, which go with it. */
+const ID = /[ \t]*\[F(\d{1,4})\]/g;
+/**
+ * No brackets or bare fact tokens may survive stripping or reviewer edits. A bare token the issuer's own evidence
+ * writes as a word, such as the company F5 or a peer list naming F5, is a name, not an id; brackets never are.
+ */
+const ID_LIKE = /[[\]]|\bF\d+\b/gi;
+function namesLikeIds(evidence?: Pick<Evidence, "company" | "ticker" | "facts">): Set<string> {
+  if (!evidence) return new Set();
+  const words = [evidence.company, evidence.ticker, ...evidence.facts.flatMap((f) => [f.label, f.value])].join("\n");
+  return new Set(Array.from(words.matchAll(/\bF\d+\b/g), (m) => m[0]));
+}
+function leftoverMarker(text: string, evidence?: Pick<Evidence, "company" | "ticker" | "facts">): RegExpExecArray | null {
+  const names = namesLikeIds(evidence);
+  for (const found of text.matchAll(ID_LIKE)) if (!names.has(found[0])) return found;
+  return null;
+}
+export const hasFactMarker = (memo: Memo, evidence?: Pick<Evidence, "company" | "ticker" | "facts">) => leftoverMarker(memoText(memo), evidence) !== null;
+
+/** Keep ids in private replay records and redraft feedback only. */
+export function publicDetail(detail: string): string {
+  return detail.replace(/\[[^\[\]\n]*\]|\(F\d+\)|\bF\d+\b|[\[\]]/gi, "fact reference");
+}
+
+export interface Ids { text: string; ids: { at: number; id: number }[] }
+
+/** A text without its ids, and where each one stood in what is left. */
+export function withoutIds(text: string): Ids {
+  const ids: Ids["ids"] = [];
+  let removed = 0;
+  const rest = text.replace(ID, (written: string, id: string, offset: number) => {
+    ids.push({ at: offset - removed, id: Number(id) });
+    removed += written.length;
+    return "";
+  });
+  return { text: rest, ids };
+}
+
+/** The memo as it is reviewed and published: every part without its ids. */
+export function unmarked(memo: Memo): Memo {
+  const strip = (text: string) => withoutIds(text).text;
+  return {
+    headline: strip(memo.headline), summary: strip(memo.summary),
+    sections: memo.sections.map((s) => ({ heading: strip(s.heading), paragraphs: s.paragraphs.map(strip) })),
+    caveats: memo.caveats.map(strip),
+  };
+}
+
+/** A few words of the text before a position, within its part of the memo, to say where in the draft a problem is. */
+const before = (text: string, at: number) => {
+  const from = Math.max(0, at - 40, text.lastIndexOf("\n", at - 1) + 1);
+  const words = text.slice(from, at).split(/\s+/);
+  return (from === at - 40 ? words.slice(1) : words).join(" ").trim();
+};
+
+/** What a figure's clause must and must not say, as a redraft is told. */
+const DESCRIBE = "name its measure, and its case and period where the label gives them, as the label does, in the same clause and " +
+  "before the figure; a clause runs to the next comma, semicolon, \"and\", \"while\", \"but\" or figure, and must name no other " +
+  "measure, case or period, before the figure or after it";
+
+/**
+ * Each id against the figure it follows, in the memo's text without its ids, read as memos:check and the site read it.
+ * Returns a line for every figure without exactly one id, or whose id names a fact that does not state it or does not
+ * suit the words around it; for every id that follows no figure; and which figures the reader found in no fact.
+ */
+function idProblems(marked: Memo, evidence: Evidence, memo: Memo): { lines: string[]; unresolved: Set<string>; comparisons: string[] } {
+  const { facts } = evidence;
+  const { text, ids } = withoutIds(memoText(marked));
+  const lines: string[] = [];
+  const unresolved = new Set<string>();
+  const named = (i: number) => `${factId(i)} "${facts[i]!.label}"`;
+  const valued = (i: number) => (facts[i]!.value.length <= 40 ? ` (${facts[i]!.value})` : "");
+  const span = facts.length ? `the facts run from [F1] to ${factId(facts.length - 1)}` : "there are no facts";
+  // Both readings use the same text. The callback bounds include accounting parentheses and any outer
+  // currency, even when the reader takes a parenthesis as an aside and only links the digits inside it.
+  type Occurrences = Map<number, { end: number; key: string }>;
+  const full: Occurrences = new Map();
+  const segments = memoSegments(text, evidence, (start, key, end) => full.set(start, { end, key }));
+  const method = facts.filter((f) => f.label === "Method" && f.value === "P/E against peers");
+  const fits = new Map<number, Occurrences>();
+  const fitsAt = (fact: number, start: number) => {
+    const cached = fits.get(fact);
+    if (cached) return cached.get(start);
+    const occurrences: Occurrences = new Map();
+    memoSegments(text, { ...evidence, facts: [facts[fact]!, ...method] }, (from, key, end, index) => {
+      if (index === 0) occurrences.set(from, { end, key });
+    });
+    fits.set(fact, occurrences);
+    return occurrences.get(start);
+  };
+  // Some dates (for example Dec 8 without the year) may also produce a count in the reader.
+  const dates = new Set<number>();
+  const markDate = (start: number, end: number) => {
+    for (let at = start + 1; at <= end; at++) dates.add(at);
+  };
+  laneDates(text, evidence, markDate);
+  for (const date of text.matchAll(new RegExp(`\\b(?:\\d{1,2}(?:st|nd|rd|th)? +${MONTH_NAME}|${MONTH_NAME} +\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}/\\d{1,2})\\b`, "gi"))) {
+    markDate(date.index, date.index + date[0].length);
+  }
+  const leftover = leftoverMarker(text, evidence);
+  if (leftover) lines.push(`an id written another way after "${before(text, leftover.index)}": write each one as [F<number>], right after its figure`);
+  const percents = spelledPercents(text, evidence).spelled;
+  for (const [figure, phrase] of percents) {
+    if (!figure.endsWith(" points") && lookAlone(figure, [""], evidence)?.as === "written") lines.push(`"${phrase}": write a figure in digits exactly as its fact does (${figure}), with its fact id after it`);
+  }
+  const claimed = new Map<number, string>();
+  const taken = new Set<number>();
+  let at = 0;
+  for (const segment of segments) {
+    const start = at;
+    at += segment.text.length;
+    if (segment.kind !== "figure") continue;
+    const rest = text.slice(at);
+    const prefix = rest.startsWith(")") ? /[$£€¥₹₩]?\($/.exec(text.slice(0, start))?.[0] ?? "" : "";
+    const from = full.has(start) ? start : start - prefix.length;
+    const end = full.get(from)?.end ?? (prefix ? at + 1 : at);
+    const core = text.slice(from, end);
+    const scale = memoScale(text.slice(end));
+    const shown = core + scale;
+    const context = before(text, from).replace(/\($/, "").trimEnd();
+    const where = `"${[context, shown].filter(Boolean).join(" ")}`;
+    const mine = ids.flatMap((id, i) => !taken.has(i) && (id.at === at || id.at === end || id.at === end + scale.length) ? [i] : []);
+    for (const i of mine) taken.add(i);
+    if (/^\d+$/.test(segment.text) && dates.has(at)) {
+      if (mine.length) lines.push(`${where}": a date or a year takes no fact id`);
+      continue;
+    }
+    if (segment.fact === null) unresolved.add(segment.text);
+    if (mine.length !== 1) {
+      if (mine.length > 1) lines.push(`${where}" has ${mine.length} fact ids: give each figure the id of the one fact it is copied from`);
+      else if (segment.fact !== null) lines.push(`${where}" has no fact id: write the id of the fact it is copied from right after it (the words around it read as ${named(segment.fact)})`);
+      else lines.push(`${where}" has no fact id, and ${shown} ${whyNotFound(segment.text, text.slice(from), evidence)}`);
+      continue;
+    }
+    const cited = ids[mine[0]!]!.id - 1;
+    if (cited < 0 || cited >= facts.length) {
+      lines.push(`${where} [F${cited + 1}]": no fact has that id; ${span}`);
+      continue;
+    }
+    const read = full.get(from);
+    const alone = fitsAt(cited, from);
+    if (alone && alone.end === end) claimed.set(from, alone.key);
+    if (segment.fact === cited && read && alone && read.end === alone.end && read.key === alone.key) continue;
+    // Diagnosis only. An isolated amount can never satisfy an id. Normalize accounting syntax to an explicit
+    // minus for this lookup so a bare parenthetical cannot be misread as a positive aside.
+    const signed = core.replace(/^([$£€¥₹₩]?)\(([$£€¥₹₩]?\d[\d,.]*(?:%|[x×])?)\)$/i, "−$1$2");
+    const states = lookAlone(signed, [scale], { ...evidence, facts: [facts[cited]!] });
+    const id = `${where} ${factId(cited)}"`;
+    if (read && alone && read.key !== alone.key) {
+      lines.push(`${id}: the words read as ${named(segment.fact!)} with a different sign than ${named(cited)}; describe the intended measure, case and period unambiguously or omit it`);
+    } else if (states?.as === "written" || alone) {
+      lines.push(`${id}: ${named(cited)} states it, but the words around it in the memo do not describe that fact` +
+        `${segment.fact !== null ? ` (they read as ${named(segment.fact)})` : ""}: ${DESCRIBE}`);
+    } else if (states?.as === "negative") {
+      lines.push(`${id}: ${named(cited)}${valued(cited)} is a negative amount; write it with its sign exactly as the fact does`);
+    } else {
+      const elsewhere = segment.fact === null ? lookAlone(signed, [scale], evidence) : null;
+      const other = segment.fact ?? (elsewhere?.as === "written" ? facts.indexOf(elsewhere.fact) : -1);
+      lines.push(`${id}: ${named(cited)}${valued(cited)} does not state ${shown}. Copy each figure exactly as its fact writes it, ` +
+        `with its sign, currency, scale and unit, and never compute one${other >= 0 ? `; ${named(other)} states ${shown}` : ""}`);
+    }
+  }
+  // No isolated-number fallback: an id on a name, date or count read as prose has no citation.
+  for (const [i, id] of ids.entries()) {
+    if (taken.has(i)) continue;
+    const where = `"${before(text, id.at)} [F${id.id}]"`;
+    if (dates.has(id.at)) lines.push(`${where}: a date or a year takes no fact id`);
+    else lines.push(`${where}: an id goes only right after a figure (and its scale word, if it has one)`);
+  }
+  // A sentence in isolation can resolve parentheses differently. Check its comparisons with the named
+  // readings too, without removing any comparison failure from the ordinary stripped-text check.
+  const comparisons: string[] = [];
+  let offset = 0;
+  for (const part of parts(memo)) {
+    for (const sentence of sentences(part)) {
+      const start = text.indexOf(sentence, offset);
+      offset = start + sentence.length;
+      if (!sentence.includes("(")) continue;
+      const found = amounts(sentence, facts, evidence.company, evidence.ticker);
+      for (const amount of found) {
+        const key = claimed.get(start + amount.start);
+        if (key) amount.value = (key.startsWith("-") ? -1 : 1) * Math.abs(amount.value);
+      }
+      comparisons.push(...contradicted(sentence, found, evidence));
+    }
+  }
+  return { lines, unresolved, comparisons };
+}
+
+/** A draft checked with its fact ids, and the memo it becomes without them: what is reviewed and published. */
+export interface MarkedCheck extends CheckResult { memo?: Memo }
+
+/**
+ * Every check on a draft written with fact ids: `checkDraft`'s checks on the memo without its ids, which is the text
+ * that is reviewed and published, and every id against the figure it follows. It passes only when both pass, so it
+ * rejects whatever `checkDraft` rejects. A figure the reader found in no fact is told about once, with what the fact
+ * its id names says.
+ */
+export function checkMarkedDraft(candidate: unknown, evidence: Evidence): MarkedCheck {
+  const parsed = MemoSchema.safeParse(candidate);
+  if (!parsed.success) return { ok: false, problems: [{ rule: "shape", detail: "Not a memo in the form asked for" }] };
+  const memo = unmarked(parsed.data);
+  const checks = everyCheck(memo, evidence);
+  const ids = idProblems(parsed.data, evidence, memo);
+  const restated = new Set(checks.unsupported.filter((u) => !u.spelled && ids.unresolved.has(u.figure)).map((u) => u.problem));
+  const problems: Problem[] = [
+    ...checks.problems.filter((p) => p.rule === "shape"),
+    ...ids.lines.map((detail) => ({ rule: "figure" as const, detail })),
+    ...checks.problems.filter((p) => p.rule !== "shape" && !restated.has(p)),
+  ];
+  for (const wrong of ids.comparisons) {
+    const detail = `${wrong} contradicts the figures`;
+    if (!problems.some((p) => p.rule === "comparison" && p.detail === detail)) problems.push({ rule: "comparison", detail });
+  }
+  return { ok: checks.problems.length === 0 && problems.length === 0, problems, memo };
 }
 
 /** The memo's problems as the lines a redraft is told about. */

@@ -9,11 +9,12 @@ import { digestOf, reviewKey } from "../../src/workspace/brief";
 import { actualCost, draftCeiling, NO_USAGE, reviewCeiling } from "../../scripts/memos/budget";
 import { assemble, draft, draftRequest, historicalPool, LANE_RULES, plan, review, reviewBatchRequests, reviewReserve, writeRewritten, type Plan } from "../../scripts/memos/lane";
 import { REVIEW_SYSTEM } from "../../scripts/memos/review";
+import { resultSummary } from "../../scripts/memos/status";
 import { replayDrafts, replayMarkdown } from "../../scripts/memos/replay";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { checkRewritten } from "../../scripts/memos/allowed.mjs";
 import {
-  approve, BASIS, config, fail, KEYS, mockDrafter, mockReviewer, NAMES, reject, reviewPayload, rewriteInput, SAVED, savedMemo, staleList, tickerOf, usage,
+  approve, BASIS, config, draftedMemo, fail, KEYS, mockDrafter, mockReviewer, NAMES, reject, reviewPayload, rewriteInput, SAVED, savedMemo, staleList, tickerOf, usage,
 } from "../helpers/memoLane";
 
 const TICKERS = ["A", "AAPL", "ABBV", "ABNB", "ABT", "ACGL", "ACN", "ADBE", "ADI", "ADM"];
@@ -347,7 +348,7 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
   });
 
   it("stores only the memo schema's fields from a draft", async () => {
-    const lane = await runLane(["AAPL", "ABBV"], mockDrafter((job, _a, ticker) => ({ id: job.id, ok: true, value: { ...savedMemo(ticker), injected: "x" }, usage: usage(5000, 3000) })));
+    const lane = await runLane(["AAPL", "ABBV"], mockDrafter((job, _a, ticker) => ({ id: job.id, ok: true, value: { ...draftedMemo(ticker), injected: "x" }, usage: usage(5000, 3000) })));
     expect(lane.result.decision).toBe("publish");
     expect(Object.keys(lane.result.records.AAPL!.memo)).toEqual(["headline", "summary", "sections", "caveats"]);
   });
@@ -487,7 +488,7 @@ describe("memo lane: drafts that failed the checks", () => {
     const [invented, fine] = ["AAPL", "ABBV"];
     const drafter = mockDrafter((job, attempt, ticker) => {
       if (attempt === 1 && ticker === invented) {
-        const memo = savedMemo(ticker);
+        const memo = draftedMemo(ticker);
         memo.sections[0]!.paragraphs[0] += " The model's value is $9,876.54 per share.";
         return { id: job.id, ok: true, value: memo, usage: usage(5000, 3000) };
       }
@@ -498,18 +499,22 @@ describe("memo lane: drafts that failed the checks", () => {
     expect(drafter.batches[0]![0]!.user).toBe(draftRequest(lane.stale.rewrite[invented!]!));
     const record = lane.drafts.records.find((r) => r.ticker === invented)!;
     expect(record.attempts.map((a) => a.kind)).toEqual(["checks", "ok"]);
-    expect(record.attempts[0]!.detail).toEqual(["figure: $9,876.54 is not in the facts"]);
+    // Where the figure is, that it has no fact id, and why no fact would do.
+    const invention = `figure: "required return. The model's value is $9,876.54" has no fact id, and $9,876.54 is not in the facts`;
+    expect(record.attempts[0]!.detail).toEqual([invention]);
     expect(record.attempts[0]!.memo!.sections[0]!.paragraphs[0]).toMatch(/\$9,876\.54 per share\.$/);
-    expect(record.attempts[1]!.memo).toBeUndefined();
+    // The draft that passed is kept with its ids, so a replay can check them again; the record holds it without them.
+    expect(record.attempts[1]!.memo).toEqual(draftedMemo(invented!));
+    expect(record.memo).toEqual(savedMemo(invented!));
 
     const replay = replayDrafts(lane.p, lane.drafts);
     expect(replay.memos.find((m) => m.ticker === invented)!.attempts).toEqual([
-      { attempt: 1, now: "fails", problems: ["figure: $9,876.54 is not in the facts"] },
+      { attempt: 1, now: "fails", problems: [invention] },
       { attempt: 2, now: "passes", problems: [] },
     ]);
     expect(replay.memos.find((m) => m.ticker === fine)!.attempts).toEqual([{ attempt: 1, now: "passes", problems: [] }]);
     expect(replay.classes).toEqual({});
-    expect(replayMarkdown(replay)).toContain(`- ${invented} draft 1: **fails**: figure: $9,876.54 is not in the facts`);
+    expect(replayMarkdown(replay)).toContain(`- ${invented} draft 1: **fails**: ${invention}`);
   });
 });
 
@@ -550,5 +555,38 @@ describe("memo lane: the billing month", () => {
     const moved = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "s", month: "2026-12",
       unsettled: "A data refresh is running and may change the data under this run" });
     expect(moved).toMatchObject({ decision: "stop", reasons: ["A data refresh is running and may change the data under this run. No calls were made."] });
+  });
+});
+
+describe("memo lane, marker boundaries", () => {
+  it("keeps malformed markers out of sync and batch reviews and publication", async () => {
+    const lane = await runLane(["AAPL"], mockDrafter((job) => {
+      const value = draftedMemo("AAPL");
+      value.caveats[0] += " [F:7]";
+      return { id: job.id, ok: true, value, usage: usage(5000, 3000) };
+    }));
+    const batch = reviewBatchRequests(lane.p, lane.drafts, lane.stale.rewrite, lane.cfg, testNow());
+    expect([...lane.reviewer.calls, ...batch.jobs].some((j) => j.user.includes("[F:7]"))).toBe(false);
+    expect(lane.result.decision).toBe("none");
+  });
+
+  it("blocks ids inserted by reviewer edits", async () => {
+    const find = savedMemo("AAPL").headline;
+    const lane = await runLane(["AAPL"], mockDrafter(), mockReviewer((job) => job.id.startsWith("p") ? reject() :
+      { verdict: "edits", rules: [6], reasons: ["Opening"], edits: [{ part: "headline", section: null, paragraph: null, find, replace: find + " [F7]" }] }));
+    expect(lane.result.memos[0]).toMatchObject({ ticker: "AAPL", outcome: "rejected" });
+    expect(lane.result.decision).toBe("none");
+  });
+
+  it("keeps rejected ids out of attempt history and workflow summaries", async () => {
+    const lane = await runLane(["AAPL"], mockDrafter((job) => {
+      const value = draftedMemo("AAPL");
+      value.headline += " $1 [F999]";
+      return { id: job.id, ok: true, value, usage: usage(5000, 3000) };
+    }));
+    expect(lane.drafts.records[0]!.attempts[0]!.detail.join(" ")).toContain("[F999]");
+    expect(replayMarkdown(replayDrafts(lane.p, lane.drafts))).not.toContain("F999");
+    expect(resultSummary(lane.result)).not.toContain("F999");
+    expect(JSON.stringify(lane.result.memos)).not.toContain("F999");
   });
 });

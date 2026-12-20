@@ -1,6 +1,7 @@
 // The memo lane's reviews through OpenAI's Batch API: one batch per run, waited for until the review deadline,
 // collected by a later run when it is still running, and counted in the ledger at every step. A fake Batch API on a
 // fake clock: no key, no network, no spend.
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -245,6 +246,16 @@ describe("memo lane: a review batch collected by a later run", () => {
       { plan: Plan & { config: typeof lane.cfg }; drafts: DraftState; batch: ReviewBatch };
     return { ...lane, c, api, sent, carried };
   }
+
+  it("redacts fact ids in pending histories and summaries of earlier results", async () => {
+    const a = await runA(5 * HOUR);
+    const detail = 'figure: "The price [F999]" should use [F7]';
+    a.drafts.records[0]!.attempts.unshift({ kind: "checks", detail: [detail] });
+    const pending = pendingResult(a.p, a.drafts, a.sent.batch, a.stale);
+    expect(pending.memos[0]!.detail.join(" ")).not.toMatch(/F999|F7/);
+    pending.memos[0]!.detail = [detail];
+    expect(resultSummary(pending)).not.toMatch(/F999|F7/);
+  });
 
   it("leaves a batch still running at the deadline uncancelled, counts it at its ceiling, and publishes nothing yet", async () => {
     const a = await runA(5 * HOUR);
@@ -557,6 +568,21 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
       expect(() => laneConfig(env({ ...COMPARE, DEEPVALUE_MEMO_REVIEWER_EFFORT: reviewer!, DEEPVALUE_MEMO_PILOT_COMPARE: compare! })))
         .toThrow(new RegExp(`^DEEPVALUE_MEMO_PILOT_COMPARE compares low effort against a medium-effort reviewer only: .*\\(it is ${reviewer}\\)$`));
     }
+  });
+
+  it("documents the caps seed comparison against 7b7a222b", () => {
+    const stale = staleList(Object.keys(SAVED));
+    const reserve = (vars: Record<string, string>) => plan({
+      config: laneConfig(env({ DEEPVALUE_MEMO_AI: "true", ...vars })), stale, historical: SAVED, names: NAMES, keys: KEYS,
+      monthToDate: 0, openProposal: null, seed: "caps", month: "2026-12",
+    });
+    const batch = reserve({ DEEPVALUE_MEMO_RUN_CAP_USD: "150", DEEPVALUE_MEMO_MONTH_CAP_USD: "150" });
+    const pilot = reserve(COMPARE);
+    const docs = readFileSync("docs/memos.md", "utf8");
+    expect(batch.jobs).toHaveLength(188);
+    expect(pilot.jobs).toHaveLength(14);
+    expect(docs).toContain(`$24.0808 at \`7b7a222b\` to $${pilot.ceiling.toFixed(4)}`);
+    expect(docs).toContain(`$150 allowance, Batch admits ${batch.jobs.length} on both revisions`);
   });
 
   it("reserves both reviews of every memo and planted fault in full, so the $25 pilot admits fewer memos (the count the plan says)", () => {
