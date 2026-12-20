@@ -59,6 +59,12 @@ export interface ScreenRow {
   carriedAsOf?: string;
 }
 
+/** Preserve the original valuation review alongside the reason and date for a carried row. */
+export function reviewBasis(row: ScreenRow) {
+  const review = row.valuation?.review;
+  return row.carriedAsOf && review ? [row.note, review].join(" ") : review ?? row.note;
+}
+
 /** The figures a row can be sorted, charted and filtered on. */
 export const METRICS = ["marketCap", "price", "value", "gap", "evEbitda", "priceEarnings", "growth", "margin", "priceToBook", "dividendYield", "returnOnEquity"] as const;
 export type Metric = (typeof METRICS)[number];

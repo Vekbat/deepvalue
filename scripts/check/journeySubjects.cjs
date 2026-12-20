@@ -35,6 +35,7 @@ function choose(journey, candidates, eligible) {
 
 /** `register`: the release's register. `rows`: its published Terminal rows (.generated/terminal.json). */
 function journeySubjects(register, rows) {
+  const carries = new Map(register.issuers.filter(i => i.carry).map(i => [i.ticker, i.carry]));
   const held = new Set(register.issuers.map((issuer) => issuer.ticker));
   const row = (ticker) => rows.find((r) => r.ticker === ticker);
   const published = (ticker, kind) => !held.has(ticker) && row(ticker)?.kind === kind;
@@ -71,7 +72,7 @@ function journeySubjects(register, rows) {
   // and year-two growth edit the fixture rebuilds (rollingDcf).
   const dcf = () => choose("desktop DCF editing", ["AAPL", ...ROLLING], cashFlows);
 
-  return { held, peerTest, peerSubject, touch, bank, dcf, ROLLING };
+  return { held, carries, peerTest, peerSubject, touch, bank, dcf, ROLLING };
 }
 
 const DAY = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });

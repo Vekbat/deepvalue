@@ -48,7 +48,7 @@ export async function resolveRequests(data: Snapshot, requests: unknown[]) {
               "Close date",
             ],
             // A carried issuer's row is its last good release's, dated by that release's close, not this one's.
-            ...rows.map((r) => [r.ticker, r.price, r.enterprise, r.revenue, r.ebitda, r.evEbitda, r.growth, r.state, r.carriedAsOf ?? data.date]),
+            ...rows.map((r) => [r.ticker, r.price, r.enterprise, r.revenue, r.ebitda, r.evEbitda, r.growth, r.state, r.price == null ? null : r.carriedAsOf ?? data.date]),
           ],
           period: "LTM · close " + data.date + carriedPeriod(rows),
           unit: "USD, x, fraction",

@@ -213,6 +213,10 @@ export function applyReports(filed:readonly Readable[],updates:Updates,failed:re
   return {reports:applied,unmapped};
 }
 
+export function mappingStart(activity: { previous: string; resumed?: { symbol: string; previous: string }[] }, symbol: string) {
+  return activity.resumed?.find(r => r.symbol === symbol)?.previous ?? activity.previous;
+}
+
 // The workflow supplies the SEC contact to this process alone. The live reader
 // restricts its HTTP requests to SEC endpoints. Raw pages stay in runner temp.
 async function main() {
@@ -252,7 +256,7 @@ async function main() {
     const reviewedEvents=mappingReviews(symbol,queue,events);
     console.log("Mapping periodic report",symbol,ticker);
     try {
-      const mapped=await provider.getFinancials(ticker,{session,previousSession:base.date,reviewedEvents});
+      const mapped=await provider.getFinancials(ticker,{session,previousSession:mappingStart(sec.activity,symbol),reviewedEvents});
       await collectFunding(mapped,periodics[0].target,client);
       updates[ticker]=mapped;
     } catch(error) {

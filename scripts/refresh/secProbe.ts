@@ -13,14 +13,15 @@ import { MarketManifest } from "../../src/data/marketStatus";
 import baseline from "./issuer-baseline.json";
 import { bounded, Transient } from "./sources";
 import { overLimit } from "./containment";
-import { REGISTRANT } from "./pendingFilings";
+import savedRegister from "../../src/data/universe/pending-filings.json";
+import { REGISTRANT, type PendingFilings } from "./pendingFilings";
 import members from "../../src/data/universe/manifest.json";
 
 const endpoint = "https://www.sec.gov/files/company_tickers.json";
 const maxBytes = 4 * 1024 * 1024;
 const budget = 90_000;
 const root = realpathSync(fileURLToPath(new URL("../../", import.meta.url)));
-const pinned = new Set(baseline.map(row => row.ticker));
+const pins = new Map(baseline.map(row => [row.ticker, row.cik_str]));
 const errors = {
   contact: "A valid SEC contact is required",
   temporary: "SEC ticker directory temporarily unavailable",
@@ -36,7 +37,7 @@ const cik = z.string().regex(/^\d{10}$/);
  * metadata only. It carries its issuer forward instead of holding the release (carried.ts).
  */
 export const Identity = z.strictObject({
-  ticker: z.string().refine(t => pinned.has(t)),
+  ticker: z.string().refine(t => pins.has(t)),
   cik,
   listed: z.array(z.strictObject({ cik, title: z.string().regex(REGISTRANT).nullable() })).max(5),
   filing: z.strictObject({
@@ -54,7 +55,7 @@ export const SecProbeReport = z.strictObject({
   schema: z.literal(1), success: z.boolean(), invalid: z.boolean(), retryable: z.boolean(),
   retrieved: z.iso.datetime(), digest: z.string().regex(/^[a-f0-9]{64}$/).nullable(),
   expected: z.literal(baseline.length), matched: z.int().min(0).max(baseline.length),
-  blockers: z.array(z.string().refine(t => pinned.has(t))).max(baseline.length),
+  blockers: z.array(z.string().refine(t => pins.has(t))).max(baseline.length),
   identities: z.array(Identity).max(baseline.length).optional(),
   error: z.enum(errors).nullable(), activity: Activity.optional(),
 }).refine(r => {
@@ -63,12 +64,17 @@ export const SecProbeReport = z.strictObject({
       r.invalid !== (!r.success && !r.retryable)) return false;
   if (r.success || r.error === errors.mismatch)
     return r.digest !== null && r.matched + r.blockers.length === r.expected &&
-      new Set(r.blockers).size === r.blockers.length && r.success === !massMismatch(r.blockers.length) &&
+      new Set(r.blockers).size === r.blockers.length && r.success === !massMismatch(r.blockers) &&
       JSON.stringify((r.identities ?? []).map(i => i.ticker)) === JSON.stringify(r.success ? r.blockers : []);
   return r.digest === null && r.matched === 0 && !r.blockers.length && !r.identities?.length;
 });
-/** More unconfirmed symbols than the containment limit allows at once: a directory problem, not the issuers'. */
-export const massMismatch = (count: number) => count > 0 && overLimit(count, members.entries.length);
+/** Count newly unconfirmed issuers once, including when they have multiple listed classes. */
+export function massMismatch(blockers: readonly string[], prior: Pick<PendingFilings, "issuers"> = savedRegister as PendingFilings) {
+  const continuing = new Set(prior.issuers.flatMap(i =>
+    i.carry?.reasons.flatMap(r => r.kind === "identity" ? [Number(r.cik)] : []) ?? []));
+  const newly = new Set(blockers.map(t => pins.get(t)).filter(cik => cik !== undefined && !continuing.has(cik)));
+  return overLimit(newly.size, members.entries.length);
+}
 export type SecProbeReport = z.infer<typeof SecProbeReport>;
 
 function assertTrusted() {
@@ -112,7 +118,7 @@ function compare(bytes: Uint8Array) {
     if (!/^(0|[1-9]\d{0,5})$/.test(key)) throw Error(errors.invalid);
     const entry = row.parse(data[key]);
     const ticker = entry.ticker.toUpperCase().replaceAll(".", "-");
-    if (!pinned.has(ticker)) continue;
+    if (!pins.has(ticker)) continue;
     if (!candidates.has(ticker)) candidates.set(ticker, []);
     candidates.get(ticker)!.push(entry);
   }
@@ -300,7 +306,7 @@ export async function probeSec(get = fetch, pause?: (ms: number) => Promise<void
     // The directory as compared, for the replay (IdentityEvidence).
     keep(bytes);
     // A few unconfirmed symbols carry their issuers (carried.ts); more than the containment limit is the directory's fault.
-    return report(massMismatch(blockers.length) ? errors.mismatch : null, digest, blockers, identities);
+    return report(massMismatch(blockers) ? errors.mismatch : null, digest, blockers, identities);
   } catch (e) {
     return report(e instanceof Transient ? errors.temporary : errors.invalid);
   }

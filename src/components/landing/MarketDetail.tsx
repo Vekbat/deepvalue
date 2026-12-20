@@ -1,8 +1,8 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
-import { perShare, signedPercent } from "@/workspace/format";
-import type { ScreenRow } from "./screen";
+import { longDate, perShare, signedPercent } from "@/workspace/format";
+import { reviewBasis, type ScreenRow } from "./screen";
 
 interface Props {
   row: ScreenRow;
@@ -26,9 +26,9 @@ export function MarketDetail({ row, picked, full, pinned, onCompare, onPin, lock
     : [[method ?? "Model", value]];
   const max = Math.max(price ?? 0, ...methods.map(([, v]) => v ?? 0));
   const position = (amount: number) => `${max > 0 ? (96 * amount) / max : 0}%`;
-  const notice = valuation?.review ?? row.note;
+  const notice = reviewBasis(row);
   return (
-    <aside className="market-detail" aria-label="Selected company">
+    <aside className="market-detail" data-carried={row.carriedAsOf} aria-label="Selected company">
       <div className="flex items-center gap-3">
         <CompanyLogo ticker={ticker} name={name} className="size-10" />
         <div className="min-w-0">
@@ -38,7 +38,7 @@ export function MarketDetail({ row, picked, full, pinned, onCompare, onPin, lock
           </p>
           <p className="market-mobile-method">
             {method ?? "No value"}
-            {row.state === "review" && <span className="text-warning"> · Review</span>}
+            {row.state === "review" && <span className="text-warning"> · {row.carriedAsOf ? "Not updated" : "Review"}</span>}
           </p>
         </div>
       </div>
@@ -49,7 +49,7 @@ export function MarketDetail({ row, picked, full, pinned, onCompare, onPin, lock
           {gap !== null && <b className={gap < 0 ? "text-error" : "text-sourced"}>{signedPercent(gap)}</b>}
         </div>
         <p className="flex justify-between text-ink-2">
-          Market price <b className="text-ink">{perShare(price)}</b>
+          {row.carriedAsOf ? "Close " + longDate(row.carriedAsOf) : "Market price"} <b className="text-ink">{perShare(price)}</b>
         </p>
       </div>
       <div className="method-bars">
@@ -70,7 +70,7 @@ export function MarketDetail({ row, picked, full, pinned, onCompare, onPin, lock
       </div>
       {notice && (
         <div className="market-notice">
-          <b className="text-warning">{row.state === "review" ? "Under review" : "Model note"}</b>
+          <b className="text-warning">{row.carriedAsOf ? "Not updated" : row.state === "review" ? "Under review" : "Model note"}</b>
           <p className="mt-2 text-ink-2">{notice}</p>
         </div>
       )}

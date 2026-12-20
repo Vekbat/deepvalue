@@ -101,8 +101,8 @@ for (const { ticker, carry } of register.issuers.filter(i => i.carry?.from)) {
   assert.deepEqual([co.quote, co.financials], [carried.quote, carried.financials], ticker + " company API is not its carried release's");
   assert.equal(co.carried?.asOf, carry.from.asOf, ticker + " company API carried date");
   assert.equal(co.carried?.note, company(ticker).note, ticker + " company API carried flag");
-  if (company(ticker).kind !== "operating") continue;
-  const { peer } = await request("peer/" + ticker + "?snapshot=" + expected.id, 200, true);
+  const endpoint = company(ticker).kind === "operating" ? "peer/" : "kind-peer/";
+  const { peer } = await request(endpoint + ticker + "?snapshot=" + expected.id, 200, true);
   assert.deepEqual([peer.price, peer.priceAsOf, peer.carriedAsOf, peer.carried], [carried.quote.price, carry.from.asOf, carry.from.asOf, company(ticker).note],
     ticker + " peer API is not its carried release's");
 }
@@ -110,8 +110,8 @@ for (const { ticker, carry } of register.issuers.filter(i => i.carry?.from)) {
 for (const { ticker } of register.issuers.filter(i => i.carry && !i.carry.from && company(i.ticker))) {
   const co = await request("company/" + ticker + "?snapshot=" + expected.id);
   assert(co.quote === null && co.carried?.asOf === null, ticker + " company API serves a close for an issuer withheld without values");
-  if (company(ticker).kind !== "operating") continue;
-  const { peer } = await request("peer/" + ticker + "?snapshot=" + expected.id, 200, true);
+  const endpoint = company(ticker).kind === "operating" ? "peer/" : "kind-peer/";
+  const { peer } = await request(endpoint + ticker + "?snapshot=" + expected.id, 200, true);
   assert(peer.price === null && peer.priceAsOf === null, ticker + " peer API serves a close for an issuer withheld without values");
 }
 // The rest are served at this close (a carried one was checked above).
@@ -129,7 +129,7 @@ for (const ticker of ["JPM", "HST"]) {
   const row = company(ticker);
   const { peer } = await request("kind-peer/" + ticker + "?kind=" + row.kind + "&snapshot=" + expected.id, 200, true);
   assert.equal(peer.price, row.price);
-  assert.equal(peer.priceAsOf, row.carriedAsOf ?? expected.date);
+  assert.equal(peer.priceAsOf, row.price === null ? null : row.carriedAsOf ?? expected.date);
   assert.equal(peer.carriedAsOf, row.carriedAsOf);
   assert.equal(peer.kind, row.kind);
 }

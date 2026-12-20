@@ -133,7 +133,8 @@ async function main(): Promise<void> {
   const benchmarked: { snapshot: CompanySnapshot; spec: ReturnType<typeof specFor>; carried?: { snapshot: CompanySnapshot; carriedAsOf: string; carried: string } }[] = [];
   const files = (await readdir(DEMO_DIR)).filter((file) => /^[A-Z][A-Z0-9.-]*\.json$/.test(file));
   const register = savedRegister as FilingRegister;
-  const read = peerSnapshots(register, JSON.parse(await readFile(fileURLToPath(new URL("../../src/data/universe/carried.json", import.meta.url)), "utf8")));
+  const store = JSON.parse(await readFile(fileURLToPath(new URL("../../src/data/universe/carried.json", import.meta.url)), "utf8"));
+  const read = peerSnapshots(register, store);
   for (const file of files) {
     const asPeer = await read(file);
     const snapshot = asPeer.carried ? JSON.parse(await readFile(`${DEMO_DIR}${file}`, "utf8")) as CompanySnapshot : asPeer.snapshot;
@@ -152,13 +153,19 @@ async function main(): Promise<void> {
     companies[company.identity.ticker] = operatingPeer(snapshot);
     if (carried) carriedCompanies[company.identity.ticker] = operatingPeer(carried.snapshot, { carriedAsOf: carried.carriedAsOf, carried: carried.carried });
   }
-  // A benchmarked company's own figures read its benchmarks' own; its carried figures read them as peers (carried ones
-  // at their carried release), the figures other companies see.
+  // Match the page's published benchmarks. A carried parts company keeps its original
+  // peer figures intact, including the insurer multiple used by that release.
   const peerKind = { ...kindFigures, ...carriedKind };
   for (const { snapshot, spec, carried } of benchmarked) {
-    kindFigures[snapshot.financials.identity.ticker] = kindEntry(snapshot, spec, undefined, benchmarkFiguresOf(spec.benchmarkTickers ?? [], kindFigures));
-    if (carried) carriedKind[snapshot.financials.identity.ticker] = kindEntry(carried.snapshot, spec, { carriedAsOf: carried.carriedAsOf, carried: carried.carried },
-      benchmarkFiguresOf(spec.benchmarkTickers ?? [], peerKind));
+    const ticker = snapshot.financials.identity.ticker;
+    kindFigures[ticker] = kindEntry(snapshot, spec, undefined, benchmarkFiguresOf(spec.benchmarkTickers ?? [], peerKind));
+    if (carried) {
+      const { financials, quote } = carried.snapshot;
+      const figures = store.issuers[ticker].partsFigures;
+      if (!figures) throw Error(ticker + " missing published parts peer figures");
+      carriedKind[ticker] = { ticker, name: financials.identity.name, kind: financials.kind!, price: quote!.price,
+        priceAsOf: carried.carriedAsOf, carriedAsOf: carried.carriedAsOf, carried: carried.carried, figures };
+    }
   }
   const saved = JSON.parse(await readFile(`${DEMO_DIR}peers.json`, "utf8")) as SavedPeers;
   for (const [ticker, entry] of Object.entries(saved.peers)) {

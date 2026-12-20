@@ -5,7 +5,7 @@ import type { SectorKind } from "@/data/sector";
 import { MULTIPLE_LABEL } from "@/engines/comps/engine";
 import { discountStress } from "@/engines/dcf/engine";
 import { headlineWithComps } from "./lens";
-import type { KindHeadline } from "./kinds/types";
+import type { KindHeadline, KindMemoFact } from "./kinds/types";
 import type { MemoFactsInput } from "./memoFacts";
 import { longDate, percent, perShare } from "./format";
 import { caseValuationNotice } from "./valuationNotice";
@@ -134,7 +134,7 @@ export function modelBrief({ subject, results, comps, lens, quote, company }: Me
     const basis = lens.withheld !== undefined && lens.withheld !== holdReason(hold);
     const from = carriedFrom(hold);
     // Carried forward (scripts/refresh/carried.ts): the values shown are its last good release's, flagged; no new brief.
-    if (from) return { headline: `${name} is not updated this week: values as of ${day(from.asOf)}`,
+    if (from) return { headline: `${name} is ${holdTitle(hold).replace(/^Not /, "not ")}`,
       summary: "The model cannot support a base case while " + heldWhile(hold) + ". The statements, price and value shown are the ones " +
         "published " + day(from.asOf) + "; no value is computed from this week's inputs until the review ends.",
       sections, caveats: [holdTitle(hold) + ". The notice gives why and the value published then.",
@@ -255,7 +255,7 @@ function heldWhile(hold: FilingHold): string {
  * alike, so both write the same brief: a held issuer's is the hold, never this week's model facts. The underwriting
  * paragraph follows the evidence (a bank's ROTCE, an insurer's combined ratio), so the model's facts must not pick it.
  */
-export function specialistEvidence(facts: readonly Fact[], hold: FilingHold | null | undefined): Fact[] {
+export function specialistEvidence(facts: readonly KindMemoFact[], hold: FilingHold | null | undefined): KindMemoFact[] {
   return hold ? heldFacts(hold) : [...facts];
 }
 

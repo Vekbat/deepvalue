@@ -125,7 +125,7 @@ export function unreadReports(register: Register =
 }
 
 /** A register's carries, as far as the SEC window reads them (pendingFilings.ts Carry). */
-type Carrying = { issuers: { carry?: { observed?: string; reasons: { kind: string; cik?: string }[] } }[] };
+type Carrying = { issuers: { carry?: { observed?: string; reasons: { kind: string; symbol?: string }[] } }[] };
 /**
  * The pinned CIKs main's release left unread for an identity carry whose identity this run confirms again (not in
  * `skip`): each with the release through which its submissions were last read (the carry's `observed`), in the window's
@@ -137,7 +137,13 @@ export function resumedWindows(register: Carrying = JSON.parse(readFileSync("src
   const from = new Map<string, string>();
   for (const { carry } of register.issuers) {
     if (!carry?.observed) continue;
-    for (const reason of carry.reasons) if (reason.kind === "identity" && reason.cik && !skip.has(reason.cik)) from.set(reason.cik, carry.observed);
+    for (const reason of carry.reasons) if (reason.kind === "identity") {
+      // Resolve the symbol only against the reviewed baseline, never the directory's suggested CIK.
+      const pin = baseline.find(row => row.ticker === reason.symbol);
+      if (!pin) throw Error("Missing reviewed identity for " + reason.symbol);
+      const cik = String(pin.cik_str).padStart(10, "0");
+      if (!skip.has(cik)) from.set(cik, carry.observed);
+    }
   }
   return [...issuers].flatMap(([cik, symbols]) => from.has(cik) ? [{ cik, symbol: symbols[0], previous: from.get(cik)! }] : []);
 }

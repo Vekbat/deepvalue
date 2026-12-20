@@ -67,7 +67,9 @@ export async function verifyCarriedRelease(input:{tree:string;session:string;reg
   const starting=Object.keys(reasons).filter(t=>!input.priorRegister.issuers.find(i=>i.ticker===t)?.carry);
   // Main's Terminal rows are built only when a carry starts: they are what that issuer keeps.
   const rows=starting.length ? (await (await import("../../src/terminal/data")).buildSnapshot()).rows : [];
+  const kinds=starting.length ? JSON.parse(show("HEAD","src/data/reference/kind-peer-figures.json")).companies : {};
   const sources:CarrySources={
+    partsFigures:t=>kinds[t]?.kind==="parts" ? kinds[t].figures : undefined,
     company:t=>show("HEAD","src/data/demo/"+t+".json"),
     row:t=>{ const row=rows.find(r=>r.ticker===t); assert(row,t+" missing from main's Terminal"); return row; },
     riskFree:()=>JSON.parse(show("HEAD","src/data/reference/yields.json")).USD,

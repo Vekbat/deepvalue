@@ -55,6 +55,8 @@ export const CarriedStore = z.strictObject({
     company: z.string().min(2).max(2 * 1024 * 1024),
     row: z.record(z.string(), z.unknown()).refine(row => typeof row.ticker === "string"),
     riskFree: RiskFree,
+    // The parts model embeds other companies' multiples. Repricing it later mixes releases.
+    partsFigures: z.record(z.string(), z.number().finite().nullable()).optional(),
   })),
 }).superRefine((store, ctx) => {
   for (const [t, { row, riskFree }] of Object.entries(store.issuers)) {
@@ -68,7 +70,8 @@ export type CarriedStore = z.infer<typeof CarriedStore>;
  * The prior release's own published values for an issuer newly carried: its company file's text, its Terminal row and
  * the release's risk-free rate (its reference/yields.json USD entry).
  */
-export type CarrySources = { company(ticker: string): string; row(ticker: string): unknown; riskFree(): z.infer<typeof RiskFree> };
+export type CarrySources = { company(ticker: string): string; row(ticker: string): unknown; riskFree(): z.infer<typeof RiskFree>;
+  partsFigures?(ticker: string): Record<string, number | null> | undefined };
 
 /** The pinned CIKs whose SEC filings are not read this run: every symbol the directory comparison could not confirm. */
 export function identityCiks(sec: Pick<SecProbeReport, "identities">): Set<string> {
@@ -165,8 +168,10 @@ export function nextStore(session: string, carries: Readonly<Record<string, Carr
   const issuers: CarriedStore["issuers"] = {};
   for (const [t, carry] of Object.entries(carries).sort(([a], [b]) => a.localeCompare(b))) {
     if (!carry.from) continue;
+    const partsFigures = carry.since === session ? sources.partsFigures?.(t) : undefined;
     const entry = carry.since === session
-      ? { company: sources.company(t), row: json(sources.row(t)) as CarriedStore["issuers"][string]["row"], riskFree: sources.riskFree() }
+      ? { company: sources.company(t), row: json(sources.row(t)) as CarriedStore["issuers"][string]["row"], riskFree: sources.riskFree(),
+          ...(partsFigures ? { partsFigures } : {}) }
       : priorStore.issuers[t];
     assert(entry, t + " carry continues without its stored values");
     assert(sha(entry.company) === carry.from.snapshot && digest(entry.row) === carry.from.row,

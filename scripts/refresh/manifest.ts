@@ -1,6 +1,6 @@
 import { validateMinorities } from "./minorities";
 import { PendingFilings, pendingPath } from "./pendingFilings";
-import { carriedFrom, holdNote, holdReason, isCarriedNote, isHoldNote } from "../../src/data/universe/filingHolds";
+import { PRICED, withheldCarry, carriedFrom, holdNote, holdReason, isCarriedNote, isHoldNote } from "../../src/data/universe/filingHolds";
 import { CarriedStore, carriedPath } from "./carried";
 import { isDeepStrictEqual } from "node:util";
 import { validateDisclosures } from "./disclosures";
@@ -118,7 +118,9 @@ export function marketManifest(screen: Snapshot) {
       checkCarriedRow(row,hold,store,date);
       continue;
     }
-    assert.equal(close,row.price,ticker + " Terminal price");
+    if (withheldCarry(hold)) {
+      assert(PRICED.every(field => row[field] === null),ticker + " published a price or price-based figure without values to carry");
+    } else assert.equal(close,row.price,ticker + " Terminal price");
     assert(row.carriedAsOf === undefined && !isCarriedNote(row.note),ticker + " carries a stale carried flag");
     if (hold) assert(row.state === "review" && row.note === holdNote(hold,date) && row.value === null && row.gap === null &&
       row.method === null && (row.kind !== "operating" || (row.valuation?.dcf === null && row.valuation.evEbitda === null &&
@@ -137,6 +139,10 @@ export function marketManifest(screen: Snapshot) {
     const carried = JSON.parse(store.issuers[t].company) as CompanySnapshot;
     assert(p.ticker === t && p.price === carried.quote?.price && p.priceAsOf === from.asOf && p.carriedAsOf === from.asOf,t + " carried peer");
     assert(!!operating.carried?.[t] === !!operating.companies[t],t + " carried peer of another kind");
+    if (carried.financials.kind === "parts") {
+      const published = store.issuers[t].partsFigures;
+      assert(published && isDeepStrictEqual((p as Priced & { figures: unknown }).figures, published), t + " carried parts figures");
+    }
     if (operating.carried?.[t]) checkMultiples(operating.carried[t]);
   }
   for (const t of [...tickers,...required]) {

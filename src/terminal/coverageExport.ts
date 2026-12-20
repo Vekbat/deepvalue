@@ -1,3 +1,4 @@
+import { reviewBasis } from "@/components/landing/screen";
 import { coverageManifest } from "@/export/market";
 import { filingUrl } from "@/data/model";
 import { coverageRows, METRIC_INFO, metrics, units, type Metric, type ScreenRow } from "./catalog";
@@ -100,7 +101,7 @@ export function coverageWorkbook(
       r.price == null ? null : r.carriedAsOf ?? data.date,
       comparison(r),
       reviewSummary(r, register) || null,
-      r.valuation?.review ?? r.note,
+      reviewBasis(r),
       r.kind,
       r.sector,
       r.group,

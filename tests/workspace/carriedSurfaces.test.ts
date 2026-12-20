@@ -110,6 +110,13 @@ describe("SYY carried from the Dec 11 release", async () => {
     expect(html).not.toContain("Saved close");
   });
 
+  it("dates the escalated operating brief headline by the full duration", () => {
+    const hold = { ...syy, carry: { ...syy.carry!, since: "2026-11-20" } };
+    const props = { data: { ...data, lens: { ...data.lens!, filingHold: hold } }, children: createElement(MemoTab) };
+    const page = renderToStaticMarkup(createElement(WorkspaceProvider, props));
+    expect(page.replace(/<[^>]+>/g, "")).toContain("Sysco is not updated for 5 weeks: values as of Dec 11, 2026");
+  });
+
   it("opens the company page on the Dec 11 statements and close, flagged, with no rebuilt valuation", () => {
     expect(data.quote?.price).toBe(close);
     expect(data.quote?.asOf).toBe("2026-12-11");

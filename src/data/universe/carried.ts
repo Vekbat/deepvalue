@@ -15,7 +15,7 @@ export type CarriedStore = {
   schema: 1;
   /** The release this store belongs to: the register's date (an empty store keeps the last release that wrote it). */
   asOf: string;
-  issuers: Record<string, { company: string; row: Record<string, unknown> & { ticker: string }; riskFree: CarriedRate }>;
+  issuers: Record<string, { company: string; row: Record<string, unknown> & { ticker: string }; riskFree: CarriedRate; partsFigures?: Record<string, number | null> }>;
 };
 /** The US ten-year Treasury yield the carried release valued the issuer on, with its own date and source. */
 export type CarriedRate = { value: number; asOf: string; source: string; url: string };

@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import { filingCarries, nextCarry, verifyCarriedActivity } from "../../scripts/refresh/carried";
 import { contain, unmappedIssue } from "../../scripts/refresh/containment";
-import { readableReports } from "../../scripts/refresh/liveFilings";
+import { massMismatch } from "../../scripts/refresh/secProbe";
+import { mappingStart, readableReports } from "../../scripts/refresh/liveFilings";
 import { PendingFilings } from "../../scripts/refresh/pendingFilings";
 import { Activity, inspectActivity, resumedWindows, windowComplete } from "../../scripts/refresh/secActivity";
 
@@ -42,6 +43,18 @@ describe("an issuer read again after its identity carry", () => {
   const dec18 = PendingFilings.parse({ schema: 1, asOf: "2026-12-18", releases: [],
     issuers: [{ ticker: "SYY", held: { asOf: "2026-12-11", price: row.price, value: row.value, method: row.method, gap: row.gap }, events: [],
       carry: carries.SYY }] });
+
+  it("counts only newly unconfirmed issuers toward the directory limit", () => {
+    const fresh = [...new Map(directory.filter(r => r.ticker !== "SYY").map(r => [r.cik_str, r.ticker])).values()].slice(0, 11);
+    expect(massMismatch(["SYY", ...fresh.slice(0, 10)], dec18)).toBe(false);
+    expect(massMismatch(["SYY", ...fresh], dec18)).toBe(true);
+  });
+
+  it("starts periodic mapping at the issuer's observed date only for a resumed window", () => {
+    const activity = { previous: dec18.asOf, resumed: [{ symbol: "SYY", previous: dec11.asOf }] };
+    expect(mappingStart(activity, "SYY")).toBe(dec11.asOf);
+    expect(mappingStart(activity, "AAPL")).toBe(dec18.asOf);
+  });
 
   it("records the release its submissions were last read through, and keeps it while the carry continues", () => {
     expect(carries.SYY.observed).toBe("2026-12-11");

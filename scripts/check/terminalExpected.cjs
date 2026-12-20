@@ -22,15 +22,16 @@ const { journeySubjects, checkHeld, checkCarried } = require("./journeySubjects.
 // Carried issuers (scripts/refresh/carried.ts) publish their last good release's row, close and company file, stored here.
 const store = require("../../src/data/universe/carried.json");
 const subjects = journeySubjects(register, rows);
-const { held } = subjects;
+const { held, carries } = subjects;
 // Avoid retaining a full copy of every filing in each browser check process.
 const quoteFor = ticker => JSON.parse(readFileSync(join(__dirname, "../../src/data/demo", ticker + ".json"), "utf8")).quote;
 // The close a company's page and row show: a carried issuer's is its carried release's (src/data/universe/carried.json).
 const closeFor = ticker => {
-  const entry = register.issuers.find(i => i.ticker === ticker)?.carry?.from ? store.issuers[ticker] : null;
+  if (carries.get(ticker)?.from === null) return null;
+  const entry = carries.has(ticker) ? store.issuers[ticker] : null;
   return (entry ? JSON.parse(entry.company).quote : quoteFor(ticker)).price;
 };
-const usd = value => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
+const usd = value => value == null ? "—" : value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 const symbols = list => list.map(r => r.ticker);
 const byCap = (a, b) => b.marketCap - a.marketCap;
 const chemicals = ["APD", "DD", "ECL", "IFF", "LIN", "PPG", "SHW", "ALB", "LYB", "DOW", "CTVA", "CF", "MOS"];
@@ -43,7 +44,8 @@ const median = numbers => {
   return (a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2;
 };
 function exposure(list) {
-  const positions = basket.map(t => list.find(r => r.ticker === t));
+  const positions = basket.map(t => list.find(r => r.ticker === t)).filter(r => r.price !== null);
+  if (positions.length !== basket.length) return null;
   const total = positions.reduce((sum, r) => sum + r.price, 0);
   const review = positions.filter(r => r.state === "review").reduce((sum, r) => sum + r.price, 0);
   return { total: usd(total), review: (review / total).toLocaleString("en-US", { style: "percent", maximumFractionDigits: 2 }) };
@@ -75,6 +77,12 @@ for (const row of rows) {
   // its figures as a peer are that release's too, dated (scripts/universe/peer-multiples.ts `carried`), while its own
   // figures stay at this week's close for its own unpublished model.
   const carry = register.issuers.find(i => i.ticker === ticker)?.carry;
+  if (carry?.from === null) {
+    assert.equal(price, null, ticker);
+    assert.equal(row.carriedAsOf, undefined, ticker);
+    // checkHeld below independently checks the whole mask, including every price-based field.
+    continue;
+  }
   const carried = carry?.from ? checkCarried({ ticker, carry }, row, store) : null;
   if (carried) assert.deepEqual(carried.failures, [], ticker);
   const quote = carried ? carried.quote : quoteFor(ticker);
@@ -159,7 +167,8 @@ assert.deepEqual([Math.round(priorApple.enterprise), usd(priorApple.price)], [24
 
 function estimate(ticker, peers, omit) {
   const row = rows.find(r => r.ticker === ticker);
-  if (held.has(ticker)) return { held: true, price: closeFor(ticker) };
+  if (held.has(ticker)) return { held: true, price: closeFor(ticker), carriedAsOf: row.carriedAsOf,
+    dcf: usd(row.valuation?.dcf), peer: row.valuation?.evEbitda };
   assert.ok(row && row.kind === "operating", ticker);
   const dcf = rollingDcf(ticker, date).value;
   const peer = implied(ticker, peers).price;
@@ -200,15 +209,22 @@ function bankCost(raw, riskFree, premium) {
 }
 assert.equal(bankCost((1.18 + 1.3255) / 2, 0.0501, 0.0423), "9.95%");
 
+// A filing containment already shown as a carry reason is not listed twice in the inspector.
+const checkKey = c => [c.kind, c.subject, c.report?.accession].filter(Boolean).join("/");
+function separateChecks(issuer) {
+  const carried = new Set((issuer.carry?.reasons ?? []).filter(r => r.kind === "contained").map(r => checkKey(r.check)));
+  return (issuer.checks ?? []).map(checkKey).filter(key => !carried.has(key));
+}
+
 module.exports = {
   usd, date, day: quoteDay(date), ordered, prices: ordered.map(t => usd(closeFor(t))),
   count: entries.length, universe, chemical, chemicalCount: chemicalRows.length, specialty: symbols(specialty).sort(),
   exposure: exposure(holdings), apd: estimate("APD", APD.tickers, "LIN"), dis: estimate("DIS", disneyPeers, "LYV"),
-  apple, comps: implied("AAPL", applePeers), desktop, held,
+  apple, comps: implied("AAPL", applePeers), desktop, held, carries,
   // The Terminal journey leads with Air Products and the acceptance flows with Disney, each the other's stand-in first.
   terminalSubject: peerSubject("APD"), flowsSubject: peerSubject("DIS"), touch: subjects.touch(),
   heldFilings: Object.fromEntries(register.issuers.map(i => [i.ticker, i.events.map(e => e.event.accession)])),
   // Each contained issuer's failed checks (plan P4), by kind and subject.
-  heldChecks: Object.fromEntries(register.issuers.map(i => [i.ticker, (i.checks ?? []).map(c => c.kind + "/" + c.subject)])),
+  heldChecks: Object.fromEntries(register.issuers.map(i => [i.ticker, separateChecks(i)])),
   bank: { ticker: bankTicker, cost: bankCost(rawBeta(bankTicker), RISK_FREE_RATE_SNAPSHOT.value, EQUITY_RISK_PREMIUM.value) },
 };

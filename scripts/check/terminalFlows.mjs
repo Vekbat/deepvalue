@@ -14,7 +14,7 @@ const output = process.env.TERMINAL_CHECK_DIR || mkdtempSync(join(tmpdir(), "dee
 mkdirSync(output, { recursive: true });
 const storage = "deepvalue:terminal:v1";
 const basket = "deepvalue:holdings:tab:v1";
-const { usd, day, date, universe, count, chemicalCount, chemical, dis, apd, prices, ordered, exposure, heldFilings, heldChecks,
+const { carries, usd, day, date, universe, count, chemicalCount, chemical, dis, apd, prices, ordered, exposure, heldFilings, heldChecks,
   flowsSubject: subject } = expected;
 // Disney carries the peer test and Air Products the estimate steps. This release may withhold either pending SEC review
 // (src/data/universe/pending-filings.json): a withheld subject's steps check its held inspector instead, and the peer
@@ -131,7 +131,7 @@ async function profile(browser, width, height, mobile) {
     await inspect(ticker);
     const warning = page.locator(".dv-inspector .dv-issuer-warning");
     await act(warning.locator("summary"));
-    const links = warning.locator(".dv-held-filings a");
+    const links = warning.locator(".dv-held-filings:not([data-carried-reasons]) a");
     if (heldFilings[ticker].length) await links.first().waitFor();
     const hrefs = await links.evaluateAll((a) => a.map((el) => el.getAttribute("href")));
     assert.equal(hrefs.length, heldFilings[ticker].length, ticker);
@@ -140,7 +140,9 @@ async function profile(browser, width, height, mobile) {
     if (heldChecks[ticker].length) await reasons.first().waitFor();
     assert.equal(await reasons.count(), heldChecks[ticker].length, ticker);
     assert.equal(await omit.count(), 0);
-    assert.equal(await page.locator(".dv-inspector .dv-base-chart").count(), 0);
+    const carry = carries.get(ticker);
+    if (carry) assert.equal(await warning.locator("[data-carried-reasons] li").count(), carry.reasons.length);
+    assert.equal(await page.locator(".dv-inspector .dv-base-chart").count(), carry?.from ? 1 : 0);
   };
   const checkNames = async (expected) =>
     assert.deepEqual(
@@ -311,6 +313,7 @@ async function profile(browser, width, height, mobile) {
       ["PLD", "Net asset value (NAV)"],
       ["IFF", "Valuation withheld"],
     ]) {
+      if (carries.has(ticker)) continue;
       await inspect(ticker);
       assert.ok((await comparison.innerText()).includes(check), ticker);
       await close();
@@ -545,13 +548,15 @@ async function profile(browser, width, height, mobile) {
     await command("Compare PLD APD");
     await page.locator(".dv-comparison-grid").waitFor();
     // A withheld issuer compares on its filed figures; it has no value gap or cash flow estimate to open.
-    if (apd.held)
+    if (apd.held && !apd.carriedAsOf)
       for (const name of [/^APD Value gap .*\d/, /^APD Cash flows .*\d/])
         assert.equal(await page.getByRole("button", { name }).count(), 0);
     for (const [match, unit] of [
       ...(apd.held ? [] : [[/^APD Value gap /, /^[+−(\-]?[\d.,]+%\)?$/]]),
-      [/^APD EV \/ EBITDA /, /^[\d.]+x$/],
-      [/^APD Market cap /, /^\$[\d.,]+bn$/],
+      ...(apd.price == null ? [] : [
+        [/^APD EV \/ EBITDA /, /^[\d.]+x$/],
+        [/^APD Market cap /, /^\$[\d.,]+bn$/],
+      ]),
       [/^APD EBITDA \$m /, /^[\d.,]+\s*USD m$/],
       ...(apd.held ? [] : [[/^APD Cash flows /, new RegExp("^" + RegExp.escape(apd.dcf) + "\\s*USD/share$")]]),
     ]) {
@@ -559,10 +564,12 @@ async function profile(browser, width, height, mobile) {
       assert.match((await dialog.locator(".dv-figure").innerText()).trim(), unit);
       await press("Close dialog", dialog);
     }
-    await act(page.getByRole("button", { name: /^PLD P \/ FFO / }));
-    assert.match(await dialog.innerText(), /2025-12-31/);
-    assert.match(await dialog.getByRole("link").first().getAttribute("href"), /000119312526051453/);
-    await press("Close dialog", dialog);
+    if (carries.get("PLD")?.from !== null) {
+      await act(page.getByRole("button", { name: /^PLD P \/ FFO / }));
+      assert.match(await dialog.innerText(), /2025-12-31/);
+      assert.match(await dialog.getByRole("link").first().getAttribute("href"), /000119312526051453/);
+      await press("Close dialog", dialog);
+    }
     await act(page.getByRole("button", { name: /^APD EBITDA YoY / }));
     await dialog.locator('a[href*="000000296926000050"]').first().waitFor();
     assert.match(await dialog.innerText(), /1,545.2m USD/);
@@ -576,7 +583,7 @@ async function profile(browser, width, height, mobile) {
     await press("Show full table", dialog);
     const credit = ["price", "leverage", "coverage", "workingCapital", "ebitda", "fcfYield"];
     assert.deepEqual((await read()).columns, credit);
-    if (apd.held) assert.equal(await page.getByRole("button", { name: /^APD DCF estimate .*\d/ }).count(), 0);
+    if (apd.held && !apd.carriedAsOf) assert.equal(await page.getByRole("button", { name: /^APD DCF estimate .*\d/ }).count(), 0);
     else {
       const apdEstimate = page.getByRole("button", { name: "APD DCF estimate " + apd.dcf });
       // Scroll inside the table explicitly so the frozen ticker stays visible.
@@ -613,7 +620,7 @@ async function profile(browser, width, height, mobile) {
     assert.deepEqual(coverage.getColumn(1).values.slice(2), visibleRows);
     const exported = coverage.getRow(2 + visibleRows.indexOf("APD"));
     assert.equal(exported.getCell(headers.indexOf("Price (USD/share)")).value, apd.price);
-    if (apd.held) {
+    if (apd.held && !apd.carriedAsOf) {
       assert.equal(exported.getCell(headers.indexOf("Peer EV / EBITDA USD/share")).value, null);
       if (heldFilings.APD.length) {
         const cited = exported.getCell(headers.indexOf("Withheld pending SEC review")).text;
@@ -621,7 +628,7 @@ async function profile(browser, width, height, mobile) {
       }
     } else
       assert.equal(exported.getCell(headers.indexOf("Peer EV / EBITDA USD/share")).value.toFixed(2), apd.peer.toFixed(2));
-    assert.equal(exported.getCell(headers.indexOf("Close date")).value, date);
+    assert.equal(exported.getCell(headers.indexOf("Close date")).value, apd.price == null ? null : apd.carriedAsOf ?? date);
     assert.ok(book.getWorksheet("Sources").getColumn(1).values.join(" ").includes(
       " · " + chemical.tickers.length + " crossings of " + chemical.eligible + " eligible · ",
     ));
@@ -650,19 +657,21 @@ async function profile(browser, width, height, mobile) {
     await press("Confirm removal", dialog);
     assert.equal(await page.getByLabel("Saved group", { exact: true }).inputValue(), "");
     await nav("Portfolio");
-    await page.locator(".pf-example").waitFor();
-    assert.equal(await page.evaluate((key) => sessionStorage.getItem(key), basket), null);
-    await shot("example");
-    await act(page.getByRole("button", { name: /Try one share/ }));
-    await page.locator(".pf-market").getByText(exposure.total, { exact: true }).waitFor();
-    assert.equal(await page.locator(".pf-exposure .pf-risk b").last().innerText(), exposure.review);
-    await shot("positions");
+    if (exposure) {
+      await page.locator(".pf-example").waitFor();
+      assert.equal(await page.evaluate((key) => sessionStorage.getItem(key), basket), null);
+      await shot("example");
+      await act(page.getByRole("button", { name: /Try one share/ }));
+      await page.locator(".pf-market").getByText(exposure.total, { exact: true }).waitFor();
+      assert.equal(await page.locator(".pf-exposure .pf-risk b").last().innerText(), exposure.review);
+      await shot("positions");
+    } else await page.getByText(/Example unavailable/).waitFor();
     await nav("Inbox");
     await page.getByText(/No baseline yet/).waitFor();
     await page.getByLabel("Question ticker").selectOption("DIS");
     await page.getByLabel("Inbox question").fill("How sensitive is the peer estimate?");
     await press("Save question");
-    await page.getByLabel("Alert ticker").selectOption("DIS");
+    await page.getByLabel("Alert ticker").selectOption(subject.ticker);
     await page.getByLabel("Alert threshold").fill("140");
     await press("Watch");
     await page.getByText(/0 crossed · 1 saved/).waitFor();
@@ -683,7 +692,7 @@ async function profile(browser, width, height, mobile) {
     await page.locator(".dv-coverage tr[data-ticker=APD][aria-selected=true]").waitFor();
     assert.deepEqual((await read()).columns, credit);
     await nav("Portfolio");
-    await page.locator(".pf-market").getByText(exposure.total, { exact: true }).waitFor();
+    if (exposure) await page.locator(".pf-market").getByText(exposure.total, { exact: true }).waitFor();
     await nav("Inbox");
     await page.getByText("How sensitive is the peer estimate?").waitFor();
     await press("Chemicals review →");

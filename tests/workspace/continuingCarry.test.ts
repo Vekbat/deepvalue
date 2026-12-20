@@ -27,6 +27,7 @@ import { peerFigures } from "@/workspace/peers";
 import { compsFor, precedentsFor } from "@/workspace/relative";
 import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
 import { marketStamp } from "@/components/ui/MarketDate";
+import { MarketDetail } from "@/components/landing/MarketDetail";
 import { CoverageTable } from "@/terminal/CoverageTable";
 import { buildSnapshot } from "@/terminal/data";
 import { resolveRequests } from "@/terminal/requests";
@@ -77,7 +78,19 @@ const NOTE = "Not updated this week: SEC now lists SYY under a different registr
   "waits for the successor's filings. Values are as of Dec 8, 2026.";
 const dec8 = JSON.parse(DEC8_COMPANY) as CompanySnapshot;
 const saved = JSON.parse(readFileSync("src/data/demo/SYY.json", "utf8")) as CompanySnapshot;
-const manifest = MarketManifest.parse(JSON.parse(readFileSync(".generated/market.json", "utf8")));
+// The status route reads its own copy from disk. Give both consumers the same release fixture
+// without running prebuild, mutating the checkout or priming the screen cache before installing SYY.
+const screen = await buildSnapshot();
+const manifest = MarketManifest.parse({
+  schema: 1, id: "a".repeat(64), date: screen.date, key: screen.key, companies: screen.rows.length,
+  outsidePeers: 0, reviewed: 0, local: screen.rows.length, treasury: screen.treasury,
+  membership: screen.membership, betaWeek: screen.beta, pointInTime: screen.pointInTime,
+});
+vi.mock("node:fs/promises", async (original) => {
+  const fs = await original<typeof import("node:fs/promises")>();
+  return { ...fs, readFile: (...args: Parameters<typeof fs.readFile>) =>
+    String(args[0]).endsWith("/.generated/market.json") ? Promise.resolve(JSON.stringify(manifest)) : fs.readFile(...args) };
+});
 vi.stubEnv("NEXT_PUBLIC_MARKET_MANIFEST", JSON.stringify(manifest));
 const require = createRequire(import.meta.url);
 const { checkHeld, checkCarried } = require("../../scripts/check/journeySubjects.cjs") as {
@@ -96,7 +109,7 @@ describe("SYY carried from the Dec 8 release into the committed one", async () =
     expect(PendingFilings.parse(register).issuers.find(i => i.ticker === "SYY")?.carry?.reasons).toEqual([SYY_IDENTITY]);
   });
 
-  const rows = (await buildSnapshot()).rows;
+  const rows = screen.rows;
   const row = rows.find(r => r.ticker === "SYY")!;
 
   it("passes CI's and the receipt's checks of the published rows, which read SYY from its carry record", () => {
@@ -154,8 +167,27 @@ describe("SYY carried from the Dec 8 release into the committed one", async () =
     expect(() => parseArtifact("reference/peer-multiples", { ...file, carried: {} }, members)).toThrow();
   });
 
+  it("keeps both the carry and the valuation review in Market detail and the workbook", () => {
+    const reviewed = { ...row, valuation: { ...row.valuation!, review: "Review spending." } };
+    const noop = () => {};
+    const html = renderToStaticMarkup(createElement(MarketDetail, { row: reviewed, locked: false, picked: false,
+      full: false, pinned: false, onCompare: noop, onPin: noop, onRelease: noop }));
+    expect(html).toContain("Close Dec 8, 2026");
+    expect(html).toContain("Not updated this week: SEC now lists SYY");
+    expect(html).toContain("Review spending.");
+    const file = coverageWorkbook({ data: screen, rows: [reviewed], columns: [], filter: initial, sort: "ticker", desc: false, register }, "https://example.test");
+    const [header, first] = file.records as unknown[][];
+    expect(first[header.indexOf("Review basis")]).toBe(NOTE + " Review spending.");
+  });
+
+  it("omits the close date as well as the close when the issuer has no price", async () => {
+    const [table] = await resolveRequests({ ...screen, rows: [{ ...row, price: null, carriedAsOf: undefined }] },
+      [{ group: row.group, table: "Trading_Comps" }]) as { value: unknown[][] }[];
+    expect(table.value[1].at(-1)).toBeNull();
+  });
+
   it("dates SYY by the Dec 8 release in the Excel API and the coverage export", async () => {
-    const data = await buildSnapshot();
+    const data = screen;
     const [price, table, revenue] = await resolveRequests(data, [
       { ticker: "SYY", metric: "PRICE", period: "CLOSE" },
       { group: "Food Distributors", table: "Trading_Comps" },
@@ -238,7 +270,9 @@ describe("SYY carried from the Dec 8 release into the committed one", async () =
   });
 
   it("counts SYY in the status and lists every carried issuer with its reasons", async () => {
-    const status = await (await statusApi()).json();
+    const response = await statusApi();
+    expect(response.status).toBe(200);
+    const status = await response.json();
     expect(status.carried).toEqual({ count: 1, issuers: [{ ticker: "SYY", asOf: DEC8, since: RELEASE }], list: "/api/carried" });
     expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThanOrEqual(2048);
     const list = CarriedList.parse(await (await carriedApi()).json());

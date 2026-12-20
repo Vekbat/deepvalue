@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { journeySubjects } from "./journeySubjects.cjs";
 import { chromium, webkit } from "playwright-core";
 
 const origin = "http://127.0.0.1:" + (process.env.PORT || 3147);
@@ -12,6 +13,7 @@ const briefs = JSON.parse(readFileSync("src/data/briefs.json", "utf8"));
 // An issuer this release withholds pending SEC or model review keeps no reviewed memo and states no value per share
 // (src/data/universe/pending-filings.json); its page cites each filing it waits on, or the checks it failed, instead.
 const register = JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8"));
+const { carries } = journeySubjects(register, []);
 const held = new Map(register.issuers.map(i => [i.ticker, i.events.map(e => e.event.accession)]));
 const archive = new Map(readFileSync("src/ai/saved/research-2026-12-08.jsonl", "utf8")
   .trimEnd().split("\n").map(line => { const row = JSON.parse(line); return [row.ticker, row]; }));
@@ -70,7 +72,7 @@ for (const [driver, width, height, ticker] of [
   [chromium, 1280, 820, "AIG"],
   [chromium, 1920, 1080, "BRK-B"],
   ...refreshed,
-]) {
+].filter(([, , , ticker]) => !carries.has(ticker))) {
   const touch = driver === webkit;
   const browser = await driver.launch(!touch && !process.env.CI ? { channel: "chrome" } : {});
   try {
@@ -172,7 +174,7 @@ for (const [driver, width, height, ticker] of [
       // A specialist memo can also cite the dated quote, which the page header shows instead.
       for (const label of citedLabels) if (label !== "Share price") assert(expanded.includes(label), ticker + " cites " + label + " outside the full evidence");
       if (ticker === "HIG") assert(expanded.includes("Combined ratio the 10-K states, Personal Insurance"));
-      if (ticker === "APO") assert(expanded.includes(atheneCrossCheck(row, current.asOf)));
+      if (ticker === "APO" && !["AFL", "GL", "MET", "PFG", "PRU"].some(t => carries.get(t)?.from === null)) assert(expanded.includes(atheneCrossCheck(row, current.asOf)));
       await fits();
       await press(all);
       assert.equal(await cells.count(), 0);

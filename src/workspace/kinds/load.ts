@@ -77,6 +77,7 @@ export function operatingPeerFigures(tickers: readonly string[]): Record<string,
       name: saved.name,
       kind: "operating",
       price: saved.price,
+      ...(saved.carriedAsOf ? { carriedAsOf: saved.carriedAsOf, carried: saved.carried } : {}),
       priceAsOf: saved.priceAsOf ?? SAVED_MULTIPLES_PRICE_DATE,
       figures: { priceEarnings, ...(priceToBook !== undefined ? { priceToBook } : {}), ...(dividendYield !== undefined ? { dividendYield } : {}) },
     };

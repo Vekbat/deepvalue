@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { KindWorkspace } from "@/components/workspace/KindWorkspace";
 import { resolveDataSources } from "@/data/sources";
-import { filingHold } from "@/data/universe/filingHolds";
+import { filingHold, savedRegisterDate } from "@/data/universe/filingHolds";
 import { heldFacts, specialistBrief, specialistEvidence } from "@/workspace/brief";
 import { specFor } from "@/workspace/kinds";
 import type { KindWorkspaceData } from "@/workspace/kinds/data";
@@ -24,6 +24,20 @@ const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("'", "
 const underwriting = (memo: ReturnType<typeof specialistBrief>) => memo.sections[0].paragraphs.join(" ");
 
 describe("a held specialist's brief", () => {
+  it("verifies the week count against the hold at week 13", async () => {
+    const loaded = await loadCompany("JPM", resolveDataSources({ DATA_MODE: "demo" }));
+    if (!loaded.ok || loaded.kind === "operating") throw Error("Expected JPM");
+    const data = loaded.data as KindWorkspaceData;
+    const hold = data.filingHold!;
+    const since = new Date(Date.parse(savedRegisterDate()) - 84 * 86_400_000).toISOString().slice(0, 10);
+    data.filingHold = { ...hold, carry: { since, from: { asOf: "2026-08-28", snapshot: "a".repeat(64), row: "b".repeat(64) },
+      reasons: [{ kind: "identity", symbol: "JPM", cik: "0000019617", listed: [], filing: null }], observed: "2026-08-28" } };
+    const page = renderToStaticMarkup(createElement(KindWorkspace, { data, initialView: "memo" }));
+    expect(page).not.toContain("Current model brief unavailable");
+    expect(page).toContain("The underwriting test");
+    expect(page).toContain("13 weeks");
+  });
+
   it.each([["JPM", "bank"], ["PGR", "insurer"]])("is the same on %s's page as in its saved brief", async (ticker, expected) => {
     const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }));
     if (!loaded.ok || loaded.kind === "operating") throw new Error(ticker + " did not open as a specialist");

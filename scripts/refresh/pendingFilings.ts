@@ -201,8 +201,15 @@ export const PendingFilings = z.strictObject({
       const keys = carry.reasons.map(carryKey);
       if (new Set(keys).size !== keys.length || keys.join() !== [...keys].sort().join()) fail(ticker + " duplicate or unsorted carry reasons");
       for (const reason of carry.reasons) {
-        if (reason.kind === "identity" && (!pinnedIdentity(reason.symbol, reason.cik) || workspaceTicker(reason.symbol, reason.cik) !== ticker))
-          fail(ticker + " carried for another issuer's SEC identity");
+        if (reason.kind === "identity") {
+          // A prior register still names the predecessor after a reviewed remap. Only accept its
+          // sole listed successor when both reviewed files now bind that CIK to this workspace.
+          const successor = reason.listed.length === 1 ? reason.listed[0].cik : undefined;
+          const remapped = successor && successor !== reason.cik && pinnedIdentity(reason.symbol, successor) &&
+            primary.get(successor) === ticker && !baseline.some(row => row.cik_str === Number(reason.cik));
+          if (!remapped && (!pinnedIdentity(reason.symbol, reason.cik) || workspaceTicker(reason.symbol, reason.cik) !== ticker))
+            fail(ticker + " carried for another issuer's SEC identity");
+        }
         if (reason.kind === "contained" && !filingContainment(reason.check)) fail(ticker + " carried for a containment of its model, not its filing data");
         if (reason.kind === "contained" && reason.rule && (reason.check.kind !== "report" || reason.check.report?.period === reason.rule.through))
           fail(ticker + " carried for a mapping rule its unread report does not run past");

@@ -97,7 +97,7 @@ export async function research(ticker: string, { holds = true }: { holds?: boole
     .sort((a, b) => b.filed.localeCompare(a.filed));
   const history = series(annual),
     quarters = series(company.quarterly);
-  const { priceSource, period } = savedMultiples(ticker) ?? {};
+  const { priceSource, period } = (quote ? savedMultiples(ticker) : null) ?? {};
   const base = {
     ticker,
     priceSource: priceSource ?? quote?.source ?? null,
