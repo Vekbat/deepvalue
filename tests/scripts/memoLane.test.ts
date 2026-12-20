@@ -13,7 +13,7 @@ import { replayDrafts, replayMarkdown } from "../../scripts/memos/replay";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { checkRewritten } from "../../scripts/memos/allowed.mjs";
 import {
-  approve, BASIS, config, fail, KEYS, mockDrafter, mockReviewer, NAMES, reject, reviewPayload, rewriteInput, SAVED, savedMemo, staleList, tickerOf, usage,
+  approve, BASIS, config, draftedMemo, fail, KEYS, mockDrafter, mockReviewer, NAMES, reject, reviewPayload, rewriteInput, SAVED, savedMemo, staleList, tickerOf, usage,
 } from "../helpers/memoLane";
 
 const TICKERS = ["A", "AAPL", "ABBV", "ABNB", "ABT", "ACGL", "ACN", "ADBE", "ADI", "ADM"];
@@ -347,7 +347,7 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
   });
 
   it("stores only the memo schema's fields from a draft", async () => {
-    const lane = await runLane(["AAPL", "ABBV"], mockDrafter((job, _a, ticker) => ({ id: job.id, ok: true, value: { ...savedMemo(ticker), injected: "x" }, usage: usage(5000, 3000) })));
+    const lane = await runLane(["AAPL", "ABBV"], mockDrafter((job, _a, ticker) => ({ id: job.id, ok: true, value: { ...draftedMemo(ticker), injected: "x" }, usage: usage(5000, 3000) })));
     expect(lane.result.decision).toBe("publish");
     expect(Object.keys(lane.result.records.AAPL!.memo)).toEqual(["headline", "summary", "sections", "caveats"]);
   });
@@ -487,7 +487,7 @@ describe("memo lane: drafts that failed the checks", () => {
     const [invented, fine] = ["AAPL", "ABBV"];
     const drafter = mockDrafter((job, attempt, ticker) => {
       if (attempt === 1 && ticker === invented) {
-        const memo = savedMemo(ticker);
+        const memo = draftedMemo(ticker);
         memo.sections[0]!.paragraphs[0] += " The model's value is $9,876.54 per share.";
         return { id: job.id, ok: true, value: memo, usage: usage(5000, 3000) };
       }
@@ -498,18 +498,22 @@ describe("memo lane: drafts that failed the checks", () => {
     expect(drafter.batches[0]![0]!.user).toBe(draftRequest(lane.stale.rewrite[invented!]!));
     const record = lane.drafts.records.find((r) => r.ticker === invented)!;
     expect(record.attempts.map((a) => a.kind)).toEqual(["checks", "ok"]);
-    expect(record.attempts[0]!.detail).toEqual(["figure: $9,876.54 is not in the facts"]);
+    // Where the figure is, that it has no fact id, and why no fact would do.
+    const invention = `figure: "required return. The model's value is $9,876.54" has no fact id, and $9,876.54 is not in the facts`;
+    expect(record.attempts[0]!.detail).toEqual([invention]);
     expect(record.attempts[0]!.memo!.sections[0]!.paragraphs[0]).toMatch(/\$9,876\.54 per share\.$/);
-    expect(record.attempts[1]!.memo).toBeUndefined();
+    // The draft that passed is kept with its ids, so a replay can check them again; the record holds it without them.
+    expect(record.attempts[1]!.memo).toEqual(draftedMemo(invented!));
+    expect(record.memo).toEqual(savedMemo(invented!));
 
     const replay = replayDrafts(lane.p, lane.drafts);
     expect(replay.memos.find((m) => m.ticker === invented)!.attempts).toEqual([
-      { attempt: 1, now: "fails", problems: ["figure: $9,876.54 is not in the facts"] },
+      { attempt: 1, now: "fails", problems: [invention] },
       { attempt: 2, now: "passes", problems: [] },
     ]);
     expect(replay.memos.find((m) => m.ticker === fine)!.attempts).toEqual([{ attempt: 1, now: "passes", problems: [] }]);
     expect(replay.classes).toEqual({});
-    expect(replayMarkdown(replay)).toContain(`- ${invented} draft 1: **fails**: figure: $9,876.54 is not in the facts`);
+    expect(replayMarkdown(replay)).toContain(`- ${invented} draft 1: **fails**: ${invention}`);
   });
 });
 

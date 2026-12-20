@@ -24,7 +24,7 @@ import { draft, plan, review, type StaleList } from "../../scripts/memos/lane";
 import { monthOf } from "../../scripts/memos/ledger";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import type { DraftProvider } from "../../scripts/memos/providers/types";
-import { compliantMemo, config, KEYS, mockReviewer, tickerOf, usage } from "../helpers/memoLane";
+import { compliantMemo, config, KEYS, mockReviewer, tickerOf, usage, withReaderIds } from "../helpers/memoLane";
 
 const ROOT = process.cwd();
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -79,7 +79,11 @@ async function laneRun(stale: StaleList, seed: string) {
   const p = plan({ config: cfg, stale, historical: set.historical, names, keys: KEYS, monthToDate: 0, openProposal: null, unsettled: null, seed, month: monthOf(now) });
   expect(p.decision, p.reasons.join(" ")).toBe("go");
   const drafter: DraftProvider = { async draft(jobs) {
-    return jobs.map((job) => ({ id: job.id, ok: true as const, value: compliantMemo(stale.rewrite[tickerOf(job)]!), usage: usage(5000, 3000) }));
+    // Written as LANE_RULES asks, with the id of each figure's fact after it.
+    return jobs.map((job) => {
+      const input = stale.rewrite[tickerOf(job)]!;
+      return { id: job.id, ok: true as const, value: withReaderIds(compliantMemo(input), input), usage: usage(5000, 3000) };
+    });
   } };
   const drafts = await draft(p, stale.rewrite, cfg, drafter, { deadline: new Date(now.getTime() + 3_600_000), classify: batchFailure, now: clock });
   const reviews = await review(p, drafts, stale.rewrite, cfg, mockReviewer().provider, { deadline: new Date(now.getTime() + 3_600_000), now: clock });

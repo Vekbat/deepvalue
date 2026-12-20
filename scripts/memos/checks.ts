@@ -18,7 +18,11 @@
 //   facts give a value for, and no method in it was withheld, unless the claim
 //   itself names an exception;
 // - no recommendation, rating, price target or forecast of the share price, and
-//   no order that names the issuer ("Hold AAPL", "Our rating is Strong Buy").
+//   no order that names the issuer ("Hold AAPL", "Our rating is Strong Buy");
+// - in a draft the memo lane asked for with fact ids ("$222.15 [F7]"), every
+//   figure has exactly one, and the fact it names states the figure and suits
+//   the words around it; every other check reads the draft without its ids,
+//   which is the memo that is reviewed and published (checkMarkedDraft).
 // Pure: no network, no files.
 // =============================================================================
 
@@ -474,8 +478,17 @@ export function whyNotFound(figure: string, prose: string, evidence: Evidence): 
 export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult {
   const parsed = MemoSchema.safeParse(candidate);
   if (!parsed.success) return { ok: false, problems: [{ rule: "shape", detail: "Not a memo in the form asked for" }] };
-  const memo = parsed.data;
+  const { problems } = everyCheck(parsed.data, evidence);
+  return { ok: problems.length === 0, problems };
+}
+
+/** A figure the reader found in no fact, and the problem that says so. */
+interface Unsupported { figure: string; spelled: boolean; problem: Problem }
+
+/** Every check on a memo, and which of its problems are figures the reader found in no fact. */
+function everyCheck(memo: Memo, evidence: Evidence): { problems: Problem[]; unsupported: Unsupported[] } {
   const problems: Problem[] = [];
+  const unsupported: Unsupported[] = [];
   const add = (rule: CheckRule, detail: string) => problems.push({ rule, detail });
 
   const all = parts(memo);
@@ -510,6 +523,7 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
   for (const figure of check.unsupported) {
     const said = spelled.has(figure) ? `"${spelled.get(figure)}" (${figure})` : figure;
     add("figure", `${said} ${whyNotFound(figure, prose, evidence)}`);
+    unsupported.push({ figure, spelled: spelled.has(figure), problem: problems.at(-1)! });
   }
   for (const date of unsupportedDates(memoText(memo), evidence)) add("date", `${date} is neither the close nor in a fact`);
   for (const date of laneDates(all.join("\n"), evidence)) add("date", `${date} is neither the close nor in a fact`);
@@ -521,7 +535,186 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
       for (const advice of adviceIn(sentence, evidence)) add("advice", advice);
     }
   }
-  return { ok: problems.length === 0, problems };
+  return { problems, unsupported };
+}
+
+// --- Fact ids after figures ------------------------------------------------------------------------------------------
+//
+// The lane shows the drafter each fact with an id ("- [F7] Share price, Dec 18, 2026: $222.15", lane.ts), and the
+// drafter writes the id of the fact each figure is copied from right after it: "$222.15 [F7]". The ids are removed
+// before anything else reads the memo: the reviewer, memos:check and the site read the text without them, and the
+// reader links each figure from the words around it, as it does for every published memo. So the id never decides a
+// citation and never relaxes a check. It adds one: the fact it names must state the figure, with its sign, currency,
+// scale and unit, and suit the words around it, read by the reader's own checks as if it were the only fact. The
+// reader, reading every fact, must still link the figure as today. It may link a figure to an earlier fact that states
+// the same amount and also suits the words, as it does for every published memo, and its link is the one published.
+// Where the id and the words disagree, the redraft is told which fact the id names, what that fact says, and what the
+// reader read instead.
+
+/** A fact's id as the lane's request shows it: [F1] is the first fact. */
+export const factId = (index: number) => `[F${index + 1}]`;
+/** An id as a draft writes it, with the spaces before it, which go with it. */
+const ID = /[ \t]*\[F(\d{1,4})\]/g;
+/** What could still be an id after the ids are removed ("[F 12]", "[f12]", "[F12, F13]", "[12]"): it would reach the reader. */
+const ID_LIKE = /\[\s*F?\s*\d|\bF\d{1,4}\]/i;
+const SCALE_WORD = "(?: ?(?:thousand|million|billion|trillion|bn|mm|mn|tn|m|b|k)\\b)";
+/** What may stand between a figure and its id: an accounting amount's closing parenthesis, and the figure's scale word. */
+const TAIL = new RegExp(`^\\)?${SCALE_WORD}?`, "i");
+/** The number in digits that ends just before an id the reader read no figure for: a count, a year, a name's digits. */
+const NUMBER_BEFORE = new RegExp(`(\\p{L})?(\\d[\\d,]*(?:\\.\\d+)?)\\)?${SCALE_WORD}?$`, "iu");
+
+export interface Ids { text: string; ids: { at: number; id: number }[] }
+
+/** A text without its ids, and where each one stood in what is left. */
+export function withoutIds(text: string): Ids {
+  const ids: Ids["ids"] = [];
+  let removed = 0;
+  const rest = text.replace(ID, (written: string, id: string, offset: number) => {
+    ids.push({ at: offset - removed, id: Number(id) });
+    removed += written.length;
+    return "";
+  });
+  return { text: rest, ids };
+}
+
+/** The memo as it is reviewed and published: every part without its ids. */
+export function unmarked(memo: Memo): Memo {
+  const strip = (text: string) => withoutIds(text).text;
+  return {
+    headline: strip(memo.headline), summary: strip(memo.summary),
+    sections: memo.sections.map((s) => ({ heading: strip(s.heading), paragraphs: s.paragraphs.map(strip) })),
+    caveats: memo.caveats.map(strip),
+  };
+}
+
+/** A few words of the text before a position, within its part of the memo, to say where in the draft a problem is. */
+const before = (text: string, at: number) => {
+  const from = Math.max(0, at - 40, text.lastIndexOf("\n", at - 1) + 1);
+  const words = text.slice(from, at).split(/\s+/);
+  return (from === at - 40 ? words.slice(1) : words).join(" ").trim();
+};
+
+/** What a figure's clause must and must not say, as a redraft is told. */
+const DESCRIBE = "name its measure, and its case and period where the label gives them, as the label does, in the same clause and " +
+  "before the figure; a clause runs to the next comma, semicolon, \"and\", \"while\", \"but\" or figure, and must name no other " +
+  "measure, case or period, before the figure or after it";
+
+/**
+ * Each id against the figure it follows, in the memo's text without its ids, read as memos:check and the site read it.
+ * Returns a line for every figure without exactly one id, or whose id names a fact that does not state it or does not
+ * suit the words around it; for every id that follows no figure; and which figures the reader found in no fact.
+ */
+function idProblems(marked: Memo, evidence: Evidence): { lines: string[]; unresolved: Set<string> } {
+  const { facts } = evidence;
+  const { text, ids } = withoutIds(memoText(marked));
+  const lines: string[] = [];
+  const unresolved = new Set<string>();
+  const named = (i: number) => `${factId(i)} "${facts[i]!.label}"`;
+  const valued = (i: number) => (facts[i]!.value.length <= 40 ? ` (${facts[i]!.value})` : "");
+  const span = facts.length ? `the facts run from [F1] to ${factId(facts.length - 1)}` : "there are no facts";
+  // Where the reader, reading the memo as if a fact were the only one, links a figure to it: the fact states the
+  // figure and suits the words around it. A fact the reader's peer check reads beside it stays beside it.
+  const method = facts.filter((f) => f.label === "Method");
+  const fits = new Map<number, Set<number>>();
+  const fitsAt = (fact: number) => {
+    let found = fits.get(fact);
+    if (!found) {
+      const at = new Set<number>();
+      memoSegments(text, { company: evidence.company, ticker: evidence.ticker, asOf: evidence.asOf, facts: [facts[fact]!, ...method] },
+        (start) => at.add(start));
+      fits.set(fact, (found = at));
+    }
+    return found;
+  };
+  const leftover = ID_LIKE.exec(text);
+  if (leftover) lines.push(`an id written another way after "${before(text, leftover.index)}": write each one as [F<number>], right after its figure`);
+  const percents = spelledPercents(text, evidence).spelled;
+  for (const [figure, phrase] of percents) {
+    if (!figure.endsWith(" points")) lines.push(`"${phrase}": write a figure in digits exactly as its fact does (${figure}), with its fact id after it`);
+  }
+  const taken = new Set<number>();
+  let at = 0;
+  for (const segment of memoSegments(text, evidence)) {
+    const start = at;
+    at += segment.text.length;
+    if (segment.kind !== "figure") continue;
+    const rest = text.slice(at);
+    const tail = TAIL.exec(rest)![0];
+    const mine = ids.flatMap((id, i) => !taken.has(i) && (id.at === at || id.at === at + tail.length || (tail.startsWith(")") && id.at === at + 1)) ? [i] : []);
+    for (const i of mine) taken.add(i);
+    // The figure as the draft wrote it: an accounting amount the reader did not read whole keeps its parentheses.
+    const prefix = segment.fact === null ? /[$£€¥₹₩]?\($/.exec(text.slice(0, start))?.[0] ?? "" : "";
+    const wrapped = prefix !== "" && rest.startsWith(")");
+    const shown = (prefix + segment.text + tail).trim();
+    const where = `"${before(text, start - prefix.length)} ${shown}`;
+    const core = wrapped ? prefix + segment.text + ")" : segment.text;
+    const scale = memoScale(wrapped ? rest.slice(1) : rest);
+    if (segment.fact === null) unresolved.add(segment.text);
+    if (mine.length !== 1) {
+      if (mine.length > 1) lines.push(`${where}" has ${mine.length} fact ids: give each figure the id of the one fact it is copied from`);
+      else if (segment.fact !== null) lines.push(`${where}" has no fact id: write the id of the fact it is copied from right after it (the words around it read as ${named(segment.fact)})`);
+      else lines.push(`${where}" has no fact id, and ${shown} ${whyNotFound(segment.text, text.slice(start - prefix.length), evidence)}`);
+      continue;
+    }
+    const cited = ids[mine[0]!]!.id - 1;
+    if (cited < 0 || cited >= facts.length) {
+      lines.push(`${where} [F${cited + 1}]": no fact has that id; ${span}`);
+      continue;
+    }
+    if (segment.fact !== null && [...fitsAt(cited)].some((p) => p >= start - 2 && p < at)) continue;
+    const states = lookAlone(core, [scale], { ...evidence, facts: [facts[cited]!] });
+    const id = `${where} ${factId(cited)}"`;
+    if (states?.as === "written") {
+      lines.push(`${id}: ${named(cited)} states it, but the words around it in the memo do not describe that fact` +
+        `${segment.fact !== null ? ` (they read as ${named(segment.fact)})` : ""}: ${DESCRIBE}`);
+    } else if (states?.as === "negative") {
+      lines.push(`${id}: ${named(cited)}${valued(cited)} is a negative amount; write it with its sign exactly as the fact does`);
+    } else {
+      const elsewhere = segment.fact === null ? lookAlone(core, [scale], evidence) : null;
+      const other = segment.fact ?? (elsewhere?.as === "written" ? facts.indexOf(elsewhere.fact) : -1);
+      lines.push(`${id}: ${named(cited)}${valued(cited)} does not state ${shown}. Copy each figure exactly as its fact writes it, ` +
+        `with its sign, currency, scale and unit, and never compute one${other >= 0 ? `; ${named(other)} states ${shown}` : ""}`);
+    }
+  }
+  // An id the reader read no figure for. A count it reads as a word, as it reads "5 years", needs no id; one that has
+  // an id must be in the fact it names.
+  for (const [i, id] of ids.entries()) {
+    if (taken.has(i)) continue;
+    const where = `"${before(text, id.at)} [F${id.id}]"`;
+    const number = NUMBER_BEFORE.exec(text.slice(0, id.at));
+    const cited = id.id - 1;
+    if (number && /^(?:19|20)\d\d$/.test(number[2]!)) lines.push(`${where}: a date or a year takes no fact id`);
+    else if (!number || number[1]) lines.push(`${where}: an id goes only right after a figure (and its scale word, if it has one)`);
+    else if (cited < 0 || cited >= facts.length) lines.push(`${where}: no fact has that id; ${span}`);
+    else if (!memoSegments(`${number[2]}.`, { company: evidence.company, asOf: evidence.asOf, facts: [facts[cited]!] }).some((s) => s.kind === "figure" && s.fact === 0)) {
+      lines.push(`${where}: ${named(cited)}${valued(cited)} does not state ${number[2]}`);
+    }
+  }
+  return { lines, unresolved };
+}
+
+/** A draft checked with its fact ids, and the memo it becomes without them: what is reviewed and published. */
+export interface MarkedCheck extends CheckResult { memo?: Memo }
+
+/**
+ * Every check on a draft written with fact ids: `checkDraft`'s checks on the memo without its ids, which is the text
+ * that is reviewed and published, and every id against the figure it follows. It passes only when both pass, so it
+ * rejects whatever `checkDraft` rejects. A figure the reader found in no fact is told about once, with what the fact
+ * its id names says.
+ */
+export function checkMarkedDraft(candidate: unknown, evidence: Evidence): MarkedCheck {
+  const parsed = MemoSchema.safeParse(candidate);
+  if (!parsed.success) return { ok: false, problems: [{ rule: "shape", detail: "Not a memo in the form asked for" }] };
+  const memo = unmarked(parsed.data);
+  const checks = everyCheck(memo, evidence);
+  const ids = idProblems(parsed.data, evidence);
+  const restated = new Set(checks.unsupported.filter((u) => !u.spelled && ids.unresolved.has(u.figure)).map((u) => u.problem));
+  const problems: Problem[] = [
+    ...checks.problems.filter((p) => p.rule === "shape"),
+    ...ids.lines.map((detail) => ({ rule: "figure" as const, detail })),
+    ...checks.problems.filter((p) => p.rule !== "shape" && !restated.has(p)),
+  ];
+  return { ok: checks.problems.length === 0 && ids.lines.length === 0, problems, memo };
 }
 
 /** The memo's problems as the lines a redraft is told about. */
