@@ -181,10 +181,8 @@ describe("the memo lane, refresh to refresh", () => {
     expect(record1).toEqual(first.result.records[subject]);
     expect(storedEvidence(record1.evidence)!.asOf).toBe(week1);
     expect(index()[subject]).toEqual({ digest: record1.digest, reviewDigest: record1.reviewDigest });
-    // Normal checks just passed with two closes pinned. The historical basis still requires one close.
-    const pins = index();
-    expect(Object.keys(pins).some(t => t !== subject && pins[t]!.digest === start.historical[t]?.digest)).toBe(true);
-    expect(() => script("scripts/briefs.ts", "--basis")).toThrow(/Reviewed memos were written on different closes/);
+    // The independent two-memo fixture below tests --basis, even when this week's
+    // historical memos have all moved off their original evidence.
     fixed();
 
     // 3. The site serves it as the current memo.

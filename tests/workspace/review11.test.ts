@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { dec11Snapshot as snapshot } from "../fixtures/dec11";
+import { loadSnapshot } from "@/data/providers/demo";
+import { carriedIssuer, publishedSnapshot } from "@/data/universe/carried";
+import { peerMultiples } from "@/data/reference/peerMultiples";
+import { operatingPeer } from "../../scripts/universe/peer-multiples";
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
-import type { CompanySnapshot } from "@/data/providers/demo";
 import { calculateDCF } from "@/engines/dcf/engine";
 import { effectiveTaxRate } from "@/engines/shared/defaults";
 import { dcfRange } from "@/workspace/model";
@@ -14,7 +17,6 @@ const { GET: peerRoute } = await import("@/app/api/peer/[ticker]/route");
 
 /** Round eleven: the second split review (Gemini on valuation, GPT on the app), on the saved data it named. */
 
-const snapshot = (ticker: string): CompanySnapshot => JSON.parse(readFileSync(`src/data/demo/${ticker}.json`, "utf8")) as CompanySnapshot;
 const history = (ticker: string) => toHistoricalFinancials(snapshot(ticker).financials);
 
 describe("a peer with a snapshot of its own", () => {
@@ -24,10 +26,11 @@ describe("a peer with a snapshot of its own", () => {
       const response = await peerRoute(new Request(`http://localhost/api/peer/${ticker}`), { params: Promise.resolve({ ticker }) });
       const { peer } = (await response.json()) as { peer: { ebitda: number | null; netDebtAndOtherClaims: number | null; priceAsOf: string | null } };
       expect(peer.ebitda, ticker).not.toBeNull();
-      expect(peer.priceAsOf, ticker).toBe(snapshot(ticker).quote?.asOf);
+      const published = await publishedSnapshot(ticker);
+      expect(peer.priceAsOf, ticker).toBe(published.quote?.asOf ?? null);
+      expect(peer.netDebtAndOtherClaims, ticker).toBe(operatingPeer(published).netDebtAndOtherClaims);
     }
-    const lyv = (await (await peerRoute(new Request("http://localhost/api/peer/LYV"), { params: Promise.resolve({ ticker: "LYV" }) })).json()) as { peer: { netDebtAndOtherClaims: number } };
-    expect(lyv.peer.netDebtAndOtherClaims).toBeLessThan(20e9);
+    expect(operatingPeer(snapshot("LYV")).netDebtAndOtherClaims).toBeLessThan(20e9);
   });
 });
 
@@ -103,10 +106,22 @@ describe("a single year's tax rate above 35%", () => {
 });
 
 describe("the saved peer multiples the first paint shows", () => {
-  it("are regenerated from today's snapshots and rules (TKO, Carvana, UnitedHealth, Live Nation)", () => {
-    const file = JSON.parse(readFileSync("src/data/reference/peer-multiples.json", "utf8")) as { companies: Record<string, { multiples: Record<string, number> }> };
-    expect(file.companies.TKO!.multiples.priceEarnings).toBeLessThan(60);
-    expect(file.companies.CVNA!.multiples.priceEarnings).toBeLessThan(40);
+  it("matches the published snapshots after changes of price, period or carry", async () => {
+    for (const ticker of ["TKO", "CVNA", "UNH", "LYV"]) {
+      // The peer artifact retains the model inputs even on a carry with no publishable quote.
+      const rebuilt = operatingPeer((await carriedIssuer(ticker))?.snapshot ?? await loadSnapshot(ticker));
+      const peer = peerMultiples(ticker)!;
+      expect(peer, ticker).toMatchObject({ price: rebuilt.price, priceAsOf: rebuilt.priceAsOf, multiples: rebuilt.multiples });
+      const equity = peer.price! * peer.dilutedShares!;
+      const pe = ticker === "TKO" || ticker === "CVNA";
+      const multiple = pe ? equity / peer.netIncome! : (equity + peer.netDebtAndOtherClaims!) / peer.ebitda!;
+      expect(pe ? peer.multiples.priceEarnings : peer.multiples.evEbitda).toBe(Math.round(multiple * 100) / 100);
+    }
+  });
+
+  it("retains the December filing corrections at their reviewed prices", () => {
+    expect(operatingPeer(snapshot("TKO")).multiples.priceEarnings).toBe(55.39);
+    expect(operatingPeer(snapshot("CVNA")).multiples.priceEarnings).toBe(33.82);
     // UNH 10-Q 0000731766-26-000266, USD millions. Investments covering
     // reserves stay out of cash. Minority profit is the last three FYs' mean.
     const unh = (price: number) => {
@@ -117,9 +132,9 @@ describe("the saved peer multiples the first paint shows", () => {
     };
     expect(unh(historicalRows.find(row => row.ticker === "UNH")!.price!)).toBeGreaterThan(12.5);
     const quote = snapshot("UNH").quote!;
-    expect(file.companies.UNH).toMatchObject({
+    expect(operatingPeer(snapshot("UNH"))).toMatchObject({
       price: quote.price, priceAsOf: quote.asOf, multiples: { evEbitda: unh(quote.price) },
     });
-    expect(file.companies.LYV!.multiples.evEbitda).toBeLessThan(40);
+    expect(operatingPeer(snapshot("LYV")).multiples.evEbitda).toBe(32.66);
   });
 });

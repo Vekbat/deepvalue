@@ -8,6 +8,7 @@ const ALL_COMPANIES = 60_000;
 describe("the first page's table of companies", () => {
   it("lists every company in the index once, with figures for each one that opens", async () => {
     const { screenRows } = await import("@/components/landing/screenData");
+    const { filingHold, withheldCarry, PRICED } = await import("@/data/universe/filingHolds");
     const { UNIVERSE } = await import("@/data/universe");
     const { UNIVERSE_COUNTS } = await import("@/data/universe/directory");
     const rows = await screenRows();
@@ -19,8 +20,12 @@ describe("the first page's table of companies", () => {
         expect(row.note).toBeTruthy();
         continue;
       }
-      expect(row.price).toBeGreaterThan(0);
-      expect(row.marketCap).toBeGreaterThan(0);
+      if (withheldCarry(filingHold(row.ticker))) {
+        for (const field of PRICED) if (field in row) expect(Reflect.get(row, field), field).toBeNull();
+      } else {
+        expect(row.price).toBeGreaterThan(0);
+        expect(row.marketCap).toBeGreaterThan(0);
+      }
       // A company valued on a different lens is not led by its DCF here, as on its own page.
       if (row.state === "lens" && row.value !== null) expect(row.method).toBe("Peer P/E");
       if (row.value !== null) expect(row.gap).toBeCloseTo(row.value / row.price! - 1, 3);
@@ -38,7 +43,8 @@ describe("the first page's table of companies", () => {
   it("gives each operating company the valuation its own page opens on, and the saved P/B and yield", async () => {
     process.env.DATA_MODE = "demo";
     const { modelRows, screenRows } = await import("@/components/landing/screenData");
-    const { filingHold, publishedRow } = await import("@/data/universe/filingHolds");
+    const { carriedRow, publishedSnapshot } = await import("@/data/universe/carried");
+    const { filingHold, publishedRow, withheldCarry } = await import("@/data/universe/filingHolds");
     const { loadWorkspace } = await import("@/workspace/load");
     const { evaluate } = await import("@/workspace/model");
     const { adjustedFinancials } = await import("@/workspace/adjustments");
@@ -64,17 +70,22 @@ describe("the first page's table of companies", () => {
       if (headline.value === null || headline.value <= 0) expect([model.value, model.gap], ticker).toEqual([null, null]);
       else expect(model.value, ticker).toBeCloseTo(headline.value, 2);
       if (headline.lead === "comps") expect(model.method, ticker).toBe(headline.multiple === "priceEarnings" ? "Peer P/E" : "Peer EV / EBITDA");
-      // The published row is that model row, or, for a withheld issuer, exactly its masked row: no value, method or gap.
+      // A carry publishes its prior row. An ordinary hold masks the model.
       const hold = filingHold(ticker);
       const row = rows.find((entry) => entry.ticker === ticker)!;
-      expect(row, ticker).toEqual(publishedRow(model, hold));
-      if (hold) expect([row.state, row.value, row.method, row.gap], ticker).toEqual(["review", null, null, null]);
+      const carried = await carriedRow<typeof row>(hold);
+      expect(row, ticker).toEqual(carried ?? publishedRow(model, hold));
+      if (hold && !carried) expect([row.state, row.value, row.method, row.gap], ticker).toEqual(["review", null, null, null]);
     }
     const { peerMultiples } = await import("@/data/reference/peerMultiples");
     const { returnOnEquity } = await import("@/components/landing/screenData");
     for (const row of rows.filter((entry) => entry.kind === "operating" && entry.state !== "closed")) {
       // A carried issuer's row is its last good release's (src/data/universe/carried.ts), so its figures are the
       // ones the peer file lists for it at that release's close (its `carried` entry), not this week's own figures.
+      if (withheldCarry(filingHold(row.ticker))) {
+        expect([row.priceToBook, row.dividendYield]).toEqual([null, null]);
+        continue;
+      }
       const saved = peerMultiples(row.ticker)!.multiples;
       // The generator rounds its companion figures for the saved file. Screens retain raw values.
       const book = row.priceToBook === null ? null : Math.round(row.priceToBook * 100) / 100;
@@ -82,9 +93,7 @@ describe("the first page's table of companies", () => {
       expect([book, yieldRate], row.ticker).toEqual([saved.priceToBook ?? null, saved.dividendYield ?? null]);
     }
     // Return on equity: the last twelve months' net income over common equity at the latest balance sheet.
-    const loaded = await loadWorkspace("KO");
-    if (!loaded.ok) throw new Error(loaded.failure.message);
-    const { company } = loaded.data;
+    const { financials: company } = await publishedSnapshot("KO");
     const income = company.ltm.incomeStatement!.netIncome!.value;
     const sheet = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1)!;
     const equity = sheet.totalStockholdersEquity!.value - (sheet.preferredStock?.value ?? 0);

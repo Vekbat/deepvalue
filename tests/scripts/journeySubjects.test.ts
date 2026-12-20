@@ -1,6 +1,9 @@
 // The release journeys (scripts/check) must run on any valid register: each picks a published subject with the data its
 // steps need, and fails only when none exists. The registers are fixtures (tests/fixtures/registers, every accession and
 // value invented); the rows are this build's models published through each register exactly as the build publishes them.
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 import saved from "@/data/universe/pending-filings.json";
@@ -40,16 +43,17 @@ async function release(register: FilingRegister) {
   })), date: date! };
 }
 
-// What each journey runs on: the Terminal's lead, the acceptance flows' subject, touch editing and saved cases, bank
+// Check the chosen issuer's qualifications on live data. Exercise ordering on controlled rows below.
+// What each journey runs on: the Terminal's lead, the acceptance flows' subject, bank
 // editing and desktop DCF editing.
 const cases: [string, unknown, string[]][] = [
-  ["an empty register", { schema: 1, asOf: "2026-12-11", issuers: [], releases: [] }, ["APD", "DIS", "AAPL", "JPM", "AAPL"]],
-  ["the populated fixture", populated, ["DIS", "DIS", "AAPL", "BAC", "AAPL"]],
-  ["an outside peer alone (ACHC)", outsidePeer, ["APD", "DIS", "AAPL", "JPM", "AAPL"]],
-  ["Air Products and Disney", airProductsDisney, ["TRMB", "TRMB", "AAPL", "JPM", "AAPL"]],
-  ["Apple, Visa and Qualcomm", appleVisaQualcomm, ["APD", "DIS", "MU", "JPM", "DIS"]],
-  ["Apple, Micron, Qualcomm and Visa", appleMicronQualcommVisa, ["APD", "DIS", "DIS", "JPM", "DIS"]],
-  ["eleven issuers with Apple", eleven, ["DIS", "DIS", "V", "BAC", "DIS"]],
+  ["an empty register", { schema: 1, asOf: "2026-12-11", issuers: [], releases: [] }, ["APD", "DIS", "JPM", "AAPL"]],
+  ["the populated fixture", populated, ["DIS", "DIS", "BAC", "AAPL"]],
+  ["an outside peer alone (ACHC)", outsidePeer, ["APD", "DIS", "JPM", "AAPL"]],
+  ["Air Products and Disney", airProductsDisney, ["TRMB", "TRMB", "JPM", "AAPL"]],
+  ["Apple, Visa and Qualcomm", appleVisaQualcomm, ["APD", "DIS", "JPM", "DIS"]],
+  ["Apple, Micron, Qualcomm and Visa", appleMicronQualcommVisa, ["APD", "DIS", "JPM", "DIS"]],
+  ["eleven issuers with Apple", eleven, ["DIS", "DIS", "BAC", "DIS"]],
 ];
 
 async function pick(input: unknown) {
@@ -61,14 +65,20 @@ async function pick(input: unknown) {
     subjects.bank(), subjects.dcf()];
   for (const ticker of picked) {
     expect(subjects.held.has(ticker), ticker).toBe(false);
-    expect(rows.find(row => row.ticker === ticker)?.value, ticker).not.toBeNull();
+    expect(rows.find(row => row.ticker === ticker)?.value, ticker).toBeGreaterThan(0);
   }
+  const touch = rows.find(r => r.ticker === picked[2])!;
+  const { financials } = JSON.parse(readFileSync("src/data/demo/" + touch.ticker + ".json", "utf8"));
+  expect([touch.kind, touch.state !== "lens", touch.valuation?.dcf != null, financials.currency])
+    .toEqual(["operating", true, true, "USD"]);
+  expect(financials.ltm.incomeStatement.date).toBe(financials.annual.incomeStatements.at(-1).date);
   return picked;
 }
 
 describe("release journey subjects", () => {
   it.each(cases)("run on %s", { timeout: 120_000 }, async (_, input, expected) => {
-    expect(await pick(input)).toEqual(expected);
+    const [lead, peer, , bank, dcf] = await pick(input);
+    expect([lead, peer, bank, dcf]).toEqual(expected);
   });
 
   // Whatever the saved register holds (the release on disk, which a weekly run rewrites), every journey has a subject.
@@ -95,15 +105,32 @@ describe("release journey subjects", () => {
   it("never picks an issuer the release publishes no value for", { timeout: 120_000 }, async () => {
     const register = PendingFilings.parse(appleMicronQualcommVisa) as FilingRegister;
     const { rows } = await release(register);
-    const subjects = journeySubjects(register, rows);
-    // Regression: with Apple, Micron, Qualcomm and Visa held, touch editing fell to Costco, which this release
-    // publishes no value for (excluded after its December special dividend).
-    const costco = rows.find(row => row.ticker === "COST")!;
-    expect([costco.kind, costco.value, subjects.held.has("COST")]).toEqual(["operating", null, false]);
-    const touch = subjects.touch();
-    expect(touch).not.toBe("COST");
-    const row = rows.find(r => r.ticker === touch)!;
-    expect([row.kind, row.value !== null, row.valuation?.dcf != null, row.state !== "lens"]).toEqual(["operating", true, true, true]);
+    // Run the real selector with fixed FY filings. Costco outranks Disney and qualifies
+    // for every requirement except its missing value, even after a live Q2 rollover.
+    const root = mkdtempSync(join(tmpdir(), "journey-"));
+    const script = "scripts/check/journeySubjects.cjs";
+    try {
+      cpSync(script, join(root, script));
+      mkdirSync(join(root, "src/data/demo"), { recursive: true });
+      for (const path of ["reference", "universe", "demo/peers.json"])
+        symlinkSync(resolve("src/data", path), join(root, "src/data", path));
+      for (const ticker of ["COST", "DIS", "AAPL"])
+        cpSync(resolve("tests/fixtures/dec11", ticker + ".json"), join(root, "src/data/demo", ticker + ".json"));
+      const fixture = require(join(root, script)) as { journeySubjects: typeof journeySubjects };
+      const disney = rows.find(r => r.ticker === "DIS")!;
+      const candidate = (ticker: string, marketCap: number) => ({
+        ...disney, ticker, marketCap, value: 100, state: "open", valuation: { ...disney.valuation!, dcf: 100 },
+      }) as Rows[number];
+      const costco = candidate("COST", 2);
+      const pool = [candidate("DIS", 1), costco, candidate("AAPL", 0.5)];
+      expect(fixture.journeySubjects({ ...register, issuers: [] }, pool).touch()).toBe("AAPL");
+      expect(fixture.journeySubjects(register, pool).touch()).toBe("COST");
+      costco.value = null;
+      expect(fixture.journeySubjects(register, pool).touch()).toBe("DIS");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+    const touch = journeySubjects(register, rows).touch();
     // Any issuer without a value fails every journey's test, whatever it would otherwise qualify for.
     const unvalued = rows.map(r => (r.ticker === touch || r.ticker === "JPM" || r.ticker === "DIS" || r.ticker === "APD")
       ? { ...r, value: null } : r);

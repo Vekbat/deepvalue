@@ -3,6 +3,7 @@
 // sources.
 
 import { managerValues, median } from "../../helpers/specialist";
+import { publishedPeers } from "../../helpers/publishedPeers";
 import insurers from "@/data/reference/kind-peer-figures.json";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { COVER_ROW } from "@/export/kinds/common";
@@ -37,11 +38,12 @@ describe("every saved sum-of-the-parts company's workbook", () => {
       expect(shown(cover.cells.get(`B${COVER_ROW.live}`))).toBe("—");
       expect(shown(cover.cells.get(`B${COVER_ROW.againstPrice}`))).toBe("—");
       expect(sheet.cells.get(address(PART_COLUMN.inSum, layout.againstRow))?.formula).toBeUndefined();
-      const prices = { BX: members.get("BX")!.snapshot.quote!.price, APO: members.get("APO")!.snapshot.quote!.price,
-        ARES: members.get("ARES")!.snapshot.quote!.price };
-      const life = insurers.companies;
+      const life = publishedPeers(insurers);
+      const prices = { BX: life.BX.price, APO: life.APO.price, ARES: life.ARES.price };
       const book = median([life.AFL, life.GL, life.MET, life.PFG, life.PRU].map(p => p.figures.priceToBookExAoci));
-      const expected = managerValues(prices, book).kkrPartial;
+      // A carried APO keeps its prior benchmark. A current APO uses the five published peers.
+      const athene = life.APO === insurers.companies.APO ? book : life.APO.figures.ownedInsurerMultiple;
+      const expected = managerValues(prices, athene).kkrPartial;
       same((m.results as PartsResults).valuation.bridge.perShare!, expected);
       same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.perShareRow))) as number, expected);
       same(shown(sheet.cells.get(address(PART_COLUMN.inSum, layout.differenceRow))) as number, 0);

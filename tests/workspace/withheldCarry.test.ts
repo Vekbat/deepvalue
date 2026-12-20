@@ -1,7 +1,7 @@
 // Review round 2, blocker 6: "a carry without a prior good snapshot is withheld with no fresh quote mixed in". SYY carried
 // for its SEC identity when the published release had already withheld it (its own failed check, at its Dec 8 values),
 // so there are no good values to carry (`from: null`). On a81ec276 its Terminal row, company API, peer API, Excel API and
-// company page all gave this week's $78.15 beside the withheld valuation. Now none gives a close, and the checks CI and
+// company page all gave this week's close ($78.15) beside the withheld valuation. Now none gives a close, and the checks CI and
 // the public receipt run reject one that does.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -15,7 +15,7 @@ import { resolveRequests } from "@/terminal/requests";
 import { GET as companyApi } from "@/app/api/company/[ticker]/route";
 import { GET as peerApi } from "@/app/api/peer/[ticker]/route";
 import { PendingFilings } from "../../scripts/refresh/pendingFilings";
-import { DEC8, DEC8_ROW, RELEASE, SYY_IDENTITY } from "../helpers/carriedFixture";
+import { committedCarries, DEC8, DEC8_ROW, RELEASE, SYY_IDENTITY } from "../helpers/carriedFixture";
 
 vi.mock("server-only", () => ({}));
 const FIXTURE = vi.hoisted(() => ({
@@ -34,7 +34,8 @@ Object.assign(FIXTURE.register, committed, { issuers: [...committed.issuers.filt
   checks: [{ kind: "sign", subject: "value", since: RELEASE }],
   carry: { since: RELEASE, reasons: [SYY_IDENTITY], from: null, observed: DEC8 },
 }].sort((a, b) => a.ticker.localeCompare(b.ticker)) });
-Object.assign(FIXTURE.store, { schema: 1, asOf: RELEASE, issuers: {} });
+// SYY has no values to keep; any other issuer the committed release carries keeps the ones the committed store holds.
+Object.assign(FIXTURE.store, { schema: 1, asOf: RELEASE, issuers: committedCarries(["SYY"]) });
 const register = FIXTURE.register as unknown as FilingRegister;
 const saved = JSON.parse(readFileSync("src/data/demo/SYY.json", "utf8"));
 const require = createRequire(import.meta.url);
@@ -45,7 +46,9 @@ const params = (ticker: string) => ({ params: Promise.resolve({ ticker }) });
 describe("SYY carried with no good values to keep", async () => {
   const parsed = PendingFilings.safeParse(register);
   if (!parsed.success) throw new Error(JSON.stringify(parsed.error.issues));
-  expect(saved.quote.price).toBe(78.15);
+  // This week's close ($78.15 on Dec 11, when the review ran), which no surface may give.
+  expect(saved.quote.asOf).toBe(RELEASE);
+  expect(saved.quote.price).toBeGreaterThan(0);
   const rows = (await buildSnapshot()).rows;
   const row = rows.find(r => r.ticker === "SYY")! as unknown as Record<string, unknown>;
 
@@ -73,5 +76,5 @@ describe("SYY carried with no good values to keep", async () => {
     if (!loaded.ok) throw new Error("SYY did not open");
     expect(loaded.data.quote).toBeNull();
     expect((loaded.data as { lens?: { filingHold?: FilingHold } }).lens?.filingHold?.carry?.from).toBeNull();
-  });
+  }, 30_000); // Renders the company page and calls three APIs; CI runners exceeded the 5 s default.
 });

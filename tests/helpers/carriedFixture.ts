@@ -23,10 +23,19 @@ export const DEC8_ROW = release.row;
 export const DEC8_RATE = release.riskFree;
 export const DEC8 = "2026-12-08";
 
-// Read from disk, not imported: a test that mocks the saved register still builds on the committed one.
+// Read from disk, not imported: a test that mocks the saved register or store still builds on the committed ones.
 const published = PendingFilings.parse(JSON.parse(readFileSync(join(__dirname, "../../src/data/universe/pending-filings.json"), "utf8")));
+const publishedStore = JSON.parse(readFileSync(join(__dirname, "../../src/data/universe/carried.json"), "utf8")) as CarriedStore;
 /** The committed release's date. */
 export const RELEASE = published.asOf;
+/**
+ * The values the committed store keeps for each issuer the committed register carries, other than `except`: a release that
+ * already carries members (the Dec 18 release carried five) publishes each from them, so a fixture that keeps the
+ * register's other carries keeps their stored values too.
+ */
+export function committedCarries(except: readonly string[] = []): CarriedStore["issuers"] {
+  return Object.fromEntries(Object.entries(publishedStore.issuers).filter(([ticker]) => !except.includes(ticker)));
+}
 
 /** The identity reason: the SEC directory lists SYY under its successor's CIK, not the one pinned for it. */
 export const SYY_IDENTITY = {
@@ -35,7 +44,8 @@ export const SYY_IDENTITY = {
 
 /**
  * The committed register with SYY carried since `since` from the Dec 8 release, its held headline that release's, and
- * the matching store, as the release dated `asOf` publishes them (a later `asOf`: the carry continuing).
+ * the matching store, as the release dated `asOf` publishes them (a later `asOf`: the carry continuing). Any other issuer
+ * the committed register carries stays carried, from the values the committed store keeps for it.
  */
 export function carriedSyy(asOf: string = RELEASE, since: string = RELEASE): { register: FilingRegister; store: CarriedStore } {
   const issuer = {
@@ -47,6 +57,6 @@ export function carriedSyy(asOf: string = RELEASE, since: string = RELEASE): { r
   const register = PendingFilings.parse({
     ...published, asOf, issuers: [...published.issuers.filter(i => i.ticker !== "SYY"), issuer].sort((a, b) => a.ticker.localeCompare(b.ticker)),
   }) as FilingRegister;
-  const store: CarriedStore = { schema: 1, asOf, issuers: { SYY: { company: DEC8_COMPANY, row: DEC8_ROW, riskFree: DEC8_RATE } } };
+  const store: CarriedStore = { schema: 1, asOf, issuers: { ...committedCarries(["SYY"]), SYY: { company: DEC8_COMPANY, row: DEC8_ROW, riskFree: DEC8_RATE } } };
   return { register, store };
 }

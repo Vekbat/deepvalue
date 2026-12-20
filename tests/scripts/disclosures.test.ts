@@ -1,3 +1,5 @@
+import { dec11Snapshot } from "../fixtures/dec11";
+import reitLines from "../fixtures/dec11/reit-lines.json";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,9 +28,9 @@ describe("specialist filing review",()=>{
   });
 
   it("retains June's HST event only when September's declared total matches the regular dividend",()=>{
-    const rows = read("sector/text/reit-lines.json");
+    const rows = reitLines;
     const figures = textFiguresIn("reit-lines.json",rows).filter(f=>f.ticker==="HST");
-    const c = lookup("HST");
+    const c = dec11Snapshot("HST").financials;
     const snapshots = new Map([["HST",c]]);
     expect(staleTextFigures(figures,snapshots)).toMatchObject([{period:"2026-06-30",latest:"2026-09-30",figure:"specialDividend"}]);
     expect(unresolvedStale(figures,snapshots)).toEqual([]);
@@ -72,7 +74,9 @@ describe("specialist filing review",()=>{
     const file:LensFiguresFile=read("reference/lens-figures.json");
     const peers=read("reference/peer-multiples.json");
     const ford=peers.companies.F;
-    peers.carried={F:{...ford,carriedAsOf:ford.priceAsOf}};
+    // Ford carried beside whatever the committed release carries itself (the Dec 18 release carried DE, whose industrial
+    // multiple this check reads from its carried entry).
+    peers.carried={...peers.carried,F:peers.carried?.F ?? {...ford,carriedAsOf:ford.priceAsOf}};
     ford.price+=0.01;
     ford.ebitda*=2;
     expect(()=>verifyLensMultiples(file,peers)).not.toThrow();
@@ -124,7 +128,7 @@ describe("specialist filing review",()=>{
     for(const {multiple} of Object.values(file.captives)) {
       expect(multiple.priceDate).toEqual(peers.priceDate);
       for(const row of multiple.eligible) {
-        const peer=peers.companies[row.ticker];
+        const peer=peers.carried?.[row.ticker] ?? peers.companies[row.ticker];
         if(row.exArm) {
           expect(row.exArm).toContain("("+peer.price+" × ");
           expect(row.exArm).toContain("0000038009-26-000095");

@@ -1,3 +1,4 @@
+import { publishedPeers } from "./publishedPeers";
 import { vi } from "vitest";
 import prices from "@/data/reference/peer-multiples.json";
 import { resolveDataSources } from "@/data/sources";
@@ -41,15 +42,16 @@ type Subject = keyof typeof members;
 
 // Independent EV / EBITDA calculation. Interpolate on sorted raw observations,
 // then subtract the subject's own claims once before dividing by diluted shares.
-export function peerEstimate(ticker: Subject, excluded: string | null = null, quantile = 0.5, inputs: typeof dec8Inputs = prices.companies) {
+export function peerEstimate(ticker: Subject, excluded: string | null = null, quantile = 0.5, inputs?: typeof dec8Inputs) {
+  const peers = inputs ?? publishedPeers(prices);
   const multiples = members[ticker].filter(t => t !== excluded).map((t) => {
-    const p = inputs[t];
+    const p = peers[t];
     return (p.price * p.dilutedShares + p.netDebtAndOtherClaims) / p.ebitda;
   }).sort((a, b) => a - b);
   const index = quantile * (multiples.length - 1);
   const weight = index - Math.floor(index);
   const multiple = (1 - weight) * multiples[Math.floor(index)] + weight * multiples[Math.ceil(index)];
-  const subject = inputs[ticker];
+  const subject = (inputs ?? prices.companies)[ticker];
   const price = (multiple * subject.ebitda - subject.netDebtAndOtherClaims) / subject.dilutedShares;
   return { multiple, price, n: multiples.length };
 }

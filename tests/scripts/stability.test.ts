@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { currentComps, historicalComps } from "../helpers/refreshPeers";
 import { historicalDcf, newmontChange, rollingDcf } from "../fixtures/dec2026";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -13,6 +15,17 @@ import { assembleWorkspace } from "@/workspace/load";
 import { evaluate } from "@/workspace/model";
 
 vi.mock("server-only", () => ({}));
+// The classification, discount-rate and threshold examples are one historical release.
+// headlineOf rebuilds Take-Two's five peers directly from their filings, even
+// when the independent median reads the peer artifact. Use the same close for both.
+vi.mock("@/data/providers/demo", async original => {
+  const { dec11Snapshot } = await import("../fixtures/dec11");
+  return { ...await original<typeof import("@/data/providers/demo")>(), loadSnapshot: async (ticker: string) => dec11Snapshot(ticker) };
+});
+vi.mock("@/data/reference/yields.json", () => import("../fixtures/dec11/yields.json"));
+vi.mock("@/data/reference/betas.json", () => import("../fixtures/dec11/betas.json"));
+vi.mock("@/data/reference/peer-multiples.json", () => import("../fixtures/dec11/peer-multiples.json"));
+vi.mock("@/data/universe/companies.json", () => import("../fixtures/dec11/companies.json"));
 const { extremeReason, headlineOf, knifeEdge, knifeEdgeReason, STABILITY_SWING } = await import("../../scripts/universe/stability");
 
 /**
@@ -163,14 +176,20 @@ describe("comparables that give no positive value are not meaningful", () => {
 });
 
 describe("the DCF's driver for a headline outside half to twice the price", () => {
+  // Each company as the Dec 11 release saved it, statements and close (tests/fixtures/stability, byte for byte): the gaps
+  // are measured against the price, so a later close reorders them (PulteGroup at the Dec 18 close of $113.96 traded at
+  // 8.6x EBITDA, and the market multiple became its largest gap). The market inputs are frozen at Dec 11 too.
+  const saved = (ticker: string) => JSON.parse(readFileSync(join(__dirname, "../fixtures/stability", ticker + "-2026-12-11.json"), "utf8")) as
+    Awaited<ReturnType<typeof loadSnapshot>>;
   it("names the largest gap for PulteGroup (margin path) and Kraft Heinz (discount rate)", async () => {
     const driver = async (ticker: string) => {
-      const snapshot = await loadSnapshot(ticker);
+      const snapshot = saved(ticker);
+      expect([snapshot.quote?.asOf, snapshot.financials.identity.ticker]).toEqual(["2026-12-11", ticker]);
       const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
       const results = evaluate(adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments), snapshot.quote, data.defaults);
       return dcfGapDriver({ results, quote: snapshot.quote });
     };
     expect(await driver("PHM")).toMatchObject({ driver: "margin", text: expect.stringMatching(/^the forecast's EBITDA margin rises from 15\.6% /) });
-    expect(await driver("KHC")).toMatchObject({ driver: "discountRate", text: expect.stringMatching(/^the discount rate is 6\.\d%/) });
+    expect(await driver("KHC")).toMatchObject({ driver: "discountRate", text: "the discount rate is 6.7%, 4.2 points above terminal growth" });
   });
 });

@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { filingHold } from "@/data/universe/filingHolds";
 import baseline from "../../scripts/refresh/issuer-baseline.json";
 import { probeSec, probeSuccessors, SecProbeReport } from "../../scripts/refresh/secProbe";
 
@@ -77,15 +78,18 @@ it("reports missing, reassigned and ambiguous symbols, including normalized shar
 });
 
 it("holds the release when more symbols are unconfirmed than the containment limit allows", async () => {
-  const gone = new Set(rows.slice(0, 11).map(r => r.ticker));
+  // The limit counts distinct issuers, even for multiple share classes.
+  const held = new Set(rows.filter(r => filingHold(r.ticker)).map(r => r.cik_str));
+  const fresh = rows.filter((r, i) => !held.has(r.cik_str) && rows.findIndex(s => s.cik_str === r.cik_str) === i);
+  const gone = new Set(fresh.slice(0, 11).map(r => r.ticker));
   const body = directory(rows.filter(r => !gone.has(r.ticker)));
   const report = await probeSec(vi.fn(async () => response(body)));
-  expect(report).toMatchObject({ success: false, invalid: true, retryable: false, matched: 526,
+  expect(report).toMatchObject({ success: false, invalid: true, retryable: false, matched: rows.length - 11,
     error: "Missing, changed or ambiguous SEC issuers", blockers: [...gone] });
   expect(report.identities).toBeUndefined();
-  const ten = new Set(rows.slice(0, 10).map(r => r.ticker));
+  const ten = new Set(fresh.slice(0, 10).map(r => r.ticker));
   const within = await probeSec(vi.fn(async () => response(directory(rows.filter(r => !ten.has(r.ticker))))));
-  expect(within).toMatchObject({ success: true, error: null, matched: 527 });
+  expect(within).toMatchObject({ success: true, error: null, matched: rows.length - 10 });
   expect(within.identities).toHaveLength(10);
 });
 

@@ -56,11 +56,12 @@ vi.mock("@/data/universe/carried", async (original) => {
     carriedIssuer: (ticker: string, register?: FilingRegister, store?: CarriedStore) => actual.carriedIssuer(ticker, register, store ?? FIXTURE.store) };
 });
 
-// The Dec 11 release's SYY: the saved company file and Terminal row with a fixture close, 3.21 below the saved one.
+// The Dec 11 release's SYY: the saved company file and Terminal row with a fixture close, 3.21 below the saved one, dated
+// Dec 11 (the saved file's own close is whichever release is committed).
 const text = readFileSync("src/data/demo/SYY.json", "utf8");
 const savedFile = JSON.parse(text);
 const close = Math.round((savedFile.quote.price - 3.21) * 100) / 100;
-const company = JSON.stringify({ ...savedFile, quote: { ...savedFile.quote, price: close } });
+const company = JSON.stringify({ ...savedFile, quote: { ...savedFile.quote, price: close, asOf: "2026-12-11" } });
 const model = (await modelRows()).find((r) => r.ticker === "SYY")!;
 const row = JSON.parse(JSON.stringify(enrich({ ...model, price: close, gap: model.value === null ? null : model.value / close - 1 },
   savedFile.financials, savedFile.financials.identity.cik)));

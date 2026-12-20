@@ -6,6 +6,7 @@ import { MarketDetail } from "@/components/landing/MarketDetail";
 import { ValuationHero, ValuationAnalysis } from "@/components/tabs/ValuationAnalysis";
 import { WorkspaceProvider } from "@/components/workspace/WorkspaceProvider";
 import { resolveDataSources } from "@/data/sources";
+import { carriedRow } from "@/data/universe/carried";
 import { filingHold } from "@/data/universe/filingHolds";
 import { loadWorkspace } from "@/workspace/load";
 import { perShare, signedPercent } from "@/workspace/format";
@@ -42,6 +43,14 @@ describe("market map to valuation", () => {
       const math = render(createElement(ValuationAnalysis, { onOpen: vi.fn() }));
       expect(detail).toContain(`/company/${ticker}`);
       const hold = filingHold(ticker);
+      const carried = await carriedRow<typeof row>(hold);
+      if (carried) {
+        expect(row).toEqual(carried);
+        expect(detail).toContain("Not updated");
+        expect(detail).toContain('data-carried="' + hold!.carry!.from!.asOf + '"');
+        expect(detail).toContain(perShare(carried.price));
+        return;
+      }
       if (hold) {
         // Withheld pending SEC review this release (src/data/universe/pending-filings.json): the map shows no current
         // value. Its page shows the hold notice in place of the hero; tests/workspace/heldValuationScan.test.ts scans it.

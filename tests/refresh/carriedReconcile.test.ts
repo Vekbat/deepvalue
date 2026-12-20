@@ -48,8 +48,10 @@ beforeAll(async () => {
   // SYY as a peer, exactly as peer-multiples.ts writes it from the stored Dec 8 company file.
   const read = await peerSnapshots(fixture.register, fixture.store)("SYY.json");
   carriedPeer = operatingPeer(read.snapshot, read.carried) as unknown as Record<string, unknown>;
-  Object.assign(FIXTURE.peers, { ...committed, carried: { SYY: carriedPeer } });
+  Object.assign(FIXTURE.peers, carriedFile());
 });
+/** The committed peer file with SYY carried beside whatever the committed release carries itself. */
+const carriedFile = () => ({ ...committed, carried: { ...committed.carried, SYY: carriedPeer } });
 
 describe("the reconciliation with SYY carried from Dec 8", () => {
   it("passes: SYY publishes its Dec 8 row, its own model is audited at this week's close, and its peers see it at Dec 8", { timeout: 300_000 }, async () => {
@@ -64,17 +66,19 @@ describe("the reconciliation with SYY carried from Dec 8", () => {
   });
 
   it("rejects a peer file whose own SYY figures are the carried ones (the round-2 layout)", { timeout: 300_000 }, async () => {
+    // SYY's carried figures in its own place, and no carried entry for it (the committed release's other carries stay).
     const { carried: _carried, ...rest } = committed;
-    void _carried;
+    const { SYY: _syy, ...others } = (_carried ?? {}) as Record<string, unknown>;
+    void _syy;
     for (const key of Object.keys(FIXTURE.peers)) delete (FIXTURE.peers as Record<string, unknown>)[key];
-    Object.assign(FIXTURE.peers, { ...rest, companies: { ...committed.companies, SYY: carriedPeer } });
+    Object.assign(FIXTURE.peers, { ...rest, companies: { ...committed.companies, SYY: carriedPeer }, ...(Object.keys(others).length ? { carried: others } : {}) });
     try {
       const report = await reconcile(await buildSnapshot());
       expect(report.ok).toBe(false);
       expect(report.issues.filter(i => i.ticker === "SYY").map(i => i.gate)).toEqual(expect.arrayContaining(["shares", "enterprise"]));
     } finally {
       for (const key of Object.keys(FIXTURE.peers)) delete (FIXTURE.peers as Record<string, unknown>)[key];
-      Object.assign(FIXTURE.peers, { ...committed, carried: { SYY: carriedPeer } });
+      Object.assign(FIXTURE.peers, carriedFile());
     }
   });
 });

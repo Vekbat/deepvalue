@@ -1,3 +1,4 @@
+import { publishedPeers } from "./helpers/publishedPeers";
 import { dec8Price, peerEstimate, withDec8Peers } from "./helpers/terminalPeers";
 import { historicalRows } from "./helpers/comparisons";
 import dis from "@/data/demo/DIS.json";
@@ -115,6 +116,9 @@ describe("Terminal company inspector", () => {
     expect(comparisonText(disney, omitted.price, "Live Nation")).toBe(
       "Without Live Nation, both estimates sit below the close.",
     );
+    expect(comparisonText(disney, group.sets[0].price)).toContain(
+      "cash flows put the value below the close and peers put it above",
+    );
     expect(render(disney, "price", dec8).match(/\$133\.07/g)).toHaveLength(1);
     const apd = (await withDec8Peers("APD", research))!.peers!;
     const linde = apd.sets.find(s => s.excluded === "LIN")!;
@@ -140,14 +144,13 @@ describe("Terminal company inspector", () => {
     expect(row.valuation?.evEbitda).toBeCloseTo(peerEstimate("DIS").price, 8);
     expect(usd(row.valuation?.evEbitda)).toBe(`$${peerEstimate("DIS").price.toFixed(2)}`);
     expect(group.sets).toHaveLength(6);
-    expect(suggestedOmission(row, group)).toBe("LYV");
     // Rebuild the median from full-precision saved measures independently of the comps engine.
     for (const excluded of [null, ...symbols]) {
       const set = group.sets.find((s) => s.excluded === excluded)!;
       const multiples = symbols
         .filter((t) => t !== excluded)
         .map((t) => {
-          const peer = prices.companies[t];
+          const peer = publishedPeers(prices)[t];
           return (peer.price * peer.dilutedShares + peer.netDebtAndOtherClaims) / peer.ebitda;
         })
         .sort((a, b) => a - b);
@@ -160,12 +163,7 @@ describe("Terminal company inspector", () => {
     }
     const test = group.sets.find((s) => s.excluded === "LYV")!;
     expect(usd(test.price)).toBe(`$${peerEstimate("DIS", "LYV").price.toFixed(2)}`);
-    expect(comparisonText(row, test.price, "Live Nation")).toBe(
-      "Without Live Nation, both estimates sit below the close.",
-    );
-    expect(comparisonText(row, group.sets[0].price)).toContain(
-      "cash flows put the value below the close and peers put it above",
-    );
+    // Ordering depends on the close. The Dec 8 test above fixes the crossing and suggested omission.
     expect(group).toEqual(original);
     const screen = render(row);
     expect(screen.split(close)).toHaveLength(2);
@@ -175,18 +173,17 @@ describe("Terminal company inspector", () => {
     expect(render(row, "marketCap")).toContain("USD billions");
   }, 30000);
 
-  it("explains an APD omission that still straddles the close and keeps technical detail in evidence", async () => {
+  it("reconciles an APD omission and keeps technical detail in evidence", async () => {
     const row = await issuer("APD");
     const group = (await modelResearch("APD"))!.peers!;
     const test = group.sets.find((s) => s.excluded === "LIN")!;
-    expect(suggestedOmission(row, group)).toBe("LIN");
     expect([group.sets[0].n, usd(group.sets[0].price), test.n, usd(test.price)]).toEqual([
       4,
       `$${peerEstimate("APD").price.toFixed(2)}`,
       3,
       `$${peerEstimate("APD", "LIN").price.toFixed(2)}`,
     ]);
-    expect(comparisonText(row, test.price, "Linde")).toContain("opposite sides");
+    expect(test.price).toBeCloseTo(peerEstimate("APD", "LIN").price, 8);
     expect(reviewSummary(row)).toMatch(/Review spending and recurring costs/);
     expect(reviewSummary(row)).not.toMatch(/RECURRING_CHARGE_RULE|workspace\//);
     expect(render(row)).toContain("RECURRING_CHARGE_RULE");

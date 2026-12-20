@@ -146,11 +146,15 @@ describe("an issuer's own failure (plan P4)", () => {
     for (const ticker of [changer, "PGR"]) {
       const named = review.findings.filter((f) => f.security === ticker);
       const issuer = register.issuers.find((i) => i.ticker === ticker)!;
-      // Model review, or SEC and model review where a filing holds it too, then each check, then each filing.
+      // Model review, or SEC and model review where a filing holds it too, then each check, then each filing; and each
+      // filing the published register's review released on the filed statements (the Dec 18 register released two of
+      // Progressive's 8-Ks).
       expect(named[0].reason).toBe("withheld pending " + heldFor(issuer) + ". " + heldValuation(issuer.held));
       expect(named.filter((f) => f.reason.startsWith("contained: ")).map((f) => f.reason))
         .toEqual(issuer.checks!.map((c) => "contained: " + containmentText(c)));
-      expect(named.length).toBe(1 + issuer.checks!.length + issuer.events.length);
+      const released = register.releases.filter((r) => r.ticker === ticker);
+      expect(named.filter((f) => f.reason.includes(" on the filed statements: ")).length).toBe(released.length);
+      expect(named.length).toBe(1 + issuer.checks!.length + issuer.events.length + released.length);
       // Never a value this run computed (audit N3): the only figure is the published one.
       expect(named.every((f) => f.next === null)).toBe(true);
     }
