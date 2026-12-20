@@ -76,5 +76,5 @@ describe("SYY carried with no good values to keep", async () => {
     if (!loaded.ok) throw new Error("SYY did not open");
     expect(loaded.data.quote).toBeNull();
     expect((loaded.data as { lens?: { filingHold?: FilingHold } }).lens?.filingHold?.carry?.from).toBeNull();
-  });
+  }, 30_000); // Renders the company page and calls three APIs; CI runners exceeded the 5 s default.
 });
