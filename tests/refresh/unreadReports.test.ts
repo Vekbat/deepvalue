@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import type { CompanyFinancials } from "@/data/model";
-import { applyReports, containedFailure, readableReports, reportTicker } from "../../scripts/refresh/liveFilings";
+import { applyReports, checkMapped, containedFailure, newExceptions, readableReports, reportTicker } from "../../scripts/refresh/liveFilings";
 import { ReviewHold } from "../../scripts/refresh/holds";
 import { Activity, inspectActivity, reportKey, reviewCounts, unreadReports } from "../../scripts/refresh/secActivity";
 import type { PeriodicTarget } from "../../scripts/refresh/submissionWindow";
@@ -364,7 +364,12 @@ describe("coverage integrity before a proposal can become next week's baseline",
   it("accepts equal instants with different precision in the filing reference", () => {
     const f = mapped();
     Object.assign(f.filings.at(-1)!, { accepted: read.accepted.replace(".000Z", "Z") });
-    expect(apply(f).reports).toHaveLength(1);
+    expect(checkMapped("MSFT", f, main(), listed.changes[0] as never, session)).toBeNull();
+    // The fixture re-dates MSFT's last quarter without its balance sheet, which the reconciliation would reject: since
+    // Dec 20 applyReports leaves such statements unread and contains the member, instead of the reconciliation stopping
+    // the whole release (liveFilings.ts newExceptions).
+    expect(newExceptions("MSFT", f, main())).toEqual(["history 2026-12-12", "latest.balance 2026-12-12"]);
+    expect(apply(f)).toMatchObject({ reports: [], unchanged: true });
     expect(backedCoverage("MSFT", f, main(), [read], session)?.covers?.period).toBe(read.period);
     Object.assign(f.filings.at(-1)!, { accepted: read.accepted.replace(".000Z", ".0001Z") });
     expect(() => backedCoverage("MSFT", f, main(), [read], session)).toThrow("citation differs");
