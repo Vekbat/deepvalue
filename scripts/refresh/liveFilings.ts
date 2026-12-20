@@ -21,6 +21,7 @@ import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { backedCoverage } from "./coverage";
 import { pastRule } from "./overrideGuards";
 import { pastReviewText } from "./reviewedFigures";
+import { Audit, statements } from "./reconcileStatements";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
@@ -181,6 +182,23 @@ export function checkMapped(ticker:string,f:CompanyFinancials,old:CompanyFinanci
   return null;
 }
 
+/**
+ * The reconciliation findings a member's mapped statements (`f`) raise that its saved statements (`old`) do not, as
+ * "gate period": each a statement the reconciliation (reconcile.ts, reconcileStatements.ts `statements`) would stop the
+ * whole release on, because no reviewed exception on record (reconcileLimits.ts `known`) matches it. A new period's
+ * unexplained cash movement needs a new exception, and a report can change the fingerprint of one on record (the
+ * statement set a history gate exception pins, the latest balance sheet, the sources of the latest annual cash lines).
+ */
+export function newExceptions(ticker:string,f:CompanyFinancials,old:CompanyFinancials):string[] {
+  const findings=(c:CompanyFinancials)=>{
+    const a=new Audit(ticker,c.ltm.incomeStatement?.date ?? "");
+    statements(a,c);
+    return a.issues.map(i=>i.gate+" "+i.period);
+  };
+  const before=new Set(findings(old));
+  return [...new Set(findings(f))].filter(i=>!before.has(i)).sort();
+}
+
 type Readable=ReturnType<typeof checkActivity>["reports"][number];
 /**
  * Apply each report the mapping step read to the issuer's saved statements (`snapshots` for members, `outside` for
@@ -206,7 +224,15 @@ export function applyReports(filed:readonly Readable[],updates:Updates,failed:re
   for(const report of reports) {
     const t=reportTicker(report), f=updates[t], rows=t in snapshots?snapshots:outside;
     assert(rows[t],t+" has no saved statements to map a report into");
-    const mismatch=checkMapped(t,f,rows[t],report,session);
+    // A member's report that would need a reconciliation exception not on record waits for that review: read, it would
+    // stop the whole release at the reconciliation; unread, the member is contained and carried (Dec 18 2026: GIS, ORCL
+    // and SNPS). Audited only once checkMapped accepts the statements as this report's. An outside peer is not reconciled.
+    const {form,period}=report.reports[0].target;
+    const unreconciled=()=>{
+      const found=rows===snapshots ? newExceptions(t,f,rows[t]) : [];
+      return found.length ? t+" "+form+" for "+period+" needs a reviewed reconciliation exception ("+found.join(", ")+")" : null;
+    };
+    const mismatch=checkMapped(t,f,rows[t],report,session) ?? unreconciled();
     if(mismatch) {
       console.error(t,"mapped report not applied:",mismatch);
       unmapped.push({ticker:t,subject:"mapping",report:report.reports[0].target});

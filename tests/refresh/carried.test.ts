@@ -31,7 +31,8 @@ import {
 } from "../../scripts/refresh/carried";
 import { contain, savedSourceIssue, type Unmapped, unmappedIssue, verifyContainment } from "../../scripts/refresh/containment";
 import { ReviewHold } from "../../scripts/refresh/holds";
-import { applyReports, checkActivity } from "../../scripts/refresh/liveFilings";
+import { applyReports, checkActivity, newExceptions } from "../../scripts/refresh/liveFilings";
+import { backedCoverage } from "../../scripts/refresh/coverage";
 import { checkCarriedRow, checkCarriedStore } from "../../scripts/refresh/manifest";
 import { overrideHolds, pinnedPeriods } from "../../scripts/refresh/overrideGuards";
 import { carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, SOURCE_DATES } from "../../scripts/refresh/pendingFilings";
@@ -547,14 +548,20 @@ describe("a member PR #44 contains for its own filing data", () => {
     const target: Unmapped["report"] = { cik: old.identity.cik, accession: "0001104659-26-138268", form: "10-K",
       filed: "2026-12-17", accepted: "2026-12-17T16:13:02.000Z", period: "2026-11-01" };
     expect(session).toBe("2026-12-18");
-    // The mapping step's statements for it, which tie and cover the report: on e020512b applyReports read them.
+    // The mapping step's statements for it: the new fiscal year, its revenue cited to the 10-K, which covers the report.
     const mapped = structuredClone(old);
     mapped.filings.push({ accession: target.accession, form: target.form, filed: target.filed, accepted: target.accepted });
-    const revenue = mapped.ltm.incomeStatement.revenue;
-    revenue.source = { ...revenue.source, filing: mapped.filings.length - 1, start: "2025-11-03", end: target.period };
-    mapped.ltm.incomeStatement.date = mapped.ltm.balanceSheet.date = mapped.source.latestFiledPeriod = target.period;
+    const year = { ...structuredClone(old.annual.incomeStatements.at(-1)), date: target.period };
+    year.revenue = { value: year.revenue.value, source: { ...year.revenue.source, filing: mapped.filings.length - 1, start: "2025-11-03", end: target.period } };
+    mapped.annual.incomeStatements.push(year);
+    mapped.annual.balanceSheets.push({ ...structuredClone(old.ltm.balanceSheet), date: target.period });
+    mapped.ltm.incomeStatement = structuredClone(year);
+    mapped.ltm.balanceSheet = { ...mapped.ltm.balanceSheet, date: target.period };
+    mapped.source.latestFiledPeriod = target.period;
     const snapshots = { [t]: old };
     const filed = [{ symbol: t, queue: [], reports: [{ target, balance: "tied" }] }] as unknown as Parameters<typeof applyReports>[0];
+    // On e020512b they were read: they cover the report and match its filing.
+    expect(backedCoverage(t, mapped, old, [target], session)).toEqual({ covers: { form: "10-K", accession: target.accession, period: target.period } });
     expect(applyReports(filed, { [t]: mapped }, [], [], snapshots, {}, session)).toEqual({ reports: [],
       unmapped: [{ ticker: t, subject: "mapping", report: target }] });
     expect(snapshots[t]).toBe(old);
@@ -599,6 +606,47 @@ describe("a member PR #44 contains for its own filing data", () => {
     }
     // A carry without its containment (the report read after all) is rejected as before.
     expect(() => verifyCarried({ ...input, contained: {} })).toThrow();
+  }, 120_000);
+
+  // The same week, run through the whole stage with DE carried: the final reconciliation stopped the release on GIS, ORCL
+  // and SNPS, each report needing a reviewed cash exception not on record (reconcileLimits.ts known). SNPS's FY2026 10-K
+  // carries its FY2025 unexplained cash movement into a new year; GIS's and ORCL's 10-Qs change the fingerprint of the
+  // FY2026 exception on record. Each such report is now left unread and its member carried.
+  it("keeps main's statements for a report that needs a reconciliation exception not on record (SNPS's FY2026 10-K)", async () => {
+    const t = "SNPS";
+    const old = JSON.parse(readFileSync(join("src/data/demo", t + ".json"), "utf8")).financials;
+    const bytes = JSON.stringify(old);
+    // Synopsys's 10-K as the SEC listed it on Dec 17 2026.
+    const target: Unmapped["report"] = { cik: old.identity.cik, accession: "0000883241-26-000027", form: "10-K",
+      filed: "2026-12-17", accepted: "2026-12-17T22:21:31.000Z", period: "2026-10-31" };
+    const mapped = structuredClone(old);
+    mapped.filings.push({ accession: target.accession, form: target.form, filed: target.filed, accepted: target.accepted });
+    const year = { ...structuredClone(old.annual.incomeStatements.at(-1)), date: target.period };
+    year.revenue = { value: year.revenue.value, source: { ...year.revenue.source, filing: mapped.filings.length - 1, start: "2025-11-01", end: target.period } };
+    mapped.annual.incomeStatements.push(year);
+    mapped.annual.balanceSheets.push({ ...structuredClone(old.annual.balanceSheets.at(-1)), date: target.period });
+    mapped.annual.cashFlowStatements.push({ ...structuredClone(old.annual.cashFlowStatements.at(-1)), date: target.period });
+    mapped.ltm.incomeStatement = structuredClone(year);
+    mapped.ltm.balanceSheet = { ...mapped.ltm.balanceSheet, date: target.period };
+    mapped.source.latestFiledPeriod = target.period;
+    // The statements cover the report and match its filing: on e020512b applyReports read them.
+    expect(backedCoverage(t, mapped, old, [target], session)).toEqual({ covers: { form: "10-K", accession: target.accession, period: target.period } });
+    const snapshots = { [t]: old };
+    const filed = [{ symbol: t, queue: [], reports: [{ target, balance: "tied" }] }] as unknown as Parameters<typeof applyReports>[0];
+    expect(applyReports(filed, { [t]: mapped }, [], [], snapshots, {}, session)).toEqual({ reports: [],
+      unmapped: [{ ticker: t, subject: "mapping", report: target }] });
+    expect(JSON.stringify(snapshots[t])).toBe(bytes);
+    // Read, it raises a cash finding for the new year that no reviewed exception matches.
+    expect(newExceptions(t, mapped, old)).toContain("cash 2026-10-31");
+    expect(newExceptions(t, old, old)).toEqual([]);
+    // An outside peer is not reconciled, so the audit does not keep its report out.
+    const outside = { [t]: old };
+    expect(applyReports(filed, { [t]: mapped }, [], [], {}, outside, session)).toMatchObject({ unmapped: [] });
+    expect(outside[t]).toBe(mapped);
+    // Carried like any report the mapping does not read, with no reviewed figures named.
+    const check = { kind: "report", subject: "mapping", report: target, since: session };
+    expect(filingCarries(session, [unmappedIssue({ ticker: t, subject: "mapping", report: target })], published, none))
+      .toEqual({ [t]: [{ kind: "contained", check }] });
   }, 120_000);
 
   it("leaves an outside peer contained and holds the release for HCA, as PR #44 does", () => {

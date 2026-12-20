@@ -322,9 +322,9 @@ describe("a hold retired on the candidate's own statements (review of cc4e8ed3)"
     const listing = (balance: "tied" | "failed") => Activity.parse({ ...stage.activity, changes: stage.activity.changes.map((c) =>
       c.symbol !== deal.symbol ? c : { ...c, periodic: { count: 1, example: report.accession },
         reports: [{ target: report, review: { ...report, digest: "b".repeat(64), evidence: 2, tags: ["Assets", "LiabilitiesAndStockholdersEquity"], balance } }] }) });
-    const reading = (ticker: string) => {
+    const reading = (ticker: string, read = report) => {
       const candidate = onMain(ticker);
-      candidate.filings = [...candidate.filings, { accession: report.accession, form: report.form, filed, accepted: report.accepted } as SavedStatements["filings"][number]];
+      candidate.filings = [...candidate.filings, { accession: read.accession, form: read.form, filed, accepted: read.accepted } as SavedStatements["filings"][number]];
       Object.assign(revenue(candidate), { filing: candidate.filings.length - 1, start: addDays(deal.event.filed, -90), end: deal.event.filed });
       Object.assign(candidate.quarterly!.incomeStatements.at(-1)!, { date: report.period });
       candidate.ltm.incomeStatement!.date = candidate.source!.latestFiledPeriod = report.period;
@@ -348,7 +348,8 @@ describe("a hold retired on the candidate's own statements (review of cc4e8ed3)"
     const aepWeek = Activity.parse({ ...aepActivity, changes: aepActivity.changes.map((c) =>
       c.symbol !== aep.symbol ? c : { ...c, periodic: { count: 1, example: own.accession },
         reports: [{ target: own, review: { ...own, digest: "b".repeat(64), evidence: 2, tags: ["Assets", "LiabilitiesAndStockholdersEquity"], balance: "tied" } }] }) });
-    expect(() => coverageOf(reading("AEP"), aepWeek, [own])).toThrow("AEP 10-Q for " + own.period +
+    // On e020512b this read was accepted: the statements cover the report.
+    expect(() => coverageOf(reading("AEP", own), aepWeek, [own])).toThrow("AEP 10-Q for " + own.period +
       " runs past reviewed figures (utility through 2026-09-30), but the candidate reads it");
   }, 180_000);
 });
