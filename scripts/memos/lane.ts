@@ -961,7 +961,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
       if (!edited.ok) { done("rejected", `reviewer's edits did not apply: ${edited.reason}`); continue; }
       memo = edited.memo;
     }
-    if (hasFactMarker(memo)) { done("rejected", "a fact id or square bracket remains after review"); continue; }
+    if (hasFactMarker(memo, evidenceOf(source))) { done("rejected", "a fact id or square bracket remains after review"); continue; }
     const check = checkDraft(memo, evidenceOf(source));
     if (!check.ok) { done("rejected", `failed the code checks after review: ${problemLines(check.problems).join("; ")}`); continue; }
     if (headlines.has(memo.headline) || summaries.has(memo.summary)) { done("rejected", "repeats another memo's headline or summary"); continue; }

@@ -558,9 +558,22 @@ function everyCheck(memo: Memo, evidence: Evidence): { problems: Problem[]; unsu
 export const factId = (index: number) => `[F${index + 1}]`;
 /** An id as a draft writes it, with the spaces before it, which go with it. */
 const ID = /[ \t]*\[F(\d{1,4})\]/g;
-/** No brackets or bare fact tokens may survive stripping or reviewer edits. */
-const ID_LIKE = /[[\]]|\bF\d+\b/i;
-export const hasFactMarker = (memo: Memo) => ID_LIKE.test(memoText(memo));
+/**
+ * No brackets or bare fact tokens may survive stripping or reviewer edits. A bare token the issuer's own evidence
+ * writes as a word, such as the company F5 or a peer list naming F5, is a name, not an id; brackets never are.
+ */
+const ID_LIKE = /[[\]]|\bF\d+\b/gi;
+function namesLikeIds(evidence?: Pick<Evidence, "company" | "ticker" | "facts">): Set<string> {
+  if (!evidence) return new Set();
+  const words = [evidence.company, evidence.ticker, ...evidence.facts.flatMap((f) => [f.label, f.value])].join("\n");
+  return new Set(Array.from(words.matchAll(/\bF\d+\b/g), (m) => m[0]));
+}
+function leftoverMarker(text: string, evidence?: Pick<Evidence, "company" | "ticker" | "facts">): RegExpExecArray | null {
+  const names = namesLikeIds(evidence);
+  for (const found of text.matchAll(ID_LIKE)) if (!names.has(found[0])) return found;
+  return null;
+}
+export const hasFactMarker = (memo: Memo, evidence?: Pick<Evidence, "company" | "ticker" | "facts">) => leftoverMarker(memoText(memo), evidence) !== null;
 
 /** Keep ids in private replay records and redraft feedback only. */
 export function publicDetail(detail: string): string {
@@ -642,7 +655,7 @@ function idProblems(marked: Memo, evidence: Evidence, memo: Memo): { lines: stri
   for (const date of text.matchAll(new RegExp(`\\b(?:\\d{1,2}(?:st|nd|rd|th)? +${MONTH_NAME}|${MONTH_NAME} +\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}/\\d{1,2})\\b`, "gi"))) {
     markDate(date.index, date.index + date[0].length);
   }
-  const leftover = ID_LIKE.exec(text);
+  const leftover = leftoverMarker(text, evidence);
   if (leftover) lines.push(`an id written another way after "${before(text, leftover.index)}": write each one as [F<number>], right after its figure`);
   const percents = spelledPercents(text, evidence).spelled;
   for (const [figure, phrase] of percents) {

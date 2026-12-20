@@ -231,6 +231,21 @@ describe("memo lane, fact ids: the published memos", () => {
     }
   });
 
+  it("lets a name the evidence writes, such as F5, stand, and still rejects any other bare token or bracket", () => {
+    for (const ticker of ["FFIV", "AKAM", "ANET", "CSCO"]) {
+      const evidence = evidenceOf(ticker);
+      const memo = SAVED[ticker]!.memo;
+      expect(memoText(memo), ticker).toMatch(/\bF5\b/);
+      expect(hasFactMarker(memo), ticker).toBe(true);
+      expect(hasFactMarker(memo, evidence), ticker).toBe(false);
+      for (const stray of [" F7", " [F5]", " (F7)", " [F]", " f5"]) {
+        expect(hasFactMarker({ ...memo, headline: memo.headline + stray }, evidence), ticker + stray).toBe(true);
+      }
+    }
+    const aapl = SAVED.AAPL!.memo;
+    expect(hasFactMarker({ ...aapl, headline: aapl.headline + " F5" }, evidenceOf("AAPL"))).toBe(true);
+  });
+
   it("round trips every Dec 11 memo with reader ids and accounts for every rejection", { timeout: 120_000 }, () => {
     let passed = 0, ids = 0;
     const failed: string[] = [];
@@ -252,14 +267,15 @@ describe("memo lane, fact ids: the published memos", () => {
         else {
           for (const p of result.problems) expect(p.detail).toMatch(/date or a year takes no fact id|id written another way/);
           const withoutDates = checkMarkedDraft(withReaderIds(memo, evidence), evidence);
-          expect(withoutDates.ok, ticker).toBe(!hasFactMarker(memo));
+          expect(withoutDates.ok, ticker).toBe(!hasFactMarker(memo, evidence));
         }
       }
       expect(checkMarkedDraft(memo, evidence).problems.some((p) => / has no fact id/.test(p.detail)), ticker).toBe(true);
     }
-    // Blindly marking every reader segment also marks days in partial dates. Bare F5 is a company name.
-    expect([passed, failed.sort(), ids]).toEqual([486, [
-      "ADBE", "AKAM", "ANET", "AVGO", "BA", "BDX", "COST", "CRL", "CSCO", "FAST", "FFIV", "GDDY", "SNPS", "STE",
+    // Blindly marking every reader segment also marks days in partial dates. Bare F5 is a name the evidence writes
+    // (FFIV's company; the peer lists of ANET and CSCO), so it is not an id.
+    expect([passed, failed.sort(), ids]).toEqual([489, [
+      "ADBE", "AKAM", "AVGO", "BA", "BDX", "COST", "CRL", "FAST", "GDDY", "SNPS", "STE",
     ], 18869]);
   });
 });
