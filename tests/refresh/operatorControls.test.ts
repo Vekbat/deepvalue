@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { latestCheck, operatorGuard } from "../../scripts/refresh/publishControls.mjs";
+import { latestCheck, memoGuard, operatorGuard } from "../../scripts/refresh/publishControls.mjs";
 import { ReviewHold, recordHold } from "../../scripts/refresh/holds";
 import { settle } from "../../scripts/refresh/verifyProposal";
 import type { Verdict } from "../../scripts/refresh/contract";
@@ -70,6 +70,28 @@ it("rejects missing, malformed, rate-limited and unavailable controls",()=>{
       if(path===workflow)return {state:"active"};
       throw error;
     })).toThrow(error.message);
+});
+
+it("checks the memo workflow and live memo switches even with a partial variable-read denial", () => {
+  const env = { DEEPVALUE_MEMO_AI: "true", DEEPVALUE_STOP: "false" };
+  const notes: string[] = [];
+  const guard = (state: string, values: Record<string, string>, failure = denied) =>
+    memoGuard(env, (path: string) => {
+      if (path === "actions/workflows/memos.yml") return { state };
+      const name = path.split("/").pop()!;
+      if (!(name in values)) throw failure;
+      return { name, value: values[name] };
+    }, (message: string) => notes.push(message));
+  guard("active", env);
+  expect(notes).toEqual([]);
+  guard("active", {});
+  expect(notes).toEqual([expect.stringMatching(/Variables read.*Disable the memo workflow/)]);
+  expect(() => guard("disabled_manually", env)).toThrow("Memo workflow suspended");
+  expect(() => guard("active", { DEEPVALUE_STOP: "true" })).toThrow("DEEPVALUE_STOP");
+  expect(() => guard("active", { DEEPVALUE_MEMO_AI: "false" })).toThrow("DEEPVALUE_MEMO_AI");
+  expect(() => guard("active", {}, Object.assign(new Error("quota"), { status: 1, stderr: "rate limit (HTTP 403)" }))).toThrow("quota");
+  for (const blocked of [{ ...env, DEEPVALUE_MEMO_AI: "false" }, { ...env, DEEPVALUE_STOP: "true" }])
+    expect(() => memoGuard(blocked, () => { throw denied; })).toThrow("disabled");
 });
 
 it("uses only the newest Actions check on this exact head, even when pending",()=>{

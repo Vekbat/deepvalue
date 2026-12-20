@@ -23,7 +23,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { pullRequestCi } from "../refresh/publishControls.mjs";
+import { memoGuard, pullRequestCi } from "../refresh/publishControls.mjs";
 import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";
 
 const env = process.env;
@@ -152,16 +152,29 @@ if (collected) {
     cents: Number(settle[7]), note: `collected and proposed in ${pr.html_url}`, ...(byEffort ? { byEffort } : {}) }, null, 2) + "\n");
   output("settle", settle[0]);
 }
-api("actions/workflows/ci.yml/dispatches", { ref: branch, inputs: { snapshot, tree } });
-note(`Memo proposal ${pr.html_url} (${rewritten.length} memo(s)). CI dispatched on ${branch} for tree ${tree}.`);
-
-// 7. The dispatched run binds the snapshot and tree, but its check never counts for a pull request. GitHub holds the
-// pull request's own ci.yml run until someone with write access approves it (docs/market-refresh.md): approve exactly
-// that run, the bot's, at this head on this branch, so the owner reviews a pull request whose required check is running.
+// Dispatch first so the bound-tree check is requested before the eligible PR check starts. A dispatch
+// failure still fails the job, but cannot strand the PR run or prevent settlement of the collected batch.
+let reportedFallback = false;
+const controls = () => memoGuard(env, api, message => {
+  if (!reportedFallback) note(message);
+  reportedFallback = true;
+});
+controls();
+let dispatchError;
 try {
-  await pullRequestCi({ sha: head, ref: branch, pull: pr.html_url, wait: false, api, controls: () => {}, sleep, note,
-    recovery: "The proposal stays open. Merge it only once its check passes." });
+  api("actions/workflows/ci.yml/dispatches", { ref: branch, inputs: { snapshot, tree } });
+  note(`Memo proposal ${pr.html_url} (${rewritten.length} memo(s)). CI dispatched on ${branch} for tree ${tree}.`);
+} catch (error) {
+  dispatchError = error;
+  note(`Memo proposal ${pr.html_url} CI dispatch failed. Verify CI for snapshot ${snapshot} and tree ${tree} before merging.`);
+}
+
+// 7. The dispatched check never counts toward main's required check for a pull request.
+try {
+  await pullRequestCi({ sha: head, ref: branch, base, pr, wait: false, api, controls, sleep, note,
+    recovery: "The proposal stays open. Verify its base, head and checks before merging." });
 } catch (error) {
   note("Memo proposal CI not started. " + error.message);
   throw error;
 }
+if (dispatchError) throw dispatchError;

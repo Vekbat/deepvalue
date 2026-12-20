@@ -157,7 +157,8 @@ describe("memo lane: the proposal guard", () => {
     return { repo, git, memoSet };
   }
 
-  it("checks page two for open proposals, pushes the bound tree locally, then settles only after proposal", () => {
+  it.each(["success", "refused", "dispatch failure", "stopped"])(
+    "checks page two, pushes the bound tree locally and settles after proposal (%s)", scenario => {
     const { repo, git, memoSet } = scratchProposal();
     const at = (path: string) => join(repo, path);
     git("init", "-q", "--bare", "remote.git");
@@ -179,24 +180,38 @@ describe("memo lane: the proposal guard", () => {
 const fs = require("node:fs");
 const path = process.argv[3].replace("repos/Vekbat/deepvalue/", "");
 if (path === "commits/main") console.log(JSON.stringify({ sha: process.env.BASE }));
-else if (path.endsWith("&page=1")) console.log(JSON.stringify(Array(100).fill({ head: { ref: "other" } })));
-else if (path.endsWith("&page=2")) console.log(JSON.stringify(process.env.OPEN ? [{ head: { ref: "memos/open" }, user: { login: "github-actions[bot]" } }] : []));
+else if (path.startsWith("pulls?") && path.endsWith("&page=1")) console.log(JSON.stringify(Array(100).fill({ head: { ref: "other" } })));
+else if (path.startsWith("pulls?") && path.endsWith("&page=2")) console.log(JSON.stringify(process.env.OPEN ? [{ head: { ref: "memos/open" }, user: { login: "github-actions[bot]" } }] : []));
 else if (path.startsWith("git/ref/heads/")) process.exit(1);
 else if (path === "pulls" && !fs.existsSync("settle/settle.json")) {
   fs.writeFileSync("pull.json", fs.readFileSync(0));
-  console.log(JSON.stringify({ html_url: "https://example.invalid/pr" }));
+  console.log(JSON.stringify({ number: 42, html_url: "https://example.invalid/pr" }));
 } else if (path === "actions/workflows/ci.yml/dispatches" && fs.existsSync("settle/settle.json")) {
   fs.writeFileSync("dispatch.json", fs.readFileSync(0));
+  if (process.env.SCENARIO === "dispatch failure") process.exit(1);
+} else if (path === "actions/workflows/memos.yml") console.log(JSON.stringify({ state: "active" }));
+else if (path === "actions/variables/DEEPVALUE_MEMO_AI") console.log(JSON.stringify({ name: "DEEPVALUE_MEMO_AI", value: "true" }));
+else if (path === "actions/variables/DEEPVALUE_STOP") {
+  const stopped = process.env.SCENARIO === "stopped" && fs.existsSync("run.json");
+  console.log(JSON.stringify({ name: "DEEPVALUE_STOP", value: String(stopped) }));
 } else if (path.startsWith("actions/workflows/ci.yml/runs?event=pull_request&head_sha=") && fs.existsSync("dispatch.json")) {
   // The pull request's own CI run, held for approval, beside a fork's held run at the same commit, which is newer.
   const head_sha = path.split("head_sha=")[1].split("&")[0], head_branch = JSON.parse(fs.readFileSync("pull.json")).head;
   const repo = { full_name: "Vekbat/deepvalue" };
   const run = { id: 77, event: "pull_request", path: ".github/workflows/ci.yml", head_sha, head_branch, repository: repo, head_repository: repo,
-    actor: { login: "github-actions[bot]" }, status: "completed", conclusion: "action_required", run_attempt: 1, html_url: "https://example.invalid/runs/77" };
+    pull_requests: [{ number: 42, head: { ref: head_branch, sha: head_sha }, base: { ref: "main", sha: process.env.BASE } }],
+    triggering_actor: { login: "github-actions[bot]" }, actor: { login: "github-actions[bot]" }, status: "completed", conclusion: "action_required", run_attempt: 1, html_url: "https://example.invalid/runs/77" };
   fs.writeFileSync("run.json", JSON.stringify(run));
   console.log(JSON.stringify({ workflow_runs: [{ ...run, id: 78, head_repository: { full_name: "fork/deepvalue" }, actor: { login: "fork" } }, run] }));
 } else if (path === "actions/runs/77") console.log(fs.readFileSync("run.json", "utf8"));
-else if (path === "actions/runs/77/approve" && !fs.existsSync("approved.json")) fs.writeFileSync("approved.json", fs.readFileSync(0));
+else if (path === "pulls/42") {
+  const run = JSON.parse(fs.readFileSync("run.json"));
+  console.log(JSON.stringify({ ...run.pull_requests[0], user: run.actor, state: "open", draft: false,
+    head: { ...run.pull_requests[0].head, repo: run.repository } }));
+} else if (path === "actions/runs/77/approve" && !fs.existsSync("approved.json")) {
+  if (process.env.SCENARIO === "refused") { console.error("gh: Forbidden (HTTP 403)"); process.exit(1); }
+  fs.writeFileSync("approved.json", fs.readFileSync(0));
+}
 else process.exit(2);
 `, { mode: 0o700 });
     const settled = { run: 200, attempt: 1, batch: "batch_77" };
@@ -205,12 +220,12 @@ else process.exit(2);
       cwd: repo, encoding: "utf8", env: { NODE_ENV: "test", PATH: repo + ":" + process.env.PATH, TMPDIR: repo, HOME: repo, GIT_CONFIG_NOSYSTEM: "1",
         GIT_ALLOW_PROTOCOL: "file", OPEN: open, GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "Vekbat/deepvalue",
         GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "schedule", GITHUB_RUN_ID: "400", GITHUB_RUN_ATTEMPT: "1", GITHUB_SHA: base,
-        DEEPVALUE_MEMO_AI: "true", RUNNER_TEMP: repo, BASE: base, TREE: tree, SNAPSHOT: snapshot, PATCH: sha(patch), RESULT: sha(result),
+        DEEPVALUE_MEMO_AI: "true", DEEPVALUE_STOP: "false", SCENARIO: scenario, GITHUB_STEP_SUMMARY: at("summary"), RUNNER_TEMP: repo, BASE: base, TREE: tree, SNAPSHOT: snapshot, PATCH: sha(patch), RESULT: sha(result),
         SETTLE: settle, GITHUB_OUTPUT: at("out") } });
     expect(propose("yes").stderr).toContain("A memo proposal is already open");
     expect(existsSync(at("settle/settle.json"))).toBe(false);
     const done = propose("");
-    expect(done.status, done.stderr).toBe(0);
+    expect(done.status, done.stderr).toBe(scenario === "success" ? 0 : 1);
     const json = (path: string) => JSON.parse(readFileSync(at(path), "utf8"));
     const branch = "memos/2026-12-19-" + tree.slice(0, 16);
     const head = git("--git-dir=remote.git", "rev-parse", "refs/heads/" + branch).trim();
@@ -222,6 +237,14 @@ else process.exit(2);
     expect(readFileSync(at("out"), "utf8")).toBe(`pr=https://example.invalid/pr\nhead=${head}\nsettle=${settle}\n`);
     // GitHub holds the pull request's own CI for approval: the bot's run at the pushed head is approved, once, and the
     // fork's held run is not.
+    if (scenario === "refused" || scenario === "stopped") {
+      expect(existsSync(at("approved.json"))).toBe(false);
+      const message = "Memo proposal CI not started. " + (scenario === "refused" ? "GitHub refused to approve CI run" : "Publishing blocked by DEEPVALUE_STOP");
+      expect(done.stdout).toContain(message);
+      expect(readFileSync(at("summary"), "utf8")).toContain(message);
+      return;
+    }
+    if (scenario === "dispatch failure") expect(done.stdout).toContain("CI dispatch failed");
     expect(json("approved.json")).toEqual({});
     expect(json("run.json")).toMatchObject({ head_sha: head, head_branch: branch });
     expect(done.stdout).toContain("Approved CI run https://example.invalid/runs/77 for " + head + " in https://example.invalid/pr.");
@@ -685,7 +708,7 @@ describe("memo lane: the workflow", () => {
     expect(script.match(/^import .*$/gm)).toEqual([
       'import assert from "node:assert/strict";', 'import { execFileSync } from "node:child_process";', 'import { createHash } from "node:crypto";',
       'import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";', 'import { tmpdir } from "node:os";', 'import { join } from "node:path";',
-      'import { setTimeout as sleep } from "node:timers/promises";', 'import { pullRequestCi } from "../refresh/publishControls.mjs";',
+      'import { setTimeout as sleep } from "node:timers/promises";', 'import { memoGuard, pullRequestCi } from "../refresh/publishControls.mjs";',
       'import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";',
     ]);
     // The shared approval of the pull request's own CI is plain Node too.

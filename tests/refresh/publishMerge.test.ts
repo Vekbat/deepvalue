@@ -13,7 +13,7 @@ const roots: string[] = [];
 afterAll(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }); });
 const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 const HEAD = "b894d8b267e58661f4b83bd4714e9fc804d2be22", MERGED = "f77819a6d16e42caa54cc51c9d060d6807a3fd15";
-const TREE = "7ab6bf62af49982e" + "0".repeat(24), SESSION = "2026-12-18";
+const TREE = "7ab6bf62af49982e" + "0".repeat(24), SESSION = "2026-12-24", TARGET_FRIDAY = "2026-12-25";
 const BRANCH = "codex/market-" + SESSION + "-" + TREE.slice(0, 16);
 const PR = "https://github.com/Vekbat/deepvalue/pull/49", RUN = 50634182417;
 const SNAPSHOT = "1".repeat(64), PRIOR = "2".repeat(64), KEY = "terminal-key-2026-12-18";
@@ -29,7 +29,8 @@ const has = (f) => fs.existsSync("state/" + f), out = (v) => console.log(JSON.st
 const repo = { full_name: "Vekbat/deepvalue" }, bot = { login: "github-actions[bot]" };
 const approved = has("approved"), passed = approved || e.SCENARIO === "clean";
 const prRun = { id: ${RUN}, event: "pull_request", path: ".github/workflows/ci.yml", head_sha: e.HEAD_SHA, head_branch: "${BRANCH}",
-  repository: repo, head_repository: repo, actor: bot, html_url: "https://github.com/Vekbat/deepvalue/actions/runs/${RUN}",
+  pull_requests: [{ number: 49, base: { ref: "main", sha: e.GITHUB_SHA }, head: { ref: "${BRANCH}", sha: e.HEAD_SHA } }],
+  triggering_actor: bot, repository: repo, head_repository: repo, actor: bot, html_url: "https://github.com/Vekbat/deepvalue/actions/runs/${RUN}",
   ...(approved ? { run_attempt: 2, status: "completed", conclusion: "success" } : { run_attempt: 1, status: "completed", conclusion: "action_required" }) };
 const forkRun = { ...prRun, id: ${RUN} + 1, head_repository: { full_name: "someone/deepvalue" }, actor: { login: "someone" },
   run_attempt: 1, status: "completed", conclusion: "action_required" };
@@ -54,7 +55,7 @@ else if (path === "commits/" + e.HEAD_SHA + "/check-runs?check_name=check&filter
   out({ total_count: runs.length, check_runs: runs });
 } else if (path === "commits/${MERGED}/check-runs?check_name=check&filter=all&per_page=100") out({ total_count: 1, check_runs: [check(156250000000, "${MERGED}")] });
 else if (/^commits\/[a-f0-9]{40}\/statuses$/.test(path)) out([{ context: "Vercel", state: "success", creator: { login: "vercel[bot]" } }]);
-else if (path === "actions/workflows/ci.yml/runs?event=pull_request&head_sha=" + e.HEAD_SHA + "&per_page=20") out({ workflow_runs: [forkRun, prRun] });
+else if (path === "actions/workflows/ci.yml/runs?event=pull_request&head_sha=" + e.HEAD_SHA + "&actor=github-actions%5Bbot%5D&branch=" + encodeURIComponent("${BRANCH}") + "&per_page=100&page=1") out({ workflow_runs: [forkRun, prRun] });
 else if (path === "actions/runs/${RUN}") out(prRun);
 else if (path === "actions/runs/${RUN}/approve" && method === "POST") {
   if (e.SCENARIO === "refuse") { console.error("gh: Resource not accessible by integration (HTTP 403)"); process.exit(1); }
@@ -106,7 +107,7 @@ function merge(scenario: "clean" | "held" | "refuse") {
       GIT_CONFIG_NOSYSTEM: "1", SCENARIO: scenario, GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "Vekbat/deepvalue",
       GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "schedule", GITHUB_SHA: base, GITHUB_RUN_ID: "50630870640",
       RUNNER_TEMP: join(root, "temp"), GITHUB_STEP_SUMMARY: join(root, "temp/summary.md"), GITHUB_OUTPUT: join(root, "temp/output"),
-      SNAPSHOT, PRIOR, SESSION, KEY, TREE, HEAD_SHA: HEAD, PATCH: "3".repeat(64), EVIDENCE: sha256(evidence), ALLOW: "true", STOP: "false",
+      SNAPSHOT, PRIOR, SESSION, TARGET_FRIDAY, KEY, TREE, HEAD_SHA: HEAD, PATCH: "3".repeat(64), EVIDENCE: sha256(evidence), ALLOW: "true", STOP: "false",
     } });
   const read = (path: string) => existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : "";
   return { result, base, calls: read("state/calls.log").trim().split("\n"), summary: read("temp/summary.md"),
@@ -128,7 +129,7 @@ describe("publish.mjs merge, end to end against a scripted GitHub", () => {
     expect(JSON.parse(merged)).toEqual({ sha: HEAD, merge_method: "merge" });
     expect(calls).toContain("GET git/commits/" + MERGED);
     expect(output).toBe("merged=" + MERGED + "\n");
-  });
+  }, 30_000);
 
   it("approves the bot's held pull_request run, not the fork's, waits for its check, then merges pinned", () => {
     const { result, calls, merged, output, summary } = merge("held");
@@ -136,8 +137,8 @@ describe("publish.mjs merge, end to end against a scripted GitHub", () => {
     expect(calls.filter(c => c.endsWith("/approve"))).toEqual(["POST actions/runs/" + RUN + "/approve"]);
     // The run is read by id, and the operator controls checked, right before the approval.
     const at = calls.indexOf("POST actions/runs/" + RUN + "/approve");
-    expect(calls.slice(at - 4, at)).toEqual(["GET actions/runs/" + RUN, "GET actions/workflows/refresh.yml",
-      "GET actions/variables/DEEPVALUE_PUBLISH", "GET actions/variables/DEEPVALUE_STOP"]);
+    expect(calls.slice(at - 5, at)).toEqual(["GET actions/runs/" + RUN, "GET actions/workflows/refresh.yml",
+      "GET actions/variables/DEEPVALUE_PUBLISH", "GET actions/variables/DEEPVALUE_STOP", "GET pulls/49"]);
     // No merge before the pull request's own check passed and GitHub called it clean.
     expect(calls.indexOf("PUT pulls/49/merge")).toBeGreaterThan(at);
     expect(summary).toContain("Approved CI run https://github.com/Vekbat/deepvalue/actions/runs/" + RUN + " for " + HEAD + " in " + PR + ".");
@@ -146,15 +147,18 @@ describe("publish.mjs merge, end to end against a scripted GitHub", () => {
   }, 30_000);
 
   it("stops at once when GitHub refuses the approval, telling the operator what to approve and how to finish", () => {
-    const { result, calls, merged, output, summary } = merge("refuse");
+    const { result, calls, merged, output, summary, base } = merge("refuse");
     expect(result.status).not.toBe(0);
     expect(calls.filter(c => c.endsWith("/approve"))).toHaveLength(1);
-    expect(calls.at(-1)).toBe("POST actions/runs/" + RUN + "/approve");
+    expect(calls.slice(-2)).toEqual(["POST actions/runs/" + RUN + "/approve", "GET actions/runs/" + RUN]);
     expect(merged).toBe("");
     expect(output).toBe("");
     expect(summary).toContain("Merge stopped. GitHub refused to approve CI run https://github.com/Vekbat/deepvalue/actions/runs/" + RUN +
-      " (gh: Resource not accessible by integration (HTTP 403)). Approve it in " + PR + " (Approve workflows to run). Once its check " +
-      "passes, merge " + PR + " at " + HEAD + " with a merge commit, then dispatch the weekly mode again for the same Friday (session " +
-      SESSION + "): the resume path completes the release (docs/market-refresh.md).");
-  });
+      " (gh: Resource not accessible by integration (HTTP 403)). Approve it in " + PR + " (Approve workflows to run).");
+    expect(summary).toContain("Verify the intended open bot PR " + PR + " still targets main at " + base + " from " + BRANCH + " at " + HEAD);
+    expect(summary).toContain("required pull_request check and Vercel both pass");
+    expect(summary).toContain("gh api -X PUT repos/Vekbat/deepvalue/pulls/49/merge -f sha=" + HEAD + " -f merge_method=merge");
+    expect(summary).toContain("DEEPVALUE_PUBLISH=true and DEEPVALUE_STOP=false");
+    expect(summary).toContain("friday=2026-12-25, session 2026-12-24");
+  }, 30_000);
 });

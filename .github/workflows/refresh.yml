@@ -121,6 +121,7 @@ jobs:
     outputs:
       state: ${{ steps.market.outputs.state }}
       tree: ${{ steps.stage.outputs.tree || steps.market.outputs.tree }}
+      friday: ${{ steps.plan.outputs.friday }}
       session: ${{ steps.stage.outputs.session || steps.market.outputs.session }}
       snapshot: ${{ steps.stage.outputs.snapshot || steps.market.outputs.snapshot }}
       key: ${{ steps.stage.outputs.key || steps.market.outputs.key }}
@@ -271,6 +272,7 @@ jobs:
     env:
       DATA_MODE: demo
       TREE: ${{ needs.collect.outputs.tree }}
+      TARGET_FRIDAY: ${{ needs.collect.outputs.friday }}
       SESSION: ${{ needs.collect.outputs.session }}
       SNAPSHOT: ${{ needs.collect.outputs.snapshot }}
       KEY: ${{ needs.collect.outputs.key }}
