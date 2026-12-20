@@ -4,7 +4,7 @@ import { dirname,join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import { sha,digest } from "../../src/data/contentDigest";
+import { canonical,sha,digest } from "../../src/data/contentDigest";
 import { MarketManifest } from "../../src/data/marketStatus";
 import { checks,commit,Run,verdict,type Verdict } from "./contract";
 import { verifyTree } from "./tree";
@@ -15,7 +15,7 @@ import { pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
-import { PendingFilings, publishedHeadlines, verifyRegister } from "./pendingFilings";
+import { type Check, checkKey, nextRegister, PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
 import { reviewChanges } from "./liveStage";
 import { type Unmapped, unmappedIssue, verifyContainment, verifyGates } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
@@ -60,8 +60,117 @@ export async function verifyHeld(register:PendingFilings,priorRegister:PendingFi
 export function verifyReview(input:{digest:string;documents:Buffer;activity:Activity;priorRegister:PendingFilings;eventReviews:unknown}) {
   assert.equal(sha(input.documents),input.digest,"The screened filing documents differ from the evidence");
   const documents=EventEvidence.parse(JSON.parse(input.documents.toString()));
-  const replayed=JSON.parse(JSON.stringify(reviewTransactions(input.activity,documents,input.priorRegister).reviews)) as unknown;
+  const review=reviewTransactions(input.activity,documents,input.priorRegister);
+  const replayed=JSON.parse(JSON.stringify(review.reviews)) as unknown;
   assert.deepEqual(replayed,input.eventReviews,"The week's filing review differs from the one its documents give");
+  // The replayed review, from which the register is derived (verifyDerivedRegister).
+  return review;
+}
+
+/** What the register takes from the week's review: its unresolved filings and its notes (reviewTransactions). */
+export type ReviewedFilings = Pick<ReturnType<typeof reviewTransactions>,"pending"|"filedBasis">;
+type Statements = (ticker:string)=>Pick<StatementBasis,"covers">|null;
+
+/**
+ * The register this proposal must publish, written here by the stage's own function (stageData.ts nextRegister) from
+ * what the verifier rebuilds itself, never from the proposal's register: the replayed review's unresolved filings and
+ * notes (`review`, verifyReview), main's register, the candidate's saved statements, which retire a hold or a note they
+ * reflect, the headlines the release main serves published (`headlines`), which a new hold keeps, and this run's
+ * containment (`checks`, verifyContainment).
+ */
+export function derivedRegister(session:string,review:ReviewedFilings,priorRegister:PendingFilings,
+  headlines:readonly PublishedHeadline[],statements:Statements,checks:Readonly<Record<string,readonly Check[]>>):PendingFilings {
+  // Every issuer whose filing or note the register could retire, with the statements the candidate saves for it.
+  const tickers=new Set([...review.pending,...review.filedBasis,...priorRegister.releases].map(row=>row.ticker));
+  const covers=Object.fromEntries([...tickers].flatMap(ticker=>{
+    const basis=statements(ticker);
+    return basis ? [[ticker,basis]] : [];
+  }));
+  return nextRegister(session,{pending:review.pending,releases:review.filedBasis,statements:covers},priorRegister,
+    {date:priorRegister.asOf,rows:headlines},checks);
+}
+
+const entryKey=(row:{symbol:string;event:{accession:string}})=>row.symbol+"/"+row.event.accession;
+const filingName=(ticker:string,event:{accession:string;form:string})=>ticker+" "+event.accession+" ("+event.form+")";
+/** The fields of a register entry, or of its filing, that differ from the derived one. */
+function changedFields(have:Record<string,unknown>,want:Record<string,unknown>):string[] {
+  return [...new Set([...Object.keys(have),...Object.keys(want)])].sort().flatMap(field=>{
+    const a=have[field], b=want[field];
+    if(isDeepStrictEqual(a,b)) return [];
+    if(field==="event" && a && b && typeof a==="object" && typeof b==="object")
+      return changedFields(a as Record<string,unknown>,b as Record<string,unknown>).map(f=>"event."+f);
+    return [field];
+  });
+}
+/**
+ * Every way the proposed register differs from the derived one, each naming its issuer and, for a filing, its
+ * accession: a note or a hold missing, extra or altered, a held value or a containment changed, or (when every entry
+ * agrees) its order or date.
+ */
+export function registerDifferences(register:PendingFilings,expected:PendingFilings):string[] {
+  const out:string[]=[];
+  // Notes on the filed statements (D6, earnings releases, pending deals).
+  const noted=new Map(register.releases.map(row=>[entryKey(row),row]));
+  const notes=new Map(expected.releases.map(row=>[entryKey(row),row]));
+  for(const [id,want] of notes) {
+    const have=noted.get(id);
+    if(!have) out.push(filingName(want.ticker,want.event)+" must be noted on the filed statements, but the proposed register omits the note");
+    else if(!isDeepStrictEqual(have,want)) out.push(filingName(want.ticker,want.event)+" note differs from the review's filing: "+
+      changedFields(have,want).join(", "));
+  }
+  for(const [id,have] of noted) if(!notes.has(id))
+    out.push(filingName(have.ticker,have.event)+" is noted on the filed statements, but the review notes no such filing");
+  // Withheld issuers: each one's unresolved filings, its held values and its containment.
+  const reasons=(issuer:PendingFilings["issuers"][number])=>[...issuer.events.map(e=>e.event.accession+" ("+e.event.form+")"),
+    ...(issuer.checks ?? []).map(c=>"check "+checkKey(c))].join(", ");
+  const withheld=new Map(register.issuers.map(i=>[i.ticker,i]));
+  const holds=new Map(expected.issuers.map(i=>[i.ticker,i]));
+  for(const [ticker,want] of holds) {
+    const have=withheld.get(ticker);
+    if(!have) {
+      out.push(ticker+" must be withheld for "+reasons(want)+", but the proposed register omits the hold");
+      continue;
+    }
+    const listed=new Map(have.events.map(row=>[entryKey(row),row]));
+    const pending=new Map(want.events.map(row=>[entryKey(row),row]));
+    for(const [id,row] of pending) {
+      const kept=listed.get(id);
+      if(!kept) out.push(filingName(ticker,row.event)+" awaits review and must withhold "+ticker+", but the proposed register omits it");
+      else if(!isDeepStrictEqual(kept,row)) out.push(filingName(ticker,row.event)+" differs from the filing the review leaves unresolved: "+
+        changedFields(kept,row).join(", "));
+    }
+    for(const [id,row] of listed) if(!pending.has(id))
+      out.push(filingName(ticker,row.event)+" is listed as awaiting review, but the review leaves no such filing unresolved");
+    if(!isDeepStrictEqual(have.held,want.held)) out.push(ticker+" held values differ from the ones last published");
+    if(!isDeepStrictEqual(have.checks ?? [],want.checks ?? []))
+      out.push(ticker+" containment differs from this run's checks: "+(have.checks ?? []).map(checkKey).join(", ")+" against "+
+        (want.checks ?? []).map(checkKey).join(", "));
+  }
+  for(const [ticker,have] of withheld) if(!holds.has(ticker))
+    out.push(ticker+" is withheld for "+reasons(have)+", but no unresolved filing or failed check withholds it");
+  // Canonical equality, so nothing the entries above do not name (the order of an issuer's filings, the date) can differ.
+  const exact=(r:PendingFilings)=>canonical(JSON.parse(JSON.stringify(r)));
+  if(!out.length && exact(register)!==exact(expected)) out.push("The proposed register's order or date differs from the derived one");
+  return out;
+}
+
+/**
+ * The proposed register must be exactly the one derived here (derivedRegister): every note and hold the review, main's
+ * register, the candidate's statements and this run's containment require, and nothing else. verifyHeld, verifyCleared
+ * and verifyContainment check the entries the register keeps; this checks the ones it leaves out or adds. (Review of
+ * 9fd1a964: a register that omitted a member's generic note (D6), or an Item 2.01 issuer hold, passed every other check.)
+ * A new hold keeps the headline the release main serves published, read here as verifyHeld reads it. Returns the
+ * derived register.
+ */
+export async function verifyDerivedRegister(register:PendingFilings,input:{session:string;review:ReviewedFilings;
+  priorRegister:PendingFilings;statements:Statements;checks:Readonly<Record<string,readonly Check[]>>}):Promise<PendingFilings> {
+  const { screenRows } = await import("../../src/components/landing/screenData");
+  const expected=derivedRegister(input.session,input.review,input.priorRegister,publishedHeadlines(await screenRows()),
+    input.statements,input.checks);
+  const differences=registerDifferences(PendingFilings.parse(register),expected);
+  assert(!differences.length,"The proposed register differs from the one the week's review, main's register, the saved statements "+
+    "and this run's containment give: "+differences.join("; "));
+  return expected;
 }
 
 /**
@@ -250,14 +359,15 @@ async function main() {
   // Each issuer's statements as the candidate saves them: a member's workspace, or an outside peer's saved filings.
   const show=(path:string)=>JSON.parse(execFileSync("git",["show",tree+":"+path],{encoding:"utf8",maxBuffer:16*1024*1024}));
   let outside:Record<string,Parameters<typeof statementBasis>[0]>|undefined;
-  verifyReview({digest:z.string().parse(report.documents),documents:readFileSync(join(home,"proposal","filing-documents.json")),
+  const review=verifyReview({digest:z.string().parse(report.documents),documents:readFileSync(join(home,"proposal","filing-documents.json")),
     activity:sec.activity,priorRegister,eventReviews:report.eventReviews});
-  await verifyHeld(register,priorRegister,ticker=>{
+  const saved=(ticker:string)=>{
     if(members.includes(ticker)) return statementBasis(show("src/data/demo/"+ticker+".json").financials);
     outside??=show("src/data/reference/outside-filings.json") as Record<string,Parameters<typeof statementBasis>[0]>;
     const company=outside[ticker];
     return company ? statementBasis(company) : null;
-  });
+  };
+  await verifyHeld(register,priorRegister,saved);
   // Each report read is in the candidate's saved statements and each one not read is not; the reports not read are
   // classified here, and the stage's list must agree.
   const company=(ticker:string):{filings:readonly {accession:string}[]}|undefined=>{
@@ -281,8 +391,11 @@ async function main() {
   // and no shared failure (containment.ts).
   const statements=(ticker:string)=>members.includes(ticker) ? statementBasis(show("src/data/demo/"+ticker+".json").financials) : null;
   verifyGates(priorRegister,register,gates,report.coverageChanges);
-  verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
+  const contained=verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
     withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue)],{gates,statements},members.length);
+  // The whole register, derived as the stage writes it from the review replayed above, main's register, the candidate's
+  // statements and that containment: no note or hold may be missing, added or altered.
+  await verifyDerivedRegister(register,{session:snapshot.date,review,priorRegister,statements:saved,checks:contained.checks});
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
     const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],

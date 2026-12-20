@@ -11,12 +11,12 @@ import { sha } from "@/data/contentDigest";
 import { filingLabel } from "@/data/universe/filingHolds";
 import { noteKind } from "@/data/universe/filingRules";
 import directory from "../../scripts/refresh/issuer-baseline.json";
-import { isMember, PendingFilings } from "../../scripts/refresh/pendingFilings";
+import { isMember, nextRegister, PendingFilings } from "../../scripts/refresh/pendingFilings";
 import { decemberReviews } from "../../scripts/refresh/reviewedEvents";
 import { Activity } from "../../scripts/refresh/secActivity";
 import { inspectFilingQueue, type EventTarget, type PeriodicTarget } from "../../scripts/refresh/submissionWindow";
 import { reviewTransactions } from "../../scripts/refresh/transactionReview";
-import { verifyReview } from "../../scripts/refresh/verifyProposal";
+import { derivedRegister, registerDifferences, verifyReview } from "../../scripts/refresh/verifyProposal";
 
 type Row = { symbol: string; secForm?: string; event: EventTarget };
 const { events } = JSON.parse(readFileSync("tests/refresh/fixtures/december-events-2026-12.json", "utf8")) as { events: Row[] };
@@ -129,6 +129,32 @@ describe("filings no rule covers, decided by code alone", () => {
     const at = changed.findIndex((r: { note: string | null }) => r.note?.startsWith("Filing not yet reviewed ("));
     changed[at] = { ...changed[at], disposition: "no-impact", note: null };
     expect(() => verifyReview({ ...input, eventReviews: changed })).toThrow("The week's filing review differs from the one its documents give");
+  });
+
+  it("derives the register the stage writes from the replayed review, so no note or hold can be left out (review of 9fd1a964)", () => {
+    const prior = PendingFilings.parse({ schema: 1, asOf: PREVIOUS, issuers: [], releases: [] });
+    const documents = Buffer.from(JSON.stringify([]));
+    const replayed = verifyReview({ digest: sha(documents), documents, activity, priorRegister: prior,
+      eventReviews: JSON.parse(JSON.stringify(reviewTransactions(activity, [], prior).reviews)) });
+    // A new hold keeps the headline the release published: one per member the week withholds (values are fixtures).
+    const headlines = [...new Set(replayed.pending.map(p => p.ticker))].filter(isMember)
+      .map(ticker => ({ ticker, price: 100, value: 90, method: "DCF", gap: -0.1 }));
+    // What the stage writes (stageData.ts): no report is read in the replay, so no statements retire anything.
+    const staged = nextRegister(SESSION, { pending: replayed.pending, releases: replayed.filedBasis, statements: {} }, prior,
+      { date: PREVIOUS, rows: headlines });
+    const derived = derivedRegister(SESSION, replayed, prior, headlines, () => null, {});
+    expect(derived).toEqual(staged);
+    expect(registerDifferences(staged, derived)).toEqual([]);
+    // Every member's generic note is in it, and each one, or each hold, left out is named.
+    expect(derived.releases.filter(r => noteKind(r.event) === "filing").length).toBeGreaterThanOrEqual(35);
+    for (const [at, note] of derived.releases.entries())
+      expect(registerDifferences({ ...staged, releases: staged.releases.filter((_, i) => i !== at) }, derived))
+        .toEqual([note.ticker + " " + note.event.accession + " (" + note.event.form + ") must be noted on the filed statements, but the proposed register omits the note"]);
+    expect(derived.issuers.length).toBeGreaterThan(0);
+    for (const [at, hold] of derived.issuers.entries())
+      expect(registerDifferences({ ...staged, issuers: staged.issuers.filter((_, i) => i !== at) }, derived))
+        .toEqual([hold.ticker + " must be withheld for " + hold.events.map(e => e.event.accession + " (" + e.event.form + ")").join(", ") +
+          ", but the proposed register omits the hold"]);
   });
 });
 
