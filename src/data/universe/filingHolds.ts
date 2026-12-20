@@ -401,9 +401,10 @@ function reviewedText(sets: readonly ReviewedFigures[], article: "the" | "The"):
   const named = (r: ReviewedFigures) => REVIEWED_FIGURES[r.figures] + " figures";
   if (sets.length === 1) return article + " reviewed " + named(sets[0]) + " apply through the period ended " + day(sets[0].through) +
     " and await re-review.";
-  const each = sets.map(r => named(r) + " (period ended " + day(r.through) + ")");
-  return article + " reviewed " + each.slice(0, -1).join(", ") + " and " + each.at(-1) + " await re-review.";
+  return article + " reviewed " + series(sets.map(r => named(r) + " (period ended " + day(r.through) + ")")) + " await re-review.";
 }
+/** Names in a sentence: "A", "A and B", "A, B and C". */
+const series = (names: readonly string[]) => names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0] ?? "";
 /** The values a carried issuer shows, dated: "Values are as of Dec 11, 2026." */
 export const carriedAsOf = (from: NonNullable<Carry["from"]>): string => "Values are as of " + day(from.asOf) + ".";
 /**
@@ -456,7 +457,7 @@ export function holdEnds(hold: Pick<FilingHold, "events" | "checks"> & Pick<Fili
   for (const end of new Set(hold.carry?.reasons.flatMap(r => r.kind === "identity"
     ? ["the SEC lists the symbol under its reviewed registrant again, or a reviewed change moves the company to its successor's filings"]
     : [...(r.kind === "override" || r.rule ? ["the mapping rule is reviewed for the new statements"] : []),
-      ...(r.kind === "contained" && r.reviewed ? ["the " + r.reviewed.map(s => REVIEWED_FIGURES[s.figures]).join(", ") +
+      ...(r.kind === "contained" && r.reviewed ? ["the " + series(r.reviewed.map(s => REVIEWED_FIGURES[s.figures])) +
         " figures are reviewed for the new statements"] : [])]) ?? [])) ends.push(end);
   if (filed(hold)) ends.push("a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after " +
     (hold.events.length > 1 ? "each filing" : "the filing"));

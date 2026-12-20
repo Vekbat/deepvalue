@@ -20,7 +20,7 @@ import { Activity } from "../../scripts/refresh/secActivity";
 import type { PeriodicTarget } from "../../scripts/refresh/submissionWindow";
 import { proposalCoverage, verifyReports } from "../../scripts/refresh/verifyProposal";
 import { pastRule } from "../../scripts/refresh/overrideGuards";
-import { carryReasonText, REVIEWED_FIGURES } from "@/data/universe/filingHolds";
+import { carryReasonText, holdEnds, REVIEWED_FIGURES } from "@/data/universe/filingHolds";
 import { CarryReason } from "../../scripts/refresh/pendingFilings";
 
 const main = (t: string): CompanyFinancials => JSON.parse(readFileSync(join("src/data/demo", t + ".json"), "utf8")).financials;
@@ -180,6 +180,14 @@ describe("the carry's words and register entry", () => {
     expect(carryReasonText({ kind: "contained", check, rule: { basis: "basis", through: "2026-08-02" },
       reviewed: [{ figures: "affiliate", through: "2026-08-02" }] }))
       .toMatch(/the statements wait for the rule to be reviewed\. The reviewed equity-method affiliate figures apply through the period ended Aug 2, 2026 and await re-review\.$/);
+  });
+
+  it("says when a carry past several sets ends", () => {
+    const reviewed = (["reit-affo", "reit-ffo", "reit-lines"] as const).map(figures => ({ figures, through: "2025-12-31" }));
+    const hold = { events: [], checks: [check], carry: { since: "2026-12-18", reasons: [{ kind: "contained" as const, check, reviewed }],
+      from: { asOf: "2026-12-11", snapshot: "a".repeat(64), row: "b".repeat(64) } } };
+    expect(holdEnds(hold as never)).toMatch(/^the REIT AFFO, REIT FFO and REIT filing text figures are reviewed for the new statements, and /);
+    expect(carryReasonText(hold.carry.reasons[0])).toMatch(/: the reviewed REIT AFFO figures \(period ended Dec 31, 2025\), REIT FFO figures \(period ended Dec 31, 2025\) and REIT filing text figures \(period ended Dec 31, 2025\) await re-review\.$/);
   });
 
   it("accepts only the known sets, at least one, each with a period", () => {
