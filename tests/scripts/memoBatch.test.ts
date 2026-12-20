@@ -5,11 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { MEMO_SYSTEM, memoUserMessage } from "../../src/ai/memo";
+import { MEMO_SYSTEM } from "../../src/ai/memo";
 import { actualCost, affordable, draftCeiling, reviewCeiling, upCents } from "../../scripts/memos/budget";
 import { DEFAULT_REVIEWER_PRICE, laneConfig, reviewEfforts } from "../../scripts/memos/config";
 import {
-  assemble, BATCH_WINDOW_MS, batchRecordProblem, batchRequestsProblem, batchReviews, collectReviewBatch, draft, pendingResult, plan, reviewBatchRequests, reviewReserve, submitReviewBatch,
+  assemble, BATCH_WINDOW_MS, batchRecordProblem, batchRequestsProblem, batchReviews, collectReviewBatch, draft, draftRequest, pendingResult, plan, reviewBatchRequests, reviewReserve, submitReviewBatch,
   type DraftState, type Plan, type PlanJob, type ReviewBatch, type ReviewRecord, type ReviewState, type StaleList,
 } from "../../scripts/memos/lane";
 import { canaryWarning, MONTHLY_MEMOS, pilotMarkdown, pilotReport, requiredAgreement, requiredCompared, stats, type PilotPair } from "../../scripts/memos/pilot";
@@ -506,7 +506,7 @@ describe("memo lane: what the caps admit at the default prices", () => {
       const cfg = laneConfig({ DEEPVALUE_MEMO_AI: "true", ...env } as unknown as NodeJS.ProcessEnv);
       const p = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "caps", month: "2026-12" });
       const costs = Object.values(stale.rewrite).sort((a, b) => a.ticker.localeCompare(b.ticker)).slice(0, cfg.maxMemos)
-        .map((c) => draftCeiling(cfg.drafter, MEMO_SYSTEM, memoUserMessage(c)) + reviewReserve(cfg, { company: c.company, ticker: c.ticker, asOf: c.asOf, facts: c.facts }));
+        .map((c) => draftCeiling(cfg.drafter, MEMO_SYSTEM, draftRequest(c)) + reviewReserve(cfg, { company: c.company, ticker: c.ticker, asOf: c.asOf, facts: c.facts }));
       const fixed = p.ceiling - costs.slice(0, p.jobs.length).reduce((a, b) => a + b, 0);
       return { cfg, p, costs, fixed };
     };
@@ -569,7 +569,7 @@ describe("memo lane: a comparison pilot reviews each memo at two efforts", () =>
     const { cfg, p } = double;
     // Computed here from the ceilings, independently of the plan: each memo's draft and two full reviews, and six planted reviews.
     const candidates = Object.values(stale.rewrite).sort((a, b) => a.ticker.localeCompare(b.ticker)).slice(0, cfg.maxMemos);
-    const costs = candidates.map((c) => draftCeiling(cfg.drafter, MEMO_SYSTEM, memoUserMessage(c)) + 2 * reviewReserve(cfg, { company: c.company, ticker: c.ticker, asOf: c.asOf, facts: c.facts }));
+    const costs = candidates.map((c) => draftCeiling(cfg.drafter, MEMO_SYSTEM, draftRequest(c)) + 2 * reviewReserve(cfg, { company: c.company, ticker: c.ticker, asOf: c.asOf, facts: c.facts }));
     const planted = 2 * p.planted.reduce((sum, x) => sum + reviewCeiling(cfg.reviewer, REVIEW_SYSTEM, reviewUserMessage(x.evidence, x.memo)), 0);
     const n = affordable(costs, planted, 25);
     expect(p.decision).toBe("go");

@@ -38,6 +38,7 @@ import { fetchBatches, responsesReviewer } from "./providers/openai";
 import { latestResult, PendingBatchRecord, pendingBatches, PlanKeys, ResultRecord, type ListedRun } from "./records";
 import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";
 import { resultSummary, statusReport } from "./status";
+import { replayDrafts, replayMarkdown } from "./replay";
 
 const env = process.env;
 /** The one clock every step reads: months, deadlines, windows and dates all come from it. */
@@ -624,12 +625,24 @@ async function statusStep() {
   summary(text);
 }
 
+/**
+ * Checks a run's drafts again with the checks as they are now, offline: `replay <folder>`, the folder holding a
+ * memo-result artifact's plan.json and drafts.json (this run's folder when none is given). Calls nothing.
+ */
+async function replayStep(folder?: string) {
+  const from = folder || dir;
+  const runPlan = JSON.parse(readFileSync(join(from, "plan.json"), "utf8")) as Plan;
+  const drafts = JSON.parse(readFileSync(join(from, "drafts.json"), "utf8")) as DraftState;
+  console.log(replayMarkdown(replayDrafts(runPlan, drafts)));
+}
+
 const steps: Record<string, (arg?: string) => Promise<void>> = {
   collect: (part) => (part === "find" ? collectFindStep() : part === "read" ? collectReadStep() : Promise.reject(new Error("Unknown collect part"))), plan: planStep, guard: guardStep, draft: draftStep, review: reviewStep, assemble: assembleStep, patch: patchStep, ledger: (kind) => ledgerStep(kind ?? ""), status: statusStep,
+  replay: replayStep,
 };
 const [step, arg] = process.argv.slice(2);
 if (!step || !steps[step]) {
-  console.error("Usage: run.ts collect find|collect read|plan|ledger confirm|guard|draft|review|assemble|patch|ledger actual|status");
+  console.error("Usage: run.ts collect find|collect read|plan|ledger confirm|guard|draft|review|assemble|patch|ledger actual|status|replay [folder]");
   process.exit(2);
 }
 // The package is CommonJS to tsx, so no top-level await. Only the error's message is printed: never a request or header.
