@@ -197,6 +197,9 @@ export function CompsTab() {
             ))}
           </div>
         )}
+        {comps.peers.map(peer => peer.carried && (
+          <p key={peer.ticker} className="mb-2 text-note text-warning">{peer.ticker} · {peer.carried}</p>
+        ))}
         <Sheet startAtEnd id="comps-peers" caption="Peers, their value and their multiples" unit={peerUnit} columns={tables.peers.columns} rows={peerRows} previousRows={before?.peers.rows} />
         <div className="mt-3">
           <Checkbox

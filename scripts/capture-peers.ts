@@ -71,6 +71,7 @@ export function repricePeers(
   session: string,
   required: readonly string[],
   sec?: readonly { ticker:string; cik_str:number }[],
+  frozen: Readonly<SavedPeers["peers"]> = {},
 ): SavedPeers {
   const set = new Set(required);
   if (!isSession(session) || set.size !== required.length || Object.keys(snapshots).some(t => !set.has(t))) {
@@ -98,6 +99,13 @@ export function repricePeers(
     assertFilingBasis(company, session);
     const issue = basisIssue(company, session) ?? filedPeriodNotInData(company);
     if (issue) throw Error(ticker + ": " + issue);
+    if (Object.hasOwn(frozen, ticker)) {
+      const prior = frozen[ticker];
+      if (!prior?.quote || prior.quote.asOf >= session || prior.quote.ticker !== ticker)
+        throw Error(ticker + ": no published outside peer to carry");
+      peers[ticker] = prior;
+      continue;
+    }
     const snapshot = { financials: structuredClone(company), quote: quotes[ticker] };
     applyMarketSplits(snapshot, splits, session);
     const figures = peerEntryAt(snapshot.financials, quote.price);

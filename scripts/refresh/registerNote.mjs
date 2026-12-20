@@ -47,10 +47,10 @@ const word = (v, pattern = NAME) => (assert(typeof v === "string" && pattern.tes
 const DAY = /^\d{4}-\d\d-\d\d$/;
 const count = v => (assert(Number.isSafeInteger(v) && v > 0, "Invalid split ratio"), v);
 /** A held share split (scripts/refresh/splitReview.ts): which, why, and the reviewed decision that also clears it. */
-function heldSplit({ date, numerator, denominator, reportedAfter, irregular }) {
+function heldSplit({ date, numerator, denominator, reportedAfter, irregular, reason }) {
   assert.match(date, DAY);
   if (reportedAfter !== null) assert.match(reportedAfter, DAY);
-  const why = [reportedAfter !== null && "reported after the " + reportedAfter + " release", irregular === true && "irregular ratio"].filter(Boolean);
+  const why = [reportedAfter !== null && "reported after the " + reportedAfter + " release", irregular === true && "irregular ratio", reason].filter(Boolean);
   assert(why.length, "Invalid held split");
   return " · " + count(numerator) + "-for-" + count(denominator) + " split effective " + date + " (" + why.join(", ") +
     "), or a reviewed decision in scripts/refresh/reviewedSplits.json";

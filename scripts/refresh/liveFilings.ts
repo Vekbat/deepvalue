@@ -256,14 +256,15 @@ export function applyReports(filed:readonly Readable[],updates:Updates,failed:re
       reject(report);
       continue;
     }
+    // Keep outside filings on the same basis as their frozen peer entry too.
+    const [split]=options?.held?.(t,f) ?? [];
+    if(split) {
+      console.error(t,"mapped report not applied: share split effective",split.date,"is held");
+      reject(report);
+      continue;
+    }
     if(rows===snapshots) {
       const adjusted=adjustedMapping(f,rows[t],session,options?.splits(t) ?? []);
-      const [split]=options?.held?.(t,adjusted) ?? [];
-      if(split) {
-        console.error(t,"mapped report not applied: share split effective",split.date,"is held");
-        reject(report);
-        continue;
-      }
       const [finding]=statementFindings(t,adjusted,rows[t]);
       if(finding) {
         reject(report,finding);

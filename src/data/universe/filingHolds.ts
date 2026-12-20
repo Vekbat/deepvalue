@@ -63,7 +63,7 @@ export type Containment = {
  * that did not reflect it (the source reported it late), and `irregular`, a ratio that is not a regular share split, as a
  * spin-off or distribution price adjustment is often listed. The statements are not restated for it until it is reviewed.
  */
-export type HeldSplit = { date: string; numerator: number; denominator: number; reportedAfter: string | null; irregular: boolean };
+export type HeldSplit = { date: string; numerator: number; denominator: number; reportedAfter: string | null; irregular: boolean; reason?: "specialist restatement" | "conflicting ratio" | "unreconciled close" };
 /**
  * Why one issuer is not updated this week (owner policy, Dec 20 2026: one company's problem never holds the whole
  * release; scripts/refresh/carried.ts):
@@ -208,6 +208,12 @@ export function pendingReason(hold: Pick<FilingHold, "events" | "checks"> & Pick
 
 export function filingHold(ticker: string, from: FilingRegister = saved): FilingHold | undefined {
   return from.issuers.find(row => row.ticker === ticker);
+}
+/** A contained outside peer keeps its entire last good entry. Both peer surfaces show the same dated flag. */
+export function outsidePeerFlag(asOf: string | null | undefined, session: string = saved.asOf) {
+  return asOf && asOf < session
+    ? { carriedAsOf: asOf, carried: "Share basis under review. Values are as of " + day(asOf) + "." }
+    : {};
 }
 export const heldTickers = (from: FilingRegister = saved): string[] => from.issuers.map(row => row.ticker);
 
@@ -388,7 +394,7 @@ export function splitText(split: HeldSplit): string {
   const irregular = split.irregular ? ", and its ratio is not a regular share split (it may be a spin-off or distribution " +
     "adjustment)" : "";
   return "The price source " + (late ? "reported" : "reports") + " a " + ratio + " share split effective " + day(split.date) + late +
-    irregular + ". Share counts and per-share figures are not restated for it until it is reviewed.";
+    irregular + (split.reason ? ". Review required for " + split.reason : "") + ". Share counts and per-share figures are not restated for it until it is reviewed.";
 }
 /** A CIK as people read it: without its leading zeros. */
 const cikName = (cik: string) => "CIK " + Number(cik);
@@ -444,9 +450,14 @@ export const carriedAsOf = (from: NonNullable<Carry["from"]>): string => "Values
  * A carried issuer's note, on its Terminal row and every surface that names it: why it is not updated and the date its
  * values are from. "Not updated this week: SEC now lists SYY under … Values are as of Dec 11, 2026."
  */
-export function carriedNote(hold: Pick<FilingHold, "carry">, asOf: string = saved.asOf): string {
+export function carriedNote(hold: Pick<FilingHold, "carry"> & Partial<Pick<FilingHold, "events">>, asOf: string = saved.asOf): string {
   const carry = hold.carry!;
-  return carriedFlag(carry, asOf) + ": " + carry.reasons.map(carryReasonText).join(" ") + (carry.from ? " " + carriedAsOf(carry.from) : "");
+  const events = hold.events ?? [];
+  const pending = events.slice(0, CITED_FILINGS).map(({ event }) => formName(event.form) + " filed " + day(event.filed));
+  if (events.length > pending.length) pending.push((events.length - pending.length) + " more");
+  return carriedFlag(carry, asOf) + ": " + carry.reasons.map(carryReasonText).join(" ") +
+    (pending.length ? " Also awaiting SEC filing review: " + series(pending) + "." : "") +
+    (carry.from ? " " + carriedAsOf(carry.from) : "");
 }
 /** Whole weeks a carry has run by `asOf` (a release date), counting the run that started it: 1 in its first week. */
 export function carriedWeeks(carry: Pick<Carry, "since">, asOf: string): number {

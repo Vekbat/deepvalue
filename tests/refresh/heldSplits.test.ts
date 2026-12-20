@@ -11,6 +11,8 @@
 // outside peer's statements from the rehearsal fixture, and synthetic daily histories. No committed weekly data is read.
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { GET as peerApi } from "@/app/api/peer/[ticker]/route";
+import * as demo from "@/data/providers/demo";
 import { sha, digest } from "@/data/contentDigest";
 import type { CompanyFinancials } from "@/data/model";
 import type { SavedPeers } from "@/data/providers/demo";
@@ -20,13 +22,16 @@ import directory from "../../scripts/refresh/issuer-baseline.json";
 import { dec11Snapshot } from "../fixtures/dec11";
 import { peerEntryAt, repricePeers } from "../../scripts/capture-peers";
 import { applyMarketSplits } from "../../scripts/universe/prices";
+import { outsideSeed } from "../../scripts/universe/peer-multiples";
 import { savedSplits } from "../../scripts/universe/refreshLib";
 import { betaHistoryRequest } from "../../scripts/universe/betas";
 import { CarriedStore, carryReasons, filingCarries, nextCarry, nextStore, newlyCarried, verifyCarried } from "../../scripts/refresh/carried";
 import { contain, verifyContainment } from "../../scripts/refresh/containment";
 import { backedCoverage } from "../../scripts/refresh/coverage";
 import { applyReports } from "../../scripts/refresh/liveFilings";
-import { priorClose, type Issue } from "../../scripts/refresh/liveStage";
+import { calculateSecurities } from "../../scripts/refresh/construct";
+import { minorityFixture } from "../../scripts/refresh/minoritiesFixture";
+import { marketProof, priorClose, type Issue } from "../../scripts/refresh/liveStage";
 import { pinnedPeriods } from "../../scripts/refresh/overrideGuards";
 import { MARKET_ADJUSTMENT, marketQuote, type MarketHistory, usMarketSecurity } from "../../scripts/refresh/marketData";
 import { carriedReview, type Check, HeldSplit, nextRegister, PendingFilings, SHARE_SPLIT } from "../../scripts/refresh/pendingFilings";
@@ -34,11 +39,21 @@ import { registerLines } from "../../scripts/refresh/registerNote.mjs";
 import { Activity } from "../../scripts/refresh/secActivity";
 import { SecProbeReport } from "../../scripts/refresh/secProbe";
 import {
-  heldDue, regularSplit, type Release, REVIEWED_SPLITS, ReviewedSplit, reviewAgainst, reviewSplits, splitIssue, splitsOnMain,
+  heldDue, regularSplit, type Release, ReviewedSplit, reviewAgainst, reviewHistory, reviewSplits, splitIssue, splitsOnMain,
 } from "../../scripts/refresh/splitReview";
-import { verifySplits } from "../../scripts/refresh/verifyProposal";
+import { verifyMarketProof, verifySplits } from "../../scripts/refresh/verifyProposal";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/data/universe/pending-filings.json", () => ({ default: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] } }));
+vi.mock("../../scripts/refresh/reviewedSplits.json", () => ({ default: { description: "Test decisions", reviews: [
+  { ticker: "TEST", date: "2026-12-07", numerator: 21, denominator: 20, decision: "ignore", reviewed: "2026-12-12",
+    basis: "Fixture review of a distribution adjustment." },
+] } }));
+// Restrict the universe only. Exercise the actual collector, pricing, evidence builder and verifier.
+vi.mock("../../scripts/capture-peers", async importOriginal => ({
+  ...await importOriginal<typeof import("../../scripts/capture-peers")>(),
+  requiredOutsidePeers: () => ["AAL"],
+}));
 
 const previous = "2026-12-11", session = "2026-12-18", next = "2026-12-24";
 const none = () => null;
@@ -80,8 +95,7 @@ describe("which listed splits are regular share splits", () => {
     for (const [n, d] of [[1118, 1000], [21, 20], [101, 1], [1, 101], [11, 3], [1, 1], [0, 1], [1.5, 1]])
       expect(regularSplit({ numerator: n, denominator: d }), n + "-for-" + d).toBe(false);
   });
-  it("has no reviewed decision on record yet: IP's split waits for a reviewer", () => {
-    expect(REVIEWED_SPLITS).toEqual([]);
+  it("requires review on or after the effective date", () => {
     expect(() => ReviewedSplit.parse({ ticker: "IP", ...LISTED, decision: "apply", reviewed: "2026-12-06", basis: "x".repeat(20) })).toThrow();
   });
 });
@@ -131,6 +145,9 @@ describe("International Paper's 1118-for-1000 split, first listed after the Dec 
     const hold = register.issuers[0] as unknown as FilingHold;
     expect(hold).toMatchObject({ ticker: "IP", checks: [CHECK], carry: { since: session, reasons: [reason] } });
     expect(holdNote(hold, session)).toBe("Not updated this week: " + text + " Values are as of Dec 11, 2026.");
+    const pending = { ...hold, events: [{ event: { form: "8-K", filed: "2026-12-11" } },
+      { event: { form: "SCHEDULE 13D", filed: "2026-12-14" } }] } as FilingHold;
+    expect(holdNote(pending, session)).toContain("8-K filed Dec 11, 2026 and SCHEDULE 13D filed Dec 14, 2026");
     expect(holdEnds(hold)).toBe("a reviewer records a decision on the share split, or a 10-Q or 10-K for a period ending on or " +
       "after Dec 7, 2026 is read into the statements");
     expect(registerLines(register).join("\n")).toContain("model review: check filing:shareSplit · 1118-for-1000 split effective " +
@@ -151,8 +168,7 @@ describe("International Paper's 1118-for-1000 split, first listed after the Dec 
     expect(() => verifySplits({ ...input, candidate })).toThrow("IP is restated for the 1118-for-1000 share split effective " +
       "2026-12-07, which this run cannot confirm");
     // So it is when the evidence leaves IP's history out, as the Dec 18 evidence did.
-    expect(() => verifySplits({ ...input, histories: {}, candidate })).toThrow("IP is restated for the 1118-for-1000 share split " +
-      "effective 2026-12-07, which no history in the evidence confirms");
+    expect(() => verifySplits({ ...input, histories: {}, candidate })).toThrow("IP missing market history");
   });
 
   it("rejects a release that carries or contains IP without the held split, or drops it", async () => {
@@ -190,8 +206,18 @@ describe("International Paper's 1118-for-1000 split, first listed after the Dec 
       basis: "IP's Dec 11 8-K reports a distribution, not a share split; its share count is unchanged." })];
     expect(reviewSplits("IP", later.splits, session, [], decide("ignore"))).toEqual({ confirmed: [], held: [] });
     expect(reviewSplits("IP", later.splits, session, [], decide("apply"))).toEqual({ confirmed: [LISTED], held: [] });
-    // Then no issue is raised, and the check retires by its own rule.
-    const released = contain(next, [], first.register, levels, 503);
+    // A listing disappearing is not a reviewed decision. Both independent checks reject the dropped hold.
+    const missing = verifySplits({ histories: { IP: history("IP", next, ipClose, []) }, previous: session, session: next,
+      prior: first.register, release: mainIP, members: ["IP"], candidate: () => IP.financials, peers: () => ({}) });
+    expect(missing.issues).toEqual([issue]);
+    expect(contain(next, [], first.register, levels, 503).checks).toEqual({ IP: [CHECK] });
+    expect(() => verifyContainment(empty(next), first.register, missing.issues, levels, 503)).toThrow(/IP/);
+    expect(filingCarries(next, [], first.register, none)).toEqual(first.contained);
+    expect(reviewAgainst("IP", [], session, { ...mainIP, prior: first.register }, decide("ignore")).held).toEqual([]);
+    expect(reviewAgainst("IP", [], session, { ...mainIP, prior: first.register }, decide("apply")).confirmed).toEqual([LISTED]);
+    const released = contain(next, [], first.register, { gates: {}, statements: () => ({
+      covers: { accession: "0000000000-27-000001", form: "10-K", period: LISTED.date },
+    }) }, 503);
     expect(released.checks).toEqual({});
     expect(released.released).toEqual([{ ticker: "IP", check: CHECK, reason: "a reviewed decision settles the share split, or the " +
       "saved statements are no longer due to be restated for it" }]);
@@ -257,6 +283,12 @@ describe("a regular split after the release", () => {
     expect(reviewAgainst("IP", h.splits, session, published)).toEqual({ confirmed: [SPLIT], held: [] });
   });
 
+  it("contains a new ratio that does not explain the prior close, leaving unrelated price checks strict", () => {
+    const release = { ...mainIP, price: () => 45 };
+    expect(reviewHistory("IP", h, previous, release).held[0].reason).toBe("unreconciled close");
+    expect(() => reviewHistory("IP", { ...h, splits: [] }, previous, release)).toThrow("prior close mismatch");
+  });
+
   it("is held when it was listed only after the release it predates", () => {
     const late = { ...SPLIT, date: "2026-12-08" };
     const review = reviewAgainst("IP", [late], previous, mainIP);
@@ -281,7 +313,7 @@ describe("an outside peer with a late split", () => {
     return { company: none, outside: { [t]: statements }, peers: { [t]: { figures: peerEntryAt(financials, 12.5), quote: quote(previous) } } as SavedPeers["peers"] };
   };
 
-  it("is held when main priced the peer without it, and repriced on main's basis without crashing", () => {
+  it("retains the entire published peer and rejects either repricing", () => {
     expect(splitsOnMain(t, [LATE], previous, main([]))).toEqual([]);
     const review = reviewAgainst(t, h.splits, previous, main([]));
     const held = { ...LATE, reportedAfter: previous, irregular: false };
@@ -292,7 +324,9 @@ describe("an outside peer with a late split", () => {
     expect(before.peers[t].figures.dilutedShares).toBeCloseTo(2 * repriced.peers[t].figures.dilutedShares!, 0);
 
     const input = { histories: { [t]: h }, previous, session, prior, release: main([]), members: [] as string[],
-      candidate: (s: string) => s === t ? statements : null, peers: () => repriced.peers };
+      candidate: (s: string) => s === t ? statements : null, peers: () => main([]).peers };
+    expect(() => verifySplits({ ...input, histories: {} })).toThrow("AAL missing market history");
+    expect(() => verifySplits({ ...input, peers: () => repriced.peers })).toThrow("held outside peer");
     const check = verifySplits(input);
     const issue: Issue = splitIssue(t, held, prior);
     expect(check.issues).toEqual([issue]);
@@ -304,7 +338,90 @@ describe("an outside peer with a late split", () => {
       issuers: [{ ticker: t, held: null, events: [], checks: decision.checks[t] }] });
     expect(verifyContainment(register, prior, [issue], levels, 503).newly).toEqual([t]);
     // Priced with the held split anyway (the collector before this change), the candidate is rejected.
-    expect(() => verifySplits({ ...input, peers: () => before.peers })).toThrow(t + " outside peer is not priced on the splits this run confirms");
+    expect(() => verifySplits({ ...input, peers: () => before.peers })).toThrow("held outside peer");
+  });
+
+  it("returns the same dated hold through the peer API and seed", async () => {
+    const entry = main([]).peers.AAL;
+    const saved = vi.spyOn(demo, "savedPeer").mockResolvedValue(entry);
+    vi.stubEnv("DATA_MODE", "demo");
+    try {
+      const response = await peerApi(new Request("http://localhost/api/peer/AAL"), { params: Promise.resolve({ ticker: t }) });
+      const { peer } = await response.json();
+      const seed = outsideSeed(t, entry, session);
+      expect(peer).toMatchObject({ price: 12.5, priceAsOf: previous, carriedAsOf: previous, carried: seed.carried,
+        dilutedShares: entry.figures.dilutedShares });
+    } finally {
+      saved.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("requires a unique basis, contains relisted ratios and bounds the subset search", () => {
+    const revised = { ...LATE, numerator: 3, denominator: 2 };
+    const extra = { ...LATE, date: "2026-12-09" };
+    for (const events of [[revised], [LATE, extra], [], [7, 8, 9, 10, 11].map(d => ({
+      ...LATE, date: "2026-12-" + String(d).padStart(2, "0"),
+    }))]) {
+      const release = main([LATE]);
+      expect(splitsOnMain(t, events, previous, release)).toBeNull();
+      const result = verifySplits({ histories: { AAL: history(t, session, () => 12.5, events) }, previous, session, prior,
+        release, members: [], candidate: () => statements, peers: () => release.peers });
+      expect(result.issues[0].containment).toBeTruthy();
+    }
+    expect(reviewAgainst(t, [LISTED], previous, main([LISTED]))).toEqual({ confirmed: [LISTED], held: [] });
+  });
+
+  it("collects complete proof, freezes a normalized peer, and verifies every share basis", () => {
+    const release = { ...main([]), company: mainIP.company };
+    const members = { description: "fixture", source: "fixture", asOf: previous,
+      entries: [{ ticker: "IP", cik: IP.financials.identity.cik }] } as Parameters<typeof calculateSecurities>[0]["members"];
+    const split = { date: "2026-12-15", numerator: 21, denominator: 20 };
+    const collect = (events: typeof split[]) => {
+      const get = (symbol: string) => {
+        const full = history(symbol, session, () => 10, []);
+        const bars = sessions(betaHistoryRequest(usMarketSecurity(symbol), session).from, session).map((date, i) => {
+          const c = (symbol === t ? 12.5 / 1.05 : 30) * (1 + Math.sin(i) * 0.001);
+          return { date, open: c, high: c, low: c, close: c, adjustedClose: c };
+        });
+        return { ...full, bars, firstSession: "2019-01-02", splits: symbol === "IP" ? [LISTED] : symbol === t ? events : [] };
+      };
+      const result = calculateSecurities({ origin: "fixture", friday: session, previousSession: previous, prior: members, members,
+        sec: directory, announcements: [], snapshots: { IP: IP.financials }, outside: { AAL: statements }, release,
+        history: get, subsidiaries: minorityFixture(session), collected: session + "T23:45:00Z" });
+      const histories = marketProof(result.hashes, get);
+      const verify = (peers = result.peers.peers) => verifySplits({ histories, previous, session, prior, release, members: ["IP"],
+        candidate: s => s === t ? statements : result.snapshots.IP.financials, peers: () => peers });
+      return { result, histories, verify };
+    };
+    const { result, histories, verify } = collect([split]);
+    expect(result.snapshots.IP.financials).toEqual(IP.financials);
+    expect(result.held.IP).toEqual([HELD]);
+    expect(result.peers.peers.AAL).toEqual(release.peers.AAL);
+    expect(verify().issues.map(i => i.ticker)).toEqual(["AAL", "IP"]);
+    const seed = outsideSeed(t, result.peers.peers.AAL, session);
+    expect(seed).toMatchObject({ price: 12.5, carriedAsOf: previous, priceAsOf: previous,
+      carried: "Share basis under review. Values are as of Dec 11, 2026." });
+    expect(seed.multiples).toEqual(outsideSeed(t, release.peers.AAL, previous).multiples);
+    const mixed = structuredClone(release.peers);
+    mixed.AAL.quote = marketQuote(betaHistoryRequest(usMarketSecurity(t), session), histories.AAL);
+    expect(() => verify(mixed)).toThrow("held outside peer");
+    verifyMarketProof(histories, result.hashes, ["IP"], session);
+    for (const symbol of ["IP", t, "^GSPC"]) {
+      const omitted = { ...histories };
+      delete omitted[symbol];
+      expect(() => verifyMarketProof(omitted, result.hashes, ["IP"], session)).toThrow("Incomplete market histories");
+    }
+    expect(() => verifyMarketProof({ ...histories, IP: { ...histories.IP, splits: [] } }, result.hashes, ["IP"], session))
+      .toThrow("IP history differs");
+    const quiet = collect([]);
+    const changed = structuredClone(quiet.result.peers.peers);
+    changed.AAL.figures.dilutedShares! *= 2;
+    expect(() => quiet.verify(changed)).toThrow("AAL outside peer is not priced");
+    const regular = collect([{ ...split, numerator: 2, denominator: 1 }]);
+    expect(regular.verify().issues.map(i => i.ticker)).toEqual(["IP"]);
+    expect(regular.result.peers.peers.AAL.figures.dilutedShares).toBeCloseTo(changed.AAL.figures.dilutedShares!, 0);
+    expect(() => regular.verify(quiet.result.peers.peers)).toThrow("AAL outside peer is not priced");
   });
 
   it("is confirmed when main already priced the peer with it", () => {
@@ -315,6 +432,20 @@ describe("an outside peer with a late split", () => {
       candidate: s => s === t ? statements : null, peers: () => repriced.peers });
     expect(check.issues).toEqual([]);
   });
+});
+
+it("keeps an applied irregular ratio and contains revised and specialist splits without restating them", () => {
+  const published = structuredClone(IP);
+  applyMarketSplits(published, [LISTED], previous);
+  const revised = { ...LISTED, numerator: 7, denominator: 1 };
+  const release = { ...mainIP, company: () => published.financials };
+  expect(reviewAgainst("IP", [LISTED], previous, release)).toEqual({ confirmed: [LISTED], held: [] });
+  const check = (event: typeof LISTED) => verifySplits({ histories: { IP: history("IP", session, ipClose, [event]) },
+    previous, session, prior, release, members: ["IP"], candidate: release.company, peers: () => ({}) });
+  expect(check(revised).issues[0].containment?.split?.reason).toBe("conflicting ratio");
+  published.financials.kind = "bank";
+  expect(check({ date: "2026-12-15", numerator: 2, denominator: 1 }).issues[0].containment?.split?.reason)
+    .toBe("specialist restatement");
 });
 
 describe("the containment limit", () => {

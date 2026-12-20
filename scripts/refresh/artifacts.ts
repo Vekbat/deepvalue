@@ -34,15 +34,17 @@ const company = z.strictObject({
     kind:z.string().optional(),sector:record.optional(),
   }), quote,
 });
+// Only a held outside peer can have an older close in companies. The manifest and split verifier check its basis.
 // Every company's own figures are priced at the release's close. A carried issuer (carried.ts) is also listed as a peer
 // in `carried`, at its last good release's close, earlier, and only a company the file lists as its own.
 const priced = z.object({ticker:symbol,price:z.number().positive(),priceAsOf:session,carriedAsOf:session.optional()});
-const dates = z.strictObject({description:label,priceDate:session,written:day,
+const dates = (members:ReadonlySet<string>) => z.strictObject({description:label,priceDate:session,written:day,
   companies:z.record(symbol,priced),carried:z.record(symbol,priced).optional(),
 }).refine(r=>Object.keys(r.companies).length>0 && Object.entries(r.companies).every(([t,q])=>t===q.ticker&&
-  q.carriedAsOf===undefined && q.priceAsOf===r.priceDate) && (r.carried===undefined || Object.keys(r.carried).length>0) &&
+  (q.carriedAsOf===undefined ? q.priceAsOf===r.priceDate :
+    !members.has(t) && q.priceAsOf===q.carriedAsOf && q.carriedAsOf<r.priceDate)) && (r.carried===undefined || Object.keys(r.carried).length>0) &&
   Object.entries(r.carried ?? {}).every(([t,q])=>t===q.ticker && t in r.companies && q.carriedAsOf!==undefined &&
-    q.priceAsOf===q.carriedAsOf && q.carriedAsOf<r.priceDate));
+    members.has(t) && q.priceAsOf===q.carriedAsOf && q.carriedAsOf<r.priceDate));
 const membership = z.strictObject({description:label,asOf:day,source:z.string().optional(),
   entries:z.array(z.object({ticker:symbol,cik:filingID,name:label})).min(1).max(700)});
 const brief = z.union([
@@ -79,7 +81,7 @@ const betas = z.strictObject({source:label,url:z.url({protocol:/^https$/}),metho
     }));
 const outside = z.strictObject({ savedOn:day,
   peers:z.record(symbol,z.strictObject({figures:z.object({ticker:symbol,name:label,period:label}),quote})),
-}).refine(v=>Object.entries(v.peers).every(([t,p])=>p.figures.ticker===t&&p.quote.ticker===t&&p.quote.asOf===v.savedOn));
+}).refine(v=>Object.entries(v.peers).every(([t,p])=>p.figures.ticker===t&&p.quote.ticker===t&&p.quote.asOf<=v.savedOn));
 const lens = z.strictObject({description:label,source:label,written:session,captives:record,utilities:record});
 const image = z.strictObject({asOf:session,computed:z.number(),revenueMillions:z.number(),margin:z.number(),growth:z.number(),
   bars:z.array(z.strictObject({label,low:z.number(),high:z.number(),context:z.boolean().optional()}).refine(b=>b.low<=b.high)).length(4)});
@@ -106,7 +108,7 @@ export function parseArtifact(path:string,data:unknown, members:ReadonlySet<stri
           entries.some(e=>!members.has(e.ticker))) throw Error("Unapproved membership");
       break;
     }
-    case "reference/peer-multiples":case "reference/kind-peer-figures": dates.parse(data);break;
+    case "reference/peer-multiples":case "reference/kind-peer-figures": dates(members).parse(data);break;
     case "reference/yields": YieldTable.parse(data);break;
     case "reference/listedMinorities": {
       const row=z.object({parents:z.object({MPC:z.object({priceDate:session})})}).parse(data);

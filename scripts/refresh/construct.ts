@@ -10,8 +10,8 @@ import { validateRates, type RateCalendar } from "./rateCalendar";
 import { validateVintages } from "./vintages";
 import { repricePeers, requiredOutsidePeers } from "../capture-peers";
 import { applyMarketSplits } from "../universe/prices";
-import { heldDue, type Release, reviewAgainst, type SplitReview } from "./splitReview";
-import type { HeldSplit } from "./pendingFilings";
+import { heldDue, unresolvedBasis, type Release, reviewHistory, type SplitReview } from "./splitReview";
+import { type HeldSplit, PendingFilings, pendingPath } from "./pendingFilings";
 import { betaHistoryRequest, measureBeta, outsidePeerLeverage, snapshotLeverage } from "../universe/betas";
 import { buildMinorities, type MinorityEvidence } from "./minorities";
 import { marketQuote, usMarketSecurity, type MarketHistory } from "./marketData";
@@ -44,6 +44,7 @@ export function checkoutRelease():Release {
       if(!companies.has(t)) companies.set(t,read<CompanySnapshot>("demo/"+t).financials);
       return companies.get(t)!;
     },
+    prior:PendingFilings.parse(read(pendingPath)),
     outside:read<Record<string,CompanyFinancials>>("reference/outside-filings"),
     peers:read<SavedPeers>("demo/peers").peers,
   };
@@ -79,6 +80,7 @@ export function calculateSecurities(f:Omit<Frozen,"vintages"|"yields"|"calendar"
   // still due on them is returned (`held`), for the stage to contain the issuer.
   const release = f.release ?? checkoutRelease();
   const reviews:Record<string,SplitReview> = {}, held:Record<string,HeldSplit[]> = {};
+  const unknownBasis:string[] = [];
   const snapshots:Record<string,CompanySnapshot> = {};
   const hashes: Record<string,string> = {};
   const required = [...tickers,...outside].sort();
@@ -91,11 +93,13 @@ export function calculateSecurities(f:Omit<Frozen,"vintages"|"yields"|"calendar"
     histories.set(t,history);
     quotes[t] = marketQuote(req,history);
     actions[t] = history.splits;
-    reviews[t] = reviewAgainst(t,history.splits,f.previousSession,release);
+    reviews[t] = reviewHistory(t,history,f.previousSession,release);
     const financials = f.snapshots[t];
     if (!financials) {
       const due = f.outside[t] ? heldDue(f.outside[t],reviews[t].held,session) : [];
       if (due.length) held[t] = due;
+      else if (unresolvedBasis(reviews[t],f.outside[t],release.outside[t]))
+        unknownBasis.push(t);
       continue;
     }
     checkIdentity(t,financials.identity.cik,f.sec);
@@ -109,7 +113,8 @@ export function calculateSecurities(f:Omit<Frozen,"vintages"|"yields"|"calendar"
     applyMarketSplits(snapshots[t],reviews[t].confirmed,session);
   }
   const peers = repricePeers(f.outside,Object.fromEntries(outside.map(t=>[t,quotes[t]])),
-    Object.fromEntries(outside.map(t=>[t,reviews[t].confirmed])),session,outside,f.sec);
+    Object.fromEntries(outside.map(t=>[t,reviews[t].confirmed])),session,outside,f.sec,
+    Object.fromEntries(outside.filter(t=>held[t] || unknownBasis.includes(t)).map(t=>[t,release.peers[t]])));
   const betas:Record<string,RegressionBeta> = {};
   const fallback:Record<string,string> = {};
   const benchmark = f.history("^GSPC");
@@ -128,6 +133,6 @@ export function calculateSecurities(f:Omit<Frozen,"vintages"|"yields"|"calendar"
       method:"Two years weekly, five years monthly, paired total returns at confirmed session closes. Hamada unlevering, equal weighting of available windows.",
       windowEnd:Object.values(betas)[0].end,windowSessionEnd:session,retrieved:f.collected.slice(0,10),betas },
     splits:Object.entries(actions).filter(([,a])=>a.length).map(([ticker,events])=>({ticker,events})),
-    held,
+    held, unknownBasis,
   };
 }

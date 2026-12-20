@@ -77,8 +77,9 @@ export const HeldSplit = z.strictObject({
   denominator: z.int().positive().max(Number.MAX_SAFE_INTEGER),
   reportedAfter: day.nullable(),
   irregular: z.boolean(),
+  reason: z.enum(["specialist restatement", "conflicting ratio", "unreconciled close"]).optional(),
 }).refine(s => s.numerator !== s.denominator, "A split changes the share count")
-  .refine(s => s.reportedAfter !== null || s.irregular, "A held split names why it is held")
+  .refine(s => s.reportedAfter !== null || s.irregular || !!s.reason, "A held split names why it is held")
   .refine(s => s.reportedAfter === null || s.reportedAfter >= s.date, "A late split predates the release that missed it");
 export type HeldSplit = z.infer<typeof HeldSplit>;
 export const Check = z.strictObject({
