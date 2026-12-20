@@ -28,7 +28,7 @@ import type { MemoBasis } from "../../src/workspace/datedMemo";
 import type { SavedRecord } from "../../src/workspace/memoSet";
 import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
 import { monthOf } from "./ledger";
-import { checkDraft, checkMarkedDraft, factId, MAX_CHARS, problemLines, SHAPE, type Evidence, type Problem } from "./checks";
+import { checkDraft, checkMarkedDraft, factId, hasFactMarker, MAX_CHARS, problemLines, publicDetail, SHAPE, type Evidence, type Problem } from "./checks";
 import { collectionPrice, reviewEfforts, type Effort, type LaneConfig, type ReviewMode, type Reviewer } from "./config";
 import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from "./planted";
 import { pilotReport, type CanaryResult, type PilotPair, type PilotReport, type ReviewBilling } from "./pilot";
@@ -961,6 +961,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
       if (!edited.ok) { done("rejected", `reviewer's edits did not apply: ${edited.reason}`); continue; }
       memo = edited.memo;
     }
+    if (hasFactMarker(memo)) { done("rejected", "a fact id or square bracket remains after review"); continue; }
     const check = checkDraft(memo, evidenceOf(source));
     if (!check.ok) { done("rejected", `failed the code checks after review: ${problemLines(check.problems).join("; ")}`); continue; }
     if (headlines.has(memo.headline) || summaries.has(memo.summary)) { done("rejected", "repeats another memo's headline or summary"); continue; }
@@ -1028,7 +1029,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     schema: 1,
     decision: publish ? "publish" : "none",
     reasons,
-    memos,
+    memos: memos.map((m) => ({ ...m, detail: m.detail.map(publicDetail) })),
     planted,
     counts: { attempted, rewritten: count("rewritten"), rejected: count("rejected"), failed: count("failed"), deferred: count("deferred"), pending: 0,
       dated: stale.dated.length, withdrawn: Object.keys(stale.stale).length },
@@ -1064,7 +1065,7 @@ export function pendingResult(p: Plan, drafts: DraftState, batch: ReviewBatch, s
   return {
     schema: 1, decision: "none",
     reasons: [`The reviews are in OpenAI batch ${batch.batch}, sent ${batch.submitted}, which had not ended when this run stopped waiting. A later run collects them; nothing publishes until then, and each review counts at its ceiling until it is read.`],
-    memos,
+    memos: memos.map((m) => ({ ...m, detail: m.detail.map(publicDetail) })),
     planted: p.planted.map((x) => ({ fault: x.fault, ticker: x.ticker, code: checkDraft(x.memo, x.evidence).problems.some((problem) => problem.rule === x.fault) ? "caught" as const : "missed" as const,
       reviewer: "not reviewed" as const, reviewerCaught: false })),
     counts: { attempted: p.jobs.length, rewritten: 0, rejected: 0, failed: count("failed"), deferred: count("deferred"), pending: count("pending"),

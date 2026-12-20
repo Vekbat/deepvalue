@@ -12,7 +12,7 @@
 // =============================================================================
 
 import { unsupportedDates } from "../../src/workspace/brief";
-import { checkDraft, checkMarkedDraft, laneDates, lookAlone, problemLines, type Evidence } from "./checks";
+import { checkDraft, checkMarkedDraft, laneDates, lookAlone, problemLines, publicDetail, type Evidence } from "./checks";
 import type { DraftState, Plan } from "./lane";
 
 /** What one failure line of a run without draft texts is, read against the facts. */
@@ -99,5 +99,5 @@ export function replayMarkdown(replay: Replay): string {
   }
   const counts = Object.entries(replay.classes).map(([k, v]) => `${k} ${v}`).join(", ");
   if (counts) out.push("", `Failure lines by class: ${counts}.`);
-  return out.join("\n") + "\n";
+  return out.map(publicDetail).join("\n") + "\n";
 }

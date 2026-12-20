@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { memoUserMessage, type Fact, type Memo } from "../../src/ai/memo";
 import { memoSegments, memoText } from "../../src/ai/memoText";
 import { storedEvidence } from "../../src/workspace/datedMemo";
-import { checkDraft, checkMarkedDraft, factId, unmarked, withoutIds, type Evidence } from "../../scripts/memos/checks";
+import { checkDraft, checkMarkedDraft, factId, hasFactMarker, unmarked, withoutIds, type Evidence } from "../../scripts/memos/checks";
 import { draftRequest, LANE_RULES, requestWithIds } from "../../scripts/memos/lane";
 import { plant, plantSubstitution } from "../../scripts/memos/planted";
 import { replayDrafts, replayMarkdown } from "../../scripts/memos/replay";
@@ -155,10 +155,13 @@ describe("memo lane, fact ids: the Dec 18 pilot's withheld sentences", () => {
   });
 
   for (const rewrite of fixture.rewrites) {
-    it(`passes ${rewrite.ticker} #${rewrite.lines.join(", #")} written with ids: ${rewrite.marked}`, () => {
+    // Two original Carrier rewrites name compound growth but the reader selects first-year growth.
+    const collision = rewrite.ticker === "CARR" && rewrite.marked.includes("compound annual revenue growth of 3.0% [F21]");
+    it(`${collision ? "rejects the competing fact for" : "passes"} ${rewrite.ticker} #${rewrite.lines.join(", #")} written with ids: ${rewrite.marked}`, () => {
       const result = check(rewrite.ticker, rewrite.marked);
-      expect(result.problems).toEqual([]);
-      expect(result.ok).toBe(true);
+      expect(checkDraft(unmarked(host(rewrite.marked)), issuer(rewrite.ticker)).ok).toBe(true);
+      expect(result.problems).toEqual(collision ? [{ rule: "figure", detail: expect.stringMatching(/F21.*read as \[F18\]/) }] : []);
+      expect(result.ok).toBe(!collision);
       // Every figure has its id, and the memo reviewed and published has none.
       expect(memoText(result.memo!)).not.toMatch(/\[F\d+\]/);
       const figures = memoSegments(result.memo!.summary, issuer(rewrite.ticker)).filter((s) => s.kind === "figure").length;
@@ -218,27 +221,46 @@ describe("memo lane, fact ids: the Dec 18 pilot's withheld sentences", () => {
 });
 
 describe("memo lane, fact ids: the published memos", () => {
-  it("passes every Dec 11 memo the checks pass, written with the reader's ids, and publishes it byte for byte; rejects each without them", { timeout: 120_000 }, () => {
+  it("finds no brackets in either archive and identifies every literal bare token (the issuer F5)", () => {
+    const earlier = JSON.parse(readFileSync("src/ai/saved/analyst.json", "utf8")) as Record<string, { memo: Memo }>;
+    for (const [archive, expected] of [[earlier, ["FFIV"]], [SAVED, ["AKAM", "ANET", "CSCO", "FFIV"]]] as const) {
+      expect(Object.keys(archive)).toHaveLength(500);
+      const matches = Object.entries(archive).filter(([, row]) => hasFactMarker(row.memo));
+      expect(matches.map(([ticker]) => ticker).sort()).toEqual(expected);
+      for (const [, row] of matches) expect(memoText(row.memo).replace(/\bF5\b/g, "")).not.toMatch(/[[\]]|\bF\d+\b/i);
+    }
+  });
+
+  it("round trips every Dec 11 memo with reader ids and accounts for every rejection", { timeout: 120_000 }, () => {
     let passed = 0, ids = 0;
     const failed: string[] = [];
     for (const ticker of Object.keys(SAVED)) {
       const evidence = evidenceOf(ticker);
       const memo = SAVED[ticker]!.memo;
-      const marked = withReaderIds(memo, evidence);
+      const marked = withIds(memo, evidence, (_, read) => read);
       ids += withoutIds(memoText(marked)).ids.length;
       const result = checkMarkedDraft(marked, evidence);
       const plain = checkDraft(memo, evidence);
-      expect(result.ok, ticker).toBe(plain.ok);
+      expect(JSON.stringify(result.memo), ticker).toBe(JSON.stringify(memo));
+      expect(plain.ok, ticker).toBe(ticker !== "FAST");
       if (result.ok) {
         passed++;
-        expect(JSON.stringify(result.memo), ticker).toBe(JSON.stringify(memo));
+        expect(plain.ok, ticker).toBe(true);
       } else {
         failed.push(ticker);
-        expect(result.problems, ticker).toEqual(plain.problems);
+        if (!plain.ok) expect(result.problems, ticker).toEqual(plain.problems);
+        else {
+          for (const p of result.problems) expect(p.detail).toMatch(/date or a year takes no fact id|id written another way/);
+          const withoutDates = checkMarkedDraft(withReaderIds(memo, evidence), evidence);
+          expect(withoutDates.ok, ticker).toBe(!hasFactMarker(memo));
+        }
       }
       expect(checkMarkedDraft(memo, evidence).problems.some((p) => / has no fact id/.test(p.detail)), ticker).toBe(true);
     }
-    expect([passed, failed, ids]).toEqual([499, ["FAST"], 18869]);
+    // Blindly marking every reader segment also marks days in partial dates. Bare F5 is a company name.
+    expect([passed, failed.sort(), ids]).toEqual([486, [
+      "ADBE", "AKAM", "ANET", "AVGO", "BA", "BDX", "COST", "CRL", "CSCO", "FAST", "FFIV", "GDDY", "SNPS", "STE",
+    ], 18869]);
   });
 });
 
@@ -281,5 +303,72 @@ describe("memo lane, fact ids: replaying a run", () => {
     expect(before.factIds).toBe(false);
     expect(before.memos[0]!.attempts).toEqual([{ attempt: 1, now: "passes", problems: [] }]);
     expect(replayMarkdown(replay)).toContain("Drafted with fact ids: each draft is checked with them");
+  });
+});
+describe("memo lane, exact fact binding", () => {
+  it.each([
+    ["AEP", "The downside IRR is (5.0%) [F29], above the base case IRR of 0.0% [F30]."],
+    ["AXP", "A 44% [F2] ROTCE franchise trades 62% [F2] above peers."],
+    ["AXP", "AXP trades at 16.6x [F2] earnings, 62% [F3] above peers."],
+    ["AMZN", "As of 2026-12-11 [F53] [F53]."],
+    ["AMZN", "As of 2026-12-11 [F53], the model is current."],
+    ["MMM", "3M [F54] has a share price of $186.55 [F7]."],
+  ])("rejects %s false attribution in %s", (ticker, sentence) => {
+    const evidence = evidenceOf(ticker);
+    expect(checkDraft(unmarked(host(sentence)), evidence).ok).toBe(true);
+    const result = checkMarkedDraft(host(sentence), evidence);
+    expect(result.ok).toBe(false);
+    if (ticker === "AEP") expect(result.problems.map((p) => p.rule)).toContain("comparison");
+  });
+
+  it("checks a negative comparison against its named fact and retains the plain reader veto", () => {
+    const evidence = evidenceOf("AEP");
+    const sentence = "The downside IRR is (5.0%) [F29], below the base case IRR of 0.0% [F30].";
+    expect(checkDraft(unmarked(host(sentence)), evidence).ok).toBe(false);
+    expect(checkMarkedDraft(host(sentence), evidence).ok).toBe(false);
+    expect(checkMarkedDraft(host(sentence.replace("(5.0%)", "−5.0%")), evidence).problems).toEqual([]);
+  });
+
+  it.each([
+    "The projection covers 5 [F17]–8 [F17] years.",
+    "The DCF covers 8 [F52] [F52] years.",
+    "Revenue has 5 [F17] [F17] drivers.",
+    "Revenue has 5 [F17] [F35] segments.",
+    "EBITDA margin was 5 [F17] years.",
+    "Revenue has 5 [F17] drivers.",
+    "As of Dec 8 [F52], 2026, the share price is $222.15 [F7].",
+    "As of Dec 8 [F52], the model is current.",
+  ])("rejects ACN neighbouring, duplicate or misplaced ids in %s", (sentence) => {
+    const evidence = { ...issuer("ACN"), asOf: "2026-12-08" };
+    expect(checkMarkedDraft(host(sentence), evidence).ok).toBe(false);
+  });
+
+  it("rejects a comparison when the reader selects the opposite sign", () => {
+    const facts = [{ label: "Revenue growth", value: "3.8%" }, { label: "Revenue growth", value: "(3.8%)" }, { label: "WACC", value: "2.0%" }];
+    const sentence = "Revenue growth (3.8%) [F2] is above WACC of 2.0% [F3].";
+    expect(checkMarkedDraft(host(sentence), { ...issuer("ACN"), facts }).ok).toBe(false);
+  });
+
+  it.each(["[F]", "[]", "[fact 7]", "(F7)", "[F:7]", "[F#7]", "F7", "[", "]"])("rejects residual marker %s", (marker) => {
+    expect(check("ACN", `The share price of $222.15 [F7] ${marker} sits below the base case.`).ok).toBe(false);
+  });
+
+  it("explains a wrong metric on a correctly signed amount", () => {
+    expect(details("ACN", "The WACC is (3.8%) [F28].")).toEqual([expect.stringContaining("states it, but the words")]);
+  });
+
+  it("quotes the amount without the opening of a longer aside", () => {
+    expect(details("ACN", "The base case ($222.15 [F9] per share) is high.")).toEqual([expect.stringContaining("does not state $222.15.")]);
+  });
+
+  it("distinguishes the wrong case from a missing sign", () => {
+    const facts = [{ label: "IRR, base case", value: "3.8%" }, { label: "IRR, downside case", value: "(3.8%)" }];
+    const sentence = "The base case IRR (3.8%) [F2] is positive.";
+    const result = checkMarkedDraft(host(sentence), { ...issuer("ACN"), facts });
+    expect(result.problems).toEqual([{ rule: "figure", detail: expect.stringMatching(/IRR \(3\.8%\) \[F2\].*read as \[F1\]/) }]);
+  });
+
+  it.each(["The WACC is ninety-nine percent.", "Terminal value is ninety-nine percent of enterprise value."])("never recommends unsupported digits in %s", (sentence) => {
+    expect(details("ACN", sentence)).toEqual([expect.stringContaining("is not in the facts")]);
   });
 });

@@ -131,6 +131,10 @@ const PREMIUM = /\b(?:at\s+)?(?:a|an|its|the)\s+(?:(?:wide|wider|steep|large|lar
  */
 export function wrongComparisons(sentence: string, issuer?: Pick<Evidence, "ticker" | "company"> & Partial<Pick<Evidence, "facts">>): string[] {
   const found = amounts(sentence, issuer?.facts, issuer?.company, issuer?.ticker);
+  return contradicted(sentence, found, issuer);
+}
+
+function contradicted(sentence: string, found: Amount[], issuer?: Pick<Evidence, "ticker" | "company">): string[] {
   const wrong: string[] = [];
   for (let i = 0; i < found.length; i++) {
     const a = found[i]!;
@@ -399,13 +403,15 @@ function knownDates(evidence: Pick<Evidence, "asOf" | "facts">) {
  * period ("FY2099", "Q3'99", "2099E") and a bare year ("in 2099"). A month or a year counts when a date in the facts
  * has it.
  */
-export function laneDates(text: string, evidence: Pick<Evidence, "asOf" | "facts">): string[] {
+export function laneDates(text: string, evidence: Pick<Evidence, "asOf" | "facts">, onDate?: (start: number, end: number) => void): string[] {
   const known = knownDates(evidence);
   const wrong: string[] = [];
   let rest = text;
   const take = (pattern: RegExp, supported: (x: RegExpMatchArray) => boolean) => {
     rest = rest.replace(pattern, (...args) => {
       const match = args.slice(0, -2) as unknown as RegExpMatchArray;
+      const start = args.at(-2) as number;
+      onDate?.(start, start + match[0].length);
       if (!supported(match)) wrong.push(match[0]);
       return "#".repeat(match[0].length);
     });
@@ -546,22 +552,20 @@ function everyCheck(memo: Memo, evidence: Evidence): { problems: Problem[]; unsu
 // reader links each figure from the words around it, as it does for every published memo. So the id never decides a
 // citation and never relaxes a check. It adds one: the fact it names must state the figure, with its sign, currency,
 // scale and unit, and suit the words around it, read by the reader's own checks as if it were the only fact. The
-// reader, reading every fact, must still link the figure as today. It may link a figure to an earlier fact that states
-// the same amount and also suits the words, as it does for every published memo, and its link is the one published.
-// Where the id and the words disagree, the redraft is told which fact the id names, what that fact says, and what the
-// reader read instead.
+// reader, reading every fact, must link this same occurrence to that same fact with the same signed key.
 
 /** A fact's id as the lane's request shows it: [F1] is the first fact. */
 export const factId = (index: number) => `[F${index + 1}]`;
 /** An id as a draft writes it, with the spaces before it, which go with it. */
 const ID = /[ \t]*\[F(\d{1,4})\]/g;
-/** What could still be an id after the ids are removed ("[F 12]", "[f12]", "[F12, F13]", "[12]"): it would reach the reader. */
-const ID_LIKE = /\[\s*F?\s*\d|\bF\d{1,4}\]/i;
-const SCALE_WORD = "(?: ?(?:thousand|million|billion|trillion|bn|mm|mn|tn|m|b|k)\\b)";
-/** What may stand between a figure and its id: an accounting amount's closing parenthesis, and the figure's scale word. */
-const TAIL = new RegExp(`^\\)?${SCALE_WORD}?`, "i");
-/** The number in digits that ends just before an id the reader read no figure for: a count, a year, a name's digits. */
-const NUMBER_BEFORE = new RegExp(`(\\p{L})?(\\d[\\d,]*(?:\\.\\d+)?)\\)?${SCALE_WORD}?$`, "iu");
+/** No brackets or bare fact tokens may survive stripping or reviewer edits. */
+const ID_LIKE = /[[\]]|\bF\d+\b/i;
+export const hasFactMarker = (memo: Memo) => ID_LIKE.test(memoText(memo));
+
+/** Keep ids in private replay records and redraft feedback only. */
+export function publicDetail(detail: string): string {
+  return detail.replace(/\[[^\[\]\n]*\]|\(F\d+\)|\bF\d+\b|[\[\]]/gi, "fact reference");
+}
 
 export interface Ids { text: string; ids: { at: number; id: number }[] }
 
@@ -604,7 +608,7 @@ const DESCRIBE = "name its measure, and its case and period where the label give
  * Returns a line for every figure without exactly one id, or whose id names a fact that does not state it or does not
  * suit the words around it; for every id that follows no figure; and which figures the reader found in no fact.
  */
-function idProblems(marked: Memo, evidence: Evidence): { lines: string[]; unresolved: Set<string> } {
+function idProblems(marked: Memo, evidence: Evidence, memo: Memo): { lines: string[]; unresolved: Set<string>; comparisons: string[] } {
   const { facts } = evidence;
   const { text, ids } = withoutIds(memoText(marked));
   const lines: string[] = [];
@@ -612,48 +616,65 @@ function idProblems(marked: Memo, evidence: Evidence): { lines: string[]; unreso
   const named = (i: number) => `${factId(i)} "${facts[i]!.label}"`;
   const valued = (i: number) => (facts[i]!.value.length <= 40 ? ` (${facts[i]!.value})` : "");
   const span = facts.length ? `the facts run from [F1] to ${factId(facts.length - 1)}` : "there are no facts";
-  // Where the reader, reading the memo as if a fact were the only one, links a figure to it: the fact states the
-  // figure and suits the words around it. A fact the reader's peer check reads beside it stays beside it.
-  const method = facts.filter((f) => f.label === "Method");
-  const fits = new Map<number, Set<number>>();
-  const fitsAt = (fact: number) => {
-    let found = fits.get(fact);
-    if (!found) {
-      const at = new Set<number>();
-      memoSegments(text, { company: evidence.company, ticker: evidence.ticker, asOf: evidence.asOf, facts: [facts[fact]!, ...method] },
-        (start) => at.add(start));
-      fits.set(fact, (found = at));
-    }
-    return found;
+  // Both readings use the same text. The callback bounds include accounting parentheses and any outer
+  // currency, even when the reader takes a parenthesis as an aside and only links the digits inside it.
+  type Occurrences = Map<number, { end: number; key: string }>;
+  const full: Occurrences = new Map();
+  const segments = memoSegments(text, evidence, (start, key, end) => full.set(start, { end, key }));
+  const method = facts.filter((f) => f.label === "Method" && f.value === "P/E against peers");
+  const fits = new Map<number, Occurrences>();
+  const fitsAt = (fact: number, start: number) => {
+    const cached = fits.get(fact);
+    if (cached) return cached.get(start);
+    const occurrences: Occurrences = new Map();
+    memoSegments(text, { ...evidence, facts: [facts[fact]!, ...method] }, (from, key, end, index) => {
+      if (index === 0) occurrences.set(from, { end, key });
+    });
+    fits.set(fact, occurrences);
+    return occurrences.get(start);
   };
+  // Some dates (for example Dec 8 without the year) may also produce a count in the reader.
+  const dates = new Set<number>();
+  const markDate = (start: number, end: number) => {
+    for (let at = start + 1; at <= end; at++) dates.add(at);
+  };
+  laneDates(text, evidence, markDate);
+  for (const date of text.matchAll(new RegExp(`\\b(?:\\d{1,2}(?:st|nd|rd|th)? +${MONTH_NAME}|${MONTH_NAME} +\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}/\\d{1,2})\\b`, "gi"))) {
+    markDate(date.index, date.index + date[0].length);
+  }
   const leftover = ID_LIKE.exec(text);
   if (leftover) lines.push(`an id written another way after "${before(text, leftover.index)}": write each one as [F<number>], right after its figure`);
   const percents = spelledPercents(text, evidence).spelled;
   for (const [figure, phrase] of percents) {
-    if (!figure.endsWith(" points")) lines.push(`"${phrase}": write a figure in digits exactly as its fact does (${figure}), with its fact id after it`);
+    if (!figure.endsWith(" points") && lookAlone(figure, [""], evidence)?.as === "written") lines.push(`"${phrase}": write a figure in digits exactly as its fact does (${figure}), with its fact id after it`);
   }
+  const claimed = new Map<number, string>();
   const taken = new Set<number>();
   let at = 0;
-  for (const segment of memoSegments(text, evidence)) {
+  for (const segment of segments) {
     const start = at;
     at += segment.text.length;
     if (segment.kind !== "figure") continue;
     const rest = text.slice(at);
-    const tail = TAIL.exec(rest)![0];
-    const mine = ids.flatMap((id, i) => !taken.has(i) && (id.at === at || id.at === at + tail.length || (tail.startsWith(")") && id.at === at + 1)) ? [i] : []);
+    const prefix = rest.startsWith(")") ? /[$£€¥₹₩]?\($/.exec(text.slice(0, start))?.[0] ?? "" : "";
+    const from = full.has(start) ? start : start - prefix.length;
+    const end = full.get(from)?.end ?? (prefix ? at + 1 : at);
+    const core = text.slice(from, end);
+    const scale = memoScale(text.slice(end));
+    const shown = core + scale;
+    const context = before(text, from).replace(/\($/, "").trimEnd();
+    const where = `"${[context, shown].filter(Boolean).join(" ")}`;
+    const mine = ids.flatMap((id, i) => !taken.has(i) && (id.at === at || id.at === end || id.at === end + scale.length) ? [i] : []);
     for (const i of mine) taken.add(i);
-    // The figure as the draft wrote it: an accounting amount the reader did not read whole keeps its parentheses.
-    const prefix = segment.fact === null ? /[$£€¥₹₩]?\($/.exec(text.slice(0, start))?.[0] ?? "" : "";
-    const wrapped = prefix !== "" && rest.startsWith(")");
-    const shown = (prefix + segment.text + tail).trim();
-    const where = `"${before(text, start - prefix.length)} ${shown}`;
-    const core = wrapped ? prefix + segment.text + ")" : segment.text;
-    const scale = memoScale(wrapped ? rest.slice(1) : rest);
+    if (/^\d+$/.test(segment.text) && dates.has(at)) {
+      if (mine.length) lines.push(`${where}": a date or a year takes no fact id`);
+      continue;
+    }
     if (segment.fact === null) unresolved.add(segment.text);
     if (mine.length !== 1) {
       if (mine.length > 1) lines.push(`${where}" has ${mine.length} fact ids: give each figure the id of the one fact it is copied from`);
       else if (segment.fact !== null) lines.push(`${where}" has no fact id: write the id of the fact it is copied from right after it (the words around it read as ${named(segment.fact)})`);
-      else lines.push(`${where}" has no fact id, and ${shown} ${whyNotFound(segment.text, text.slice(start - prefix.length), evidence)}`);
+      else lines.push(`${where}" has no fact id, and ${shown} ${whyNotFound(segment.text, text.slice(from), evidence)}`);
       continue;
     }
     const cited = ids[mine[0]!]!.id - 1;
@@ -661,36 +682,54 @@ function idProblems(marked: Memo, evidence: Evidence): { lines: string[]; unreso
       lines.push(`${where} [F${cited + 1}]": no fact has that id; ${span}`);
       continue;
     }
-    if (segment.fact !== null && [...fitsAt(cited)].some((p) => p >= start - 2 && p < at)) continue;
-    const states = lookAlone(core, [scale], { ...evidence, facts: [facts[cited]!] });
+    const read = full.get(from);
+    const alone = fitsAt(cited, from);
+    if (alone && alone.end === end) claimed.set(from, alone.key);
+    if (segment.fact === cited && read && alone && read.end === alone.end && read.key === alone.key) continue;
+    // Diagnosis only. An isolated amount can never satisfy an id. Normalize accounting syntax to an explicit
+    // minus for this lookup so a bare parenthetical cannot be misread as a positive aside.
+    const signed = core.replace(/^([$£€¥₹₩]?)\(([$£€¥₹₩]?\d[\d,.]*(?:%|[x×])?)\)$/i, "−$1$2");
+    const states = lookAlone(signed, [scale], { ...evidence, facts: [facts[cited]!] });
     const id = `${where} ${factId(cited)}"`;
-    if (states?.as === "written") {
+    if (read && alone && read.key !== alone.key) {
+      lines.push(`${id}: the words read as ${named(segment.fact!)} with a different sign than ${named(cited)}; describe the intended measure, case and period unambiguously or omit it`);
+    } else if (states?.as === "written" || alone) {
       lines.push(`${id}: ${named(cited)} states it, but the words around it in the memo do not describe that fact` +
         `${segment.fact !== null ? ` (they read as ${named(segment.fact)})` : ""}: ${DESCRIBE}`);
     } else if (states?.as === "negative") {
       lines.push(`${id}: ${named(cited)}${valued(cited)} is a negative amount; write it with its sign exactly as the fact does`);
     } else {
-      const elsewhere = segment.fact === null ? lookAlone(core, [scale], evidence) : null;
+      const elsewhere = segment.fact === null ? lookAlone(signed, [scale], evidence) : null;
       const other = segment.fact ?? (elsewhere?.as === "written" ? facts.indexOf(elsewhere.fact) : -1);
       lines.push(`${id}: ${named(cited)}${valued(cited)} does not state ${shown}. Copy each figure exactly as its fact writes it, ` +
         `with its sign, currency, scale and unit, and never compute one${other >= 0 ? `; ${named(other)} states ${shown}` : ""}`);
     }
   }
-  // An id the reader read no figure for. A count it reads as a word, as it reads "5 years", needs no id; one that has
-  // an id must be in the fact it names.
+  // No isolated-number fallback: an id on a name, date or count read as prose has no citation.
   for (const [i, id] of ids.entries()) {
     if (taken.has(i)) continue;
     const where = `"${before(text, id.at)} [F${id.id}]"`;
-    const number = NUMBER_BEFORE.exec(text.slice(0, id.at));
-    const cited = id.id - 1;
-    if (number && /^(?:19|20)\d\d$/.test(number[2]!)) lines.push(`${where}: a date or a year takes no fact id`);
-    else if (!number || number[1]) lines.push(`${where}: an id goes only right after a figure (and its scale word, if it has one)`);
-    else if (cited < 0 || cited >= facts.length) lines.push(`${where}: no fact has that id; ${span}`);
-    else if (!memoSegments(`${number[2]}.`, { company: evidence.company, asOf: evidence.asOf, facts: [facts[cited]!] }).some((s) => s.kind === "figure" && s.fact === 0)) {
-      lines.push(`${where}: ${named(cited)}${valued(cited)} does not state ${number[2]}`);
+    if (dates.has(id.at)) lines.push(`${where}: a date or a year takes no fact id`);
+    else lines.push(`${where}: an id goes only right after a figure (and its scale word, if it has one)`);
+  }
+  // A sentence in isolation can resolve parentheses differently. Check its comparisons with the named
+  // readings too, without removing any comparison failure from the ordinary stripped-text check.
+  const comparisons: string[] = [];
+  let offset = 0;
+  for (const part of parts(memo)) {
+    for (const sentence of sentences(part)) {
+      const start = text.indexOf(sentence, offset);
+      offset = start + sentence.length;
+      if (!sentence.includes("(")) continue;
+      const found = amounts(sentence, facts, evidence.company, evidence.ticker);
+      for (const amount of found) {
+        const key = claimed.get(start + amount.start);
+        if (key) amount.value = (key.startsWith("-") ? -1 : 1) * Math.abs(amount.value);
+      }
+      comparisons.push(...contradicted(sentence, found, evidence));
     }
   }
-  return { lines, unresolved };
+  return { lines, unresolved, comparisons };
 }
 
 /** A draft checked with its fact ids, and the memo it becomes without them: what is reviewed and published. */
@@ -707,14 +746,18 @@ export function checkMarkedDraft(candidate: unknown, evidence: Evidence): Marked
   if (!parsed.success) return { ok: false, problems: [{ rule: "shape", detail: "Not a memo in the form asked for" }] };
   const memo = unmarked(parsed.data);
   const checks = everyCheck(memo, evidence);
-  const ids = idProblems(parsed.data, evidence);
+  const ids = idProblems(parsed.data, evidence, memo);
   const restated = new Set(checks.unsupported.filter((u) => !u.spelled && ids.unresolved.has(u.figure)).map((u) => u.problem));
   const problems: Problem[] = [
     ...checks.problems.filter((p) => p.rule === "shape"),
     ...ids.lines.map((detail) => ({ rule: "figure" as const, detail })),
     ...checks.problems.filter((p) => p.rule !== "shape" && !restated.has(p)),
   ];
-  return { ok: checks.problems.length === 0 && ids.lines.length === 0, problems, memo };
+  for (const wrong of ids.comparisons) {
+    const detail = `${wrong} contradicts the figures`;
+    if (!problems.some((p) => p.rule === "comparison" && p.detail === detail)) problems.push({ rule: "comparison", detail });
+  }
+  return { ok: checks.problems.length === 0 && problems.length === 0, problems, memo };
 }
 
 /** The memo's problems as the lines a redraft is told about. */

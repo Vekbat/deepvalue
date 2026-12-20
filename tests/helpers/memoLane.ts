@@ -11,7 +11,7 @@ import type { RewriteInput, SavedRecord, StaleList } from "../../scripts/memos/l
 import type { DraftProvider, FailureKind, Job, Outcome, ReviewProvider } from "../../scripts/memos/providers/types";
 import type { TokenUsage } from "../../scripts/memos/budget";
 import { REVIEW_PREAMBLE, type Verdict } from "../../scripts/memos/review";
-import { factId, lookAlone, type Evidence } from "../../scripts/memos/checks";
+import { factId, laneDates, lookAlone, type Evidence } from "../../scripts/memos/checks";
 
 export const SAVED = JSON.parse(readFileSync(HISTORICAL_MEMOS, "utf8")) as Record<string, SavedRecord>;
 export const BASIS = (JSON.parse(readFileSync("src/data/memo-basis-2026-12-11.json", "utf8")) as { issuers: Record<string, MemoBasis> }).issuers;
@@ -101,7 +101,7 @@ export const savedMemo = (ticker: string): Memo => structuredClone(SAVED[ticker]
  * or null for no id. Only tests mark a memo: the lane never marks a draft, it checks the drafter's ids.
  */
 export function withIds(memo: Memo, evidence: Pick<Evidence, "company" | "asOf" | "facts">,
-  choose: (figure: string, read: number | null, index: number) => number | null): Memo {
+  choose: (figure: string, read: number | null, index: number, end: number) => number | null): Memo {
   const text = memoText(memo);
   if (memo.headline.includes("\n") || memo.summary.includes("\n") || memo.caveats.some((c) => c.includes("\n")) ||
     memo.sections.some((s) => [s.heading, ...s.paragraphs].some((p) => p.includes("\n")))) throw new Error("A part with a line break");
@@ -111,7 +111,7 @@ export function withIds(memo: Memo, evidence: Pick<Evidence, "company" | "asOf" 
     const start = at;
     at += segment.text.length;
     if (segment.kind !== "figure") continue;
-    const fact = choose(segment.text, segment.fact, index++);
+    const fact = choose(segment.text, segment.fact, index++, at);
     if (fact === null) continue;
     // An accounting amount the reader did not read whole ("$(723)" read as 723) takes its id after the parenthesis.
     const end = segment.fact === null && text[at] === ")" && /\($/.test(text.slice(0, start)) ? at + 1 : at;
@@ -129,8 +129,12 @@ export function withIds(memo: Memo, evidence: Pick<Evidence, "company" | "asOf" 
 }
 
 /** The memo with the id of the fact the reader links each figure to: what a drafter that follows LANE_RULES returns. */
-export const withReaderIds = (memo: Memo, evidence: Pick<Evidence, "company" | "asOf" | "facts">): Memo =>
-  withIds(memo, evidence, (_, read) => read);
+export const withReaderIds = (memo: Memo, evidence: Pick<Evidence, "company" | "asOf" | "facts">): Memo => {
+  // Partial dates such as "November 27" can have a reader link on the day. A drafter leaves it unmarked.
+  const dates = new Set<number>();
+  laneDates(memoText(memo), evidence, (_, end) => dates.add(end));
+  return withIds(memo, evidence, (_, read, _index, end) => dates.has(end) ? null : read);
+};
 
 /**
  * The memo with an id after every figure, even one the reader links to no fact: that one is given the fact that

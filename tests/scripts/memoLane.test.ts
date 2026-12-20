@@ -9,6 +9,7 @@ import { digestOf, reviewKey } from "../../src/workspace/brief";
 import { actualCost, draftCeiling, NO_USAGE, reviewCeiling } from "../../scripts/memos/budget";
 import { assemble, draft, draftRequest, historicalPool, LANE_RULES, plan, review, reviewBatchRequests, reviewReserve, writeRewritten, type Plan } from "../../scripts/memos/lane";
 import { REVIEW_SYSTEM } from "../../scripts/memos/review";
+import { resultSummary } from "../../scripts/memos/status";
 import { replayDrafts, replayMarkdown } from "../../scripts/memos/replay";
 import { batchFailure } from "../../scripts/memos/providers/anthropic";
 import { checkRewritten } from "../../scripts/memos/allowed.mjs";
@@ -554,5 +555,38 @@ describe("memo lane: the billing month", () => {
     const moved = plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "s", month: "2026-12",
       unsettled: "A data refresh is running and may change the data under this run" });
     expect(moved).toMatchObject({ decision: "stop", reasons: ["A data refresh is running and may change the data under this run. No calls were made."] });
+  });
+});
+
+describe("memo lane, marker boundaries", () => {
+  it("keeps malformed markers out of sync and batch reviews and publication", async () => {
+    const lane = await runLane(["AAPL"], mockDrafter((job) => {
+      const value = draftedMemo("AAPL");
+      value.caveats[0] += " [F:7]";
+      return { id: job.id, ok: true, value, usage: usage(5000, 3000) };
+    }));
+    const batch = reviewBatchRequests(lane.p, lane.drafts, lane.stale.rewrite, lane.cfg, testNow());
+    expect([...lane.reviewer.calls, ...batch.jobs].some((j) => j.user.includes("[F:7]"))).toBe(false);
+    expect(lane.result.decision).toBe("none");
+  });
+
+  it("blocks ids inserted by reviewer edits", async () => {
+    const find = savedMemo("AAPL").headline;
+    const lane = await runLane(["AAPL"], mockDrafter(), mockReviewer((job) => job.id.startsWith("p") ? reject() :
+      { verdict: "edits", rules: [6], reasons: ["Opening"], edits: [{ part: "headline", section: null, paragraph: null, find, replace: find + " [F7]" }] }));
+    expect(lane.result.memos[0]).toMatchObject({ ticker: "AAPL", outcome: "rejected" });
+    expect(lane.result.decision).toBe("none");
+  });
+
+  it("keeps rejected ids out of attempt history and workflow summaries", async () => {
+    const lane = await runLane(["AAPL"], mockDrafter((job) => {
+      const value = draftedMemo("AAPL");
+      value.headline += " $1 [F999]";
+      return { id: job.id, ok: true, value, usage: usage(5000, 3000) };
+    }));
+    expect(lane.drafts.records[0]!.attempts[0]!.detail.join(" ")).toContain("[F999]");
+    expect(replayMarkdown(replayDrafts(lane.p, lane.drafts))).not.toContain("F999");
+    expect(resultSummary(lane.result)).not.toContain("F999");
+    expect(JSON.stringify(lane.result.memos)).not.toContain("F999");
   });
 });
