@@ -365,7 +365,9 @@ describe("a review that holds the whole release (review of cc4e8ed3)", () => {
     const review = reviewTransactions(activity, [], published);
     expect(review.site).toEqual([expect.stringContaining(deal.event.accession)]);
     expect(review.site[0]).toMatch(/issuer anchors the public receipt$/);
-    expect(review.pending).toEqual([]);
+    // Nothing of HCA's is pending: whatever is, the published register already held, as a week without the filing has it.
+    expect(review.pending).toEqual(reviewTransactions(activityOf([]), [], published).pending);
+    expect(JSON.stringify(review.pending)).not.toContain(deal.event.accession);
     const { screen } = await release();
     const register = nextRegister(session, { pending: review.pending, releases: review.filedBasis, statements: {} }, published,
       { date: published.asOf, rows: screen.rows }, {});

@@ -72,7 +72,9 @@ describe("specialist filing review",()=>{
     const file:LensFiguresFile=read("reference/lens-figures.json");
     const peers=read("reference/peer-multiples.json");
     const ford=peers.companies.F;
-    peers.carried={F:{...ford,carriedAsOf:ford.priceAsOf}};
+    // Ford carried beside whatever the committed release carries itself (the Dec 18 release carried DE, whose industrial
+    // multiple this check reads from its carried entry).
+    peers.carried={...peers.carried,F:{...ford,carriedAsOf:ford.priceAsOf}};
     ford.price+=0.01;
     ford.ebitda*=2;
     expect(()=>verifyLensMultiples(file,peers)).not.toThrow();

@@ -255,16 +255,20 @@ it("opens no review for untagged 13F-HR, 11-K and ARS filings and none for a pla
 
 it("preserves historical accounts, excludes only invalid headlines and removes notes when a later period covers the event", () => {
   for (const ticker of ["STE", "GDDY", "BA", "APO", "NWSA", "CRL", "COST"]) {
-    const company: CompanyFinancials = JSON.parse(readFileSync("src/data/demo/" + ticker + ".json", "utf8")).financials;
+    const { financials: company, quote }: { financials: CompanyFinancials; quote: { asOf: string } } =
+      JSON.parse(readFileSync("src/data/demo/" + ticker + ".json", "utf8"));
     const ltm = company.ltm.incomeStatement!;
     const original = structuredClone(company);
     // The signed-off Dec 11 basis is September for these issuers except Costco.
     // Future weekly data can advance beyond that period.
     expect(transactionNote(company, "2026-12-08")).toBeUndefined();
     if (ltm.date < limitations[ticker].through) {
-      const note = transactionNote(company, "2026-12-11");
+      // At the saved release's close, which its statements' filings precede (Costco's 10-Q for the quarter to Nov 22 was
+      // filed after the Dec 11 close, so the Dec 18 statements are not that close's).
+      expect(quote.asOf >= "2026-12-11").toBe(true);
+      const note = transactionNote(company, quote.asOf);
       expect(note).toContain(limitations[ticker].accession);
-      expect(basisIssue(company, "2026-12-11")).toBe(["STE", "GDDY", "BA", "COST"].includes(ticker) ? note : undefined);
+      expect(basisIssue(company, quote.asOf)).toBe(["STE", "GDDY", "BA", "COST"].includes(ticker) ? note : undefined);
     }
     expect(company).toEqual(original);
     if (ticker === "COST") {

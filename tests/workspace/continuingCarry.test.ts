@@ -1,8 +1,8 @@
 // SYY carried from the December 8 release into the committed one (tests/helpers/carriedFixture.ts): the state round 2 of
-// the review reproduced, where the committed register already carries an issuer. SYY's company file says $78.15 on the
-// release's close; it was last published at $82.57 on Dec 8, on a 5.01% Treasury yield (Dec 7). Every API, export, check
-// and stamp must give the Dec 8 values, dated Dec 8, flagged; none may give this week's close or rate under SYY's name or
-// ask for a reload. On a81ec276 each case here failed: the CI and receipt checks rejected the carried row, the company and
+// the review reproduced, where the committed register already carries an issuer. SYY's company file gives the committed
+// release's close ($78.15 on Dec 11, when the review ran); it was last published at $82.57 on Dec 8, on a 5.01% Treasury
+// yield (Dec 7). Every API, export, check and stamp must give the Dec 8 values, dated Dec 8, flagged; none may give this
+// week's close or rate under SYY's name or ask for a reload. Whatever else the committed release carries stays carried. On a81ec276 each case here failed: the CI and receipt checks rejected the carried row, the company and
 // peer APIs served $78.15, the workbook carried the 4.88% Dec 11 rate, the coverage export and Excel API dated $82.57
 // Dec 11, the stamp asked for a reload, the row said only "Review" and the status capped its list.
 import { readFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sha } from "@/data/contentDigest";
 import type { CompanySnapshot } from "@/data/providers/demo";
 import { resolveDataSources } from "@/data/sources";
-import { CarriedList, MarketManifest, MarketStatus } from "@/data/marketStatus";
+import { CARRIED_LISTED, CarriedList, MarketManifest, MarketStatus } from "@/data/marketStatus";
 import { carryReasonText, holdNote, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
 import type { CarriedStore } from "@/data/universe/carried";
 import { buildWorkbook, SHEET } from "@/export/build";
@@ -102,8 +102,11 @@ const params = (ticker: string) => ({ params: Promise.resolve({ ticker }) });
 
 describe("SYY carried from the Dec 8 release into the committed one", async () => {
   // The fixture is the regression: the committed file is this week's close, the carried one Dec 8's, at another price.
-  it("is the reproduction: a Dec 8 close of $82.57 against this week's $78.15", () => {
-    expect([dec8.quote?.price, dec8.quote?.asOf, saved.quote?.price, saved.quote?.asOf]).toEqual([82.57, DEC8, 78.15, RELEASE]);
+  it("is the reproduction: a Dec 8 close of $82.57 against this week's close", () => {
+    expect([dec8.quote?.price, dec8.quote?.asOf, saved.quote?.asOf]).toEqual([82.57, DEC8, RELEASE]);
+    // This week's close is the committed release's own ($78.15 on Dec 11): any other price than the carried one.
+    expect(saved.quote!.price).toBeGreaterThan(0);
+    expect(saved.quote!.price).not.toBe(dec8.quote!.price);
     expect([DEC8_RATE.value, DEC8_RATE.asOf]).toEqual([0.0501, "2026-12-07"]);
     expect(holdNote(syy as FilingHold)).toBe(NOTE);
     expect(PendingFilings.parse(register).issuers.find(i => i.ticker === "SYY")?.carry?.reasons).toEqual([SYY_IDENTITY]);
@@ -273,11 +276,19 @@ describe("SYY carried from the Dec 8 release into the committed one", async () =
     const response = await statusApi();
     expect(response.status).toBe(200);
     const status = await response.json();
-    expect(status.carried).toEqual({ count: 1, issuers: [{ ticker: "SYY", asOf: DEC8, since: RELEASE }], list: "/api/carried" });
+    // SYY, and every issuer the committed release carries itself (none on Dec 11; five, SYY among them, on Dec 18), each
+    // dated by its own carry, in the register's order.
+    const carried = register.issuers.filter(i => i.carry);
+    expect(carried.filter(i => i.ticker === "SYY")).toEqual([syy]);
+    const dated = carried.map(i => ({ ticker: i.ticker, asOf: i.carry!.from?.asOf ?? null, since: i.carry!.since }));
+    expect(dated).toContainEqual({ ticker: "SYY", asOf: DEC8, since: RELEASE });
+    expect(status.carried).toEqual({ count: carried.length, issuers: dated.slice(0, CARRIED_LISTED), list: "/api/carried" });
     expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThanOrEqual(2048);
     const list = CarriedList.parse(await (await carriedApi()).json());
-    expect(list).toEqual({ asOf: RELEASE, count: 1, issuers: [{ ticker: "SYY", asOf: DEC8, since: RELEASE, flag: "Not updated this week",
-      reasons: [carryReasonText(SYY_IDENTITY)] }] });
+    expect(list).toMatchObject({ asOf: RELEASE, count: carried.length });
+    expect(list.issuers.map(i => i.ticker)).toEqual(carried.map(i => i.ticker));
+    expect(list.issuers.find(i => i.ticker === "SYY")).toEqual({ ticker: "SYY", asOf: DEC8, since: RELEASE, flag: "Not updated this week",
+      reasons: [carryReasonText(SYY_IDENTITY)] });
   });
 
   it("keeps the carried file's digest", () => {

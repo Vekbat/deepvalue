@@ -181,10 +181,16 @@ describe("the memo lane, refresh to refresh", () => {
     expect(record1).toEqual(first.result.records[subject]);
     expect(storedEvidence(record1.evidence)!.asOf).toBe(week1);
     expect(index()[subject]).toEqual({ digest: record1.digest, reviewDigest: record1.reviewDigest });
-    // Normal checks just passed with two closes pinned. The historical basis still requires one close.
+    // Normal checks just passed with two closes pinned. The historical basis still requires one close, with every memo
+    // pinned on the evidence it was reviewed on: it is never recorded now, and the basis file stays as it is (fixed()).
+    // Where the release left every other memo pinned on its Dec 11 evidence (the Dec 11 release), the refusal is the two
+    // closes. A later release moves most memos' evidence (betas, rates and statements; the test resets only the quotes),
+    // dating them, and --basis refuses those first, for having no basis to record.
     const pins = index();
     expect(Object.keys(pins).some(t => t !== subject && pins[t]!.digest === start.historical[t]?.digest)).toBe(true);
-    expect(() => script("scripts/briefs.ts", "--basis")).toThrow(/Reviewed memos were written on different closes/);
+    const allPinned = Object.keys(start.historical).every(t => t === subject || pins[t]?.digest === start.historical[t]!.digest);
+    expect(() => script("scripts/briefs.ts", "--basis"))
+      .toThrow(allPinned ? /Reviewed memos were written on different closes/ : /Reviewed memo has no readable basis or dated evidence/);
     fixed();
 
     // 3. The site serves it as the current memo.

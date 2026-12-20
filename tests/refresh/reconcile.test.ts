@@ -42,12 +42,14 @@ describe("Refresh financial reconciliation", () => {
     const failed = await reconcile(bad);
     expect(failed.ok).toBe(false);
     // A withheld issuer's published row must be exactly its masked model row, so any change to it fails that gate
-    // first (src/data/universe/pending-filings.json may hold any of these in a given week). A quote or a missing row
-    // fails the company gate before it.
+    // first (src/data/universe/pending-filings.json may hold any of these in a given week; the Dec 18 register held APD,
+    // LVS and NVDA). The audit then reads the issuer's own model row, so a changed price fails only that gate. A missing
+    // row fails the company gate, held or not.
     const gate = (ticker: string, name: string) =>
       ticker + "/" + (name !== "company" && filingHold(ticker) ? "filing hold" : name);
+    const price = (ticker: string) => ticker + "/" + (filingHold(ticker) ? "filing hold" : "company");
     expect(failed.issues.map(i => i.ticker + "/" + i.gate)).toEqual(expect.arrayContaining([
-      gate("APD","company"),gate("GM","enterprise"),gate("HCA","marketCap"),gate("NVDA","dcf"),gate("LVS","evEbitda"),
+      price("APD"),gate("GM","enterprise"),gate("HCA","marketCap"),gate("NVDA","dcf"),gate("LVS","evEbitda"),
       gate("JPM","earnings.multiple"),gate("HIG","headline"),gate("HST","ffo.multiple"),gate("APO","headline"),
       gate("MSFT","company"),
     ]));

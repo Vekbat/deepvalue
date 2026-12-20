@@ -136,13 +136,15 @@ describe("reviewed September 2026 filing corrections", () => {
   });
 
   it("adds non-overlapping loan tranches and counts the Series A claim once before conversion", async () => {
-    const { financials, quote } = await loadSnapshot("SMCI");
+    const { financials } = await loadSnapshot("SMCI");
     const plain = toHistoricalFinancials(financials);
     const b = plain.ltm.balanceSheet!;
     expect(b.totalDebt).toBe((1962690 + 2014381 + 4668946) * 1000);
     expect(b.totalCurrentLiabilities).toBe(b.accountsPayable! + b.shortTermDebt! + b.deferredRevenue! + b.otherCurrentLiabilities!);
     expect(b.totalNonCurrentLiabilities).toBe(b.longTermDebt! + b.otherNonCurrentLiabilities!);
-    const subject = peerFigures(plain, "SMCI", "LTM", quote!.price);
+    // At the Dec 11 close, $21.58: the treasury-stock method moves the diluted count with the price, so a later close
+    // gives another (659,814,839.77 shares at the Dec 18 close of $26.06).
+    const subject = peerFigures(plain, "SMCI", "LTM", 21.58);
     expect(subject.netDebtAndOtherClaims).toBe((8646017 - 6897497 - 15099 - 152037 + 162 + 4226258) * 1000);
     expect(subject.dilutedShares).toBe(659227367);
     // Independently sum the loan subtotal and convertible notes in each

@@ -17,7 +17,7 @@ import { digest, sha } from "@/data/contentDigest";
 import savedRegister from "@/data/universe/pending-filings.json";
 import savedStore from "@/data/universe/carried.json";
 import manifest from "@/data/universe/manifest.json";
-import { lastSession } from "@/data/reference/exchangeCalendar";
+import { closeInstant, lastSession } from "@/data/reference/exchangeCalendar";
 import {
   CARRY_ESCALATION_WEEKS, carriedFlag, carriedIssuers, carryReasonText, day, holdEnds, holdLead, holdNote, holdParts, holdSummary, holdTitle, rowHold,
   type FilingHold, type FilingRegister,
@@ -35,19 +35,31 @@ import { applyReports, checkActivity, newExceptions } from "../../scripts/refres
 import { backedCoverage } from "../../scripts/refresh/coverage";
 import { checkCarriedRow, checkCarriedStore } from "../../scripts/refresh/manifest";
 import { overrideHolds, pinnedPeriods } from "../../scripts/refresh/overrideGuards";
-import { carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, SOURCE_DATES } from "../../scripts/refresh/pendingFilings";
+import {
+  carriedReview, filingContainment, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, SOURCE_DATES,
+} from "../../scripts/refresh/pendingFilings";
 import { proposalReview } from "../../scripts/refresh/proposalReview";
-import { Activity, inspectActivity, windowComplete } from "../../scripts/refresh/secActivity";
+import { Activity, inspectActivity, resumedWindows, unreadReports, windowComplete } from "../../scripts/refresh/secActivity";
 import { SecProbeReport, type Identity } from "../../scripts/refresh/secProbe";
 import { derivedRegister, proposalCoverage, registerDifferences } from "../../scripts/refresh/verifyProposal";
 import type { Issue } from "../../scripts/refresh/liveStage";
 
 vi.mock("server-only", () => ({}));
 // The committed register with any carry it holds taken out: an issuer it carried is published here as its saved file. On
-// a81ec276 the suite read the committed register as it is, and failed once a release carried SYY.
+// a81ec276 the suite read the committed register as it is, and failed once a release carried SYY. A carried issuer's
+// containment for its own filing data goes with its carry (pendingFilings.ts filingContainment: an unread report, or
+// saved statements no filing can date): the stage carries every member it contains for one, so a register that kept the
+// check would carry the issuer again (the Dec 18 release carried DE, GIS, ORCL and SNPS for unread reports). Its other
+// holds, a filing or a check of its model, stay; an issuer left with none is published.
 vi.mock("@/data/universe/pending-filings.json", async (original) => {
-  const saved = (await original<{ default: { issuers: { carry?: unknown; events: unknown[]; checks?: unknown }[] } }>()).default;
-  return { default: { ...saved, issuers: saved.issuers.flatMap(({ carry, ...i }) => !carry ? [i] : i.events.length || i.checks ? [i] : []) } };
+  type Check = { kind: string; subject: string };
+  const saved = (await original<{ default: { issuers: { carry?: unknown; events: unknown[]; checks?: Check[] }[] } }>()).default;
+  const filingData = (c: Check) => c.kind === "report" || (c.kind === "check" && c.subject === "filing:sourceDates");
+  return { default: { ...saved, issuers: saved.issuers.flatMap(({ carry, checks, ...i }) => {
+    if (!carry) return [{ ...i, ...(checks && { checks }) }];
+    const kept = checks?.filter(c => !filingData(c)) ?? [];
+    return i.events.length || kept.length ? [{ ...i, ...(kept.length && { checks: kept }) }] : [];
+  }) } };
 });
 
 const published = PendingFilings.parse(savedRegister);
@@ -107,6 +119,12 @@ async function stage(sec: ReturnType<typeof probe>, periods = savedPeriods, prio
   return { carries, register, store: nextStore(at, carries, store, sources), rows, sources, kept };
 }
 const issuer = (register: PendingFilings, ticker: string) => register.issuers.find(i => i.ticker === ticker)!;
+
+it("starts from a published register that carries nothing and contains no member for its own filing data", () => {
+  // What the register mock above takes out, by the stage's own rule: whatever the committed release carries.
+  expect(published.issuers.filter(i => i.carry || i.checks?.some(filingContainment)).map(i => i.ticker)).toEqual([]);
+  expect(published.asOf).toBe(JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")).asOf);
+});
 
 describe("SYY, whose SEC identity changed (Dec 18 2026)", () => {
   it("passes the SEC step with SYY's submissions alone left unread (it held the whole release on main)", () => {
@@ -356,7 +374,12 @@ describe("what still holds the whole release", () => {
     const load = vi.fn(async (cik: string) => Buffer.from(JSON.stringify({ cik, filings: { files: [], recent: {
       form: ["4"], filingDate: [session], acceptanceDateTime: [session + "T20:59:00Z"], reportDate: ["2026-09-30"],
       accessionNumber: [cik + "-26-123456"], items: [""] } } })));
-    const window = await inspectActivity(previous, session, load, undefined, undefined, undefined, new Set([syy]));
+    // The stage reads the window once this week's session has closed: a week after the committed release, which may
+    // still be ahead of the real clock (the Dec 18 release's week ends Dec 24).
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(closeInstant(session)) + 3_600_000 });
+    const skip = new Set([syy]);
+    const window = await inspectActivity(previous, session, load, undefined, undefined, unreadReports(published), skip,
+      resumedWindows(published, skip)).finally(() => vi.useRealTimers());
     expect(window.carried).toEqual(["SYY"]);
     expect(window.checked).toBe(expected - 1);
     expect(windowComplete(window)).toBe(true);
@@ -376,7 +399,9 @@ describe("what still holds the whole release", () => {
 // saved statements with a figure no filing can date (SOURCE_DATES). There it is withheld at its held headline with this
 // week's quote beside it. Under the owner policy it is carried forward from its last good release and flagged, like SYY.
 describe("a member PR #44 contains for its own filing data", () => {
-  const subject = "MSFT";
+  // MSFT, as in PR #44's fixture, unless the published register holds it (a held issuer has no good values of its own to
+  // carry): then the next of these large operating members that it does not hold, with no reviewed mapping rule.
+  const subject = ["MSFT", "AAPL", "GOOGL", "META"].find(t => !published.issuers.some(i => i.ticker === t) && !(t in pinnedPeriods))!;
   const cik = manifest.entries.find(e => e.ticker === subject)!.cik;
   /** A 10-Q the mapping could not read into MSFT's statements this week. */
   const report: Unmapped["report"] = { cik, accession: cik + "-26-990001", form: "10-Q", filed: addDays(session, -4),
@@ -407,10 +432,13 @@ describe("a member PR #44 contains for its own filing data", () => {
     const row = rows.find(r => r.ticker === subject)!;
     expect(carries[subject]).toEqual({ since: session, reasons: [{ kind: "contained", check }],
       from: { asOf: previous, snapshot: sha(text), row: digest(json(row)) } });
-    // Contained and carried at once, counted once toward the limit; nothing else joins the register.
+    // Contained and carried at once, counted once toward the limit; nothing else joins the register, and whatever the
+    // published register holds is as a week without this failure writes it.
     expect(decision.newly).toEqual([subject]);
     expect(decision.release).toEqual([]);
-    expect(register.issuers.map(i => i.ticker)).toEqual([subject]);
+    const quiet = await staged([]);
+    expect(register.issuers.map(i => i.ticker)).toEqual([...quiet.register.issuers.map(i => i.ticker), subject].sort());
+    expect(register.issuers.filter(i => i.ticker !== subject)).toEqual(quiet.register.issuers);
     expect(issuer(register, subject).checks).toEqual([check]);
     expect(store.issuers[subject].company).toBe(text);
 
@@ -486,7 +514,10 @@ describe("a member PR #44 contains for its own filing data", () => {
     const covered = () => ({ covers: { form: "10-Q", accession: cik + "-26-990002", period: report.period } });
     const third = await staged([], covered, first.register, first.store, next);
     expect(third.carries).toEqual({});
-    expect(third.register.issuers).toEqual([]);
+    // The register is then the one the same two weeks write without the unread report.
+    const quiet = await staged([]);
+    expect(third.register.issuers).toEqual((await staged([], covered, quiet.register, quiet.store, next)).register.issuers);
+    expect(third.register.issuers.map(i => i.ticker)).not.toContain(subject);
     // A saved-date containment is raised again each run while the dates are wrong, and ends the run they are not.
     const dated = [savedSourceIssue(subject, subject + " saved statements have a figure no filing can date")];
     const once = await staged(dated);
@@ -547,7 +578,9 @@ describe("a member PR #44 contains for its own filing data", () => {
     // Deere's 10-K as the SEC listed it on Dec 17 2026.
     const target: Unmapped["report"] = { cik: old.identity.cik, accession: "0001104659-26-138268", form: "10-K",
       filed: "2026-12-17", accepted: "2026-12-17T16:13:02.000Z", period: "2026-11-01" };
-    expect(session).toBe("2026-12-18");
+    // Filed in the week the Dec 18 run read, after the Dec 11 release: whichever release is committed, an unread report
+    // on or before this week's close.
+    expect(target.filed > "2026-12-11" && target.filed <= session).toBe(true);
     // The mapping step's statements for it: the new fiscal year, its revenue cited to the 10-K, which covers the report.
     const mapped = structuredClone(old);
     mapped.filings.push({ accession: target.accession, form: target.form, filed: target.filed, accepted: target.accepted });

@@ -27,13 +27,27 @@ beforeAll(() => {
   symlinkSync(resolve("node_modules"), join(cwd, "node_modules"), "dir");
   const register = read(pending);
   const members = read("src/data/universe/manifest.json").entries;
-  register.issuers = ["APD", "CF", "JPM", "SYY"].map(ticker => ({
-    ticker, held: { asOf: DEC8, price: null, value: null, method: null, gap: null }, events: [],
-    carry: { since: RELEASE, from: null, observed: DEC8, reasons: [{ kind: "identity", symbol: ticker,
-      cik: members.find((m: {ticker: string}) => m.ticker === ticker).cik, listed: [], filing: null }] },
-  }));
+  const subjects = ["APD", "CF", "JPM", "SYY"];
+  // The four carried with no values to keep. Any other issuer the committed release carries stays carried, with the values
+  // its store keeps and its carried peer entry, which the files built from the peers read (the Dec 18 release carried
+  // five; DE's industrial multiple in lens-figures.json is its carried one). Whatever else the register held is dropped.
+  register.issuers = [...register.issuers.filter((i: { ticker: string; carry?: unknown }) => i.carry && !subjects.includes(i.ticker)),
+    ...subjects.map(ticker => ({
+      ticker, held: { asOf: DEC8, price: null, value: null, method: null, gap: null }, events: [],
+      carry: { since: RELEASE, from: null, observed: DEC8, reasons: [{ kind: "identity", symbol: ticker,
+        cik: members.find((m: {ticker: string}) => m.ticker === ticker).cik, listed: [], filing: null }] },
+    }))].sort((a, b) => a.ticker.localeCompare(b.ticker));
   write(pending, register);
-  write(carried, { schema: 1, asOf: RELEASE, issuers: {} });
+  const store = read(carried);
+  for (const ticker of subjects) delete store.issuers[ticker];
+  write(carried, { ...store, asOf: RELEASE });
+  // Neither peer file lists the four as carried peers, as peer-multiples.ts writes them from this register.
+  for (const path of ["src/data/reference/peer-multiples.json", peers]) {
+    const file = read(path);
+    for (const ticker of subjects) delete file.carried?.[ticker];
+    if (file.carried && !Object.keys(file.carried).length) delete file.carried;
+    write(path, file);
+  }
 }, 60_000);
 afterAll(() => rmSync(cwd, { recursive: true, force: true }));
 

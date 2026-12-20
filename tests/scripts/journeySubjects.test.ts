@@ -1,6 +1,7 @@
 // The release journeys (scripts/check) must run on any valid register: each picks a published subject with the data its
 // steps need, and fails only when none exists. The registers are fixtures (tests/fixtures/registers, every accession and
 // value invented); the rows are this build's models published through each register exactly as the build publishes them.
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 import saved from "@/data/universe/pending-filings.json";
@@ -40,21 +41,44 @@ async function release(register: FilingRegister) {
   })), date: date! };
 }
 
+/**
+ * Touch editing's subject, by its rule: Apple, Visa or Qualcomm, the first the register does not hold, else the largest
+ * other published operating issuer by market cap; in either case one in US dollars whose latest twelve months are its
+ * latest fiscal year (its last report a 10-K) and whose model has a DCF. Which issuers qualify moves with each release's
+ * reports and closes: with all three held it was Micron on Dec 11, then Broadcom once its FY2026 10-K was read on Dec 18,
+ * and Disney on Dec 11 with Micron held too. So the cases below read it from the release, not a week's answer.
+ */
+function touchSubject(register: FilingRegister, rows: Rows): string {
+  const held = new Set(register.issuers.map(i => i.ticker));
+  const fiscalYear = (ticker: string) => {
+    const { financials } = JSON.parse(readFileSync("src/data/demo/" + ticker + ".json", "utf8"));
+    return financials.currency === "USD" && financials.annual.incomeStatements.at(-1)?.date === financials.ltm?.incomeStatement?.date;
+  };
+  const eligible = rows.filter(r => r.kind === "operating" && !held.has(r.ticker) && r.value !== null && r.state !== "lens" &&
+    (r.valuation?.dcf ?? null) !== null && fiscalYear(r.ticker));
+  const preferred = ["AAPL", "V", "QCOM"].find(t => eligible.some(r => r.ticker === t));
+  const largest = eligible.toSorted((a, b) => (b.marketCap ?? 0) - (a.marketCap ?? 0))[0]?.ticker;
+  if (!preferred && !largest) throw new Error("No issuer can carry touch editing in this release");
+  return preferred ?? largest!;
+}
+const TOUCH = "touch editing's subject";
+
 // What each journey runs on: the Terminal's lead, the acceptance flows' subject, touch editing and saved cases, bank
 // editing and desktop DCF editing.
 const cases: [string, unknown, string[]][] = [
-  ["an empty register", { schema: 1, asOf: "2026-12-11", issuers: [], releases: [] }, ["APD", "DIS", "AAPL", "JPM", "AAPL"]],
-  ["the populated fixture", populated, ["DIS", "DIS", "AAPL", "BAC", "AAPL"]],
-  ["an outside peer alone (ACHC)", outsidePeer, ["APD", "DIS", "AAPL", "JPM", "AAPL"]],
-  ["Air Products and Disney", airProductsDisney, ["TRMB", "TRMB", "AAPL", "JPM", "AAPL"]],
-  ["Apple, Visa and Qualcomm", appleVisaQualcomm, ["APD", "DIS", "MU", "JPM", "DIS"]],
-  ["Apple, Micron, Qualcomm and Visa", appleMicronQualcommVisa, ["APD", "DIS", "DIS", "JPM", "DIS"]],
-  ["eleven issuers with Apple", eleven, ["DIS", "DIS", "V", "BAC", "DIS"]],
+  ["an empty register", { schema: 1, asOf: "2026-12-11", issuers: [], releases: [] }, ["APD", "DIS", TOUCH, "JPM", "AAPL"]],
+  ["the populated fixture", populated, ["DIS", "DIS", TOUCH, "BAC", "AAPL"]],
+  ["an outside peer alone (ACHC)", outsidePeer, ["APD", "DIS", TOUCH, "JPM", "AAPL"]],
+  ["Air Products and Disney", airProductsDisney, ["TRMB", "TRMB", TOUCH, "JPM", "AAPL"]],
+  ["Apple, Visa and Qualcomm", appleVisaQualcomm, ["APD", "DIS", TOUCH, "JPM", "DIS"]],
+  ["Apple, Micron, Qualcomm and Visa", appleMicronQualcommVisa, ["APD", "DIS", TOUCH, "JPM", "DIS"]],
+  ["eleven issuers with Apple", eleven, ["DIS", "DIS", TOUCH, "BAC", "DIS"]],
 ];
 
-async function pick(input: unknown) {
+async function pick(input: unknown, expected?: string[]) {
   const register = PendingFilings.parse(input) as FilingRegister;
   const { rows, date } = await release(register);
+  expected?.splice(expected.indexOf(TOUCH), 1, touchSubject(register, rows));
   expect(checkHeld(register, rows, date, savedStore as unknown as CarriedStore)).toEqual([]);
   const subjects = journeySubjects(register, rows);
   const picked = [subjects.peerSubject("APD").ticker, subjects.peerSubject("DIS").ticker, subjects.touch(),
@@ -68,7 +92,8 @@ async function pick(input: unknown) {
 
 describe("release journey subjects", () => {
   it.each(cases)("run on %s", { timeout: 120_000 }, async (_, input, expected) => {
-    expect(await pick(input)).toEqual(expected);
+    const want = [...expected];
+    expect(await pick(input, want)).toEqual(want);
   });
 
   // Whatever the saved register holds (the release on disk, which a weekly run rewrites), every journey has a subject.
