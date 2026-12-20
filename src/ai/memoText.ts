@@ -3,10 +3,13 @@
 // Finds every figure in a memo's prose and the fact it came from. Used by the
 // server's check and by the Memo view to trace and strike figures, so it is
 // kept apart from the schema and the instructions to the model (memo.ts): no
-// zod and no prompt reach the browser. Pure.
+// zod and no prompt reach the browser. A figure the first reading finds in no
+// fact is read a second time, with the same amount and more tolerance for the
+// words around it (memoContext.ts; docs/memos.md, "How figures are matched").
+// Pure.
 // =============================================================================
 
-import { claimMatches } from "./memoContext";
+import { claimMatches, claimMatchesAgain, wordsAround } from "./memoContext";
 import type { Memo, MemoRequest } from "./memo";
 
 /** Numbers as they appear in text: digits with separators and decimals, without their sign or unit. */
@@ -58,9 +61,54 @@ function figureKey(match: RegExpMatchArray, text: string): string {
 // The workspace prints losses as ($12.30), (8.0%) or $(125) million.
 // Normalize standalone accounting amounts, without treating the parenthetical
 // details in a disclosure or the bounds of a valuation range as losses.
+const accountingSigned = (text: string) => text.trim().replace(/^([$£€¥₹₩]?)\(([$£€¥₹₩]?\d[\d,.]*(?:%|x)?)\)( (?:million|billion))?$/i, "-$1$2$3");
+
 function keysOf(text: string): Set<string> {
-  const signed = text.trim().replace(/^([$£€¥₹₩]?)\(([$£€¥₹₩]?\d[\d,.]*(?:%|x)?)\)( (?:million|billion))?$/i, "-$1$2$3");
+  const signed = accountingSigned(text);
   return new Set([...signed.matchAll(FIGURE)].filter((match) => !match[1]).map((match) => figureKey(match, signed)));
+}
+
+/** A dollar amount written with the word after it ("12 billion dollars") is the same amount as "$12 billion". */
+const DOLLARS_AFTER = /^\s*(?:(?:thousand|million|billion|trillion)\s+)?(?:US\s+)?dollars?\b/i;
+const withDollar = (key: string) => key.replace(/^(-?)/, "$1$$");
+
+/**
+ * Each amount in a fact's text with the fact's own words around it, for the second reading: "market value is 82x
+ * EBITDA against the DCF's 9.7x" gives 82x "market value is EBITDA" and 9.7x "the DCF's". A fact that is the amount
+ * alone gives it no words. An amount followed by the word "dollars" is also read with the dollar sign.
+ */
+function amountsIn(text: string): { key: string; words: string }[] {
+  const signed = accountingSigned(text);
+  const found: { key: string; words: string }[] = [];
+  for (const match of signed.matchAll(FIGURE)) {
+    if (match[1]) continue;
+    const key = figureKey(match, signed);
+    const end = match.index! + match[0].length;
+    const words = wordsAround(signed, match.index!, end);
+    found.push({ key, words });
+    if (!match[3] && DOLLARS_AFTER.test(signed.slice(end))) found.push({ key: withDollar(key), words });
+  }
+  return found;
+}
+
+const SCALE_AFTER = /^\s*(thousand|million|billion|trillion|k|mm|mn|m|bn|b|tn)\b/i;
+
+/**
+ * An amount written in accounting form, as the workspace prints a negative one: "(3.8%)", "($1.14)", "$(723)
+ * million". `money` marks the "$(723)" form, which is only ever an amount. A figure in parentheses alone may also be
+ * an aside, "the base case ($319.18)", so both readings of it are tried.
+ */
+function accountingForm(text: string, match: RegExpMatchArray): { prefix: string; keys: string[]; money: boolean } | null {
+  const [written, date, before, currency, after, digits, suffix] = match;
+  const start = match.index!, end = start + written!.length;
+  if (date || before || after || text.charAt(end) !== ")") return null;
+  const scale = SCALE_AFTER.exec(text.slice(end + 1))?.[1]?.toLowerCase();
+  const scaled = scale ? scales[scale] : "";
+  const amount = canonical(digits!) + (suffix ?? "").toLowerCase().replace("×", "x");
+  const outer = /([$£€¥₹₩])\($/.exec(text.slice(Math.max(0, start - 2), start));
+  if (outer && !currency) return { prefix: outer[0], keys: [`-${outer[1]}${amount}${scaled}`], money: true };
+  if (text.charAt(start - 1) !== "(") return null;
+  return { prefix: "(", keys: [`${currency}${amount}${scaled}`, `-${currency}${amount}${scaled}`], money: false };
 }
 
 /** A year standing alone in a sentence ("in 2026", "FY2025"): words, not a figure. */
@@ -100,6 +148,20 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
   const inValue = request.facts.map((fact) => keysOf(fact.value));
   const inLabel = request.facts.map((fact) => keysOf(fact.label));
   const outside = new Set([...numbersOf(request.asOf.replace(/-/g, " ")), ...numbersOf(request.company)].map(canonical));
+  // Read only when a figure fails the first reading, which most never do.
+  let valueAmounts: { key: string; words: string }[][] | undefined;
+  /**
+   * The second reading of a figure the first reading found in no fact (memoContext.ts, claimMatchesAgain): the same
+   * amount, sign, currency, scale and unit, with more tolerance for the words around it. Returns the fact, or -1.
+   */
+  const readAgain = (keys: string[], start: number, end: number, unit: boolean): number => {
+    const matches = claimMatchesAgain(text, start, end);
+    const fits = (label: string, words: string) => matches(label, words) || (peerPE && label === "Value per share" && matches("Value per share on peer P/E", words));
+    valueAmounts ??= request.facts.map((fact) => amountsIn(fact.value));
+    const inValueAgain = valueAmounts.findIndex((amounts, index) => amounts.some((a) => keys.includes(a.key) && fits(request.facts[index]!.label, a.words)));
+    if (inValueAgain >= 0 || !unit) return inValueAgain;
+    return inLabel.findIndex((labelKeys, index) => keys.some((key) => labelKeys.has(key)) && fits(request.facts[index]!.label, ""));
+  };
 
   const segments: MemoSegment[] = [];
   const words = (piece: string): void => {
@@ -152,10 +214,28 @@ export function memoSegments(text: string, request: Pick<MemoRequest, "company" 
     let fact = inValue.findIndex(supports);
     // A label holds a figure only as part of what it names ("a 20% yearly return"), so only a figure with its unit is looked for there.
     if (fact < 0 && unit) fact = inLabel.findIndex(supports);
-    const isCount = /^\d+$/.test(digits!) && Number(digits) <= 12 && !unit;
+    // "$(7) million" is an amount, never a count.
+    const accounting = accountingForm(text, match);
+    const isCount = /^\d+$/.test(digits!) && Number(digits) <= 12 && !unit && !accounting?.money;
     if (fact >= 0) segments.push({ kind: "figure", text: written, fact });
-    else if ((!unit && outside.has(value)) || isCount) words(written);
-    else segments.push({ kind: "figure", text: written, fact: null });
+    else if (((!unit && outside.has(value)) || isCount) && !accounting?.money) words(written);
+    else {
+      // A figure the first reading found in no fact is read once more (memoContext.ts, claimMatchesAgain): first as
+      // written, then, in accounting form, as the negative amount the workspace prints that way.
+      const dollars = !match[3] && DOLLARS_AFTER.test(text.slice(at)) ? [withDollar(value)] : [];
+      const plain = accounting?.money ? -1 : readAgain([value, ...dollars], start, at, unit);
+      const negative = plain < 0 && accounting ? readAgain(accounting.keys, start, at + 1, true) : -1;
+      if (negative >= 0) {
+        // The figure is the whole accounting form, "(3.8%)" or "$(723)", so a scale after it stays with the words.
+        const last = segments.at(-1);
+        if (last?.kind === "text" && last.text.endsWith(accounting!.prefix)) {
+          last.text = last.text.slice(0, -accounting!.prefix.length);
+          if (!last.text) segments.pop();
+        }
+        segments.push({ kind: "figure", text: accounting!.prefix + written + ")", fact: negative });
+        at += 1;
+      } else segments.push({ kind: "figure", text: written, fact: plain >= 0 ? plain : null });
+    }
   }
   words(text.slice(at));
   return segments;

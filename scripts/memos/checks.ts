@@ -6,6 +6,7 @@
 // - every figure is one of the facts, and every date is the close or in a fact
 //   (the same readers the site and memos:check use, src/ai/memoText.ts), and,
 //   for a new memo, every other way of writing a date, a month or a year too;
+//   a figure that fails says why, so a redraft can mend it (whyNotFound);
 // - a percentage written in words ("9 percent", "nine per cent", "150 basis
 //   points") is one of the facts, as the same figure written with % must be;
 // - a fiscal period ("FY2099", "Q3'99", "2099E") names a year the facts give;
@@ -21,8 +22,8 @@
 // Pure: no network, no files.
 // =============================================================================
 
-import { MemoSchema, type Memo, type MemoRequest } from "../../src/ai/memo";
-import { checkMemo, memoText } from "../../src/ai/memoText";
+import { MemoSchema, type Fact, type Memo, type MemoRequest } from "../../src/ai/memo";
+import { checkMemo, memoScale, memoSegments, memoText } from "../../src/ai/memoText";
 import { unsupportedDates } from "../../src/workspace/brief";
 
 export type CheckRule = "shape" | "figure" | "date" | "comparison" | "every-method" | "advice";
@@ -42,6 +43,8 @@ const MAX_CAVEATS = 6;
 /** The longest memo, in characters of prose, that passes: the reviewed set's longest is about 3,600. Bounds a review's cost. */
 export const MAX_CHARS = 6000;
 const SECTIONS = 4;
+/** The shape the checks hold a memo to, which the drafter is told (lane.ts, LANE_RULES). */
+export const SHAPE = { sections: SECTIONS, paragraphs: PARAGRAPHS, minWords: MIN_WORDS, maxWords: MAX_WORDS, maxCaveats: MAX_CAVEATS, maxChars: MAX_CHARS } as const;
 
 /** Every part of the memo that is prose, each on its own, so a sentence never runs from one part into the next. */
 function parts(memo: Memo): string[] {
@@ -60,16 +63,20 @@ const DATE = new RegExp(`\\d{4}-\\d{2}-\\d{2}|\\b${MONTH} \\d{1,2}, \\d{4}`, "g"
 const AMOUNT = /(?:([$£€¥₹₩])?(\())?([-−]?)([$£€¥₹₩])?([-−]?)(\d+(?:,\d{3})*(?:\.\d+)?)(%|[x×](?![a-z]))?(\))?(?:\s*(thousand|million|billion|trillion|bn|mm|mn|tn|k|m|b)\b)?/gi;
 const SCALE: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9, thousand: 1e3, million: 1e6, mm: 1e6, mn: 1e6, billion: 1e9, bn: 1e9, trillion: 1e12, tn: 1e12 };
 
-/** The amounts with a unit in a sentence: money, percentages and multiples. Bare numbers, years and dates are words. */
-export function amounts(sentence: string): Amount[] {
+/**
+ * The amounts with a unit in a sentence: money, percentages and multiples. Bare numbers, years and dates are words.
+ * An amount in accounting form is negative when it stands alone, as in memoText.keysOf, or when a fact writes that
+ * very form ("(12.1%)", "$(723)"), as the second reading of memoText reads it; otherwise "(…)" is an aside.
+ */
+export function amounts(sentence: string, facts: readonly { value: string }[] = []): Amount[] {
   const masked = sentence.replace(DATE, (date) => "#".repeat(date.length));
   const found: Amount[] = [];
   for (const match of masked.matchAll(AMOUNT)) {
     const [text, outerCurrency, open, sign1, currency, sign2, digits, suffix, close, scale] = match;
     const unit: Unit | null = suffix === "%" ? "percent" : suffix ? "multiple" : currency || outerCurrency ? "money" : null;
     if (!unit) continue;
-    // As in memoText.keysOf, only a standalone accounting amount uses parentheses for a loss.
-    const negative = Boolean(sign1 || sign2 || (open && close && masked.trim() === text));
+    const accounting = open && close ? `${outerCurrency ?? ""}(${currency ?? ""}${digits}${suffix ?? ""})` : null;
+    const negative = Boolean(sign1 || sign2 || (accounting && (masked.trim() === text || facts.some((f) => f.value.includes(accounting)))));
     let value = Number(digits!.replaceAll(",", "")) * (scale ? SCALE[scale.toLowerCase()]! : 1);
     if (negative) value = -value;
     found.push({ start: match.index, end: match.index + text.length, text: text.trim(), unit, value });
@@ -113,8 +120,8 @@ const PREMIUM = /\b(?:at\s+)?(?:a|an|its|the)\s+(?:(?:wide|wider|steep|large|lar
  * ("$338.65 is 138% above $142.03"). Returns the comparisons whose direction the figures contradict, or that compare
  * two equal figures.
  */
-export function wrongComparisons(sentence: string, issuer?: Pick<Evidence, "ticker" | "company">): string[] {
-  const found = amounts(sentence);
+export function wrongComparisons(sentence: string, issuer?: Pick<Evidence, "ticker" | "company"> & Partial<Pick<Evidence, "facts">>): string[] {
+  const found = amounts(sentence, issuer?.facts);
   const wrong: string[] = [];
   for (let i = 0; i < found.length; i++) {
     const a = found[i]!;
@@ -413,6 +420,48 @@ export function laneDates(text: string, evidence: Pick<Evidence, "asOf" | "facts
   return wrong;
 }
 
+// --- Why a figure was not found --------------------------------------------------------------------------------------
+
+/**
+ * A figure the reader found in no fact, looked for again with nothing around it, in the scale the memo gives it (or,
+ * where that is not known, each of `scales` in turn): as written (the words around it in the memo were not the
+ * fact's), or as a negative (its sign, or the parentheses of the fact's accounting form, were lost). A bare number is
+ * looked for as a negative first, because as written it also matches counts and spans in prose facts ("5-year").
+ * Null: no fact states the amount at all, which is how an invented, rounded, rescaled or computed figure reads.
+ */
+export function lookAlone(figure: string, scales: readonly string[], evidence: Evidence): { as: "written" | "negative"; fact: Fact } | null {
+  /** The fact the reader gives `text` alone, if it reads all of it as one figure. */
+  const lookup = (text: string) => {
+    for (const scale of scales) {
+      const segment = memoSegments(`${text}${scale}.`, evidence).find((s) => s.kind === "figure");
+      if (segment?.kind === "figure" && segment.fact !== null && segment.text === text) return evidence.facts[segment.fact]!;
+    }
+    return null;
+  };
+  const written = () => {
+    const fact = lookup(figure);
+    return fact ? { as: "written" as const, fact } : null;
+  };
+  const negative = () => {
+    if (/^[-−+(]/.test(figure)) return null;
+    // "−3.8%" reads the same as a fact's "(3.8%)", and "−$723 million" as "$(723) million". "(3.8%)" itself is no
+    // test: in a memo it may be an aside, and is read both ways.
+    const forms = [`−${figure}`, ...(/^\d/.test(figure) ? [`−$${figure}`] : [])];
+    const fact = forms.map(lookup).find(Boolean);
+    return fact ? { as: "negative" as const, fact } : null;
+  };
+  return /^[\d,.]+$/.test(figure) ? negative() ?? written() : written() ?? negative();
+}
+
+/** Why a figure the reader found in no fact was not found, in words a redraft can act on. */
+export function whyNotFound(figure: string, prose: string, evidence: Evidence): string {
+  const at = prose.indexOf(figure);
+  const found = lookAlone(figure, [at >= 0 ? memoScale(prose.slice(at + figure.length)) : ""], evidence);
+  if (found?.as === "written") return `is in the facts as "${found.fact.label}", but the words around it in the memo name another measure, case or period: describe it as that fact does, or leave it out`;
+  if (found?.as === "negative") return `is not in the facts: "${found.fact.label}" is ${found.fact.value.length <= 40 ? `${found.fact.value}, ` : ""}a negative amount; write it with its sign exactly as the fact does`;
+  return "is not in the facts";
+}
+
 // --- All checks ---------------------------------------------------------------------------------------------------
 
 /** Every check, on an object that should be a memo: anything that is not the memo schema fails on shape alone. */
@@ -448,7 +497,11 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
     sections: memo.sections.map((s) => ({ ...s, heading: asFigures(s.heading), paragraphs: s.paragraphs.map(asFigures) })),
     caveats: memo.caveats.map(asFigures) };
   const check = checkMemo(figures, evidence);
-  for (const figure of check.unsupported) add("figure", spelled.has(figure) ? `"${spelled.get(figure)}" (${figure}) is not in the facts` : `${figure} is not in the facts`);
+  const prose = memoText(figures);
+  for (const figure of check.unsupported) {
+    const said = spelled.has(figure) ? `"${spelled.get(figure)}" (${figure})` : figure;
+    add("figure", `${said} ${whyNotFound(figure, prose, evidence)}`);
+  }
   for (const date of unsupportedDates(memoText(memo), evidence)) add("date", `${date} is neither the close nor in a fact`);
   for (const date of laneDates(all.join("\n"), evidence)) add("date", `${date} is neither the close nor in a fact`);
 
