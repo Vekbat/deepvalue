@@ -19,6 +19,7 @@ import type { EventTarget } from "./submissionWindow";
 import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
 import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { backedCoverage } from "./coverage";
+import { pinnedPeriods } from "./overrideGuards";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
@@ -159,6 +160,11 @@ export function checkMapped(ticker:string,f:CompanyFinancials,old:CompanyFinanci
   const row=report.reports[0].target;
   assert(f.identity.ticker===ticker && f.identity.cik===old.identity.cik && f.identity.cik===row.cik && f.currency===old.currency,
     ticker+" mapped statements are another issuer's or in another currency");
+  // A reviewed mapping rule applies through one period (overrideGuards.ts pinnedPeriods): a report for any other waits for
+  // the rule to be reviewed, and the saved statements stay main's. The member is contained and carried (carried.ts).
+  const pin=(pinnedPeriods as Readonly<Record<string,readonly [string,string]>>)[ticker];
+  if(pin && row.period!==pin[0])
+    return ticker+" "+row.form+" for "+row.period+" runs past the reviewed mapping rule ("+pin[1]+", mapped through "+pin[0]+")";
   try {
     backedCoverage(ticker,f,old,[row],session);
   } catch(error) {

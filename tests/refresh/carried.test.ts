@@ -29,7 +29,7 @@ import {
 } from "../../scripts/refresh/carried";
 import { contain, savedSourceIssue, type Unmapped, unmappedIssue, verifyContainment } from "../../scripts/refresh/containment";
 import { ReviewHold } from "../../scripts/refresh/holds";
-import { checkActivity } from "../../scripts/refresh/liveFilings";
+import { applyReports, checkActivity } from "../../scripts/refresh/liveFilings";
 import { checkCarriedRow, checkCarriedStore } from "../../scripts/refresh/manifest";
 import { overrideHolds, pinnedPeriods } from "../../scripts/refresh/overrideGuards";
 import { carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, SOURCE_DATES } from "../../scripts/refresh/pendingFilings";
@@ -479,6 +479,48 @@ describe("a member PR #44 contains for its own filing data", () => {
     const once = await staged(dated);
     expect((await staged([], none, once.register, once.store, next)).carries).toEqual({});
     expect((await staged(dated, none, once.register, once.store, next)).carries[subject]).toEqual(once.carries[subject]);
+  }, 120_000);
+
+  it("keeps main's statements for a report past a reviewed mapping rule, and carries the member naming the rule", async () => {
+    const t = "NVDA", [through, basis] = pinnedPeriods.NVDA;
+    const old = JSON.parse(readFileSync(join("src/data/demo", t + ".json"), "utf8")).financials;
+    const bytes = JSON.stringify(old);
+    const target: Unmapped["report"] = { cik: old.identity.cik, accession: old.identity.cik + "-26-990009", form: "10-Q",
+      filed: addDays(session, -4), accepted: addDays(session, -4) + "T20:00:00.000Z", period: addDays(session, -19) };
+    expect(target.period).not.toBe(through);
+    // The mapping step's result for that report, whatever it computed: the rule is checked before anything else.
+    const mapped = { ...structuredClone(old), source: { ...old.source, latestFiledPeriod: target.period } };
+    const snapshots = { [t]: old };
+    const filed = [{ symbol: t, queue: [], reports: [{ target, balance: "tied" }] }] as unknown as Parameters<typeof applyReports>[0];
+    expect(applyReports(filed, { [t]: mapped }, [], [], snapshots, {}, session)).toEqual({ reports: [],
+      unmapped: [{ ticker: t, subject: "mapping", report: target }] });
+    // Main's statements, the same object and the same bytes: the saved period still matches the rule, so nothing else carries it.
+    expect(snapshots[t]).toBe(old);
+    expect(JSON.stringify(snapshots[t])).toBe(bytes);
+    expect(carryReasons(probe([]), savedPeriods).reasons[t]).toBeUndefined();
+
+    const issues = [unmappedIssue({ ticker: t, subject: "mapping", report: target })];
+    const check = { kind: "report", subject: "mapping", report: target, since: session };
+    expect(filingCarries(session, issues, published, none)).toEqual({ [t]: [{ kind: "contained", check, rule: { basis, through } }] });
+    const { contained, register, store, sources } = await staged(issues);
+    const hold = issuer(register, t) as unknown as FilingHold;
+    expect(holdNote(hold, session)).toBe("Not updated this week: The 10-Q for the period ended " + day(target.period) + ", filed " +
+      day(target.filed) + " (SEC " + target.accession + ") runs past a reviewed mapping rule (" + basis + "), which applies through " +
+      "the period ended " + day(through) + "; the statements wait for the rule to be reviewed. Values are as of " + day(previous) + ".");
+    expect(holdSummary(hold)).toMatch(/pending mapping review/);
+    expect(holdEnds(hold)).toBe("the mapping rule is reviewed for the new statements, and a 10-Q or 10-K for a period ending on or " +
+      "after " + day(target.period) + " is read into the statements");
+    const input = { session, register, prior: published, sec: probe([]), periods: savedPeriods, contained, store, priorStore, sources };
+    expect(verifyCarried(input).newly).toEqual([t]);
+    // The rule is part of the reason the verifier derives: dropping it, or naming it for a report it does not run past, fails.
+    const plain = structuredClone(register);
+    const reason = issuer(plain, t).carry!.reasons[0];
+    if (reason.kind === "contained") delete reason.rule;
+    expect(() => verifyCarried({ ...input, register: plain })).toThrow(new RegExp(t + " carry differs from this run's"));
+    const wrong = structuredClone(register);
+    const named = issuer(wrong, t).carry!.reasons[0];
+    if (named.kind === "contained") named.rule = { basis, through: target.period };
+    expect(() => PendingFilings.parse(wrong)).toThrow(/carried for a mapping rule its unread report does not run past/);
   }, 120_000);
 
   it("leaves an outside peer contained and holds the release for HCA, as PR #44 does", () => {

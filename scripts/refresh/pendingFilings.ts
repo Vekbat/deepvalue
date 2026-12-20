@@ -108,7 +108,8 @@ export const OVERRIDE_BASIS = /^[A-Za-z0-9 $,.()&%'+:/-]{1,120}$/;
  *   now run to `period`: the new statements wait for the rule to be reviewed.
  * - contained: this run contains the member for its own filing data (`check`, the same check its `checks` list): a periodic
  *   report the mapping could not read into its statements, or saved statements with a figure no filing can date
- *   (SOURCE_DATES). The carry lasts while the containment does (carried.ts filingCarries).
+ *   (SOURCE_DATES). The carry lasts while the containment does (carried.ts filingCarries). `rule` names the reviewed
+ *   mapping rule an unread report runs past (liveFilings.ts checkMapped): the report waits for the rule to be reviewed.
  */
 export const CarryReason = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -121,7 +122,8 @@ export const CarryReason = z.discriminatedUnion("kind", [
     }).nullable(),
   }),
   z.strictObject({ kind: z.literal("override"), basis: z.string().regex(OVERRIDE_BASIS), through: day, period: day.nullable() }),
-  z.strictObject({ kind: z.literal("contained"), check: Check }),
+  z.strictObject({ kind: z.literal("contained"), check: Check,
+    rule: z.strictObject({ basis: z.string().regex(OVERRIDE_BASIS), through: day }).optional() }),
 ]);
 export type CarryReason = z.infer<typeof CarryReason>;
 /** A reason's identity within its issuer, for sorting and comparing week to week. */
@@ -192,6 +194,8 @@ export const PendingFilings = z.strictObject({
         if (reason.kind === "identity" && (!pinnedIdentity(reason.symbol, reason.cik) || workspaceTicker(reason.symbol, reason.cik) !== ticker))
           fail(ticker + " carried for another issuer's SEC identity");
         if (reason.kind === "contained" && !filingContainment(reason.check)) fail(ticker + " carried for a containment of its model, not its filing data");
+        if (reason.kind === "contained" && reason.rule && (reason.check.kind !== "report" || reason.check.report?.period === reason.rule.through))
+          fail(ticker + " carried for a mapping rule its unread report does not run past");
       }
     }
     if (checks) {

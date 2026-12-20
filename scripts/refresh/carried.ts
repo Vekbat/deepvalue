@@ -109,8 +109,11 @@ export function filingCarries(session: string, issues: readonly Issue[], prior: 
   const { checks } = contain(session, issues, prior, { gates: {}, statements }, Number.MAX_SAFE_INTEGER);
   return Object.fromEntries(Object.entries(checks).flatMap(([t, list]) => {
     const own = list.filter(filingContainment);
+    // An unread report past a reviewed mapping rule (liveFilings.ts checkMapped rejects it) names the rule it waits for.
+    const pin = (pinnedPeriods as Readonly<Record<string, readonly [string, string]>>)[t];
+    const rule = (check: (typeof own)[number]) => pin && check.report && check.report.period !== pin[0] ? { rule: { basis: pin[1], through: pin[0] } } : {};
     return own.length && isMember(t) && !RECEIPT_ISSUERS.includes(t)
-      ? [[t, own.map(check => ({ kind: "contained" as const, check }))]] : [];
+      ? [[t, own.map(check => ({ kind: "contained" as const, check, ...rule(check) }))]] : [];
   }));
 }
 
