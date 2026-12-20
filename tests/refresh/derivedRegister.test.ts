@@ -4,13 +4,17 @@
 // or the issuer hold an Item 2.01 8-K gives, passed verifyReview, verifyHeld, verifyWithheld and verifyContainment. Now the
 // verifier writes the register as the stage writes it (nextRegister) and requires the proposal to equal it exactly. Each
 // week is synthetic, built on whichever release is committed (tests/helpers/containmentWeek.ts); every accession is a fixture.
+// The review of cc4e8ed3 found three more gaps, each covered below: the coverage that retires a hold came from the
+// candidate's own statements, a review that holds the whole release was accepted, and a register whose filings are in
+// another order, or which is dated for another session, was rejected without saying where.
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { sha } from "@/data/contentDigest";
-import { noteTitle } from "@/data/universe/filingHolds";
+import { noteTitle, statementBasis, type SavedStatements } from "@/data/universe/filingHolds";
 import manifest from "@/data/universe/manifest.json";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import { contain, verifyContainment, verifyGates } from "../../scripts/refresh/containment";
+import type { Coverage } from "../../scripts/refresh/coverage";
 import { reviewChanges } from "../../scripts/refresh/liveStage";
 import {
   checkKey, isMember, nextRegister, PendingFilings, RECEIPT_ISSUERS, symbolFor,
@@ -19,7 +23,7 @@ import { Activity } from "../../scripts/refresh/secActivity";
 import type { EventTarget } from "../../scripts/refresh/submissionWindow";
 import { reviewTransactions } from "../../scripts/refresh/transactionReview";
 import {
-  derivedRegister, registerDifferences, verifyDerivedRegister, verifyHeld, verifyReview, verifyWithheld,
+  derivedRegister, proposalCoverage, registerDifferences, verifyDerivedRegister, verifyHeld, verifyReview, verifyWithheld,
 } from "../../scripts/refresh/verifyProposal";
 import populated from "../fixtures/populated-register.json";
 import { acceptanceWeek, levels, members, published, release, session, week, weekAfter, type Week } from "../helpers/containmentWeek";
@@ -90,17 +94,20 @@ type Staged = Awaited<ReturnType<typeof staged>>;
 /** Every register check the verifier ran before this change, in main()'s order (verifyProposal.ts). */
 async function checksBefore(stage: Staged, proposed: PendingFilings) {
   const review = verifyReview({ digest: sha(stage.documents), documents: stage.documents, activity: stage.activity,
-    priorRegister: published, eventReviews: JSON.parse(JSON.stringify(stage.review.reviews)) });
+    priorRegister: published, eventReviews: JSON.parse(JSON.stringify(stage.review.reviews)), events: stage.review.digest });
   await verifyHeld(proposed, published, () => null);
   const withheld = verifyWithheld(stage.activity, published, stage.review.withheld);
   verifyGates(published, proposed, stage.week.gates, stage.week.coverageChanges);
   const contained = verifyContainment(proposed, published, reviewChanges(stage.week, withheld), levels(stage.week.gates), members);
   return { review, contained };
 }
-/** The verifier's register checks now: the same, then the register derived from what they rebuilt. */
-async function verify(stage: Staged, proposed: PendingFilings) {
+/**
+ * The verifier's register checks now: the same, then the register derived from what they rebuilt. `statements` is each
+ * issuer's coverage: by default none, as no report is read and no statements change.
+ */
+async function verify(stage: Staged, proposed: PendingFilings, statements: (ticker: string) => Coverage | null = () => null) {
   const { review, contained } = await checksBefore(stage, proposed);
-  return verifyDerivedRegister(proposed, { session, review, priorRegister: published, statements: () => null, checks: contained.checks });
+  return verifyDerivedRegister(proposed, { session, review, priorRegister: published, statements, checks: contained.checks });
 }
 const edited = (register: PendingFilings, change: (r: PendingFilings) => void) => {
   const copy = structuredClone(register);
@@ -259,13 +266,127 @@ describe("entries carried from main's register", () => {
     moved.issuers.find((i) => i.ticker === "APD")!.held!.value = 1;
     expect(registerDifferences(PendingFilings.parse(moved), derived)).toEqual(["APD held values differ from the ones last published"]);
     expect(registerDifferences(PendingFilings.parse({ ...derived, asOf: weekAfter(next) }), derived))
-      .toEqual(["The proposed register's order or date differs from the derived one"]);
+      .toEqual(["The proposed register is dated " + weekAfter(next) + ", the derived one " + next]);
   });
+});
+
+describe("a hold retired on the candidate's own statements (review of cc4e8ed3)", () => {
+  const onMain = (): SavedStatements => JSON.parse(readFileSync("src/data/demo/AEP.json", "utf8")).financials;
+  /** The last quarter's revenue, the figure the review re-dated. */
+  const revenue = (s: SavedStatements) =>
+    (s.quarterly!.incomeStatements.at(-1) as { revenue: { source: { filing: number; start: string; end: string } } }).revenue.source;
+  const only = (statements: SavedStatements) => (t: string) => t === "AEP" ? statements : null;
+  const coverageOf = (candidate: SavedStatements, activity: Activity, read: { cik: string; accession: string }[] = []) =>
+    proposalCoverage({ activity, read, candidate: only(candidate), published: only(onMain()), session });
+
+  it("keeps the AEP hold a re-dated figure in its saved 10-Q retired", async () => {
+    expect(await subjects(1)).toEqual(["AEP"]);
+    const deal = completed("AEP", 9);
+    const stage = await staged([deal]);
+    expect(stage.register.issuers.find((i) => i.ticker === "AEP")!.events).toEqual([deal]);
+    const omitted = edited(stage.register, (r) => { r.issuers = r.issuers.filter((i) => i.ticker !== "AEP"); });
+    const saved = onMain();
+    expect(saved.filings[revenue(saved).filing]).toEqual({ accession: "0000004904-26-000072", form: "10-Q", filed: "2026-10-28" });
+    // The review's reproduction: only the last quarter's revenue re-dated, to end the day the 8-K was filed.
+    const forged = onMain();
+    revenue(forged).end = deal.event.filed;
+    // As cc4e8ed3 composed it, coverage from the candidate's own statements retired the hold, so leaving it out passed.
+    await expect(verify(stage, omitted, (t) => t === "AEP" ? statementBasis(forged) : null)).resolves.toEqual(omitted);
+    // Now the figure's dates are checked first: it ends after the 10-Q it cites was filed.
+    expect(() => coverageOf(forged, stage.activity)("AEP")).toThrow("AEP 10-Q 0000004904-26-000072 has a figure ending " +
+      deal.event.filed + ", after the filing was filed (2026-10-28)");
+    // The 10-Q re-dated too, so every date is possible: no report read this week backs it, so AEP keeps main's coverage,
+    // which does not reflect the 8-K, and the hold must stay.
+    const redated = onMain();
+    revenue(redated).end = deal.event.filed;
+    redated.filings = redated.filings.map((f) => f.accession === "0000004904-26-000072" ? { ...f, filed: deal.event.filed } : f);
+    const coverage = coverageOf(redated, stage.activity);
+    expect(coverage("AEP")).toEqual({ covers: { form: "10-Q", accession: "0000004904-26-000072", period: "2026-09-30" } });
+    await expect(verify(stage, omitted, coverage)).rejects.toThrow("AEP must be withheld for " + deal.event.accession +
+      " (8-K), but the proposed register omits the hold");
+    await expect(verify(stage, stage.register, coverage)).resolves.toEqual(stage.register);
+  }, 180_000);
+
+  it("retires it on a 10-Q the SEC activity lists and the proposal read, and on nothing less", async () => {
+    const deal = completed("AEP", 13);
+    const stage = await staged([deal]);
+    const omitted = edited(stage.register, (r) => { r.issuers = r.issuers.filter((i) => i.ticker !== "AEP"); });
+    // A 10-Q for a quarter ending the day the 8-K was filed, filed the day before this week's close, and read: the
+    // candidate's statements cite it, as the SEC lists it, for the quarter's revenue.
+    const filed = addDays(session, -1);
+    const report = { cik: deal.event.cik, accession: deal.event.cik + "-26-880001", form: "10-Q", filed, accepted: filed + "T20:00:00.000Z",
+      period: deal.event.filed };
+    const listing = (balance: "tied" | "failed") => Activity.parse({ ...stage.activity, changes: stage.activity.changes.map((c) =>
+      c.symbol !== deal.symbol ? c : { ...c, periodic: { count: 1, example: report.accession },
+        reports: [{ target: report, review: { ...report, digest: "b".repeat(64), evidence: 2, tags: ["Assets", "LiabilitiesAndStockholdersEquity"], balance } }] }) });
+    const candidate = onMain();
+    candidate.filings = [...candidate.filings, { accession: report.accession, form: report.form, filed, accepted: report.accepted } as SavedStatements["filings"][number]];
+    Object.assign(revenue(candidate), { filing: candidate.filings.length - 1, start: addDays(deal.event.filed, -90), end: deal.event.filed });
+    const read = [{ cik: report.cik, accession: report.accession }];
+    const backed = coverageOf(candidate, listing("tied"), read);
+    expect(backed("AEP")).toEqual({ covers: { form: "10-Q", accession: report.accession, period: deal.event.filed } });
+    // The 10-Q reflects the 8-K, so the hold retires: the register without it is the one the verifier derives.
+    await expect(verify(stage, omitted, backed)).resolves.toEqual(omitted);
+    await expect(verify(stage, stage.register, backed)).rejects.toThrow("AEP is withheld for " + deal.event.accession +
+      " (8-K), but no unresolved filing or failed check withholds it");
+    // Not read (its totals did not tie, or the proposal does not list it as read): AEP keeps main's coverage.
+    const unread = { covers: { form: "10-Q", accession: "0000004904-26-000072", period: "2026-09-30" } };
+    expect(coverageOf(candidate, listing("failed"), read)("AEP")).toEqual(unread);
+    expect(coverageOf(candidate, listing("tied"), [])("AEP")).toEqual(unread);
+  }, 180_000);
+});
+
+describe("a review that holds the whole release (review of cc4e8ed3)", () => {
+  it("fails the replay, whatever the register says", async () => {
+    // An Item 2.01 8-K from the issuer the public receipt values directly: the stage stops (liveFilings.ts checkActivity),
+    // and the issuer cannot be withheld, so the replay's register is the one main published.
+    expect(RECEIPT_ISSUERS).toContain("HCA");
+    const deal = completed("HCA", 10);
+    const activity = activityOf([deal]);
+    const documents = Buffer.from(JSON.stringify([]));
+    const review = reviewTransactions(activity, [], published);
+    expect(review.site).toEqual([expect.stringContaining(deal.event.accession)]);
+    expect(review.site[0]).toMatch(/issuer anchors the public receipt$/);
+    expect(review.pending).toEqual([]);
+    const { screen } = await release();
+    const register = nextRegister(session, { pending: review.pending, releases: review.filedBasis, statements: {} }, published,
+      { date: published.asOf, rows: screen.rows }, {});
+    // The derived register agrees with it, so only the replay can stop the proposal.
+    await expect(verifyDerivedRegister(register, { session, review, priorRegister: published, statements: () => null, checks: {} }))
+      .resolves.toEqual(register);
+    expect(() => verifyReview({ digest: sha(documents), documents, activity, priorRegister: published,
+      eventReviews: JSON.parse(JSON.stringify(review.reviews)), events: review.digest }))
+      .toThrow("The week's filing review holds the release: " + review.site.join("; "));
+  }, 180_000);
+});
+
+describe("a register that differs only in order or date (review of cc4e8ed3)", () => {
+  it("names the issuer and the filings listed in another order", async () => {
+    const [ticker] = await subjects(1);
+    const first = completed(ticker, 11), second = completed(ticker, 12);
+    const stage = await staged([second, first]);
+    expect(stage.register.issuers.find((i) => i.ticker === ticker)!.events).toEqual([first, second]);
+    const reversed = edited(stage.register, (r) => { r.issuers.find((i) => i.ticker === ticker)!.events.reverse(); });
+    const named = ticker + " lists its filings as " + second.event.accession + ", " + first.event.accession +
+      ", the derived register as " + first.event.accession + ", " + second.event.accession;
+    expect(registerDifferences(reversed, stage.register)).toEqual([named]);
+    await expect(verify(stage, reversed)).rejects.toThrow(named);
+  }, 180_000);
 });
 
 it("runs in the proposal verifier after containment, on the review it replayed", () => {
   const source = readFileSync("scripts/refresh/verifyProposal.ts", "utf8");
   const run = source.slice(source.indexOf("async function main()"));
   expect(run).toMatch(/const review=verifyReview\(/);
-  expect(run).toMatch(/const contained=verifyContainment\([^]*await verifyDerivedRegister\(register,\{session:snapshot\.date,review,priorRegister,statements:saved,checks:contained\.checks\}\);[^]*settle\(decision\)/);
+  expect(run).toMatch(/const review=verifyReview\(\{[^]*events:z\.string\(\)\.parse\(report\.events\)\}\);/);
+  // Every consumer of the statements takes the backed coverage, never the candidate's own (review of cc4e8ed3).
+  expect(run).toMatch(/const coverage=proposalCoverage\(\{activity:sec\.activity,read:report\.filings,candidate:company,published:onMain,session:snapshot\.date\}\);/);
+  expect(run).toMatch(/await verifyHeld\(register,priorRegister,coverage\);/);
+  expect(run).toMatch(/\{gates,statements:coverage\},members\.length\)/);
+  expect(run).not.toMatch(/statementBasis\(/);
+  // The stage backs its coverage the same way, so the register both derive is the same.
+  const stage = readFileSync("scripts/refresh/liveStage.ts", "utf8");
+  expect(stage).toMatch(/const coverage=backedStatements\(\{candidate:t=>snapshots\[t\] \?\? filingData\[t\] \?\? null,published:t=>before\[t\]\?\.financials \?\? publishedOutside\[t\] \?\? null,/);
+  expect(stage).not.toMatch(/statementBasis\(/);
+  expect(run).toMatch(/const contained=verifyContainment\([^]*await verifyDerivedRegister\(register,\{session:snapshot\.date,review,priorRegister,statements:coverage,checks:contained\.checks\}\);[^]*settle\(decision\)/);
 });

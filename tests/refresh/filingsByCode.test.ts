@@ -121,21 +121,25 @@ describe("filings no rule covers, decided by code alone", () => {
   it("verifies a proposal's review by replaying it from the screened documents bound in the evidence", () => {
     const prior = PendingFilings.parse({ schema: 1, asOf: PREVIOUS, issuers: [], releases: [] });
     const documents = Buffer.from(JSON.stringify([]));
-    const eventReviews = JSON.parse(JSON.stringify(reviewTransactions(activity, [], prior).reviews));
-    const input = { digest: sha(documents), documents, activity, priorRegister: prior, eventReviews };
+    const replay = reviewTransactions(activity, [], prior);
+    const eventReviews = JSON.parse(JSON.stringify(replay.reviews));
+    const input = { digest: sha(documents), documents, activity, priorRegister: prior, eventReviews, events: replay.digest };
     expect(() => verifyReview(input)).not.toThrow();
     expect(() => verifyReview({ ...input, digest: sha("[ ]") })).toThrow("The screened filing documents differ from the evidence");
     const changed = structuredClone(eventReviews);
     const at = changed.findIndex((r: { note: string | null }) => r.note?.startsWith("Filing not yet reviewed ("));
     changed[at] = { ...changed[at], disposition: "no-impact", note: null };
     expect(() => verifyReview({ ...input, eventReviews: changed })).toThrow("The week's filing review differs from the one its documents give");
+    // Regression (review of cc4e8ed3): the review's digest in the evidence (`events`) was never compared with the replay.
+    expect(() => verifyReview({ ...input, events: "0".repeat(64) })).toThrow("The week's filing review digest differs from the evidence");
   });
 
   it("derives the register the stage writes from the replayed review, so no note or hold can be left out (review of 9fd1a964)", () => {
     const prior = PendingFilings.parse({ schema: 1, asOf: PREVIOUS, issuers: [], releases: [] });
     const documents = Buffer.from(JSON.stringify([]));
+    const replay = reviewTransactions(activity, [], prior);
     const replayed = verifyReview({ digest: sha(documents), documents, activity, priorRegister: prior,
-      eventReviews: JSON.parse(JSON.stringify(reviewTransactions(activity, [], prior).reviews)) });
+      eventReviews: JSON.parse(JSON.stringify(replay.reviews)), events: replay.digest });
     // A new hold keeps the headline the release published: one per member the week withholds (values are fixtures).
     const headlines = [...new Set(replayed.pending.map(p => p.ticker))].filter(isMember)
       .map(ticker => ({ ticker, price: 100, value: 90, method: "DCF", gap: -0.1 }));
