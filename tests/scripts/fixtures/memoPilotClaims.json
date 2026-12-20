@@ -1,0 +1,531 @@
+[
+  {
+    "ticker": "ACN",
+    "company": "Accenture",
+    "facts": {
+      "6": {"label":"Share price, Dec 18, 2026","value":"$222.15"},
+      "20": {"label":"Compound annual revenue growth over the forecast, base case","value":"3.9%"},
+      "22": {"label":"Projected EBITDA margin, final year, base case","value":"17.1%"},
+      "27": {"label":"Yearly revenue growth the share price implies, on the DCF's other assumptions","value":"(3.8%)"}
+    },
+    "sentences": [
+      "The reverse DCF says the share price implies yearly revenue growth of (3.8%), holding the DCF's other assumptions.",
+      "The base forecast compounds revenue at 3.9%, starting at 4.8% and ending at 3.0%.",
+      "Revenue falling or margin dropping below 17.1% would move the model toward the peer values.",
+      "Holding the DCF's other assumptions, the share price implies yearly revenue growth of (3.8%).",
+      "Does revenue growth hold near the 4.8% first-year rate, or does it slow toward the (3.8%) the price implies?",
+      "The base case compounds revenue at 3.9% over five years, starting at 4.8% and fading to 3.0%.",
+      "This is a conditional scenario, not a forecast: at $222.15 the model needs revenue to shrink every year with margins held where the DCF puts them."
+    ],
+    "cases": [
+      {"line":1,"attempt":1,"figure":"3.8%","fact":27,"examples":[0],"assessment":"correct"},
+      {"line":2,"attempt":1,"figure":"3.9%","fact":20,"examples":[1],"assessment":"correct"},
+      {"line":3,"attempt":1,"figure":"17.1%","fact":22,"examples":[2],"assessment":"correct, withheld"},
+      {"line":4,"attempt":2,"figure":"3.8%","fact":27,"examples":[3,4],"assessment":"correct"},
+      {"line":5,"attempt":2,"figure":"3.9%","fact":20,"examples":[5],"assessment":"correct"},
+      {"line":6,"attempt":2,"figure":"$222.15","fact":6,"examples":[6],"assessment":"correct, withheld"}
+    ]
+  },
+  {
+    "ticker": "ALL",
+    "company": "Allstate",
+    "facts": {
+      "1": {"label":"Value per share","value":"$253.42 ($204.64 to $323.08)"},
+      "4": {"label":"ROE, on average book value","value":"41.3% LTM; fiscal years 2021 22.3%, 2022 -7.2%, 2023 -2.0%, 2024 25.8%, 2025 42.3%"},
+      "6": {"label":"Combined ratio, whole company (derived)","value":"87.1% LTM: losses 58.7%, expenses 28.4%; 5-year median 98.9%. Our whole-company combined ratio (derived) for 2025 is 5.1 points above Property-Liability's 85.2%: ours includes business the stated ratio leaves out, whose mix moves the gap from year to year, so ours, and the normalisation of underwriting it drives, are approximate."},
+      "7": {"label":"Prior-year reserve development","value":"−5.0 points of premium (favourable); accident-year combined ratio 92.1%"},
+      "9": {"label":"Premiums earned growth","value":"3.6% LTM"},
+      "13": {"label":"Starting and terminal ROE","value":"20.2% to 14.0% by year 10"},
+      "17": {"label":"ROE excluding AOCI","value":"40.0% LTM; 5-year median 22.9%"},
+      "20": {"label":"Share price","value":"$256.24"}
+    },
+    "sentences": [
+      "Allstate's $256.24 quote sits just above an excess-return value of $253.42 that rests on ROE fading from 20.2% to 14.0%, while the last twelve months show 41.3%.",
+      "It is far below the LTM ROE of 41.3% and the 2025 figure of 42.3%, yet far above the 2022 and 2023 results of -7.2% and -2.0%.",
+      "The LTM ROE of 41.3% therefore reflects an unusually good underwriting period, and the five-year ROE excluding AOCI has a median of 22.9% against 40.0% LTM.",
+      "The model fades ROE from 20.2% to 14.0% by year 10 against a cost of equity of 9.00%.",
+      "The whole-company combined ratio is 87.1% LTM against a five-year median of 98.9%.",
+      "The test in the next filing is whether the combined ratio holds near the 87.1% LTM level with premiums earned growth around 3.6% and less reserve release.",
+      "Prior-year reserve development was favourable by 5.0 points of premium, and the accident-year combined ratio is 92.1%, higher than the reported figure.",
+      "Favourable reserve development of 5.0 points may flatter the LTM results and need not recur.",
+      "That is small beside the $2.82 by which the quote exceeds the value, which I will not restate as a gap, but it shows surplus capital cannot by itself explain the price.",
+      "Reported returns swung from -7.2% and -2.0% in fiscal 2022 and 2023 to 42.3% in 2025, so any starting point is a judgement about how much of the recent underwriting is durable."
+    ],
+    "cases": [
+      {"line":7,"attempt":1,"figure":"41.3%","fact":4,"examples":[0,1,2],"assessment":"correct"},
+      {"line":8,"attempt":1,"figure":"14.0%","fact":13,"examples":[3],"assessment":"correct"},
+      {"line":9,"attempt":1,"figure":"87.1%","fact":6,"examples":[4,5],"assessment":"correct"},
+      {"line":10,"attempt":1,"figure":"98.9%","fact":6,"examples":[4],"assessment":"correct"},
+      {"line":11,"attempt":1,"figure":"40.0%","fact":17,"examples":[2],"assessment":"correct"},
+      {"line":12,"attempt":1,"figure":"5.0","fact":7,"examples":[6,7],"assessment":"error: favourable is stated, but the required minus sign is missing"},
+      {"line":13,"attempt":1,"figure":"$2.82","fact":null,"examples":[8],"assessment":"error: computed difference, $256.24 less $253.42"},
+      {"line":14,"attempt":1,"figure":"3.6%","fact":9,"examples":[5],"assessment":"correct, withheld"},
+      {"line":15,"attempt":2,"figure":"-2.0%","fact":4,"examples":[9],"assessment":"correct"}
+    ]
+  },
+  {
+    "ticker": "AMAT",
+    "company": "Applied Materials",
+    "facts": {
+      "7": {"label":"Caveat on valuation reliability","value":"The headline ($148.28 a share) is 0.45x the share price, outside 0.5x to 2x: market value is 22x EBITDA against the DCF's 9.5x: the price holds growth beyond a five-year forecast fading to 2.5%."},
+      "13": {"label":"DCF terminal growth rate","value":"2.50%"},
+      "18": {"label":"Projected revenue growth, first year, base case","value":"7.5%"},
+      "21": {"label":"Compound annual revenue growth over the forecast, base case","value":"5.2%"},
+      "28": {"label":"Yearly revenue growth the share price implies, on the DCF's other assumptions","value":"27.2%"},
+      "29": {"label":"Buyout return to the sponsor (IRR), downside case","value":"(12.1%)"},
+      "30": {"label":"Buyout return to the sponsor (IRR), base case","value":"(6.6%)"},
+      "31": {"label":"Buyout return to the sponsor (IRR), upside case","value":"(1.4%)"},
+      "33": {"label":"Buyout entry multiple of EBITDA","value":"28.2x"},
+      "38": {"label":"Caveat on the buyout","value":"At about $330 billion of enterprise value on these terms, this would be far larger than any buyout done so far (the largest have been around $55 billion), so what a sponsor could pay is for reference only and is not weighed with the other methods."},
+      "52": {"label":"Precedent transactions: eligible deals","value":"23"},
+      "54": {"label":"Precedent methodology","value":"EV / EBITDA: 2 of 23 deals are above 35x and are left out as not meaningful."},
+      "61": {"label":"Data note","value":"The fourth quarter implied by FY2026 revenue less its first three quarters is 30.2% of the year, against 24.0% the year before. This usually means a business was sold or spun off and a later filing restated some periods and not others. Quarterly and last-twelve-months figures mix two bases until the next annual report."}
+    },
+    "sentences": [
+      "The base DCF is 0.45x the price, outside the 0.5x to 2x band, so it is not a reliable anchor.",
+      "At $328.26 the market capitalises the company at about 22x EBITDA, against 9.5x implied by the base DCF.",
+      "To close that gap with growth alone, revenue would have to rise 27.2% a year on the DCF's other assumptions.",
+      "The sensitivity is also limited by structure: terminal value is 73% of enterprise value at 2.50% terminal growth.",
+      "The buyout shows an IRR of (6.6%) in the base case at a 28.2x entry multiple, and a 20% return implies $175.81.",
+      "The strongest counterargument is that the DCF's 5.2% compound growth is conservative and that peer multiples reflect real market pricing, so the DCF is the outlier.",
+      "The data note says implied fourth-quarter revenue is 30.2% of the year against 24.0% the year before, which usually points to a restatement after a disposal, so last-twelve-months figures mix two bases.",
+      "The precedent EV / EBITDA excludes 2 of 23 deals above 35x as not meaningful, and these deals use terms at announcement.",
+      "The base case grows revenue 7.5% in the first year and 3.0% in the final year, with EBITDA margin flat at 31.9%.",
+      "At the current price the sponsor's base multiple of money is 0.71x, and IRRs run from (12.1%) in the downside to (1.4%) in the upside, with a 17.0x exit multiple.",
+      "The model also warns that enterprise value near $330 billion would be far larger than any buyout so far, with the largest around $55 billion.",
+      "Fourth-quarter revenue implied by FY2026 is a far larger share of the year than the 24.0% the year before, which usually means a sale or spin-off and partial restatement."
+    ],
+    "cases": [
+      {"line":16,"attempt":1,"figure":"0.45x","fact":7,"examples":[0],"assessment":"correct"},
+      {"line":17,"attempt":1,"figure":"22x","fact":7,"examples":[1],"assessment":"correct"},
+      {"line":18,"attempt":1,"figure":"9.5x","fact":7,"examples":[1],"assessment":"correct"},
+      {"line":19,"attempt":1,"figure":"27.2%","fact":28,"examples":[2],"assessment":"correct"},
+      {"line":20,"attempt":1,"figure":"2.50%","fact":13,"examples":[3],"assessment":"correct"},
+      {"line":21,"attempt":1,"figure":"6.6%","fact":30,"examples":[4],"assessment":"correct"},
+      {"line":22,"attempt":1,"figure":"28.2x","fact":33,"examples":[4],"assessment":"correct"},
+      {"line":23,"attempt":1,"figure":"5.2%","fact":21,"examples":[5],"assessment":"correct"},
+      {"line":24,"attempt":1,"figure":"30.2%","fact":61,"examples":[6],"assessment":"correct"},
+      {"line":25,"attempt":1,"figure":"23","fact":52,"examples":[7],"assessment":"correct"},
+      {"line":26,"attempt":1,"figure":"35x","fact":54,"examples":[7],"assessment":"correct"},
+      {"line":27,"attempt":2,"figure":"7.5%","fact":18,"examples":[8],"assessment":"correct"},
+      {"line":28,"attempt":2,"figure":"12.1%","fact":29,"examples":[9],"assessment":"correct"},
+      {"line":29,"attempt":2,"figure":"1.4%","fact":31,"examples":[9],"assessment":"correct"},
+      {"line":30,"attempt":2,"figure":"$330","fact":38,"examples":[10],"assessment":"correct"},
+      {"line":31,"attempt":2,"figure":"24.0%","fact":61,"examples":[11],"assessment":"correct"}
+    ]
+  },
+  {
+    "ticker": "AMD",
+    "company": "Advanced Micro Devices",
+    "facts": {
+      "7": {"label":"Caveat on valuation reliability","value":"The default DCF is 0.13x the share price: market value is 82x EBITDA against the DCF's 9.7x: the price holds growth beyond a five-year forecast fading to 2.5%."},
+      "21": {"label":"Compound annual revenue growth over the forecast, base case","value":"7.1%"},
+      "30": {"label":"Buyout return to the sponsor (IRR), base case","value":"(27.8%)"},
+      "38": {"label":"Caveat on the buyout","value":"At about $1,084 billion of enterprise value on these terms, this would be far larger than any buyout done so far (the largest have been around $55 billion), so what a sponsor could pay is for reference only and is not weighed with the other methods."},
+      "52": {"label":"Precedent transactions: eligible deals","value":"23"},
+      "54": {"label":"Precedent methodology","value":"EV / EBITDA: 2 of 23 deals are above 35x and are left out as not meaningful."},
+      "62": {"label":"Note on the starting assumptions","value":"Growth is measured over FY2022 to FY2023, FY2023 to FY2024, FY2024 to FY2025, leaving out FY2021 to FY2022, revenue up 44% as goodwill and intangibles rose by 48,006 million, 387% of the year before's total assets: an acquisition's revenue added at once. Those steps are not the business growing."},
+      "64": {"label":"Note on the starting assumptions","value":"Margins are the 5-year average's (operating margin 9.7%), not the last twelve months' (15.5%), which is more than 1.5 times that average after a fall of 20.6 points within the same years: a cyclical peak would otherwise be carried into every projected year and the terminal value."}
+    },
+    "sentences": [
+      "The base case compounds revenue at 7.1% a year, starting at 11.2% and fading to 3.0%.",
+      "Market value is 82x EBITDA against the DCF's 9.7x.",
+      "The model also excluded the FY2021 to FY2022 step, where revenue rose 44% alongside an acquisition-driven jump in goodwill and intangibles.",
+      "The model uses the five-year average operating margin of 9.7% rather than the last twelve months' 15.5%, to avoid carrying a cyclical peak into the terminal value.",
+      "The sponsor buyout shows a base IRR of (27.8%) at an entry multiple of 107.4x.",
+      "The precedent deals are library transactions, with 2 of 23 EV / EBITDA deals above 35x excluded as not meaningful, so that sample is thin and not tailored to AMD.",
+      "At about $1,084 billion of enterprise value, the deal would dwarf the largest buyouts, around $55 billion, so I treat it as reference only."
+    ],
+    "cases": [
+      {"line":32,"attempt":1,"figure":"7.1%","fact":21,"examples":[0],"assessment":"correct"},
+      {"line":33,"attempt":1,"figure":"82x","fact":7,"examples":[1],"assessment":"correct"},
+      {"line":34,"attempt":1,"figure":"9.7x","fact":7,"examples":[1],"assessment":"correct"},
+      {"line":35,"attempt":1,"figure":"44%","fact":62,"examples":[2],"assessment":"correct"},
+      {"line":36,"attempt":1,"figure":"9.7%","fact":64,"examples":[3],"assessment":"correct"},
+      {"line":37,"attempt":1,"figure":"15.5%","fact":64,"examples":[3],"assessment":"correct"},
+      {"line":38,"attempt":1,"figure":"27.8%","fact":30,"examples":[4],"assessment":"correct"},
+      {"line":39,"attempt":1,"figure":"23","fact":52,"examples":[5],"assessment":"correct"},
+      {"line":40,"attempt":1,"figure":"35x","fact":54,"examples":[5],"assessment":"correct"},
+      {"line":41,"attempt":2,"figure":"$1,084","fact":38,"examples":[6],"assessment":"correct"}
+    ]
+  },
+  {
+    "ticker": "ANET",
+    "company": "Arista Networks",
+    "facts": {
+      "3": {"label":"EBITDA margin, LTM Sep 2026","value":"44.6%"},
+      "5": {"label":"Net debt plus noncontrolling interests and preferred stock, latest balance sheet","value":"$(14,359) million"},
+      "7": {"label":"Caveat on valuation reliability","value":"The headline ($84.75 a share) is 0.37x the share price, outside 0.5x to 2x: market value is 51x EBITDA against the DCF's 17x: the price holds growth beyond a five-year forecast fading to 2.5%."},
+      "18": {"label":"Projected revenue growth, first year, base case","value":"27.8%"},
+      "21": {"label":"Compound annual revenue growth over the forecast, base case","value":"15.1%"},
+      "29": {"label":"Buyout return to the sponsor (IRR), downside case","value":"(16.6%)"},
+      "30": {"label":"Buyout return to the sponsor (IRR), base case","value":"(13.1%)"},
+      "54": {"label":"Precedent methodology","value":"EV / EBITDA: 2 of 23 deals are above 35x and are left out as not meaningful."},
+      "62": {"label":"Note on the starting assumptions","value":"Historical revenue growth of 32% a year over the last 4 years is held to 28% for the first projected year, then fades to the long-run rate: at 12 billion dollars of revenue, growing faster means adding a large company's worth of sales every year, which few companies that size have kept up."}
+    },
+    "sentences": [
+      "The assumption I would challenge is that a five-year forecast fading to 2.5% terminal growth can describe a business the market prices at 51x EBITDA against the DCF's 17x.",
+      "The base case compounds revenue at 15.1% a year, starting at 27.8% in the first year and fading to 3.0% in the final year.",
+      "Net debt plus noncontrolling interests and preferred stock is $(14,359) million, with no borrowings, so leverage does not explain the gap.",
+      "The strongest counterargument is that the DCF is too conservative: a first-year growth of 27.8% fading to 3.0% may undercut durability, and peer earnings multiples support values of $161.20 to $192.55 at the median.",
+      "Against that, the buyout math is poor: base IRR is (13.1%) and multiple of money 0.50x at a 67.4x entry multiple.",
+      "In the next filing, I would test whether revenue growth stays above the 3.0% final-year rate with margin near 44.6% rather than 42.1%.",
+      "The headline DCF is flagged as unreliable because it is 0.37x the share price, outside 0.5x to 2x.",
+      "The base case starts at 28% in the first projected year, after 32% a year over the last 4 years, and fades to 3.0% by the final year.",
+      "If revenue growth stays near the 28% starting point and margins hold above the 42.1% reversion level, the DCF inputs would need to rise.",
+      "A company near $12 billion of revenue would have to add a large company's worth of sales every year, which few firms that size have sustained.",
+      "Entry is at 67.4x EBITDA, the base multiple of money is 0.50x, and the downside IRR is (16.6%).",
+      "The precedent set has 23 eligible deals, and 2 deals above 35x were left out of EV / EBITDA as not meaningful."
+    ],
+    "cases": [
+      {"line":42,"attempt":1,"figure":"51x","fact":7,"examples":[0],"assessment":"correct"},
+      {"line":43,"attempt":1,"figure":"17x","fact":7,"examples":[0],"assessment":"correct"},
+      {"line":44,"attempt":1,"figure":"15.1%","fact":21,"examples":[1],"assessment":"correct"},
+      {"line":45,"attempt":1,"figure":"14,359","fact":5,"examples":[2],"assessment":"correct"},
+      {"line":46,"attempt":1,"figure":"27.8%","fact":18,"examples":[3],"assessment":"correct, withheld"},
+      {"line":47,"attempt":1,"figure":"13.1%","fact":30,"examples":[4],"assessment":"correct"},
+      {"line":48,"attempt":1,"figure":"44.6%","fact":3,"examples":[5],"assessment":"correct, withheld"},
+      {"line":49,"attempt":1,"figure":"0.37x","fact":7,"examples":[6],"assessment":"correct"},
+      {"line":50,"attempt":2,"figure":"28%","fact":62,"examples":[7,8],"assessment":"correct"},
+      {"line":51,"attempt":2,"figure":"$12","fact":62,"examples":[9],"assessment":"correct"},
+      {"line":52,"attempt":2,"figure":"16.6%","fact":29,"examples":[10],"assessment":"correct"},
+      {"line":53,"attempt":2,"figure":"35x","fact":54,"examples":[11],"assessment":"correct"}
+    ]
+  },
+  {
+    "ticker": "AON",
+    "company": "Aon",
+    "facts": {
+      "5": {"label":"Net debt plus noncontrolling interests and preferred stock, latest balance sheet","value":"$12,875 million"},
+      "6": {"label":"Share price, Dec 18, 2026","value":"$320.01"},
+      "20": {"label":"Compound annual revenue growth over the forecast, base case","value":"4.6%"},
+      "27": {"label":"Yearly revenue growth the share price implies, on the DCF's other assumptions","value":"(0.5%)"},
+      "62": {"label":"Data note","value":"Between the 2025-12-31 and 2026-09-30 balance sheets debt rose from 15,249m to 28,041m, after an acquisition completed on 2026-11-16 (8-K filed 2026-11-16, 0001193125-26-463733, Item 2.01 completion of acquisition). The last twelve months' earnings include the acquired business only from the closing date, so EBITDA is not pro forma for the debt and shares that paid for it."}
+    },
+    "sentences": [
+      "The share price of $320.01 is below the downside DCF value of $347.64, the base value of $418.97 and the upside value of $499.33.",
+      "On the model's other assumptions, the price implies yearly revenue growth of (0.5%).",
+      "The base case compounds revenue at 4.6%, from 6.3% in the first year to 3.0% in the last.",
+      "The assumption I would challenge is that net debt plus noncontrolling interests and preferred stock of $12,875 million is the right bridge from enterprise value to equity.",
+      "The reverse DCF says the quote is consistent with yearly revenue growth of (0.5%) on the DCF's other assumptions.",
+      "The base forecast compounds revenue at 4.6%, starting at 6.3% and ending at 3.0%.",
+      "The balance sheet shows debt rising from 15,249m to 28,041m, and LTM EBITDA of $5,935 million is not pro forma for the acquisition that closed on Nov 16, 2026.",
+      "If the acquisition completed on Nov 16, 2026 is not captured in the inputs, the reverse DCF may be solving for the wrong gap."
+    ],
+    "cases": [
+      {"line":54,"attempt":1,"figure":"$320.01","fact":6,"examples":[0],"assessment":"correct"},
+      {"line":55,"attempt":1,"figure":"0.5%","fact":27,"examples":[1],"assessment":"correct"},
+      {"line":56,"attempt":1,"figure":"4.6%","fact":20,"examples":[2],"assessment":"correct"},
+      {"line":57,"attempt":2,"figure":"$12,875","fact":5,"examples":[3],"assessment":"correct"},
+      {"line":58,"attempt":2,"figure":"0.5%","fact":27,"examples":[4],"assessment":"correct"},
+      {"line":59,"attempt":2,"figure":"4.6%","fact":20,"examples":[5],"assessment":"correct"},
+      {"line":60,"attempt":2,"figure":"Nov 16, 2026","fact":62,"examples":[6],"assessment":"correct"},
+      {"line":61,"attempt":2,"figure":"Nov 16, 2026","fact":62,"examples":[7],"assessment":"correct"}
+    ]
+  },
+  {
+    "ticker": "AVGO",
+    "company": "Broadcom",
+    "facts": {
+      "6": {"label":"Share price, Dec 18, 2026","value":"$391.05"},
+      "7": {"label":"Caveat on valuation reliability","value":"The default DCF is 0.328x the share price: market value is 30x EBITDA against the DCF's 10x: the price holds growth beyond a five-year forecast fading to 2.5%."},
+      "23": {"label":"Projected EBITDA margin, final year, base case","value":"54.3%"},
+      "28": {"label":"Yearly revenue growth the share price implies, on the DCF's other assumptions","value":"36.2%"},
+      "30": {"label":"Buyout return to the sponsor (IRR), base case","value":"(11.7%)"},
+      "43": {"label":"Peers' median EV / EBITDA","value":"26.2x"}
+    },
+    "sentences": [
+      "The default DCF is 0.328x the share price, so the gap is large and no single sensitivity closes it.",
+      "At $106,531 million of revenue, 36.2% growth would add a very large company's sales each year.",
+      "The market's 30x EBITDA against the DCF's 10x suggests the price holds growth beyond the five-year horizon, which the DCF fades away.",
+      "Does the 59.8% LTM margin fall to 54.3% as modeled?",
+      "The buyout analysis returns a sponsor IRR of (11.7%) in the base case and a 0.54x multiple of money, entering at 38.6x EBITDA and exiting at 17.0x.",
+      "The strongest counterargument is that the DCF understates durable growth and margins, and that peers show the market pays 26.2x EBITDA.",
+      "The reverse DCF asks what yearly revenue growth would justify $391.05 with the other DCF assumptions unchanged.",
+      "At $106,531 million of revenue, 36.2% growth would mean adding a very large company's sales every year."
+    ],
+    "cases": [
+      {"line":62,"attempt":1,"figure":"0.328x","fact":7,"examples":[0],"assessment":"correct"},
+      {"line":63,"attempt":1,"figure":"36.2%","fact":28,"examples":[1],"assessment":"correct, withheld"},
+      {"line":64,"attempt":1,"figure":"30x","fact":7,"examples":[2],"assessment":"correct"},
+      {"line":65,"attempt":1,"figure":"10x","fact":7,"examples":[2],"assessment":"correct"},
+      {"line":66,"attempt":1,"figure":"54.3%","fact":23,"examples":[3],"assessment":"correct, withheld"},
+      {"line":67,"attempt":1,"figure":"11.7%","fact":30,"examples":[4],"assessment":"correct"},
+      {"line":68,"attempt":1,"figure":"26.2x","fact":43,"examples":[5],"assessment":"ambiguous: market pays could describe the issuer or peers"},
+      {"line":69,"attempt":2,"figure":"$391.05","fact":6,"examples":[6],"assessment":"correct"},
+      {"line":70,"attempt":2,"figure":"36.2%","fact":28,"examples":[7],"assessment":"correct, withheld"}
+    ]
+  },
+  {
+    "ticker": "AXON",
+    "company": "Axon Enterprise",
+    "facts": {
+      "6": {"label":"Share price, Dec 18, 2026","value":"$440.81"},
+      "7": {"label":"Caveat on valuation reliability","value":"The terminal value is 139% of enterprise value: the projected years' cash flow is −427m in present value, so the whole value is the terminal year's. 2 more checks failed too. The headline ($51.02 a share) is 0.12x the share price on the comparables: the peers' median EV / EBITDA of 28.0x against the 194.2x the market pays for the company's own EBITDA over the last twelve months."},
+      "8": {"label":"DCF value per share, downside case","value":"($7.42)"},
+      "9": {"label":"DCF value per share, base case","value":"($1.14)"},
+      "10": {"label":"DCF value per share, upside case","value":"$6.12"},
+      "12": {"label":"DCF discount rate (WACC)","value":"11.79%"},
+      "21": {"label":"Compound annual revenue growth over the forecast, base case","value":"16.1%"},
+      "24": {"label":"Unlevered free cash flow, first year, base case","value":"$(202) million"},
+      "27": {"label":"DCF value per share with WACC one percentage point higher","value":"($3.55)"},
+      "28": {"label":"Buyout return to the sponsor (IRR), downside case","value":"(34.5%)"},
+      "29": {"label":"Buyout return to the sponsor (IRR), base case","value":"(30.7%)"},
+      "30": {"label":"Buyout return to the sponsor (IRR), upside case","value":"(27.0%)"},
+      "41": {"label":"Peers' median EV / EBITDA","value":"28.0x"},
+      "43": {"label":"Value per share on peers' median EV / EBITDA","value":"$51.02"},
+      "61": {"label":"Note on the starting assumptions","value":"Historical revenue growth of 34% a year over the last 2 years is capped at 30% for the first projected year."}
+    },
+    "sentences": [
+      "The market pays $440.81 for a company whose own cash-flow model produces a negative base-case value of ($1.14) a share.",
+      "The base DCF gives an enterprise value of $1,105 million and ($1.14) a share, against a quote of $440.81.",
+      "At a WACC of 11.79% the base value is ($1.14).",
+      "Free cash flow is $(202) million in the first year and only $54 million in the final year.",
+      "The model grows revenue at a 16.1% compound rate, starting at 30.0% and fading to 3.0%, with margins of 5.6% rising to 6.1%.",
+      "At a WACC of 11.79% the base value is ($1.14). One point lower gives $1.90 and one point higher gives ($3.55).",
+      "Revenue multiples ignore the thin margin, while the market pays 194.2x LTM EBITDA for the company against the peers' 28.0x.",
+      "Entry at 250.6x EBITDA gives a base IRR of (30.7%) and 0.16x multiple of money.",
+      "Growth history includes acquisition effects, and the 30.0% first-year growth is a cap on a 34% history that is itself inflated, so the model could also be too generous on growth.",
+      "The DCF per-share values run from ($7.42) in the downside case to $6.12 in the upside case, against a share price of $440.81.",
+      "At the 11.79% WACC the base case does not cover net claims.",
+      "EBITDA gives $51.02 and EBIT gives $13.16.",
+      "The model flags the EBITDA comparison as 0.12x the share price.",
+      "Returns are negative, from (34.5%) in the downside to (27.0%) in the upside."
+    ],
+    "cases": [
+      {"line":71,"attempt":1,"figure":"$1.14","fact":9,"examples":[0,1,2],"assessment":"correct"},
+      {"line":72,"attempt":1,"figure":"202","fact":24,"examples":[3],"assessment":"correct"},
+      {"line":73,"attempt":1,"figure":"16.1%","fact":21,"examples":[4],"assessment":"correct"},
+      {"line":74,"attempt":1,"figure":"$3.55","fact":27,"examples":[5],"assessment":"correct"},
+      {"line":75,"attempt":1,"figure":"194.2x","fact":7,"examples":[6],"assessment":"correct, withheld"},
+      {"line":76,"attempt":1,"figure":"28.0x","fact":41,"examples":[6],"assessment":"correct, withheld"},
+      {"line":77,"attempt":1,"figure":"30.7%","fact":29,"examples":[7],"assessment":"correct"},
+      {"line":78,"attempt":1,"figure":"34%","fact":61,"examples":[8],"assessment":"correct, withheld"},
+      {"line":79,"attempt":2,"figure":"$7.42","fact":8,"examples":[9],"assessment":"correct"},
+      {"line":80,"attempt":2,"figure":"$6.12","fact":10,"examples":[9],"assessment":"correct"},
+      {"line":81,"attempt":2,"figure":"$440.81","fact":6,"examples":[9],"assessment":"correct"},
+      {"line":82,"attempt":2,"figure":"11.79%","fact":12,"examples":[10],"assessment":"correct"},
+      {"line":83,"attempt":2,"figure":"$51.02","fact":43,"examples":[11],"assessment":"correct, withheld"},
+      {"line":84,"attempt":2,"figure":"0.12x","fact":7,"examples":[12],"assessment":"correct, withheld"},
+      {"line":85,"attempt":2,"figure":"34.5%","fact":28,"examples":[13],"assessment":"correct"},
+      {"line":86,"attempt":2,"figure":"27.0%","fact":30,"examples":[13],"assessment":"correct"}
+    ]
+  },
+  {
+    "ticker": "BAX",
+    "company": "Baxter International",
+    "facts": {
+      "3": {"label":"EBITDA margin, LTM Sep 2026","value":"11.1%"},
+      "4": {"label":"Net income, LTM Sep 2026","value":"$(723) million"},
+      "6": {"label":"Share price, Dec 18, 2026","value":"$25.75"},
+      "8": {"label":"DCF value per share, base case","value":"$25.62"},
+      "20": {"label":"Compound annual revenue growth over the forecast, base case","value":"3.4%"},
+      "29": {"label":"Buyout return to the sponsor (IRR), base case","value":"7.2%"},
+      "46": {"label":"Value per share on peers' median EV / EBIT","value":"($0.75)"},
+      "49": {"label":"Precedent methodology","value":"EV / EBITDA: 3 of 10 deals are above 35x and are left out as not meaningful."},
+      "57": {"label":"Data note","value":"The latest quarterly filing does not state long-term debt under a standard tag. Total debt is carried forward from the FY2025 balance sheet, so debt and net debt at 2026-09-30 are estimates."}
+    },
+    "sentences": [
+      "Baxter's $25.75 price matches the base DCF only if margins climb from 11.1% to 13.7% while 83% of value sits in the terminal.",
+      "The revenue figure ignores Baxter's 11.1% margin, and the EBIT figure reflects thin operating profit after depreciation and charges.",
+      "The model cannot say, and net income of $(723) million over the last twelve months gives no comfort either way.",
+      "Peers on EV / Revenue give $60.45, and EV / EBIT gives ($0.75).",
+      "Precedent EV / EBITDA excludes three of ten deals above 35x, and the deals are control prices, not standalone values.",
+      "Net debt at Sep 30, 2026 is an estimate because the quarterly filing lacked a standard debt tag, so a reported figure could shift the equity bridge from the $7,501 million used.",
+      "Debt and net debt at Sep 30, 2026 are estimates carried forward from the FY2025 balance sheet.",
+      "Baxter's quote matches the base DCF only if margins climb from 11.1% to 13.7% and terminal value carries 83% of the result.",
+      "Peer EV / Revenue gives $49.71 to $65.56, far above it, but revenue multiples ignore Baxter's 11.1% margin.",
+      "The base forecast compounds revenue at 3.4%, starting at 3.8% and fading to 3.0%.",
+      "LTM Sep 2026 EBITDA is $1,288 million on revenue of $11,611 million, and net income is $(723) million.",
+      "A sponsor at the 19.3x entry multiple earns 7.2% in the base case, and could pay $16.32 for a 20% return."
+    ],
+    "cases": [
+      {"line":87,"attempt":1,"figure":"$25.75","fact":6,"examples":[0],"assessment":"ambiguous: matches could mean equality or proximity, $25.75 vs $25.62"},
+      {"line":88,"attempt":1,"figure":"11.1%","fact":3,"examples":[0,1],"assessment":"ambiguous: correct starting margin, but price and DCF only approximately match"},
+      {"line":89,"attempt":1,"figure":"723","fact":4,"examples":[2],"assessment":"correct"},
+      {"line":90,"attempt":1,"figure":"$0.75","fact":46,"examples":[3],"assessment":"correct"},
+      {"line":91,"attempt":1,"figure":"35x","fact":49,"examples":[4],"assessment":"correct"},
+      {"line":92,"attempt":1,"figure":"Sep 30, 2026","fact":57,"examples":[5],"assessment":"correct"},
+      {"line":93,"attempt":1,"figure":"Sep 30, 2026","fact":57,"examples":[6],"assessment":"correct"},
+      {"line":94,"attempt":2,"figure":"11.1%","fact":3,"examples":[7,8],"assessment":"ambiguous: correct starting margin, but price and DCF only approximately match"},
+      {"line":95,"attempt":2,"figure":"3.4%","fact":20,"examples":[9],"assessment":"correct"},
+      {"line":96,"attempt":2,"figure":"723","fact":4,"examples":[10],"assessment":"correct"},
+      {"line":97,"attempt":2,"figure":"7.2%","fact":29,"examples":[11],"assessment":"correct"}
+    ]
+  },
+  {
+    "ticker": "CARR",
+    "company": "Carrier Global",
+    "facts": {
+      "3": {"label":"EBITDA margin, LTM Sep 2026","value":"15.5%"},
+      "4": {"label":"Net income, LTM Sep 2026","value":"$(1,801) million"},
+      "6": {"label":"Share price, Dec 18, 2026","value":"$49.19"},
+      "11": {"label":"DCF discount rate (WACC)","value":"8.66%"},
+      "12": {"label":"DCF terminal growth rate","value":"2.50%"},
+      "20": {"label":"Compound annual revenue growth over the forecast, base case","value":"3.0%"},
+      "22": {"label":"Projected EBITDA margin, final year, base case","value":"16.3%"},
+      "27": {"label":"Yearly revenue growth the share price implies, on the DCF's other assumptions","value":"2.9%"},
+      "58": {"label":"Note on the starting assumptions","value":"Growth is measured over FY2022 to FY2023, FY2024 to FY2025, leaving out FY2021 to FY2022, before the restatement for it, which FY2022 and later years carry and earlier years do not; FY2023 to FY2024, revenue up 19% as goodwill and intangibles rose by 12,568 million, 38% of the year before's total assets: an acquisition's revenue added at once. Those steps are not the business growing."},
+      "61": {"label":"Note on the starting assumptions","value":"The effective tax rate was above 35% in FY2024 (46.7%), of FY2023 26.1%, FY2024 46.7%, FY2025 13.3%: a year one-off items have distorted (a charge that is not deductible, tax on a separation, or a loss in one country that cannot offset profit in another), left out though the average is 28.7%. The tax rate is the average of the years within the last five whose rate was not distorted (FY2022 16.1%, FY2023 26.1%, FY2025 13.3%): 18.5%."}
+    },
+    "sentences": [
+      "At $49.19 the price sits on the base DCF of $49.39, but 77% of that value is terminal value on 3.0% growth and margin recovery.",
+      "The share price of $49.19 implies yearly revenue growth of 2.9%, against 3.0% compound growth in the forecast, so the market is not paying for an aggressive outlook.",
+      "The assumption I would challenge is that a 15.5% EBITDA margin reverts to 16.3% while revenue grows 3.0% a year, because 77% of base enterprise value of $49,671 million is terminal value.",
+      "The model excludes the FY2023 to FY2024 step, where revenue rose 19% as goodwill and intangibles rose by 12,568 million, and the FY2022 restatement step.",
+      "The base case uses WACC of 8.66% and terminal growth of 2.50%.",
+      "Revenue multiples ignore the 15.5% margin, and the EBIT result is the lowest, which suggests depreciation and capital intensity matter.",
+      "Net income is $(1,801) million over the last twelve months, which I cannot explain from these facts.",
+      "If EBITDA margin stays near 15.5% while revenue grows below 2.9%, the base case weakens and the downside of $36.78 becomes more relevant.",
+      "The tax rate of 18.5% averages only undistorted years, and the 46.7% rate in FY2024 was left out.",
+      "The margin step from 15.5% to 16.3% is what lifts unlevered free cash flow from $2,676 million to $3,179 million.",
+      "Revenue multiples ignore the margin at 15.5%, so I give them least weight.",
+      "LTM net income is $(1,801) million, and the facts give no cause, so earnings-based cross-checks are unavailable.",
+      "Restated revenue growing near 3.0% without further disposals would support it."
+    ],
+    "cases": [
+      {"line":98,"attempt":1,"figure":"$49.19","fact":6,"examples":[0,1],"assessment":"correct"},
+      {"line":99,"attempt":1,"figure":"3.0%","fact":20,"examples":[0,2],"supported":[2],"assessment":"ambiguous: 3.0% forecast growth or 2.50% terminal growth"},
+      {"line":100,"attempt":1,"figure":"19%","fact":58,"examples":[3],"assessment":"correct"},
+      {"line":101,"attempt":1,"figure":"8.66%","fact":11,"examples":[4],"assessment":"correct"},
+      {"line":102,"attempt":1,"figure":"15.5%","fact":3,"examples":[5],"assessment":"correct, withheld"},
+      {"line":103,"attempt":1,"figure":"1,801","fact":4,"examples":[6],"assessment":"correct"},
+      {"line":104,"attempt":1,"figure":"2.9%","fact":27,"examples":[7],"assessment":"correct, withheld"},
+      {"line":105,"attempt":1,"figure":"46.7%","fact":61,"examples":[8],"assessment":"correct, withheld"},
+      {"line":106,"attempt":2,"figure":"16.3%","fact":22,"examples":[9],"assessment":"correct, withheld"},
+      {"line":107,"attempt":2,"figure":"15.5%","fact":3,"examples":[10],"assessment":"correct, withheld"},
+      {"line":108,"attempt":2,"figure":"1,801","fact":4,"examples":[11],"assessment":"correct"},
+      {"line":109,"attempt":2,"figure":"3.0%","fact":20,"examples":[12],"assessment":"correct, withheld"}
+    ]
+  },
+  {
+    "ticker": "CAT",
+    "company": "Caterpillar",
+    "facts": {
+      "6": {"label":"Share price, Dec 18, 2026","value":"$571.11"},
+      "20": {"label":"Compound annual revenue growth over the forecast, base case","value":"5.1%"},
+      "27": {"label":"Yearly revenue growth the share price implies, on the DCF's other assumptions","value":"10.2%"}
+    },
+    "sentences": [
+      "At $571.11 the quote sits at the top of Caterpillar's own DCF range and needs growth well above the forecast.",
+      "The quote of $571.11 is above the base DCF of $472.19 and above the upside case of $570.17, though only just.",
+      "The base case compounds revenue at 5.1%, starting at 7.3% in year one and fading to 3.0% in the final year.",
+      "First, does revenue growth run nearer the 7.3% first-year rate or the 10.2% the price implies?"
+    ],
+    "cases": [
+      {"line":110,"attempt":1,"figure":"$571.11","fact":6,"examples":[0,1],"assessment":"correct"},
+      {"line":111,"attempt":2,"figure":"5.1%","fact":20,"examples":[2],"assessment":"correct"},
+      {"line":112,"attempt":2,"figure":"10.2%","fact":27,"examples":[3],"assessment":"correct"}
+    ]
+  },
+  {
+    "ticker": "CDW",
+    "company": "CDW",
+    "facts": {
+      "3": {"label":"EBITDA margin, LTM Sep 2026","value":"8.3%"},
+      "6": {"label":"Share price, Dec 18, 2026","value":"$186.10"},
+      "20": {"label":"Compound annual revenue growth over the forecast, base case","value":"2.4%"},
+      "27": {"label":"Yearly revenue growth the share price implies, on the DCF's other assumptions","value":"2.7%"},
+      "33": {"label":"Buyout exit multiple of EBITDA, base case","value":"17.0x"},
+      "39": {"label":"Value per share on peers' EV / Revenue, lower to upper quartile","value":"$193.38 to $661.26"},
+      "42": {"label":"Value per share on peers' EV / EBITDA, lower to upper quartile","value":"$72.26 to $269.76"},
+      "55": {"label":"Deals' median EV / EBITDA","value":"7.9x"},
+      "56": {"label":"Value per share on deals' EV / EBITDA, lower to upper quartile","value":"$44.30 to $134.50"}
+    },
+    "sentences": [
+      "The base case compounds revenue at 2.4%, with growth running from 1.9% in the first year to 3.0% in the final year.",
+      "Median EV / Revenue of 1.4x gives $219.95, which is above the quote, but the quartile range of $193.38 to $661.26 shows how little a revenue multiple says about a business with an 8.3% EBITDA margin.",
+      "Deal medians of 7.9x EBITDA give $44.30 to $134.50 per share on the quartile range, below the quote.",
+      "A buyout at an entry multiple of 17.8x and exit of 17.0x returns an IRR of 6.1% in the base case and a multiple of money of 1.34x over 5 years.",
+      "CDW's $186.10 price sits just above the base DCF of $183.34, but 78% of that value is terminal value.",
+      "The revenue multiple ignores CDW's 8.3% margin, and the peer set mixes hardware makers with industrial distributors and an IT services firm.",
+      "The EBITDA range of $72.26 to $269.76 straddles the quote.",
+      "A filing showing revenue growth near or above 2.7% with the LTM EBITDA margin of 8.3% moving toward 9.0% would support the base case and the price."
+    ],
+    "cases": [
+      {"line":113,"attempt":1,"figure":"2.4%","fact":20,"examples":[0],"assessment":"correct"},
+      {"line":114,"attempt":1,"figure":"$661.26","fact":39,"examples":[1],"assessment":"correct, withheld"},
+      {"line":115,"attempt":1,"figure":"7.9x","fact":55,"examples":[2],"assessment":"correct"},
+      {"line":116,"attempt":1,"figure":"$44.30","fact":56,"examples":[2],"assessment":"error: median multiple cannot give the quartile endpoints"},
+      {"line":117,"attempt":1,"figure":"17.0x","fact":33,"examples":[3],"assessment":"correct"},
+      {"line":118,"attempt":2,"figure":"$186.10","fact":6,"examples":[4],"assessment":"correct"},
+      {"line":119,"attempt":2,"figure":"8.3%","fact":3,"examples":[5],"assessment":"correct, withheld"},
+      {"line":120,"attempt":2,"figure":"$72.26","fact":42,"examples":[6],"assessment":"correct, withheld"},
+      {"line":121,"attempt":2,"figure":"2.7%","fact":27,"examples":[7],"assessment":"correct, withheld"}
+    ]
+  },
+  {
+    "ticker": "CEG",
+    "company": "Constellation Energy",
+    "facts": {
+      "3": {"label":"EBITDA margin, LTM Sep 2026","value":"25.0%"},
+      "12": {"label":"DCF terminal growth rate","value":"2.50%"},
+      "22": {"label":"Projected EBITDA margin, final year, base case","value":"23.0%"},
+      "29": {"label":"Buyout return to the sponsor (IRR), base case","value":"(1.1%)"},
+      "65": {"label":"Note on the starting assumptions","value":"The effective tax rate was above 35% in FY2023 (35.1%), of FY2023 35.1%, FY2024 17.1%, FY2025 33.8%: a year one-off items have distorted (a charge that is not deductible, tax on a separation, or a loss in one country that cannot offset profit in another), left out though the average is 28.7%. The tax rate is the average of the years within the last five whose rate was not distorted (FY2024 17.1%, FY2025 33.8%): 25.5%."}
+    },
+    "sentences": [
+      "LTM EBITDA is not pro forma for the acquisition completed on 2026-01-07 or the debt that financed it, which weakens EBITDA multiples and the net debt bridge.",
+      "Reported operating income of 3086000000 is far from pre-tax income plus net interest of 4022000000, so EBIT-based values may rest on a segment measure.",
+      "Cost of revenue is not available for FY2025, and the 10-Q facts are read from a subsidiary's CIK filing.",
+      "Terminal value is 76% of enterprise value, so the DCF depends on the discount rate and terminal growth.",
+      "The tax rate of 25.5% excludes FY2023 as distorted, so it averages only two years.",
+      "The buyout result is for reference only because the implied size far exceeds any buyout done so far.",
+      "Precedent deal figures are drawn from a library of 10 completed deals at announcement terms and reflect control pricing.",
+      "Peer EV / Revenue gives $234.86 to $484.81, which straddles the quote, but revenue ignores the 25.0% margin and the heavy capital spending, so I give it the least weight.",
+      "The buyout analysis returns (1.1%) in the base case with a 0.95x multiple of money at a 17.3x entry multiple.",
+      "Terminal value is 76% of base enterprise value, at 2.50% terminal growth, so the result is sensitive to these inputs.",
+      "Margins fall from the LTM level to 23.0% by the final year, which dampens the terminal cash flow.",
+      "Only EV / Revenue, at $234.86 to $484.81, straddles it, and revenue multiples ignore the 25.0% margin entirely."
+    ],
+    "cases": [
+      {"line":122,"attempt":1,"figure":"7","fact":null,"examples":[0,1,2,3,4,5,6],"assessment":"error: seven caveats exceed six"},
+      {"line":123,"attempt":1,"figure":"25.0%","fact":3,"examples":[7],"assessment":"correct, withheld"},
+      {"line":124,"attempt":1,"figure":"1.1%","fact":29,"examples":[8],"assessment":"correct"},
+      {"line":125,"attempt":1,"figure":"25.5%","fact":65,"examples":[4],"assessment":"correct, withheld"},
+      {"line":126,"attempt":2,"figure":"2.50%","fact":12,"examples":[9],"assessment":"correct"},
+      {"line":127,"attempt":2,"figure":"23.0%","fact":22,"examples":[10],"assessment":"correct, withheld"},
+      {"line":128,"attempt":2,"figure":"25.0%","fact":3,"examples":[11],"assessment":"correct, withheld"}
+    ]
+  },
+  {
+    "ticker": "CIEN",
+    "company": "Ciena",
+    "facts": {
+      "3": {"label":"EBITDA margin, LTM Oct 2026","value":"17.5%"},
+      "7": {"label":"Caveat on valuation reliability","value":"The default DCF is 0.13x the share price: market value is 38x EBITDA against the DCF's 5.2x: the price holds growth beyond a five-year forecast fading to 2.5%."},
+      "10": {"label":"DCF value per share, upside case","value":"$50.17"},
+      "20": {"label":"Projected EBITDA margin, first year, base case","value":"11.5%"},
+      "21": {"label":"Compound annual revenue growth over the forecast, base case","value":"9.2%"},
+      "30": {"label":"Buyout return to the sponsor (IRR), base case","value":"(20.2%)"},
+      "34": {"label":"Buyout exit multiple of EBITDA, base case","value":"17.0x"},
+      "51": {"label":"Precedent transactions: eligible deals","value":"23"},
+      "53": {"label":"Precedent methodology","value":"EV / EBITDA: 2 of 23 deals are above 35x and are left out as not meaningful."},
+      "60": {"label":"Data note","value":"Abandoned in-process R&D within significant asset impairments and restructuring costs, read from the filings' words, which their XBRL does not split, for 1 fiscal year. Fiscal 2025, 89.1m (10-K 0001628280-25-056698): Of the 112.1m of significant asset impairments and restructuring costs in fiscal 2025, 89.1m wrote off abandoned in-process R&D, which its impairment line (ImpairmentOfIntangibleAssetsFinitelived, 89m) carries too."}
+    },
+    "sentences": [
+      "Ciena's $293.31 share price sits far above a DCF that holds EBITDA margin at 11.5% against an LTM margin of 17.5%.",
+      "The market value is 38x EBITDA, against 5.2x in the DCF.",
+      "The gap comes from the multiples themselves: peers at a median 36.7x EV / EBITDA versus the DCF's 5.2x.",
+      "A sponsor entering at 49.2x EBITDA and exiting at 17.0x earns a base IRR of (20.2%) and a 0.32x multiple of money over 5 years.",
+      "Abandoned in-process R&D of 89.1m in fiscal 2025 was read from filing text because the XBRL does not split it, so treat that figure as less certain.",
+      "The DCF holds it flat across all five years, below the 17.5% LTM margin on EBITDA of $1,135 million.",
+      "The base case compounds revenue at 9.2% a year, starting at 15.5% and fading to 3.0%.",
+      "The scenario range runs from $25.45 in the downside case to $50.17 in the upside case.",
+      "Two of 23 deals were excluded from the EBITDA measure as above 35x."
+    ],
+    "cases": [
+      {"line":129,"attempt":1,"figure":"11.5%","fact":20,"examples":[0],"assessment":"correct"},
+      {"line":130,"attempt":1,"figure":"38x","fact":7,"examples":[1],"assessment":"correct"},
+      {"line":131,"attempt":1,"figure":"5.2x","fact":7,"examples":[1,2],"assessment":"correct"},
+      {"line":132,"attempt":1,"figure":"17.0x","fact":34,"examples":[3],"assessment":"correct"},
+      {"line":133,"attempt":1,"figure":"20.2%","fact":30,"examples":[3],"assessment":"correct"},
+      {"line":134,"attempt":1,"figure":"89.1","fact":60,"examples":[4],"assessment":"correct"},
+      {"line":135,"attempt":2,"figure":"17.5%","fact":3,"examples":[5],"assessment":"correct"},
+      {"line":136,"attempt":2,"figure":"9.2%","fact":21,"examples":[6],"assessment":"correct"},
+      {"line":137,"attempt":2,"figure":"$50.17","fact":10,"examples":[7],"assessment":"correct"},
+      {"line":138,"attempt":2,"figure":"23","fact":51,"examples":[8],"assessment":"correct"},
+      {"line":139,"attempt":2,"figure":"35x","fact":53,"examples":[8],"assessment":"correct"}
+    ]
+  }
+]

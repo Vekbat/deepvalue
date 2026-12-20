@@ -35,6 +35,27 @@ const cents = (text: string | undefined) => {
 };
 const usd = (value: number) => "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/**
+ * Offline substitution fault. Keep the paid lane's three canaries and cost
+ * unchanged. Use an actual valuation as the quote, or swap two dollar totals
+ * when no per-share valuation is available. Never filter on check success.
+ */
+export function plantSubstitution(candidate: Candidate) {
+  const facts = candidate.evidence.facts;
+  const price = factValue(facts, /^Share price(?:, |$)/);
+  const valuation = factValue(facts, /^DCF value per share, base case$|^Value per share$/)?.split(" ")[0];
+  const revenue = factValue(facts, /^Revenue, LTM/);
+  const original = revenue ?? factValue(facts, /^Equity value$/);
+  const substitute = factValue(facts, revenue ? /^EBITDA, LTM/ : /^Sum of the parts$/);
+  let claim: string;
+  if (price && valuation && cents(valuation) !== null && cents(valuation) !== cents(price)) {
+    claim = `The share price is ${valuation}.`;
+  } else if (original && substitute && original !== substitute && [original, substitute].every(x => /^\$(?:[\d,]+|\([\d,]+\)) million$/.test(x))) {
+    claim = `${revenue ? "Revenue" : "Equity value"} fell below ${substitute}.`;
+  } else return null;
+  return { ...candidate.memo, summary: claim + " " + candidate.memo.summary };
+}
+
 /** Puts one fault into a copy of the memo, or null when this memo cannot carry it. */
 export function plant(candidate: Candidate, fault: Fault): Planted | null {
   const memo: Memo = structuredClone(candidate.memo);

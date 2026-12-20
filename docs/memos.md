@@ -84,22 +84,39 @@ A refresh can leave all, some or none of the drafts pinned. Even a new price dat
 
 ### How figures are matched
 
-The lane, `memos:check` and the company page read figures with one reader (`src/ai/memoText.ts`, `src/ai/memoContext.ts`), so a memo the lane passes is one the page shows. A figure matches a fact only with the fact's amount: the same sign, currency, scale, unit and every digit as written. Nothing is rounded, rescaled or computed: "$222" is not a fact of $222.15, "$74.9 billion" is not one of $74,878 million, and a gap between two facts is in no fact. What the reader tolerates is the words around an amount.
+The lane, `memos:check` and the company page use the same reader in `src/ai/memoText.ts` and `src/ai/memoContext.ts`. It matches signed amounts with their currency, scale and unit. Thousands separators and trailing decimal zeroes can vary. Rounding, changing the scale or computing a difference requires a separate fact.
 
-The first reading takes the measure, period, case and qualifiers named next to the figure and requires the fact's label to name them. It decides every figure it can attribute, as it did for every published memo. A figure it finds in no fact is read a second time, with these tolerances:
+The reader checks the label first. It retries a limited set of descriptions when the first reading fails.
 
-1. Words after a comparison ("above", "below", "exceeds", "trails", "against", "versus", "than") describe the other figure: in "the share price of $222.15 is below the DCF base case of $319.18", DCF and base case are not the quote's.
-2. A case named near a figure must be the fact's case only when the fact names one: the share price, the WACC and a peer median have none.
-3. The measure, period and qualifiers may be named by the fact's own words around the amount as well as its label ("market value is 82x EBITDA", "41.3% LTM"). The measure must still be the fact's, with two readings of the same measure: revenue said to grow or compound is revenue growth, and a multiple of EBITDA or revenue is EV / EBITDA or EV / revenue. A figure said to grow must be a growth in the fact.
-4. A case set off by a comma names the figure after it only when it opens the sentence ("In the base case, revenue grows 3.9%"), not when it ends the clause of the figure before.
-5. An amount in accounting form, "(3.8%)", "($1.14)" or "$(723) million", is the negative amount the workspace prints that way. "(3.8%)" alone in prose may also be an aside, so its positive reading is tried first; "$(723) million" is only ever an amount. The comparison check reads such an amount as negative when a fact prints that very form.
-6. An amount followed by the word "dollars" in a fact ("12 billion dollars") is the same amount as "$12 billion".
+- A comparison can end the description of one figure before the next. In “revenue fell below $13,146 million”, the amount still describes revenue.
+- A named case needs matching evidence. A share price, a peer median and a WACC sensitivity cannot supply a base-case valuation. Projected figures need forecast evidence. A starting value in “forecast to rise from” can describe a historical amount.
+- Only specific formats in multi-figure facts provide extra labels. Examples include the market and DCF multiples in a valuation caveat, a precedent exclusion threshold, and each year in a fiscal ROE series. A nearby word alone cannot turn an EBITDA margin into revenue.
+- Both `$(723) million` and `($723) million` require a negative dollar fact in millions. A parenthetical percentage can also be a positive aside. Comparisons use the sign resolved for that occurrence, so another fact mentioning the same digits cannot reverse the comparison.
+- The reader recognizes “compounds revenue” as revenue growth and “12 billion dollars of revenue” as dollar revenue. In the lane, percentage and basis points need evidence in points. A percentage level cannot supply it.
 
-A date counts when it is the close or a date in the facts, in either form the reader reads: a fact's 2026-11-16 supports "Nov 16, 2026", the form the request asks for.
+The date check accepts the close and dates in the facts in either supported form. For example, `2026-11-16` supports “Nov 16, 2026”.
 
-On every published memo, the Dec 11 set and the Dec 8 archive, the second reading never runs, so each figure keeps the fact it had (`tests/scripts/memoPilotFigures.test.ts`). The planted faults are caught on every reviewed memo that can carry them.
+The regression test in `tests/scripts/memoPilotFigures.test.ts` compares a digest of ordered segments, citations and check results for the Dec 11 set and Dec 8 archive against revision `e8460d6b`. A fourth offline fault substitutes a genuine amount from a different financial role. The paid lane still uses three planted faults.
 
-The Dec 18, 2026 pilot (run 50640308979) failed every draft: 134 figure lines, 4 dates and 1 shape. 131 of the figures were amounts in the facts: 105 copied as written and rejected for the words around them, and 26 negatives the facts print in accounting form (six provably copied as "$(723) million"; the other 20 copied as "(3.8%)" or written without their sign, which the kept failures cannot tell apart). Two were formatting: a sign written as "favourable" (still rejected) and "12 billion dollars" written as "$12 billion". One was a gap computed between two facts (still rejected), and none was invented. The dates were fact dates in the other form, and the shape failure was seven caveats. The run kept the failures but not the drafts, so `memos:replay` can only read each failure against its facts (`scripts/memos/replay.ts`); runs from now on keep each failed draft, and replay it in full.
+### Dec 18 pilot replay
+
+Run 50640308979 retained 139 failures across 14 first drafts and 14 redrafts. The run artifact omitted draft text. The original batch responses were subsequently recovered and matched to the plan by memo ID and attempt number. The base check at `e8460d6b` reproduced every failure line in order. We counted each original failure once, including repeated dates. A figure reported once can have multiple uses in the draft.
+
+| Assessment against the original facts | Base failures | Still rejected |
+|---|---:|---:|
+| Supported figures | 126 | 27 |
+| Supported dates | 4 | 0 |
+| Draft errors | 4 | 4 |
+| Ambiguous claims | 5 | 5 |
+| Total | 139 | 36 |
+
+The four draft errors are Allstate’s missing minus sign on reserve development and computed $2.82 difference, CDW attributing quartile endpoints to a median multiple, and Constellation Energy’s seven caveats. “Favourable” conveys direction but does not preserve the sign required by the copying rule. The five ambiguous lines concern Broadcom’s peer versus company multiple, three Baxter lines describing a $25.75 quote as matching a $25.62 valuation, and Carrier’s reference to 3.0% growth beside terminal value when the terminal growth rate is 2.50%.
+
+The revised check passes **12 of 28 drafts** compared with **0 of 28** at base. Five first drafts and seven redrafts pass. Allstate and Arista pass only on redraft. Applied Materials, AMD, Aon, Caterpillar and Ciena pass both times. Seven of 14 issuers have at least one passing draft, still below the lane’s publication threshold. These are code checks on existing drafts. No new drafts or paid reviews were requested.
+
+The [line-by-line fixtures](../tests/scripts/fixtures/memoPilotClaims.json) record the original sentence excerpts, zero-based plan fact indexes and assessment. “Correct, withheld” marks 27 supported claims whose local wording still leaves too much room for a wrong citation. For example, a reference to “margin” may omit the measure or the relevant period, and a range may omit the peer or deal method.
+
+Run `npm run memos:replay -- <folder>` on a memo-result artifact. Replay reads the plan and drafts offline. Without the recovered texts the original artifact can only report possible amount matches and unknown draft outcomes. New failures keep their text in the drafts record so replay can run the full check.
 
 ### Switches and caps
 

@@ -16,12 +16,12 @@ import type { DraftState, Plan } from "./lane";
 
 /** What one failure line of a run without draft texts is, read against the facts. */
 export type FailureClass =
-  /** The amount is in a fact as written: the words around it in the draft were not the fact's. */
-  | "in-facts"
-  /** The amount is in a fact as a negative, written there in accounting form, "(3.8%)" or "$(723) million". */
-  | "negative-in-facts"
-  /** No fact states the amount: invented, rounded, rescaled or computed. */
-  | "not-in-facts"
+  /** Possible match at one of the scales tried. The original claim is unknown. */
+  | "amount-candidate"
+  /** Possible negative match. The failure line alone cannot establish the sign. */
+  | "negative-candidate"
+  /** No match found at the scales tried. */
+  | "no-candidate"
   /** A date the checks read now: the same day as a date in the facts. */
   | "date-passes"
   | "date-fails"
@@ -49,7 +49,7 @@ export function classifyLine(line: string, evidence: Evidence): ReplayedLine {
   if (figure) {
     // The line does not give the scale the memo wrote after the figure: each is tried.
     const found = lookAlone(figure, SCALES, evidence);
-    return found ? { line, class: found.as === "written" ? "in-facts" : "negative-in-facts", fact: shown(found.fact) } : { line, class: "not-in-facts" };
+    return found ? { line, class: found.as === "written" ? "amount-candidate" : "negative-candidate", fact: shown(found.fact) } : { line, class: "no-candidate" };
   }
   const date = /^date: (.+) is neither the close nor in a fact$/.exec(line)?.[1];
   if (date) return { line, class: unsupportedDates(date, evidence).length || laneDates(date, evidence).length ? "date-fails" : "date-passes" };

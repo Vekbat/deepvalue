@@ -44,7 +44,6 @@ const env = process.env;
 /** The one clock every step reads: months, deadlines, windows and dates all come from it. */
 const clock = () => new Date();
 const dir = env.MEMO_LANE_DIR || join(env.RUNNER_TEMP || tmpdir(), "memo-lane");
-mkdirSync(dir, { recursive: true });
 const file = (name: string) => join(dir, name);
 const read = <T>(name: string): T => JSON.parse(readFileSync(file(name), "utf8")) as T;
 const write = (name: string, value: unknown) => writeFileSync(file(name), JSON.stringify(value, null, 2) + "\n");
@@ -645,6 +644,7 @@ if (!step || !steps[step]) {
   console.error("Usage: run.ts collect find|collect read|plan|ledger confirm|guard|draft|review|assemble|patch|ledger actual|status|replay [folder]");
   process.exit(2);
 }
+if (step !== "replay") mkdirSync(dir, { recursive: true });
 // The package is CommonJS to tsx, so no top-level await. Only the error's message is printed: never a request or header.
 steps[step]!(arg).catch((error: unknown) => {
   console.error(`Memo lane ${step} failed: ${error instanceof Error ? error.message : "unknown error"}`);

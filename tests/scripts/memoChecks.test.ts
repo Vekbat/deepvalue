@@ -212,7 +212,7 @@ describe("memo lane: code checks on the re-review's bypasses (finding #8)", () =
     memo.caveats.push("Revenue grew by 9 percent.");
     expect(checkDraft(memo, aapl).problems).toEqual([{ rule: "figure", detail: '"9 percent" (9%) is not in the facts' }]);
     expect(spelledPercents("Revenue grew nine per cent, margins twenty-five percent and costs 150 basis points.", aapl))
-      .toEqual({ text: "Revenue grew 9%, margins 25% and costs 1.5%.", spelled: new Map([["9%", "nine per cent"], ["25%", "twenty-five percent"], ["1.5%", "150 basis points"]]) });
+      .toEqual({ text: "Revenue grew 9%, margins 25% and costs 150 basis points.", spelled: new Map([["9%", "nine per cent"], ["25%", "twenty-five percent"], ["1.5 points", "150 basis points"]]) });
     // A percentage in words that a fact states passes: by its figure, or by the fact's own words.
     for (const sentence of ["Revenue growth is projected at 5 percent in the first year, base case.", "A WACC one percentage point lower gives $162.80.",
       "One percentage point on the WACC moves the value to $126.16."]) {
