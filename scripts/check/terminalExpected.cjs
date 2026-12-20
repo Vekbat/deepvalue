@@ -210,7 +210,7 @@ function bankCost(raw, riskFree, premium) {
 assert.equal(bankCost((1.18 + 1.3255) / 2, 0.0501, 0.0423), "9.95%");
 
 // A filing containment already shown as a carry reason is not listed twice in the inspector.
-const checkKey = c => [c.kind, c.subject, c.report?.accession].filter(Boolean).join("/");
+const checkKey = c => [c.kind, c.subject, c.report?.accession, c.split?.date].filter(Boolean).join("/");
 function separateChecks(issuer) {
   const carried = new Set((issuer.carry?.reasons ?? []).filter(r => r.kind === "contained").map(r => checkKey(r.check)));
   return (issuer.checks ?? []).map(checkKey).filter(key => !carried.has(key));

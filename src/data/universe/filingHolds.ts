@@ -54,7 +54,16 @@ export type Containment = {
   to?: string | null;
   report?: ReportCitation;
   reconciliation?: { gate: string; period: string };
+  /** A share split the run could not confirm (`subject` SHARE_SPLIT_CHECK), and why: see HeldSplit. */
+  split?: HeldSplit;
 };
+/**
+ * A share split the price source lists that a weekly run does not apply on its own (scripts/refresh/splitReview.ts): its
+ * effective date and ratio (`numerator` new shares for `denominator` old ones), `reportedAfter`, the release it predates
+ * that did not reflect it (the source reported it late), and `irregular`, a ratio that is not a regular share split, as a
+ * spin-off or distribution price adjustment is often listed. The statements are not restated for it until it is reviewed.
+ */
+export type HeldSplit = { date: string; numerator: number; denominator: number; reportedAfter: string | null; irregular: boolean };
 /**
  * Why one issuer is not updated this week (owner policy, Dec 20 2026: one company's problem never holds the whole
  * release; scripts/refresh/carried.ts):
@@ -93,6 +102,11 @@ export const REVIEWED_FIGURES = {
 export type ReviewedFigures = { figures: keyof typeof REVIEWED_FIGURES; through: string };
 /** The containment check for a figure no filing can date (scripts/refresh/pendingFilings.ts SOURCE_DATES). */
 const SOURCE_DATES_CHECK = "filing:sourceDates";
+/** The containment check for a share split the run cannot confirm (scripts/refresh/pendingFilings.ts SHARE_SPLIT). */
+export const SHARE_SPLIT_CHECK = "filing:shareSplit";
+/** Whether a check holds a share split (splitText says which and why). */
+export const heldSplit = (check: Pick<Containment, "kind" | "subject" | "split">): check is Containment & { split: HeldSplit } =>
+  check.kind === "check" && check.subject === SHARE_SPLIT_CHECK && !!check.split;
 /** A carry reason's identity within its issuer (scripts/refresh/pendingFilings.ts carryKey), for lists and keys. */
 /** The checks a hold lists as the model review's: all but those a carry already names (its filing data's containment). */
 export const modelChecks = (hold: Pick<FilingHold, "checks" | "carry">): readonly Containment[] => (hold.checks ?? []).filter(check =>
@@ -169,8 +183,8 @@ export function carriedIssuers(from: FilingRegister = saved): { ticker: string; 
 }
 /** A check's identity within its issuer: its kind and subject, and for an unread report its accession, so every unread
  * report of an issuer is kept (scripts/refresh/pendingFilings.ts checkKey). */
-export const containmentKey = (c: Pick<Containment, "kind" | "subject" | "report">): string =>
-  c.kind + "/" + c.subject + (c.kind === "report" && c.report ? "/" + c.report.accession : "");
+export const containmentKey = (c: Pick<Containment, "kind" | "subject" | "report" | "split">): string =>
+  c.kind + "/" + c.subject + (c.kind === "report" && c.report ? "/" + c.report.accession : "") + (c.split ? "/" + c.split.date : "");
 /** Whether a hold names a failed check (plan P4) and whether it names a filing. */
 export const contained = (hold: Pick<FilingHold, "checks">): boolean => !!hold.checks?.length;
 const filed = (hold: Pick<FilingHold, "events">): boolean => hold.events.length > 0;
@@ -182,7 +196,8 @@ export function heldFor(hold: Pick<FilingHold, "events" | "checks"> & Pick<Filin
 /** A carry's review in words: "SEC identity review", "mapping review", "figure review", "filing data review" or several. */
 function carryFor(carry: Carry): string {
   const kinds = [...new Set(carry.reasons.flatMap(r => r.kind === "identity" ? ["SEC identity"] : r.kind === "override" ? ["mapping"]
-    : r.rule || r.reviewed ? [...(r.rule ? ["mapping"] : []), ...(r.reviewed ? ["figure"] : [])] : ["filing data"]))];
+    : r.rule || r.reviewed ? [...(r.rule ? ["mapping"] : []), ...(r.reviewed ? ["figure"] : [])]
+    : heldSplit(r.check) ? ["share split"] : ["filing data"]))];
   return series(kinds) + " review";
 }
 /** The hold's reason, as the Terminal note and every surface open it: "Pending SEC review." and the rest. */
@@ -333,6 +348,7 @@ export const reportLabel = (report: ReportCitation): string =>
  */
 export function containmentText(check: Containment): string {
   const at = " at the " + day(check.since) + " run";
+  if (heldSplit(check)) return splitText(check.split);
   switch (check.kind) {
     case "method":
       return "The model changed its valuation method from " + (check.from ?? "no method") + " to " + (check.to ?? "no method") + at + ".";
@@ -361,6 +377,19 @@ export function containmentText(check: Containment): string {
     }
   }
 }
+/**
+ * A held split in words, never with a value this run computed: "The price source reported a 1118-for-1000 share split
+ * effective Dec 7, 2026 only after the Dec 11, 2026 release, and its ratio is not a regular share split (it may be a
+ * spin-off or distribution adjustment). Share counts and per-share figures are not restated for it until it is reviewed."
+ */
+export function splitText(split: HeldSplit): string {
+  const ratio = split.numerator + "-for-" + split.denominator;
+  const late = split.reportedAfter ? " only after the " + day(split.reportedAfter) + " release" : "";
+  const irregular = split.irregular ? ", and its ratio is not a regular share split (it may be a spin-off or distribution " +
+    "adjustment)" : "";
+  return "The price source " + (late ? "reported" : "reports") + " a " + ratio + " share split effective " + day(split.date) + late +
+    irregular + ". Share counts and per-share figures are not restated for it until it is reviewed.";
+}
 /** A CIK as people read it: without its leading zeros. */
 const cikName = (cik: string) => "CIK " + Number(cik);
 /**
@@ -369,7 +398,7 @@ const cikName = (cik: string) => "CIK " + Number(cik);
  * model waits for the successor's filings."
  */
 export function carryReasonText(reason: CarryReason): string {
-  if (reason.kind === "contained" && reason.check.reconciliation) return containmentText(reason.check);
+  if (reason.kind === "contained" && (reason.check.reconciliation || heldSplit(reason.check))) return containmentText(reason.check);
   if (reason.kind === "contained" && reason.rule && reason.check.report)
     return "The " + reportLabel(reason.check.report) + " runs past a reviewed mapping rule (" + reason.rule.basis + "), which applies " +
       "through the period ended " + day(reason.rule.through) + "; the statements wait for the rule to be reviewed." +
@@ -467,7 +496,11 @@ export function holdEnds(hold: Pick<FilingHold, "events" | "checks"> & Pick<Fili
   if (filed(hold)) ends.push("a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after " +
     (hold.events.length > 1 ? "each filing" : "the filing"));
   const checks = hold.checks ?? [];
-  if (checks.some(c => c.kind !== "report")) ends.push("a later weekly run's checks pass for it");
+  // A held split ends with its review, or with statements filed on its new basis: a report for a period ending on or after it.
+  const splits = checks.filter(heldSplit).map(c => c.split.date).sort();
+  if (splits.length) ends.push("a reviewer records a decision on the share split" + (splits.length > 1 ? "s" : "") + ", or a 10-Q or " +
+    "10-K for a period ending on or after " + day(splits.at(-1)!) + " is read into the statements");
+  if (checks.some(c => c.kind !== "report" && !heldSplit(c))) ends.push("a later weekly run's checks pass for it");
   // Every unread report expires once a report for a period ending on or after the latest of them is read: one clause.
   const periods = checks.flatMap(c => c.kind === "report" && c.report ? [c.report.period] : []).sort();
   if (periods.length) ends.push("a 10-Q or 10-K for a period ending on or after " + day(periods.at(-1)!) + " is read into the statements");

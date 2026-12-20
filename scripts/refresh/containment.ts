@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import { containmentText, type StatementBasis } from "../../src/data/universe/filingHolds";
-import { Check, checkKey, PendingFilings, RECEIPT_ISSUERS, SOURCE_DATES } from "./pendingFilings";
+import { Check, checkKey, PendingFilings, RECEIPT_ISSUERS, SHARE_SPLIT, SOURCE_DATES } from "./pendingFilings";
 import type { Issue } from "./liveStage";
 
 /**
@@ -75,8 +75,9 @@ export type Decision = {
  *   whose comparison raises nothing for it, so the issuer publishes again once its model has held for a week.
  */
 function stillFails(ticker: string, check: Check, levels: Levels): string | null {
-  // The coverage scan raises this directly each run, independently of the model's warning list.
-  if (check.kind === "check" && check.subject === SOURCE_DATES) return null;
+  // The coverage scan raises this directly each run, independently of the model's warning list, and the split review a held
+  // split (splitReview.ts splitIssue).
+  if (check.kind === "check" && (check.subject === SOURCE_DATES || check.subject === SHARE_SPLIT)) return null;
   if (check.kind === "check") return levels.gates[ticker]?.includes(check.subject) ? "the check still fails" : null;
   if (check.kind === "report") {
     const covers = levels.statements(ticker)?.covers;
@@ -87,6 +88,8 @@ function stillFails(ticker: string, check: Check, levels: Levels): string | null
   return null;
 }
 function expiry(check: Check): string {
+  if (check.kind === "check" && check.subject === SHARE_SPLIT)
+    return "a reviewed decision settles the share split, or the saved statements are no longer due to be restated for it";
   if (check.kind === "check") return "this run's model passes the check";
   if (check.kind === "report") return check.subject === "form" ? "the saved statements cover a period ending after the report's"
     : "the saved statements cover a period ending on or after the report's";
@@ -175,7 +178,7 @@ export function verifyContainment(register: PendingFilings, prior: PendingFiling
 export function verifyGates(prior: PendingFilings, register: PendingFilings, gates: Levels["gates"],
   coverageChanges: readonly { ticker: string; field: string; before: unknown; after: unknown; reason: string }[]) {
   for (const { ticker, checks } of [...prior.issuers, ...register.issuers]) for (const c of checks ?? []) {
-    if (c.kind !== "check" || c.subject === SOURCE_DATES) continue;
+    if (c.kind !== "check" || c.subject === SOURCE_DATES || c.subject === SHARE_SPLIT) continue;
     assert(Object.hasOwn(gates, ticker), ticker + " failed checks are missing from the evidence");
     const resolved = coverageChanges.some(x => x.ticker === ticker && x.field === "gate" && x.before === c.subject && x.reason === "resolved check");
     const raised = coverageChanges.some(x => x.ticker === ticker && x.field === "gate" && x.after === c.subject && x.reason === "new failed check");

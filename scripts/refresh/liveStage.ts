@@ -9,6 +9,9 @@ import { digest,sha } from "../../src/data/contentDigest";
 import { YieldTable } from "../../src/data/reference/yields";
 import { readManifest } from "../universe/manifest";
 import { calculateSecurities,read } from "./construct";
+import { heldDue,type Release,reviewAgainst,splitIssue } from "./splitReview";
+import { savedSplits } from "../universe/refreshLib";
+import type { StockSplit } from "../../src/data/mapping/splits";
 import { type MarketHistory } from "./marketData";
 import { auditMapped } from "./mappingAudit";
 import { applyReports,checkActivity,reportTicker,type Updates } from "./liveFilings";
@@ -177,11 +180,13 @@ export function explainChanges(stage: Pick<Staged,"coverageChanges"|"moves">,wit
   return reviewChanges(stage,withheld,reviews).map(i=>i.text);
 }
 
-export function priorClose(history:MarketHistory,prior:string,oldPrice:number) {
+export function priorClose(history:MarketHistory,prior:string,oldPrice:number,confirmed:readonly StockSplit[]=history.splits) {
   const from=history.bars.find(b=>b.date===prior);
-  const ratio=history.splits.filter(s=>s.date>prior).reduce((a,s)=>a*s.numerator/s.denominator,1);
-  // Daily closes are stored to cents. Reconstruct the original basis on a split.
-  assert(from && Math.abs(from.close*ratio-oldPrice)<=0.0051,history.symbol+" prior close mismatch");
+  const ratio=(splits:readonly StockSplit[])=>splits.filter(s=>s.date>prior).reduce((a,s)=>a*s.numerator/s.denominator,1);
+  // Daily closes are stored to cents. Reconstruct the original basis on a split. A held split (splitReview.ts) may not be one
+  // the source normalized its closes for: a spin-off's price adjustment listed as a split often is not.
+  assert(from && [ratio(history.splits),ratio(confirmed)].some(r=>Math.abs(from.close*r-oldPrice)<=0.0051),
+    history.symbol+" prior close mismatch");
 }
 
 async function main() {
@@ -207,6 +212,8 @@ async function main() {
   const peers=read<SavedPeers>("demo/peers").peers;
   const before=Object.fromEntries(tickers.map(t=>[t,read<CompanySnapshot>("demo/"+t)]));
   const snapshots=Object.fromEntries(tickers.map(t=>[t,before[t].financials]));
+  // Main's release, which says which splits it reflects (splitReview.ts): the proposal verifier reads the same from main.
+  const release:Release={company:t=>before[t]?.financials ?? null,outside:publishedOutside,peers};
   const directory=join(home,"market-capture");
   const load=(name:string,hash:string)=>{
     const bytes=readFileSync(join(directory,name));
@@ -219,19 +226,23 @@ async function main() {
   for(const t of [...tickers,...Object.keys(peers),"^GSPC"]) {
     const name="market-"+(t==="^GSPC"?"_GSPC":t)+".json";
     const history:MarketHistory=load(name,index.files[name]);
-    if(t!=="^GSPC")priorClose(history,prior.date,(before[t]??peers[t]).quote!.price);
+    if(t!=="^GSPC")priorClose(history,prior.date,(before[t]??peers[t]).quote!.price,reviewAgainst(t,history.splits,prior.date,release).confirmed);
     market.set(t,history);
   }
   const history=(t:string)=>market.get(t)!;
+  // Each security's splits against main's release: the run applies only those it confirms (splitReview.ts).
+  const splitReview=(t:string)=>reviewAgainst(t,history(t).splits,prior.date,release);
   const rates=YieldTable.parse(inputs.rates.rates);
   assert(inputs.rates.evidence.session===session && inputs.rates.evidence.observations.length===Object.keys(rates).length);
   const calculate=(data:Updates)=>calculateSecurities({origin:"live",friday,previousSession:prior.date,prior:previous,members,
-    sec:baseline,announcements:[],snapshots:data,outside:filingData,history,subsidiaries:inputs.subsidiaries,collected:run.collected});
+    sec:baseline,announcements:[],snapshots:data,outside:filingData,history,subsidiaries:inputs.subsidiaries,collected:run.collected,
+    release});
   // Each report the mapping step read is applied, under its issuer's workspace; one it could not read, or that does not
   // match its filing here, leaves the issuer's saved statements as they were and contains the issuer (plan P4).
   const {reports,unmapped}=applyReports(filed,updates,
     z.array(z.object({ticker:z.string(),subject:z.literal("mapping"),report:PeriodicEntry})).parse(failed),untied,snapshots,filingData,session,{
-      splits:t=>history(t).splits,
+      splits:t=>splitReview(t).confirmed,
+      held:(t,f)=>heldDue(f,splitReview(t).held,session),
       audit:trial=>Object.keys(trial).length ? auditMapped(trial,{...calculate({...snapshots,...trial}),rates}) : new Map(),
     });
   for(const report of reports) {
@@ -249,6 +260,12 @@ async function main() {
   const rejected=Object.fromEntries(unmapped.filter(u=>Object.hasOwn(updates,u.ticker)).map(u=>[u.ticker,updates[u.ticker]]));
   const proof=new Set(result.splits.filter(s=>s.events.some(e=>e.date>prior.date)).map(s=>s.ticker));
   for(const row of unmapped) if(row.reconciliation) { proof.add(row.ticker); proof.add("^GSPC"); }
+  // And every history whose splits the verifier must decide again (verifySplits): a held split still due on the issuer's
+  // statements, and a split dated before main's release that this run restates a member for and main's statements do not
+  // reflect (a reviewed decision to apply it).
+  for(const t of Object.keys(result.held)) proof.add(t);
+  for(const [t,{financials}] of Object.entries(result.snapshots))
+    if(savedSplits(financials).some(s=>s.date<=prior.date && !savedSplits(before[t].financials).some(m=>m.date===s.date))) proof.add(t);
   const mapping={rejected,failed,hashes:result.hashes,histories:Object.fromEntries([...proof].map(t=>[t,history(t)]))};
   const regression=verifyRegressions(result,history,session);
   // A hold or note retires once this week's saved statements reflect its filing (filingReflected, plan P3): the issuer's
@@ -267,12 +284,15 @@ async function main() {
   // integrity failure, or more than 10 issuers or 3% of members newly contained, holds the release.
   const levelsFor=(gates:Record<string,string[]>):Levels=>({gates,statements:t=>statements[t] ?? null});
   const issuesFor=(compared:Pick<Staged,"moves"|"coverageChanges">)=>
-    [...reviewChanges(compared,events.withheld,reviewsFor(session)),...unmapped.map(unmappedIssue),...savedIssues];
+    [...reviewChanges(compared,events.withheld,reviewsFor(session)),...unmapped.map(unmappedIssue),...savedIssues,...splitIssues];
   let decision:Decision|undefined, gates:Record<string,string[]>={};
   const published=PendingFilings.parse(read(pendingPath)), publishedStore=read(carriedPath);
+  // A split this run holds contains its issuer for its share basis (splitReview.ts): a member is carried for it below.
+  const splitIssues=Object.entries(result.held).flatMap(([t,splits])=>splits.map(split=>splitIssue(t,split,published)));
   // So is a member this run contains for its own filing data (an unread report, impossible source dates): carried.ts
   // filingCarries, from the same issues and coverage containment uses, as verifyProposal derives them.
-  const filingContained=filingCarries(session,[...unmapped.map(unmappedIssue),...savedIssues],published,levelsFor({}).statements,rejected);
+  const filingContained=filingCarries(session,[...unmapped.map(unmappedIssue),...savedIssues,...splitIssues],published,
+    levelsFor({}).statements,rejected);
   const carrying=carryReasons(secReport,periods,filingContained);
   // Newly carried issuers count toward the containment limit with the newly contained (containment.ts).
   const newlyCarried=Object.keys(carrying.reasons).filter(t=>!published.issuers.find(i=>i.ticker===t)?.carry).sort();
