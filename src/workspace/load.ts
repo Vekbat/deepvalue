@@ -36,7 +36,8 @@ import {
 } from "@/data/reference";
 import { resolveDataSources, type DataSources } from "@/data/sources";
 import { limitations, reviewClose, transactionNote } from "@/data/universe/transactionNotes";
-import { filingHold, holdReason, pendingReleases, statementBasis, type FiledRelease, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
+import { carriedFrom, filingHold, holdNote, holdReason, pendingReleases, statementBasis, type FiledRelease, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
+import { carriedCompany, type CarriedStore } from "@/data/universe/carried";
 import { affiliateReview, basisIssue } from "@/data/universe/eligibility";
 import { peerBeta, peerDebtWeight, regressionBeta } from "@/data/reference/betas";
 import { pandemicRevenue } from "@/data/reference/pandemic";
@@ -102,6 +103,8 @@ export type LoadOptions = {
   holds?: boolean;
   /** The register to apply, when not the saved release's (an offline check of another register). */
   register?: FilingRegister;
+  /** With `register`, the carried values that register's carried issuers open on (src/data/universe/carried.ts). */
+  carried?: CarriedStore;
 };
 
 /**
@@ -109,13 +112,17 @@ export type LoadOptions = {
  * of a built kind other than operating assembles through its kind's spec (workspace/kinds).
  */
 export async function loadCompany(rawTicker: string, sources: DataSources = resolveDataSources(),
-  { holds = true, register }: LoadOptions = {}): Promise<CompanyLoadResult> {
+  { holds = true, register, carried: store }: LoadOptions = {}): Promise<CompanyLoadResult> {
   const fetched = await fetchCompany(rawTicker, sources);
   if (!fetched.ok) return fetched;
-  const { company, quote, info } = fetched;
   // A hold, and a release noted on the filed statements, describe the saved release, never a company read live.
   const saved = holds && sources.demoFinancials && sources.demoPrices;
-  const hold = saved ? filingHold(company.identity.ticker, register) : undefined;
+  const hold = saved ? filingHold(fetched.company.identity.ticker, register) : undefined;
+  // A carried issuer opens on the company file its last good release published, statements and quote together, never a
+  // fresh quote on old statements (scripts/refresh/carried.ts). Only the saved release's own register has its store.
+  const carried = hold && (!register || store) ? await carriedCompany(hold, store) : null;
+  const { company, quote } = carried ? { company: carried.financials, quote: carried.quote } : fetched;
+  const { info } = fetched;
   const releases = saved && !hold ? pendingReleases(company.identity.ticker, statementBasis(company), register) : [];
   try {
     const kind = openingKind(company);
@@ -125,7 +132,7 @@ export async function loadCompany(rawTicker: string, sources: DataSources = reso
       if (note) data.defaults.notes.unshift(note);
       if (hold) {
         data.filingHold = hold;
-        data.defaults.notes.unshift("Valuation withheld. " + holdReason(hold));
+        data.defaults.notes.unshift(holdNote(hold));
         // The universe's review line names this week's headline and its distance from the price: not shown while held.
         if (data.coverage) data.coverage = { ...data.coverage, review: null };
       }
@@ -287,7 +294,8 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   const withheld = hold ? [holdReason(hold), basis].filter(Boolean).join(" ") : basis;
   const eventNote = transactionNote(company, quote?.asOf);
   if (eventNote && eventNote !== withheld) notes.unshift(eventNote);
-  if (withheld) notes.unshift("Valuation withheld. " + withheld);
+  // A carried issuer's first note is its flag, dated (scripts/refresh/carried.ts); a withheld one's opens "Valuation withheld."
+  if (withheld) notes.unshift(hold && carriedFrom(hold) ? holdNote(hold) + withheld.slice(holdReason(hold).length) : "Valuation withheld. " + withheld);
   const affiliate = affiliateReview(company);
   if (affiliate) notes.push(affiliate);
   if (inputs.dcf.strategicBasis) notes.push(inputs.dcf.strategicBasis);

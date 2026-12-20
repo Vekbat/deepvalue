@@ -383,11 +383,13 @@ it("runs in the proposal verifier after containment, on the review it replayed",
   // Every consumer of the statements takes the backed coverage, never the candidate's own (review of cc4e8ed3).
   expect(run).toMatch(/const coverage=proposalCoverage\(\{activity:sec\.activity,read:report\.filings,candidate:company,published:onMain,session:snapshot\.date,\s*tickers:\[\.\.\.members,\.\.\.requiredOutsidePeers\(members\)\],savedIssues\}\);/);
   expect(run).toMatch(/await verifyHeld\(register,priorRegister,coverage\);/);
-  expect(run).toMatch(/\{gates,statements:coverage\},members\.length\)/);
+  // Newly carried issuers (carried.ts) count toward the limit with the newly contained.
+  expect(run).toMatch(/\{gates,statements:coverage\},members\.length,carried\.newly\)/);
   expect(run).not.toMatch(/statementBasis\(/);
   // The stage backs its coverage the same way, so the register both derive is the same.
   const stage = readFileSync("scripts/refresh/liveStage.ts", "utf8");
   expect(stage).toMatch(/const coverage=backedStatements\(\{candidate:t=>snapshots\[t\] \?\? filingData\[t\] \?\? null,published:t=>before\[t\]\?\.financials \?\? publishedOutside\[t\] \?\? null,/);
   expect(stage).not.toMatch(/statementBasis\(/);
-  expect(run).toMatch(/const contained=verifyContainment\([^]*await verifyDerivedRegister\(register,\{session:snapshot\.date,review,priorRegister,statements:coverage,checks:contained\.checks\}\);[^]*settle\(decision\)/);
+  // The carries go into the derived register with the containment (carried.ts verifyCarried, through nextRegister).
+  expect(run).toMatch(/const carried=await verifyCarriedRelease\(\{tree,session:snapshot\.date,register,priorRegister,sec,periods\}\);[^]*const contained=verifyContainment\([^]*await verifyDerivedRegister\(register,\{session:snapshot\.date,review,priorRegister,statements:coverage,checks:contained\.checks,\s*carries:carried\.carries\}\);[^]*settle\(decision\)/);
 });

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { digest, sha } from "../../src/data/contentDigest";
 import { EdgarNotFoundError, type RefreshEdgarClient } from "../../src/data/providers/edgar/client";
 import { reviewedEvents, type Evidence } from "./reviewedEvents";
-import { Activity } from "./secActivity";
+import { Activity, windowComplete } from "./secActivity";
 import { inspectFilingQueue, type EventTarget } from "./submissionWindow";
 import { filingRoute } from "../../src/data/universe/filingRules";
 import { holderSubject, otherClass } from "./structuredFilings";
@@ -267,7 +267,7 @@ type Client = Pick<RefreshEdgarClient, "getJson" | "getText">;
 export async function collectEventEvidence(input: Activity, client: Client): Promise<EventEvidence> {
   const a = Activity.parse(input);
   const result: EventEvidence = [];
-  if (a.interrupted || a.failures.length || a.checked !== a.expected) return result;
+  if (!windowComplete(a)) return result;
   for (const { symbol, queue } of a.changes) {
     const targets = queue.filter(e => candidate(e) && !archived.has(symbol + "/" + e.accession));
     if (!targets.length) continue;

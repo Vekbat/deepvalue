@@ -38,10 +38,12 @@ export const Activity = z.strictObject({
   schema: z.literal(2), previous: z.iso.date(), session: z.iso.date(), sampled: z.iso.datetime(),
   expected: z.literal(issuers.size), checked: z.int().min(0).max(issuers.size),
   interrupted: z.boolean(), failures: z.array(symbol).max(issuers.size),
+  // Issuers whose SEC identity the directory did not confirm: carried forward, their submissions not read (carried.ts).
+  carried: z.array(symbol).max(issuers.size).optional(),
   changes: z.array(changedIssuer).max(issuers.size), digest: z.string().regex(/^[0-9a-f]{64}$/),
 }).refine(r => {
-  const symbols = [...r.failures, ...r.changes.map(row => row.symbol)];
-  const complete = r.checked + r.failures.length;
+  const symbols = [...r.failures, ...(r.carried ?? []), ...r.changes.map(row => row.symbol)];
+  const complete = r.checked + r.failures.length + (r.carried?.length ?? 0);
   if (r.previous >= r.session) return false;
   let from, to;
   try { from = closeInstant(r.previous); to = closeInstant(r.session); }
@@ -57,6 +59,13 @@ export const Activity = z.strictObject({
     (r.interrupted ? complete < r.expected : complete === r.expected);
 });
 export type Activity = z.infer<typeof Activity>;
+
+/**
+ * Whether the window accounts for every pinned issuer: each one's submissions read, or its issuer carried because the
+ * directory did not confirm its identity (`carried`), with no failure and no interruption.
+ */
+export const windowComplete = (a: Pick<Activity, "interrupted" | "failures" | "checked" | "expected" | "carried">): boolean =>
+  !a.interrupted && !a.failures.length && a.checked + (a.carried?.length ?? 0) === a.expected;
 
 export function activityCounts(report: Activity) {
   const count = (kind: "periodic"|"events"|"deferred") =>
@@ -106,17 +115,25 @@ export function unreadReports(register: Register =
 }
 
 type Reader = (cik: string) => Promise<Uint8Array>;
+/**
+ * `skip`: the pinned CIKs whose SEC identity the directory did not confirm this run (secProbe.ts). Their submissions are
+ * not read, since they may no longer be the issuer's, and their issuers are carried forward (carried.ts), counted in
+ * `carried` so that the window still accounts for every pinned issuer.
+ */
 export async function inspectActivity(previous: string, session: string, load: Reader, loadFacts?: Reader,
-  mapped: ReadonlyMap<string, string> = savedPeriods(), unread: ReadonlySet<string> = unreadReports()): Promise<Activity> {
+  mapped: ReadonlyMap<string, string> = savedPeriods(), unread: ReadonlySet<string> = unreadReports(),
+  skip: ReadonlySet<string> = new Set()): Promise<Activity> {
   if (closeInstant(previous) >= closeInstant(session) || Date.parse(closeInstant(session)) > Date.now())
     throw Error("SEC observation window has not closed");
   const deadline = Date.now() + 30 * 60_000;
   const results = createHash("sha256").update(previous).update(session);
   const failures: string[] = [];
+  const carried: string[] = [];
   const changes: Activity["changes"] = [];
   const summarize = (ids: string[]) => ({ count: ids.length, example: ids[0] ?? null });
   let checked = 0, interrupted = false;
   for (const [cik, symbols] of issuers) {
+    if (skip.has(cik)) { carried.push(symbols[0]); results.update("carried:" + cik); continue; }
     if (Date.now() >= deadline) { interrupted = true; break; }
     try {
       const bytes = await load(cik);
@@ -164,5 +181,5 @@ export async function inspectActivity(previous: string, session: string, load: R
     }
   }
   return Activity.parse({schema:2,previous,session,sampled:new Date().toISOString(),expected:issuers.size,checked,
-    interrupted,failures,changes,digest:results.digest("hex")});
+    interrupted,failures,...(carried.length ? {carried} : {}),changes,digest:results.digest("hex")});
 }

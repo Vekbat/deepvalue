@@ -63,8 +63,10 @@ export function MarketDate({ date, version, compact = false, unsaved = false }: 
   const pinned = builtManifest();
   const changed = status && (status.date !== date || (version && version !== status.key) ||
     (pinned && pinned.id !== status.id));
-  const label = unsaved ? "Changes unsaved" : changed ? "Reload for update" : status?.status === "overdue" ? "Update overdue" :
-    status === null || status?.status === "unknown" ? "Status unavailable" : "Saved prices";
+  const carried = !changed && status?.carried?.count ? status.carried : null;
+  const label = (unsaved ? "Changes unsaved" : changed ? "Reload for update" : status?.status === "overdue" ? "Update overdue" :
+    status === null || status?.status === "unknown" ? "Status unavailable" : "Saved prices") +
+    (carried ? " · " + carried.count + " not updated" : "");
   return (
     <>
       <button type="button" className="market-stamp" aria-haspopup="dialog"
@@ -87,6 +89,14 @@ export function MarketDate({ date, version, compact = false, unsaved = false }: 
             {status.status === "overdue" && status.expected &&
               <p role="status"><strong>Update overdue.</strong> The {longDate(status.expected)} close has yet to publish.</p>}
             {status.status === "unknown" && <p>Refresh timing unavailable.</p>}
+            {carried && (
+              <p role="status" data-carried-count={carried.count}>
+                <strong>{carried.count === 1 ? "1 company" : carried.count + " companies"} not updated this week:</strong>{" "}
+                {carried.issuers.map((c) => c.ticker + (c.asOf ? " (values as of " + longDate(c.asOf) + ")" : " (withheld)")).join(", ")}
+                {carried.count > carried.issuers.length && ", and " + (carried.count - carried.issuers.length) + " more"}. Each
+                company&apos;s page says why.
+              </p>
+            )}
             <dl>
               <dt>Last published close</dt><dd>{longDate(status.date)}</dd>
               <dt>US Treasury</dt><dd>{longDate(status.treasury)}</dd>

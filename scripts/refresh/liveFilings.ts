@@ -10,8 +10,10 @@ import type { CompanyFinancials } from "../../src/data/model";
 import { MarketManifest } from "../../src/data/marketStatus";
 import { target } from "../../src/data/reference/exchangeCalendar";
 import { digest } from "../../src/data/contentDigest";
-import { probeSec, probeActivity, SecProbeReport } from "./secProbe";
-import { activityCounts, reportKey, reviewCounts } from "./secActivity";
+import { probeSec, probeActivity, probeSuccessors, SecProbeReport } from "./secProbe";
+import { activityCounts, reportKey, reviewCounts, windowComplete } from "./secActivity";
+import { carryReasons, identityCiks, verifyCarriedActivity } from "./carried";
+import { carryReasonText } from "../../src/data/universe/filingHolds";
 import { reviewTransactions } from "./transactionReview";
 import type { EventTarget } from "./submissionWindow";
 import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
@@ -31,10 +33,14 @@ import filingBasis from "./filingBasis.json";
 export function checkActivity(raw:unknown,previous:string,session:string,documents:EventEvidence=[],summary?:string,
   prior:PendingFilings=PendingFilings.parse(savedRegister)) {
   const sec=SecProbeReport.parse(raw);
-  assert(sec.success && sec.activity && sec.matched===sec.expected,"SEC identity verification incomplete");
+  assert(sec.success && sec.activity && sec.matched+sec.blockers.length===sec.expected,"SEC identity verification incomplete");
+  // A symbol the directory no longer confirms carries its issuer forward (carried.ts); only an outside peer's or the
+  // receipt issuer's holds the release. Their submissions, and only theirs, were left unread.
+  const identity=carryReasons(sec);
+  if(identity.release.length)throw new ReviewHold(identity.release.join("\n"));
+  verifyCarriedActivity(sec);
   const a=sec.activity;
-  assert(a.previous===previous && a.session===session && !a.interrupted && a.checked===a.expected && !a.failures.length,
-    "Incomplete SEC submissions window");
+  assert(a.previous===previous && a.session===session && windowComplete(a),"Incomplete SEC submissions window");
   const counts=activityCounts(a);
   const details=reviewCounts(a);
   // A report whose facts were not read (a timeout or no request) is a gap in this week's coverage: retried, never contained.
@@ -55,7 +61,11 @@ export function checkActivity(raw:unknown,previous:string,session:string,documen
   // Carried filings are reviewed again each week, alongside this week's.
   assert.equal(events.reviews.length,counts.events+events.carried);
   const {reports,unmapped,reviewed}=readableReports(a.changes);
-  return {reports,unmapped,reviewed,events,counts,details};
+  if(summary && sec.identities?.length) appendFileSync(summary,["### SEC identities not confirmed · "+sec.identities.length,"",
+    ...sec.identities.map(i=>"- "+carryReasonText({kind:"identity",symbol:i.ticker,cik:i.cik,listed:i.listed,filing:i.filing}).replace(/[^a-zA-Z0-9 /.,();:'&_-]/g," ")),"",
+    "Each issuer is carried forward from its last good release, flagged, and its SEC filings wait for a reviewed identity "+
+    "(issuer-baseline.json). See docs/market-refresh.md, Carried issuers.",""].join("\n")+"\n");
+  return {sec,reports,unmapped,reviewed,events,counts,details};
 }
 
 /**
@@ -205,12 +215,16 @@ async function main() {
   assert(home && session>base.date && new Date().toISOString()>=cutoff);
   const sec=await probeSec();
   if (!sec.success)throw Error(sec.error??"SEC unavailable");
-  sec.activity=await probeActivity(base.date,session);
+  // An outside peer's or the receipt issuer's identity holds the release before any filing is read; a member's carries it.
+  const identity=carryReasons(sec);
+  if(identity.release.length)throw new ReviewHold(identity.release.join("\n"));
+  sec.identities=await probeSuccessors(sec.identities ?? []);
+  sec.activity=await probeActivity(base.date,session,fetch,identityCiks(sec));
   const client=new RefreshEdgarClient({contactEmail:z.email().parse(process.env.SEC_CONTACT_EMAIL),
     cacheDir:join(home,"filings"),minIntervalMs:310,maxAttempts:3});
   const documents=await collectEventEvidence(sec.activity,client);
   const {reports,unmapped,events,counts}=checkActivity(sec,base.date,session,documents,process.env.GITHUB_STEP_SUMMARY);
-  console.log("SEC coverage",sec.matched,sec.activity.checked,counts,"Withheld",events.withheld,
+  console.log("SEC coverage",sec.matched,sec.activity.checked,counts,"Carried",sec.activity.carried ?? [],"Withheld",events.withheld,
     "Pending review",[...new Set(events.pending.map(p=>p.ticker))],"Reports not read",unmapped.map(u=>u.ticker+" "+u.subject));
   const provider=new EdgarProvider(client);
   const updates:Updates={};

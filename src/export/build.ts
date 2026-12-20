@@ -39,7 +39,7 @@ import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { PeerFigures } from "@/workspace/peers";
 import { headlineOn, type Headline } from "@/workspace/headlineBand";
 import type { CompanyLens } from "@/workspace/lens";
-import { contained, containmentText, filingLabel, filingLink, heldFor, heldValuation, holdExpiry, releaseNote, statementBasis, type FilingHold } from "@/data/universe/filingHolds";
+import { carriedAsOf, carriedFrom, carryReasonText, contained, containmentText, day, filingLabel, filingLink, heldFor, heldValuation, holdExpiry, holdNote, holdTitle, releaseNote, statementBasis, type FilingHold } from "@/data/universe/filingHolds";
 import type { CompsFigures, CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
 import { compsImpliedTable, dealTable, peerFiguresTable, peerTable, precedentsImpliedTable } from "@/workspace/tables/relative";
@@ -1136,13 +1136,15 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
   title(sheet, `${identity.name} (${identity.ticker})`, `${input.appName} · exported ${input.generatedOn} · ${moneyUnit()} unless stated`);
 
   let row = 4;
-  if (withheld) setValue(sheet, "A3", "Valuation withheld. " + withheld, { role: "header", wrap: true, span: 4 });
+  // A carried issuer's cover opens on its flag: why it is not updated and the date its values are from (carried.ts).
+  const carried = input.lens?.filingHold && carriedFrom(input.lens.filingHold) ? input.lens.filingHold : undefined;
+  if (withheld) setValue(sheet, "A3", carried ? holdNote(carried) : "Valuation withheld. " + withheld, { role: "header", wrap: true, span: 4 });
   section(sheet, row, "Value per share", 4);
   VALUATION_CASES.forEach((c, i) => setValue(sheet, address(i + 2, row), CASE_NAME[c], { role: "section", align: "right" }));
   row += 1;
   label(sheet, row, "Discounted cash flow, as exported", { bold: true });
   const summary = (i: number, value: number | string | null, style: CellStyle) =>
-    withheld ? setValue(sheet, address(i + 2, row), "Withheld", { role: "missing", align: "right", bold: true })
+    withheld ? setValue(sheet, address(i + 2, row), carried ? "Not rebuilt" : "Withheld", { role: "missing", align: "right", bold: true })
       : setValue(sheet, address(i + 2, row), value, style);
   VALUATION_CASES.forEach((c, i) => summary(i, results.dcf[c].impliedSharePrice, { role: "model", numFmt: FORMAT.perShare(), bold: true }));
   row += 1;
@@ -1179,11 +1181,11 @@ function buildCover(input: WorkbookInput, headline: Headline, withheld?: string)
     row += 1;
   }
   label(sheet, row, "DCF value per share, recalculated", { bold: true });
-  if (withheld) setValue(sheet, `B${row}`, "Withheld", { role: "missing", bold: true, align: "right" });
+  if (withheld) setValue(sheet, `B${row}`, carried ? "Not rebuilt" : "Withheld", { role: "missing", bold: true, align: "right" });
   else setFormula(sheet, `B${row}`, onSheet(SHEET.dcf, `${C}${DCF_ROW.perShare}`), { role: "model", numFmt: FORMAT.perShare(), bold: true });
   row += 1;
   if (`B${row}` !== coverPriceCell(headline, withheld)) throw new Error(`The Cover share price moved to B${row}`);
-  label(sheet, row, quote?.manual ? "Share price (entered by hand)" : "Share price");
+  label(sheet, row, carried ? "Share price, " + day(carriedFrom(carried)!.asOf) + " close" : quote?.manual ? "Share price (entered by hand)" : "Share price");
   setValue(sheet, `B${row}`, quote?.price ?? "—", { role: quote ? "input" : "missing", numFmt: FORMAT.perShare(), align: "right" });
   row += 2;
   // An earnings release routed to the filed statements: cited, as on the page, below the figures it does not change.
@@ -1248,14 +1250,20 @@ export const HELD_SHEETS_NOTE =
   "The valuation sheets are left out while the valuation is withheld pending SEC review: no current value per share, range or implied price is exported until a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after the filing.";
 /** The same for any hold: a contained issuer's (plan P4) names the model review and the rule that ends it. */
 export function heldSheetsNote(hold: FilingHold): string {
-  if (!contained(hold)) return HELD_SHEETS_NOTE;
+  const from = carriedFrom(hold);
+  // Carried (carried.ts): the sheets would recompute the value on this week's rates, betas and peers, which no release published.
+  if (from) return "The valuation sheets are left out while the company is not updated: they would combine the " + day(from.asOf) +
+    " statements and price with this week's rates, betas and peers. The value published " + day(from.asOf) + " is in the notes. " + holdExpiry(hold);
+  if (!contained(hold) && !hold.carry) return HELD_SHEETS_NOTE;
   return "The valuation sheets are left out while the valuation is withheld pending " + heldFor(hold) +
     ": no current value per share, range or implied price is exported. " + holdExpiry(hold);
 }
 /** A hold's lines for a workbook's notes: the value last published, each filing awaiting review and each failed check. */
 export function heldLines(hold: FilingHold): string[] {
+  const from = carriedFrom(hold);
   return [
-    heldValuation(hold.held),
+    (from ? carriedAsOf(from) + " " : "") + heldValuation(hold.held),
+    ...(hold.carry?.reasons ?? []).map(reason => "Not updated: " + carryReasonText(reason)),
     ...hold.events.map(({ event }) => "Awaiting review: " + filingLabel(event) + " " + filingLink(event)),
     ...(hold.checks ?? []).map(check => "Model review: " + containmentText(check)),
     heldSheetsNote(hold),
@@ -1315,7 +1323,7 @@ function buildNotes(input: WorkbookInput): SheetModel {
 
   const hold = input.lens?.filingHold;
   if (hold) {
-    section(sheet, row, "Valuation withheld pending " + heldFor(hold), 4);
+    section(sheet, row, holdTitle(hold), 4);
     row += 1;
     for (const line of heldLines(hold)) {
       setValue(sheet, `A${row}`, line, { role: "note", wrap: true, span: 4 });

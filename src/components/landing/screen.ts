@@ -52,6 +52,11 @@ export interface ScreenRow {
   dividendYield: number | null;
   /** Net income over the last twelve months over common equity. */
   returnOnEquity: number | null;
+  /**
+   * Set only on a carried issuer's row (scripts/refresh/carried.ts): the release date its values, its price included, are
+   * from. The row is exactly the one that release published; its note says why it is not updated.
+   */
+  carriedAsOf?: string;
 }
 
 /** The figures a row can be sorted, charted and filtered on. */

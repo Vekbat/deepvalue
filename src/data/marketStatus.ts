@@ -14,10 +14,23 @@ export const MarketManifest = z.strictObject({
   local: z.number().int().nonnegative(),
   pointInTime: z.literal(false),
 }).refine(m => m.local + m.reviewed === m.companies && m.treasury <= m.date && m.betaWeek <= m.date);
+/** At most this many carried issuers are listed by name; `count` gives them all. */
+export const CARRIED_LISTED = 25;
 export const MarketStatus = MarketManifest.safeExtend({
   expected: z.iso.date().nullable(),
   status: z.enum(["current", "overdue", "unknown"]),
   revision: z.string().regex(/^[a-f0-9]{40}$/).nullable(),
+  /**
+   * Members this release did not update (scripts/refresh/carried.ts): each shows its last good release's values, dated
+   * `asOf`, or is withheld where it had none (`asOf` null). `since`: the run that first carried it. The release is
+   * current; these companies are not.
+   */
+  carried: z.strictObject({
+    count: z.number().int().nonnegative(),
+    issuers: z.array(z.strictObject({
+      ticker: z.string().regex(/^[A-Z][A-Z0-9-]{0,9}$/), asOf: z.iso.date().nullable(), since: z.iso.date(),
+    })).max(CARRIED_LISTED),
+  }).refine(c => c.issuers.length === Math.min(c.count, CARRIED_LISTED)).optional(),
 });
 
 // Next inlines this public manifest at build time. A tab must keep its own

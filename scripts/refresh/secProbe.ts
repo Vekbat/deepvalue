@@ -12,6 +12,9 @@ import { target } from "../../src/data/reference/exchangeCalendar";
 import { MarketManifest } from "../../src/data/marketStatus";
 import baseline from "./issuer-baseline.json";
 import { bounded, Transient } from "./sources";
+import { overLimit } from "./containment";
+import { REGISTRANT } from "./pendingFilings";
+import members from "../../src/data/universe/manifest.json";
 
 const endpoint = "https://www.sec.gov/files/company_tickers.json";
 const maxBytes = 4 * 1024 * 1024;
@@ -25,13 +28,34 @@ const errors = {
   mismatch: "Missing, changed or ambiguous SEC issuers",
 } as const;
 
-// Only reviewed symbols and fixed messages can leave this process. A successful
-// directory comparison says nothing about the availability of individual filings.
+const cik = z.string().regex(/^\d{10}$/);
+/**
+ * One pinned symbol the directory no longer confirms (owner policy, Dec 20 2026): its pinned CIK, what the SEC lists for
+ * it now (none: missing; another CIK: changed; several: ambiguous), each registrant's name only where it is in the safe
+ * alphabet (REGISTRANT), and the successor's 8-K12B or 8-K12G3 when the SEC lists one (probeSuccessors). Public SEC
+ * metadata only. It carries its issuer forward instead of holding the release (carried.ts).
+ */
+export const Identity = z.strictObject({
+  ticker: z.string().refine(t => pinned.has(t)),
+  cik,
+  listed: z.array(z.strictObject({ cik, title: z.string().regex(REGISTRANT).nullable() })).max(5),
+  filing: z.strictObject({
+    form: z.string().regex(/^8-K12(?:B|G3)(?:\/A)?$/), accession: z.string().regex(/^\d{10}-\d{2}-\d{6}$/), filed: z.iso.date(),
+  }).nullable(),
+}).refine(i => baseline.some(row => row.ticker === i.ticker && String(row.cik_str).padStart(10, "0") === i.cik) &&
+  !(i.listed.length === 1 && i.listed[0].cik === i.cik) && (i.filing === null || (i.listed.length === 1 && i.listed[0].cik !== i.cik)));
+export type Identity = z.infer<typeof Identity>;
+
+// Only reviewed symbols, fixed messages and the SEC's own public metadata for an unconfirmed symbol can leave this
+// process. A successful directory comparison says nothing about the availability of individual filings. A few symbols
+// the directory no longer confirms (`blockers`, each detailed in `identities`) are a condition of those issuers, which
+// are carried forward (carried.ts); more than the containment limit at once is a source problem, and holds the release.
 export const SecProbeReport = z.strictObject({
   schema: z.literal(1), success: z.boolean(), invalid: z.boolean(), retryable: z.boolean(),
   retrieved: z.iso.datetime(), digest: z.string().regex(/^[a-f0-9]{64}$/).nullable(),
   expected: z.literal(baseline.length), matched: z.int().min(0).max(baseline.length),
   blockers: z.array(z.string().refine(t => pinned.has(t))).max(baseline.length),
+  identities: z.array(Identity).max(baseline.length).optional(),
   error: z.enum(errors).nullable(), activity: Activity.optional(),
 }).refine(r => {
   if (r.activity && (!r.success || r.activity.sampled < r.retrieved)) return false;
@@ -39,9 +63,12 @@ export const SecProbeReport = z.strictObject({
       r.invalid !== (!r.success && !r.retryable)) return false;
   if (r.success || r.error === errors.mismatch)
     return r.digest !== null && r.matched + r.blockers.length === r.expected &&
-      new Set(r.blockers).size === r.blockers.length && r.success === !r.blockers.length;
-  return r.digest === null && r.matched === 0 && !r.blockers.length;
+      new Set(r.blockers).size === r.blockers.length && r.success === !massMismatch(r.blockers.length) &&
+      JSON.stringify((r.identities ?? []).map(i => i.ticker)) === JSON.stringify(r.success ? r.blockers : []);
+  return r.digest === null && r.matched === 0 && !r.blockers.length && !r.identities?.length;
 });
+/** More unconfirmed symbols than the containment limit allows at once: a directory problem, not the issuers'. */
+export const massMismatch = (count: number) => count > 0 && overLimit(count, members.entries.length);
 export type SecProbeReport = z.infer<typeof SecProbeReport>;
 
 function assertTrusted() {
@@ -82,14 +109,25 @@ function compare(bytes: Uint8Array) {
     candidates.get(ticker)!.push(entry);
   }
   const blockers: string[] = [];
+  const identities: Identity[] = [];
   for (const { ticker, cik_str } of baseline) {
+    const pinnedCik = String(cik_str).padStart(10, "0");
+    const listed = candidates.get(ticker) ?? [];
     try {
-      checkIdentity(ticker, String(cik_str).padStart(10, "0"), candidates.get(ticker) ?? []);
+      checkIdentity(ticker, pinnedCik, listed);
     } catch {
       blockers.push(ticker);
+      identities.push({ ticker, cik: pinnedCik, filing: null, listed: listed.slice(0, 5).map(row =>
+        ({ cik: String(row.cik_str).padStart(10, "0"), title: registrantTitle(row.title) })) });
     }
   }
-  return { blockers, digest: createHash("sha256").update(bytes).digest("hex") };
+  return { blockers, identities, digest: createHash("sha256").update(bytes).digest("hex") };
+}
+
+/** A registrant's name for a page, or null where the SEC's title is not in the safe alphabet (REGISTRANT). */
+export function registrantTitle(title: string): string | null {
+  const name = title.replace(/\s+/g, " ").trim();
+  return REGISTRANT.test(name) ? name : null;
 }
 
 async function readJsonBytes(res: Response, url: string, limit: number) {
@@ -136,34 +174,76 @@ function requestSec(url:string, limit:number, contact:string, get:typeof fetch, 
   }, budget, pause);
 }
 
-// Fixed SEC host and validated numeric CIK only. The contact is never forwarded
-// to another domain, to the build, or to the evaluator reading the report.
-export async function probeActivity(previous:string, session:string, get = fetch) {
-  assertTrusted();
+function secLoader(get: typeof fetch) {
   const parsed = z.email().max(254).safeParse(process.env.SEC_CONTACT_EMAIL);
   if (!parsed.success) throw Error(errors.contact);
   const contact = parsed.data;
-  const load = (path: "submissions" | "api/xbrl/companyfacts") => (cik: string) => {
+  return (path: "submissions" | "api/xbrl/companyfacts") => (cik: string) => {
     if (!/^\d{10}$/.test(cik)) throw Error("Invalid issuer");
     const url = "https://data.sec.gov/" + path + "/CIK" + cik + ".json";
     return requestSec(url,32 * 1024 * 1024,contact,get);
   };
-  return inspectActivity(previous, session, load("submissions"), load("api/xbrl/companyfacts"));
+}
+
+// Fixed SEC host and validated numeric CIK only. The contact is never forwarded
+// to another domain, to the build, or to the evaluator reading the report. An issuer
+// whose identity the directory did not confirm (`skip`, its pinned CIKs) is not read:
+// it is carried forward, and its filings wait for the reviewed identity.
+export async function probeActivity(previous:string, session:string, get = fetch, skip: ReadonlySet<string> = new Set()) {
+  assertTrusted();
+  const load = secLoader(get);
+  return inspectActivity(previous, session, load("submissions"), load("api/xbrl/companyfacts"), undefined, undefined, skip);
+}
+
+const succession = /^8-K12(?:B|G3)(?:\/A)?$/;
+const recent = z.object({ filings: z.object({ recent: z.object({
+  form: z.array(z.string()), accessionNumber: z.array(z.string()), filingDate: z.array(z.string()),
+}) }) });
+/**
+ * The successor's own record of the change, for the note on the carried issuer's page: the latest 8-K12B or 8-K12G3 in
+ * the submissions of the one other registrant the directory now lists for a symbol. Its metadata only, from the fixed SEC
+ * host. Anything unreadable leaves `filing` null, and the note names the registrant without it.
+ */
+export async function probeSuccessors(identities: readonly Identity[], get = fetch): Promise<Identity[]> {
+  assertTrusted();
+  const load = secLoader(get)("submissions");
+  const out: Identity[] = [];
+  for (const identity of identities) {
+    if (identity.listed.length !== 1) { out.push(identity); continue; }
+    let filing: Identity["filing"] = null;
+    try {
+      const { filings: { recent: r } } = recent.parse(JSON.parse(new TextDecoder("utf-8", { fatal: true })
+        .decode(await load(identity.listed[0].cik))));
+      const rows = r.form.map((form, i) => ({ form, accession: r.accessionNumber[i], filed: r.filingDate[i] }))
+        .filter(row => succession.test(row.form) && /^\d{10}-\d{2}-\d{6}$/.test(row.accession ?? "") &&
+          z.iso.date().safeParse(row.filed).success)
+        .sort((a, b) => b.filed.localeCompare(a.filed) || b.accession.localeCompare(a.accession));
+      filing = rows[0] ?? null;
+    } catch (error) {
+      // A rate limit or outage stops the run, to be retried; anything else only leaves the note without the filing.
+      if (error instanceof Transient) throw error;
+    }
+    out.push(Identity.parse({ ...identity, filing }));
+  }
+  return out;
 }
 
 export async function probeSec(get = fetch, pause?: (ms: number) => Promise<void>): Promise<SecProbeReport> {
   assertTrusted();
-  const report = (error: SecProbeReport["error"], digest: string | null = null, blockers: string[] = []) =>
+  const report = (error: SecProbeReport["error"], digest: string | null = null, blockers: string[] = [],
+    identities: Identity[] = []) =>
     SecProbeReport.parse({
       schema: 1, success: !error, invalid: !!error && error !== errors.temporary,
       retryable: error === errors.temporary, retrieved: new Date().toISOString(), digest,
-      expected: baseline.length, matched: digest ? baseline.length - blockers.length : 0, blockers, error,
+      expected: baseline.length, matched: digest ? baseline.length - blockers.length : 0, blockers,
+      ...(error || !identities.length ? {} : { identities }), error,
     });
   const contact = z.email().max(254).safeParse(process.env.SEC_CONTACT_EMAIL);
   if (!contact.success) return report(errors.contact);
   try {
-    const { digest, blockers } = compare(await requestSec(endpoint, maxBytes, contact.data, get, pause));
-    return report(blockers.length ? errors.mismatch : null, digest, blockers);
+    const { digest, blockers, identities } = compare(await requestSec(endpoint, maxBytes, contact.data, get, pause));
+    // A few unconfirmed symbols carry their issuers (carried.ts); more than the containment limit is the directory's fault.
+    return report(massMismatch(blockers.length) ? errors.mismatch : null, digest, blockers, identities);
   } catch (e) {
     return report(e instanceof Transient ? errors.temporary : errors.invalid);
   }
@@ -178,8 +258,10 @@ async function main() {
   if (report.success && process.env.TARGET_FRIDAY) {
     const window = target(z.iso.date().parse(process.env.TARGET_FRIDAY));
     const saved = MarketManifest.parse(JSON.parse(readFileSync(join(root,".generated/market.json"),"utf8")));
-    if (!filingInterval(saved.date, window, Date.now()))
-      report.activity = await probeActivity(saved.date,window.session);
+    if (!filingInterval(saved.date, window, Date.now())) {
+      report.identities = await probeSuccessors(report.identities ?? []);
+      report.activity = await probeActivity(saved.date,window.session,fetch,new Set(report.identities.map(i => i.cik)));
+    }
   }
   writeFileSync(out, JSON.stringify(SecProbeReport.parse(report)) + "\n", { flag: "wx", mode: 0o600 });
   // Source holds are handled by the evaluator alongside the other feeds.

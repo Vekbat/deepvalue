@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { modelRows } from "@/components/landing/screenData";
 import { filingHold, publishedRow } from "@/data/universe/filingHolds";
+import { carriedRow } from "@/data/universe/carried";
 import { enrich } from "@/terminal/facts";
 import { resolveDataSources } from "@/data/sources";
 import { SAVED_TICKERS, universeEntry } from "@/data/universe";
@@ -32,17 +33,18 @@ export async function reconcile(screen: Snapshot) {
       const loaded = await loadCompany(ticker,saved,{holds:false});
       if (!loaded.ok || !row || row.state === "closed") throw Error("Missing covered company or Terminal row");
       const {company:c,quote:q} = loaded.data;
+      const model = models.get(ticker);
+      if (!model) throw Error("Missing model row");
+      const hold = filingHold(ticker);
+      // The published row is the model's, for a withheld issuer exactly its masked form, and for a carried one exactly the
+      // row its last good release published, flagged (carried.ts). The audit below then reads the model's own values.
+      const published = (await carriedRow<typeof row>(hold)) ?? enrich(publishedRow(model,hold),c,c.identity.cik);
+      if (!isDeepStrictEqual(row,published)) a.fail("filing hold","Published row differs from the model");
+      if (hold) row = enrich(model,c,c.identity.cik);
       if (c.identity.cik !== universeEntry(ticker)?.cik || c.identity.ticker !== ticker || row.cik !== c.identity.cik ||
           row.kind !== loaded.kind || row.periodEnd !== c.ltm.incomeStatement?.date) a.fail("identity","Issuer, kind or reporting period differs");
       if (!q || q.ticker !== ticker || q.asOf !== screen.date || q.price !== row.price || !(q.price > 0) ||
           !Number.isFinite(q.price) || !q.source?.trim() || q.manual) throw Error("Missing, stale or inconsistent quote");
-      const model = models.get(ticker);
-      if (!model) throw Error("Missing model row");
-      const hold = filingHold(ticker);
-      // The published row is the model's, or for a withheld issuer exactly its
-      // masked form. The audit below then reads the model's own values.
-      if (!isDeepStrictEqual(row,enrich(publishedRow(model,hold),c,c.identity.cik))) a.fail("filing hold","Published row differs from the model");
-      if (hold) row = enrich(model,c,c.identity.cik);
       headlines.push({ticker,value:row.value,method:row.method,price:row.price,state:row.state,gap:row.gap});
       a.compare("gap",row.gap,row.value == null ? null : row.value/q.price-1);
       statements(a,c);

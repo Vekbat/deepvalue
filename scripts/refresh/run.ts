@@ -13,6 +13,7 @@ import { captureMarket, marketSummary } from "./marketCapture";
 import { SecProbeReport } from "./secProbe";
 import { filingInterval, publicComparison, rateSummary } from "./diagnostics";
 import { activityCounts, reviewCounts } from "./secActivity";
+import { carryReasons } from "./carried";
 import { MarketManifest, MarketStatus } from "../../src/data/marketStatus";
 import { freshness, target } from "../../src/data/reference/exchangeCalendar";
 import { Run, modes } from "./contract";
@@ -114,6 +115,8 @@ async function main() {
     if (!treasuryEnabled) holds.push("Live Treasury collection disabled");
     if (!sec) holds.push("Missing SEC issuer directory check");
     else if (!sec.success) { holds.push(sec.error!); retry ||= sec.retryable; }
+    // A member's unconfirmed identity carries it forward (carried.ts); an outside peer's or the receipt issuer's holds.
+    else if (carryReasons(sec).release.length) holds.push(...carryReasons(sec).release);
     else if (interval) holds.push(interval);
     else if (!activity || !events || !reviews) holds.push("Missing SEC submission window");
     else if (activity.previous!==saved.date || activity.session!==week.session ||
@@ -177,8 +180,9 @@ async function main() {
     "",...marketSummary(market),
     "",Object.entries(coverage.currencies).map(([ccy,date])=>ccy+" "+date).join(" · "),
     "",disclosures.checked+" disclosures, "+saved.reviewed+" matching reviews, "+saved.local+" local brief"+(saved.local===1?"":"s"),
-    "",...(sec?["SEC directory "+sec.matched+"/"+sec.expected+" matched"]:[]),
-    ...(activity && events && reviews?["SEC submissions "+activity.checked+"/"+activity.expected+" · periodic "+events.periodic+
+    "",...(sec?["SEC directory "+sec.matched+"/"+sec.expected+" matched"+(sec.identities?.length ? " · carried forward, identity not confirmed: "+
+      sec.identities.map(i=>i.ticker).join(", ") : "")]:[]),
+    ...(activity && events && reviews?["SEC submissions "+activity.checked+"/"+activity.expected+(activity.carried?.length ? " · not read, carried "+activity.carried.length : "")+" · periodic "+events.periodic+
       " · event filings "+reviews.distinctFilings+" · issuer reviews "+events.events+" · deferred "+events.deferred,
       "Reported assets and total liabilities plus equity · "+reviews.counts.tied+"/"+events.periodic+" matched by accession",
       "Issuer reviews · "+Object.entries(reviews.events).map(([k,v])=>k+" "+v).join(" · "),

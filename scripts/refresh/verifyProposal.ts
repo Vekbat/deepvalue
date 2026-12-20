@@ -15,14 +15,15 @@ import { pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
-import { Check, checkKey, nextRegister, PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
+import { type Carry, carryKey, Check, checkKey, nextRegister, PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
 import { requiredOutsidePeers } from "../capture-peers";
 import { containmentEvidence, type Issue, reviewChanges } from "./liveStage";
 import { type Decision, type Unmapped, savedSourceIssue, unmappedIssue, verifyContainment, verifyGates } from "./containment";
 import { PeriodicEntry, type PeriodicTarget } from "./submissionWindow";
 import { readableReports, reportTicker } from "./liveFilings";
 import { backedStatements, type Coverage } from "./coverage";
-import { type Activity, activityCounts, reportKey, reviewCounts } from "./secActivity";
+import { type Activity, activityCounts, reportKey, reviewCounts, windowComplete } from "./secActivity";
+import { carryReasons, type CarrySources, verifyCarried } from "./carried";
 import { SecProbeReport } from "./secProbe";
 import { compare, compareCoverage, coverageReasons, type Move, operatorFindings, requiredReasons } from "./moves";
 import { isDeepStrictEqual } from "node:util";
@@ -50,6 +51,28 @@ export async function verifyHeld(register:PendingFilings,priorRegister:PendingFi
   const { screenRows } = await import("../../src/components/landing/screenData");
   verifyRegister(register,priorRegister,publishedHeadlines(await screenRows()));
   verifyCleared(register,priorRegister,statements);
+}
+
+/**
+ * The carried issuers (carried.ts), rebuilt here from the SEC comparison and the candidate's saved periods against main's
+ * register and store, and, for an issuer newly carried, main's own release: its company file as main commits it and its
+ * Terminal row as main's code builds it, never values the proposal supplies. The candidate must carry exactly those
+ * issuers, and store exactly those bytes. Returns the issuers newly carried, which count toward the containment limit.
+ */
+export async function verifyCarriedRelease(input:{tree:string;session:string;register:PendingFilings;priorRegister:PendingFilings;
+  sec:SecProbeReport;periods:Readonly<Record<string,string|undefined>>}):Promise<ReturnType<typeof verifyCarried>> {
+  const show=(rev:string,path:string)=>execFileSync("git",["show",rev+":"+path],{encoding:"utf8",maxBuffer:16*1024*1024});
+  const {reasons}=carryReasons(input.sec,input.periods);
+  const starting=Object.keys(reasons).filter(t=>!input.priorRegister.issuers.find(i=>i.ticker===t)?.carry);
+  // Main's Terminal rows are built only when a carry starts: they are what that issuer keeps.
+  const rows=starting.length ? (await (await import("../../src/terminal/data")).buildSnapshot()).rows : [];
+  const sources:CarrySources={
+    company:t=>show("HEAD","src/data/demo/"+t+".json"),
+    row:t=>{ const row=rows.find(r=>r.ticker===t); assert(row,t+" missing from main's Terminal"); return row; },
+  };
+  return verifyCarried({session:input.session,register:input.register,prior:input.priorRegister,sec:input.sec,periods:input.periods,
+    store:JSON.parse(show(input.tree,"src/data/universe/carried.json")),priorStore:JSON.parse(show("HEAD","src/data/universe/carried.json")),
+    sources});
 }
 
 /**
@@ -84,11 +107,12 @@ type Statements = (ticker:string)=>Coverage|null;
  * what the verifier rebuilds itself, never from the proposal's register: the replayed review's unresolved filings and
  * notes (`review`, verifyReview), main's register, each issuer's coverage (`statements`, backed by main's statements or
  * a report this week's SEC activity lists, coverage.ts), which retires a hold or a note it reflects, the headlines the
- * release main serves published (`headlines`), which a new hold keeps, and this run's containment (`checks`,
- * verifyContainment).
+ * release main serves published (`headlines`), which a new hold keeps, this run's containment (`checks`,
+ * verifyContainment) and this run's carries (`carries`, carried.ts verifyCarried).
  */
 export function derivedRegister(session:string,review:ReviewedFilings,priorRegister:PendingFilings,
-  headlines:readonly PublishedHeadline[],statements:Statements,checks:Readonly<Record<string,readonly Check[]>>):PendingFilings {
+  headlines:readonly PublishedHeadline[],statements:Statements,checks:Readonly<Record<string,readonly Check[]>>,
+  carries:Readonly<Record<string,Carry>>={}):PendingFilings {
   // Every issuer whose filing or note the register could retire, with the statements the candidate saves for it.
   const tickers=new Set([...review.pending,...review.filedBasis,...priorRegister.releases].map(row=>row.ticker));
   const covers=Object.fromEntries([...tickers].flatMap(ticker=>{
@@ -96,7 +120,7 @@ export function derivedRegister(session:string,review:ReviewedFilings,priorRegis
     return basis ? [[ticker,basis]] : [];
   }));
   return nextRegister(session,{pending:review.pending,releases:review.filedBasis,statements:covers},priorRegister,
-    {date:priorRegister.asOf,rows:headlines},checks);
+    {date:priorRegister.asOf,rows:headlines},checks,carries);
 }
 
 const entryKey=(row:{symbol:string;event:{accession:string}})=>row.symbol+"/"+row.event.accession;
@@ -131,7 +155,7 @@ export function registerDifferences(register:PendingFilings,expected:PendingFili
     out.push(filingName(have.ticker,have.event)+" is noted on the filed statements, but the derived register has no current note for it");
   // Withheld issuers: each one's unresolved filings, its held values and its containment.
   const reasons=(issuer:PendingFilings["issuers"][number])=>[...issuer.events.map(e=>e.event.accession+" ("+e.event.form+")"),
-    ...(issuer.checks ?? []).map(c=>"check "+checkKey(c))].join(", ");
+    ...(issuer.checks ?? []).map(c=>"check "+checkKey(c)),...(issuer.carry?.reasons ?? []).map(r=>"carry "+carryKey(r))].join(", ");
   const withheld=new Map(register.issuers.map(i=>[i.ticker,i]));
   const holds=new Map(expected.issuers.map(i=>[i.ticker,i]));
   for(const [ticker,want] of holds) {
@@ -159,6 +183,10 @@ export function registerDifferences(register:PendingFilings,expected:PendingFili
     if(!isDeepStrictEqual(have.checks ?? [],want.checks ?? []))
       out.push(ticker+" containment differs from this run's checks: "+(have.checks ?? []).map(checkKey).join(", ")+" against "+
         (want.checks ?? []).map(checkKey).join(", "));
+    // Carried forward (carried.ts): its reasons, first run and the release its values come from.
+    if(!isDeepStrictEqual(have.carry,want.carry))
+      out.push(ticker+" carry differs from this run's: "+(have.carry ? have.carry.reasons.map(carryKey).join(", ")+" since "+have.carry.since : "none")+
+        " against "+(want.carry ? want.carry.reasons.map(carryKey).join(", ")+" since "+want.carry.since : "none"));
   }
   for(const [ticker,have] of withheld) if(!holds.has(ticker))
     out.push(ticker+" is withheld for "+reasons(have)+", but no unresolved filing or failed check withholds it");
@@ -179,10 +207,11 @@ export function registerDifferences(register:PendingFilings,expected:PendingFili
  * derived register.
  */
 export async function verifyDerivedRegister(register:PendingFilings,input:{session:string;review:ReviewedFilings;
-  priorRegister:PendingFilings;statements:Statements;checks:Readonly<Record<string,readonly Check[]>>}):Promise<PendingFilings> {
+  priorRegister:PendingFilings;statements:Statements;checks:Readonly<Record<string,readonly Check[]>>;
+  carries?:Readonly<Record<string,Carry>>}):Promise<PendingFilings> {
   const { screenRows } = await import("../../src/components/landing/screenData");
   const expected=derivedRegister(input.session,input.review,input.priorRegister,publishedHeadlines(await screenRows()),
-    input.statements,input.checks);
+    input.statements,input.checks,input.carries);
   const differences=registerDifferences(PendingFilings.parse(register),expected);
   assert(!differences.length,"The proposed register differs from the one the week's review, main's register, the saved statements "+
     "and this run's containment give: "+differences.join("; "));
@@ -431,7 +460,7 @@ async function main() {
   assert.equal(digest(containment.sec),report.sec,"SEC activity differs from the evidence");
   const sec=containment.sec;
   assert(sec.success && sec.activity && sec.activity.previous===previous.date && sec.activity.session===snapshot.date &&
-    !sec.activity.interrupted && sec.activity.checked===sec.activity.expected && !sec.activity.failures.length,"Incomplete SEC submissions window");
+    windowComplete(sec.activity),"Incomplete SEC submissions window");
   assert.deepEqual(activityCounts(sec.activity),report.counts,"SEC counts differ from the activity");
   assert.equal(report.rows.length,snapshot.companies);
   assert.deepEqual(report.rows.map((r:{ticker:string})=>r.ticker).sort(),members.sort());
@@ -480,19 +509,24 @@ async function main() {
   const withheld=verifyWithheld(sec.activity,priorRegister,report.withheld);
   // Containment, rebuilt from that comparison: a reason for every issuer entering, staying in and leaving it, the limit,
   // and no shared failure (containment.ts).
-  verifyGates(priorRegister,register,gates,report.coverageChanges);
-  const contained=verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
-    withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue),...savedIssues],{gates,statements:coverage},members.length);
-  // The whole register, derived as the stage writes it from the review replayed above, main's register, the backed
-  // coverage and that containment: no note or hold may be missing, added or altered.
-  await verifyDerivedRegister(register,{session:snapshot.date,review,priorRegister,statements:coverage,checks:contained.checks});
-  verifySummaries(report,{activity:sec.activity,priorRegister,register,contained,unmapped,gates});
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
     const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],
       {encoding:"utf8",maxBuffer:2*1024*1024}));
     return [ticker,company.financials.source.latestFiledPeriod];
   }));
+  // Carried issuers (carried.ts), rebuilt from the evidence and main's release: the carries go through nextRegister with
+  // the rest of the register, and the issuers newly carried count toward the containment limit with the newly contained.
+  const carried=await verifyCarriedRelease({tree,session:snapshot.date,register,priorRegister,sec,periods});
+  if(report.carried) assert.deepEqual(report.carried.newly,carried.newly,"Newly carried issuers differ from the evidence");
+  verifyGates(priorRegister,register,gates,report.coverageChanges);
+  const contained=verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
+    withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue),...savedIssues],{gates,statements:coverage},members.length,carried.newly);
+  // The whole register, derived as the stage writes it from the review replayed above, main's register, the backed
+  // coverage, that containment and the carries: no note, hold or carry may be missing, added or altered.
+  await verifyDerivedRegister(register,{session:snapshot.date,review,priorRegister,statements:coverage,checks:contained.checks,
+    carries:carried.carries});
+  verifySummaries(report,{activity:sec.activity,priorRegister,register,contained,unmapped,gates});
   const records={
     lineage:[run.base,previous.id,snapshot.id],rights:report.providers,calendar:[run.session,run.close,run.cutoff],
     membership:[report.membership,report.issuers],filings:[report.sec,report.events,report.filings,report.counts,register,report.documents],

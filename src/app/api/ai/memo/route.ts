@@ -5,7 +5,7 @@ import { takeAllowance, visitorOf } from "@/ai/allowance";
 import { aiConfigured, type AiFailureKind } from "@/ai/client";
 import { MemoRequestSchema } from "@/ai/memo";
 import { writeMemo } from "@/ai/writeMemo";
-import { filingHold, heldFor } from "@/data/universe/filingHolds";
+import { carriedFrom, filingHold, heldFor, holdTitle } from "@/data/universe/filingHolds";
 import { workspaceSymbol } from "@/data/universe/symbols";
 
 const STATUS: Record<AiFailureKind, number> = {
@@ -35,7 +35,10 @@ export async function POST(request: Request) {
   // GOOGL, FOX is FOXA and BRK.B is BRK-B.
   const hold = filingHold(workspaceSymbol(parsed.data.ticker));
   if (hold) {
-    return NextResponse.json({ error: `This company's valuation is withheld pending ${heldFor(hold)}, so no memo is written for it.`, kind: "withheld" }, { status: 409 });
+    // A carried issuer (scripts/refresh/carried.ts) shows its last good release's values, flagged; no memo is written from them.
+    return NextResponse.json({ error: carriedFrom(hold)
+      ? `This company is not updated this week (${holdTitle(hold).replace(/^Not updated (?:this week|for \d+ weeks): /, "")}), so no memo is written for it.`
+      : `This company's valuation is withheld pending ${heldFor(hold)}, so no memo is written for it.`, kind: "withheld" }, { status: 409 });
   }
 
   // Charged in the writer, after its cache: a memo already written for the same facts costs none of the allowance.

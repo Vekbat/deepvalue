@@ -1,6 +1,8 @@
 import { validateMinorities } from "./minorities";
 import { PendingFilings, pendingPath } from "./pendingFilings";
-import { holdNote, holdReason, isHoldNote } from "../../src/data/universe/filingHolds";
+import { carriedFrom, holdNote, holdReason, isCarriedNote, isHoldNote } from "../../src/data/universe/filingHolds";
+import { CarriedStore, carriedPath } from "./carried";
+import { isDeepStrictEqual } from "node:util";
 import { validateDisclosures } from "./disclosures";
 import { digest, economicHash, sha } from "../../src/data/contentDigest";
 export { canonical, digest, economicHash, sha } from "../../src/data/contentDigest";
@@ -53,6 +55,28 @@ export function checkMultiples(p: SeededPeer) {
   }
 }
 
+/**
+ * The carried values a release publishes (carried.ts): stored for exactly the issuers its register carries with values,
+ * each the company file and Terminal row its last good release published, by the digests the register records.
+ */
+export function checkCarriedStore(register: PendingFilings, data: unknown, date: string): CarriedStore {
+  const store = CarriedStore.parse(data);
+  assert.equal(store.asOf,date,"Carried values are from another release");
+  const carriedWith = register.issuers.filter(i => carriedFrom(i)).map(i => i.ticker);
+  assert.deepEqual(Object.keys(store.issuers).sort(),carriedWith,"Carried values differ from the issuers carried");
+  for (const t of carriedWith) {
+    const from = carriedFrom(register.issuers.find(i => i.ticker === t))!, entry = store.issuers[t];
+    assert(sha(entry.company) === from.snapshot && digest(entry.row) === from.row,t + " carried values differ from the release they are carried from");
+  }
+  return store;
+}
+/** A carried issuer's Terminal row: exactly the one its last good release published, flagged and dated, never this week's. */
+export function checkCarriedRow(row: unknown, hold: PendingFilings["issuers"][number], store: CarriedStore, date: string) {
+  const from = carriedFrom(hold)!;
+  assert(isDeepStrictEqual(row,{...store.issuers[hold.ticker].row,state:"review",note:holdNote(hold,date),carriedAsOf:from.asOf}),
+    hold.ticker + " carried row differs from the one last published");
+}
+
 export function marketManifest(screen: Snapshot) {
   const date = screen.date;
   assert(date && date === SHARE_DATE && screen.pointInTime === false && !screen.lateBetas, "Inconsistent source dates");
@@ -62,6 +86,7 @@ export function marketManifest(screen: Snapshot) {
   // its cited hold note and no current valuation, never a model figure.
   const register = PendingFilings.parse(read(pendingPath));
   assert.equal(register.asOf,date,"Filing register is from another release");
+  const store = checkCarriedStore(register,read(carriedPath),date);
   const universe = read<{entries:{ticker:string;cik:string}[]}>("universe/manifest").entries;
   const tickers = universe.map(e => e.ticker).sort();
   const byId = new Map(screen.rows.map(r => [r.ticker,r]));
@@ -75,16 +100,25 @@ export function marketManifest(screen: Snapshot) {
   const others = read<{priceDate:string;companies:Record<string,{price:number;priceAsOf:string;ticker:string}>}>("reference/kind-peer-figures");
   assert(operating.priceDate === date && others.priceDate === date,"Peer dates");
   assert.deepEqual([...Object.keys(operating.companies),...Object.keys(others.companies)].sort(), [...tickers,...required].sort(), "Peer file membership");
+  // Each member's close this week, from its company file: a carried issuer's Terminal row shows its last good release's.
+  const closes = new Map<string,number>();
   for (const {ticker,cik} of universe) {
     const { financials,quote } = read<CompanySnapshot>("demo/" + ticker);
     const row = byId.get(ticker)!;
     assert.equal(financials.identity.ticker,ticker);
     assert.equal(financials.identity.cik,cik,ticker + " issuer mismatch");
     assert.equal(financials.currency,"USD",ticker + " unsupported saved currency");
-    assert.equal(checkQuote(quote,ticker,date).price,row.price,ticker + " Terminal price");
+    const close: number = checkQuote(quote,ticker,date).price;
+    closes.set(ticker,close);
     if (ticker === "HCA") assert.equal(Math.round(row.valuation!.dcf! * 100)/100,SHARE_COMPUTED,"Image differs from DCF");
     const hold = register.issuers.find(i => i.ticker === ticker);
-    if (hold) assert(row.state === "review" && row.note === holdNote(hold) && row.value === null && row.gap === null &&
+    if (hold && carriedFrom(hold)) {
+      checkCarriedRow(row,hold,store,date);
+      continue;
+    }
+    assert.equal(close,row.price,ticker + " Terminal price");
+    assert(row.carriedAsOf === undefined && !isCarriedNote(row.note),ticker + " carries a stale carried flag");
+    if (hold) assert(row.state === "review" && row.note === holdNote(hold,date) && row.value === null && row.gap === null &&
       row.method === null && (row.kind !== "operating" || (row.valuation?.dcf === null && row.valuation.evEbitda === null &&
         row.valuation.priceEarnings === null && row.valuation.review === holdReason(hold))), ticker + " exposed a withheld valuation");
     else assert(!isHoldNote(row.note), ticker + " carries a stale hold note");
@@ -93,7 +127,7 @@ export function marketManifest(screen: Snapshot) {
     assert(held ? byId.has(ticker) : required.includes(ticker), ticker + " withheld issuer outside the release");
   for (const t of [...tickers,...required]) {
     const p = operating.companies[t] ?? others.companies[t];
-    const q: { price: number | null } = peers[t] ? checkQuote(peers[t].quote,t,date) : byId.get(t)!;
+    const q: { price: number | null } = peers[t] ? checkQuote(peers[t].quote,t,date) : { price: closes.get(t)! };
     assert(p.ticker === t && p.price === q.price && p.priceAsOf === date,t + " stale peer");
     if (operating.companies[t]) checkMultiples(operating.companies[t]);
     if (peers[t]) {

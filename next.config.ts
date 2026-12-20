@@ -41,7 +41,9 @@ const nextConfig: NextConfig = {
       route.startsWith("/api/terminal")
         ? [".generated/terminal.json", "src/data/demo/*.json", "src/data/reference/*.json", "src/data/universe/*.json",
            "src/data/sector/text/*.json", "src/data/precedents/*.json", "src/data/precedents/kinds/*.json"]
-        : route === "/company/[ticker]" ? ["src/data/demo/*.json", "src/ai/saved/memos-2026-12-11.json", "src/ai/saved/memos-rewritten.json", "src/data/memo-basis-2026-12-11.json"] : ["src/data/demo/*.json"],
+        // A carried issuer opens on its last good release's company file (src/data/universe/carried.ts), read at request time.
+        : route === "/company/[ticker]" ? ["src/data/demo/*.json", "src/data/universe/carried.json", "src/ai/saved/memos-2026-12-11.json", "src/ai/saved/memos-rewritten.json", "src/data/memo-basis-2026-12-11.json"]
+        : ["src/data/demo/*.json", "src/data/universe/carried.json"],
     ])),
   },
   async headers() {

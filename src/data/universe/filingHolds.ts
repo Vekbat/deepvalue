@@ -53,6 +53,25 @@ export type Containment = {
   to?: string | null;
   report?: ReportCitation;
 };
+/**
+ * Why one issuer is not updated this week (owner policy, Dec 20 2026: one company's problem never holds the whole
+ * release; scripts/refresh/carried.ts):
+ * - identity: the SEC ticker directory no longer lists `symbol` under its pinned CIK. `listed` is what it lists now
+ *   (none: missing; one other registrant: changed; more than one: ambiguous) and `filing` the successor's 8-K12B or
+ *   8-K12G3 where the SEC lists one. The issuer is never moved to another CIK automatically.
+ * - override: a reviewed mapping rule (`basis`) applies through the period ended `through`, and the saved statements now
+ *   run to `period`.
+ */
+export type CarryReason =
+  | { kind: "identity"; symbol: string; cik: string; listed: { cik: string; title: string | null }[];
+      filing: { form: string; accession: string; filed: string } | null }
+  | { kind: "override"; basis: string; through: string; period: string | null };
+/**
+ * An issuer carried forward: since which run, why, and the release whose published values it keeps (`from`: that
+ * release's date and the digests of the company file and Terminal row it published, which the release stores byte for
+ * byte). `from` is null when it had no good published values to keep: it is then withheld instead, with the reason.
+ */
+export type Carry = { since: string; reasons: CarryReason[]; from: { asOf: string; snapshot: string; row: string } | null };
 export type FilingHold = {
   ticker: string;
   /** Null only for an outside peer, which has no published valuation of its own. */
@@ -61,6 +80,8 @@ export type FilingHold = {
   events: { symbol: string; event: FilingCitation }[];
   /** Checks the issuer's own model or report failed (plan P4); absent when only filings hold it. */
   checks?: Containment[];
+  /** Not updated this run, and carried forward from its last good release (`carry.from`) or withheld without one. */
+  carry?: Carry;
 };
 /**
  * A filing the refresh's standing rules routed to the filed statements (disposition "filed-basis", filingRules.ts): an
@@ -79,11 +100,33 @@ export const HOLD_REASON = "Pending SEC review.";
 export const CHECK_REASON = "Pending model review.";
 /** Held for both. */
 export const BOTH_REASON = "Pending SEC and model review.";
+/** Not updated this week (carried.ts): withheld only where it has no good published values to carry forward. */
+export const CARRY_REASON = "Not updated this week.";
 /** The start of a held issuer's Terminal note, as every withheld valuation's: "Valuation withheld. " and its reason. */
 export const HOLD_PREFIX = "Valuation withheld. " + HOLD_REASON;
 /** Every held issuer's Terminal note starts with one of these, whichever held it. */
-export const HOLD_PREFIXES: readonly string[] = [HOLD_REASON, CHECK_REASON, BOTH_REASON].map(reason => "Valuation withheld. " + reason);
+export const HOLD_PREFIXES: readonly string[] = [HOLD_REASON, CHECK_REASON, BOTH_REASON, CARRY_REASON].map(reason => "Valuation withheld. " + reason);
 export const isHoldNote = (note: string | null | undefined): boolean => !!note && HOLD_PREFIXES.some(prefix => note.startsWith(prefix));
+/**
+ * Every carried issuer's Terminal note starts with its flag and a colon: "Not updated this week: " or, once escalated,
+ * "Not updated for 5 weeks: ". Its values are shown, from the release the note dates.
+ */
+export const CARRIED_PREFIX = "Not updated this week: ";
+export const isCarriedNote = (note: string | null | undefined): boolean => !!note && /^Not updated (?:this week|for \d+ weeks): /.test(note);
+/**
+ * Weeks after which a carried issuer's flag escalates: "Not updated for 4 weeks" in the Terminal and the market dates,
+ * instead of "Not updated this week". It never changes what is published; a reviewer should resolve or remove it.
+ */
+export const CARRY_ESCALATION_WEEKS = 4;
+/** The release a carried issuer's published values come from, or null where it is not carried (or has none to carry). */
+export const carriedFrom = (hold: Pick<FilingHold, "carry"> | null | undefined): Carry["from"] => hold?.carry?.from ?? null;
+/**
+ * Every member the release carries (scripts/refresh/carried.ts), in ticker order: the date its values are from (null where
+ * it had none to carry and is withheld) and the run that first carried it. The status API and the market dates list them.
+ */
+export function carriedIssuers(from: FilingRegister = saved): { ticker: string; asOf: string | null; since: string }[] {
+  return from.issuers.filter(i => i.carry).map(i => ({ ticker: i.ticker, asOf: i.carry!.from?.asOf ?? null, since: i.carry!.since }));
+}
 /** A check's identity within its issuer: its kind and subject, and for an unread report its accession, so every unread
  * report of an issuer is kept (scripts/refresh/pendingFilings.ts checkKey). */
 export const containmentKey = (c: Pick<Containment, "kind" | "subject" | "report">): string =>
@@ -92,11 +135,18 @@ export const containmentKey = (c: Pick<Containment, "kind" | "subject" | "report
 export const contained = (hold: Pick<FilingHold, "checks">): boolean => !!hold.checks?.length;
 const filed = (hold: Pick<FilingHold, "events">): boolean => hold.events.length > 0;
 /** What the hold waits on, for headings and sentences: "SEC review", "model review" or "SEC and model review". */
-export function heldFor(hold: Pick<FilingHold, "events" | "checks">): string {
+export function heldFor(hold: Pick<FilingHold, "events" | "checks"> & Pick<FilingHold, "carry">): string {
+  if (hold.carry) return carryFor(hold.carry);
   return contained(hold) ? (filed(hold) ? "SEC and model review" : "model review") : "SEC review";
 }
+/** A carry's review in words: "SEC identity review", "mapping review" or both. */
+function carryFor(carry: Carry): string {
+  const kinds = [...new Set(carry.reasons.map(r => r.kind === "identity" ? "SEC identity" : "mapping"))];
+  return kinds.join(" and ") + " review";
+}
 /** The hold's reason, as the Terminal note and every surface open it: "Pending SEC review." and the rest. */
-export function pendingReason(hold: Pick<FilingHold, "events" | "checks">): string {
+export function pendingReason(hold: Pick<FilingHold, "events" | "checks"> & Pick<FilingHold, "carry">): string {
+  if (hold.carry) return CARRY_REASON;
   return contained(hold) ? (filed(hold) ? BOTH_REASON : CHECK_REASON) : HOLD_REASON;
 }
 
@@ -192,7 +242,8 @@ export const filingLink = (event: FilingCitation): string => filingUrl(event.cik
 
 const usd = (value: number) =>
   "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const day = (iso: string) =>
+/** A date as every note writes it: "Dec 11, 2026". */
+export const day = (iso: string) =>
   new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
 
@@ -265,13 +316,74 @@ export function containmentText(check: Containment): string {
     }
   }
 }
+/** A CIK as people read it: without its leading zeros. */
+const cikName = (cik: string) => "CIK " + Number(cik);
+/**
+ * One reason an issuer is not updated this week, in words, never with a value this run computed:
+ * "SEC now lists SYY under a different registrant (Sysco Holdings Corp, CIK 2134688) after an 8-K12B on Dec 16, 2026; the
+ * model waits for the successor's filings."
+ */
+export function carryReasonText(reason: CarryReason): string {
+  if (reason.kind === "override")
+    return "A reviewed mapping rule (" + reason.basis + ") applies through the period ended " + day(reason.through) +
+      ", and the saved statements now run to " + (reason.period ? "the period ended " + day(reason.period) : "an unstated period") +
+      "; the new statements wait for the rule to be reviewed.";
+  const { symbol, listed, filing } = reason;
+  const named = (row: { cik: string; title: string | null }) => (row.title ? row.title + ", " : "") + cikName(row.cik);
+  if (!listed.length)
+    return "SEC no longer lists " + symbol + " in its ticker directory (it was " + cikName(reason.cik) + "); the model waits until the " +
+      "listing is reviewed.";
+  if (listed.length > 1)
+    return "SEC lists " + symbol + " under more than one registrant (" + listed.map(named).join("; ") + "); the model waits until " +
+      "the listing is reviewed.";
+  const after = filing ? " after an " + filing.form + " on " + day(filing.filed) : "";
+  return "SEC now lists " + symbol + " under a different registrant (" + named(listed[0]) + ")" + after +
+    "; the model waits for the successor's filings.";
+}
+/** The values a carried issuer shows, dated: "Values are as of Dec 11, 2026." */
+export const carriedAsOf = (from: NonNullable<Carry["from"]>): string => "Values are as of " + day(from.asOf) + ".";
+/**
+ * A carried issuer's note, on its Terminal row and every surface that names it: why it is not updated and the date its
+ * values are from. "Not updated this week: SEC now lists SYY under … Values are as of Dec 11, 2026."
+ */
+export function carriedNote(hold: Pick<FilingHold, "carry">, asOf: string = saved.asOf): string {
+  const carry = hold.carry!;
+  return carriedFlag(carry, asOf) + ": " + carry.reasons.map(carryReasonText).join(" ") + (carry.from ? " " + carriedAsOf(carry.from) : "");
+}
+/** Whole weeks a carry has run by `asOf` (a release date), counting the run that started it: 1 in its first week. */
+export function carriedWeeks(carry: Pick<Carry, "since">, asOf: string): number {
+  return Math.max(1, Math.floor((Date.parse(asOf + "T00:00:00Z") - Date.parse(carry.since + "T00:00:00Z")) / (7 * 86_400_000)) + 1);
+}
+/** The carried flag in a few words, at the release `asOf`: "Not updated this week" or, once escalated, "Not updated for 5 weeks". */
+export function carriedFlag(carry: Pick<Carry, "since">, asOf: string): string {
+  const weeks = carriedWeeks(carry, asOf);
+  return weeks >= CARRY_ESCALATION_WEEKS ? "Not updated for " + weeks + " weeks" : "Not updated this week";
+}
+
+/**
+ * A hold's title on every surface: "Valuation withheld pending SEC review", or for an issuer carried with its last good
+ * release's values "Not updated this week: values as of Dec 11, 2026" ("Not updated for 5 weeks: …" once escalated).
+ */
+export function holdTitle(hold: FilingHold, asOf: string = saved.asOf): string {
+  const from = carriedFrom(hold);
+  return from ? carriedFlag(hold.carry!, asOf) + ": values as of " + day(from.asOf) : "Valuation withheld pending " + heldFor(hold);
+}
+/** A hold's first sentence beside its details: "Valuation withheld. Pending SEC review." or the carried flag, dated. */
+export function holdLead(hold: FilingHold, asOf: string = saved.asOf): string {
+  const from = carriedFrom(hold);
+  return from ? carriedFlag(hold.carry!, asOf) + ". " + carriedAsOf(from) : "Valuation withheld. " + pendingReason(hold);
+}
+
 /** What ends a hold, in words: each filing's review or report, and each failed check's rule (containment.ts). */
-export function holdExpiry(hold: Pick<FilingHold, "events" | "checks">): string {
-  return "No new valuation is published until " + holdEnds(hold) + ".";
+export function holdExpiry(hold: Pick<FilingHold, "events" | "checks"> & Pick<FilingHold, "carry">): string {
+  return (carriedFrom(hold) ? "This week's values are published once " : "No new valuation is published until ") + holdEnds(hold) + ".";
 }
 /** The clause holdExpiry ends with: "a reviewer records a decision …, and a later weekly run's checks pass for it". */
-export function holdEnds(hold: Pick<FilingHold, "events" | "checks">): string {
+export function holdEnds(hold: Pick<FilingHold, "events" | "checks"> & Pick<FilingHold, "carry">): string {
   const ends: string[] = [];
+  for (const kind of new Set(hold.carry?.reasons.map(r => r.kind) ?? [])) ends.push(kind === "identity"
+    ? "the SEC lists the symbol under its reviewed registrant again, or a reviewed change moves the company to its successor's filings"
+    : "the mapping rule is reviewed for the new statements");
   if (filed(hold)) ends.push("a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after " +
     (hold.events.length > 1 ? "each filing" : "the filing"));
   const checks = hold.checks ?? [];
@@ -298,12 +410,16 @@ export function holdReason(hold: FilingHold): string {
  * failed check, and what ends the hold. A memo states each as a separate fact, so a hold with many filings and checks
  * never makes one fact longer than the memo request allows (src/ai/memo.ts), and no reason is dropped.
  */
-export type HoldPart = { label: "Valuation withheld" | "Filings awaiting review" | "Model review" | "When it ends"; text: string };
+export type HoldPart = { label: "Valuation withheld" | "Not updated this week" | "Filings awaiting review" | "Model review" | "When it ends"; text: string };
 export function holdParts(hold: FilingHold): HoldPart[] {
   const filings = hold.events.slice(0, CITED_FILINGS).map(({ event }) => filingLabel(event) + " " + filingLink(event));
   const more = hold.events.length - filings.length;
+  const from = carriedFrom(hold);
   return [
-    { label: "Valuation withheld", text: pendingReason(hold) + " " + heldValuation(hold.held) },
+    // A carried issuer shows its last good release's values, dated; one withheld without them names the value it keeps.
+    from ? { label: "Not updated this week", text: carriedAsOf(from) + " " + heldValuation(hold.held) }
+      : { label: "Valuation withheld", text: pendingReason(hold) + " " + heldValuation(hold.held) },
+    ...(hold.carry?.reasons ?? []).map(reason => ({ label: "Not updated this week" as const, text: carryReasonText(reason) })),
     ...(filed(hold) ? [{ label: "Filings awaiting review" as const, text: "Awaiting review: " + filings.join("; ") +
       (more ? "; and " + more + " more SEC " + (more > 1 ? "filings" : "filing") + ", each listed on the company page" : "") + "." }] : []),
     ...(hold.checks ?? []).map(check => ({ label: "Model review" as const, text: containmentText(check) })),
@@ -311,7 +427,12 @@ export function holdParts(hold: FilingHold): HoldPart[] {
   ];
 }
 
-export const holdNote = (hold: FilingHold): string => "Valuation withheld. " + holdReason(hold);
+/**
+ * A row's note: a carried issuer's names why and the date its values are from; a withheld one's opens "Valuation withheld."
+ * `asOf`, the release the register belongs to, dates a carry's flag (carriedFlag).
+ */
+export const holdNote = (hold: FilingHold, asOf: string = saved.asOf): string =>
+  carriedFrom(hold) ? carriedNote(hold, asOf) : "Valuation withheld. " + holdReason(hold);
 
 /**
  * The hold a published row is masked under, in `from`: the saved register unless the caller passes the register its
@@ -320,7 +441,7 @@ export const holdNote = (hold: FilingHold): string => "Valuation withheld. " + h
  */
 export function rowHold(row: { ticker: string; note: string | null }, from: FilingRegister = saved): FilingHold | undefined {
   const hold = filingHold(row.ticker, from);
-  return hold && row.note === holdNote(hold) ? hold : undefined;
+  return hold && row.note === holdNote(hold, from.asOf) ? hold : undefined;
 }
 
 /** What a noted filing is, for headings and summaries: "Earnings release", "Pending transaction", "SEC filing". */
@@ -357,7 +478,10 @@ export function releaseNote(release: FiledRelease, basis: Omit<StatementBasis, "
 }
 
 /** One line for tables and summaries. */
-export function holdSummary(hold: FilingHold): string {
+export function holdSummary(hold: FilingHold, asOf: string = saved.asOf): string {
+  const from = carriedFrom(hold);
+  // A carried issuer: its flag, the date its values are from and why, in a line.
+  if (from) return carriedFlag(hold.carry!, asOf) + ". Values as of " + day(from.asOf) + ", pending " + heldFor(hold) + ".";
   const held = hold.held;
   const value = held && finite(held.value)
     ? "Held at the " + day(held.asOf) + " published " + usd(held.value) + (held.method ? " (" + held.method + ")" : "")
@@ -370,7 +494,9 @@ export function holdSummary(hold: FilingHold): string {
   // A failed check names what failed, never what the model now says: "a method change", "a failed check".
   const kinds = [...new Set((hold.checks ?? []).map(c => CHECK_WORDS[c.kind]))];
   const checks = kinds.length ? "model review (" + kinds.join(", ") + ")" : "";
-  return value + " pending " + [filings, checks].filter(Boolean).join(" and ") + ".";
+  // Carried without good values to keep: withheld, pending the carry's own review too.
+  const carry = hold.carry ? carryFor(hold.carry) : "";
+  return value + " pending " + [carry, filings, checks].filter(Boolean).join(" and ") + ".";
 }
 const CHECK_WORDS: Record<ContainmentKind, string> = {
   method: "a method change", check: "a failed check", availability: "an availability change", sign: "a sign change",

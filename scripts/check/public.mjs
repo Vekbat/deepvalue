@@ -52,8 +52,13 @@ async function request(path, code = 200, peer = false) {
 }
 
 async function health() {
-  const { status, expected: due, revision, ...actual } = await request("market-status");
+  const { status, expected: due, revision, carried, ...actual } = await request("market-status");
   assert.deepEqual(actual, expected);
+  // Carried issuers (scripts/refresh/carried.ts): exactly the Terminal rows flagged with the date their values are from.
+  const flagged = rows.filter(row => row.carriedAsOf).map(row => row.ticker).sort();
+  assert(carried && carried.count >= flagged.length && carried.issuers.length === Math.min(carried.count, 25), "Carried issuers missing from the status");
+  for (const { ticker, asOf } of carried.issuers) if (asOf) assert.equal(company(ticker)?.carriedAsOf, asOf, ticker + " carried date");
+  if (carried.count <= 25) assert.deepEqual(carried.issuers.filter(c => c.asOf).map(c => c.ticker).sort(), flagged, "Carried rows differ from the status");
   assert.match(due, /^\d{4}-\d{2}-\d{2}$/);
   // The pinned Dec 18 fixture can be rehearsed before that close. The app
   // must explicitly withhold freshness until 4pm ET. Public verification

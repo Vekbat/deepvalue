@@ -1,4 +1,4 @@
-import { holdSummary, isHoldNote, rowHold, type FilingRegister } from "@/data/universe/filingHolds";
+import { holdSummary, isCarriedNote, isHoldNote, rowHold, type FilingRegister } from "@/data/universe/filingHolds";
 import type { ScreenRow } from "./catalog";
 
 /**
@@ -7,6 +7,11 @@ import type { ScreenRow } from "./catalog";
  */
 export function reviewSummary(row: ScreenRow, register?: FilingRegister): string {
   if (row.state !== "review") return "";
+  // A carried issuer (scripts/refresh/carried.ts): its flag, the date its values are from and what it waits on.
+  if (isCarriedNote(row.note)) {
+    const hold = rowHold(row, register);
+    return hold ? holdSummary(hold, register?.asOf) : row.note!.slice(0, row.note!.indexOf(":") + 1);
+  }
   if (isHoldNote(row.note)) {
     // A filing hold or a contained issuer (plan P4): the last published value and what it waits on, in one line. The full
     // note keeps the citations.

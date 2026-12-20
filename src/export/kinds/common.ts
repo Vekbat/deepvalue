@@ -14,7 +14,7 @@ import type { CompanyFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import type { SourceLine } from "../market";
 import type { RateRisk } from "@/workspace/kinds/rateRisk";
-import { contained, filingLink, heldFor, heldValuation, holdReason, releaseNote, statementBasis, type FiledRelease, type FilingHold } from "@/data/universe/filingHolds";
+import { carriedAsOf, carriedFrom, contained, day, filingLink, heldValuation, holdNote, holdTitle, releaseNote, statementBasis, type FiledRelease, type FilingHold } from "@/data/universe/filingHolds";
 import { moneyUnit } from "@/workspace/format";
 import { FORMAT, heldLines, heldSheetsNote, label, section, title, type ReferenceLine } from "../build";
 import { evaluateWorkbook } from "../formulas";
@@ -82,23 +82,25 @@ export function buildKindCover(input: CoverInput): SheetModel {
   const R = COVER_ROW;
   title(sheet, `${company.identity.name} (${company.identity.ticker})`, `DeepValue · exported ${input.generatedOn} · ${moneyUnit()} unless stated`);
   // The same words as the page's filing notice: the last published value, dated, and each filing with its link.
-  if (hold) setValue(sheet, "A3", "Valuation withheld. " + holdReason(hold), { role: "header", wrap: true, span: 4 });
+  // The same words as the page's notice; a carried issuer's flag names why it is not updated and its values' date.
+  const from = hold ? carriedFrom(hold) : null;
+  if (hold) setValue(sheet, "A3", holdNote(hold), { role: "header", wrap: true, span: 4 });
 
   section(sheet, R.valueSection, "Value per share", 4);
   ["Low", "Central", "High"].forEach((text, i) => setValue(sheet, address(i + 2, R.valueSection), text, { role: "section", align: "right" }));
   label(sheet, R.asExported, `${capitalise(headline.method)}, as exported`, { bold: true });
   [headline.low ?? null, headline.perShare, headline.high ?? null].forEach((amount, i) =>
     hold
-      ? setValue(sheet, address(i + 2, R.asExported), "Withheld", { role: "missing", bold: i === 1, align: "right" })
+      ? setValue(sheet, address(i + 2, R.asExported), from ? "Not rebuilt" : "Withheld", { role: "missing", bold: i === 1, align: "right" })
       : setValue(sheet, address(i + 2, R.asExported), amount ?? "—", { role: amount === null ? "missing" : "model", numFmt: FORMAT.perShare(), bold: i === 1, align: "right" }),
   );
 
   section(sheet, R.liveSection, "Live in this workbook", 4);
   label(sheet, R.live, `${capitalise(headline.method)}, recalculated`, { bold: true });
-  if (hold) setValue(sheet, `B${R.live}`, "Withheld", { role: "missing", bold: true, align: "right" });
+  if (hold) setValue(sheet, `B${R.live}`, from ? "Not rebuilt" : "Withheld", { role: "missing", bold: true, align: "right" });
   else if (input.liveHeadline === null) setValue(sheet, `B${R.live}`, "—", { role: "missing", align: "right" });
   else setFormula(sheet, `B${R.live}`, input.liveHeadline, { role: "model", numFmt: FORMAT.perShare(), bold: true });
-  label(sheet, R.price, quote?.manual ? "Share price (entered by hand)" : "Share price");
+  label(sheet, R.price, from ? "Share price, " + day(from.asOf) + " close" : quote?.manual ? "Share price (entered by hand)" : "Share price");
   setValue(sheet, `B${R.price}`, price ?? "—", { role: price === null ? "missing" : quote?.manual ? "input" : "reported", numFmt: FORMAT.perShare(), align: "right" });
   label(sheet, R.againstPrice, "Value against the price");
   if (price !== null && input.liveHeadline !== null && !hold) setFormula(sheet, `B${R.againstPrice}`, `IF(B${R.live}="N/M","N/M",IF(AND(B${R.price}>0,B${R.live}<>"—"),B${R.live}/B${R.price}-1,"—"))`, { role: "model", numFmt: FORMAT.percent(1), align: "right" });
@@ -107,7 +109,7 @@ export function buildKindCover(input: CoverInput): SheetModel {
   let row = R.notes;
   // Held: the value last published, dated, and why no sheet values the company. The headline's fallback and caveat
   // describe this week's value, so they are left out with it.
-  const held = hold ? [heldValuation(hold.held), heldSheetsNote(hold)] : [];
+  const held = hold ? [(from ? carriedAsOf(from) + " " : "") + heldValuation(hold.held), heldSheetsNote(hold)] : [];
   const releases = hold ? [] : (input.filedReleases ?? []).map(release => releaseNote(release, statementBasis(company)) + " " + filingLink(release.event));
   for (const note of [...held, ...releases, ...(hold ? [] : [headline.fellBack, headline.caveat])].filter((text): text is string => Boolean(text))) {
     setValue(sheet, `A${row}`, note, { role: "note", wrap: true });
@@ -164,7 +166,7 @@ export function buildHeldKindWorkbook(input: HeldKindInput, filed: [sheet: Sheet
   const notes = createSheet(notesName, [44, 110]);
   title(notes, "Sources and notes", `${company.identity.name} (${company.identity.ticker})`);
   let row = writeSources(notes, 4, { company, quote: input.quote, savedData: input.savedData ?? true, marketSources: input.marketSources, referenceNotes: input.referenceNotes }, 2);
-  section(notes, row, "Valuation withheld pending " + heldFor(hold), 2);
+  section(notes, row, holdTitle(hold), 2);
   row += 1;
   const lines = [...heldLines(hold), "Educational tool. Not investment advice."];
   for (const line of lines) {
@@ -173,7 +175,7 @@ export function buildHeldKindWorkbook(input: HeldKindInput, filed: [sheet: Sheet
   }
   const cover = buildKindCover({
     ...input, liveHeadline: null,
-    sheets: [...filed.map(([sheet, purpose]): [string, string] => [sheet.name, purpose]), [notesName, contained(hold) ? "Sources and why the valuation is withheld." : "Sources and the filings awaiting review."]],
+    sheets: [...filed.map(([sheet, purpose]): [string, string] => [sheet.name, purpose]), [notesName, carriedFrom(hold) ? "Sources, why the company is not updated and the value published then." : contained(hold) || hold.carry ? "Sources and why the valuation is withheld." : "Sources and the filings awaiting review."]],
   });
   return evaluateWorkbook({ title: `${company.identity.name} valuation`, sheets: [cover, ...filed.map(([sheet]) => sheet), notes] });
 }
