@@ -20,6 +20,7 @@ import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
 import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { backedCoverage } from "./coverage";
 import { pastRule } from "./overrideGuards";
+import { pastReviewText } from "./reviewedFigures";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
@@ -166,6 +167,10 @@ export function checkMapped(ticker:string,f:CompanyFinancials,old:CompanyFinanci
   // the rule to be reviewed, and the saved statements stay main's. The member is contained and carried (carried.ts).
   const past=pastRule(ticker,row);
   if(past) return past;
+  // So does a report past hand-reviewed figures tied to a filing period (reviewedFigures.ts): read, it would stop the
+  // whole release at their check; unread, the issuer is carried until the figures are reviewed for the new statements.
+  const stale=pastReviewText(ticker,row);
+  if(stale) return stale;
   try {
     backedCoverage(ticker,f,old,[row],session);
   } catch(error) {

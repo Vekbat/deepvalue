@@ -24,7 +24,9 @@ const reviewed = {
   "reit-ffo.json": "ff16d6653deec0d8a4786e8663d25fddd56a8e554873617669f51d63ed5c54bd",
   "reit-lines.json": "503bd4c761fd554cf217632ceef56619b1b3bbfd83edc22cc2fb0d7dfa1a5c31",
 };
-function checkEvidence(value: unknown, expected: string, name: string) {
+/** The hand-reviewed text files (src/data/sector/text), each pinned by its evidence hash above. */
+export const REVIEWED_TEXT_FILES: readonly string[] = Object.keys(reviewed).sort();
+export function checkEvidence(value: unknown, expected: string, name: string) {
   const stable = JSON.stringify(value, (_,v) => v && typeof v === "object" && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).sort(([a],[b]) => a < b ? -1 : 1)) : v);
   assert(createHash("sha256").update(stable).digest("hex") === expected, name + " evidence changed. Review passages and units");
@@ -113,6 +115,38 @@ export function verifyText(file:string, data:unknown) {
   return textFiguresIn(file,data);
 }
 
+/**
+ * The filing window the captive finance and utility figures were reviewed against: for each issuer, its CIK, the latest
+ * annual balance sheet, the latest balance sheet and the latest 10-Q or 10-K, as main's statements stood when the figures
+ * were reviewed. The hash binds it (verifyLens checks the statements against the same hash), so it changes only with a new
+ * review of the figures. A periodic report for any other period waits for that review (reviewedFigures.ts): the weekly
+ * refresh leaves it unread and carries the issuer.
+ */
+export const FILING_WINDOW = "4747b5f00975bdccda50c110a348d4162fdaa3c1a8ef99cc7390bb0648284cb1";
+export const REVIEWED_WINDOW: readonly (readonly [ticker: string, cik: string, annual: string, latest: string, accession: string])[] = [
+  ["AEE","0001002910","2025-12-31","2026-09-30","0001002910-26-000032"],["AEP","0000004904","2025-12-31","2026-09-30","0000004904-26-000072"],
+  ["ATO","0000731802","2026-09-30","2026-09-30","0000731802-26-000150"],["AWK","0001410636","2025-12-31","2026-09-30","0001410636-26-000149"],
+  ["CAT","0000018230","2025-12-31","2026-09-30","0000018230-26-000057"],["CMS","0000811156","2025-12-31","2026-09-30","0000811156-26-000032"],
+  ["CNP","0001130310","2025-12-31","2026-09-30","0001130310-26-000048"],["D","0000715957","2025-12-31","2026-09-30","0001193125-26-440697"],
+  ["DE","0000315189","2025-11-02","2026-08-02","0001104659-26-102213"],["DTE","0000936340","2025-12-31","2026-09-30","0000936340-26-000169"],
+  ["DUK","0001326160","2025-12-31","2026-09-30","0001326160-26-000051"],["ED","0001047862","2025-12-31","2026-09-30","0001047862-26-000155"],
+  ["EIX","0000827052","2025-12-31","2026-09-30","0000827052-26-000073"],["ES","0000072741","2025-12-31","2026-09-30","0001628280-26-071541"],
+  ["ETR","0000065984","2025-12-31","2026-09-30","0000065984-26-000325"],["EVRG","0001711269","2025-12-31","2026-09-30","0001711269-26-000117"],
+  ["EXC","0001109357","2025-12-31","2026-09-30","0001109357-26-000095"],["FE","0001031296","2025-12-31","2026-09-30","0001031296-26-000144"],
+  ["GM","0001467858","2025-12-31","2026-09-30","0001467858-26-000059"],["LNT","0000352541","2025-12-31","2026-09-30","0000352541-26-000047"],
+  ["NEE","0000753308","2025-12-31","2026-09-30","0000753308-26-000081"],["NI","0001111711","2025-12-31","2026-09-30","0001111711-26-000100"],
+  ["PCG","0001004980","2025-12-31","2026-09-30","0001004980-26-000055"],["PEG","0000788784","2025-12-31","2026-09-30","0001193125-26-443789"],
+  ["PNW","0000764622","2025-12-31","2026-09-30","0000764622-26-000050"],["PPL","0000922224","2025-12-31","2026-09-30","0000922224-26-000052"],
+  ["SO","0000092122","2025-12-31","2026-09-30","0000092122-26-000069"],["SRE","0001032208","2025-12-31","2026-09-30","0001032208-26-000054"],
+  ["WEC","0000783325","2025-12-31","2026-09-30","0000783325-26-000107"],["XEL","0000072903","2025-12-31","2026-09-30","0000072903-26-000181"],
+];
+checkEvidence(REVIEWED_WINDOW,FILING_WINDOW,"Utility or captive filing window");
+/** The period of Ford's statements the frozen Ford Credit figures in GM's industrial comparison were reviewed against
+ * (lens-figures.ts frozenFordCredit). */
+export const FORD_CREDIT_PERIOD = "2026-09-30";
+/** The balance sheet Air Products' affiliate and development claim was reviewed against (verifyAffiliates). */
+export const APD_AFFILIATE_PERIOD = "2026-09-30";
+
 // Prices may move independently. The underlying finance arm figures and
 // utility disclosures remain tied to their reviewed filing windows.
 export function verifyLens(file: Pick<LensFiguresFile,"captives"|"utilities">, lookup:Lookup) {
@@ -128,7 +162,7 @@ export function verifyLens(file: Pick<LensFiguresFile,"captives"|"utilities">, l
     const c = lookup(t);
     return [t,c.identity.cik,c.annual.balanceSheets.at(-1)?.date,c.ltm.balanceSheet?.date,latestFiling(c,"10-")?.accession];
   });
-  checkEvidence(periods,"4747b5f00975bdccda50c110a348d4162fdaa3c1a8ef99cc7390bb0648284cb1","Utility or captive filing window");
+  checkEvidence(periods,FILING_WINDOW,"Utility or captive filing window");
   return periods.length;
 }
 
@@ -184,7 +218,7 @@ export function verifyAffiliates(rows:Record<string,{date:string;accn:string;usd
   const line = b?.equityMethodInvestments;
   const nci = b?.developmentMinorityInterest;
   assert(latestFiling(apd,"10-")?.accession==="0000002969-26-000050" &&
-    b?.date === "2026-09-30" && line?.value === 5714e6 && line.source.kind === "reported" &&
+    b?.date === APD_AFFILIATE_PERIOD && line?.value === 5714e6 && line.source.kind === "reported" &&
     line.source.tag === "InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures" && line.source.end === b.date &&
     apd.filings[line.source.filing]?.accession === "0000002969-26-000050" && nci?.value === 2004e6 &&
     nci.source.kind === "derived" && nci.source.formula.includes("0000002969-26-000050"), "APD affiliate or development claim needs review");

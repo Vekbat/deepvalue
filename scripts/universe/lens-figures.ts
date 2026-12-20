@@ -28,7 +28,7 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import type { SubmissionsJson } from "../../src/data/providers/edgar/provider";
 import { factsAtClose, filingsAtClose } from "../../src/data/providers/edgar/eligibility";
 import { isSession, lastSession, shift } from "../../src/data/reference/exchangeCalendar";
-import { verifyLens } from "../refresh/disclosures";
+import { FORD_CREDIT_PERIOD, verifyLens } from "../refresh/disclosures";
 import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials } from "../../src/data/model";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
@@ -2016,7 +2016,7 @@ function industryRow(damodaran: Damodaran, name: string): IndustryMultiple {
 // and accessions in the calculation text. Restate those as typed terms here
 // so replay never parses prose or reuses a stale price, ke, or book multiple.
 function frozenFordCredit(date: string) {
-  if (date !== "2026-09-30") throw Error("Review the new Ford Credit disclosure before repricing");
+  if (date !== FORD_CREDIT_PERIOD) throw Error("Review the new Ford Credit disclosure before repricing");
   const annual = "0000038009-26-000010";
   const quarter = "0000038009-26-000095";
   const fact = (value:number,tag:string,accession:string) =>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { digest } from "../../src/data/contentDigest";
 import { closeInstant } from "../../src/data/reference/exchangeCalendar";
-import { carryReasonText, containmentKey, containmentText, filingLabel, filingLink, filingReflected, heldValuation, noteTitle, type Containment, type FilingRegister, type StatementBasis } from "../../src/data/universe/filingHolds";
+import { carryReasonText, containmentKey, containmentText, filingLabel, filingLink, filingReflected, heldValuation, noteTitle, REVIEWED_FIGURES, type Containment, type FilingRegister, type StatementBasis } from "../../src/data/universe/filingHolds";
 import { EventEntry, PeriodicEntry, type EventTarget } from "./submissionWindow";
 import { noteKind } from "../../src/data/universe/filingRules";
 import baseline from "./issuer-baseline.json";
@@ -112,6 +112,8 @@ export const OVERRIDE_BASIS = /^[A-Za-z0-9 $,.()&%'+:/-]{1,120}$/;
  *   report the mapping could not read into its statements, or saved statements with a figure no filing can date
  *   (SOURCE_DATES). The carry lasts while the containment does (carried.ts filingCarries). `rule` names the reviewed
  *   mapping rule an unread report runs past (liveFilings.ts checkMapped): the report waits for the rule to be reviewed.
+ *   `reviewed` names the hand-reviewed figure sets it runs past, each with the period it was reviewed through
+ *   (reviewedFigures.ts pastReview): the report waits for them to be reviewed again.
  */
 export const CarryReason = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -125,7 +127,11 @@ export const CarryReason = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("override"), basis: z.string().regex(OVERRIDE_BASIS), through: day, period: day.nullable() }),
   z.strictObject({ kind: z.literal("contained"), check: Check,
-    rule: z.strictObject({ basis: z.string().regex(OVERRIDE_BASIS), through: day }).optional() }),
+    rule: z.strictObject({ basis: z.string().regex(OVERRIDE_BASIS), through: day }).optional(),
+    reviewed: z.array(z.strictObject({
+      figures: z.enum(Object.keys(REVIEWED_FIGURES) as [keyof typeof REVIEWED_FIGURES, ...(keyof typeof REVIEWED_FIGURES)[]]),
+      through: day,
+    })).min(1).max(Object.keys(REVIEWED_FIGURES).length).optional() }),
 ]);
 export type CarryReason = z.infer<typeof CarryReason>;
 /** A reason's identity within its issuer, for sorting and comparing week to week. */
@@ -213,6 +219,12 @@ export const PendingFilings = z.strictObject({
         if (reason.kind === "contained" && !filingContainment(reason.check)) fail(ticker + " carried for a containment of its model, not its filing data");
         if (reason.kind === "contained" && reason.rule && (reason.check.kind !== "report" || reason.check.report?.period === reason.rule.through))
           fail(ticker + " carried for a mapping rule its unread report does not run past");
+        if (reason.kind === "contained" && reason.reviewed) {
+          const { check } = reason, sets = reason.reviewed.map(r => r.figures);
+          if (check.kind !== "report" || reason.reviewed.some(r => r.through === check.report?.period))
+            fail(ticker + " carried for reviewed figures its unread report does not run past");
+          if (new Set(sets).size !== sets.length || sets.join() !== [...sets].sort().join()) fail(ticker + " duplicate or unsorted reviewed figures");
+        }
       }
     }
     if (checks) {

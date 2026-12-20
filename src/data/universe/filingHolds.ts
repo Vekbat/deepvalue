@@ -62,13 +62,34 @@ export type Containment = {
  *   8-K12G3 where the SEC lists one. The issuer is never moved to another CIK automatically.
  * - override: a reviewed mapping rule (`basis`) applies through the period ended `through`, and the saved statements now
  *   run to `period`.
+ * - contained: a containment of its own filing data (`check`). `rule` names the reviewed mapping rule and `reviewed` the
+ *   hand-reviewed figure sets an unread report runs past (scripts/refresh/reviewedFigures.ts): the report waits for them
+ *   to be reviewed again.
  */
 export type CarryReason =
   | { kind: "identity"; symbol: string; cik: string; listed: { cik: string; title: string | null }[];
       filing: { form: string; accession: string; filed: string } | null }
   | { kind: "override"; basis: string; through: string; period: string | null }
   /** Contained for its own filing data (scripts/refresh/pendingFilings.ts filingContainment): the check it mirrors. */
-  | { kind: "contained"; check: Containment; rule?: { basis: string; through: string } };
+  | { kind: "contained"; check: Containment; rule?: { basis: string; through: string }; reviewed?: ReviewedFigures[] };
+/**
+ * Hand-reviewed, evidence-hashed figure sets tied to a filing period (scripts/refresh/disclosures.ts), in the words every
+ * surface names them by. A new 10-Q or 10-K past one is not read into the statements until the set is reviewed again
+ * (scripts/refresh/reviewedFigures.ts).
+ */
+export const REVIEWED_FIGURES = {
+  "affiliate": "equity-method affiliate",
+  "captive-finance": "captive finance",
+  "combined-ratio": "insurer combined ratio",
+  "ford-credit": "Ford Credit",
+  "parts-text": "sum-of-the-parts filing text",
+  "reit-affo": "REIT AFFO",
+  "reit-ffo": "REIT FFO",
+  "reit-lines": "REIT filing text",
+  "utility": "utility",
+} as const;
+/** One reviewed figure set an unread report runs past: the set and the period it was reviewed through. */
+export type ReviewedFigures = { figures: keyof typeof REVIEWED_FIGURES; through: string };
 /** The containment check for a figure no filing can date (scripts/refresh/pendingFilings.ts SOURCE_DATES). */
 const SOURCE_DATES_CHECK = "filing:sourceDates";
 /** A carry reason's identity within its issuer (scripts/refresh/pendingFilings.ts carryKey), for lists and keys. */
@@ -157,9 +178,10 @@ export function heldFor(hold: Pick<FilingHold, "events" | "checks"> & Pick<Filin
   if (hold.carry) return carryFor(hold.carry);
   return contained(hold) ? (filed(hold) ? "SEC and model review" : "model review") : "SEC review";
 }
-/** A carry's review in words: "SEC identity review", "mapping review" or both. */
+/** A carry's review in words: "SEC identity review", "mapping review", "figure review", "filing data review" or several. */
 function carryFor(carry: Carry): string {
-  const kinds = [...new Set(carry.reasons.map(r => r.kind === "identity" ? "SEC identity" : r.kind === "override" || (r.kind === "contained" && r.rule) ? "mapping" : "filing data"))];
+  const kinds = [...new Set(carry.reasons.flatMap(r => r.kind === "identity" ? ["SEC identity"] : r.kind === "override" ? ["mapping"]
+    : r.rule || r.reviewed ? [...(r.rule ? ["mapping"] : []), ...(r.reviewed ? ["figure"] : [])] : ["filing data"]))];
   return kinds.join(" and ") + " review";
 }
 /** The hold's reason, as the Terminal note and every surface open it: "Pending SEC review." and the rest. */
@@ -346,7 +368,10 @@ const cikName = (cik: string) => "CIK " + Number(cik);
 export function carryReasonText(reason: CarryReason): string {
   if (reason.kind === "contained" && reason.rule && reason.check.report)
     return "The " + reportLabel(reason.check.report) + " runs past a reviewed mapping rule (" + reason.rule.basis + "), which applies " +
-      "through the period ended " + day(reason.rule.through) + "; the statements wait for the rule to be reviewed.";
+      "through the period ended " + day(reason.rule.through) + "; the statements wait for the rule to be reviewed." +
+      (reason.reviewed ? " " + reviewedText(reason.reviewed, "The") : "");
+  if (reason.kind === "contained" && reason.reviewed && reason.check.report)
+    return "The " + reportLabel(reason.check.report) + " is not read into the statements: " + reviewedText(reason.reviewed, "the");
   if (reason.kind === "contained") return reason.check.kind === "check" && reason.check.subject === SOURCE_DATES_CHECK
     ? "A figure in the saved statements has dates no filing can give: it cites a filing the statements do not list, or ends " +
       "after its filing was filed or after the week's close; the model waits for statements it can date."
@@ -366,6 +391,18 @@ export function carryReasonText(reason: CarryReason): string {
   const after = filing ? " after an " + filing.form + " on " + day(filing.filed) : "";
   return "SEC now lists " + symbol + " under a different registrant (" + named(listed[0]) + ")" + after +
     "; the model waits for the successor's filings.";
+}
+/**
+ * The reviewed figure sets a report runs past, in a clause: "the reviewed captive finance figures apply through the period
+ * ended Aug 2, 2026 and await re-review." or, for several, "the reviewed REIT AFFO figures (period ended Dec 31, 2025) and
+ * REIT FFO figures (period ended Dec 31, 2025) await re-review."
+ */
+function reviewedText(sets: readonly ReviewedFigures[], article: "the" | "The"): string {
+  const named = (r: ReviewedFigures) => REVIEWED_FIGURES[r.figures] + " figures";
+  if (sets.length === 1) return article + " reviewed " + named(sets[0]) + " apply through the period ended " + day(sets[0].through) +
+    " and await re-review.";
+  const each = sets.map(r => named(r) + " (period ended " + day(r.through) + ")");
+  return article + " reviewed " + each.slice(0, -1).join(", ") + " and " + each.at(-1) + " await re-review.";
 }
 /** The values a carried issuer shows, dated: "Values are as of Dec 11, 2026." */
 export const carriedAsOf = (from: NonNullable<Carry["from"]>): string => "Values are as of " + day(from.asOf) + ".";
@@ -414,10 +451,13 @@ export function holdExpiry(hold: Pick<FilingHold, "events" | "checks"> & Pick<Fi
 /** The clause holdExpiry ends with: "a reviewer records a decision …, and a later weekly run's checks pass for it". */
 export function holdEnds(hold: Pick<FilingHold, "events" | "checks"> & Pick<FilingHold, "carry">): string {
   const ends: string[] = [];
-  // A carry for a containment ends with it (the checks below say when), and one past a mapping rule once the rule is reviewed.
+  // A carry for a containment ends with it (the checks below say when), one past a mapping rule once the rule is reviewed,
+  // and one past reviewed figures once they are reviewed again.
   for (const end of new Set(hold.carry?.reasons.flatMap(r => r.kind === "identity"
     ? ["the SEC lists the symbol under its reviewed registrant again, or a reviewed change moves the company to its successor's filings"]
-    : r.kind === "override" || r.rule ? ["the mapping rule is reviewed for the new statements"] : []) ?? [])) ends.push(end);
+    : [...(r.kind === "override" || r.rule ? ["the mapping rule is reviewed for the new statements"] : []),
+      ...(r.kind === "contained" && r.reviewed ? ["the " + r.reviewed.map(s => REVIEWED_FIGURES[s.figures]).join(", ") +
+        " figures are reviewed for the new statements"] : [])]) ?? [])) ends.push(end);
   if (filed(hold)) ends.push("a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after " +
     (hold.events.length > 1 ? "each filing" : "the filing"));
   const checks = hold.checks ?? [];

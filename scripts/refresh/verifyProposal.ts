@@ -12,6 +12,7 @@ import { weeklyPolicy } from "./policy";
 import { ciReceipts,computationReceipts } from "./checkReceipts";
 import { proposalReview } from "./proposalReview";
 import { pastRule, pinnedPeriods } from "./overrideGuards";
+import { pastReviewText } from "./reviewedFigures";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
@@ -249,10 +250,11 @@ export function verifyReports(activity:Activity,read:readonly PeriodicTarget[],f
       !failures.has(id),row.ticker+" "+row.report.accession+" is not a readable report of this window");
     failures.set(id,row);
   }
-  // A reviewed mapping rule applies through one period (overrideGuards.ts pastRule): a pinned issuer's report for any
-  // other is never read, whatever the candidate's statements cite. Checked here on its own, not taken from the stage.
+  // A reviewed mapping rule applies through one period (overrideGuards.ts pastRule), and hand-reviewed figures through the
+  // period they were reviewed against (reviewedFigures.ts pastReview): a report past either is never read, whatever the
+  // candidate's statements cite. Checked here on its own, not taken from the stage.
   for(const [id,report] of readableBy) {
-    const past=pastRule(reportTicker(report),report.reports[0].target);
+    const past=pastRule(reportTicker(report),report.reports[0].target) ?? pastReviewText(reportTicker(report),report.reports[0].target);
     assert(!past || failures.has(id),past+", but the candidate reads it");
   }
   // Read: exactly the readable reports that did not fail, each once.
@@ -284,8 +286,9 @@ export function reportsRead(activity:Activity,read:readonly {cik:string;accessio
   for(const report of readableReports(activity.changes).reports) {
     const target=report.reports[0].target;
     if(!reading.has(reportKey(target))) continue;
-    // Coverage never advances on a report past a reviewed mapping rule (pastRule), however it got here.
-    const past=pastRule(reportTicker(report),target);
+    // Coverage never advances on a report past a reviewed mapping rule (pastRule) or reviewed figures (pastReview),
+    // however it got here.
+    const past=pastRule(reportTicker(report),target) ?? pastReviewText(reportTicker(report),target);
     assert(!past,past+", but the candidate reads it");
     byTicker.set(reportTicker(report),[...byTicker.get(reportTicker(report)) ?? [],target]);
   }
