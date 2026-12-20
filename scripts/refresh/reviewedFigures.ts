@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import type { CompanyFinancials } from "../../src/data/model";
 import { strict as assert } from "node:assert";
 import { REVIEWED_FIGURES, type ReviewedFigures } from "../../src/data/universe/filingHolds";
 import lens from "../../src/data/reference/lens-figures.json";
@@ -7,8 +9,8 @@ import partsText from "../../src/data/sector/text/parts-text.json";
 import reitAffo from "../../src/data/sector/text/reit-affo.json";
 import reitFfo from "../../src/data/sector/text/reit-ffo.json";
 import reitLines from "../../src/data/sector/text/reit-lines.json";
-import { APD_AFFILIATE_PERIOD, FORD_CREDIT_PERIOD, REVIEWED_TEXT_FILES, REVIEWED_WINDOW } from "./disclosures";
-import { textFiguresIn, type TextFigure } from "../universe/refreshLib";
+import { affiliateMatches, latestFiling, unresolvedStale, APD_ACCESSION, APD_AFFILIATE_PERIOD, FORD_CREDIT_PERIOD, REVIEWED_TEXT_FILES, REVIEWED_WINDOW } from "./disclosures";
+import { textFiguresIn } from "../universe/refreshLib";
 
 /**
  * Hand-reviewed figures tied to a filing period, and the periodic reports that would make them stale.
@@ -26,10 +28,7 @@ import { textFiguresIn, type TextFigure } from "../universe/refreshLib";
  * main's checkout.
  */
 
-/** Days between two ISO dates. */
-const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
-/** A fiscal year that ends a few days off the calendar (a 52- or 53-week year) is the same period (refreshLib.ts staleTextFigures). */
-const SAME_PERIOD_DAYS = 20;
+type Report = { form: string; period: string; accession?: string; filed?: string };
 
 /** The reviewed text files, by the set each is named by on every surface. */
 const TEXT_SETS = {
@@ -42,61 +41,49 @@ const TEXT_SETS = {
 // A new reviewed text file must be routed here before it can be read.
 assert.deepEqual(Object.keys(TEXT_SETS).sort(), [...REVIEWED_TEXT_FILES], "Reviewed text files and their figure sets differ");
 
-/** Each issuer's latest read of each text figure, by set (as staleTextFigures judges them). */
-const textFigures = new Map<string, { set: keyof typeof REVIEWED_FIGURES; figure: TextFigure }[]>();
-for (const [file, [set, data]] of Object.entries(TEXT_SETS)) {
-  const latest = new Map<string, TextFigure>();
-  for (const figure of textFiguresIn(file, data)) {
-    const key = figure.ticker + "|" + figure.figure;
-    const seen = latest.get(key);
-    if (!seen || figure.period > seen.period) latest.set(key, figure);
-  }
-  for (const figure of latest.values())
-    textFigures.set(figure.ticker, [...textFigures.get(figure.ticker) ?? [], { set, figure }]);
+const textFigures = Object.entries(TEXT_SETS).flatMap(([file, [, data]]) => textFiguresIn(file, data));
+
+/** A metadata-only preview for an unread report. The mapping and proposal checks use actual annual
+ * statements instead, including any intervening short transition year in Company Facts. */
+function preview(ticker: string, report: Report): CompanyFinancials {
+  const c: CompanyFinancials = JSON.parse(readFileSync("src/data/demo/" + ticker + ".json", "utf8")).financials;
+  if (report.accession && !c.filings.some(f => f.accession === report.accession))
+    c.filings.push({ form: report.form, accession: report.accession, filed: report.filed ?? report.period });
+  if (c.ltm.balanceSheet) c.ltm.balanceSheet.date = report.period;
+  const annual = c.annual.incomeStatements.at(-1);
+  if (annual && (report.form.startsWith("10-K") || Date.parse(report.period) - Date.parse(annual.date) > 385 * 86400000))
+    annual.date = report.period;
+  return c;
 }
 
-/**
- * Whether a report would make a reviewed text figure stale once read. A quarter's figure (a 10-Q, or a figure with no
- * form, judged as a quarter's so it is never missed) is stale on any report for a later period. An annual figure (a
- * 10-K's or an earnings release's) is stale on a 10-K for a later year, and on any report past the next fiscal year end:
- * its statements carry that year's annual figures (from Company Facts) whether or not its 10-K was read.
- */
-function staleOn(figure: TextFigure, report: { form: string; period: string }) {
-  const after = days(figure.period, report.period);
-  const quarter = !figure.form || figure.form.startsWith("10-Q");
-  return quarter || report.form.startsWith("10-K") ? after > SAME_PERIOD_DAYS : after > 365 + SAME_PERIOD_DAYS;
-}
-
-/**
- * The reviewed figure sets a periodic report runs past, each with the period it was reviewed through, sorted by set;
- * empty when the report can be read. `ticker` is the workspace ticker.
- *
- * - captive finance and utility figures (lens-figures.json): reviewed against one filing window (REVIEWED_WINDOW), so a
- *   report for any other period than the window's latest balance sheet;
- * - Ford Credit (GM's industrial comparison): a Ford report for any other period than FORD_CREDIT_PERIOD;
- * - equity-method affiliates (affiliateReview.json, and Air Products' claim): a report for any other period than the
- *   balance sheet reviewed;
- * - REIT FFO, AFFO and filing text, insurer combined ratios and sum-of-the-parts text: a report that makes any of the
- *   issuer's latest reviewed figures in the set stale (staleOn).
- */
-export function pastReview(ticker: string, report: { form: string; period: string }): ReviewedFigures[] {
+/** Use the same filing window and stale-text validator as the publication checks. */
+export function pastReview(ticker: string, report: Report, mapped?: CompanyFinancials): ReviewedFigures[] {
   const out: ReviewedFigures[] = [];
   const window = REVIEWED_WINDOW.find(row => row[0] === ticker);
-  if (window && report.period !== window[3])
+  const differs = (date: string, accession?: string) => report.period !== date ||
+    (accession && report.accession && report.accession !== accession) ||
+    (mapped && (mapped.ltm.balanceSheet?.date !== date || (accession && latestFiling(mapped,"10-")?.accession !== accession)));
+  if (window && (differs(window[3], window[4]) || (mapped && (mapped.annual.balanceSheets.at(-1)?.date !== window[2] ||
+      mapped.identity.cik !== window[1]))))
     out.push({ figures: Object.hasOwn(lens.captives, ticker) ? "captive-finance" : "utility", through: window[3] });
-  if (ticker === "F" && report.period !== FORD_CREDIT_PERIOD) out.push({ figures: "ford-credit", through: FORD_CREDIT_PERIOD });
-  const affiliate = ticker === "APD" ? APD_AFFILIATE_PERIOD : (affiliates as Record<string, { date: string }>)[ticker]?.date;
-  if (affiliate && report.period !== affiliate) out.push({ figures: "affiliate", through: affiliate });
+  if (ticker === "F" && differs(FORD_CREDIT_PERIOD)) out.push({ figures: "ford-credit", through: FORD_CREDIT_PERIOD });
+  const affiliate = ticker === "APD" ? {date: APD_AFFILIATE_PERIOD, accn: APD_ACCESSION} :
+    (affiliates as Record<string, { date: string; accn: string }>)[ticker];
+  if (affiliate && (differs(affiliate.date, affiliate.accn) || (mapped && !affiliateMatches(mapped, affiliate))))
+    out.push({ figures: "affiliate", through: affiliate.date });
+  const figures = textFigures.filter(f => f.ticker === ticker);
   const through = new Map<keyof typeof REVIEWED_FIGURES, string>();
-  for (const { set, figure } of textFigures.get(ticker) ?? []) if (staleOn(figure, report))
-    through.set(set, [through.get(set) ?? "", figure.period].sort().at(-1)!);
+  if (figures.length) for (const f of unresolvedStale(figures, new Map([[ticker, mapped ?? preview(ticker, report)]]))) {
+    const [set] = TEXT_SETS[f.file as keyof typeof TEXT_SETS];
+    if (f.period > (through.get(set) ?? "")) through.set(set, f.period);
+  }
   for (const [figures, period] of through) out.push({ figures, through: period });
   return out.sort((a, b) => a.figures < b.figures ? -1 : a.figures > b.figures ? 1 : 0);
 }
 
 /** Why a report waits for reviewed figures to be reviewed again, or null: the stage's and the verifier's words. */
-export function pastReviewText(ticker: string, report: { form: string; period: string }): string | null {
-  const sets = pastReview(ticker, report);
+export function pastReviewText(ticker: string, report: Report, mapped?: CompanyFinancials): string | null {
+  const sets = pastReview(ticker, report, mapped);
   return sets.length
     ? ticker + " " + report.form + " for " + report.period + " runs past reviewed figures (" +
       sets.map(s => REVIEWED_FIGURES[s.figures] + " through " + s.through).join(", ") + ")"

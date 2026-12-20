@@ -57,7 +57,7 @@ function historicalDividend(f: TextFigure & {latest:string}, company?: CompanyFi
   const regular = Number(/regular quarterly cash dividend of \$(\d+\.\d+) per share/.exec(septemberDividend)?.[1]);
   return matches("2026-04-01", f.period, f.accession, 0.92) && matches("2026-07-01", f.latest, latest.accession, regular);
 }
-function latestFiling(company: CompanyFinancials, prefix: string, cik = company.identity.cik) {
+export function latestFiling(company: CompanyFinancials, prefix: string, cik = company.identity.cik) {
   return company.filings.filter(f => f.form.startsWith(prefix) && (f.cik ?? company.identity.cik) === cik)
     .sort((a,b) => b.filed.localeCompare(a.filed) || b.accession.localeCompare(a.accession))[0];
 }
@@ -145,6 +145,7 @@ checkEvidence(REVIEWED_WINDOW,FILING_WINDOW,"Utility or captive filing window");
  * (lens-figures.ts frozenFordCredit). */
 export const FORD_CREDIT_PERIOD = "2026-09-30";
 /** The balance sheet Air Products' affiliate and development claim was reviewed against (verifyAffiliates). */
+export const APD_ACCESSION = "0000002969-26-000050";
 export const APD_AFFILIATE_PERIOD = "2026-09-30";
 
 // Prices may move independently. The underlying finance arm figures and
@@ -182,7 +183,7 @@ export function verifyLensMultiples(file: Pick<LensFiguresFile,"captives">,
       }
     }
     if (ticker !== "GM") continue;
-    const ford = peers.companies.F;
+    const ford = peers.carried?.F ?? peers.companies.F;
     const worked = multiple.eligible.filter(r=>r.ticker === "F");
     const text = worked[0]?.exArm;
     assert(ford && worked.length === 1 && text && text.includes("(" + ford.price + " × "), "Missing or stale Ford comparison");
@@ -205,23 +206,25 @@ export function verifyLensMultiples(file: Pick<LensFiguresFile,"captives">,
   }
 }
 
+/** The filing and balance sheet claims the affiliate review actually pins. */
+export function affiliateMatches(c:CompanyFinancials,row:{date:string;accn:string}) {
+  const sheet = c.ltm.balanceSheet;
+  if (c.currency !== "USD" || sheet?.date !== row.date || latestFiling(c,"10-")?.accession !== row.accn) return false;
+  if (c.identity.ticker !== "APD") return !sheet.equityMethodInvestments?.value && !sheet.longTermInvestments?.value;
+  const line = sheet.equityMethodInvestments;
+  const nci = sheet.developmentMinorityInterest;
+  return line?.value === 5714e6 && line.source.kind === "reported" &&
+    line.source.tag === "InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures" && line.source.end === sheet.date &&
+    c.filings[line.source.filing]?.accession === APD_ACCESSION && nci?.value === 2004e6 &&
+    nci.source.kind === "derived" && nci.source.formula.includes(APD_ACCESSION);
+}
+
 export function verifyAffiliates(rows:Record<string,{date:string;accn:string;usd:number}>,lookup:Lookup) {
   checkEvidence(rows,"b8053648c6c40cb3932f2d4dc95a550124891ccd736f53012894470ec3c5b0bd","Affiliate reviews");
-  for (const [ticker,row] of Object.entries(rows)) {
-    const c = lookup(ticker);
-    const sheet = c.ltm.balanceSheet;
-    assert(c.currency === "USD" && sheet?.date === row.date && latestFiling(c,"10-")?.accession === row.accn
-      && !sheet.equityMethodInvestments?.value && !sheet.longTermInvestments?.value,ticker + " changed affiliate basis");
-  }
-  const apd = lookup("APD");
-  const b = apd.ltm.balanceSheet;
-  const line = b?.equityMethodInvestments;
-  const nci = b?.developmentMinorityInterest;
-  assert(latestFiling(apd,"10-")?.accession==="0000002969-26-000050" &&
-    b?.date === APD_AFFILIATE_PERIOD && line?.value === 5714e6 && line.source.kind === "reported" &&
-    line.source.tag === "InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures" && line.source.end === b.date &&
-    apd.filings[line.source.filing]?.accession === "0000002969-26-000050" && nci?.value === 2004e6 &&
-    nci.source.kind === "derived" && nci.source.formula.includes("0000002969-26-000050"), "APD affiliate or development claim needs review");
+  for (const [ticker,row] of Object.entries(rows))
+    assert(affiliateMatches(lookup(ticker),row),ticker + " changed affiliate basis");
+  assert(affiliateMatches(lookup("APD"),{date:APD_AFFILIATE_PERIOD,accn:APD_ACCESSION}),
+    "APD affiliate or development claim needs review");
   return Object.keys(rows).length + 1;
 }
 

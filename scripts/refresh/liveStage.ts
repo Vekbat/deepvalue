@@ -10,6 +10,7 @@ import { YieldTable } from "../../src/data/reference/yields";
 import { readManifest } from "../universe/manifest";
 import { calculateSecurities,read } from "./construct";
 import { type MarketHistory } from "./marketData";
+import { auditMapped } from "./mappingAudit";
 import { applyReports,checkActivity,reportTicker,type Updates } from "./liveFilings";
 import { contain,containmentSummary,type Decision,type Levels,type Unmapped,savedSourceIssue,unmappedIssue,verifyContainment } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
@@ -206,19 +207,6 @@ async function main() {
   const peers=read<SavedPeers>("demo/peers").peers;
   const before=Object.fromEntries(tickers.map(t=>[t,read<CompanySnapshot>("demo/"+t)]));
   const snapshots=Object.fromEntries(tickers.map(t=>[t,before[t].financials]));
-  // Each report the mapping step read is applied, under its issuer's workspace; one it could not read, or that does not
-  // match its filing here, leaves the issuer's saved statements as they were and contains the issuer (plan P4).
-  const {reports,unmapped}=applyReports(filed,updates,
-    z.array(z.object({ticker:z.string(),subject:z.literal("mapping"),report:PeriodicEntry})).parse(failed),untied,snapshots,filingData,session);
-  for(const report of reports) {
-    const member=members.entries.find(e=>e.ticker===reportTicker(report));
-    if(member) member.capturedAt=snapshots[member.ticker].source.retrievedAt;
-  }
-  const periods=Object.fromEntries(Object.entries(snapshots).map(([ticker,f])=>[ticker,f.source.latestFiledPeriod]));
-  // A member whose SEC identity is not confirmed, or whose reviewed mapping rule its statements have run past, is carried
-  // forward from its last good release (carried.ts); an outside peer's or the receipt issuer's holds the release.
-  const identity=carryReasons(secReport,periods);
-  if(identity.release.length) throw new ReviewHold(identity.release.join(", "));
   const directory=join(home,"market-capture");
   const load=(name:string,hash:string)=>{
     const bytes=readFileSync(join(directory,name));
@@ -237,8 +225,31 @@ async function main() {
   const history=(t:string)=>market.get(t)!;
   const rates=YieldTable.parse(inputs.rates.rates);
   assert(inputs.rates.evidence.session===session && inputs.rates.evidence.observations.length===Object.keys(rates).length);
-  const result=calculateSecurities({origin:"live",friday,previousSession:prior.date,prior:previous,members,
-    sec:baseline,announcements:[],snapshots,outside:filingData,history,subsidiaries:inputs.subsidiaries,collected:run.collected});
+  const calculate=(data:Updates)=>calculateSecurities({origin:"live",friday,previousSession:prior.date,prior:previous,members,
+    sec:baseline,announcements:[],snapshots:data,outside:filingData,history,subsidiaries:inputs.subsidiaries,collected:run.collected});
+  // Each report the mapping step read is applied, under its issuer's workspace; one it could not read, or that does not
+  // match its filing here, leaves the issuer's saved statements as they were and contains the issuer (plan P4).
+  const {reports,unmapped}=applyReports(filed,updates,
+    z.array(z.object({ticker:z.string(),subject:z.literal("mapping"),report:PeriodicEntry})).parse(failed),untied,snapshots,filingData,session,{
+      splits:t=>history(t).splits,
+      audit:trial=>Object.keys(trial).length ? auditMapped(trial,{...calculate({...snapshots,...trial}),rates}) : new Map(),
+    });
+  for(const report of reports) {
+    const member=members.entries.find(e=>e.ticker===reportTicker(report));
+    if(member) member.capturedAt=snapshots[member.ticker].source.retrievedAt;
+  }
+  const periods=Object.fromEntries(Object.entries(snapshots).map(([ticker,f])=>[ticker,f.source.latestFiledPeriod]));
+  // A member whose SEC identity is not confirmed, or whose reviewed mapping rule its statements have run past, is carried
+  // forward from its last good release (carried.ts); an outside peer's or the receipt issuer's holds the release.
+  const identity=carryReasons(secReport,periods);
+  if(identity.release.length) throw new ReviewHold(identity.release.join(", "));
+  const result=calculate(snapshots);
+  // Keep rejected mappings off the data tree. The proposal hash binds them and the market inputs
+  // needed to reproduce their adjustments, plus any new splits on otherwise unchanged statements.
+  const rejected=Object.fromEntries(unmapped.filter(u=>Object.hasOwn(updates,u.ticker)).map(u=>[u.ticker,updates[u.ticker]]));
+  const proof=new Set(result.splits.filter(s=>s.events.some(e=>e.date>prior.date)).map(s=>s.ticker));
+  for(const row of unmapped) if(row.reconciliation) { proof.add(row.ticker); proof.add("^GSPC"); }
+  const mapping={rejected,failed,hashes:result.hashes,histories:Object.fromEntries([...proof].map(t=>[t,history(t)]))};
   const regression=verifyRegressions(result,history,session);
   // A hold or note retires once this week's saved statements reflect its filing (filingReflected, plan P3): the issuer's
   // own 10-Q or 10-K whose figures run to a period ending on or after it, members' and outside peers' alike, as far as
@@ -261,7 +272,7 @@ async function main() {
   const published=PendingFilings.parse(read(pendingPath)), publishedStore=read(carriedPath);
   // So is a member this run contains for its own filing data (an unread report, impossible source dates): carried.ts
   // filingCarries, from the same issues and coverage containment uses, as verifyProposal derives them.
-  const filingContained=filingCarries(session,[...unmapped.map(unmappedIssue),...savedIssues],published,levelsFor({}).statements);
+  const filingContained=filingCarries(session,[...unmapped.map(unmappedIssue),...savedIssues],published,levelsFor({}).statements,rejected);
   const carrying=carryReasons(secReport,periods,filingContained);
   // Newly carried issuers count toward the containment limit with the newly contained (containment.ts).
   const newlyCarried=Object.keys(carrying.reasons).filter(t=>!published.issuers.find(i=>i.ticker===t)?.carry).sort();
@@ -299,7 +310,7 @@ async function main() {
   // bound by hash below.
   const documentBytes=Buffer.from(JSON.stringify(documents));
   writeFileSync(join(home,"filing-documents.json"),documentBytes,{flag:"wx"});
-  const evidence={durationMs:Date.now()-Date.parse(collected.collected),run:collected,snapshot,prior,...tree,counts,details,regression,withheld:events.withheld,events:events.digest,
+  const evidence={mapping,durationMs:Date.now()-Date.parse(collected.collected),run:collected,snapshot,prior,...tree,counts,details,regression,withheld:events.withheld,events:events.digest,
     eventReviews:events.reviews,inputs:digest(inputs),market:digest(result.hashes),sec:digest(sec),rates:inputs.rates.evidence,fx:inputs.subsidiaries.fx,
     references:inputs.vintages.referencePin,filings:reports.map(r=>r.reports[0].target),fallback:result.fallback,
     membership:members.source, issuers:baseline.length,quotes:market.size-1, minorityClaims:Object.keys(result.minorities.parents),

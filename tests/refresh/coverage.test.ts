@@ -62,6 +62,13 @@ describe("a candidate's coverage, backed or not", () => {
   const read: PeriodicTarget = { cik: "0000004904", accession: appended.accession, form: "10-Q", filed: appended.filed,
     accepted: appended.accepted, period: "2026-12-12" };
 
+  it("rejects a quiet Deere revenue edit even when coverage is unchanged", () => {
+    const old = JSON.parse(readFileSync("src/data/demo/DE.json", "utf8")).financials;
+    const changed = structuredClone(old);
+    changed.annual.incomeStatements[0].revenue.value += 1e6;
+    expect(() => backedCoverage("DE", changed, old, [], session)).toThrow(/without a report/);
+  });
+
   it("rejects a change to the filing basis without a read", () => {
     const candidate = advanced();
     expect(coveringReport(candidate)).toEqual({ form: "10-Q", accession: appended.accession, period: "2026-12-12" });

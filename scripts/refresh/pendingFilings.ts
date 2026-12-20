@@ -5,6 +5,7 @@ import { closeInstant } from "../../src/data/reference/exchangeCalendar";
 import { carryReasonText, containmentKey, containmentText, filingLabel, filingLink, filingReflected, heldValuation, noteTitle, REVIEWED_FIGURES, type Containment, type FilingRegister, type StatementBasis } from "../../src/data/universe/filingHolds";
 import { EventEntry, PeriodicEntry, type EventTarget } from "./submissionWindow";
 import { noteKind } from "../../src/data/universe/filingRules";
+import { pastReview } from "./reviewedFigures";
 import baseline from "./issuer-baseline.json";
 import members from "../../src/data/universe/manifest.json";
 
@@ -58,6 +59,7 @@ const availability = z.enum(["available", "unavailable"]);
  */
 /** A check's subject: a method, a check's id, a field's or a beta input's name, or a report failure (registerNote.mjs SUBJECT). */
 export const SUBJECT = /^[A-Za-z][A-Za-z0-9 :._-]{0,79}$/;
+export const Reconciliation = z.strictObject({ gate: z.string().regex(SUBJECT), period: day });
 export const Check = z.strictObject({
   kind: z.enum(CONTAINMENT_KINDS),
   since: day,
@@ -65,8 +67,10 @@ export const Check = z.strictObject({
   from: name.nullable().optional(),
   to: name.nullable().optional(),
   report: PeriodicEntry.optional(),
+  reconciliation: Reconciliation.optional(),
 }).superRefine((c, ctx) => {
   const fail = (message: string) => ctx.addIssue({ code: "custom", message: c.kind + " " + c.subject + ": " + message });
+  if (c.reconciliation && (c.kind !== "report" || c.subject !== "mapping")) fail("only mapped reports are reconciled");
   const paired = c.from !== undefined && c.to !== undefined;
   const none = c.from === undefined && c.to === undefined;
   if ((c.kind === "report") !== (c.report !== undefined)) fail("a report is cited only for a report check");
@@ -217,11 +221,16 @@ export const PendingFilings = z.strictObject({
             fail(ticker + " carried for another issuer's SEC identity");
         }
         if (reason.kind === "contained" && !filingContainment(reason.check)) fail(ticker + " carried for a containment of its model, not its filing data");
+        if (reason.kind === "contained" && (reason.reviewed || reason.rule) && (reason.check.subject !== "mapping" || reason.check.reconciliation))
+          fail(ticker + " review is not the cause of containment");
         if (reason.kind === "contained" && reason.rule && (reason.check.kind !== "report" || reason.check.report?.period === reason.rule.through))
           fail(ticker + " carried for a mapping rule its unread report does not run past");
         if (reason.kind === "contained" && reason.reviewed) {
           const { check } = reason, sets = reason.reviewed.map(r => r.figures);
-          if (check.kind !== "report" || reason.reviewed.some(r => r.through === check.report?.period))
+          // A replacement accession can invalidate a review even at the same period.
+          const samePeriod = reason.reviewed.filter(r => r.through === check.report?.period);
+          const replaced = samePeriod.length && check.report ? pastReview(ticker, check.report) : [];
+          if (check.kind !== "report" || samePeriod.some(r => !replaced.some(s => s.figures === r.figures && s.through === r.through)))
             fail(ticker + " carried for reviewed figures its unread report does not run past");
           if (new Set(sets).size !== sets.length || sets.join() !== [...sets].sort().join()) fail(ticker + " duplicate or unsorted reviewed figures");
         }

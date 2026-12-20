@@ -53,6 +53,7 @@ export type Containment = {
   from?: string | null;
   to?: string | null;
   report?: ReportCitation;
+  reconciliation?: { gate: string; period: string };
 };
 /**
  * Why one issuer is not updated this week (owner policy, Dec 20 2026: one company's problem never holds the whole
@@ -182,7 +183,7 @@ export function heldFor(hold: Pick<FilingHold, "events" | "checks"> & Pick<Filin
 function carryFor(carry: Carry): string {
   const kinds = [...new Set(carry.reasons.flatMap(r => r.kind === "identity" ? ["SEC identity"] : r.kind === "override" ? ["mapping"]
     : r.rule || r.reviewed ? [...(r.rule ? ["mapping"] : []), ...(r.reviewed ? ["figure"] : [])] : ["filing data"]))];
-  return kinds.join(" and ") + " review";
+  return series(kinds) + " review";
 }
 /** The hold's reason, as the Terminal note and every surface open it: "Pending SEC review." and the rest. */
 export function pendingReason(hold: Pick<FilingHold, "events" | "checks"> & Pick<FilingHold, "carry">): string {
@@ -354,6 +355,8 @@ export function containmentText(check: Containment): string {
         "into the statements.";
       if (check.subject === "form") return report + " is an amended or transition report, which the model does not read " +
         "automatically. It is not read into the statements.";
+      if (check.reconciliation) return report + " was left unread because a new reconciliation finding (" +
+        check.reconciliation.gate + ", period ended " + day(check.reconciliation.period) + ") awaits review.";
       return report + " could not be read into the statements.";
     }
   }
@@ -366,6 +369,7 @@ const cikName = (cik: string) => "CIK " + Number(cik);
  * model waits for the successor's filings."
  */
 export function carryReasonText(reason: CarryReason): string {
+  if (reason.kind === "contained" && reason.check.reconciliation) return containmentText(reason.check);
   if (reason.kind === "contained" && reason.rule && reason.check.report)
     return "The " + reportLabel(reason.check.report) + " runs past a reviewed mapping rule (" + reason.rule.basis + "), which applies " +
       "through the period ended " + day(reason.rule.through) + "; the statements wait for the rule to be reviewed." +
@@ -459,6 +463,7 @@ export function holdEnds(hold: Pick<FilingHold, "events" | "checks"> & Pick<Fili
     : [...(r.kind === "override" || r.rule ? ["the mapping rule is reviewed for the new statements"] : []),
       ...(r.kind === "contained" && r.reviewed ? ["the " + series(r.reviewed.map(s => REVIEWED_FIGURES[s.figures])) +
         " figures are reviewed for the new statements"] : [])]) ?? [])) ends.push(end);
+  if (hold.checks?.some(c => c.reconciliation)) ends.push("the new reconciliation finding is reviewed");
   if (filed(hold)) ends.push("a reviewer records a decision or a saved 10-Q or 10-K covers a period ending on or after " +
     (hold.events.length > 1 ? "each filing" : "the filing"));
   const checks = hold.checks ?? [];

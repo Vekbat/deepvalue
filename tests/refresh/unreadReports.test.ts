@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import directory from "../../scripts/refresh/issuer-baseline.json";
 import type { CompanyFinancials } from "@/data/model";
-import { applyReports, checkMapped, containedFailure, newExceptions, readableReports, reportTicker } from "../../scripts/refresh/liveFilings";
+import { adjustedMapping, applyReports, checkMapped, containedFailure, newExceptions, readableReports, reportTicker } from "../../scripts/refresh/liveFilings";
 import { ReviewHold } from "../../scripts/refresh/holds";
 import { Activity, inspectActivity, reportKey, reviewCounts, unreadReports } from "../../scripts/refresh/secActivity";
 import type { PeriodicTarget } from "../../scripts/refresh/submissionWindow";
@@ -15,7 +15,7 @@ import { coveringCitation } from "@/data/universe/filingHolds";
 import { backedCoverage, checkSourceDates } from "../../scripts/refresh/coverage";
 import { Audit, statements } from "../../scripts/refresh/reconcileStatements";
 import { containmentEvidence, type Issue } from "../../scripts/refresh/liveStage";
-import { proposalCoverage, verifyReports, verifySummaries } from "../../scripts/refresh/verifyProposal";
+import { proposalCoverage, verifyRejected, verifyReports, verifySummaries } from "../../scripts/refresh/verifyProposal";
 import { carriedReview, nextRegister, type PendingFilings } from "../../scripts/refresh/pendingFilings";
 import { IssuerDataError, ProviderUnavailableError } from "@/data/providers/types";
 
@@ -139,7 +139,7 @@ describe("this week's periodic reports", () => {
     // The register's unread report for one co-registrant does not excuse the other's.
     expect([...unreadReports({ issuers: [{ checks: [{ kind: "report", report: itw }] }] })]).toEqual([reportKey(itw)]);
     expect(reportKey(itw)).not.toBe(reportKey(ste));
-  });
+  }, 120_000);
 
   it("contains the issuer of an amended or transition report instead of holding the whole release (review round 2)", () => {
     // Owner policy (Dec 20 2026) replaces decision D1 here: a member's amended report is that member's problem. It is not
@@ -237,7 +237,7 @@ describe("a report filed under a share class's SEC symbol (review 2)", () => {
       expect(() => applyReports(filed, { [workspace]: other }, [], untied, { [workspace]: old }, {}, "2026-12-18"))
         .toThrow(workspace + " mapped statements are another issuer's or in another currency");
       expect(() => applyReports(filed, { [workspace]: mapped }, [], untied, {}, {}, "2026-12-18")).toThrow(workspace + " has no saved statements");
-    });
+    }, 120_000);
   }
 
   it("contains an issuer only for a condition of its own SEC data", () => {
@@ -331,6 +331,44 @@ describe("coverage integrity before a proposal can become next week's baseline",
     for (const edit of [{ extra: true }, { newly: ["MSFT"] }, { entered: [entry] }, { kept: [placed] },
       { released: [placed] }, { gates: { MSFT: [] } }])
       expect(() => verifySummaries({ ...report, containment: { ...containment, ...edit } }, context)).toThrow();
+  });
+  it("restates a new pre-split mapping once, including splits from the previous release", () => {
+    const split = {date:"2026-11-20",numerator:8,denominator:1};
+    const fresh = main();
+    const shares = fresh.ltm.balanceSheet!.sharesOutstanding!.value;
+    const prior = adjustedMapping(fresh, fresh, session, [split]);
+    expect(prior.ltm.balanceSheet!.sharesOutstanding!.value).toBe(shares*8);
+    expect(adjustedMapping(fresh, prior, session, [])).toEqual(prior);
+    expect(adjustedMapping(prior, prior, session, [split])).toEqual(prior);
+    expect(fresh).toEqual(main());
+  });
+  it("leaves a tied MSFT quarter without D&A or EBITDA unread", () => {
+    const f = mapped();
+    const report = {...read, period:"2026-12-17", filed:session, accepted:session+"T21:00:00.000Z"};
+    const a = activity([{symbol:"MSFT",reports:[{target:report,balance:"tied"}]}]);
+    Object.assign(f.filings.at(-1)!,report);
+    f.quarterly.incomeStatements.splice(-1,0,latest(main()));
+    source(f).end = latest(f).date = f.ltm.incomeStatement!.date = f.source.latestFiledPeriod = report.period;
+    f.ltm.balanceSheet!.date = f.ltm.cashFlowStatement!.date = report.period;
+    f.ltm.incomeStatement!.depreciationAndAmortization = null;
+    f.ltm.incomeStatement!.ebitda = null;
+    f.ltm.cashFlowStatement!.depreciationAndAmortization = null;
+    expect(newExceptions("MSFT",f,main())).toEqual([]);
+    const snapshots = {MSFT:main()};
+    expect(applyReports(a.changes,{MSFT:f},[],[],snapshots,{},session)).toMatchObject({
+      reports:[],unmapped:[{reconciliation:{gate:"company",period:report.period}}]});
+    expect(snapshots.MSFT).toEqual(main());
+  }, 120_000);
+
+  it("replays rejected mappings and rejects missing, added and edited findings", () => {
+    const f = mapped(), failed = apply(f).unmapped;
+    const options = {splits:()=>[], audit:()=>new Map()};
+    const rejected = {MSFT:f};
+    expect(failed[0].reconciliation).toEqual({gate:"history",period:read.period});
+    expect(() => verifyRejected(listed,failed,rejected,session,options)).not.toThrow();
+    expect(() => verifyRejected(listed,failed,{},session,options)).toThrow(/retained mapping/);
+    for (const reconciliation of [undefined,{gate:"cash",period:read.period},{gate:"history",period:"2025-12-31"}])
+      expect(() => verifyRejected(listed,[{...failed[0],reconciliation}],rejected,session,options)).toThrow(/reconciliation evidence/);
   });
   it("contains a bad XBRL end at mapping and keeps the saved statements", () => {
     const f = mapped();

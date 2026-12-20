@@ -26,7 +26,8 @@ export function overLimit(count: number, members: number): boolean {
 }
 
 /** A periodic report this run could not read into an issuer's statements (liveFilings.ts unmappedReports, liveStage.ts). */
-export type Unmapped = { ticker: string; subject: "tie" | "mapping" | "multiple" | "form"; report: NonNullable<Check["report"]> };
+export type Unmapped = { ticker: string; subject: "tie" | "mapping" | "multiple" | "form"; report: NonNullable<Check["report"]>;
+  reconciliation?: Check["reconciliation"] };
 /** The public receipt requires an unmasked HCA valuation. Other issuers keep their prior filings, peers included. */
 export const savedSourceIssue = (ticker: string, text: string): Issue => ({ ticker, text,
   containment: RECEIPT_ISSUERS.includes(ticker) ? null : { kind: "check", subject: SOURCE_DATES } });
@@ -34,7 +35,7 @@ export const savedSourceIssue = (ticker: string, text: string): Issue => ({ tick
 export const unmappedIssue = (row: Unmapped): Issue => ({ ticker: row.ticker,
   text: row.ticker + " " + row.report.form + " " + row.report.accession + " not read into the statements (" + row.subject + ")",
   containment: !RECEIPT_ISSUERS.includes(row.ticker)
-    ? { kind: "report", subject: row.subject, report: row.report } : null });
+    ? { kind: "report", subject: row.subject, report: row.report, ...(row.reconciliation && {reconciliation:row.reconciliation}) } : null });
 
 /**
  * An issue in words: its text without the values this run computed (" (100 -> 112) betas 7"), for every output an operator

@@ -608,6 +608,24 @@ describe("a member PR #44 contains for its own filing data", () => {
     expect(() => verifyCarried({ ...input, contained: {} })).toThrow();
   }, 120_000);
 
+  it("keeps a same-period replacement distinct from a failed provider read", async () => {
+    const target = {...report,cik:"0000315189",period:"2026-08-02",accession:"0000315189-26-990001"};
+    const issue = unread("DE",target);
+    const {register} = await staged([issue]);
+    expect(issuer(register,"DE").carry!.reasons[0]).toMatchObject({
+      reviewed:[{figures:"captive-finance",through:target.period}]});
+    expect(filingCarries(session,[issue],published,none,{}).DE[0]).not.toHaveProperty("reviewed");
+  },120_000);
+
+  it("preserves the actual cause of a filing containment", () => {
+    for (const subject of ["tie","multiple","form"] as const) {
+      const row = {ticker:"DE",subject,report:{...report,cik:"0000315189",form:subject==="form"?"10-K/A":"10-Q",period:"2025-11-02"}};
+      expect(filingCarries(session,[unmappedIssue(row)],published,none).DE).toEqual([
+        {kind:"contained",check:{kind:"report",subject,since:session,report:row.report}}
+      ]);
+    }
+  });
+
   // The same week, run through the whole stage with DE carried: the final reconciliation stopped the release on GIS, ORCL
   // and SNPS, each report needing a reviewed cash exception not on record (reconcileLimits.ts known). SNPS's FY2026 10-K
   // carries its FY2025 unexplained cash movement into a new year; GIS's and ORCL's 10-Qs change the fingerprint of the
@@ -622,6 +640,7 @@ describe("a member PR #44 contains for its own filing data", () => {
     const mapped = structuredClone(old);
     mapped.filings.push({ accession: target.accession, form: target.form, filed: target.filed, accepted: target.accepted });
     const year = { ...structuredClone(old.annual.incomeStatements.at(-1)), date: target.period };
+    year.fiscalYear = 2026;
     year.revenue = { value: year.revenue.value, source: { ...year.revenue.source, filing: mapped.filings.length - 1, start: "2025-11-01", end: target.period } };
     mapped.annual.incomeStatements.push(year);
     mapped.annual.balanceSheets.push({ ...structuredClone(old.annual.balanceSheets.at(-1)), date: target.period });
@@ -633,8 +652,14 @@ describe("a member PR #44 contains for its own filing data", () => {
     expect(backedCoverage(t, mapped, old, [target], session)).toEqual({ covers: { form: "10-K", accession: target.accession, period: target.period } });
     const snapshots = { [t]: old };
     const filed = [{ symbol: t, queue: [], reports: [{ target, balance: "tied" }] }] as unknown as Parameters<typeof applyReports>[0];
-    expect(applyReports(filed, { [t]: mapped }, [], [], snapshots, {}, session)).toEqual({ reports: [],
-      unmapped: [{ ticker: t, subject: "mapping", report: target }] });
+    const result = applyReports(filed, { [t]: mapped }, [], [], snapshots, {}, session);
+    const reconciliation = {gate:"cash",period:target.period};
+    expect(result).toEqual({ reports: [], unmapped: [{ ticker:t, subject:"mapping", report:target, reconciliation }] });
+    const issue = unmappedIssue(result.unmapped[0]);
+    const held = await staged([issue]);
+    const why = issuer(held.register,t) as unknown as FilingHold;
+    expect(holdNote(why,session)).toContain("a new reconciliation finding (cash, period ended Oct 31, 2026) awaits review");
+    expect(holdEnds(why)).toContain("the new reconciliation finding is reviewed");
     expect(JSON.stringify(snapshots[t])).toBe(bytes);
     // Read, it raises a cash finding for the new year that no reviewed exception matches.
     expect(newExceptions(t, mapped, old)).toContain("cash 2026-10-31");

@@ -68,6 +68,35 @@ describe("specialist filing review",()=>{
     expect(()=>verifyLens(lens,lookup)).toThrow(/Captive finance/);
   });
 
+  it("checks GM against the carried Ford close and earnings",()=>{
+    const file:LensFiguresFile=read("reference/lens-figures.json");
+    const peers=read("reference/peer-multiples.json");
+    const ford=peers.companies.F;
+    peers.carried={F:{...ford,carriedAsOf:ford.priceAsOf}};
+    ford.price+=0.01;
+    ford.ebitda*=2;
+    expect(()=>verifyLensMultiples(file,peers)).not.toThrow();
+    peers.carried.F.ebitda*=2;
+    expect(()=>verifyLensMultiples(file,peers)).toThrow(/Ford industrial/);
+  });
+
+  it("uses the carried release's rate for Ford Credit",async()=>{
+    const {exArmPeer}=await import("../../scripts/universe/lens-figures");
+    const store=await import("@/data/universe/carried");
+    const F=read("reference/peer-multiples.json").companies.F;
+    const company=readFileSync("src/data/demo/F.json","utf8");
+    const riskFree=read("reference/yields.json").USD;
+    const carried=vi.spyOn(store,"loadCarried").mockResolvedValue({schema:1,asOf:F.priceAsOf,
+      issuers:{F:{company,riskFree,row:{ticker:"F"}}}});
+    try {
+      const entry={...F,carriedAsOf:F.priceAsOf};
+      const ke=async()=>Number(/ke ([0-9.]+)%/.exec((await exArmPeer(null,"F",entry))!.exArm!)?.[1]);
+      const prior=await ke();
+      riskFree.value+=0.01;
+      expect(await ke()).toBeCloseTo(prior+1,2);
+    } finally {carried.mockRestore();}
+  });
+
   it("holds changed Ford Credit filing words and stale peer dates or multiples",()=>{
     const file:LensFiguresFile=read("reference/lens-figures.json");
     const peers=read("reference/peer-multiples.json");

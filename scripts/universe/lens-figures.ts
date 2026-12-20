@@ -31,6 +31,7 @@ import { isSession, lastSession, shift } from "../../src/data/reference/exchange
 import { FORD_CREDIT_PERIOD, verifyLens } from "../refresh/disclosures";
 import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials } from "../../src/data/model";
+import { loadCarried } from "../../src/data/universe/carried";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
 import { EdgarClient } from "../../src/data/providers/edgar/client";
 import { FilingInstanceReader, type InstanceFact } from "../../src/data/providers/edgar/instance";
@@ -2049,16 +2050,16 @@ function frozenFordCredit(date: string) {
  * cost of equity and terminal growth from its DCF), over its EBITDA as the models use it less the arm's pre-tax income
  * and depreciation. The same split as the captive's own.
  */
-async function exArmPeer(client: CachedClient | null, ticker: keyof typeof PEER_ARMS, entry: PeerEntry): Promise<CaptivePeer | null> {
+export async function exArmPeer(client: CachedClient | null, ticker: keyof typeof PEER_ARMS, entry: PeerEntry): Promise<CaptivePeer | null> {
   const arm = PEER_ARMS[ticker];
   // A carried peer's figures are its last good release's company file (src/data/universe/carried.json), as its entry's.
-  const text = entry.carriedAsOf
-    ? (JSON.parse(await readFile(fileURLToPath(new URL("../../src/data/universe/carried.json", import.meta.url)), "utf8")) as
-      { issuers: Record<string, { company: string }> }).issuers[ticker]?.company
-    : await readFile(`${DEMO_DIR}${ticker}.json`, "utf8");
-  if (!text) throw Error(ticker + " is carried without its published company file");
+  const carried = entry.carriedAsOf ? (await loadCarried()).issuers[ticker] : undefined;
+  if (entry.carriedAsOf && (!carried?.company || !carried.riskFree))
+    throw Error(ticker + " is carried without its published company file and rate");
+  const text = carried?.company ?? await readFile(`${DEMO_DIR}${ticker}.json`, "utf8");
   const snapshot = JSON.parse(text) as CompanySnapshot;
-  const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
+  const data = await assembleWorkspace(snapshot.financials, snapshot.quote,
+    { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true }, { carriedRate: carried?.riskFree });
   const financials = adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments);
   const wacc = evaluate(financials, snapshot.quote, data.defaults).dcf.base.wacc;
   const ke = wacc.costOfEquity;

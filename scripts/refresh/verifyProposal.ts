@@ -16,12 +16,17 @@ import { pastReviewText } from "./reviewedFigures";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
-import { type Carry, carryKey, type CarryReason, Check, checkKey, nextRegister, PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
+import { type Carry, carryKey, type CarryReason, Check, Reconciliation, checkKey, nextRegister, PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
 import { requiredOutsidePeers } from "../capture-peers";
 import { containmentEvidence, type Issue, reviewChanges } from "./liveStage";
 import { type Decision, type Unmapped, savedSourceIssue, unmappedIssue, verifyContainment, verifyGates } from "./containment";
 import { PeriodicEntry, type PeriodicTarget } from "./submissionWindow";
-import { readableReports, reportTicker } from "./liveFilings";
+import type { CompanyFinancials } from "../../src/data/model";
+import { applyMarketSplits } from "../universe/prices";
+import { betaHistoryRequest, measureBeta, snapshotLeverage } from "../universe/betas";
+import { marketQuote, usMarketSecurity, validateMarketHistory, type MarketHistory } from "./marketData";
+import { auditMapped } from "./mappingAudit";
+import { applyReports, readableReports, reportTicker, type Updates } from "./liveFilings";
 import { backedStatements, type Coverage } from "./coverage";
 import { type Activity, activityCounts, reportKey, reviewCounts, windowComplete } from "./secActivity";
 import { carryReasons, type CarrySources, filingCarries, verifyCarried } from "./carried";
@@ -232,7 +237,7 @@ export async function verifyDerivedRegister(register:PendingFilings,input:{sessi
  * issuer the candidate saves no statements for.
  */
 export function verifyReports(activity:Activity,read:readonly PeriodicTarget[],failed:readonly Unmapped[],
-  saved:(ticker:string)=>ReadonlySet<string>|null):Unmapped[] {
+  saved:(ticker:string)=>ReadonlySet<string>|null,company?:(ticker:string)=>SavedStatements|null):Unmapped[] {
   const {counts}=reviewCounts(activity);
   const filings=z.array(PeriodicEntry).parse(read);
   assert(!counts.interrupted && !counts["not-requested"],"Unreconciled periodic reports: a review was interrupted or not requested");
@@ -254,7 +259,8 @@ export function verifyReports(activity:Activity,read:readonly PeriodicTarget[],f
   // period they were reviewed against (reviewedFigures.ts pastReview): a report past either is never read, whatever the
   // candidate's statements cite. Checked here on its own, not taken from the stage.
   for(const [id,report] of readableBy) {
-    const past=pastRule(reportTicker(report),report.reports[0].target) ?? pastReviewText(reportTicker(report),report.reports[0].target);
+    const past=pastRule(reportTicker(report),report.reports[0].target) ?? pastReviewText(reportTicker(report),report.reports[0].target,
+      !failures.has(id) ? company?.(reportTicker(report)) as CompanyFinancials|undefined : undefined);
     assert(!past || failures.has(id),past+", but the candidate reads it");
   }
   // Read: exactly the readable reports that did not fail, each once.
@@ -280,7 +286,8 @@ export function verifyReports(activity:Activity,read:readonly PeriodicTarget[],f
  * report verifyReports accepted as read (`read`, by issuer and accession), with the SEC's own metadata, never the
  * evidence's copy. What a candidate's coverage may advance to (coverage.ts backedCoverage).
  */
-export function reportsRead(activity:Activity,read:readonly {cik:string;accession:string}[]):Map<string,PeriodicTarget[]> {
+export function reportsRead(activity:Activity,read:readonly {cik:string;accession:string}[],
+  company?:(ticker:string)=>SavedStatements|null):Map<string,PeriodicTarget[]> {
   const reading=new Set(read.map(reportKey));
   const byTicker=new Map<string,PeriodicTarget[]>();
   for(const report of readableReports(activity.changes).reports) {
@@ -288,7 +295,7 @@ export function reportsRead(activity:Activity,read:readonly {cik:string;accessio
     if(!reading.has(reportKey(target))) continue;
     // Coverage never advances on a report past a reviewed mapping rule (pastRule) or reviewed figures (pastReview),
     // however it got here.
-    const past=pastRule(reportTicker(report),target) ?? pastReviewText(reportTicker(report),target);
+    const past=pastRule(reportTicker(report),target) ?? pastReviewText(reportTicker(report),target,company?.(reportTicker(report)) as CompanyFinancials|undefined);
     assert(!past,past+", but the candidate reads it");
     byTicker.set(reportTicker(report),[...byTicker.get(reportTicker(report)) ?? [],target]);
   }
@@ -304,7 +311,7 @@ export function reportsRead(activity:Activity,read:readonly {cik:string;accessio
 export function proposalCoverage(input:{activity:Activity;read:readonly {cik:string;accession:string}[];
   candidate:(ticker:string)=>SavedStatements|null;published:(ticker:string)=>SavedStatements|null;session:string;
   tickers:readonly string[];savedIssues?:Issue[]}):Statements {
-  const read=reportsRead(input.activity,input.read);
+  const read=reportsRead(input.activity,input.read,input.candidate);
   const coverage=backedStatements({candidate:input.candidate,published:input.published,read:ticker=>read.get(ticker) ?? [],
     session:input.session,invalidSaved:input.savedIssues ? (ticker,reason)=>input.savedIssues!.push(savedSourceIssue(ticker,reason)) : undefined});
   for(const ticker of [...new Set([...input.tickers,...read.keys()])].sort()) coverage(ticker);
@@ -414,7 +421,8 @@ export function verifyWithheld(activity:Activity,prior:PendingFilings,listed:rea
   return withheld;
 }
 
-const unread=z.strictObject({ticker:z.string(),subject:z.enum(["tie","mapping","multiple","form"]),report:PeriodicEntry});
+const unread=z.strictObject({ticker:z.string(),subject:z.enum(["tie","mapping","multiple","form"]),report:PeriodicEntry,
+  reconciliation:Reconciliation.optional()});
 const entered=z.strictObject({ticker:z.string(),check:Check});
 const explained=entered.extend({reason:z.string()});
 export const ContainmentEvidence=z.strictObject({
@@ -425,7 +433,14 @@ export const ContainmentEvidence=z.strictObject({
 // Keep the envelope closed. The step-specific checks below verify the contents of the other receipts.
 const hash=z.string().regex(/^[0-9a-f]{64}$/);
 const strings=z.array(z.string());
+const security=z.string().regex(/^(?:[A-Z][A-Z0-9-]{0,9}|\^GSPC)$/);
+const MappingEvidence=z.strictObject({
+  failed:z.array(z.strictObject({ticker:security,subject:z.literal("mapping"),report:PeriodicEntry})),
+  rejected:z.record(security,z.custom<CompanyFinancials>(v=>!!v && typeof v==="object")),
+  hashes:z.record(security,hash),histories:z.record(security,z.custom<MarketHistory>(v=>!!v && typeof v==="object")),
+});
 export const ProposalEvidence=z.strictObject({
+  mapping:MappingEvidence,
   durationMs:z.int().nonnegative(),run:Run,snapshot:MarketManifest,prior:MarketManifest,tree:commit,pathsHash:hash,
   changes:z.array(z.strictObject({path:z.string(),sha256:hash})),counts:z.unknown(),details:z.unknown(),regression:z.unknown(),
   withheld:strings,events:hash,eventReviews:z.array(z.unknown()),inputs:hash,market:hash,sec:hash,rates:z.unknown(),
@@ -453,6 +468,24 @@ export function verifySummaries(report:{details:unknown;released:unknown;finding
     containmentEvidence(contained,unmapped,gates,priorRegister,register),"Containment summary differs");
 }
 
+/** Replay the same rejected mappings in isolation. Only the SEC reader's own failures lack a
+ * mapped statement. Neither a claimed gate nor the register supplies the result of this check. */
+export function verifyRejected(activity:Activity,unmapped:Unmapped[],rejected:Updates,session:string,
+  options:NonNullable<Parameters<typeof applyReports>[7]>) {
+  const {reports}=readableReports(activity.changes);
+  const failed=unmapped.filter(u=>u.subject==="mapping" && Object.hasOwn(rejected,u.ticker));
+  for(const row of unmapped) if(row.reconciliation)
+    assert(failed.includes(row),row.ticker+" reconciliation without a retained mapping");
+  const selected=reports.filter(r=>Object.hasOwn(rejected,reportTicker(r)));
+  const snapshots:Updates={},outside:Updates=JSON.parse(readFileSync("src/data/reference/outside-filings.json","utf8"));
+  for(const report of selected) {
+    const t=reportTicker(report);
+    if(!Object.hasOwn(outside,t)) snapshots[t]=JSON.parse(readFileSync("src/data/demo/"+t+".json","utf8")).financials;
+  }
+  const replay=applyReports(selected,rejected,[],[],snapshots,outside,session,options);
+  assert.deepEqual(replay,{reports:[],unmapped:failed},"Rejected mappings differ from their reconciliation evidence");
+}
+
 // Runs on the unmodified trusted main checkout, without a write token.
 // The upstream job binds the evidence and the complete patch independently.
 async function main() {
@@ -462,7 +495,18 @@ async function main() {
   const bytes=readFileSync(join(home,"proposal","evidence.json"));
   assert.equal(sha(bytes),env.EVIDENCE);
   const report=JSON.parse(bytes.toString());
-  const {run,snapshot,prior:previous,containment}=ProposalEvidence.parse(report);
+  const {run,snapshot,prior:previous,containment,mapping}=ProposalEvidence.parse(report);
+  const {rejected,histories,hashes}=mapping;
+  assert.equal(digest(hashes),report.market,"Mapping market differs from the captured market");
+  for(const u of containment.failed) if(u.reconciliation)
+    assert(histories[u.ticker] && histories["^GSPC"],u.ticker+" missing reconciliation market evidence");
+  for(const [t,h] of Object.entries(histories)) {
+    assert.equal(digest(h),hashes[t],t+" history differs from the mapping evidence");
+    validateMarketHistory(betaHistoryRequest(usMarketSecurity(t),snapshot.date),h);
+  }
+  const splits=Object.entries(histories).map(([ticker,h])=>({ticker,events:h.splits.filter(e=>e.date>previous.date)}))
+    .filter(s=>s.events.length);
+  assert.deepEqual(splits,report.splits,"Share splits differ from the captured histories");
   assert.equal(snapshot.id,env.SNAPSHOT);
   assert.equal(run.base,env.GITHUB_SHA);
   assert.equal(run.runId,env.GITHUB_RUN_ID);
@@ -521,7 +565,12 @@ async function main() {
     return outside[ticker] ?? null;
   };
   const onMain=(ticker:string):SavedStatements|null=>{
-    if(members.includes(ticker)) return JSON.parse(readFileSync("src/data/demo/"+ticker+".json","utf8")).financials;
+    if(members.includes(ticker)) {
+      const old=JSON.parse(readFileSync("src/data/demo/"+ticker+".json","utf8"));
+      const events=splits.find(s=>s.ticker===ticker)?.events;
+      if(events) applyMarketSplits(old,events,snapshot.date);
+      return old.financials;
+    }
     published??=JSON.parse(readFileSync("src/data/reference/outside-filings.json","utf8")) as Record<string,SavedStatements>;
     return published[ticker] ?? null;
   };
@@ -532,8 +581,41 @@ async function main() {
   const unmapped=verifyReports(sec.activity,report.filings,containment.failed,ticker=>{
     const saved=company(ticker);
     return saved ? new Set(saved.filings.map(f=>f.accession)) : null;
-  });
+  },company);
   assert.deepEqual(containment.unmapped,unmapped,"The reports not read differ from the SEC activity's");
+  // A provider failure has no mapped statements. Every other rejection must be replayable.
+  const readable=new Set(readableReports(sec.activity.changes).reports.map(r=>reportKey(r.reports[0].target)));
+  assert.deepEqual(unmapped.filter(u=>readable.has(reportKey(u.report)) && !Object.hasOwn(rejected,u.ticker)),
+    mapping.failed,"Missing rejected mapping or changed provider failure");
+  verifyRejected(sec.activity,unmapped,rejected,snapshot.date,{
+    splits:t=>histories[t]?.splits ?? [],
+    audit:trial=>{
+      if(!Object.keys(trial).length) return new Map();
+      const scratch=mkdtempSync(join(home,"mapping-"));
+      try {
+        const root=checkoutTree(tree,scratch);
+        // Restore the pre-decision register. Regenerate hypothetical betas from the rejected
+        // statements, since the committed candidate uses the last good leverage for these issuers.
+        for(const path of ["universe/pending-filings","universe/carried"])
+          writeFileSync(join(root,"src/data/"+path+".json"),readFileSync("src/data/"+path+".json"));
+        const path=join(root,"src/data/reference/betas.json");
+        const data=JSON.parse(readFileSync(path,"utf8"));
+        for(const [t,financials] of Object.entries(trial)) {
+          const request=betaHistoryRequest(usMarketSecurity(t),snapshot.date);
+          const quote=marketQuote(request,histories[t]);
+          assert.deepEqual(quote,show("src/data/demo/"+t+".json").quote);
+          const measured=measureBeta(request,histories[t],histories["^GSPC"],snapshotLeverage({financials,quote}));
+          if(measured.status==="measured") data.betas[t]=measured.beta;
+          else delete data.betas[t];
+        }
+        writeFileSync(path,JSON.stringify(data));
+        return auditMapped(trial,undefined,root);
+      } finally { rmSync(scratch,{recursive:true,force:true}); }
+    },
+  });
+  for(const issuer of register.issuers) if(issuer.carry)
+    assert(JSON.stringify(company(issuer.ticker))===JSON.stringify(onMain(issuer.ticker)),
+      issuer.ticker+" carried with changed statements");
   // What every hold, note and unread report's containment may expire on: the candidate's coverage only where main's
   // statements or a report read this week, as the SEC activity lists it, back it, and every figure's dates possible.
   const savedIssues:Issue[]=[];
@@ -559,7 +641,7 @@ async function main() {
   // the rest of the register, and the issuers newly carried count toward the containment limit with the newly contained.
   // A member contained for its own filing data is carried too (carried.ts filingCarries), derived here from the reports
   // not read and the source dates of the statements, as this verifier finds them, with the backed coverage.
-  const filingContained=filingCarries(snapshot.date,[...unmapped.map(unmappedIssue),...savedIssues],priorRegister,coverage);
+  const filingContained=filingCarries(snapshot.date,[...unmapped.map(unmappedIssue),...savedIssues],priorRegister,coverage,rejected);
   const carried=await verifyCarriedRelease({tree,session:snapshot.date,register,priorRegister,sec,periods,contained:filingContained});
   verifyCarriedEvidence(report.carried,members,company,{newly:carried.newly,issuers:Object.keys(carried.carries),
     contained:Object.keys(filingContained)});

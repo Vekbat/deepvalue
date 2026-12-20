@@ -20,7 +20,7 @@ import { Activity } from "../../scripts/refresh/secActivity";
 import type { PeriodicTarget } from "../../scripts/refresh/submissionWindow";
 import { proposalCoverage, verifyReports } from "../../scripts/refresh/verifyProposal";
 import { pastRule } from "../../scripts/refresh/overrideGuards";
-import { carryReasonText, holdEnds, REVIEWED_FIGURES } from "@/data/universe/filingHolds";
+import { coveringReport, heldFor, carryReasonText, holdEnds, REVIEWED_FIGURES } from "@/data/universe/filingHolds";
 import { CarryReason } from "../../scripts/refresh/pendingFilings";
 
 const main = (t: string): CompanyFinancials => JSON.parse(readFileSync(join("src/data/demo", t + ".json"), "utf8")).financials;
@@ -114,6 +114,27 @@ describe("the rule against the checks it keeps from stopping the release", () =>
   // when reading it would fail a check. On e020512b the stage read all of them.
   const tickers = [...new Set([...REVIEWED_WINDOW.map(r => r[0]), "F", "APD", ...Object.keys(affiliateRows),
     ...REVIEWED_TEXT_FILES.flatMap(f => verifyText(f, textFiles[f]).map(x => x.ticker))])].sort();
+  it("accepts every saved covering report including the historical HST special", () => {
+    expect(tickers.filter(t => pastReview(t, coveringReport(main(t))!).length)).toEqual([]);
+    for (const t of tickers) {
+      const current = main(t);
+      expect(pastReview(t, coveringReport(current)!, current), t).toEqual([]);
+    }
+  });
+  it("checks accessions and actual annual dates, including a short transition year", () => {
+    for (const t of ["DE", "ADM", "APD"]) {
+      const report = { ...coveringReport(main(t))!, accession: "0000000001-26-990001" };
+      expect(pastReview(t, report), t).toHaveLength(1);
+    }
+    const de = main("DE");
+    de.annual.balanceSheets.at(-1)!.date = "2025-11-03";
+    expect(pastReview("DE", coveringReport(de)!, de)).toHaveLength(1);
+    const transition = read(main("O"), "10-K", "2026-06-30");
+    transition.filings.at(-1)!.form = "10-KT";
+    const q = read(transition, "10-Q", "2026-09-30");
+    expect(checksFail("O", q)).toBe(true);
+    expect(pastReview("O", {form:"10-Q",period:"2026-09-30"}, q)).toHaveLength(3);
+  });
   it("agrees with them for every such issuer's next 10-Q and 10-K", () => {
     const disagree: string[] = [];
     for (const t of tickers) {
@@ -180,6 +201,13 @@ describe("the carry's words and register entry", () => {
     expect(carryReasonText({ kind: "contained", check, rule: { basis: "basis", through: "2026-08-02" },
       reviewed: [{ figures: "affiliate", through: "2026-08-02" }] }))
       .toMatch(/the statements wait for the rule to be reviewed\. The reviewed equity-method affiliate figures apply through the period ended Aug 2, 2026 and await re-review\.$/);
+  });
+
+  it("joins three kinds of review as a series", () => {
+    expect(heldFor({events:[],carry:{since:check.since,from:null,reasons:[
+      {kind:"identity",symbol:"DE",cik:deere.cik,listed:[],filing:null},
+      {kind:"contained",check,rule:{basis:"basis",through:"2026-08-02"},reviewed:[{figures:"affiliate",through:"2026-08-02"}]}
+    ]}})).toBe("SEC identity, mapping and figure review");
   });
 
   it("says when a carry past several sets ends", () => {

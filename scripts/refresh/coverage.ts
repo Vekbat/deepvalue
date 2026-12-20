@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { IssuerDataError } from "../../src/data/providers/types";
-import { coveringCitation, coveringReport, type SavedStatements, type StatementBasis } from "../../src/data/universe/filingHolds";
+import { coveringCitation, type SavedStatements, type StatementBasis } from "../../src/data/universe/filingHolds";
 import type { PeriodicTarget } from "./submissionWindow";
 
 export type Coverage = Pick<StatementBasis, "covers">;
@@ -46,11 +46,9 @@ export function backedCoverage(ticker: string, candidate: SavedStatements | null
   const citation = coveringCitation(candidate);
   const covers = citation?.covers ?? null;
   if (!read.length) {
-    // A split can restate per-share amounts without a filing. It cannot change the filing basis.
-    if (!published || candidate.identity.cik !== published.identity.cik || !isDeepStrictEqual(candidate.filings, published.filings) ||
-        !isDeepStrictEqual(covers, coveringReport(published)) || candidate.source?.latestFiledPeriod !== published.source?.latestFiledPeriod ||
-        candidate.ltm.incomeStatement?.date !== published.ltm.incomeStatement?.date)
-      throw Error(ticker + " changed its filing basis without a report read this week");
+    // The verifier supplies main's statements with the independently replayed splits already applied.
+    if (!published || JSON.stringify(candidate) !== JSON.stringify(published))
+      throw Error(ticker + " changed its filing basis or figures without a report read this week");
     return { covers };
   }
   const [report] = read;
