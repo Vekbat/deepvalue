@@ -28,30 +28,50 @@ describe("Refresh financial reconciliation", () => {
       expect(limit.owner && limit.period && limit.recheck && limit.fields?.length).toBeTruthy();
     }
     const bad = structuredClone(screen);
-    const row = (t: string) => bad.rows.find(r => r.ticker === t)!;
-    row("APD").price! += .01;
-    row("GM").enterprise = -1;
-    row("HCA").marketCap! /= 1e6;
-    row("NVDA").valuation!.dcf! += .01;
-    row("LVS").evEbitda! *= 2;
-    row("JPM").priceEarnings! *= .5;
-    row("HIG").value! += .10;
-    row("HST").priceToFfo! -= .01;
-    row("APO").value! -= .01;
-    bad.rows = bad.rows.filter(r => r.ticker !== "MSFT");
+    // A hold masks the model, so corrupt distinct open rows for the individual gates.
+    type Row = typeof bad.rows[number];
+    const used = new Set<string>();
+    const select = (kind: Row["kind"], eligible: (row: Row) => boolean) => {
+      const row = bad.rows.find(r => r.kind === kind && r.state !== "closed" &&
+        !filingHold(r.ticker) && !used.has(r.ticker) && eligible(r));
+      if (!row) throw Error("No open " + kind + " row for " + eligible);
+      used.add(row.ticker);
+      return row;
+    };
+    const price = select("operating", r => r.price != null);
+    price.price! += .01;
+    const enterprise = select("operating", r => r.enterprise != null);
+    enterprise.enterprise! += 1e6;
+    const cap = select("operating", r => !!r.marketCap);
+    cap.marketCap! /= 1e6;
+    const dcf = select("operating", r => r.valuation?.dcf != null);
+    dcf.valuation!.dcf! += .01;
+    const multiple = select("operating", r => !!r.evEbitda);
+    multiple.evEbitda! *= 2;
+    const bank = select("bank", r => !!r.priceEarnings);
+    bank.priceEarnings! *= .5;
+    const insurer = select("insurer", r => r.value != null);
+    insurer.value! += .10;
+    const reit = select("reit", r => r.priceToFfo != null);
+    reit.priceToFfo! -= .01;
+    const parts = select("parts", r => r.value != null);
+    parts.value! -= .01;
+    const missing = select("operating", () => true);
+    bad.rows = bad.rows.filter(r => r !== missing);
+    // An otherwise valid published row with a changed note fails the publication check alone.
+    const publication = bad.rows.find(r => r.state !== "closed" && filingHold(r.ticker)) ??
+      select("operating", () => true);
+    publication.note = "Invalid publication";
     const failed = await reconcile(bad);
     expect(failed.ok).toBe(false);
-    // A withheld issuer's published row must be exactly its masked model row, so any change to it fails that gate
-    // first (src/data/universe/pending-filings.json may hold any of these in a given week; the Dec 18 register held APD,
-    // LVS and NVDA). The audit then reads the issuer's own model row, so a changed price fails only that gate. A missing
-    // row fails the company gate, held or not.
-    const gate = (ticker: string, name: string) =>
-      ticker + "/" + (name !== "company" && filingHold(ticker) ? "filing hold" : name);
-    const price = (ticker: string) => ticker + "/" + (filingHold(ticker) ? "filing hold" : "company");
-    expect(failed.issues.map(i => i.ticker + "/" + i.gate)).toEqual(expect.arrayContaining([
-      price("APD"),gate("GM","enterprise"),gate("HCA","marketCap"),gate("NVDA","dcf"),gate("LVS","evEbitda"),
-      gate("JPM","earnings.multiple"),gate("HIG","headline"),gate("HST","ffo.multiple"),gate("APO","headline"),
-      gate("MSFT","company"),
+    const finding = (row: Row, gate: string, reason?: string) =>
+      expect.objectContaining({ ticker: row.ticker, gate, ...(reason && { reason }) });
+    expect(failed.issues).toEqual(expect.arrayContaining([
+      finding(price, "company", "Missing, stale or inconsistent quote"), finding(enterprise, "enterprise"),
+      finding(cap, "marketCap"), finding(dcf, "dcf"), finding(multiple, "evEbitda"),
+      finding(bank, "earnings.multiple"), finding(insurer, "headline"), finding(reit, "ffo.multiple"),
+      finding(parts, "headline"), finding(missing, "company", "Missing covered company or Terminal row"),
+      finding(publication, "filing hold", "Published row differs from the model"),
     ]));
   }, 120_000);
 

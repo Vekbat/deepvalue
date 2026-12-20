@@ -45,6 +45,8 @@ import {
 } from "@/workspace/kinds/operating";
 import { evaluate } from "@/workspace/model";
 import { dec8, median } from "../../helpers/specialist";
+import { carriedIssuer } from "@/data/universe/carried";
+import { publishedPeers } from "../../helpers/publishedPeers";
 import peerFile from "@/data/reference/peer-multiples.json";
 import { marketFor } from "../../fixtures/dec2026";
 
@@ -55,15 +57,17 @@ const { assembleWorkspace } = await import("@/workspace/load");
 const snapshotOf = (ticker: string) =>
   JSON.parse(readFileSync(new URL(`../../../src/data/demo/${ticker}.json`, import.meta.url), "utf8")) as { financials: CompanyFinancials; quote: MarketQuote | null };
 
-async function workspace(ticker: string) {
-  const snapshot = snapshotOf(ticker);
-  const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
+async function workspace(ticker: string, asPeer = false) {
+  const carried = asPeer ? await carriedIssuer(ticker) : null;
+  const snapshot = carried?.snapshot ?? snapshotOf(ticker);
+  const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true }, { carriedRate: carried?.riskFree });
   const financials = adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments);
   const results = evaluate(financials, snapshot.quote, data.defaults);
   const price = snapshot.quote?.price ?? null;
   const wacc = results.dcf.base.wacc;
   return {
     snapshot,
+    carriedRate: carried?.riskFree,
     data,
     results,
     price,
@@ -181,13 +185,17 @@ describe("the captives' sum of the parts", () => {
     expect(old.justified!.toFixed(2)).toBe("1.88");
     expect(old.value).toBe(1.6);
 
-    const { results, data, snapshot } = await workspace("F");
-    const { riskFree, beta, premium, growth } = marketFor("F", tax);
+    const { results, data, snapshot, carriedRate } = await workspace("F", true);
+    const market = marketFor("F", tax);
+    const { beta, premium } = market;
+    const riskFree = carriedRate?.value ?? market.riskFree;
+    const growth = Math.max(0, Math.min(0.025, riskFree));
     const ke = Math.max(riskFree + beta * premium, riskFree + 0.007 + 0.02);
     expect(results.dcf.base.wacc.costOfEquity).toBeCloseTo(ke, 12);
     expect(data.defaults.dcf.terminalGrowthRate).toBe(growth);
     const multiple = captiveFiguresFor("GM")!.multiple;
-    expect(multiple.priceDate).toBe(snapshot.quote!.asOf);
+    expect(multiple.priceDate).toBe(peerFile.priceDate);
+    expect(publishedPeers(peerFile).F.priceAsOf).toBe(snapshot.quote!.asOf);
     const ford = multiple.eligible.find(peer => peer.ticker === "F")!;
     const justified = (roe - growth) / (ke - growth);
     const book = Math.min(1.6, Math.max(0.8, justified));
@@ -206,7 +214,7 @@ describe("the captives' sum of the parts", () => {
     // the unpriced capture kept), put its EV / EBITDA at 5.89x, not 5.69x.
     const old = decemberGm();
     expect(old.exCaptiveMedian).toBe(5.89);
-    const { TSLA, APTV, BWA, F } = peerFile.companies;
+    const { TSLA, APTV, BWA, F } = publishedPeers(peerFile);
     const now = autoMultiples({ TSLA: TSLA.price, APTV: APTV.price, BWA: BWA.price, F: F.price });
     expect(mult.exCaptiveMedian).toBe(median([now.TSLA, now.APTV, now.BWA]));
     expect(mult.value).toBe(now.F);

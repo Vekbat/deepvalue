@@ -85,15 +85,31 @@ it("uses published MET for today's APO and freezes the prior parts peer figures 
     const company = JSON.stringify(saved);
     const row = { ticker, price: saved.quote.price };
     store.issuers[ticker] = { company, row, riskFree: DEC8_RATE, ...(ticker === "MET" ? {} : { partsFigures: original[ticker].figures }) };
+    register.issuers = register.issuers.filter((i: { ticker: string }) => i.ticker !== ticker);
     register.issuers.push({ ticker, events: [], carry: { since: RELEASE, from: { asOf: DEC8, snapshot: sha(company), row: digest(row) },
       reasons: [{ kind: "identity", symbol: ticker, cik: saved.financials.identity.cik, listed: [], filing: null }] } });
+    register.issuers.sort((a: { ticker: string }, b: { ticker: string }) => a.ticker.localeCompare(b.ticker));
     write(pending, register);
     write(carried, store);
   };
-  add("MET", 2);
+  // Move MET through the middle pair of the other four. A fixed multiplier can
+  // leave the median unchanged and fail to detect use of MET's current price.
+  const before = read(peers);
+  const others = ["AFL", "GL", "PFG", "PRU"].map(t => {
+    const peer = before.carried?.[t] ?? original[t];
+    return peer.figures.priceToBookExAoci as number;
+  }).sort((a, b) => a - b);
+  const met = original.MET.figures.priceToBookExAoci;
+  const middle = (values: number[]) => values.sort((a, b) => a - b)[2];
+  const current = middle([...others, met]);
+  const multiplier = current > others[1] ? others[1] / (2 * met) : 2 * others[2] / met;
+  const expected = middle([...others, met * multiplier]);
+  expect(expected).not.toBeCloseTo(current, 9);
+  add("MET", multiplier);
   script("scripts/universe/peer-multiples.ts");
-  // Doubling MET's multiple moves the five-company median from MET to GL.
-  expect.soft(read(peers).companies.APO.figures.ownedInsurerMultiple).toBe(original.GL.figures.priceToBookExAoci);
+  const rebuilt = read(peers);
+  expect(rebuilt.carried.MET.figures.priceToBookExAoci).toBeCloseTo(met * multiplier, 9);
+  expect(rebuilt.companies.APO.figures.ownedInsurerMultiple).toBeCloseTo(expected, 9);
   add("APO", 1);
   add("KKR", 1);
   script("scripts/universe/peer-multiples.ts");

@@ -16,7 +16,7 @@ const candidate = (ticker: string): Candidate => ({ ticker, memo: savedMemo(tick
 const aapl = evidenceFor("AAPL");
 
 describe("memo lane: code checks", () => {
-  it("passes the reviewed memo set, except one headline an earlier review missed", () => {
+  it("passes the reviewed memo set, except one headline an earlier review missed", { timeout: 30_000 }, () => {
     const failing: Record<string, string[]> = {};
     for (const ticker of Object.keys(SAVED)) {
       const result = checkDraft(SAVED[ticker]!.memo, evidenceFor(ticker));

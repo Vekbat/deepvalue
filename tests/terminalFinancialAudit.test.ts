@@ -2,6 +2,9 @@ import { betaAtClose, REGRESSION_BETAS as betas } from "@/data/reference/betas";
 import { periodClosed } from "@/data/reference/closedPeriods";
 import { isSession } from "@/data/reference/exchangeCalendar";
 import { comparisonGroups, historicalRows } from "./helpers/comparisons";
+import { publishedPeers } from "./helpers/publishedPeers";
+import { publishedSnapshot } from "@/data/universe/carried";
+import frozenPpg from "./fixtures/dec11/PPG.json";
 import { dec8 } from "./fixtures/dec2026";
 import { describe, expect, it, vi } from "vitest";
 import prices from "@/data/reference/peer-multiples.json";
@@ -23,9 +26,10 @@ describe("December 2026 saved financial audit", () => {
     const { APD } = prices.companies;
     // IFF's annual and interim reporting bases do not match.
     const eligible = savedPeers.APD.tickers.filter(t => t !== "IFF");
-    expect(prices.companies.IFF.exclusion).toBeTruthy();
+    const published = publishedPeers(prices);
+    expect(published.IFF.exclusion).toBeTruthy();
     const peers = eligible.map((ticker) => {
-      const p = prices.companies[ticker as keyof typeof prices.companies];
+      const p = published[ticker as keyof typeof prices.companies];
       if (!p.price || !p.dilutedShares || !p.ebitda || p.netDebtAndOtherClaims == null) throw new Error(ticker);
       return {
         ticker,
@@ -66,8 +70,8 @@ describe("December 2026 saved financial audit", () => {
 
   it("reconciles the PPG screen and counts positive operating valuations strictly straddling the close", async () => {
     const rows = await screenRows();
-    const p = prices.companies.PPG;
-    const [prior, current] = ppg.financials.annual.incomeStatements.slice(-2);
+    const p = publishedPeers(prices).PPG;
+    const [prior, current] = frozenPpg.financials.annual.incomeStatements.slice(-2);
     expect(current.date).toBe("2025-12-31");
     expect(prior.date).toBe("2024-12-31");
     const growth = current.revenue.value / prior.revenue.value - 1;
@@ -75,11 +79,15 @@ describe("December 2026 saved financial audit", () => {
     const frozen = dec8Inputs.PPG;
     const priorEv = frozen.price * frozen.dilutedShares + frozen.netDebtAndOtherClaims;
     expect((priorEv / frozen.ebitda).toFixed(2)).toBe("11.77");
-    expect(p.price).toBe(ppg.quote.price);
+    const published = await publishedSnapshot("PPG");
+    if (published.quote) expect(p.price).toBe(published.quote.price);
+    const [before, latest] = published.financials.annual.incomeStatements.slice(-2);
+    const publishedGrowth = latest.revenue!.value / before.revenue!.value - 1;
     expect((100 * growth).toFixed(2)).toBe("0.19");
     const row = rows.find((r) => r.ticker === "PPG");
-    expect(row?.evEbitda).toBeCloseTo(ev / p.ebitda, 2);
-    expect(row?.growth).toBeCloseTo(growth, 4);
+    if (published.quote) expect(row?.evEbitda).toBeCloseTo(ev / p.ebitda, 2);
+    else expect([row?.price, row?.evEbitda]).toEqual([null, null]);
+    expect(row?.growth).toBeCloseTo(publishedGrowth, 4);
     const historical = comparisonGroups(historicalRows);
     expect(historical.eligible).toBe(386);
     expect(historical.opposite).toHaveLength(131);

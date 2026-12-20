@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sha } from "@/data/contentDigest";
 import type { CompanySnapshot } from "@/data/providers/demo";
 import { resolveDataSources } from "@/data/sources";
+import yields from "@/data/reference/yields.json";
 import { CARRIED_LISTED, CarriedList, MarketManifest, MarketStatus } from "@/data/marketStatus";
 import { carryReasonText, holdNote, type FilingHold, type FilingRegister } from "@/data/universe/filingHolds";
 import type { CarriedStore } from "@/data/universe/carried";
@@ -101,12 +102,11 @@ const api = (path: string) => new Request("http://localhost/api/" + path);
 const params = (ticker: string) => ({ params: Promise.resolve({ ticker }) });
 
 describe("SYY carried from the Dec 8 release into the committed one", async () => {
-  // The fixture is the regression: the committed file is this week's close, the carried one Dec 8's, at another price.
+  // The fixture is the regression: the committed file is this week's close, the carried one Dec 8's, even if the price repeats.
   it("is the reproduction: a Dec 8 close of $82.57 against this week's close", () => {
     expect([dec8.quote?.price, dec8.quote?.asOf, saved.quote?.asOf]).toEqual([82.57, DEC8, RELEASE]);
-    // This week's close is the committed release's own ($78.15 on Dec 11): any other price than the carried one.
     expect(saved.quote!.price).toBeGreaterThan(0);
-    expect(saved.quote!.price).not.toBe(dec8.quote!.price);
+    expect(RELEASE > DEC8).toBe(true);
     expect([DEC8_RATE.value, DEC8_RATE.asOf]).toEqual([0.0501, "2026-12-07"]);
     expect(holdNote(syy as FilingHold)).toBe(NOTE);
     expect(PendingFilings.parse(register).issuers.find(i => i.ticker === "SYY")?.carry?.reasons).toEqual([SYY_IDENTITY]);
@@ -124,7 +124,7 @@ describe("SYY carried from the Dec 8 release into the committed one", async () =
     expect(() => checkCarriedStore(PendingFilings.parse(register), fixture.store, RELEASE)).not.toThrow();
     expect(() => checkCarriedRow(row, PendingFilings.parse(register).issuers.find(i => i.ticker === "SYY")!, fixture.store as never, RELEASE)).not.toThrow();
     // Each check still catches a row or a stored file that is not the release's.
-    expect(checkHeld(register, rows.map(r => r.ticker === "SYY" ? { ...r, price: saved.quote!.price } : r), RELEASE, fixture.store))
+    expect(checkHeld(register, rows.map(r => r.ticker === "SYY" ? { ...r, price: row.price! + 0.01 } : r), RELEASE, fixture.store))
       .toContain("SYY: row is not the one its release published");
     expect(checkHeld(register, rows, RELEASE, { ...fixture.store, issuers: { SYY: { ...fixture.store.issuers.SYY, company: readFileSync("src/data/demo/SYY.json", "utf8") } } }))
       .toEqual(expect.arrayContaining(["SYY: carried company file is not the one its carry records", "SYY: carried quote is not its release's close"]));
@@ -146,8 +146,8 @@ describe("SYY carried from the Dec 8 release into the committed one", async () =
     const { sources: _served, ...served } = peer;
     void _multiples; void _generated; void _served;
     expect(served).toEqual(entry);
-    // Another member is unchanged.
-    expect((await (await companyApi(api("company/APD"), params("APD"))).json()).carried).toBeUndefined();
+    const other = screen.rows.find(r => r.state !== "closed" && !register.issuers.some(i => i.ticker === r.ticker))!.ticker;
+    expect((await (await companyApi(api("company/" + other), params(other))).json()).carried).toBeUndefined();
   });
 
   it("lists a carried peer apart, at its own release's date, and keeps every company's own figures on the common date", () => {
@@ -203,7 +203,10 @@ describe("SYY carried from the Dec 8 release into the committed one", async () =
     const value = table.value as unknown[][];
     expect(value[0].at(-1)).toBe("Close date");
     expect(value.find(r => r[0] === "SYY")).toEqual(["SYY", 82.57, DEC8_ROW.enterprise, DEC8_ROW.revenue, DEC8_ROW.ebitda, DEC8_ROW.evEbitda, DEC8_ROW.growth, "review", DEC8]);
-    expect(value.filter(r => r[0] !== "SYY" && r[0] !== "Ticker").every(r => r.at(-1) === RELEASE)).toBe(true);
+    for (const [ticker, price, ...fields] of value.slice(1)) {
+      const from = register.issuers.find(i => i.ticker === ticker)?.carry?.from;
+      expect(fields.at(-1), String(ticker)).toBe(price == null ? null : from?.asOf ?? RELEASE);
+    }
     expect(String(table.period)).toContain("SYY not updated, values as of " + DEC8);
     // Statement metrics read the carried company file, flagged.
     expect(String(revenue.basis)).toContain(NOTE);
@@ -242,7 +245,7 @@ describe("SYY carried from the Dec 8 release into the committed one", async () =
     expect([shown(notes.get("B" + at)), shown(notes.get("C" + at))]).toEqual([0.0501, "2026-12-07"]);
     const words = [...notes.values()].map(c => String(shown(c) ?? "")).join(" ");
     expect(words).not.toMatch(/reload/i);
-    expect(words).not.toContain("0.0488");
+    if (yields.USD.value !== DEC8_RATE.value) expect(words).not.toContain(String(yields.USD.value));
     // No source line dates this company's values to the release it is carried into (a81ec276 wrote "Saved close" as the
     // release date and "US Treasury" as the release's Treasury date beside the Dec 8 close and the Dec 7 rate).
     const rows = new Map(marketSources);

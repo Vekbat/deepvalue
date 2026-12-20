@@ -1,0 +1,50 @@
+{
+  "USD": {
+    "value": 0.0488,
+    "asOf": "2026-12-11",
+    "source": "US Department of the Treasury, daily par yield curve, 10-year",
+    "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates"
+  },
+  "GBP": {
+    "value": 0.05092,
+    "asOf": "2026-12-09",
+    "source": "Bank of England, nominal par yield, 10-year gilt (IUDMNPY)",
+    "url": "https://www.bankofengland.co.uk/statistics/yield-curves",
+    "bond": "ten-year UK gilt yield"
+  },
+  "EUR": {
+    "value": 0.032006675018,
+    "asOf": "2026-12-10",
+    "source": "European Central Bank, euro area AAA government yield curve, 10-year spot rate",
+    "url": "https://www.ecb.europa.eu/stats/financial_markets_and_interest_rates/euro_area_yield_curves/html/index.en.html",
+    "bond": "ten-year euro area AAA government yield"
+  },
+  "JPY": {
+    "value": 0.02681,
+    "asOf": "2026-12-10",
+    "source": "Ministry of Finance Japan, JGB interest rates, 10-year",
+    "url": "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/index.htm",
+    "bond": "ten-year Japanese government bond yield"
+  },
+  "CAD": {
+    "value": 0.0362,
+    "asOf": "2026-12-09",
+    "source": "Adapted from Statistics Canada, table 10-10-0139-01, Government of Canada 10-year benchmark, 2026-12-09. This does not constitute an endorsement by Statistics Canada of this product.",
+    "url": "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1010013901",
+    "bond": "ten-year Government of Canada bond yield"
+  },
+  "AUD": {
+    "value": 0.04762,
+    "asOf": "2026-12-09",
+    "source": "Reserve Bank of Australia, table F2, 10-year government bond",
+    "url": "https://www.rba.gov.au/statistics/tables/",
+    "bond": "ten-year Australian government bond yield"
+  },
+  "CHF": {
+    "value": 0.00492,
+    "asOf": "2026-12-11",
+    "source": "Swiss National Bank, Swiss Confederation 10-year spot interest rate",
+    "url": "https://www.snb.ch/en/srv/current_interest_exchange_rates",
+    "bond": "ten-year Swiss Confederation spot yield"
+  }
+}

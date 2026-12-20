@@ -3,6 +3,7 @@
 // inputs sourced; and a peer's multiple typed over moving the value as the engine's quartiles would.
 
 import { median } from "../../helpers/specialist";
+import { publishedPeers } from "../../helpers/publishedPeers";
 import peers from "@/data/reference/kind-peer-figures.json";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { enterpriseRange } from "@/engines/reit";
@@ -54,7 +55,7 @@ describe("every saved REIT's workbook", () => {
     const netOther = 210.654 + 72.059 + 1173.554 - 6605.814 - 724.917 - 7.13596572174;
     const basis = ((1363.569 - 130.165) / 0.05 + netOther) / 66.521457;
     // VMRK's merger makes its period incomparable. Rebuild the four-peer median.
-    const p = peers.companies;
+    const p = publishedPeers(peers);
     const ratio = period === "current" ? median([p.MAA, p.UDR, p.CPT, p.INVH].map(x => x.figures.priceToNav)) : 0.6789589076068296;
     const expected = ratio * basis;
     if (period === "December 8") expect(expected).toBeCloseTo(191.75, 2);
@@ -92,7 +93,7 @@ describe("every saved REIT's workbook", () => {
       // Sep 30, 2026 claims (USD millions), including development at cost and
       // noncontrolling interests excluding the units in the denominator.
       const net = 1239.412 + 2274.91 + 6807.67 - 18154.098 - 5693.221 - 521.5394700230681;
-      const p = peers.companies;
+      const p = publishedPeers(peers);
       const rates = [p.VTR, p.DOC, p.O, p.VICI].map(x => x.figures.impliedCapRate);
       [rates[0], median(rates.slice(0, 2)), median(rates)].forEach((rate, i) => {
         same(scenarios[i]!.capRate, rate);

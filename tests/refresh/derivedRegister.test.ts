@@ -28,6 +28,13 @@ import {
 import populated from "../fixtures/populated-register.json";
 import { acceptanceWeek, levels, members, published, release, session, week, weekAfter, type Week } from "../helpers/containmentWeek";
 
+import { dec11File } from "../fixtures/dec11";
+
+// File the synthetic deals against an open AEP and MMM, preserving all other holds.
+vi.mock("@/data/universe/pending-filings.json", async original => {
+  const { default: register } = await original<{ default: PendingFilings }>();
+  return { default: { ...register, issuers: register.issuers.filter(i => !["AEP", "MMM"].includes(i.ticker)) } };
+});
 vi.mock("server-only", () => ({}));
 
 const addDays = (date: string, days: number) => new Date(Date.parse(date + "T00:00:00Z") + days * 864e5).toISOString().slice(0, 10);
@@ -271,7 +278,7 @@ describe("entries carried from main's register", () => {
 });
 
 describe("a hold retired on the candidate's own statements (review of cc4e8ed3)", () => {
-  const onMain = (t = "AEP"): SavedStatements => JSON.parse(readFileSync("src/data/demo/" + t + ".json", "utf8")).financials;
+  const onMain = (t = "AEP"): SavedStatements => JSON.parse(dec11File(t)).financials;
   /** The last quarter's revenue, the figure the review re-dated. */
   const revenue = (s: SavedStatements) =>
     (s.quarterly!.incomeStatements.at(-1) as { revenue: { source: { filing: number; start: string; end: string } } }).revenue.source;

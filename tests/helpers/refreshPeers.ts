@@ -1,5 +1,5 @@
 import { calculateComps } from "@/engines/comps/engine";
-import { savedMultiples } from "@/data/reference/peerMultiples";
+import { peerMultiples } from "@/data/reference/peerMultiples";
 import { historicalRows } from "./comparisons";
 
 // Unrounded adjusted EBITDA and net claims in USD from peer-multiples.json
@@ -38,7 +38,7 @@ export function historicalComps(symbol: keyof typeof cases) {
 export function currentComps(symbol: keyof typeof cases) {
   const { ebitda, claims, shares, peers } = cases[symbol];
   const multiples = Object.keys(peers).map(ticker => {
-    const p = savedMultiples(ticker);
+    const p = peerMultiples(ticker);
     if (!p || p.exclusion || !p.price || !p.dilutedShares || !p.ebitda || p.netDebtAndOtherClaims === null)
       throw Error("Missing current peer inputs for " + ticker);
     return (p.price * p.dilutedShares + p.netDebtAndOtherClaims) / p.ebitda;
