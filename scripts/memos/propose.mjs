@@ -3,10 +3,13 @@
 // Runs from the trusted default branch in .github/workflows/memos.yml, job
 // `propose`, with contents, pull-requests and actions write and no API key. It
 // never checks out the proposal, installs packages or runs application code:
-// plain Node, importing only ./allowed.mjs. It re-checks the lane's patch from
-// scratch, commits the exact checked tree on the base as the bot, pushes a
-// memos/ branch, opens a pull request and dispatches the required CI against
-// the bound snapshot and tree. It never merges: the owner reviews and merges.
+// plain Node, importing only ./allowed.mjs and ../refresh/publishControls.mjs
+// (Node built-ins only). It re-checks the lane's patch from scratch, commits
+// the exact checked tree on the base as the bot, pushes a memos/ branch, opens a
+// pull request, dispatches CI against the bound snapshot and tree, and approves
+// the pull request's own CI run, which GitHub holds for approval and which alone
+// counts toward main's required check. It never merges: the owner reviews and
+// merges.
 // When the lane collected a review batch an earlier run left running (after a
 // release, by dispatch, or on the daily schedule, which only collects), the
 // settle record that replaces that run's count is written here, once the pull
@@ -19,6 +22,8 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { pullRequestCi } from "../refresh/publishControls.mjs";
 import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";
 
 const env = process.env;
@@ -149,3 +154,14 @@ if (collected) {
 }
 api("actions/workflows/ci.yml/dispatches", { ref: branch, inputs: { snapshot, tree } });
 note(`Memo proposal ${pr.html_url} (${rewritten.length} memo(s)). CI dispatched on ${branch} for tree ${tree}.`);
+
+// 7. The dispatched run binds the snapshot and tree, but its check never counts for a pull request. GitHub holds the
+// pull request's own ci.yml run until someone with write access approves it (docs/market-refresh.md): approve exactly
+// that run, the bot's, at this head on this branch, so the owner reviews a pull request whose required check is running.
+try {
+  await pullRequestCi({ sha: head, ref: branch, pull: pr.html_url, wait: false, api, controls: () => {}, sleep, note,
+    recovery: "The proposal stays open. Merge it only once its check passes." });
+} catch (error) {
+  note("Memo proposal CI not started. " + error.message);
+  throw error;
+}

@@ -187,7 +187,17 @@ else if (path === "pulls" && !fs.existsSync("settle/settle.json")) {
   console.log(JSON.stringify({ html_url: "https://example.invalid/pr" }));
 } else if (path === "actions/workflows/ci.yml/dispatches" && fs.existsSync("settle/settle.json")) {
   fs.writeFileSync("dispatch.json", fs.readFileSync(0));
-} else process.exit(2);
+} else if (path.startsWith("actions/workflows/ci.yml/runs?event=pull_request&head_sha=") && fs.existsSync("dispatch.json")) {
+  // The pull request's own CI run, held for approval, beside a fork's held run at the same commit, which is newer.
+  const head_sha = path.split("head_sha=")[1].split("&")[0], head_branch = JSON.parse(fs.readFileSync("pull.json")).head;
+  const repo = { full_name: "Vekbat/deepvalue" };
+  const run = { id: 77, event: "pull_request", path: ".github/workflows/ci.yml", head_sha, head_branch, repository: repo, head_repository: repo,
+    actor: { login: "github-actions[bot]" }, status: "completed", conclusion: "action_required", run_attempt: 1, html_url: "https://example.invalid/runs/77" };
+  fs.writeFileSync("run.json", JSON.stringify(run));
+  console.log(JSON.stringify({ workflow_runs: [{ ...run, id: 78, head_repository: { full_name: "fork/deepvalue" }, actor: { login: "fork" } }, run] }));
+} else if (path === "actions/runs/77") console.log(fs.readFileSync("run.json", "utf8"));
+else if (path === "actions/runs/77/approve" && !fs.existsSync("approved.json")) fs.writeFileSync("approved.json", fs.readFileSync(0));
+else process.exit(2);
 `, { mode: 0o700 });
     const settled = { run: 200, attempt: 1, batch: "batch_77" };
     const settle = settleName("2026-12", "400", "1", settled, 100), snapshot = "c".repeat(64);
@@ -210,6 +220,11 @@ else if (path === "pulls" && !fs.existsSync("settle/settle.json")) {
     expect(json("dispatch.json")).toEqual({ ref: branch, inputs: { snapshot, tree } });
     expect(json("settle/settle.json")).toEqual({ name: settle, settled, cents: 100, note: "collected and proposed in https://example.invalid/pr", byEffort });
     expect(readFileSync(at("out"), "utf8")).toBe(`pr=https://example.invalid/pr\nhead=${head}\nsettle=${settle}\n`);
+    // GitHub holds the pull request's own CI for approval: the bot's run at the pushed head is approved, once, and the
+    // fork's held run is not.
+    expect(json("approved.json")).toEqual({});
+    expect(json("run.json")).toMatchObject({ head_sha: head, head_branch: branch });
+    expect(done.stdout).toContain("Approved CI run https://example.invalid/runs/77 for " + head + " in https://example.invalid/pr.");
   }, 30_000);
 
   it("refuses, through git, a real patch that also touches the historical set or a workflow", () => {
@@ -670,8 +685,11 @@ describe("memo lane: the workflow", () => {
     expect(script.match(/^import .*$/gm)).toEqual([
       'import assert from "node:assert/strict";', 'import { execFileSync } from "node:child_process";', 'import { createHash } from "node:crypto";',
       'import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";', 'import { tmpdir } from "node:os";', 'import { join } from "node:path";',
+      'import { setTimeout as sleep } from "node:timers/promises";', 'import { pullRequestCi } from "../refresh/publishControls.mjs";',
       'import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";',
     ]);
+    // The shared approval of the pull request's own CI is plain Node too.
+    expect(readFileSync("scripts/refresh/publishControls.mjs", "utf8").match(/^import .*$/gm)).toEqual(['import assert from "node:assert/strict";']);
     expect(script).not.toMatch(/\/merge|merge_method/);
     expect(readFileSync("scripts/memos/allowed.mjs", "utf8").match(/^import .*$/gm)).toEqual(['import { createHash } from "node:crypto";']);
   });
