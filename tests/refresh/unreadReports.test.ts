@@ -8,10 +8,14 @@ import directory from "../../scripts/refresh/issuer-baseline.json";
 import type { CompanyFinancials } from "@/data/model";
 import { applyReports, containedFailure, readableReports, reportTicker } from "../../scripts/refresh/liveFilings";
 import { ReviewHold } from "../../scripts/refresh/holds";
-import { Activity, inspectActivity, reportKey, unreadReports } from "../../scripts/refresh/secActivity";
+import { Activity, inspectActivity, reportKey, reviewCounts, unreadReports } from "../../scripts/refresh/secActivity";
 import type { PeriodicTarget } from "../../scripts/refresh/submissionWindow";
-import { contain, unmappedIssue, type Unmapped } from "../../scripts/refresh/containment";
-import { verifyReports } from "../../scripts/refresh/verifyProposal";
+import { contain, unmappedIssue, verifyContainment, type Unmapped } from "../../scripts/refresh/containment";
+import { coveringCitation } from "@/data/universe/filingHolds";
+import { backedCoverage, checkSourceDates } from "../../scripts/refresh/coverage";
+import { Audit, statements } from "../../scripts/refresh/reconcileStatements";
+import { containmentEvidence, type Issue } from "../../scripts/refresh/liveStage";
+import { proposalCoverage, verifyReports, verifySummaries } from "../../scripts/refresh/verifyProposal";
 import { carriedReview, nextRegister, type PendingFilings } from "../../scripts/refresh/pendingFilings";
 import { IssuerDataError, ProviderUnavailableError } from "@/data/providers/types";
 
@@ -124,7 +128,7 @@ describe("this week's periodic reports", () => {
     // The stage applies each under its own issuer.
     const mapped = (ticker: "STE" | "ITW", t: PeriodicTarget) => {
       const f = structuredClone(old[ticker]);
-      f.filings = [...f.filings, { accession: t.accession, form: "10-Q", filed: t.filed, accepted: t.accepted } as never];
+      Object.assign(f.filings[coveringCitation(f)!.index], t);
       f.source = { ...f.source, latestFiledPeriod: t.period };
       return f;
     };
@@ -143,7 +147,7 @@ describe("this week's periodic reports", () => {
         .toThrow(ReviewHold);
   });
 
-  it("holds the release for a report the receipt issuer or an outside peer files that cannot be read", () => {
+  it("holds the release for a report the receipt issuer files that cannot be read", () => {
     const { unmapped } = readableReports(week([{ symbol: "HCA", reports: [{ target: target("HCA", 1), balance: "failed" }] }]));
     expect(unmapped.map(unmappedIssue).map((i) => i.containment)).toEqual([null]);
   });
@@ -210,7 +214,7 @@ describe("a report filed under a share class's SEC symbol (review 2)", () => {
       const { reports: filed, unmapped: untied } = readableReports(a.changes);
       expect(filed.map(reportTicker)).toEqual([workspace]);
       const mapped = structuredClone(old);
-      mapped.filings = [...mapped.filings, { accession: report.accession, form: "10-Q", filed: report.filed, accepted: report.accepted } as never];
+      Object.assign(mapped.filings[coveringCitation(mapped)!.index], report);
       mapped.source = { ...mapped.source, latestFiledPeriod: period };
       const snapshots = { [workspace]: old };
       const { reports, unmapped } = applyReports(filed, { [workspace]: mapped }, [], untied, snapshots, {}, "2026-12-18");
@@ -240,5 +244,129 @@ describe("a report filed under a share class's SEC symbol (review 2)", () => {
       new TypeError("Cannot read properties of undefined (reading 'identity')"), new SyntaxError("Unexpected token '<'"),
       new ReviewHold("x"), new ProviderUnavailableError("SEC unavailable"), new RangeError("x"), "text"])
       expect(containedFailure(error)).toBe(false);
+  });
+});
+
+describe("coverage integrity before a proposal can become next week's baseline", () => {
+  const session = "2026-12-18";
+  const main = (): CompanyFinancials => JSON.parse(readFileSync("src/data/demo/MSFT.json", "utf8")).financials;
+  const latest = (f: CompanyFinancials) => f.quarterly.incomeStatements.at(-1)!;
+  const source = (f: CompanyFinancials) => latest(f).revenue!.source as { filing: number; end: string };
+  const read = target("MSFT", 83, "10-Q", undefined, "2026-12-12");
+  const listed = activity([{ symbol: "MSFT", reports: [{ target: read, balance: "tied" }] }]);
+  const mapped = () => {
+    const f = main();
+    const { accession, filed, form, accepted } = read;
+    const filing = { accession, filed, form, accepted };
+    source(f).filing = f.filings.push(filing) - 1;
+    source(f).end = latest(f).date = f.ltm.incomeStatement!.date = f.source.latestFiledPeriod = read.period;
+    return f;
+  };
+  const apply = (f: CompanyFinancials) => {
+    const old = main(), snapshots = { MSFT: old };
+    const result = applyReports(listed.changes, { MSFT: f }, [], [], snapshots, {}, session);
+    return { ...result, unchanged: snapshots.MSFT === old };
+  };
+  for (const date of [session, "2099-12-31"]) it("rejects a quiet MSFT re-dated to " + date + " before any register lookup", () => {
+    const f = main();
+    f.filings[source(f).filing].filed = source(f).end = date;
+    const audit = new Audit("MSFT", f.ltm.incomeStatement!.date);
+    statements(audit, f);
+    expect(audit.issues).toEqual([]);
+    expect(() => proposalCoverage({ activity: activity([]), read: [], candidate: () => f, published: main, session,
+      tickers: ["MSFT"] })).toThrow(/MSFT/);
+  });
+  it("rejects a quiet outside peer advancing even with individually possible dates", () => {
+    const old = JSON.parse(readFileSync("src/data/reference/outside-filings.json", "utf8")).AAL;
+    const f = structuredClone(old);
+    f.filings[source(f).filing].filed = source(f).end = latest(f).date = session;
+    expect(() => proposalCoverage({ activity: activity([]), read: [], candidate: () => f, published: () => old,
+      session, tickers: ["AAL"] })).toThrow(/AAL/);
+  });
+  it("rebuilds a saved-date containment and releases it only after repair", () => {
+    const bad = main();
+    source(bad).end = "2026-12-15";
+    const savedIssues: Issue[] = [];
+    const coverage = proposalCoverage({ activity: activity([]), read: [], candidate: () => structuredClone(bad),
+      published: () => bad, session, tickers: ["MSFT"], savedIssues });
+    expect(coverage("MSFT")).toBeNull();
+    expect(savedIssues).toHaveLength(1);
+    const prior: PendingFilings = { schema: 1, asOf: "2026-12-11", issuers: [], releases: [] };
+    const levels = { gates: {}, statements: coverage };
+    const result = contain(session, savedIssues, prior, levels, 500);
+    const row = { ticker: "MSFT", price: 100, value: 90, gap: -0.1, method: "DCF" };
+    const register = nextRegister(session, carriedReview(prior), prior, { date: prior.asOf, rows: [row] }, result.checks);
+    expect(register.issuers[0].checks?.[0].subject).toBe("filing:sourceDates");
+    expect(verifyContainment(register, prior, savedIssues, levels, 500).release).toEqual([]);
+    expect(contain("2026-12-24", savedIssues, register, levels, 500).kept).toHaveLength(1);
+    expect(contain("2026-12-24", [], register, levels, 500).released).toHaveLength(1);
+  });
+  it("contains an outside peer's unread report without inventing a held valuation", () => {
+    const prior: PendingFilings = { schema: 1, asOf: "2026-12-11", issuers: [], releases: [] };
+    const issues = [unmappedIssue({ ticker: "AAL", subject: "mapping", report: target("AAL", 82) })];
+    const levels = { gates: {}, statements: () => null };
+    const decision = contain(session, issues, prior, levels, 500);
+    const register = nextRegister(session, carriedReview(prior), prior, { date: prior.asOf, rows: [] }, decision.checks);
+    expect(register.issuers[0]).toMatchObject({ ticker: "AAL", held: null, checks: [{ kind: "report" }] });
+    expect(verifyContainment(register, prior, issues, levels, 500).release).toEqual([]);
+  });
+  it("verifies every operator summary and rejects unexpected containment fields", () => {
+    const priorRegister: PendingFilings = { schema: 1, asOf: "2026-12-11", issuers: [], releases: [] };
+    const register = { ...priorRegister, asOf: session };
+    const contained = contain(session, [], priorRegister, { gates: {}, statements: () => null }, 500);
+    const context = { activity: listed, priorRegister, register, contained, unmapped: [], gates: {} };
+    const sec = { schema: 1, success: true, invalid: false, retryable: false, retrieved: listed.sampled, digest: "b".repeat(64),
+      matched: directory.length, expected: directory.length, blockers: [], error: null, activity: listed };
+    const containment = { ...containmentEvidence(contained, [], {}, priorRegister, register), failed: [], sec };
+    const report = { details: reviewCounts(listed), released: [], findings: [], holds: [], rows: [], containment };
+    expect(() => verifySummaries(report, context)).not.toThrow();
+    for (const key of ["details", "released", "findings", "holds"])
+      expect(() => verifySummaries({ ...report, [key]: ["MSFT"] }, context)).toThrow();
+    const entry = { ticker: "MSFT", check: { kind: "sign", subject: "value", since: session } };
+    const placed = { ...entry, reason: "raised again this run" };
+    for (const edit of [{ extra: true }, { newly: ["MSFT"] }, { entered: [entry] }, { kept: [placed] },
+      { released: [placed] }, { gates: { MSFT: [] } }])
+      expect(() => verifySummaries({ ...report, containment: { ...containment, ...edit } }, context)).toThrow();
+  });
+  it("contains a bad XBRL end at mapping and keeps the saved statements", () => {
+    const f = mapped();
+    source(f).end = "2026-12-16";
+    expect(apply(f)).toEqual({ reports: [], unchanged: true, unmapped: [{ ticker: "MSFT", subject: "mapping", report: read }] });
+  });
+  it("rejects a read accession pasted onto an earlier statement even if arithmetic ties", () => {
+    const f = mapped();
+    latest(f).date = f.ltm.incomeStatement!.date = f.source.latestFiledPeriod = "2026-09-30";
+    const audit = new Audit("MSFT", f.ltm.incomeStatement!.date);
+    statements(audit, f);
+    expect(audit.issues).toEqual([]);
+    expect(() => checkSourceDates("MSFT", f, session)).toThrow(/statement/);
+    for (const field of ["ltm", "source"]) {
+      const stale = mapped();
+      if (field === "ltm") stale.ltm.incomeStatement!.date = "2026-09-30";
+      else stale.source.latestFiledPeriod = "2026-09-30";
+      expect(() => backedCoverage("MSFT", stale, main(), [read], session)).toThrow(/MSFT.*period/);
+    }
+  });
+  for (const flaw of ["missing acceptance", "duplicate", "foreign", "no coverage"]) it("rejects " + flaw + " in a read report", () => {
+    const f = mapped();
+    const cited = f.filings.at(-1)!;
+    if (flaw === "missing acceptance") Reflect.deleteProperty(cited, "accepted");
+    if (flaw === "duplicate") f.filings.push({ ...cited });
+    if (flaw === "foreign") Object.assign(cited, { cik: cikOf("STE") });
+    if (flaw === "no coverage") f.filings.forEach(x => Object.assign(x, { form: "8-K" }));
+    expect(() => backedCoverage("MSFT", f, main(), [read], session)).toThrow(/MSFT/);
+    expect(apply(f).unchanged).toBe(true);
+  });
+  it("accepts equal instants with different precision in the filing reference", () => {
+    const f = mapped();
+    Object.assign(f.filings.at(-1)!, { accepted: read.accepted.replace(".000Z", "Z") });
+    expect(apply(f).reports).toHaveLength(1);
+    expect(backedCoverage("MSFT", f, main(), [read], session)?.covers?.period).toBe(read.period);
+    Object.assign(f.filings.at(-1)!, { accepted: read.accepted.replace(".000Z", ".0001Z") });
+    expect(() => backedCoverage("MSFT", f, main(), [read], session)).toThrow("citation differs");
+  });
+  for (const edit of [{ form: "10-K" }, { filed: "2026-12-16" }, { period: "2026-12-11" },
+    { accepted: "2026-12-15T20:00:00.000Z" }, { extra: true }]) it("rejects report evidence changing " + Object.keys(edit)[0], () => {
+    expect(() => verifyReports(listed, [{ ...read, ...edit }], [], saved({ MSFT: [read.accession] }))).toThrow();
   });
 });

@@ -116,7 +116,7 @@ export type StatementBasis = { form: string | null; accession: string | null; fi
  */
 export type CoveringReport = { form: string; accession: string; period: string };
 /** A filing the statements cite. `cik` is set only when another registrant filed it (Athene's reports in Apollo's). */
-type Filed = { form: string; accession: string; filed: string; cik?: string };
+type Filed = { form: string; accession: string; filed: string; cik?: string; accepted?: string };
 /** A 10-Q or 10-K, a transition report or an amendment of one: the only filings that can reflect an earnings release. */
 export const PERIODIC_REPORT = /^10-[KQ]T?(\/A)?$/;
 /** The issuer's own periodic report, never one another registrant filed (Athene's reports in Apollo's statements). */
@@ -132,6 +132,7 @@ type Statements = { incomeStatements: readonly object[]; cashFlowStatements: rea
 /** A company's saved statements, as much of them as dates its reports. */
 export type SavedStatements = {
   identity: { cik: string };
+  source?: { latestFiledPeriod?: string };
   filings: readonly Filed[];
   annual?: Statements;
   quarterly?: Statements;
@@ -140,6 +141,11 @@ export type SavedStatements = {
 type Source = { kind?: unknown; filing?: unknown; start?: unknown; end?: unknown };
 /** The issuer's own periodic report whose figures run latest (CoveringReport), or null when no figure dates one. */
 export function coveringReport(company: SavedStatements): CoveringReport | null {
+  return coveringCitation(company)?.covers ?? null;
+}
+
+/** Keep the exact filing index for verification, even when several filings cover the same period. */
+export function coveringCitation(company: SavedStatements): { index: number; covers: CoveringReport } | null {
   const ends = new Map<number, string>();
   const statements = [company.annual, company.quarterly].flatMap(set => [...set?.incomeStatements ?? [], ...set?.cashFlowStatements ?? []]);
   for (const statement of [...statements, company.ltm.incomeStatement, company.ltm.cashFlowStatement]) {
@@ -150,13 +156,13 @@ export function coveringReport(company: SavedStatements): CoveringReport | null 
       if (source.end > (ends.get(source.filing) ?? "")) ends.set(source.filing, source.end);
     }
   }
-  let covers: CoveringReport | null = null;
+  let citation: { index: number; covers: CoveringReport } | null = null;
   for (const [index, filing] of company.filings.entries()) {
     const period = ends.get(index);
-    if (period && own(filing, company.identity.cik) && (!covers || period > covers.period))
-      covers = { form: filing.form, accession: filing.accession, period };
+    if (period && own(filing, company.identity.cik) && (!citation || period > citation.covers.period))
+      citation = { index, covers: { form: filing.form, accession: filing.accession, period } };
   }
-  return covers;
+  return citation;
 }
 /** The same basis the Terminal row carries (src/terminal/facts.ts): the issuer's latest periodic report, and the LTM end. */
 export function statementBasis(company: SavedStatements): StatementBasis {

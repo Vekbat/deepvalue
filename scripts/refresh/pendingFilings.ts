@@ -14,6 +14,7 @@ import members from "../../src/data/universe/manifest.json";
  * release instead.
  */
 export const RECEIPT_ISSUERS: readonly string[] = ["HCA"];
+export const SOURCE_DATES = "filing:sourceDates";
 export const pendingPath = "universe/pending-filings";
 
 /**
@@ -117,8 +118,9 @@ export const PendingFilings = z.strictObject({
     if (RECEIPT_ISSUERS.includes(ticker)) fail(ticker + " anchors the public receipt and cannot be withheld");
     if (!events.length && !checks) fail(ticker + " is withheld for nothing");
     if (checks) {
-      // Only a member has a published value to keep, and a check dates from a run after the value it keeps.
-      if (!held) fail(ticker + " failed checks for an issuer with no published valuation");
+      // An outside peer has no model headline. Only its own filing data can be contained.
+      if (!held && checks.some(c => c.kind !== "report" && !(c.kind === "check" && c.subject === SOURCE_DATES)))
+        fail(ticker + " failed model checks for an issuer with no published valuation");
       const keys = checks.map(checkKey);
       if (new Set(keys).size !== keys.length || keys.join() !== [...keys].sort().join()) fail(ticker + " duplicate or unsorted checks");
       for (const c of checks) {

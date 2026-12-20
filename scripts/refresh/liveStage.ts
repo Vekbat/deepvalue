@@ -11,7 +11,7 @@ import { readManifest } from "../universe/manifest";
 import { calculateSecurities,read } from "./construct";
 import { type MarketHistory } from "./marketData";
 import { applyReports,checkActivity,reportTicker,type Updates } from "./liveFilings";
-import { contain,containmentSummary,type Decision,type Levels,type Unmapped,unmappedIssue,verifyContainment } from "./containment";
+import { contain,containmentSummary,type Decision,type Levels,type Unmapped,savedSourceIssue,unmappedIssue,verifyContainment } from "./containment";
 import { PeriodicEntry } from "./submissionWindow";
 import { liveRun,readJson } from "./liveMarket";
 import { savedVintages } from "./vintages";
@@ -28,7 +28,7 @@ import { weeklyPolicy } from "./policy";
 import { RISK_FIELDS,type RiskReview,reviewed,reviewsFor,shown } from "./riskReviews";
 import { BETA_SUBJECT, type Check, isMember, PendingFilings, pendingPath, RECEIPT_ISSUERS, registerSummary, verifyRegister, withheldAnomaly } from "./pendingFilings";
 import { verifyCleared } from "./transactionReview";
-import { statementBasis } from "../../src/data/universe/filingHolds";
+import { backedStatements } from "./coverage";
 
 type Staged=ReturnType<typeof stageData>;
 type Coverage=Staged["coverageChanges"][number];
@@ -197,6 +197,8 @@ async function main() {
   const members:typeof previous=inputs.members;
   const tickers=previous.entries.map(e=>e.ticker);
   const filingData=read<Updates>("reference/outside-filings");
+  // Main's own statements for the outside peers, which applyReports below changes in `filingData` (backedStatements).
+  const publishedOutside=read<Updates>("reference/outside-filings");
   const peers=read<SavedPeers>("demo/peers").peers;
   const before=Object.fromEntries(tickers.map(t=>[t,read<CompanySnapshot>("demo/"+t)]));
   const snapshots=Object.fromEntries(tickers.map(t=>[t,before[t].financials]));
@@ -233,13 +235,22 @@ async function main() {
     sec:baseline,announcements:[],snapshots,outside:filingData,history,subsidiaries:inputs.subsidiaries,collected:run.collected});
   const regression=verifyRegressions(result,history,session);
   // A hold or note retires once this week's saved statements reflect its filing (filingReflected, plan P3): the issuer's
-  // own 10-Q or 10-K whose figures run to a period ending on or after it, members' and outside peers' alike.
-  const statements=Object.fromEntries(Object.entries({...filingData,...snapshots}).map(([t,f])=>[t,statementBasis(f)]));
+  // own 10-Q or 10-K whose figures run to a period ending on or after it, members' and outside peers' alike, as far as
+  // main's statements or a report read this week back it (coverage.ts), exactly as the proposal verifier backs it.
+  const readInto=Map.groupBy(reports,reportTicker);
+  const savedIssues:Issue[]=[];
+  const coverage=backedStatements({candidate:t=>snapshots[t] ?? filingData[t] ?? null,published:t=>before[t]?.financials ?? publishedOutside[t] ?? null,
+    read:t=>(readInto.get(t) ?? []).map(r=>r.reports[0].target),session,
+    invalidSaved:(ticker,reason)=>savedIssues.push(savedSourceIssue(ticker,reason))});
+  const statements=Object.fromEntries(Object.keys({...filingData,...snapshots}).sort().flatMap(t=>{
+    const backed=coverage(t);
+    return backed ? [[t,backed] as const] : [];
+  }));
   // Containment (plan P4): this run's failures in an issuer's own model or report withhold that issuer; a shared or
   // integrity failure, or more than 10 issuers or 3% of members newly contained, holds the release.
   const levelsFor=(gates:Record<string,string[]>):Levels=>({gates,statements:t=>statements[t] ?? null});
   const issuesFor=(compared:Pick<Staged,"moves"|"coverageChanges">)=>
-    [...reviewChanges(compared,events.withheld,reviewsFor(session)),...unmapped.map(unmappedIssue)];
+    [...reviewChanges(compared,events.withheld,reviewsFor(session)),...unmapped.map(unmappedIssue),...savedIssues];
   let decision:Decision|undefined, gates:Record<string,string[]>={};
   const published=PendingFilings.parse(read(pendingPath));
   const staged=stageData(home,{...result,rates},prior,session,reports.some(r=>reportTicker(r) in filingData)?filingData:undefined,
