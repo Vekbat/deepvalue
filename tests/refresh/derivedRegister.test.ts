@@ -196,7 +196,7 @@ describe("a note or hold the week's review requires (review of 9fd1a964)", () =>
     });
     const differences = registerDifferences(released, stage.register);
     expect(differences).toContain(withheld + " must be withheld for " + deal.event.accession + " (8-K), but the proposed register omits the hold");
-    expect(differences).toContain(withheld + " " + deal.event.accession + " (8-K) is noted on the filed statements, but the review notes no such filing");
+    expect(differences).toContain(withheld + " " + deal.event.accession + " (8-K) is noted on the filed statements, but the derived register has no current note for it");
   }, 240_000);
 });
 
@@ -251,7 +251,7 @@ describe("entries carried from main's register", () => {
     const stale = PendingFilings.parse({ ...derived, issuers: [...derived.issuers, itw].sort(byTicker), releases: prior.releases });
     const apple = prior.releases.find((r) => r.ticker === "AAPL")!;
     expect(registerDifferences(stale, derived)).toEqual([
-      "AAPL " + apple.event.accession + " (8-K) is noted on the filed statements, but the review notes no such filing",
+      "AAPL " + apple.event.accession + " (8-K) is noted on the filed statements, but the derived register has no current note for it",
       "ITW is withheld for " + itw.events.map((e) => e.event.accession + " (" + e.event.form + ")").join(", ") +
         ", but no unresolved filing or failed check withholds it",
     ]);
@@ -277,7 +277,7 @@ describe("a hold retired on the candidate's own statements (review of cc4e8ed3)"
     (s.quarterly!.incomeStatements.at(-1) as { revenue: { source: { filing: number; start: string; end: string } } }).revenue.source;
   const only = (statements: SavedStatements) => (t: string) => t === "AEP" ? statements : null;
   const coverageOf = (candidate: SavedStatements, activity: Activity, read: { cik: string; accession: string }[] = []) =>
-    proposalCoverage({ activity, read, candidate: only(candidate), published: only(onMain()), session });
+    proposalCoverage({ activity, read, candidate: only(candidate), published: only(onMain()), session, tickers: ["AEP"] });
 
   it("keeps the AEP hold a re-dated figure in its saved 10-Q retired", async () => {
     expect(await subjects(1)).toEqual(["AEP"]);
@@ -295,12 +295,12 @@ describe("a hold retired on the candidate's own statements (review of cc4e8ed3)"
     // Now the figure's dates are checked first: it ends after the 10-Q it cites was filed.
     expect(() => coverageOf(forged, stage.activity)("AEP")).toThrow("AEP 10-Q 0000004904-26-000072 has a figure ending " +
       deal.event.filed + ", after the filing was filed (2026-10-28)");
-    // The 10-Q re-dated too, so every date is possible: no report read this week backs it, so AEP keeps main's coverage,
-    // which does not reflect the 8-K, and the hold must stay.
+    // Re-dating the filing too still cannot change a quiet issuer's basis.
     const redated = onMain();
     revenue(redated).end = deal.event.filed;
     redated.filings = redated.filings.map((f) => f.accession === "0000004904-26-000072" ? { ...f, filed: deal.event.filed } : f);
-    const coverage = coverageOf(redated, stage.activity);
+    expect(() => coverageOf(redated, stage.activity)).toThrow("statement date");
+    const coverage = coverageOf(onMain(), stage.activity);
     expect(coverage("AEP")).toEqual({ covers: { form: "10-Q", accession: "0000004904-26-000072", period: "2026-09-30" } });
     await expect(verify(stage, omitted, coverage)).rejects.toThrow("AEP must be withheld for " + deal.event.accession +
       " (8-K), but the proposed register omits the hold");
@@ -322,17 +322,18 @@ describe("a hold retired on the candidate's own statements (review of cc4e8ed3)"
     const candidate = onMain();
     candidate.filings = [...candidate.filings, { accession: report.accession, form: report.form, filed, accepted: report.accepted } as SavedStatements["filings"][number]];
     Object.assign(revenue(candidate), { filing: candidate.filings.length - 1, start: addDays(deal.event.filed, -90), end: deal.event.filed });
-    const read = [{ cik: report.cik, accession: report.accession }];
+    Object.assign(candidate.quarterly!.incomeStatements.at(-1)!, { date: report.period });
+    candidate.ltm.incomeStatement!.date = candidate.source!.latestFiledPeriod = report.period;
+    const read = [report];
     const backed = coverageOf(candidate, listing("tied"), read);
     expect(backed("AEP")).toEqual({ covers: { form: "10-Q", accession: report.accession, period: deal.event.filed } });
     // The 10-Q reflects the 8-K, so the hold retires: the register without it is the one the verifier derives.
     await expect(verify(stage, omitted, backed)).resolves.toEqual(omitted);
     await expect(verify(stage, stage.register, backed)).rejects.toThrow("AEP is withheld for " + deal.event.accession +
       " (8-K), but no unresolved filing or failed check withholds it");
-    // Not read (its totals did not tie, or the proposal does not list it as read): AEP keeps main's coverage.
-    const unread = { covers: { form: "10-Q", accession: "0000004904-26-000072", period: "2026-09-30" } };
-    expect(coverageOf(candidate, listing("failed"), read)("AEP")).toEqual(unread);
-    expect(coverageOf(candidate, listing("tied"), [])("AEP")).toEqual(unread);
+    // Unread reports cannot change the filing basis, including for an issuer with no pending hold.
+    expect(() => coverageOf(candidate, listing("failed"), read)).toThrow("without a report");
+    expect(() => coverageOf(candidate, listing("tied"), [])).toThrow("without a report");
   }, 180_000);
 });
 
@@ -367,8 +368,8 @@ describe("a register that differs only in order or date (review of cc4e8ed3)", (
     const stage = await staged([second, first]);
     expect(stage.register.issuers.find((i) => i.ticker === ticker)!.events).toEqual([first, second]);
     const reversed = edited(stage.register, (r) => { r.issuers.find((i) => i.ticker === ticker)!.events.reverse(); });
-    const named = ticker + " lists its filings as " + second.event.accession + ", " + first.event.accession +
-      ", the derived register as " + first.event.accession + ", " + second.event.accession;
+    const named = ticker + " lists its filings as " + second.symbol + "/" + second.event.accession + ", " + first.symbol + "/" +
+      first.event.accession + ", the derived register as " + first.symbol + "/" + first.event.accession + ", " + second.symbol + "/" + second.event.accession;
     expect(registerDifferences(reversed, stage.register)).toEqual([named]);
     await expect(verify(stage, reversed)).rejects.toThrow(named);
   }, 180_000);
@@ -380,7 +381,7 @@ it("runs in the proposal verifier after containment, on the review it replayed",
   expect(run).toMatch(/const review=verifyReview\(/);
   expect(run).toMatch(/const review=verifyReview\(\{[^]*events:z\.string\(\)\.parse\(report\.events\)\}\);/);
   // Every consumer of the statements takes the backed coverage, never the candidate's own (review of cc4e8ed3).
-  expect(run).toMatch(/const coverage=proposalCoverage\(\{activity:sec\.activity,read:report\.filings,candidate:company,published:onMain,session:snapshot\.date\}\);/);
+  expect(run).toMatch(/const coverage=proposalCoverage\(\{activity:sec\.activity,read:report\.filings,candidate:company,published:onMain,session:snapshot\.date,\s*tickers:\[\.\.\.members,\.\.\.requiredOutsidePeers\(members\)\],savedIssues\}\);/);
   expect(run).toMatch(/await verifyHeld\(register,priorRegister,coverage\);/);
   expect(run).toMatch(/\{gates,statements:coverage\},members\.length\)/);
   expect(run).not.toMatch(/statementBasis\(/);

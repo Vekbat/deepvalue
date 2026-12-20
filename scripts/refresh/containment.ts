@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 import { containmentText, type StatementBasis } from "../../src/data/universe/filingHolds";
-import { Check, checkKey, isMember, PendingFilings, RECEIPT_ISSUERS } from "./pendingFilings";
+import { Check, checkKey, PendingFilings, RECEIPT_ISSUERS, SOURCE_DATES } from "./pendingFilings";
 import type { Issue } from "./liveStage";
 
 /**
@@ -26,10 +26,13 @@ export function overLimit(count: number, members: number): boolean {
 
 /** A periodic report this run could not read into an issuer's statements (liveFilings.ts unmappedReports, liveStage.ts). */
 export type Unmapped = { ticker: string; subject: "tie" | "mapping" | "multiple"; report: NonNullable<Check["report"]> };
-/** A report failure as the comparison's issues carry it. An outside peer's, or the receipt issuer's, holds the release. */
+/** The public receipt requires an unmasked HCA valuation. Other issuers keep their prior filings, peers included. */
+export const savedSourceIssue = (ticker: string, text: string): Issue => ({ ticker, text,
+  containment: RECEIPT_ISSUERS.includes(ticker) ? null : { kind: "check", subject: SOURCE_DATES } });
+
 export const unmappedIssue = (row: Unmapped): Issue => ({ ticker: row.ticker,
   text: row.ticker + " " + row.report.form + " " + row.report.accession + " not read into the statements (" + row.subject + ")",
-  containment: isMember(row.ticker) && !RECEIPT_ISSUERS.includes(row.ticker)
+  containment: !RECEIPT_ISSUERS.includes(row.ticker)
     ? { kind: "report", subject: row.subject, report: row.report } : null });
 
 /**
@@ -70,6 +73,8 @@ export type Decision = {
  *   whose comparison raises nothing for it, so the issuer publishes again once its model has held for a week.
  */
 function stillFails(ticker: string, check: Check, levels: Levels): string | null {
+  // The coverage scan raises this directly each run, independently of the model's warning list.
+  if (check.kind === "check" && check.subject === SOURCE_DATES) return null;
   if (check.kind === "check") return levels.gates[ticker]?.includes(check.subject) ? "the check still fails" : null;
   if (check.kind === "report") {
     const covers = levels.statements(ticker)?.covers;
@@ -162,7 +167,7 @@ export function verifyContainment(register: PendingFilings, prior: PendingFiling
 export function verifyGates(prior: PendingFilings, register: PendingFilings, gates: Levels["gates"],
   coverageChanges: readonly { ticker: string; field: string; before: unknown; after: unknown; reason: string }[]) {
   for (const { ticker, checks } of [...prior.issuers, ...register.issuers]) for (const c of checks ?? []) {
-    if (c.kind !== "check") continue;
+    if (c.kind !== "check" || c.subject === SOURCE_DATES) continue;
     assert(Object.hasOwn(gates, ticker), ticker + " failed checks are missing from the evidence");
     const resolved = coverageChanges.some(x => x.ticker === ticker && x.field === "gate" && x.before === c.subject && x.reason === "resolved check");
     const raised = coverageChanges.some(x => x.ticker === ticker && x.field === "gate" && x.after === c.subject && x.reason === "new failed check");

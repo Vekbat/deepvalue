@@ -1,70 +1,90 @@
-import { coveringReport, type SavedStatements, type StatementBasis } from "../../src/data/universe/filingHolds";
+import { isDeepStrictEqual } from "node:util";
+import { z } from "zod";
+import { IssuerDataError } from "../../src/data/providers/types";
+import { coveringCitation, coveringReport, type SavedStatements, type StatementBasis } from "../../src/data/universe/filingHolds";
 import type { PeriodicTarget } from "./submissionWindow";
 
-/**
- * What a hold, a note or an unread report's containment expires on (plan P3): the issuer's own 10-Q or 10-K whose
- * figures run latest, and the period they end (filingHolds.ts coveringReport, filingReflected).
- */
 export type Coverage = Pick<StatementBasis, "covers">;
+const day = z.iso.date();
+// The SEC window has millisecond precision. Do not let Date.parse truncate a different, later instant.
+const instant = z.iso.datetime({ offset: true }).max(40).refine(t => !/\.\d{3}\d*[1-9]/.test(t));
 
-/**
- * Every reported figure that can date an issuer's statements must have possible dates: it cites a filing the statements
- * list, it ends no later than that filing was filed, and no later than this release's session. Throws on the first one
- * that does not, naming the issuer, the filing and the dates (review of cc4e8ed3: a 10-Q filed Oct 28 whose revenue was
- * re-dated to end Dec 15 retired a Dec 15 hold).
- */
+/** Only income and cash-flow statements date coverage. Balance sheets can include later cover-page share counts. */
 export function checkSourceDates(ticker: string, company: SavedStatements, session: string): void {
+  const seen = new Set<string>();
+  for (const { accession } of company.filings) {
+    if (seen.has(accession)) throw new IssuerDataError(ticker + " duplicate filing " + accession);
+    seen.add(accession);
+  }
   const statements = [company.annual, company.quarterly].flatMap(set => [...set?.incomeStatements ?? [], ...set?.cashFlowStatements ?? []]);
   for (const statement of [...statements, company.ltm.incomeStatement, company.ltm.cashFlowStatement]) {
+    const date = (statement as { date?: string } | null)?.date;
     for (const figure of Object.values(statement ?? {})) {
       const source = (figure as { source?: { kind?: unknown; filing?: unknown; end?: unknown } } | null)?.source;
-      if (source?.kind !== "reported" || typeof source.filing !== "number" || typeof source.end !== "string") continue;
-      const filing = company.filings[source.filing];
-      if (!filing) throw Error(ticker + " cites filing " + source.filing + ", which its statements do not list");
-      if (source.end > filing.filed) throw Error(ticker + " " + filing.form + " " + filing.accession + " has a figure ending " + source.end +
-        ", after the filing was filed (" + filing.filed + ")");
-      if (source.end > session) throw Error(ticker + " " + filing.form + " " + filing.accession + " has a figure ending " + source.end +
-        ", after this release's session (" + session + ")");
+      if (source?.kind !== "reported") continue;
+      const filing = typeof source.filing === "number" && company.filings[source.filing];
+      if (!filing) throw new IssuerDataError(ticker + " cites filing " + source.filing + ", which its statements do not list");
+      const label = ticker + " " + filing.form + " " + filing.accession;
+      if (typeof source.end !== "string" || !date || !day.safeParse(source.end).success || !day.safeParse(date).success ||
+          !day.safeParse(filing.filed).success) throw new IssuerDataError(label + " has an invalid source, statement or filing date");
+      const end = source.end;
+      const limit = end > filing.filed ? "the filing was filed (" + filing.filed + ")" :
+        end > session ? "this release's session (" + session + ")" : end > date ? "the statement date (" + date + ")" : null;
+      if (limit) throw new IssuerDataError(label + " has a figure ending " + end + ", after " + limit);
     }
   }
 }
 
-/**
- * The coverage a hold, a note or an unread report's containment may expire on, backed independently of the candidate's
- * own statements (review of cc4e8ed3). The candidate's coverage (`candidate`, its covering report and period) stands
- * only when
- * - it ends no later than the coverage of the statements main publishes for the issuer (`published`), or
- * - it is a periodic report read into the issuer's statements this week (`read`: each report's metadata from the week's
- *   SEC activity), which the statements cite under the same accession, form, filing date and acceptance, and it ends no
- *   later than the period the SEC lists for that report.
- * Otherwise the issuer keeps main's coverage, so the candidate cannot retire anything on its own bytes. Every figure's
- * dates are checked first (checkSourceDates). The stage and the proposal verifier both use this (liveStage.ts,
- * verifyProposal.ts), so the register each derives is the same.
- */
+/** A claimed read must actually be the issuer's covering report, even if main already covers the same period. */
 export function backedCoverage(ticker: string, candidate: SavedStatements | null, published: SavedStatements | null,
   read: readonly PeriodicTarget[], session: string): Coverage | null {
-  if (!candidate) return null;
+  if (!candidate) {
+    if (read.length || published) throw Error(ticker + " missing candidate statements");
+    return null;
+  }
   checkSourceDates(ticker, candidate, session);
-  const covers = coveringReport(candidate);
-  const before = published ? coveringReport(published) : null;
-  if (!covers || (before && covers.period <= before.period)) return { covers };
-  const report = read.find(r => r.accession === covers.accession && r.cik === candidate.identity.cik);
-  const cited = candidate.filings.find(f => f.accession === covers.accession) as (SavedStatements["filings"][number] & { accepted?: string }) | undefined;
-  if (report && cited && cited.form === report.form && cited.filed === report.filed && cited.accepted === report.accepted &&
-    covers.period <= report.period) return { covers };
-  return before ? { covers: before } : null;
+  const citation = coveringCitation(candidate);
+  const covers = citation?.covers ?? null;
+  if (!read.length) {
+    // A split can restate per-share amounts without a filing. It cannot change the filing basis.
+    if (!published || candidate.identity.cik !== published.identity.cik || !isDeepStrictEqual(candidate.filings, published.filings) ||
+        !isDeepStrictEqual(covers, coveringReport(published)) || candidate.source?.latestFiledPeriod !== published.source?.latestFiledPeriod ||
+        candidate.ltm.incomeStatement?.date !== published.ltm.incomeStatement?.date)
+      throw Error(ticker + " changed its filing basis without a report read this week");
+    return { covers };
+  }
+  const [report] = read;
+  const label = ticker + " " + report.accession;
+  if (read.length !== 1 || !citation || citation.covers.accession !== report.accession)
+    throw new IssuerDataError(label + " is not the covering report");
+  if (citation.covers.period !== report.period || candidate.source?.latestFiledPeriod !== report.period ||
+      candidate.ltm.incomeStatement?.date !== report.period)
+    throw new IssuerDataError(label + " does not match the reported period " + report.period);
+  const cited = candidate.filings[citation.index];
+  if (candidate.identity.cik !== report.cik || (published && published.identity.cik !== report.cik) ||
+      (cited.cik ?? candidate.identity.cik) !== report.cik || cited.form !== report.form || cited.filed !== report.filed ||
+      !cited.accepted || !instant.safeParse(cited.accepted).success || Date.parse(cited.accepted) !== Date.parse(report.accepted))
+    throw new IssuerDataError(label + " citation differs from SEC activity");
+  return { covers };
 }
 
-/**
- * Each issuer's backed coverage this run (backedCoverage), computed once per issuer: `candidate` and `published` give an
- * issuer's statements in the candidate and on main (null where it saves none), `read` the reports read into its
- * statements this week.
- */
+/** Cache once per issuer. Only an unchanged defect already on main can be contained here. A changed candidate or
+ * a claimed read with bad evidence is an integrity failure. No filing retires against the defective baseline. */
 export function backedStatements(input: { candidate: (ticker: string) => SavedStatements | null;
-  published: (ticker: string) => SavedStatements | null; read: (ticker: string) => readonly PeriodicTarget[]; session: string }) {
+  published: (ticker: string) => SavedStatements | null; read: (ticker: string) => readonly PeriodicTarget[]; session: string;
+  invalidSaved?: (ticker: string, reason: string) => void }) {
   const known = new Map<string, Coverage | null>();
   return (ticker: string): Coverage | null => {
-    if (!known.has(ticker)) known.set(ticker, backedCoverage(ticker, input.candidate(ticker), input.published(ticker), input.read(ticker), input.session));
+    if (!known.has(ticker)) {
+      const candidate = input.candidate(ticker), published = input.published(ticker), read = input.read(ticker);
+      try {
+        known.set(ticker, backedCoverage(ticker, candidate, published, read, input.session));
+      } catch (error) {
+        if (!(error instanceof IssuerDataError) || !input.invalidSaved || read.length || !isDeepStrictEqual(candidate, published)) throw error;
+        input.invalidSaved(ticker, error.message);
+        known.set(ticker, null);
+      }
+    }
     return known.get(ticker)!;
   };
 }

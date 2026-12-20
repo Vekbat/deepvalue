@@ -258,8 +258,8 @@ describe("the whole release", () => {
     const hca = week(audit, (next) => { headline(next, "HCA").method = "Peer EV / EBITDA"; });
     expect(reviewChanges(hca, []).map((i) => [i.ticker, i.containment])).toEqual([["HCA", null]]);
     expect(unmappedIssue({ ticker: "HCA", subject: "tie", report: report("HCA", "2026-09-30") }).containment).toBeNull();
-    // An outside peer's report: release-level too.
-    expect(unmappedIssue({ ticker: outside, subject: "mapping", report: report(changer, "2026-09-30") }).containment).toBeNull();
+    // An outside peer keeps its saved filings under a report check.
+    expect(unmappedIssue({ ticker: outside, subject: "mapping", report: report(changer, "2026-09-30") }).containment?.kind).toBe("report");
     // With Progressive's own failure in the same week (beside any check it already carries), the release still holds.
     expect(missing.checks.PGR).toEqual(beside(quiet(rates.gates).checks.PGR, { kind: "check", subject: gate, since: session }));
     const register = nextRegister(session, carriedReview(published), published, { date: published.asOf, rows: screen.rows }, missing.checks);

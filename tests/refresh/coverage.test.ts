@@ -55,24 +55,26 @@ describe("a candidate's coverage, backed or not", () => {
     const candidate = main();
     candidate.filings = [...candidate.filings, appended];
     Object.assign(latest(candidate).revenue.source, { filing: candidate.filings.length - 1, start: "2026-09-13", end: "2026-12-12" });
+    Object.assign(latest(candidate), { date: "2026-12-12" });
+    candidate.ltm.incomeStatement!.date = candidate.source!.latestFiledPeriod = "2026-12-12";
     return candidate;
   };
   const read: PeriodicTarget = { cik: "0000004904", accession: appended.accession, form: "10-Q", filed: appended.filed,
     accepted: appended.accepted, period: "2026-12-12" };
-  const onMain = { covers: { form: "10-Q", accession: "0000004904-26-000072", period: "2026-09-30" } };
 
-  it("keeps main's coverage when no report read this week backs an advance", () => {
+  it("rejects a change to the filing basis without a read", () => {
     const candidate = advanced();
     expect(coveringReport(candidate)).toEqual({ form: "10-Q", accession: appended.accession, period: "2026-12-12" });
-    expect(backedCoverage("AEP", candidate, main(), [], session)).toEqual(onMain);
+    expect(() => backedCoverage("AEP", candidate, main(), [], session)).toThrow("without a report");
     // An issuer main saves no statements for has no coverage until a report read this week gives it some.
-    expect(backedCoverage("AEP", candidate, null, [], session)).toBeNull();
+    expect(() => backedCoverage("AEP", candidate, null, [], session)).toThrow("without a report");
     // Re-dating the filing too, so every date is possible, backs nothing either.
     const redated = main();
     redated.filings = redated.filings.map((f, i) => i === 9 ? { ...f, filed: "2026-12-16" } : f);
     latest(redated).revenue.source.end = "2026-12-15";
+    Object.assign(latest(redated), { date: "2026-12-15" });
     expect(() => checkSourceDates("AEP", redated, session)).not.toThrow();
-    expect(backedCoverage("AEP", redated, main(), [], session)).toEqual(onMain);
+    expect(() => backedCoverage("AEP", redated, main(), [], session)).toThrow("without a report");
   });
 
   it("advances to a report read this week only when the statements cite it as the SEC lists it", () => {
@@ -83,16 +85,16 @@ describe("a candidate's coverage, backed or not", () => {
     // Any field the SEC lists differently, another issuer's report, or a period ending before the figures, backs nothing.
     for (const differs of [{ filed: "2026-12-17", accepted: "2026-12-17T20:00:00.000Z" }, { form: "10-K" },
       { accepted: "2026-12-16T21:00:00.000Z" }, { period: "2026-12-11" }, { cik: "0000000001" }, { accession: "0000004904-26-990003" }])
-      expect(backedCoverage("AEP", candidate, main(), [{ ...read, ...differs }], session)).toEqual(onMain);
+      expect(() => backedCoverage("AEP", candidate, main(), [{ ...read, ...differs }], session)).toThrow("AEP");
     // Nor does a citation that leaves out when the report was accepted.
     const unaccepted = advanced();
     unaccepted.filings = unaccepted.filings.map((f) => f.accession === appended.accession ? { accession: f.accession, form: f.form, filed: f.filed } : f);
-    expect(backedCoverage("AEP", unaccepted, main(), [read], session)).toEqual(onMain);
+    expect(() => backedCoverage("AEP", unaccepted, main(), [read], session)).toThrow("AEP");
   });
 
-  it("keeps the candidate's coverage when it runs no later than main's", () => {
+  it("rejects a quiet rollback of the published filing basis", () => {
     const saved = main();
-    expect(backedCoverage("AEP", saved, advanced(), [], session)).toEqual({ covers: coveringReport(saved) });
+    expect(() => backedCoverage("AEP", saved, advanced(), [], session)).toThrow("without a report");
   });
 
   it("is computed once per issuer, from the candidate, main and the week's reads", () => {

@@ -16,6 +16,7 @@ import { reviewTransactions } from "./transactionReview";
 import type { EventTarget } from "./submissionWindow";
 import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
 import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
+import { backedCoverage } from "./coverage";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
@@ -146,12 +147,15 @@ export function mappingReviews(symbol:string,queue:readonly EventTarget[],
 export function checkMapped(ticker:string,f:CompanyFinancials,old:CompanyFinancials,
   report:ReturnType<typeof checkActivity>["reports"][number],session:string):string|null {
   const row=report.reports[0].target;
-  assertFilingBasis(f,session);
   assert(f.identity.ticker===ticker && f.identity.cik===old.identity.cik && f.identity.cik===row.cik && f.currency===old.currency,
     ticker+" mapped statements are another issuer's or in another currency");
-  if(f.source.latestFiledPeriod!==row.period || f.ltm.incomeStatement?.date!==row.period) return ticker+" mapped statements end on another period";
-  if(!f.filings.some(x=>x.accession===row.accession && x.form===row.form && "accepted" in x && x.accepted===row.accepted))
-    return ticker+" mapped statements do not cite the report";
+  try {
+    backedCoverage(ticker,f,old,[row],session);
+  } catch(error) {
+    if(error instanceof IssuerDataError) return error.message;
+    throw error;
+  }
+  assertFilingBasis(f,session);
   return null;
 }
 

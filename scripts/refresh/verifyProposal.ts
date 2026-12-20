@@ -15,15 +15,16 @@ import { pinnedPeriods } from "./overrideGuards";
 import { reviewsFor } from "./riskReviews";
 import { readManifest } from "../universe/manifest";
 import { ReviewHold,recordHold } from "./holds";
-import { type Check, checkKey, nextRegister, PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
-import { reviewChanges } from "./liveStage";
-import { type Unmapped, unmappedIssue, verifyContainment, verifyGates } from "./containment";
+import { Check, checkKey, nextRegister, PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
+import { requiredOutsidePeers } from "../capture-peers";
+import { containmentEvidence, type Issue, reviewChanges } from "./liveStage";
+import { type Decision, type Unmapped, savedSourceIssue, unmappedIssue, verifyContainment, verifyGates } from "./containment";
 import { PeriodicEntry, type PeriodicTarget } from "./submissionWindow";
 import { readableReports, reportTicker } from "./liveFilings";
 import { backedStatements, type Coverage } from "./coverage";
 import { type Activity, activityCounts, reportKey, reviewCounts } from "./secActivity";
 import { SecProbeReport } from "./secProbe";
-import { compare, compareCoverage, coverageReasons, type Move, requiredReasons } from "./moves";
+import { compare, compareCoverage, coverageReasons, type Move, operatorFindings, requiredReasons } from "./moves";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { reviewTransactions, verifyCleared } from "./transactionReview";
@@ -41,9 +42,8 @@ export function settle(decision: Verdict) {
  * The register against the release this checkout publishes (main, whose saved data and register are on disk; the
  * candidate is only in the index): every held value is rebuilt from main's own published Terminal rows, never from
  * values the proposal supplies, and every filing or note leaving the register must have been cleared by a reviewed
- * decision or reflected in the candidate's saved statements (`statements`: the issuer's own 10-Q or 10-K whose figures
- * run latest there, and the period they end, plan P3). The release is loaded only here, so the rest of this module stays importable without the
- * server workspace.
+ * decision or reflected in coverage backed by main or a periodic report read this week. The release is loaded only
+ * here, so the rest of this module stays importable without the server workspace.
  */
 export async function verifyHeld(register:PendingFilings,priorRegister:PendingFilings,
   statements:(ticker:string)=>Pick<StatementBasis,"covers">|null) {
@@ -128,7 +128,7 @@ export function registerDifferences(register:PendingFilings,expected:PendingFili
       changedFields(have,want).join(", "));
   }
   for(const [id,have] of noted) if(!notes.has(id))
-    out.push(filingName(have.ticker,have.event)+" is noted on the filed statements, but the review notes no such filing");
+    out.push(filingName(have.ticker,have.event)+" is noted on the filed statements, but the derived register has no current note for it");
   // Withheld issuers: each one's unresolved filings, its held values and its containment.
   const reasons=(issuer:PendingFilings["issuers"][number])=>[...issuer.events.map(e=>e.event.accession+" ("+e.event.form+")"),
     ...(issuer.checks ?? []).map(c=>"check "+checkKey(c))].join(", ");
@@ -153,8 +153,8 @@ export function registerDifferences(register:PendingFilings,expected:PendingFili
     // The same filings in another order: the stage lists them by symbol and accession.
     const order=(rows:readonly {symbol:string;event:{accession:string}}[])=>rows.map(entryKey);
     if(order(have.events).join()!==order(want.events).join() && [...order(have.events)].sort().join()===[...order(want.events)].sort().join())
-      out.push(ticker+" lists its filings as "+have.events.map(e=>e.event.accession).join(", ")+", the derived register as "+
-        want.events.map(e=>e.event.accession).join(", "));
+      out.push(ticker+" lists its filings as "+order(have.events).join(", ")+", the derived register as "+
+        order(want.events).join(", "));
     if(!isDeepStrictEqual(have.held,want.held)) out.push(ticker+" held values differ from the ones last published");
     if(!isDeepStrictEqual(have.checks ?? [],want.checks ?? []))
       out.push(ticker+" containment differs from this run's checks: "+(have.checks ?? []).map(checkKey).join(", ")+" against "+
@@ -197,9 +197,10 @@ export async function verifyDerivedRegister(register:PendingFilings,input:{sessi
  * which the containment is rebuilt. `saved` gives the accessions an issuer's candidate statements cite, or null for an
  * issuer the candidate saves no statements for.
  */
-export function verifyReports(activity:Activity,read:readonly {cik:string;accession:string}[],failed:readonly Unmapped[],
+export function verifyReports(activity:Activity,read:readonly PeriodicTarget[],failed:readonly Unmapped[],
   saved:(ticker:string)=>ReadonlySet<string>|null):Unmapped[] {
   const {counts}=reviewCounts(activity);
+  const filings=z.array(PeriodicEntry).parse(read);
   assert(!counts.interrupted && !counts["not-requested"],"Unreconciled periodic reports: a review was interrupted or not requested");
   const {reports:readable,unmapped:untied,reviewed}=readableReports(activity.changes);
   const keys=reviewed.map(r=>r.ticker+"/"+r.accession);
@@ -216,9 +217,13 @@ export function verifyReports(activity:Activity,read:readonly {cik:string;access
     failures.set(id,row);
   }
   // Read: exactly the readable reports that did not fail, each once.
-  const reading=new Set(read.map(reportKey));
-  assert.equal(reading.size,read.length,"A report is read twice");
+  const reading=new Set(filings.map(reportKey));
+  assert.equal(reading.size,filings.length,"A report is read twice");
   assert.deepEqual([...reading].sort(),[...readableBy.keys()].filter(a=>!failures.has(a)).sort(),"Reports read differ from the window's readable reports");
+  for(const filing of filings) {
+    const expected=readableBy.get(reportKey(filing))!;
+    assert.deepEqual(filing,expected.reports[0].target,reportTicker(expected)+" "+filing.accession+" metadata differs from SEC activity");
+  }
   for(const [id,report] of readableBy) {
     const ticker=reportTicker(report), {accession}=report.reports[0].target;
     const cites=saved(ticker)?.has(accession) ?? false;
@@ -248,14 +253,15 @@ export function reportsRead(activity:Activity,read:readonly {cik:string;accessio
  * Each issuer's coverage in this proposal, which every hold, note and unread report's containment may expire on
  * (coverage.ts backedStatements): the candidate's statements (`candidate`) only where main's (`published`) or a report
  * read this week (`read`, accepted by verifyReports, with the SEC activity's metadata) back them, and every figure's
- * dates possible. The statements of each issuer a report was read into are checked here, whatever the register holds.
+ * dates possible. Check every workspace and peer before any register lookup, including a quiet week.
  */
 export function proposalCoverage(input:{activity:Activity;read:readonly {cik:string;accession:string}[];
-  candidate:(ticker:string)=>SavedStatements|null;published:(ticker:string)=>SavedStatements|null;session:string}):Statements {
+  candidate:(ticker:string)=>SavedStatements|null;published:(ticker:string)=>SavedStatements|null;session:string;
+  tickers:readonly string[];savedIssues?:Issue[]}):Statements {
   const read=reportsRead(input.activity,input.read);
   const coverage=backedStatements({candidate:input.candidate,published:input.published,read:ticker=>read.get(ticker) ?? [],
-    session:input.session});
-  for(const ticker of read.keys()) coverage(ticker);
+    session:input.session,invalidSaved:input.savedIssues ? (ticker,reason)=>input.savedIssues!.push(savedSourceIssue(ticker,reason)) : undefined});
+  for(const ticker of [...new Set([...input.tickers,...read.keys()])].sort()) coverage(ticker);
   return coverage;
 }
 
@@ -348,6 +354,43 @@ export function verifyWithheld(activity:Activity,prior:PendingFilings,listed:rea
   return withheld;
 }
 
+const unread=z.strictObject({ticker:z.string(),subject:z.enum(["tie","mapping","multiple"]),report:PeriodicEntry});
+const entered=z.strictObject({ticker:z.string(),check:Check});
+const explained=entered.extend({reason:z.string()});
+export const ContainmentEvidence=z.strictObject({
+  unmapped:z.array(unread),failed:z.array(unread),sec:SecProbeReport,gates:z.record(z.string(),z.array(z.string())),
+  newly:z.array(z.string()),entered:z.array(entered),kept:z.array(explained),released:z.array(explained),
+});
+
+// Keep the envelope closed. The step-specific checks below verify the contents of the other receipts.
+const hash=z.string().regex(/^[0-9a-f]{64}$/);
+const strings=z.array(z.string());
+export const ProposalEvidence=z.strictObject({
+  durationMs:z.int().nonnegative(),run:Run,snapshot:MarketManifest,prior:MarketManifest,tree:commit,pathsHash:hash,
+  changes:z.array(z.strictObject({path:z.string(),sha256:hash})),counts:z.unknown(),details:z.unknown(),regression:z.unknown(),
+  withheld:strings,events:hash,eventReviews:z.array(z.unknown()),inputs:hash,market:hash,sec:hash,rates:z.unknown(),
+  fx:z.array(z.unknown()),references:z.unknown(),filings:z.array(PeriodicEntry),fallback:z.unknown(),membership:z.unknown(),
+  issuers:z.int(),quotes:z.int(),minorityClaims:strings,splits:z.array(z.unknown()),providers:strings,completed:z.unknown(),
+  rows:z.array(z.unknown()),financialHash:hash,financials:z.unknown(),limitations:z.int(),coverageChanges:z.array(z.unknown()),
+  findings:z.array(z.unknown()),steps:z.unknown(),holds:strings,register:PendingFilings,released:strings,documents:hash,
+  containment:ContainmentEvidence,
+});
+
+/** The operator-facing summaries must agree with the verified comparison, SEC activity and both registers. */
+export function verifySummaries(report:{details:unknown;released:unknown;findings:unknown;rows:Move[];containment:unknown;holds:unknown},
+  {activity,priorRegister,register,contained,unmapped,gates}:{activity:Activity;priorRegister:PendingFilings;register:PendingFilings;
+    contained:Decision;unmapped:Unmapped[];gates:Record<string,string[]>}) {
+  const held=new Set(register.issuers.map(i=>i.ticker));
+  assert.deepEqual(report.details,reviewCounts(activity),"Review details differ from the SEC activity");
+  assert.deepEqual(report.released,priorRegister.issuers.map(i=>i.ticker).filter(t=>!held.has(t)).sort(),"Released issuers differ");
+  assert.deepEqual(report.findings,operatorFindings(report.rows,held),"Operator findings differ from the comparison");
+  assert.deepEqual(report.holds,contained.release,"Release holds differ");
+  // The caller already verified the SEC window and mapping failures, the inputs to this reconstruction.
+  const {newly,entered,kept,released,unmapped:listed,gates:named}=ContainmentEvidence.parse(report.containment);
+  assert.deepEqual({newly,entered,kept,released,unmapped:listed,gates:named},
+    containmentEvidence(contained,unmapped,gates,priorRegister,register),"Containment summary differs");
+}
+
 // Runs on the unmodified trusted main checkout, without a write token.
 // The upstream job binds the evidence and the complete patch independently.
 async function main() {
@@ -357,7 +400,7 @@ async function main() {
   const bytes=readFileSync(join(home,"proposal","evidence.json"));
   assert.equal(sha(bytes),env.EVIDENCE);
   const report=JSON.parse(bytes.toString());
-  const run=Run.parse(report.run), snapshot=MarketManifest.parse(report.snapshot), previous=MarketManifest.parse(report.prior);
+  const {run,snapshot,prior:previous,containment}=ProposalEvidence.parse(report);
   assert.equal(snapshot.id,env.SNAPSHOT);
   assert.equal(run.base,env.GITHUB_SHA);
   assert.equal(run.runId,env.GITHUB_RUN_ID);
@@ -385,11 +428,8 @@ async function main() {
   assert.equal(report.issuers,report.quotes+3);
   assert.equal(report.minorityClaims.length,6);
   // Every periodic report this week, classified here from the SEC activity itself (plan P4).
-  const unread=z.object({ticker:z.string(),subject:z.enum(["tie","mapping","multiple"]),report:PeriodicEntry});
-  const containment=z.object({unmapped:z.array(unread),failed:z.array(unread),sec:z.unknown(),
-    gates:z.record(z.string(),z.array(z.string()))}).parse(report.containment);
   assert.equal(digest(containment.sec),report.sec,"SEC activity differs from the evidence");
-  const sec=SecProbeReport.parse(containment.sec);
+  const sec=containment.sec;
   assert(sec.success && sec.activity && sec.activity.previous===previous.date && sec.activity.session===snapshot.date &&
     !sec.activity.interrupted && sec.activity.checked===sec.activity.expected && !sec.activity.failures.length,"Incomplete SEC submissions window");
   assert.deepEqual(activityCounts(sec.activity),report.counts,"SEC counts differ from the activity");
@@ -427,7 +467,9 @@ async function main() {
   assert.deepEqual(containment.unmapped,unmapped,"The reports not read differ from the SEC activity's");
   // What every hold, note and unread report's containment may expire on: the candidate's coverage only where main's
   // statements or a report read this week, as the SEC activity lists it, back it, and every figure's dates possible.
-  const coverage=proposalCoverage({activity:sec.activity,read:report.filings,candidate:company,published:onMain,session:snapshot.date});
+  const savedIssues:Issue[]=[];
+  const coverage=proposalCoverage({activity:sec.activity,read:report.filings,candidate:company,published:onMain,session:snapshot.date,
+    tickers:[...members,...requiredOutsidePeers(members)],savedIssues});
   await verifyHeld(register,priorRegister,coverage);
   // The comparison, rebuilt from the models main and the candidate tree compute, each reconciled on its own tree; the
   // failing checks containment is measured against are the candidate's own.
@@ -440,10 +482,11 @@ async function main() {
   // and no shared failure (containment.ts).
   verifyGates(priorRegister,register,gates,report.coverageChanges);
   const contained=verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
-    withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue)],{gates,statements:coverage},members.length);
+    withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue),...savedIssues],{gates,statements:coverage},members.length);
   // The whole register, derived as the stage writes it from the review replayed above, main's register, the backed
   // coverage and that containment: no note or hold may be missing, added or altered.
   await verifyDerivedRegister(register,{session:snapshot.date,review,priorRegister,statements:coverage,checks:contained.checks});
+  verifySummaries(report,{activity:sec.activity,priorRegister,register,contained,unmapped,gates});
   // Read the actual candidate blobs, independent of the collector's expiry claims.
   const periods=Object.fromEntries(Object.keys(pinnedPeriods).map(ticker=>{
     const company=JSON.parse(execFileSync("git",["show",tree+":src/data/demo/"+ticker+".json"],
