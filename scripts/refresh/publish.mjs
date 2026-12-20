@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 
-import { operatorGuard, latestCheck, requiredCi } from "./publishControls.mjs";
+import { awaitMergeable, operatorGuard, latestCheck, requiredCi } from "./publishControls.mjs";
 import { proposalBody, registerLines } from "./registerNote.mjs";
 import { checkProposalPaths } from "./dataPaths.mjs";
 
@@ -142,17 +142,24 @@ if(command==="propose") {
       full:["https://github.com/"+repo+"/blob/"+head+"/src/data/universe/pending-filings.json",
         "https://github.com/"+repo+"/actions/runs/"+env.GITHUB_RUN_ID]})});
   note("Proposal "+pr.html_url);
-  let clean=false;
-  for(let n=0;n<40;n++) {
-    controls();
+  const clean=()=>{
     const current=api("pulls/"+pr.number);
     assert(current.head.sha===head && current.base.sha===base && current.head.ref===branch &&
       current.head.repo.full_name===repo && current.base.ref==="main" && current.state==="open" &&
       current.user.login==="github-actions[bot]" && !current.draft);
-    if(current.mergeable && current.mergeable_state==="clean" && checks(head)){clean=true;break;}
-    await sleep(15000);
+    return current.mergeable && current.mergeable_state==="clean" && checks(head);
+  };
+  // The CI run `propose` dispatched never counts for the pull request, and GitHub holds the pull request's own ci.yml run
+  // until it is approved: this job approves exactly that run and waits for it (publishControls.mjs). If it cannot, the
+  // operator finishes the release as below, and the resume path checks the merge, CI on main and production.
+  const recovery="Once its check passes, merge "+pr.html_url+" at "+head+" with a merge commit, then dispatch the weekly "+
+    "mode again for the same Friday (session "+session+"): the resume path completes the release (docs/market-refresh.md).";
+  try {
+    await awaitMergeable({clean,sha:head,ref:branch,pull:pr.html_url,recovery,api,controls,sleep,note});
+  } catch(error) {
+    note("Merge stopped. "+error.message);
+    throw error;
   }
-  assert(clean,"Required checks, preview or merge permissions unavailable");
   await guard();
   checkHead(head);
   assert(checks(head));

@@ -255,9 +255,11 @@ jobs:
     if: needs.collect.result == 'success' && needs.collect.outputs.release == 'true' && (needs.collect.outputs.state == 'collected' || needs.collect.outputs.state == 'resume') && needs.collect.outputs.tree != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Budget, in minutes (docs/market-refresh.md). Setup about 5. Propose: required CI on the proposal, at most
-    # 2 x (2 to see the dispatched run + 45 watching it) = 94. Proposal review about 10. Merge: up to 10 for a clean PR,
-    # required CI on main at most 94 again, then up to 10 for production. 5 + 94 + 10 + 10 + 94 + 10 = 223.
-    timeout-minutes: 240
+    # 2 x (2 to see the dispatched run + 45 watching it) = 94. Proposal review about 10. Merge: the pull request's own CI,
+    # which GitHub holds until this job approves it, up to 2 to see it + 45 watching it (about 17 in December 2026), then
+    # up to 10 for a clean PR; required CI on main at most 94 again, then up to 10 for production.
+    # 5 + 94 + 10 + 2 + 45 + 10 + 94 + 10 = 270.
+    timeout-minutes: 285
     permissions:
       contents: write
       actions: write
