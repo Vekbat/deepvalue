@@ -28,9 +28,10 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import type { SubmissionsJson } from "../../src/data/providers/edgar/provider";
 import { factsAtClose, filingsAtClose } from "../../src/data/providers/edgar/eligibility";
 import { isSession, lastSession, shift } from "../../src/data/reference/exchangeCalendar";
-import { verifyLens } from "../refresh/disclosures";
+import { FORD_CREDIT_PERIOD, verifyLens } from "../refresh/disclosures";
 import { fileURLToPath } from "node:url";
 import { toHistoricalFinancials } from "../../src/data/model";
+import { loadCarried } from "../../src/data/universe/carried";
 import type { CompanySnapshot } from "../../src/data/providers/demo";
 import { EdgarClient } from "../../src/data/providers/edgar/client";
 import { FilingInstanceReader, type InstanceFact } from "../../src/data/providers/edgar/instance";
@@ -2016,7 +2017,7 @@ function industryRow(damodaran: Damodaran, name: string): IndustryMultiple {
 // and accessions in the calculation text. Restate those as typed terms here
 // so replay never parses prose or reuses a stale price, ke, or book multiple.
 function frozenFordCredit(date: string) {
-  if (date !== "2026-09-30") throw Error("Review the new Ford Credit disclosure before repricing");
+  if (date !== FORD_CREDIT_PERIOD) throw Error("Review the new Ford Credit disclosure before repricing");
   const annual = "0000038009-26-000010";
   const quarter = "0000038009-26-000095";
   const fact = (value:number,tag:string,accession:string) =>
@@ -2049,16 +2050,16 @@ function frozenFordCredit(date: string) {
  * cost of equity and terminal growth from its DCF), over its EBITDA as the models use it less the arm's pre-tax income
  * and depreciation. The same split as the captive's own.
  */
-async function exArmPeer(client: CachedClient | null, ticker: keyof typeof PEER_ARMS, entry: PeerEntry): Promise<CaptivePeer | null> {
+export async function exArmPeer(client: CachedClient | null, ticker: keyof typeof PEER_ARMS, entry: PeerEntry): Promise<CaptivePeer | null> {
   const arm = PEER_ARMS[ticker];
   // A carried peer's figures are its last good release's company file (src/data/universe/carried.json), as its entry's.
-  const text = entry.carriedAsOf
-    ? (JSON.parse(await readFile(fileURLToPath(new URL("../../src/data/universe/carried.json", import.meta.url)), "utf8")) as
-      { issuers: Record<string, { company: string }> }).issuers[ticker]?.company
-    : await readFile(`${DEMO_DIR}${ticker}.json`, "utf8");
-  if (!text) throw Error(ticker + " is carried without its published company file");
+  const carried = entry.carriedAsOf ? (await loadCarried()).issuers[ticker] : undefined;
+  if (entry.carriedAsOf && (!carried?.company || !carried.riskFree))
+    throw Error(ticker + " is carried without its published company file and rate");
+  const text = carried?.company ?? await readFile(`${DEMO_DIR}${ticker}.json`, "utf8");
   const snapshot = JSON.parse(text) as CompanySnapshot;
-  const data = await assembleWorkspace(snapshot.financials, snapshot.quote, { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true });
+  const data = await assembleWorkspace(snapshot.financials, snapshot.quote,
+    { financials: "saved", prices: "saved", demoFinancials: true, demoPrices: true }, { carriedRate: carried?.riskFree });
   const financials = adjustedFinancials(toHistoricalFinancials(snapshot.financials), data.defaults.ebitdaAdjustments);
   const wacc = evaluate(financials, snapshot.quote, data.defaults).dcf.base.wacc;
   const ke = wacc.costOfEquity;

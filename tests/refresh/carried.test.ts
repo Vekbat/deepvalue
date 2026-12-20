@@ -31,7 +31,8 @@ import {
 } from "../../scripts/refresh/carried";
 import { contain, savedSourceIssue, type Unmapped, unmappedIssue, verifyContainment } from "../../scripts/refresh/containment";
 import { ReviewHold } from "../../scripts/refresh/holds";
-import { applyReports, checkActivity } from "../../scripts/refresh/liveFilings";
+import { applyReports, checkActivity, newExceptions } from "../../scripts/refresh/liveFilings";
+import { backedCoverage } from "../../scripts/refresh/coverage";
 import { checkCarriedRow, checkCarriedStore } from "../../scripts/refresh/manifest";
 import { overrideHolds, pinnedPeriods } from "../../scripts/refresh/overrideGuards";
 import { carriedReview, isMember, nextRegister, PendingFilings, publishedHeadlines, RECEIPT_ISSUERS, SOURCE_DATES } from "../../scripts/refresh/pendingFilings";
@@ -533,6 +534,144 @@ describe("a member PR #44 contains for its own filing data", () => {
     const named = issuer(wrong, t).carry!.reasons[0];
     if (named.kind === "contained") named.rule = { basis, through: target.period };
     expect(() => PendingFilings.parse(wrong)).toThrow(/carried for a mapping rule its unread report does not run past/);
+  }, 120_000);
+
+  // The Dec 18 2026 weekly run (50584737283 on e020512b) stopped at "Rebuild all companies": Deere's FY2026 10-K mapped,
+  // tied and was read, so DE's balance sheet moved to Nov 1, past the captive finance figures reviewed through Aug 2, and
+  // lens-figures.ts --multiples-only failed "DE stale captive finance basis" for the whole release. A report past
+  // hand-reviewed figures is now left unread like one past a reviewed mapping rule, and the member carried and flagged.
+  it("keeps main's statements for a report past reviewed figures (DE's FY2026 10-K), and carries the member naming them", async () => {
+    const t = "DE";
+    const old = JSON.parse(readFileSync(join("src/data/demo", t + ".json"), "utf8")).financials;
+    const bytes = JSON.stringify(old);
+    // Deere's 10-K as the SEC listed it on Dec 17 2026.
+    const target: Unmapped["report"] = { cik: old.identity.cik, accession: "0001104659-26-138268", form: "10-K",
+      filed: "2026-12-17", accepted: "2026-12-17T16:13:02.000Z", period: "2026-11-01" };
+    expect(session).toBe("2026-12-18");
+    // The mapping step's statements for it: the new fiscal year, its revenue cited to the 10-K, which covers the report.
+    const mapped = structuredClone(old);
+    mapped.filings.push({ accession: target.accession, form: target.form, filed: target.filed, accepted: target.accepted });
+    const year = { ...structuredClone(old.annual.incomeStatements.at(-1)), date: target.period };
+    year.revenue = { value: year.revenue.value, source: { ...year.revenue.source, filing: mapped.filings.length - 1, start: "2025-11-03", end: target.period } };
+    mapped.annual.incomeStatements.push(year);
+    mapped.annual.balanceSheets.push({ ...structuredClone(old.ltm.balanceSheet), date: target.period });
+    mapped.ltm.incomeStatement = structuredClone(year);
+    mapped.ltm.balanceSheet = { ...mapped.ltm.balanceSheet, date: target.period };
+    mapped.source.latestFiledPeriod = target.period;
+    const snapshots = { [t]: old };
+    const filed = [{ symbol: t, queue: [], reports: [{ target, balance: "tied" }] }] as unknown as Parameters<typeof applyReports>[0];
+    // On e020512b they were read: they cover the report and match its filing.
+    expect(backedCoverage(t, mapped, old, [target], session)).toEqual({ covers: { form: "10-K", accession: target.accession, period: target.period } });
+    expect(applyReports(filed, { [t]: mapped }, [], [], snapshots, {}, session)).toEqual({ reports: [],
+      unmapped: [{ ticker: t, subject: "mapping", report: target }] });
+    expect(snapshots[t]).toBe(old);
+    expect(JSON.stringify(snapshots[t])).toBe(bytes);
+
+    const issues = [unmappedIssue({ ticker: t, subject: "mapping", report: target })];
+    const check = { kind: "report", subject: "mapping", report: target, since: session };
+    const reviewed = [{ figures: "captive-finance", through: "2026-08-02" }];
+    expect(filingCarries(session, issues, published, none)).toEqual({ [t]: [{ kind: "contained", check, reviewed }] });
+    const { contained, register, store, sources } = await staged(issues);
+    const hold = issuer(register, t) as unknown as FilingHold;
+    expect(holdNote(hold, session)).toBe("Not updated this week: The 10-K for the period ended Nov 1, 2026, filed Dec 17, 2026 (SEC " +
+      target.accession + ") is not read into the statements: the reviewed captive finance figures apply through the period ended " +
+      "Aug 2, 2026 and await re-review. Values are as of " + day(previous) + ".");
+    expect(holdSummary(hold)).toMatch(/pending figure review/);
+    expect(holdEnds(hold)).toBe("the captive finance figures are reviewed for the new statements, and a 10-Q or 10-K for a period " +
+      "ending on or after Nov 1, 2026 is read into the statements");
+    expect(store.issuers[t].company).toBe(readFileSync(join("src/data/demo", t + ".json"), "utf8"));
+    const input = { session, register, prior: published, sec: probe([]), periods: savedPeriods, contained, store, priorStore, sources };
+    expect(verifyCarried(input).newly).toEqual([t]);
+    // The figure sets are part of the reason the verifier derives: dropping them, naming another set or another period, or
+    // naming them for a report that does not run past them, fails.
+    for (const change of [
+      (r: { reviewed?: unknown }) => { delete r.reviewed; },
+      (r: { reviewed?: unknown }) => { r.reviewed = [{ figures: "utility", through: "2026-08-02" }]; },
+      (r: { reviewed?: unknown }) => { r.reviewed = [{ figures: "captive-finance", through: "2026-05-03" }]; },
+    ]) {
+      const forged = structuredClone(register);
+      change(issuer(forged, t).carry!.reasons[0] as { reviewed?: unknown });
+      expect(() => verifyCarried({ ...input, register: forged })).toThrow(new RegExp(t + " carry differs from this run's"));
+    }
+    const wrong = structuredClone(register);
+    const named = issuer(wrong, t).carry!.reasons[0];
+    if (named.kind === "contained") named.reviewed = [{ figures: "captive-finance", through: target.period }];
+    expect(() => PendingFilings.parse(wrong)).toThrow(/carried for reviewed figures its unread report does not run past/);
+    for (const sets of [[{ figures: "reit-ffo", through: "2025-12-31" }, { figures: "reit-affo", through: "2025-12-31" }],
+      [{ figures: "reit-ffo", through: "2025-12-31" }, { figures: "reit-ffo", through: "2025-12-31" }]] as const) {
+      const listed = structuredClone(register);
+      const reason = issuer(listed, t).carry!.reasons[0];
+      if (reason.kind === "contained") reason.reviewed = [...sets];
+      expect(() => PendingFilings.parse(listed)).toThrow(/duplicate or unsorted reviewed figures/);
+    }
+    // A carry without its containment (the report read after all) is rejected as before.
+    expect(() => verifyCarried({ ...input, contained: {} })).toThrow();
+  }, 120_000);
+
+  it("keeps a same-period replacement distinct from a failed provider read", async () => {
+    const target = {...report,cik:"0000315189",period:"2026-08-02",accession:"0000315189-26-990001"};
+    const issue = unread("DE",target);
+    const {register} = await staged([issue]);
+    expect(issuer(register,"DE").carry!.reasons[0]).toMatchObject({
+      reviewed:[{figures:"captive-finance",through:target.period}]});
+    expect(filingCarries(session,[issue],published,none,{}).DE[0]).not.toHaveProperty("reviewed");
+  },120_000);
+
+  it("preserves the actual cause of a filing containment", () => {
+    for (const subject of ["tie","multiple","form"] as const) {
+      const row = {ticker:"DE",subject,report:{...report,cik:"0000315189",form:subject==="form"?"10-K/A":"10-Q",period:"2025-11-02"}};
+      expect(filingCarries(session,[unmappedIssue(row)],published,none).DE).toEqual([
+        {kind:"contained",check:{kind:"report",subject,since:session,report:row.report}}
+      ]);
+    }
+  });
+
+  // The same week, run through the whole stage with DE carried: the final reconciliation stopped the release on GIS, ORCL
+  // and SNPS, each report needing a reviewed cash exception not on record (reconcileLimits.ts known). SNPS's FY2026 10-K
+  // carries its FY2025 unexplained cash movement into a new year; GIS's and ORCL's 10-Qs change the fingerprint of the
+  // FY2026 exception on record. Each such report is now left unread and its member carried.
+  it("keeps main's statements for a report that needs a reconciliation exception not on record (SNPS's FY2026 10-K)", async () => {
+    const t = "SNPS";
+    const old = JSON.parse(readFileSync(join("src/data/demo", t + ".json"), "utf8")).financials;
+    const bytes = JSON.stringify(old);
+    // Synopsys's 10-K as the SEC listed it on Dec 17 2026.
+    const target: Unmapped["report"] = { cik: old.identity.cik, accession: "0000883241-26-000027", form: "10-K",
+      filed: "2026-12-17", accepted: "2026-12-17T22:21:31.000Z", period: "2026-10-31" };
+    const mapped = structuredClone(old);
+    mapped.filings.push({ accession: target.accession, form: target.form, filed: target.filed, accepted: target.accepted });
+    const year = { ...structuredClone(old.annual.incomeStatements.at(-1)), date: target.period };
+    year.fiscalYear = 2026;
+    year.revenue = { value: year.revenue.value, source: { ...year.revenue.source, filing: mapped.filings.length - 1, start: "2025-11-01", end: target.period } };
+    mapped.annual.incomeStatements.push(year);
+    mapped.annual.balanceSheets.push({ ...structuredClone(old.annual.balanceSheets.at(-1)), date: target.period });
+    mapped.annual.cashFlowStatements.push({ ...structuredClone(old.annual.cashFlowStatements.at(-1)), date: target.period });
+    mapped.ltm.incomeStatement = structuredClone(year);
+    mapped.ltm.balanceSheet = { ...mapped.ltm.balanceSheet, date: target.period };
+    mapped.source.latestFiledPeriod = target.period;
+    // The statements cover the report and match its filing: on e020512b applyReports read them.
+    expect(backedCoverage(t, mapped, old, [target], session)).toEqual({ covers: { form: "10-K", accession: target.accession, period: target.period } });
+    const snapshots = { [t]: old };
+    const filed = [{ symbol: t, queue: [], reports: [{ target, balance: "tied" }] }] as unknown as Parameters<typeof applyReports>[0];
+    const result = applyReports(filed, { [t]: mapped }, [], [], snapshots, {}, session);
+    const reconciliation = {gate:"cash",period:target.period};
+    expect(result).toEqual({ reports: [], unmapped: [{ ticker:t, subject:"mapping", report:target, reconciliation }] });
+    const issue = unmappedIssue(result.unmapped[0]);
+    const held = await staged([issue]);
+    const why = issuer(held.register,t) as unknown as FilingHold;
+    expect(holdNote(why,session)).toContain("a new reconciliation finding (cash, period ended Oct 31, 2026) awaits review");
+    expect(holdEnds(why)).toContain("the new reconciliation finding is reviewed");
+    expect(JSON.stringify(snapshots[t])).toBe(bytes);
+    // Read, it raises a cash finding for the new year that no reviewed exception matches.
+    expect(newExceptions(t, mapped, old)).toContain("cash 2026-10-31");
+    expect(newExceptions(t, old, old)).toEqual([]);
+    // An outside peer is not reconciled, so the audit does not keep its report out.
+    const outside = { [t]: old };
+    expect(applyReports(filed, { [t]: mapped }, [], [], {}, outside, session)).toMatchObject({ unmapped: [] });
+    expect(outside[t]).toBe(mapped);
+    // Carried like any report the mapping does not read, with no reviewed figures named.
+    const check = { kind: "report", subject: "mapping", report: target, since: session };
+    expect(filingCarries(session, [unmappedIssue({ ticker: t, subject: "mapping", report: target })], published, none))
+      .toEqual({ [t]: [{ kind: "contained", check }] });
   }, 120_000);
 
   it("leaves an outside peer contained and holds the release for HCA, as PR #44 does", () => {

@@ -271,13 +271,13 @@ describe("entries carried from main's register", () => {
 });
 
 describe("a hold retired on the candidate's own statements (review of cc4e8ed3)", () => {
-  const onMain = (): SavedStatements => JSON.parse(readFileSync("src/data/demo/AEP.json", "utf8")).financials;
+  const onMain = (t = "AEP"): SavedStatements => JSON.parse(readFileSync("src/data/demo/" + t + ".json", "utf8")).financials;
   /** The last quarter's revenue, the figure the review re-dated. */
   const revenue = (s: SavedStatements) =>
     (s.quarterly!.incomeStatements.at(-1) as { revenue: { source: { filing: number; start: string; end: string } } }).revenue.source;
-  const only = (statements: SavedStatements) => (t: string) => t === "AEP" ? statements : null;
-  const coverageOf = (candidate: SavedStatements, activity: Activity, read: { cik: string; accession: string }[] = []) =>
-    proposalCoverage({ activity, read, candidate: only(candidate), published: only(onMain()), session, tickers: ["AEP"] });
+  const only = (statements: SavedStatements, ticker = "AEP") => (t: string) => t === ticker ? statements : null;
+  const coverageOf = (candidate: SavedStatements, activity: Activity, read: { cik: string; accession: string }[] = [], ticker = "AEP") =>
+    proposalCoverage({ activity, read, candidate: only(candidate, ticker), published: only(onMain(ticker), ticker), session, tickers: [ticker] });
 
   it("keeps the AEP hold a re-dated figure in its saved 10-Q retired", async () => {
     expect(await subjects(1)).toEqual(["AEP"]);
@@ -307,10 +307,13 @@ describe("a hold retired on the candidate's own statements (review of cc4e8ed3)"
     await expect(verify(stage, stage.register, coverage)).resolves.toEqual(stage.register);
   }, 180_000);
 
+  // AEP's own 10-Q for that quarter is never read since its utility figures were reviewed through Sep 30
+  // (reviewedFigures.ts): the review's case is shown on MMM, an issuer with no reviewed figures, and AEP's refusal last.
   it("retires it on a 10-Q the SEC activity lists and the proposal read, and on nothing less", async () => {
-    const deal = completed("AEP", 13);
+    const t = "MMM";
+    const deal = completed(t, 13);
     const stage = await staged([deal]);
-    const omitted = edited(stage.register, (r) => { r.issuers = r.issuers.filter((i) => i.ticker !== "AEP"); });
+    const omitted = edited(stage.register, (r) => { r.issuers = r.issuers.filter((i) => i.ticker !== t); });
     // A 10-Q for a quarter ending the day the 8-K was filed, filed the day before this week's close, and read: the
     // candidate's statements cite it, as the SEC lists it, for the quarter's revenue.
     const filed = addDays(session, -1);
@@ -319,21 +322,35 @@ describe("a hold retired on the candidate's own statements (review of cc4e8ed3)"
     const listing = (balance: "tied" | "failed") => Activity.parse({ ...stage.activity, changes: stage.activity.changes.map((c) =>
       c.symbol !== deal.symbol ? c : { ...c, periodic: { count: 1, example: report.accession },
         reports: [{ target: report, review: { ...report, digest: "b".repeat(64), evidence: 2, tags: ["Assets", "LiabilitiesAndStockholdersEquity"], balance } }] }) });
-    const candidate = onMain();
-    candidate.filings = [...candidate.filings, { accession: report.accession, form: report.form, filed, accepted: report.accepted } as SavedStatements["filings"][number]];
-    Object.assign(revenue(candidate), { filing: candidate.filings.length - 1, start: addDays(deal.event.filed, -90), end: deal.event.filed });
-    Object.assign(candidate.quarterly!.incomeStatements.at(-1)!, { date: report.period });
-    candidate.ltm.incomeStatement!.date = candidate.source!.latestFiledPeriod = report.period;
+    const reading = (ticker: string, read = report) => {
+      const candidate = onMain(ticker);
+      candidate.filings = [...candidate.filings, { accession: read.accession, form: read.form, filed, accepted: read.accepted } as SavedStatements["filings"][number]];
+      Object.assign(revenue(candidate), { filing: candidate.filings.length - 1, start: addDays(deal.event.filed, -90), end: deal.event.filed });
+      Object.assign(candidate.quarterly!.incomeStatements.at(-1)!, { date: report.period });
+      candidate.ltm.incomeStatement!.date = candidate.source!.latestFiledPeriod = report.period;
+      return candidate;
+    };
+    const candidate = reading(t);
     const read = [report];
-    const backed = coverageOf(candidate, listing("tied"), read);
-    expect(backed("AEP")).toEqual({ covers: { form: "10-Q", accession: report.accession, period: deal.event.filed } });
+    const backed = coverageOf(candidate, listing("tied"), read, t);
+    expect(backed(t)).toEqual({ covers: { form: "10-Q", accession: report.accession, period: deal.event.filed } });
     // The 10-Q reflects the 8-K, so the hold retires: the register without it is the one the verifier derives.
     await expect(verify(stage, omitted, backed)).resolves.toEqual(omitted);
-    await expect(verify(stage, stage.register, backed)).rejects.toThrow("AEP is withheld for " + deal.event.accession +
+    await expect(verify(stage, stage.register, backed)).rejects.toThrow(t + " is withheld for " + deal.event.accession +
       " (8-K), but no unresolved filing or failed check withholds it");
     // Unread reports cannot change the filing basis, including for an issuer with no pending hold.
-    expect(() => coverageOf(candidate, listing("failed"), read)).toThrow("without a report");
-    expect(() => coverageOf(candidate, listing("tied"), [])).toThrow("without a report");
+    expect(() => coverageOf(candidate, listing("failed"), read, t)).toThrow("without a report");
+    expect(() => coverageOf(candidate, listing("tied"), [], t)).toThrow("without a report");
+    // AEP's 10-Q for the same quarter, read the same way, runs past its reviewed utility figures: it is refused.
+    const aep = completed("AEP", 13);
+    const own = { ...report, cik: aep.event.cik, accession: aep.event.cik + "-26-880001", period: aep.event.filed };
+    const { activity: aepActivity } = await staged([aep]);
+    const aepWeek = Activity.parse({ ...aepActivity, changes: aepActivity.changes.map((c) =>
+      c.symbol !== aep.symbol ? c : { ...c, periodic: { count: 1, example: own.accession },
+        reports: [{ target: own, review: { ...own, digest: "b".repeat(64), evidence: 2, tags: ["Assets", "LiabilitiesAndStockholdersEquity"], balance: "tied" } }] }) });
+    // On e020512b this read was accepted: the statements cover the report.
+    expect(() => coverageOf(reading("AEP", own), aepWeek, [own])).toThrow("AEP 10-Q for " + own.period +
+      " runs past reviewed figures (utility through 2026-09-30), but the candidate reads it");
   }, 180_000);
 });
 
@@ -391,7 +408,7 @@ it("runs in the proposal verifier after containment, on the review it replayed",
   expect(stage).toMatch(/const coverage=backedStatements\(\{candidate:t=>snapshots\[t\] \?\? filingData\[t\] \?\? null,published:t=>before\[t\]\?\.financials \?\? publishedOutside\[t\] \?\? null,/);
   expect(stage).not.toMatch(/statementBasis\(/);
   // A member contained for its own filing data is carried, derived by both from the same issues (carried.ts filingCarries).
-  expect(stage).toMatch(/const filingContained=filingCarries\(session,\[\.\.\.unmapped\.map\(unmappedIssue\),\.\.\.savedIssues\],published,levelsFor\(\{\}\)\.statements\);/);
+  expect(stage).toMatch(/const filingContained=filingCarries\(session,\[\.\.\.unmapped\.map\(unmappedIssue\),\.\.\.savedIssues\],published,levelsFor\(\{\}\)\.statements,rejected\);/);
   // The carries go into the derived register with the containment (carried.ts verifyCarried, through nextRegister).
-  expect(run).toMatch(/const filingContained=filingCarries\(snapshot\.date,\[\.\.\.unmapped\.map\(unmappedIssue\),\.\.\.savedIssues\],priorRegister,coverage\);\s*const carried=await verifyCarriedRelease\(\{tree,session:snapshot\.date,register,priorRegister,sec,periods,contained:filingContained\}\);[^]*const contained=verifyContainment\([^]*await verifyDerivedRegister\(register,\{session:snapshot\.date,review,priorRegister,statements:coverage,checks:contained\.checks,\s*carries:carried\.carries\}\);[^]*settle\(decision\)/);
+  expect(run).toMatch(/const filingContained=filingCarries\(snapshot\.date,\[\.\.\.unmapped\.map\(unmappedIssue\),\.\.\.savedIssues\],priorRegister,coverage,rejected\);\s*const carried=await verifyCarriedRelease\(\{tree,session:snapshot\.date,register,priorRegister,sec,periods,contained:filingContained\}\);[^]*const contained=verifyContainment\([^]*await verifyDerivedRegister\(register,\{session:snapshot\.date,review,priorRegister,statements:coverage,checks:contained\.checks,\s*carries:carried\.carries\}\);[^]*settle\(decision\)/);
 });

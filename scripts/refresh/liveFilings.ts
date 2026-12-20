@@ -20,6 +20,12 @@ import type { FilingWindow } from "../../src/data/providers/edgar/eligibility";
 import { collectEventEvidence, type EventEvidence } from "./eventEvidence";
 import { backedCoverage } from "./coverage";
 import { pastRule } from "./overrideGuards";
+import { pastReviewText } from "./reviewedFigures";
+import { auditMapped, type Finding } from "./mappingAudit";
+import { applyMarketSplits } from "../universe/prices";
+import { savedSplits } from "../universe/refreshLib";
+import type { StockSplit } from "../../src/data/mapping/splits";
+import { Audit, statements } from "./reconcileStatements";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
@@ -166,6 +172,10 @@ export function checkMapped(ticker:string,f:CompanyFinancials,old:CompanyFinanci
   // the rule to be reviewed, and the saved statements stay main's. The member is contained and carried (carried.ts).
   const past=pastRule(ticker,row);
   if(past) return past;
+  // So does a report past hand-reviewed figures tied to a filing period (reviewedFigures.ts): read, it would stop the
+  // whole release at their check; unread, the issuer is carried until the figures are reviewed for the new statements.
+  const stale=pastReviewText(ticker,row,f);
+  if(stale) return stale;
   try {
     backedCoverage(ticker,f,old,[row],session);
   } catch(error) {
@@ -174,6 +184,33 @@ export function checkMapped(ticker:string,f:CompanyFinancials,old:CompanyFinanci
   }
   assertFilingBasis(f,session);
   return null;
+}
+
+/**
+ * The reconciliation findings a member's mapped statements (`f`) raise that its saved statements (`old`) do not, as
+ * "gate period": each a statement the reconciliation (reconcile.ts, reconcileStatements.ts `statements`) would stop the
+ * whole release on, because no reviewed exception on record (reconcileLimits.ts `known`) matches it. A new period's
+ * unexplained cash movement needs a new exception, and a report can change the fingerprint of one on record (the
+ * statement set a history gate exception pins, the latest balance sheet, the sources of the latest annual cash lines).
+ */
+function statementFindings(ticker:string,f:CompanyFinancials,old:CompanyFinancials):Finding[] {
+  const findings=(c:CompanyFinancials)=>{
+    const a=new Audit(ticker,c.ltm.incomeStatement?.date ?? "");
+    statements(a,c);
+    return a.issues.map(({gate,period})=>({gate,period}));
+  };
+  const before=findings(old);
+  return findings(f).filter(i=>!before.some(b=>b.gate===i.gate && b.period===i.period));
+}
+
+export function newExceptions(ticker:string,f:CompanyFinancials,old:CompanyFinancials):string[] {
+  return [...new Set(statementFindings(ticker,f,old).map(i=>i.gate+" "+i.period))].sort();
+}
+
+export function adjustedMapping(f:CompanyFinancials,old:CompanyFinancials,session:string,splits:readonly StockSplit[]) {
+  const financials=structuredClone(f);
+  applyMarketSplits({financials,quote:null},[...savedSplits(old),...splits],session);
+  return financials;
 }
 
 type Readable=ReturnType<typeof checkActivity>["reports"][number];
@@ -185,7 +222,10 @@ type Readable=ReturnType<typeof checkActivity>["reports"][number];
  * as statements missing for a report or mapped for another issuer, stops the stage.
  */
 export function applyReports(filed:readonly Readable[],updates:Updates,failed:readonly Unmapped[],untied:readonly Unmapped[],
-  snapshots:Updates,outside:Updates,session:string) {
+  snapshots:Updates,outside:Updates,session:string,options?:{
+    splits:(ticker:string)=>readonly StockSplit[];
+    audit:(mapped:Updates)=>Map<string,Finding>;
+  }) {
   const unmapped:Unmapped[]=[...untied];
   for(const row of failed) {
     // By issuer and accession: co-registrants file one accession under each of their CIKs.
@@ -197,19 +237,40 @@ export function applyReports(filed:readonly Readable[],updates:Updates,failed:re
   const reports=filed.filter(r=>reportTicker(r) in updates);
   assert.deepEqual(Object.keys(updates).sort(),reports.map(reportTicker).sort(),"Mapped statements differ from the reports read");
   assert.equal(reports.length+unmapped.length-untied.length,filed.length,"A report this week was neither mapped nor failed");
-  const applied:Readable[]=[];
+  const eligible:Readable[]=[];
+  const trial:Updates={};
+  const reject=(report:Readable,reconciliation?:Finding)=>{
+    const ticker=reportTicker(report),target=report.reports[0].target;
+    if(reconciliation) console.error(ticker,"needs a reviewed reconciliation exception",reconciliation);
+    unmapped.push({ticker,subject:"mapping",report:target,...(reconciliation && {reconciliation})});
+  };
   for(const report of reports) {
     const t=reportTicker(report), f=updates[t], rows=t in snapshots?snapshots:outside;
     assert(rows[t],t+" has no saved statements to map a report into");
     const mismatch=checkMapped(t,f,rows[t],report,session);
     if(mismatch) {
       console.error(t,"mapped report not applied:",mismatch);
-      unmapped.push({ticker:t,subject:"mapping",report:report.reports[0].target});
+      reject(report);
       continue;
     }
-    rows[t]=f;
-    applied.push(report);
+    if(rows===snapshots) {
+      const adjusted=adjustedMapping(f,rows[t],session,options?.splits(t) ?? []);
+      const [finding]=statementFindings(t,adjusted,rows[t]);
+      if(finding) {
+        reject(report,finding);
+        continue;
+      }
+      trial[t]=adjusted;
+    } else outside[t]=f;
+    eligible.push(report);
   }
+  const findings=(options?.audit ?? auditMapped)(trial);
+  const applied=eligible.filter(report=>{
+    const t=reportTicker(report), finding=findings.get(t);
+    if(finding) { reject(report,finding); return false; }
+    if(t in trial) snapshots[t]=isDeepStrictEqual(trial[t],updates[t]) ? updates[t] : trial[t];
+    return true;
+  });
   return {reports:applied,unmapped};
 }
 
