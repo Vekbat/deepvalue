@@ -22,7 +22,7 @@ import { periodLabel } from "../../src/workspace/tables/statements";
 import { DEMO_DIR } from "./manifest";
 import { specFor } from "../../src/workspace/kinds";
 import type { KindBenchmarkFigures, KindPeerFigures } from "../../src/workspace/kinds/types";
-import { carriedFrom, filingHold, holdNote, type FilingRegister } from "../../src/data/universe/filingHolds";
+import { carriedFrom, filingHold, holdNote, outsidePeerFlag, type FilingRegister } from "../../src/data/universe/filingHolds";
 import savedRegister from "../../src/data/universe/pending-filings.json";
 
 /** A single date on the landing page is truthful only for a uniform set of closes. */
@@ -41,6 +41,13 @@ function multiples(peer: Omit<SeededPeer, "multiples">): SeededPeer["multiples"]
   const ev = equity !== null && claims !== null ? equity + claims : null;
   const ratio = (top: number | null, bottom: number | null): number | null => (top !== null && bottom !== null && bottom > 0 ? round(top / bottom, 2) : null);
   return { evEbitda: ratio(ev, peer.ebitda), evRevenue: ratio(ev, peer.revenue), priceEarnings: ratio(equity, peer.netIncome) };
+}
+
+/** The peer seed and the API both carry the entire dated entry while its share basis is under review. */
+export function outsideSeed(ticker: string, entry: SavedPeers["peers"][string], session: string): SeededPeer {
+  const peer = { ...entry.figures, ticker, price: entry.quote?.price ?? null, priceSource: entry.quote?.source ?? null, priceAsOf: entry.quote?.asOf ?? null };
+  delete (peer as { sources?: unknown }).sources;
+  return { ...peer, ...outsidePeerFlag(peer.priceAsOf, session), multiples: multiples(peer) };
 }
 
 /** Rounded companion values for the saved peer artifact only. */
@@ -170,15 +177,14 @@ async function main(): Promise<void> {
   const saved = JSON.parse(await readFile(`${DEMO_DIR}peers.json`, "utf8")) as SavedPeers;
   for (const [ticker, entry] of Object.entries(saved.peers)) {
     if (companies[ticker]) continue;
-    const peer = { ...entry.figures, ticker, price: entry.quote?.price ?? null, priceSource: entry.quote?.source ?? null, priceAsOf: entry.quote?.asOf ?? null };
-    delete (peer as { sources?: unknown }).sources;
-    companies[ticker] = { ...peer, multiples: multiples(peer) };
+    companies[ticker] = outsideSeed(ticker, entry, saved.savedOn);
   }
   const kindDates = Object.values(kindFigures).map((peer) => peer.priceAsOf).filter((date): date is string => Boolean(date)).sort();
-  const dates = Object.values(companies).map((peer) => peer.priceAsOf).filter((date): date is string => Boolean(date)).sort();
+  const current = Object.values(companies).filter(peer => !peer.carriedAsOf);
+  const dates = current.map((peer) => peer.priceAsOf).filter((date): date is string => Boolean(date)).sort();
   // Bind both files to one economic date, independent of the clock on a retry.
   const written = commonPriceDate([...dates, ...kindDates]);
-  if (!written || dates.length !== Object.keys(companies).length || kindDates.length !== Object.keys(kindFigures).length)
+  if (!written || dates.length !== current.length || written !== saved.savedOn || kindDates.length !== Object.keys(kindFigures).length)
     throw Error("Missing or mixed peer price dates");
   // A carried issuer keeps its release's date, earlier than every other close.
   for (const peer of [...Object.values(carriedCompanies), ...Object.values(carriedKind)])

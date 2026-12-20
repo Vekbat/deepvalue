@@ -1,0 +1,4 @@
+{
+  "description": "Reviewed decisions on share splits a weekly run holds (scripts/refresh/splitReview.ts): a split the price source reported only after the release it predates, or whose ratio is not a regular share split. Each row names the security, the split's effective date and ratio exactly as the price source lists them, and the decision: apply restates the statements for it as a share split; ignore never restates them (a spin-off or distribution price adjustment, not a change in the share count). basis names the filing or notice the reviewer checked. A row matches only the same date and ratio.",
+  "reviews": []
+}

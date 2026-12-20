@@ -29,7 +29,7 @@ import { Audit, statements } from "./reconcileStatements";
 import { assertFilingBasis } from "./filings";
 import { ReviewHold, recordHold } from "./holds";
 import { collectFunding } from "./fundingSchedule";
-import { PendingFilings, secReviewSummary, withheldAnomaly, workspaceTicker } from "./pendingFilings";
+import { type HeldSplit, PendingFilings, secReviewSummary, withheldAnomaly, workspaceTicker } from "./pendingFilings";
 import type { Activity } from "./secActivity";
 import type { Unmapped } from "./containment";
 import { IssuerDataError } from "../../src/data/providers/types";
@@ -219,11 +219,14 @@ type Readable=ReturnType<typeof checkActivity>["reports"][number];
  * outside peers, both keyed by workspace ticker and changed in place), by CIK, never by the SEC's first symbol. A report
  * the step could not map (`failed`), or whose mapped statements do not reflect it, leaves the saved statements as they
  * were and is returned among `unmapped`, beside the reports that were not read at all (`untied`). Anything else, such
- * as statements missing for a report or mapped for another issuer, stops the stage.
+ * as statements missing for a report or mapped for another issuer, stops the stage. A member's mapping is restated for the
+ * splits the run confirms (`options.splits`, splitReview.ts); one whose statements a held split is still due on
+ * (`options.held`) is not read either: the member is carried for the split with main's statements, which it would change.
  */
 export function applyReports(filed:readonly Readable[],updates:Updates,failed:readonly Unmapped[],untied:readonly Unmapped[],
   snapshots:Updates,outside:Updates,session:string,options?:{
     splits:(ticker:string)=>readonly StockSplit[];
+    held?:(ticker:string,financials:CompanyFinancials)=>readonly HeldSplit[];
     audit:(mapped:Updates)=>Map<string,Finding>;
   }) {
   const unmapped:Unmapped[]=[...untied];
@@ -250,6 +253,13 @@ export function applyReports(filed:readonly Readable[],updates:Updates,failed:re
     const mismatch=checkMapped(t,f,rows[t],report,session);
     if(mismatch) {
       console.error(t,"mapped report not applied:",mismatch);
+      reject(report);
+      continue;
+    }
+    // Keep outside filings on the same basis as their frozen peer entry too.
+    const [split]=options?.held?.(t,f) ?? [];
+    if(split) {
+      console.error(t,"mapped report not applied: share split effective",split.date,"is held");
       reject(report);
       continue;
     }

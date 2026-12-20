@@ -9,7 +9,7 @@ import { CompanyNotFoundError, ProviderUnavailableError } from "@/data/providers
 import { resolveDataSources } from "@/data/sources";
 import { basisIssue } from "@/data/universe/eligibility";
 import { carriedIssuer } from "@/data/universe/carried";
-import { filingHold, withheldCarry } from "@/data/universe/filingHolds";
+import { filingHold, outsidePeerFlag, withheldCarry } from "@/data/universe/filingHolds";
 import { filedPeerFigures } from "@/workspace/peers";
 import { peerSources } from "@/workspace/peerSources";
 import type { PeerData } from "@/workspace/relative";
@@ -38,7 +38,7 @@ export async function GET(request: Request, context: { params: Promise<{ ticker:
       if (saved) {
         // Its treasury-method dilution and minority claims were computed at this exact close.
         const quote = saved.quote;
-        const peer: PeerData = { ...saved.figures, price: quote?.price ?? null, priceSource: quote?.source ?? null, priceAsOf: quote?.asOf ?? null };
+        const peer: PeerData = { ...saved.figures, ...outsidePeerFlag(quote?.asOf), price: quote?.price ?? null, priceSource: quote?.source ?? null, priceAsOf: quote?.asOf ?? null };
         return peerReply(peer);
       }
     }

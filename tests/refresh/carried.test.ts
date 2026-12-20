@@ -48,14 +48,14 @@ import type { Issue } from "../../scripts/refresh/liveStage";
 vi.mock("server-only", () => ({}));
 // The committed register with any carry it holds taken out: an issuer it carried is published here as its saved file. On
 // a81ec276 the suite read the committed register as it is, and failed once a release carried SYY. A carried issuer's
-// containment for its own filing data goes with its carry (pendingFilings.ts filingContainment: an unread report, or
-// saved statements no filing can date): the stage carries every member it contains for one, so a register that kept the
-// check would carry the issuer again (the Dec 18 release carried DE, GIS, ORCL and SNPS for unread reports). Its other
-// holds, a filing or a check of its model, stay; an issuer left with none is published.
+// containment for its own filing data goes with its carry (pendingFilings.ts filingContainment: an unread report, saved
+// statements no filing can date, or a share split the run holds): the stage carries every member it contains for one, so
+// a register that kept the check would carry the issuer again (the Dec 18 release carried DE, GIS, ORCL and SNPS for
+// unread reports). Its other holds, a filing or a check of its model, stay; an issuer left with none is published.
 vi.mock("@/data/universe/pending-filings.json", async (original) => {
   type Check = { kind: string; subject: string };
   const saved = (await original<{ default: { issuers: { ticker: string; carry?: unknown; events: unknown[]; checks?: Check[] }[] } }>()).default;
-  const filingData = (c: Check) => c.kind === "report" || (c.kind === "check" && c.subject === "filing:sourceDates");
+  const filingData = (c: Check) => c.kind === "report" || (c.kind === "check" && ["filing:sourceDates", "filing:shareSplit"].includes(c.subject));
   return { default: { ...saved, issuers: saved.issuers.flatMap(({ carry, checks, ...i }) => {
     // Start first-week cases with their subjects published, even if Friday already held them.
     if (["SYY", "NVDA", "DE", "SNPS", "MSFT"].includes(i.ticker)) return [];

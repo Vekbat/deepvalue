@@ -16,6 +16,12 @@ import members from "../../src/data/universe/manifest.json";
  */
 export const RECEIPT_ISSUERS: readonly string[] = ["HCA"];
 export const SOURCE_DATES = "filing:sourceDates";
+/**
+ * The containment check for a share split this run cannot confirm on its own (splitReview.ts): the price source lists it,
+ * it is still due on the saved statements, and it was either first reported after the release it predates or has a ratio
+ * that is not a regular share split. The statements are not restated for it.
+ */
+export const SHARE_SPLIT = "filing:shareSplit";
 export const pendingPath = "universe/pending-filings";
 
 /**
@@ -60,6 +66,22 @@ const availability = z.enum(["available", "unavailable"]);
 /** A check's subject: a method, a check's id, a field's or a beta input's name, or a report failure (registerNote.mjs SUBJECT). */
 export const SUBJECT = /^[A-Za-z][A-Za-z0-9 :._-]{0,79}$/;
 export const Reconciliation = z.strictObject({ gate: z.string().regex(SUBJECT), period: day });
+/**
+ * The split a SHARE_SPLIT check names: its effective date and ratio as the price source lists them, and why it is not
+ * applied: `reportedAfter`, the release it predates that did not reflect it (null when it was reported in time), and
+ * `irregular`, a ratio that is not a regular share split (splitReview.ts regularSplit). At least one applies.
+ */
+export const HeldSplit = z.strictObject({
+  date: day,
+  numerator: z.int().positive().max(Number.MAX_SAFE_INTEGER),
+  denominator: z.int().positive().max(Number.MAX_SAFE_INTEGER),
+  reportedAfter: day.nullable(),
+  irregular: z.boolean(),
+  reason: z.enum(["specialist restatement", "conflicting ratio", "unreconciled close"]).optional(),
+}).refine(s => s.numerator !== s.denominator, "A split changes the share count")
+  .refine(s => s.reportedAfter !== null || s.irregular || !!s.reason, "A held split names why it is held")
+  .refine(s => s.reportedAfter === null || s.reportedAfter >= s.date, "A late split predates the release that missed it");
+export type HeldSplit = z.infer<typeof HeldSplit>;
 export const Check = z.strictObject({
   kind: z.enum(CONTAINMENT_KINDS),
   since: day,
@@ -68,9 +90,12 @@ export const Check = z.strictObject({
   to: name.nullable().optional(),
   report: PeriodicEntry.optional(),
   reconciliation: Reconciliation.optional(),
+  split: HeldSplit.optional(),
 }).superRefine((c, ctx) => {
   const fail = (message: string) => ctx.addIssue({ code: "custom", message: c.kind + " " + c.subject + ": " + message });
   if (c.reconciliation && (c.kind !== "report" || c.subject !== "mapping")) fail("only mapped reports are reconciled");
+  if ((c.kind === "check" && c.subject === SHARE_SPLIT) !== (c.split !== undefined)) fail("a split is named only by a share split check");
+  if (c.split && c.split.date > c.since) fail("a split is held only from a run after it takes effect");
   const paired = c.from !== undefined && c.to !== undefined;
   const none = c.from === undefined && c.to === undefined;
   if ((c.kind === "report") !== (c.report !== undefined)) fail("a report is cited only for a report check");
@@ -113,9 +138,10 @@ export const OVERRIDE_BASIS = /^[A-Za-z0-9 $,.()&%'+:/-]{1,120}$/;
  * - override: a reviewed mapping rule (overrideGuards.ts pinnedPeriods) applies through `through`, and the saved statements
  *   now run to `period`: the new statements wait for the rule to be reviewed.
  * - contained: this run contains the member for its own filing data (`check`, the same check its `checks` list): a periodic
- *   report the mapping could not read into its statements, or saved statements with a figure no filing can date
- *   (SOURCE_DATES). The carry lasts while the containment does (carried.ts filingCarries). `rule` names the reviewed
- *   mapping rule an unread report runs past (liveFilings.ts checkMapped): the report waits for the rule to be reviewed.
+ *   report the mapping could not read into its statements, saved statements with a figure no filing can date
+ *   (SOURCE_DATES), or a share split the run cannot confirm (SHARE_SPLIT). The carry lasts while the containment does
+ *   (carried.ts filingCarries). `rule` names the reviewed mapping rule an unread report runs past (liveFilings.ts
+ *   checkMapped): the report waits for the rule to be reviewed.
  *   `reviewed` names the hand-reviewed figure sets it runs past, each with the period it was reviewed through
  *   (reviewedFigures.ts pastReview): the report waits for them to be reviewed again.
  */
@@ -144,11 +170,12 @@ export const carryKey = (r: CarryReason): string =>
 /**
  * A containment for the issuer's own filing data rather than its model: every periodic report the mapping did not read
  * (review round 2: a report that does not tie, a second report in one week and an amended or transition report, besides
- * one the mapping could not read, liveFilings.ts readableReports and checkMapped), or saved statements with impossible
- * source dates. A member contained for one is carried forward from its last good release (carried.ts filingCarries).
+ * one the mapping could not read, liveFilings.ts readableReports and checkMapped), saved statements with impossible
+ * source dates, or a share split the run cannot confirm, which leaves the share basis of the saved statements in doubt
+ * (SHARE_SPLIT). A member contained for one is carried forward from its last good release (carried.ts filingCarries).
  */
 export const filingContainment = (c: Check): boolean =>
-  c.kind === "report" || (c.kind === "check" && c.subject === SOURCE_DATES);
+  c.kind === "report" || (c.kind === "check" && (c.subject === SOURCE_DATES || c.subject === SHARE_SPLIT));
 /**
  * An issuer not updated this run: since when, why, and the release its published values are carried from (`from`). `from`
  * names that release's date, the SHA-256 of the company file it published (src/data/demo/<ticker>.json, byte for byte)
@@ -238,7 +265,7 @@ export const PendingFilings = z.strictObject({
     }
     if (checks) {
       // An outside peer has no model headline. Only its own filing data can be contained.
-      if (!held && checks.some(c => c.kind !== "report" && !(c.kind === "check" && c.subject === SOURCE_DATES)))
+      if (!held && checks.some(c => !filingContainment(c)))
         fail(ticker + " failed model checks for an issuer with no published valuation");
       const keys = checks.map(checkKey);
       if (new Set(keys).size !== keys.length || keys.join() !== [...keys].sort().join()) fail(ticker + " duplicate or unsorted checks");

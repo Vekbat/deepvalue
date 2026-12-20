@@ -1,6 +1,6 @@
 import { validateMinorities } from "./minorities";
 import { PendingFilings, pendingPath } from "./pendingFilings";
-import { PRICED, withheldCarry, carriedFrom, holdNote, holdReason, isCarriedNote, isHoldNote } from "../../src/data/universe/filingHolds";
+import { outsidePeerFlag, heldSplit, PRICED, withheldCarry, carriedFrom, holdNote, holdReason, isCarriedNote, isHoldNote } from "../../src/data/universe/filingHolds";
 import { CarriedStore, carriedPath } from "./carried";
 import { isDeepStrictEqual } from "node:util";
 import { validateDisclosures } from "./disclosures";
@@ -97,7 +97,7 @@ export function marketManifest(screen: Snapshot) {
   const peers = read<SavedPeers>("demo/peers").peers;
   const required = outsidePeers(tickers);
   assert.deepEqual(Object.keys(peers).sort(),required,"Outside peer coverage");
-  type Priced = {price:number;priceAsOf:string;ticker:string;carriedAsOf?:string};
+  type Priced = {carried?:string;price:number;priceAsOf:string;ticker:string;carriedAsOf?:string};
   const operating = read<{priceDate:string;companies:Record<string,SeededPeer>;carried?:Record<string,SeededPeer>}>("reference/peer-multiples");
   const others = read<{priceDate:string;companies:Record<string,Priced>;carried?:Record<string,Priced>}>("reference/kind-peer-figures");
   assert(operating.priceDate === date && others.priceDate === date,"Peer dates");
@@ -147,8 +147,13 @@ export function marketManifest(screen: Snapshot) {
   }
   for (const t of [...tickers,...required]) {
     const p = (operating.companies[t] ?? others.companies[t]) as Priced;
-    const q: { price: number | null } = peers[t] ? checkQuote(peers[t].quote,t,date) : { price: closes.get(t)! };
-    assert(p.ticker === t && p.price === q.price && p.priceAsOf === date && p.carriedAsOf === undefined,t + " stale peer");
+    const frozen = peers[t] && register.issuers.find(i => i.ticker === t)?.checks?.some(c => heldSplit(c) || c.subject === "filing:peerBasis");
+    const expectedDate = frozen ? peers[t].quote!.asOf : date;
+    const flag = outsidePeerFlag(expectedDate, date);
+    if (frozen) assert(flag.carriedAsOf, t + " held outside peer needs its last good close");
+    const q: { price: number | null } = peers[t] ? checkQuote(peers[t].quote,t,expectedDate) : { price: closes.get(t)! };
+    assert(p.ticker === t && p.price === q.price && p.priceAsOf === expectedDate &&
+      p.carriedAsOf === flag.carriedAsOf && p.carried === flag.carried,t + " stale peer");
     if (operating.companies[t]) checkMultiples(operating.companies[t]);
     if (peers[t]) {
       const source = peers[t].figures.sources?.dilutedShares;

@@ -411,13 +411,17 @@ it("runs in the proposal verifier after containment, on the review it replayed",
   expect(run).toMatch(/await verifyHeld\(register,priorRegister,coverage\);/);
   // Newly carried issuers (carried.ts) count toward the limit with the newly contained.
   expect(run).toMatch(/\{gates,statements:coverage\},members\.length,carried\.newly\)/);
+  // And so do the issuers it holds a share split of (verifySplits), with the rest.
+  expect(run).toMatch(/\.\.\.savedIssues,\.\.\.splitCheck\.issues\],\s*\{gates,statements:coverage\},members\.length,carried\.newly\)/);
   expect(run).not.toMatch(/statementBasis\(/);
   // The stage backs its coverage the same way, so the register both derive is the same.
   const stage = readFileSync("scripts/refresh/liveStage.ts", "utf8");
   expect(stage).toMatch(/const coverage=backedStatements\(\{candidate:t=>snapshots\[t\] \?\? filingData\[t\] \?\? null,published:t=>before\[t\]\?\.financials \?\? publishedOutside\[t\] \?\? null,/);
   expect(stage).not.toMatch(/statementBasis\(/);
   // A member contained for its own filing data is carried, derived by both from the same issues (carried.ts filingCarries).
-  expect(stage).toMatch(/const filingContained=filingCarries\(session,\[\.\.\.unmapped\.map\(unmappedIssue\),\.\.\.savedIssues\],published,levelsFor\(\{\}\)\.statements,rejected\);/);
+  // So is one whose share split the run holds (splitReview.ts), which both decide on their own: the stage from its captured
+  // histories, the verifier from the evidence's (verifySplits).
+  expect(stage).toMatch(/const filingContained=filingCarries\(session,\[\.\.\.unmapped\.map\(unmappedIssue\),\.\.\.savedIssues,\.\.\.splitIssues\],published,\s*levelsFor\(\{\}\)\.statements,rejected\);/);
   // The carries go into the derived register with the containment (carried.ts verifyCarried, through nextRegister).
-  expect(run).toMatch(/const filingContained=filingCarries\(snapshot\.date,\[\.\.\.unmapped\.map\(unmappedIssue\),\.\.\.savedIssues\],priorRegister,coverage,rejected\);\s*const carried=await verifyCarriedRelease\(\{tree,session:snapshot\.date,register,priorRegister,sec,periods,contained:filingContained\}\);[^]*const contained=verifyContainment\([^]*await verifyDerivedRegister\(register,\{session:snapshot\.date,review,priorRegister,statements:coverage,checks:contained\.checks,\s*carries:carried\.carries\}\);[^]*settle\(decision\)/);
+  expect(run).toMatch(/const filingContained=filingCarries\(snapshot\.date,\[\.\.\.unmapped\.map\(unmappedIssue\),\.\.\.savedIssues,\.\.\.splitCheck\.issues\],priorRegister,coverage,rejected\);\s*const carried=await verifyCarriedRelease\(\{tree,session:snapshot\.date,register,priorRegister,sec,periods,contained:filingContained\}\);[^]*const contained=verifyContainment\([^]*await verifyDerivedRegister\(register,\{session:snapshot\.date,review,priorRegister,statements:coverage,checks:contained\.checks,\s*carries:carried\.carries\}\);[^]*settle\(decision\)/);
 });

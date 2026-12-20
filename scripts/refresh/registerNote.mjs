@@ -44,14 +44,26 @@ const KINDS = ["method", "check", "availability", "sign", "beta", "report"];
 export const NAME = /^[A-Za-z0-9 /().,&%'+:_-]{1,80}$/;
 export const SUBJECT = /^[A-Za-z][A-Za-z0-9 :._-]{0,79}$/;
 const word = (v, pattern = NAME) => (assert(typeof v === "string" && pattern.test(v), "Invalid check field"), v);
-function check({ kind, since, subject, from, to, report }) {
+const DAY = /^\d{4}-\d\d-\d\d$/;
+const count = v => (assert(Number.isSafeInteger(v) && v > 0, "Invalid split ratio"), v);
+/** A held share split (scripts/refresh/splitReview.ts): which, why, and the reviewed decision that also clears it. */
+function heldSplit({ date, numerator, denominator, reportedAfter, irregular, reason }) {
+  assert.match(date, DAY);
+  if (reportedAfter !== null) assert.match(reportedAfter, DAY);
+  const why = [reportedAfter !== null && "reported after the " + reportedAfter + " release", irregular === true && "irregular ratio", reason].filter(Boolean);
+  assert(why.length, "Invalid held split");
+  return " · " + count(numerator) + "-for-" + count(denominator) + " split effective " + date + " (" + why.join(", ") +
+    "), or a reviewed decision in scripts/refresh/reviewedSplits.json";
+}
+function check({ kind, since, subject, from, to, report, split }) {
   assert(KINDS.includes(kind), "Invalid check kind");
   assert.match(since, /^\d{4}-\d\d-\d\d$/);
   const change = from !== undefined || to !== undefined ? " from " + (from === null || from === undefined ? "none" : word(from)) +
     " to " + (to === null || to === undefined ? "none" : word(to)) : "";
   const cited = report ? " · " + filing({ form: report.form, accession: report.accession, filed: report.filed }) + " for the period ended " +
     (assert.match(report.period, /^\d{4}-\d\d-\d\d$/), report.period) : "";
-  return "  - model review: " + (kind === subject ? kind : kind + " " + word(subject, SUBJECT)) + change + cited + " · since the " + since + " run, ends by rule";
+  return "  - model review: " + (kind === subject ? kind : kind + " " + word(subject, SUBJECT)) + change + cited +
+    (split ? heldSplit(split) : "") + " · since the " + since + " run, ends by rule";
 }
 
 /** The register as blocks of Markdown lines: a heading, then one block per withheld issuer (its line, a line per filing

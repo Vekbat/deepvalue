@@ -37,6 +37,13 @@ import { z } from "zod";
 import { reviewTransactions, verifyCleared } from "./transactionReview";
 import { EventEvidence } from "./eventEvidence";
 import { type SavedStatements, type StatementBasis } from "../../src/data/universe/filingHolds";
+import { splitsToApply, type StockSplit } from "../../src/data/mapping/splits";
+import type { CompanySnapshot, SavedPeers } from "../../src/data/providers/demo";
+import { sameSplit } from "./splitDecisions";
+import { outsideSeed } from "../universe/peer-multiples";
+import { savedSplits } from "../universe/refreshLib";
+import { peerEntryAt } from "../capture-peers";
+import { heldDue, unresolvedBasis, type Release, reviewHistory, peerBasisIssue, splitIssue, type SplitReview } from "./splitReview";
 
 // A review verdict is final for this Friday: record it so the catch-up crons
 // skip the week. Integrity, CI and retry outcomes stay retryable.
@@ -468,6 +475,68 @@ export function verifySummaries(report:{details:unknown;released:unknown;finding
     containmentEvidence(contained,unmapped,gates,priorRegister,register),"Containment summary differs");
 }
 
+const shareSplit=(s:StockSplit)=>s.numerator+"-for-"+s.denominator+" share split effective "+s.date;
+const json=(value:unknown)=>JSON.parse(JSON.stringify(value)) as unknown;
+/** Rebuild the complete universe from main. Neither the stage's event summary nor a subset of
+ * histories proves that the remaining securities had no events. */
+export function verifyMarketProof(histories:Record<string,MarketHistory>, hashes:Record<string,string>,
+  members:readonly string[], session:string) {
+  const expected=[...members,...requiredOutsidePeers(members),"^GSPC"].sort();
+  assert.deepEqual(Object.keys(hashes).sort(),expected,"Incomplete market hashes");
+  assert.deepEqual(Object.keys(histories).sort(),expected,"Incomplete market histories");
+  for(const [t,h] of Object.entries(histories)) {
+    assert.equal(digest(h),hashes[t],t+" history differs from the mapping evidence");
+    validateMarketHistory(betaHistoryRequest(usMarketSecurity(t),session),h);
+  }
+}
+
+export function verifySplits(input:{histories:Readonly<Record<string,MarketHistory>>;previous:string;session:string;
+  prior:PendingFilings;release:Release;members:readonly string[];candidate:(ticker:string)=>SavedStatements|null;
+  peers:()=>Readonly<SavedPeers["peers"]>}) {
+  const reviews=new Map<string,SplitReview>();
+  const issues:Issue[]=[];
+  const release={...input.release,prior:input.prior};
+  const outside=Object.keys(release.peers).sort();
+  assert.deepEqual(Object.keys(input.peers()).sort(),outside,"Outside peer coverage differs from main");
+  const unknown:string[]=[];
+  for(const t of [...input.members,...outside].sort()) {
+    const history=input.histories[t];
+    assert(history,t+" missing market history");
+    const review=reviewHistory(t,history,input.previous,release);
+    reviews.set(t,review);
+    const statements=input.candidate(t) as CompanyFinancials|null;
+    assert(statements,t+" missing candidate statements");
+    const due=heldDue(statements,review.held,input.session);
+    if(input.members.includes(t)) {
+      const main=savedSplits(release.company(t));
+      for(const split of savedSplits(statements)) {
+        const same=(s:StockSplit)=>sameSplit(s,split);
+        if(main.some(same)) continue;
+        assert(!review.held.some(same),t+" is restated for the "+shareSplit(split)+", which this run cannot confirm");
+        assert(review.confirmed.some(same),t+" is restated for the "+shareSplit(split)+", which no history in the evidence confirms");
+      }
+      assert(!splitsToApply(statements,review.confirmed,input.session).length,t+" missing confirmed split");
+    } else {
+      const entry=input.peers()[t];
+      const unmatched=unresolvedBasis(review,statements,release.outside[t]);
+      if(due.length || unmatched) {
+        assert.deepEqual(entry,release.peers[t],t+" held outside peer differs from its last published entry");
+        if(!due.length) unknown.push(t);
+      } else {
+        const quote=marketQuote(betaHistoryRequest(usMarketSecurity(t),input.session),history);
+        const financials=structuredClone(statements);
+        applyMarketSplits({financials,quote:null},review.confirmed,input.session);
+        assert.deepEqual(json(entry),json({figures:peerEntryAt(financials,quote.price),quote}),
+          t+" outside peer is not priced on the splits this run confirms");
+      }
+    }
+    for(const split of due) issues.push(splitIssue(t,split,input.prior));
+  }
+  issues.push(...unknown.map(peerBasisIssue));
+  return {confirmed:(t:string):StockSplit[]=>reviews.get(t)?.confirmed ?? [],
+    held:(t:string)=>reviews.get(t)?.held ?? [],issues};
+}
+
 /** Replay the same rejected mappings in isolation. Only the SEC reader's own failures lack a
  * mapped statement. Neither a claimed gate nor the register supplies the result of this check. */
 export function verifyRejected(activity:Activity,unmapped:Unmapped[],rejected:Updates,session:string,
@@ -498,12 +567,8 @@ async function main() {
   const {run,snapshot,prior:previous,containment,mapping}=ProposalEvidence.parse(report);
   const {rejected,histories,hashes}=mapping;
   assert.equal(digest(hashes),report.market,"Mapping market differs from the captured market");
-  for(const u of containment.failed) if(u.reconciliation)
-    assert(histories[u.ticker] && histories["^GSPC"],u.ticker+" missing reconciliation market evidence");
-  for(const [t,h] of Object.entries(histories)) {
-    assert.equal(digest(h),hashes[t],t+" history differs from the mapping evidence");
-    validateMarketHistory(betaHistoryRequest(usMarketSecurity(t),snapshot.date),h);
-  }
+  const members=(await readManifest()).entries.map(e=>e.ticker);
+  verifyMarketProof(histories,hashes,members,snapshot.date);
   const splits=Object.entries(histories).map(([ticker,h])=>({ticker,events:h.splits.filter(e=>e.date>previous.date)}))
     .filter(s=>s.events.length);
   assert.deepEqual(splits,report.splits,"Share splits differ from the captured histories");
@@ -512,7 +577,6 @@ async function main() {
   assert.equal(run.runId,env.GITHUB_RUN_ID);
   const tree=commit.parse(env.TREE);
   assert.equal(report.tree,tree);
-  const members=(await readManifest()).entries.map(e=>e.ticker);
   const pathsHash=verifyTree(process.cwd(),run.base,tree,members,report.changes);
   assert.equal(pathsHash,report.pathsHash);
   const files=report.changes as {path:string}[];
@@ -564,11 +628,34 @@ async function main() {
     outside??=show("src/data/reference/outside-filings.json") as Record<string,SavedStatements>;
     return outside[ticker] ?? null;
   };
+  // Main's release as this checkout commits it, against which every split the evidence's histories list is decided again
+  // (verifySplits): the run restates main's statements only for the splits it confirms, and contains an issuer for a split
+  // it holds.
+  const mainCompanies=new Map<string,CompanySnapshot>();
+  const release:Release={
+    company:t=>{
+      if(!members.includes(t)) return null;
+      if(!mainCompanies.has(t)) mainCompanies.set(t,JSON.parse(readFileSync("src/data/demo/"+t+".json","utf8")));
+      return mainCompanies.get(t)!.financials;
+    },
+    price:t=>mainCompanies.get(t)?.quote?.price ?? release.peers[t]?.quote?.price,
+    outside:JSON.parse(readFileSync("src/data/reference/outside-filings.json","utf8")),
+    peers:(JSON.parse(readFileSync("src/data/demo/peers.json","utf8")) as SavedPeers).peers,
+  };
+  const candidateFile=show("src/data/demo/peers.json") as SavedPeers;
+  assert.equal(candidateFile.savedOn,snapshot.date,"Outside peer file belongs to a different release");
+  const candidatePeers=candidateFile.peers;
+  const splitCheck=verifySplits({histories,previous:previous.date,session:snapshot.date,prior:priorRegister,release,members,
+    candidate:company,peers:()=>candidatePeers});
+  const seeds=show("src/data/reference/peer-multiples.json");
+  for(const [t,entry] of Object.entries(candidatePeers)) {
+    assert(!seeds.carried?.[t],t+" outside peer has an unexpected second basis");
+    assert.deepEqual(seeds.companies[t],json(outsideSeed(t,entry,snapshot.date)),t+" seeded peer differs from the verified entry");
+  }
   const onMain=(ticker:string):SavedStatements|null=>{
     if(members.includes(ticker)) {
       const old=JSON.parse(readFileSync("src/data/demo/"+ticker+".json","utf8"));
-      const events=splits.find(s=>s.ticker===ticker)?.events;
-      if(events) applyMarketSplits(old,events,snapshot.date);
+      applyMarketSplits(old,splitCheck.confirmed(ticker),snapshot.date);
       return old.financials;
     }
     published??=JSON.parse(readFileSync("src/data/reference/outside-filings.json","utf8")) as Record<string,SavedStatements>;
@@ -588,7 +675,8 @@ async function main() {
   assert.deepEqual(unmapped.filter(u=>readable.has(reportKey(u.report)) && !Object.hasOwn(rejected,u.ticker)),
     mapping.failed,"Missing rejected mapping or changed provider failure");
   verifyRejected(sec.activity,unmapped,rejected,snapshot.date,{
-    splits:t=>histories[t]?.splits ?? [],
+    splits:t=>splitCheck.confirmed(t),
+    held:(t,f)=>heldDue(f,splitCheck.held(t),snapshot.date),
     audit:trial=>{
       if(!Object.keys(trial).length) return new Map();
       const scratch=mkdtempSync(join(home,"mapping-"));
@@ -640,14 +728,16 @@ async function main() {
   // Carried issuers (carried.ts), rebuilt from the evidence and main's release: the carries go through nextRegister with
   // the rest of the register, and the issuers newly carried count toward the containment limit with the newly contained.
   // A member contained for its own filing data is carried too (carried.ts filingCarries), derived here from the reports
-  // not read and the source dates of the statements, as this verifier finds them, with the backed coverage.
-  const filingContained=filingCarries(snapshot.date,[...unmapped.map(unmappedIssue),...savedIssues],priorRegister,coverage,rejected);
+  // not read, the source dates of the statements and the splits held (verifySplits), as this verifier finds them, with the
+  // backed coverage.
+  const filingContained=filingCarries(snapshot.date,[...unmapped.map(unmappedIssue),...savedIssues,...splitCheck.issues],priorRegister,coverage,rejected);
   const carried=await verifyCarriedRelease({tree,session:snapshot.date,register,priorRegister,sec,periods,contained:filingContained});
   verifyCarriedEvidence(report.carried,members,company,{newly:carried.newly,issuers:Object.keys(carried.carries),
     contained:Object.keys(filingContained)});
   verifyGates(priorRegister,register,gates,report.coverageChanges);
   const contained=verifyContainment(register,priorRegister,[...reviewChanges({moves:report.rows,coverageChanges:report.coverageChanges},
-    withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue),...savedIssues],{gates,statements:coverage},members.length,carried.newly);
+    withheld,reviewsFor(snapshot.date)),...unmapped.map(unmappedIssue),...savedIssues,...splitCheck.issues],
+    {gates,statements:coverage},members.length,carried.newly);
   // The whole register, derived as the stage writes it from the review replayed above, main's register, the backed
   // coverage, that containment and the carries: no note, hold or carry may be missing, added or altered.
   await verifyDerivedRegister(register,{session:snapshot.date,review,priorRegister,statements:coverage,checks:contained.checks,
