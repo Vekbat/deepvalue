@@ -3,10 +3,13 @@
 // Runs from the trusted default branch in .github/workflows/memos.yml, job
 // `propose`, with contents, pull-requests and actions write and no API key. It
 // never checks out the proposal, installs packages or runs application code:
-// plain Node, importing only ./allowed.mjs. It re-checks the lane's patch from
-// scratch, commits the exact checked tree on the base as the bot, pushes a
-// memos/ branch, opens a pull request and dispatches the required CI against
-// the bound snapshot and tree. It never merges: the owner reviews and merges.
+// plain Node, importing only ./allowed.mjs and ../refresh/publishControls.mjs
+// (Node built-ins only). It re-checks the lane's patch from scratch, commits
+// the exact checked tree on the base as the bot, pushes a memos/ branch, opens a
+// pull request, dispatches CI against the bound snapshot and tree, and approves
+// the pull request's own CI run, which GitHub holds for approval and which alone
+// counts toward main's required check. It never merges: the owner reviews and
+// merges.
 // When the lane collected a review batch an earlier run left running (after a
 // release, by dispatch, or on the daily schedule, which only collects), the
 // settle record that replaces that run's count is written here, once the pull
@@ -19,6 +22,8 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { memoGuard, pullRequestCi } from "../refresh/publishControls.mjs";
 import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";
 
 const env = process.env;
@@ -147,5 +152,29 @@ if (collected) {
     cents: Number(settle[7]), note: `collected and proposed in ${pr.html_url}`, ...(byEffort ? { byEffort } : {}) }, null, 2) + "\n");
   output("settle", settle[0]);
 }
-api("actions/workflows/ci.yml/dispatches", { ref: branch, inputs: { snapshot, tree } });
-note(`Memo proposal ${pr.html_url} (${rewritten.length} memo(s)). CI dispatched on ${branch} for tree ${tree}.`);
+// Dispatch first so the bound-tree check is requested before the eligible PR check starts. A dispatch
+// failure still fails the job, but cannot strand the PR run or prevent settlement of the collected batch.
+let reportedFallback = false;
+const controls = () => memoGuard(env, api, message => {
+  if (!reportedFallback) note(message);
+  reportedFallback = true;
+});
+controls();
+let dispatchError;
+try {
+  api("actions/workflows/ci.yml/dispatches", { ref: branch, inputs: { snapshot, tree } });
+  note(`Memo proposal ${pr.html_url} (${rewritten.length} memo(s)). CI dispatched on ${branch} for tree ${tree}.`);
+} catch (error) {
+  dispatchError = error;
+  note(`Memo proposal ${pr.html_url} CI dispatch failed. Verify CI for snapshot ${snapshot} and tree ${tree} before merging.`);
+}
+
+// 7. The dispatched check never counts toward main's required check for a pull request.
+try {
+  await pullRequestCi({ sha: head, ref: branch, base, pr, wait: false, api, controls, sleep, note,
+    recovery: "The proposal stays open. Verify its base, head and checks before merging." });
+} catch (error) {
+  note("Memo proposal CI not started. " + error.message);
+  throw error;
+}
+if (dispatchError) throw dispatchError;

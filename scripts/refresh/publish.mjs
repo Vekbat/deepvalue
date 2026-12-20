@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 
-import { operatorGuard, latestCheck, requiredCi } from "./publishControls.mjs";
+import { awaitMergeable, operatorGuard, latestCheck, requiredCi } from "./publishControls.mjs";
 import { proposalBody, registerLines } from "./registerNote.mjs";
 import { checkProposalPaths } from "./dataPaths.mjs";
 
@@ -20,6 +20,11 @@ assert(env.GITHUB_REPOSITORY===repo && env.GITHUB_REF==="refs/heads/main" &&
 for(const sha of [base,tree])assert.match(sha,/^[a-f0-9]{40}$/);
 for(const hash of command==="resume"?[id,prior]:[id,prior,env.PATCH,env.EVIDENCE])assert.match(hash,/^[a-f0-9]{64}$/);
 assert.match(session,/^\d{4}-\d\d-\d\d$/);
+const friday=env.TARGET_FRIDAY;
+assert.match(friday,/^\d{4}-\d\d-\d\d$/);
+assert.equal(new Date(friday).getUTCDay(),5,"Expected a Friday");
+const resume="Set DEEPVALUE_PUBLISH=true and DEEPVALUE_STOP=false, then dispatch weekly on main with the original "+
+  "Friday (friday="+friday+", session "+session+"). Check the resume and public receipt jobs (docs/market-refresh.md).";
 const branch="codex/market-"+session+"-"+tree.slice(0,16);
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",timeout:120000}).trim();
 const api=(path,body,method="POST")=>{
@@ -97,7 +102,11 @@ async function verifyMain(merged,previous){
     assert(current.revision===previous && current.id===prior,"Unexpected alias owner");
     await sleep(15000);
   }
-  throw Error("Production assignment not verified");
+  const failure="Production assignment not verified after 10 minutes. Check Vercel deployment checks for "+merged.sha+
+    " and the dispatched main CI check. Confirm main still points to that commit and the alias still serves "+previous+
+    ". If all checks pass, promote only the verified deployment for "+merged.sha+" in Vercel. "+resume;
+  note(failure);
+  throw Error(failure);
 }
 if(command==="propose") {
   await guard();
@@ -142,17 +151,25 @@ if(command==="propose") {
       full:["https://github.com/"+repo+"/blob/"+head+"/src/data/universe/pending-filings.json",
         "https://github.com/"+repo+"/actions/runs/"+env.GITHUB_RUN_ID]})});
   note("Proposal "+pr.html_url);
-  let clean=false;
-  for(let n=0;n<40;n++) {
-    controls();
+  const clean=()=>{
     const current=api("pulls/"+pr.number);
     assert(current.head.sha===head && current.base.sha===base && current.head.ref===branch &&
       current.head.repo.full_name===repo && current.base.ref==="main" && current.state==="open" &&
       current.user.login==="github-actions[bot]" && !current.draft);
-    if(current.mergeable && current.mergeable_state==="clean" && checks(head)){clean=true;break;}
-    await sleep(15000);
+    return current.mergeable && current.mergeable_state==="clean" && checks(head);
+  };
+  // The CI run `propose` dispatched never counts for the pull request, and GitHub holds the pull request's own ci.yml run
+  // until it is approved: this job approves exactly that run and waits for it (publishControls.mjs). If it cannot, the
+  // operator finishes the release as below, and the resume path checks the merge, CI on main and production.
+  const recovery="Verify the intended open bot PR "+pr.html_url+" still targets main at "+base+" from "+branch+
+    " at "+head+". Confirm the required pull_request check and Vercel both pass. Only then merge with a merge commit: "+
+    "`gh api -X PUT repos/"+repo+"/pulls/"+pr.number+"/merge -f sha="+head+" -f merge_method=merge`. "+resume;
+  try {
+    await awaitMergeable({clean,sha:head,ref:branch,base,pr,recovery,api,controls,sleep,note});
+  } catch(error) {
+    note("Merge stopped. "+error.message+(error.message.includes(recovery)?"":" "+recovery));
+    throw error;
   }
-  assert(clean,"Required checks, preview or merge permissions unavailable");
   await guard();
   checkHead(head);
   assert(checks(head));
