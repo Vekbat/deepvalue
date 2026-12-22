@@ -1,6 +1,6 @@
 // =============================================================================
 // The memo relations' rules on made-up atoms: the size words and their exact boundaries, ranges, group claims, the
-// WACC gap, terminal-share bands, filing tests, missing figures and the refusal to compare across bases. No saved data:
+// WACC gap, terminal-share bands, watch items, missing figures and the refusal to compare across bases. No saved data:
 // each case states its own figures, so nothing here moves when a week's data does.
 // =============================================================================
 
@@ -9,7 +9,7 @@ import {
   decimalsOf, fillSlots, shownValue, slotsIn, type Atom, type AtomUnit, type Basis, type MemoAtoms, type NumberAtom,
 } from "@/workspace/memoAtoms";
 import {
-  BasisError, MeasureError, memoRelations, relate, relateToRange, sizeWord, type MemoEvidence, type Relation,
+  memoRelations, relate, relateToRange, sizeWord, type MemoEvidence, type Relation,
 } from "@/workspace/memoRelations";
 
 /** An atom from its text, as the app would show it. */
@@ -61,20 +61,19 @@ describe("size words", () => {
   it("call figures equal as shown level and close, whatever their unrounded values", () => {
     const relation = relate(share("a", "$50.00", 50.004), share("b", "$50.00", 49.996));
     expect(relation).toMatchObject({ direction: "level", size: "close" });
-    expect(relation.text).toBe("The a, {a}, is level with the b, {b}, as shown.");
+    expect(relation?.text).toBe("The a, {a}, is level with the b, {b}, as shown.");
   });
 
   it("compare percentages of different precision on the finer step", () => {
-    // 2.50% against 2.4%: 0.10 points on 2.40, about 4.2%: clear.
+    // The difference is a tenth of a percentage point.
     const relation = relate(atom("a", "2.50%", { measure: "terminal-growth" }), atom("b", "2.4%", { measure: "terminal-growth" }));
-    expect(relation).toMatchObject({ direction: "above", size: "clear" });
+    expect(relation).toMatchObject({ direction: "above", size: "close" });
   });
 
-  it("give a direction and no size against a negative reference, and say why", () => {
+  it("measure rates in points even against negative rates", () => {
     const relation = relate(atom("a", "2.0%", { measure: "revenue-growth" }), atom("b", "(1.0%)", { measure: "revenue-growth" }));
-    expect(relation.direction).toBe("above");
-    expect(relation.size).toBeNull();
-    expect(relation.unsized).toMatch(/zero or below/);
+    expect(relation?.direction).toBe("above");
+    expect(relation?.size).toBe("clear");
   });
 });
 
@@ -95,12 +94,12 @@ describe("bases", () => {
   it("refuse a comparison across two bases", () => {
     const implied = atom("dcf.implied.margin", "24.6%", { basis: "dcf-ex-finance-arm" });
     const ltm = atom("company.ebitdaMargin", "22.2%", { basis: "consolidated" });
-    expect(() => relate(implied, ltm)).toThrow(BasisError);
-    expect(() => relate(ltm, implied)).toThrow(BasisError);
+    expect(relate(implied, ltm)).toBeNull();
+    expect(relate(ltm, implied)).toBeNull();
   });
 
   it("refuse a comparison of two different measures on one basis", () => {
-    expect(() => relate(atom("a", "24.6%", { measure: "ebitda-margin" }), atom("b", "7.3%", { measure: "revenue-growth" }))).toThrow(MeasureError);
+    expect(relate(atom("a", "24.6%", { measure: "ebitda-margin" }), atom("b", "7.3%", { measure: "revenue-growth" }))).toBeNull();
   });
 
   it("are kept when the layer runs: a cross-basis level is listed as refused, never related", () => {
@@ -140,26 +139,26 @@ describe("group claims", () => {
     share("market.price", price), share("dcf.value.downside", cases[0]), share("dcf.value.base", cases[1]), share("dcf.value.upside", cases[2]),
   ]);
 
-  it("say all, none, all but one or some, and name the exception", () => {
+  it("say only all or all but one and name the exception", () => {
     const all = values("$200.00", "$80.00", "$100.00", "$150.00");
     expect(byKey(all.relations, "group:dcf-cases:above")).toMatchObject({ direction: "all", group: { count: 3, of: 3 } });
-    expect(byKey(all.relations, "group:dcf-cases:below")).toMatchObject({ direction: "none", group: { count: 0, of: 3 } });
+    expect(byKey(all.relations, "group:dcf-cases:below")).toBeUndefined();
     const butOne = values("$120.00", "$80.00", "$100.00", "$150.00");
     const claim = byKey(butOne.relations, "group:dcf-cases:above")!;
     expect(claim).toMatchObject({ direction: "all-but-one", group: { count: 2, of: 3, exceptions: ["compare:market.price:dcf.value.upside"] } });
-    expect(claim.text).toBe("The market.price, {market.price}, is above all but one of the three DCF values per share (downside, base and upside cases): not the dcf.value.upside, {dcf.value.upside}.");
-    expect(byKey(butOne.relations, "group:dcf-cases:below")).toMatchObject({ direction: "some", group: { count: 1, of: 3 } });
+    expect(claim.text).toBe("The market.price, {market.price}, is above all but one of the three DCF values per share (downside, base and upside cases). The exception is the dcf.value.upside, {dcf.value.upside}.");
+    expect(byKey(butOne.relations, "group:dcf-cases:below")).toBeUndefined();
   });
 
   it("count a level member as on neither side", () => {
     const level = values("$100.00", "$80.00", "$100.00", "$150.00");
-    expect(byKey(level.relations, "group:dcf-cases:above")).toMatchObject({ direction: "some", group: { count: 1 } });
-    expect(byKey(level.relations, "group:dcf-cases:below")).toMatchObject({ direction: "some", group: { count: 1 } });
+    expect(byKey(level.relations, "group:dcf-cases:above")).toBeUndefined();
+    expect(byKey(level.relations, "group:dcf-cases:below")).toBeUndefined();
   });
 
   it("are not made over fewer than two members, and never say all but one of two", () => {
     const two = evidence([share("market.price", "$120.00"), share("dcf.value.downside", "$80.00"), share("dcf.value.base", "$150.00")]);
-    expect(byKey(two.relations, "group:dcf-cases:above")).toMatchObject({ direction: "some", group: { count: 1, of: 2 } });
+    expect(byKey(two.relations, "group:dcf-cases:above")).toBeUndefined();
     const one = evidence([share("market.price", "$120.00"), share("dcf.value.base", "$150.00")]);
     expect(byKey(one.relations, "group:dcf-cases:above")).toBeUndefined();
     expect(one.unrelated.map((absent) => absent.key)).toContain("group:dcf-cases");
@@ -172,12 +171,13 @@ describe("the WACC gap", () => {
     const gap = byKey(result.relations, "wacc-gap:market.price:dcf.value.base")!;
     expect(gap.direction).toBe("closes-part");
     expect(result.atoms.find((a) => a.key === "dcf.waccGap.closed")).toMatchObject({ text: "75%", value: 0.75 });
-    expect(fillSlots(gap.text, result.atoms)).toBe("A WACC one percentage point lower raises the base-case DCF value per share from $100.00 to $115.00, closing 75% of the gap to the share price, $120.00.");
+    expect(fillSlots(gap.text, result.atoms)).toBe("A WACC one percentage point lower takes the base DCF from $100.00 to $115.00, closing 75% of the gap to the share price of $120.00.");
   });
 
-  it("uses a one-point higher WACC when the price is below the value, and says when the whole gap closes", () => {
+  it("uses a one-point higher WACC when the price is below the value, and distinguishes overshoot", () => {
     const result = evidence([share("market.price", "$80.00"), share("dcf.value.base", "$100.00"), share("dcf.value.waccHigher", "$78.00")]);
-    expect(byKey(result.relations, "wacc-gap:market.price:dcf.value.base")).toMatchObject({ direction: "closes-all" });
+    expect(byKey(result.relations, "wacc-gap:market.price:dcf.value.base")).toMatchObject({ direction: "crosses" });
+    expect(result.atoms.some((a) => a.key === "dcf.waccGap.closed")).toBe(false);
   });
 
   it("has no gap to close when the price equals the value as shown", () => {
@@ -207,50 +207,28 @@ describe("terminal share", () => {
   });
 });
 
-describe("filing tests", () => {
-  const base = [period, share("market.price", "$120.00"), share("dcf.value.base", "$100.00")];
-  const margins = (first: string, average: string, implied: string, basis: Basis = "consolidated") => [
-    atom("company.ebitdaMargin", "20.0%"),
-    atom("dcf.margin.first", first, { basis }), atom("dcf.margin.average", average, { basis }), atom("dcf.implied.margin", implied, { basis }),
-  ];
-
-  it("say which measure, which period and which way strengthens or weakens the case, with thresholds only from atoms", () => {
-    const result = evidence([...base, ...margins("20.0%", "21.0%", "25.0%")]);
-    const test = result.filingTests.find((t) => t.key === "filing.margin")!;
-    expect(test.strengthens).toEqual({ atom: "dcf.margin.first", side: "at-or-below" });
-    expect(test.weakens).toEqual({ atom: "dcf.implied.margin", side: "at-or-above" });
-    expect(test.atoms).toEqual(["company.ebitdaMargin", "company.period", "dcf.implied.margin", "dcf.margin.first", "dcf.value.base", "market.price"]);
-    expect(fillSlots(test.text, result.atoms)).toBe("Next filing: the EBITDA margin, with EBITDA adjusted as here, for the twelve months to the first quarter or year the company reports after LTM Sep 2026. "
-      + "It is 20.0% over LTM Sep 2026. A reading at or below 20.0%, the base case's first-year margin, would strengthen the base case's lower value, $100.00, against the share price, $120.00; "
-      + "a reading at or above 25.0%, the margin the share price implies, would weaken it. A reading between the two settles neither.");
+describe("safety boundaries", () => {
+  it("uses exact rate gaps, including against negative reference rates", () => {
+    const size = (value: number) => relate(atom("a", "3.0%", { value }), atom("b", "2.5%"))?.size;
+    expect(size(0.02999)).toBe("close");
+    expect(size(0.03)).toBe("clear");
+    expect(size(0.075)).toBe("clear");
+    expect(size(0.07501)).toBe("wide");
   });
-
-  it("follow the levels, not the value's direction: when the price implies less, a reading at or above the base case strengthens it", () => {
-    const result = evidence([period, share("market.price", "$80.00"), share("dcf.value.base", "$100.00"), ...margins("20.0%", "21.0%", "17.0%")]);
-    const test = result.filingTests.find((t) => t.key === "filing.margin")!;
-    expect(test.strengthens.side).toBe("at-or-above");
-    expect(test.weakens.side).toBe("at-or-below");
-    expect(test.text).toContain("the base case's higher value");
+  it("uses a single scale for mixed precision range endpoints", () => {
+    const ends = [share("lo", "$90"), share("hi", "$110.00")];
+    expect(relateToRange(share("p", "$115"), { key: "r", low: "lo", high: "hi", phrase: "range" },
+      new Map(ends.map((a) => [a.key, a])))?.direction).toBe("above");
   });
-
-  it("are not written on thresholds from another basis", () => {
-    const result = evidence([...base, ...margins("20.0%", "21.0%", "25.0%", "dcf-ex-finance-arm")]);
-    expect(result.filingTests.map((t) => t.key)).not.toContain("filing.margin");
-    expect(result.refused.map((r) => r.key)).toContain("filing.margin");
+  it("declines malformed WACC and EV comparisons without losing the company", () => {
+    const result = evidence([share("market.price", "$100"), { ...share("dcf.value.base", "$80"), basis: "buyout" },
+      share("dcf.value.waccLower", "$110"), atom("dcf.enterpriseValue", "$500 million", { basis: "buyout", unit: "millions", measure: "enterprise-value" }),
+      atom("dcf.terminalShare", "80%", { measure: "terminal-share" })]);
+    expect(result.relations.some((r) => ["wacc-gap", "terminal-share"].includes(r.kind))).toBe(false);
   });
-
-  it("are not written when one year cannot separate the levels", () => {
-    // The first year above the implied margin, the forecast's average below it.
-    const crossed = evidence([...base, ...margins("26.0%", "21.0%", "25.0%")]);
-    expect(crossed.filingTests).toEqual([]);
-    expect(crossed.unrelated.find((u) => u.key === "filing.margin")?.reason).toMatch(/other side/);
-    const equal = evidence([...base, ...margins("25.0%", "21.0%", "25.0%")]);
-    expect(equal.filingTests).toEqual([]);
-  });
-
-  it("are not written without a gap between the price and the value", () => {
-    const result = evidence([period, share("market.price", "$100.00"), share("dcf.value.base", "$100.00"), ...margins("20.0%", "21.0%", "25.0%")]);
-    expect(result.filingTests).toEqual([]);
+  it.each([["$80.01", "under 1%"], ["$99.99", "over 99%"], ["$92.50", "63%"]])("describes partial movement to %s", (price, text) => {
+    const result = evidence([share("market.price", "$100"), share("dcf.value.base", "$80"), share("dcf.value.waccLower", price)]);
+    expect(result.atoms.find((a) => a.key === "dcf.waccGap.closed")?.text).toBe(text);
   });
 });
 
@@ -259,7 +237,7 @@ describe("missing figures", () => {
     const result = evidence([share("market.price", "$120.00"), share("dcf.value.base", "$100.00")]);
     expect(result.relations.some((relation) => relation.atoms.includes("dcf.value.upside"))).toBe(false);
     expect(result.unrelated).toContainEqual({ key: "compare:market.price:dcf.value.upside", reason: "dcf.value.upside is absent, so nothing is compared with it." });
-    expect(result.filingTests).toEqual([]);
+    expect(result.watchItems).toEqual([]);
   });
 });
 
@@ -274,7 +252,7 @@ describe("sentences", () => {
       atom("dcf.margin.first", "20.0%"), atom("dcf.margin.average", "21.0%"), atom("dcf.implied.margin", "25.0%"), atom("company.ebitdaMargin", "20.0%"),
     ], ["evEbitda", "evRevenue"].map((kind) => ({ key: `peers.${kind}.value`, phrase: `values on ${kind}`, low: `peers.${kind}.value.low`, high: `peers.${kind}.value.high` })));
     const keys = new Set(result.atoms.map((a) => a.key));
-    for (const text of [...result.relations.map((r) => r.text), ...result.filingTests.map((t) => t.text)]) {
+    for (const text of [...result.relations.map((r) => r.text), ...result.watchItems.map((t) => t.text)]) {
       expect(text.replace(/\{[^}]+\}/g, "")).not.toMatch(/\d/);
       for (const key of slotsIn(text)) expect(keys.has(key)).toBe(true);
     }

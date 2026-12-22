@@ -1,5 +1,5 @@
 // =============================================================================
-// Named values, frozen. tests/fixtures/memoRelations/dec18.json holds the memo atoms and the DCF engine's own inputs for
+// Named values, frozen. tests/fixtures/memoRelations/dec18.json holds raw operating inputs and the DCF engine's own inputs for
 // a few companies on the Dec 18, 2026 saved data (npm run memos:inspect -- --fixture ...), so these tests read the same
 // figures whatever later weeks' data says. Deere is held in the published release; its entry was captured with the hold
 // lifted, for the basis check only.
@@ -14,11 +14,12 @@ import { describe, expect, it } from "vitest";
 import { calculateDCF } from "@/engines/dcf/engine";
 import type { DCFAssumptions, DcfHistoricals } from "@/engines/dcf/types";
 import { percent } from "@/workspace/format";
-import { fillSlots, type Atom, type MemoAtoms, type NumberAtom } from "@/workspace/memoAtoms";
-import { BasisError, memoRelations, relate, type MemoEvidence } from "@/workspace/memoRelations";
+import { fillSlots, memoAtoms, memoInputFor, type MemoWorkspace, type Atom, type MemoAtoms, type NumberAtom } from "@/workspace/memoAtoms";
+import { memoRelations, relate, type MemoEvidence } from "@/workspace/memoRelations";
 
 interface Frozen {
   holdsLifted?: boolean;
+  workspace: MemoWorkspace;
   atoms: MemoAtoms;
   engine: {
     historicals: DcfHistoricals;
@@ -28,6 +29,11 @@ interface Frozen {
 }
 
 const fixture: { companies: Record<string, Frozen> } = JSON.parse(readFileSync(join(__dirname, "../fixtures/memoRelations/dec18.json"), "utf8"));
+for (const frozen of Object.values(fixture.companies)) {
+  const generated = memoAtoms("operating", memoInputFor(frozen.workspace));
+  if (!generated.ok) throw new Error(generated.refused.reason);
+  frozen.atoms = generated;
+}
 const company = (ticker: string): Frozen => {
   const frozen = fixture.companies[ticker];
   if (!frozen) throw new Error(`${ticker} is not in the fixture.`);
@@ -95,7 +101,7 @@ describe("the EBITDA margin the share price implies", () => {
     expect(Math.sign(low)).toBe(Math.sign(high));
     const evidence = evidenceOf(ticker);
     expect(evidence.relations.some((relation) => relation.atoms.includes("dcf.implied.margin"))).toBe(false);
-    expect(evidence.filingTests.some((test) => test.atoms.includes("dcf.implied.margin"))).toBe(false);
+    expect(evidence.watchItems.some((test) => test.atoms.includes("dcf.implied.margin"))).toBe(false);
     expect(JSON.stringify(evidence)).not.toMatch(/NaN/);
   });
 });
@@ -111,7 +117,7 @@ describe("Caterpillar", () => {
     expect(compared.map((relation) => atoms.get(relation.atoms.find((key) => key !== "dcf.implied.margin")!)!.text).sort()).toEqual(["20.2%", "20.7%", "21.1%"]);
     for (const relation of compared) expect(relation).toMatchObject({ direction: "above", size: "clear", basis: "dcf-ex-finance-arm" });
     expect(fillSlots(compared.find((r) => r.key.endsWith("average"))!.text, atoms))
-      .toBe("The EBITDA margin the share price implies, 24.6%, is above the base case's average EBITDA margin over the forecast, 20.7%, by a clear margin.");
+      .toBe("The EBITDA margin the share price implies, 24.6%, is above the base case's average EBITDA margin over the forecast, 20.7%.");
     // Its consolidated margins, 22.2% over the last twelve months and the 23.0% three-year average, are refused.
     expect(evidence.refused.map((refused) => refused.key)).toEqual(expect.arrayContaining([
       "compare:dcf.implied.margin:company.ebitdaMargin", "compare:dcf.implied.margin:history.margin.average",
@@ -123,19 +129,15 @@ describe("Caterpillar", () => {
   });
 
   it("refuses, by code, to relate its implied margin to its consolidated margin", () => {
-    expect(() => relate(numberAtom("CAT", "dcf.implied.margin"), numberAtom("CAT", "company.ebitdaMargin"))).toThrow(BasisError);
-    expect(() => relate(numberAtom("CAT", "history.margin.average"), numberAtom("CAT", "dcf.margin.first"))).toThrow(BasisError);
+    expect(relate(numberAtom("CAT", "dcf.implied.margin"), numberAtom("CAT", "company.ebitdaMargin"))).toBeNull();
+    expect(relate(numberAtom("CAT", "history.margin.average"), numberAtom("CAT", "dcf.margin.first"))).toBeNull();
   });
 
-  it("tests its next filing on revenue growth only: the reported margin is consolidated, the thresholds are not", () => {
+  it("has no DCF watch when peer earnings lead and identifies the carried close", () => {
     const evidence = evidenceOf("CAT");
-    expect(evidence.filingTests.map((test) => test.key)).toEqual(["filing.growth"]);
-    expect(evidence.filingTests[0]).toMatchObject({
-      basis: "consolidated", strengthens: { atom: "dcf.growth.first", side: "at-or-below" }, weakens: { atom: "dcf.implied.growth", side: "at-or-above" },
-    });
-    const atoms = new Map(evidence.atoms.map((atom) => [atom.key, atom]));
-    expect([atoms.get("dcf.growth.first")!.text, atoms.get("dcf.implied.growth")!.text]).toEqual(["7.3%", "10.2%"]);
-    expect(evidence.refused.find((refused) => refused.key === "filing.margin")?.reason).toMatch(/dcf-ex-finance-arm/);
+    expect(evidence.watchItems).toEqual([]);
+    expect(evidence.lead).toBe("comps");
+    expect(evidence.atoms.find((a) => a.key === "peers.evEbitda.median")?.sample?.prices).toContainEqual({ ticker: "DE", asOf: "2026-12-11" });
   });
 
   it("states how much of the gap a one-point lower WACC closes, from the values as shown", () => {
@@ -154,7 +156,7 @@ describe("the captives' bases", () => {
     for (const key of ["dcf.margin.first", "dcf.margin.final", "dcf.margin.average", "dcf.implied.margin", "dcf.enterpriseValue", "dcf.wacc"]) {
       expect(atoms.get(key)?.basis).toBe("dcf-ex-finance-arm");
     }
-    for (const key of ["company.ebitdaMargin", "company.revenue", "dcf.implied.growth", "dcf.growth.first", "market.price", "dcf.value.base"]) {
+    for (const key of ["company.ebitdaMargin", "company.revenue", "dcf.growth.first", "market.price", "dcf.value.base"]) {
       expect(atoms.get(key)?.basis).toBe("consolidated");
     }
     expect(atoms.get("company.claims")?.basis).toBe("net-of-finance-receivables");
@@ -175,15 +177,42 @@ describe("the frozen companies' evidence", () => {
     expect(memoRelations(once)).toEqual(once);
     expect(new Set(once.relations.map((relation) => relation.key)).size).toBe(once.relations.length);
     expect(new Set(once.atoms.map((atom) => atom.key)).size).toBe(once.atoms.length);
-    expect(once.filingTests.length).toBeLessThanOrEqual(2);
+    expect(once.watchItems.length).toBeLessThanOrEqual(2);
   });
 
-  it("gives Mosaic a margin test and a growth test on its own figures", () => {
-    const evidence = evidenceOf("MOS");
-    const atoms = new Map(evidence.atoms.map((atom) => [atom.key, atom]));
-    const margin = evidence.filingTests.find((test) => test.key === "filing.margin")!;
-    expect([atoms.get(margin.strengthens.atom)!.text, atoms.get(margin.weakens.atom)!.text]).toEqual(["16.0%", "17.5%"]);
-    expect(margin).toMatchObject({ now: "company.ebitdaMargin", strengthens: { side: "at-or-below" }, weakens: { side: "at-or-above" } });
-    expect(evidence.filingTests.map((test) => test.key).sort()).toEqual(["filing.growth", "filing.margin"]);
+  it("removes economically inverted growth and circular evidence", () => {
+    const gm = evidenceOf("GM");
+    expect(gm.atoms.some((a) => a.key === "dcf.implied.growth")).toBe(false);
+    expect(gm.absent.find((a) => a.key === "dcf.implied.growth")?.reason).toContain("rise");
+    expect(gm.relations.some((r) => r.atoms.includes("dcf.implied.growth"))).toBe(false);
+    expect(numberAtom("GM","dcf.netCash").text).toBe("$7,575 million");
+    expect(evidenceOf("AVGO").atoms.some((a) => a.key === "history.growth")).toBe(false);
+    expect(evidenceOf("DELL").watchItems.some((w) => w.key === "watch.growth")).toBe(false);
+    expect(evidenceOf("MOS").statements.some((s) => s.kind === "oneOff")).toBe(true);
+    expect(evidenceOf("CARR").watchItems.map((w) => w.key)).toEqual(["watch.growth"]);
+    expect(numberAtom("TKO", "company.netIncome").value).toBe(287.243);
+    expect(numberAtom("CVNA", "company.netIncome").value).toBe(1706);
+  });
+  it.each([["ABT",115.09],["ABBV",288.77],["BAX",27.62]] as const)("rounds %s midpoint from exact cents", (ticker, price) => {
+    const workspace = structuredClone(company(ticker).workspace);
+    workspace.quote!.price = price;
+    const atoms = memoAtoms("operating", memoInputFor(workspace));
+    if (!atoms.ok) throw Error(atoms.refused.reason);
+    const output = memoRelations(atoms);
+    const cents = (key: string) => Number(output.atoms.find((a) => a.key === key)!.text.replace(/[^0-9]/g,""));
+    const base = cents("dcf.value.base");
+    const gap = Math.abs(cents("market.price") - base);
+    const change = Math.abs(cents(cents("market.price") > base ? "dcf.value.waccLower" : "dcf.value.waccHigher") - base);
+    expect((change * 100) % gap).toBe(gap / 2);
+    const share = output.atoms.find((a) => a.key === "dcf.waccGap.closed");
+    if (change < gap) expect(share?.text).toBe(Math.ceil(change * 100 / gap) + "%");
+    else {
+      expect(share).toBeUndefined();
+      expect(output.relations.find((r) => r.kind === "wacc-gap")?.direction).toBe("crosses");
+    }
+  });
+  it.each([0,-1,Infinity,NaN])("refuses invalid quotes", (price) => {
+    const input = memoInputFor(company("CAT").workspace);
+    expect(memoAtoms("operating", { ...input, quote: { ...input.quote!, price } })).toMatchObject({ok:false,refused:{code:"no-share-price"}});
   });
 });
