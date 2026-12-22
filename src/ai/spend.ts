@@ -12,8 +12,9 @@ export interface ListPrice { input: number; output: number; cachedInput: number;
 /** Cache writes (five-minute) are billed at 1.25 times the input price. */
 const PRICE_PER_MILLION: Record<string, ListPrice> = {
   "claude-sonnet-5-6": { input: 2, output: 10, cachedInput: 0.1, cacheWrite: 2.5 },
-  // Still priced: a request Sonnet 5.6 declines can be answered by 5.5 (the fallback in client.ts).
+  // Still priced: a request Sonnet 5.6 declines can be answered by 5.5 or 5 (the fallback in client.ts).
   "claude-sonnet-5-5": { input: 2, output: 10, cachedInput: 0.1, cacheWrite: 2.5 },
+  "claude-sonnet-5": { input: 2, output: 10, cachedInput: 0.2, cacheWrite: 2.5 },
   "claude-opus-5-5": { input: 4, output: 20, cachedInput: 0.2, cacheWrite: 5 },
 };
 

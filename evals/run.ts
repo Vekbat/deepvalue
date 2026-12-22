@@ -47,6 +47,7 @@ async function main(): Promise<void> {
     const result = await extractDeal(text);
     seconds[deal.id] = (Date.now() - started) / 1000;
     if (!result.ok) {
+      if (result.spent) spend.add(result.spent.model, result.spent.usage);
       failures.push(`${deal.id}: ${result.kind}: ${result.message}`);
       console.log(`${deal.id.padEnd(30)} no answer (${result.kind})`);
       continue;

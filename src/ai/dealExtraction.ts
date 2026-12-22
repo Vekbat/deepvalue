@@ -119,47 +119,121 @@ const LABELS: Record<FigureField, string> = {
   ebitdaMillions: "(?:adjusted )?ebitda",
 };
 
-/** What a wording needs besides the quote: the companies, and what the announcement says around the passage. */
-interface DealContext { target: string; acquirer: string; before: string; after: string }
+/** What a wording needs besides the quote: the companies, the whole announcement, and the sentence around the passage. */
+interface DealContext { target: string; acquirer: string; source: string; before: string; after: string }
 
+/** Where a sentence ends: not inside a number, nor after the "Corp." of a name. */
+const SENTENCE_END = /[;!?]|(?<!\b(?:inc|corp|co|ltd|jr|sr|no|vs|u\.s))\.(?!\d)/;
 const DEBT_ASIDE = "(?:including|inclusive of) (?:the )?(?:assumption of |assumed )?(?:net )?debt";
 /** "enterprise value, including net debt, of the transaction is": the aside must be followed by a verb, so the "$410 million" of "including net debt of $410 million" is never the enterprise value. */
 const ENTERPRISE_VALUE_IS = new RegExp(`\\benterprise value(?:,? ${DEBT_ASIDE},?| of the (?:transaction|deal|merger|acquisition),?)+ (?:is|was|totals|totaled)(?: approximately| about| nearly| around| roughly)?$`);
-const INCLUDES_DEBT = /\b(?:including|includes|inclusive of)\b(?:[^.;]|\.\d)*\bdebt\b|\benterprise value\b/;
+/** Any word of debt, however it is joined to the price: "includes", "assumes", "reflects the assumption of". "No debt" is not one. */
+const speaksOfDebt = (text: string) => /\b(?:debt|indebtedness|borrowings|enterprise value)\b/.test(text.replace(/\b(?:no|without(?: any)?) (?:net |assumed )?(?:debt|indebtedness)\b/g, ""));
+/** Words that put a price in another deal, or in an offer that is not this one. */
+const ANOTHER_DEAL = /\b(?:separate(?:ly)?|unrelated|rejected|withdrawn|terminated|(?:previous|prior|earlier|former|initial|original|first)(?:ly)? (?:\w+ )?(?:offer(?:ed)?|bid|propos(?:al|ed)|deal|transaction|agreement))\b|(?<!\b(?:be|being) )\b(?:acquired|bought|purchased)\b/;
+/** A price per share that is not the offer: a dividend, a market price, an earlier bid. */
+const NOT_THE_OFFER = /\b(?:dividend|distribution|buyback|repurchase|earnings|fee|expenses|analysts?|up to|price target|target price|book value|par value|exercise price|conversion price|(?:closing|closed|unaffected|market|reference|trading|traded|average|prior|last)(?: (?:stock|share|market|sale|trading))? (?:price|at)|(?:previous|prior|earlier|initial|original|first)(?:ly)? (?:\w+ )?(?:offer(?:ed)?|bid|propos(?:al|ed)))\b/;
+/** "…was raised to", said of the amount just given. */
+const REPLACED = /^[^.;]{0,30}\b(?:was|were|has been|had been|is being) (?:raised|increased|lowered|cut|reduced|revised|rejected|withdrawn|replaced)\b/;
+const PAYS = /\b(?:acquire[sd]?|acquiring|acquisition|merger|transaction|sale|sold|tender|price of|pays?|paying|receives?|offers?|offering|purchases?|buys?|exchanged?|consideration|entitled|converted)\b/;
+
+const COMPANY_FORM = "(?:,? (?:corp|corporation|inc|incorporated|co|company|ltd|plc|holdings|group)\\.?)?";
 /** The word a company is called by: "hess" for "Hess Corporation". Empty when the name does not give a usable one. */
 const calledBy = (name: string) => normalise(name).replace(/^the /, "").match(/^[a-z][a-z0-9&'-]{2,}/)?.[0] ?? "";
 
+/** True when the words before an amount give another company as the one bought: "its purchase of Spruce", "acquired Pine". */
+function anotherTarget(lead: string, context: DealContext | null): boolean {
+  const target = calledBy(context?.target ?? "");
+  const bought = [...lead.matchAll(/\b(?:(?:purchase|acquisition|takeover|buyout) of|(?:to|will|would) (?:acquire|buy|purchase)|acquired|bought|for(?= [a-z0-9&'-]+,)) (?:the )?([a-z][a-z0-9&'-]+)/g)].map((m) => m[1]!);
+  return Boolean(target) && bought.some((name) => name !== target && !/^(?:all|its|each|every|any|outstanding|issued|shares|common|cash|company|remaining|entire|business|by|for|in|at|and)$/.test(name));
+}
+
+/** True when a sentence is about this deal: it names one of its companies or speaks of "the transaction". */
+function namesThisDeal(lead: string, rest: string, context: DealContext | null): boolean {
+  const words = new Set((lead + " " + rest).replace(/'s\b/g, "").split(/[^a-z0-9&'-]+/));
+  return [context?.target, context?.acquirer].some((name) => { const called = calledBy(name ?? ""); return called !== "" && words.has(called); })
+    || /\bthe (?:\w+ )?(?:transaction|deal|merger|acquisition)\b/.test(lead);
+}
+
+/** True when the sentence speaks of another deal, or of a price since replaced. */
+const notThisPrice = (lead: string, rest: string, context: DealContext | null) =>
+  ANOTHER_DEAL.test(lead) || REPLACED.test(rest) || /^ before\b/.test(rest) || anotherTarget(lead, context);
+
+/** The rest of the sentence after an amount, and the sentence that follows it. */
+function following(right: string, context: DealContext | null): [string, string] {
+  const [rest = "", next = ""] = (right + (context?.after ?? "")).split(SENTENCE_END);
+  return [rest, next.trim()];
+}
+
+/**
+ * True when the announcement gives this field another amount by name, or gives this amount the other field's name. A
+ * wording read without its plain label gives way to one that has it.
+ */
+function contradicted(field: "enterpriseValueMillions" | "equityValueMillions", value: number, source: string): boolean {
+  const other = field === "equityValueMillions" ? "enterpriseValueMillions" : "equityValueMillions";
+  const named = (f: typeof field, left: string, right: string) => plainlyLabelled(f, left, right) || (f === "enterpriseValueMillions" && ENTERPRISE_VALUE_IS.test(left));
+  for (const token of source.matchAll(TOKEN)) {
+    const [raw, , currency, , digits, unit] = token;
+    const scale = unit ? SCALE_WORDS.find(([word]) => word.test(unit))?.[1] : undefined;
+    if (!currency || scale === undefined) continue;
+    const same = sameAmount(Number(digits!.replaceAll(",", "")) * scale, value);
+    const left = source.slice(Math.max(0, token.index - 160), token.index).trimEnd(), right = source.slice(token.index + raw.length, token.index + raw.length + 60);
+    if (same ? named(other, left, right) : named(field, left, right)) return true;
+  }
+  return false;
+}
+
 /** The price of all the shares, in the wordings that say so without the words "equity value". */
 function statesEquityValue(left: string, right: string, context: DealContext | null): boolean {
-  if (INCLUDES_DEBT.test((context?.before ?? "") + " " + left + " $ " + right)) return false;
+  const lead = (context?.before ?? "") + left;
+  const [rest, next] = following(right, context);
+  if (speaksOfDebt(lead) || speaksOfDebt(rest) || !namesThisDeal(lead, rest, context) || notThisPrice(lead, rest, context)) return false;
+  if (/^(?:this|that|it|which|the (?:\w+ )?(?:amount|figure|value|price|total))\b/.test(next) && speaksOfDebt(next)) return false;
   // "a transaction valued at $53 billion, or $171 per share": an amount restated per share is the value of the shares.
-  if (/\b(?:transaction|deal|merger|acquisition) valued at(?: approximately| about)?$/.test(left) && /^,? or (?:approximately |about )?\$\d[\d,.]* per share\b/.test(right))
-    return !INCLUDES_DEBT.test(right + (context?.after ?? "").split(/[;!?]|\.(?!\d)/)[0]!);
-  // "values VMware at $61 billion. In addition, Broadcom will assume $8 billion of net debt": the debt is on top.
-  const target = calledBy(context?.target ?? "");
+  if (/\b(?:transaction|deal|merger|acquisition) valued at(?: approximately| about)?$/.test(left) && /^,? or (?:approximately |about )?\$\d[\d,.]* per share\b/.test(right)) return true;
+  // "values VMware at $61 billion. In addition, Broadcom will assume $8 billion of net debt": the buyer takes the debt on top.
+  const target = calledBy(context?.target ?? ""), acquirer = calledBy(context?.acquirer ?? "");
   const values = left.match(/\bvalues ([a-z][a-z0-9&'-]+) at(?: approximately| about)?$/)?.[1];
-  const after = right + (context?.after ?? "");
-  return Boolean(target) && values === target && !INCLUDES_DEBT.test(after.split(/[;!?]|\.(?!\d)/)[0]!)
-    && /^[^.]*(?:\.\d[^.]*)*\. in addition,[^.;]*\bassume\b[^.;]*(?:\.\d[^.;]*)*\bdebt\b/.test(after);
+  return Boolean(target && acquirer) && values === target && next.startsWith("in addition, " + acquirer + " ")
+    && /^in addition, \S+(?:,? (?:inc|corp|corporation)\.?,?)? will (?:also )?assume\b.*\bdebt\b/.test(next);
 }
 
 /** "$229 per Seagen share": the target's share, never the buyer's. */
 function perTargetShare(right: string, context: DealContext | null): boolean {
   const target = calledBy(context?.target ?? "");
-  const named = right.match(/^(?: in cash)? (?:per|for each) ([a-z][a-z0-9&'-]+) (?:common )?share\b/)?.[1];
+  const named = right.match(new RegExp(`^(?: in cash)? (?:per|for each) ([a-z][a-z0-9&'-]+)${COMPANY_FORM} (?:common )?share\\b`))?.[1];
   return Boolean(target) && named === target && named !== calledBy(context?.acquirer ?? "");
 }
 
-function labelled(field: FigureField, left: string, right: string, context: DealContext | null) {
+/** The field's own name beside the amount. */
+function plainlyLabelled(field: FigureField, left: string, right: string): boolean {
   const label = "(?:" + LABELS[field] + ")";
   const before = new RegExp("\\b" + label + "\\b(?: (?:of|is|was|at|totaled|totalled|equal to|amounted to|approximately|about|nearly|around|roughly|estimated at|paid|valued at))*[:= ]*$");
-  const after = new RegExp("^\\s*(?:in |of |total |acquisition |purchase |offer |cash )*" + label + "\\b");
-  if (before.test(left) || after.test(right)) return true;
-  if (field === "equityValueMillions") return statesEquityValue(left, right, context);
-  if (field === "enterpriseValueMillions" && ENTERPRISE_VALUE_IS.test(left)) return true;
+  const after = new RegExp("^\\s*(?:in |of |on an? |fully[- ]diluted |total |acquisition |purchase |offer |cash )*" + label + "\\b");
+  return before.test(left) || after.test(right);
+}
+
+/** "a combined enterprise value of", "Northwind, which has an enterprise value of": a value, but not the target's. */
+function notTheTargetsValue(lead: string, context: DealContext | null): boolean {
+  if (/\b(?:combined|pro forma)\b[^$.,]*$/.test(lead)) return true;
+  const acquirer = calledBy(context?.acquirer ?? "");
+  return acquirer !== "" && acquirer !== calledBy(context?.target ?? "")
+    && new RegExp(`\\b${acquirer}(?:'s?|${COMPANY_FORM},? (?:which |itself |currently |already )*(?:has|had|with|whose)) (?:an? |own |current |total |market )*(?:enterprise|equity) value\\b[^$]*$`).test(lead);
+}
+
+function labelled(field: FigureField, value: number, left: string, right: string, context: DealContext | null) {
+  const lead = (context?.before ?? "") + left;
+  if ((field === "enterpriseValueMillions" || field === "equityValueMillions") && notTheTargetsValue(lead, context)) return false;
+  if (plainlyLabelled(field, left, right)) return true;
+  if (field === "equityValueMillions") return statesEquityValue(left, right, context) && !contradicted(field, value, context?.source ?? "");
+  if (field === "enterpriseValueMillions" && ENTERPRISE_VALUE_IS.test(left))
+    return !notThisPrice(lead, following(right, context)[0], context) && !contradicted(field, value, context?.source ?? "");
   if (field === "offerPricePerShare")
     return (/^(?: in cash)? (?:a|per|for each) (?:common |outstanding )?share\b/.test(right) || perTargetShare(right, context))
-      && !/\b(?:closing|unaffected|market|reference|prior|last) (?:stock |share )?price(?: of| was| is)?$/.test(left);
+      // A quote read on its own has no sentence to look in.
+      && (!context || PAYS.test(lead) || /\bfor$/.test(left)) && !NOT_THE_OFFER.test(lead) && !anotherTarget(lead, context)
+      // "raised its offer from $48 per share": the price it was, not the price it is.
+      && !/\bfrom$/.test(left) && !REPLACED.test(right + (context?.after ?? "")) && !/^[^.;,]{0,30}\b(?:contingent|cvr|dividend)/.test(right + (context?.after ?? ""));
   // A deal value without an explicit debt bridge is ambiguous. Require the
   // inclusion to modify this amount, rather than another amount in the quote.
   return field === "enterpriseValueMillions"
@@ -194,7 +268,8 @@ function supports(field: FigureField, value: number, quote: string, requireLabel
       if (!currency || unit) continue;
       scaled = amount;
     } else {
-      if (percent || /^(?: per| a) share\b/.test(right)) continue;
+      // "$42 per Redwood share" is a price, not a total.
+      if (percent || new RegExp(`^(?: in cash)? (?:per|a|for each) (?:[a-z][a-z0-9&'-]*${COMPANY_FORM} )?(?:common |outstanding )?share\\b`).test(right)) continue;
       if (!currency && !/^\s*\(in millions\)/.test(right)) continue;
       const scale = unit ? SCALE_WORDS.find(([word]) => word.test(unit))?.[1] : undefined;
       if (scale !== undefined) scaled = amount * scale;
@@ -203,7 +278,7 @@ function supports(field: FigureField, value: number, quote: string, requireLabel
       else continue;
     }
     if (!sameAmount(scaled, value)) continue;
-    if (labelled(field, left, right, context)) return true;
+    if (labelled(field, value, left, right, context)) return true;
     // The standalone unit parser historically accepts an isolated dollar
     // amount. The extraction gate below always requires the field name.
     if (!requireLabel && !left && !right && currency && field.endsWith("Millions")) return true;
@@ -216,12 +291,25 @@ export function quoteStates(field: FigureField, value: number, quote: string): b
   return supports(field, value, quote, false);
 }
 
+const REFERENCE = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}\b|\b\d+[- ](?:trading[- ])?day\b/g;
+/** False when the passage measures the premium from one date or average and the stated basis names another. */
+function premiumBasis(value: number, passage: string, basis: string): boolean {
+  const references = (text: string) => (text.match(REFERENCE) ?? []).map((r) => r.replace(/^([a-z]{3})[a-z]*\.?/, "$1").replace(/-/g, " "));
+  const at = [...passage.matchAll(TOKEN)].find((t) => /^(?:%|percent)/.test(t[5] ?? "") && sameAmount(Number(t[4]!.replaceAll(",", "")), Math.abs(value)));
+  // What follows this percentage up to the next one, or the whole passage when the date comes first.
+  const own = references(at ? passage.slice(at.index + at[0].length).split(/\d+(?:\.\d+)?\s*(?:%|percent)/)[0]! : passage);
+  const read = own.length ? own : references(passage);
+  if (!read.length) return true;
+  const named = references(basis);
+  return named.length ? named.some((r) => read.includes(r)) : !read.some((r) => r.endsWith("day"));
+}
+
 function passageSupports(field: FigureField, extraction: DealExtraction, source: string): boolean {
   const figure = extraction[field];
   const passage = normalise(figure.quote!);
   const start = source.indexOf(passage);
-  const context = { target: extraction.target ?? "", acquirer: extraction.acquirer ?? "",
-    before: source.slice(Math.max(0, start - 80), start).split(/[;!?]|\.(?!\d)/).at(-1)!, after: source.slice(start + passage.length, start + passage.length + 300) };
+  const context = { target: extraction.target ?? "", acquirer: extraction.acquirer ?? "", source,
+    before: source.slice(Math.max(0, start - 400), start).split(SENTENCE_END).at(-1)!, after: source.slice(start + passage.length, start + passage.length + 400) };
   if (!supports(field, figure.value!, passage, true, context)) return false;
   // Reject clipped tokens (e.g. the quote drops CAD, a sign or a scale)
   // and reported metrics copied from an explicitly projected passage.
@@ -231,6 +319,7 @@ function passageSupports(field: FigureField, extraction: DealExtraction, source:
   if (/[-($\w]$/.test(lead) || /^(?:\w|[.,]\d)/.test(tail)) return false;
   if (/\d$/.test(passage) && /^\s*(?:%|million|billion|thousand|trillion|per share)/.test(tail)) return false;
   if (field === "offerPricePerShare" && /\b(?:closing|unaffected|market|reference|prior|last) (?:stock |share )?price(?: of| was| is)?\s*$/.test(lead)) return false;
+  if (field === "premiumPercent" && figure.basis && !premiumBasis(figure.value!, passage, normalise(figure.basis))) return false;
   if (field === "revenueMillions" || field === "ebitdaMillions") {
     if (/\b(?:projected|forecast|expects?|expected|guidance|combined|pro forma)\b/.test(lead)) return false;
     // A $ amount in the buyer’s financials is never verified for the
