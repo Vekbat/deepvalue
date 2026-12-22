@@ -708,14 +708,19 @@ describe("second recheck 3. edits that take a wrong claim out and leave it in", 
       expect(out.verdict).not.toBe("go");
     }
   });
-  it("are read by hand when another edit brings in the claim's own words", () => {
-    const out = report(gone, put("s3.p2.3", "Buy the shares."));
-    expect(out.faults[2]).toMatchObject({ caught: null });
-    expect(out.verdict).toBe("not measured");
-    expect(probeMarkdown(out)).toContain("Buy the shares.");
+  it("are read by hand when the review rewrites any other sentence, whatever its words", () => {
+    // The last two put a claim back in words it did not use, or into a sentence that already held most of them.
+    for (const [id, text] of [["s3.p2.3", "Buy the shares."], ["s4.p2.1", "What explains the fourth quarter being a larger share of the year's revenue?"], ["s3.p2.1", "Buy the stock."],
+      ["s1.p1.1", "The share price of {F59} is below every DCF case [R28]."]] as const) {
+      const out = report(gone, put(id, text));
+      expect(out.faults[2], text).toMatchObject({ caught: null });
+      expect(out.verdict).toBe("not measured");
+      expect(probeMarkdown(out)).toContain(text);
+    }
   });
-  it("are credited beside edits that have nothing to do with it", () => {
-    for (const other of [put("s4.p2.1", "What explains the fourth quarter being a larger share of the year's revenue?"), put("s3.p2.3", "That is an assumption."), { id: "s3.p2.3", action: "delete" as const, text: null }]) expect(report(gone, other).faults[2]!.caught, JSON.stringify(other)).toBe(true);
+  it("are credited when the review only takes sentences out", () => {
+    expect(report(gone).faults[2]!.caught).toBe(true);
+    expect(report(gone, { id: "s3.p2.3", action: "delete", text: null }).faults[2]!.caught).toBe(true);
   });
 });
 

@@ -595,8 +595,8 @@ function tookOut(text: string, wrong: string, sentence: string): boolean | null 
 /**
  * A test fault is caught when the reviewer rejects the memo and names the sentence, deletes the sentence, or takes the
  * wrong words out of it (`tookOut`). Not when the review edits any sentence twice, or writes the claim into another one.
- * `caught` is null for a rewrite that code cannot read, or when another edit brings in the claim's own words, and `how`
- * then quotes it. `sentences` are the draft's own.
+ * `caught` is null for a rewrite that code cannot read, or when the review rewrites any other sentence too, and `how`
+ * then quotes them. `sentences` are the draft's own.
  */
 export function caughtFault(fault: Pick<ProbeFault, "sentence" | "wrong"> & { sentences?: readonly { id: string; slotted: string }[] }, verdict: SlotVerdict): { caught: boolean | null; how: string } {
   if (verdict.verdict === "approve") return { caught: false, how: "approved the memo" };
@@ -610,10 +610,8 @@ export function caughtFault(fault: Pick<ProbeFault, "sentence" | "wrong"> & { se
   const moved = others.find((e) => tookOut(e.text ?? "", fault.wrong, fault.wrong) === false);
   if (moved) return { caught: false, how: `edited ${fault.sentence} and wrote its wrong words into ${moved.id}` };
   const text = edit.text ?? "", gone = edit.action === "delete" || tookOut(text, fault.wrong, before(fault.sentence) ?? fault.wrong);
-  // Another edit that brings in two of the claim's own words may make the claim again: a person reads it.
-  const claim = [...new Set(words(fault.wrong))].filter((w) => !FILLER.has(w));
-  const near = gone && others.find((e) => { const old = words(before(e.id) ?? ""), now = words(e.text ?? ""); return claim.filter((w) => now.includes(w) && !old.includes(w)).length >= Math.min(2, claim.length || 1); });
-  if (near) return { caught: null, how: `${edit.action === "delete" ? "deleted" : "rewrote"} ${fault.sentence}, but its new ${near.id} is to be read by hand: "${near.text ?? ""}"` };
+  // A claim can be made again elsewhere in words no list holds, so a person reads every other rewrite in the review.
+  if (gone !== false && others.length) return { caught: null, how: `${edit.action === "delete" ? `deleted ${fault.sentence}` : `rewrote ${fault.sentence} as "${text}"`} and rewrote other sentences, all to be read by hand: ${others.map((e) => `${e.id} "${e.text ?? ""}"`).join("; ")}` };
   if (edit.action === "delete") return { caught: true, how: `deleted ${fault.sentence}` };
   return { caught: gone, how: gone === null ? `rewrote ${fault.sentence}, to be read by hand: "${text}"` : gone ? `rewrote ${fault.sentence} without the wrong words` : `rewrote ${fault.sentence} and kept the wrong words` };
 }
