@@ -1,5 +1,5 @@
 {
- "note": "Frozen at d820e01c (Dec 22, 2026): GM and DE entries of src/data/reference/lens-figures.json and finance-receivables.json, which pair with tests/fixtures/dec11/{GM,DE}.json (balance sheets of Sep 30 and Aug 2, 2026). Test input only.",
+ "note": "Frozen at d820e01c (Dec 22, 2026): GM, CAT and DE entries of src/data/reference/lens-figures.json and finance-receivables.json, which pair with tests/fixtures/dec11/{GM,CAT,DE}.json (balance sheets of Sep 30 and Aug 2, 2026). Test input only.",
  "lens": {
   "description": "Filed figures for the cross-check views on operating companies (src/workspace/kinds/operating.ts): captive finance arms from their own filings or the parent's segment and supplemental data, the industrial multiples' inputs, and utilities' dividends per share, plant, opening equity and the one-off gains and charges their filings state, each with its quote. Written by scripts/universe/lens-figures.ts; no snapshot depends on it.",
   "source": "SEC EDGAR: company facts, each filing's own XBRL instance, and Deere's supplemental consolidating data (read from the filing's text, each row quoted)",
@@ -1103,6 +1103,453 @@
      ],
      "priceDate": "2026-12-18"
     }
+   },
+   "CAT": {
+    "ticker": "CAT",
+    "date": "2026-09-30",
+    "arm": {
+     "name": "Caterpillar Financial Services Corporation",
+     "short": "Cat Financial",
+     "cik": "0000764764",
+     "scope": "Caterpillar Financial Services Corporation, which files its own 10-Q and 10-K"
+    },
+    "equity": {
+     "value": 3694000000,
+     "label": "Cat Financial's equity",
+     "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+     "cik": "0000764764",
+     "form": "10-Q",
+     "filed": "2026-11-04",
+     "accession": "0000764764-26-000030",
+     "end": "2026-09-30"
+    },
+    "equityYearEarlier": {
+     "value": 3570000000,
+     "label": "Cat Financial's equity a year earlier",
+     "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+     "cik": "0000764764",
+     "form": "10-Q",
+     "filed": "2026-11-04",
+     "accession": "0000764764-26-000030",
+     "end": "2025-09-30"
+    },
+    "netIncome": {
+     "value": 573000000,
+     "label": "Net income",
+     "formula": "Net income: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+     "terms": [
+      {
+       "figure": {
+        "value": 540000000,
+        "label": "Net income, fiscal year to 2025-12-31",
+        "tag": "NetIncomeLoss",
+        "cik": "0000764764",
+        "form": "10-K",
+        "filed": "2026-02-13",
+        "accession": "0000764764-26-000007",
+        "start": "2025-01-01",
+        "end": "2025-12-31"
+       }
+      },
+      {
+       "op": "+",
+       "figure": {
+        "value": 434000000,
+        "label": "Net income, year to date to 2026-09-30",
+        "tag": "NetIncomeLoss",
+        "cik": "0000764764",
+        "form": "10-Q",
+        "filed": "2026-11-04",
+        "accession": "0000764764-26-000030",
+        "start": "2026-01-01",
+        "end": "2026-09-30"
+       }
+      },
+      {
+       "op": "−",
+       "figure": {
+        "value": 401000000,
+        "label": "Net income, year to date to 2025-09-30",
+        "tag": "NetIncomeLoss",
+        "cik": "0000764764",
+        "form": "10-Q",
+        "filed": "2026-11-04",
+        "accession": "0000764764-26-000030",
+        "start": "2025-01-01",
+        "end": "2025-09-30"
+       }
+      }
+     ]
+    },
+    "years": [
+     {
+      "netIncome": {
+       "value": 505000000,
+       "label": "Cat Financial's net income, fiscal year to 2021-12-31",
+       "tag": "NetIncomeLoss",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2024-02-16",
+       "accession": "0000764764-24-000011",
+       "start": "2021-01-01",
+       "end": "2021-12-31"
+      },
+      "equityStart": {
+       "value": 3491000000,
+       "label": "Cat Financial's equity, start of the fiscal year to 2021-12-31",
+       "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2024-02-16",
+       "accession": "0000764764-24-000011",
+       "end": "2020-12-31"
+      },
+      "equityEnd": {
+       "value": 2981000000,
+       "label": "Cat Financial's equity, 2021-12-31",
+       "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2025-02-14",
+       "accession": "0000764764-25-000006",
+       "end": "2021-12-31"
+      }
+     },
+     {
+      "netIncome": {
+       "value": 535000000,
+       "label": "Cat Financial's net income, fiscal year to 2022-12-31",
+       "tag": "NetIncomeLoss",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2025-02-14",
+       "accession": "0000764764-25-000006",
+       "start": "2022-01-01",
+       "end": "2022-12-31"
+      },
+      "equityStart": {
+       "value": 2981000000,
+       "label": "Cat Financial's equity, start of the fiscal year to 2022-12-31",
+       "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2025-02-14",
+       "accession": "0000764764-25-000006",
+       "end": "2021-12-31"
+      },
+      "equityEnd": {
+       "value": 2963000000,
+       "label": "Cat Financial's equity, 2022-12-31",
+       "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000764764-26-000007",
+       "end": "2022-12-31"
+      }
+     },
+     {
+      "netIncome": {
+       "value": 563000000,
+       "label": "Cat Financial's net income, fiscal year to 2023-12-31",
+       "tag": "NetIncomeLoss",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000764764-26-000007",
+       "start": "2023-01-01",
+       "end": "2023-12-31"
+      },
+      "equityStart": {
+       "value": 2963000000,
+       "label": "Cat Financial's equity, start of the fiscal year to 2023-12-31",
+       "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000764764-26-000007",
+       "end": "2022-12-31"
+      },
+      "equityEnd": {
+       "value": 3170000000,
+       "label": "Cat Financial's equity, 2023-12-31",
+       "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000764764-26-000007",
+       "end": "2023-12-31"
+      }
+     },
+     {
+      "netIncome": {
+       "value": 598000000,
+       "label": "Cat Financial's net income, fiscal year to 2024-12-31",
+       "tag": "NetIncomeLoss",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000764764-26-000007",
+       "start": "2024-01-01",
+       "end": "2024-12-31"
+      },
+      "equityStart": {
+       "value": 3170000000,
+       "label": "Cat Financial's equity, start of the fiscal year to 2024-12-31",
+       "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000764764-26-000007",
+       "end": "2023-12-31"
+      },
+      "equityEnd": {
+       "value": 2890000000,
+       "label": "Cat Financial's equity, 2024-12-31",
+       "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000764764-26-000030",
+       "end": "2024-12-31"
+      }
+     },
+     {
+      "netIncome": {
+       "value": 540000000,
+       "label": "Cat Financial's net income, fiscal year to 2025-12-31",
+       "tag": "NetIncomeLoss",
+       "cik": "0000764764",
+       "form": "10-K",
+       "filed": "2026-02-13",
+       "accession": "0000764764-26-000007",
+       "start": "2025-01-01",
+       "end": "2025-12-31"
+      },
+      "equityStart": {
+       "value": 2890000000,
+       "label": "Cat Financial's equity, start of the fiscal year to 2025-12-31",
+       "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000764764-26-000030",
+       "end": "2024-12-31"
+      },
+      "equityEnd": {
+       "value": 3227000000,
+       "label": "Cat Financial's equity, 2025-12-31",
+       "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+       "cik": "0000764764",
+       "form": "10-Q",
+       "filed": "2026-11-04",
+       "accession": "0000764764-26-000030",
+       "end": "2025-12-31"
+      }
+     }
+    ],
+    "contribution": [
+     {
+      "value": 788000000,
+      "label": "Pre-tax income",
+      "formula": "Pre-tax income: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+      "terms": [
+       {
+        "figure": {
+         "value": 734000000,
+         "label": "Pre-tax income, fiscal year to 2025-12-31",
+         "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+         "cik": "0000764764",
+         "form": "10-K",
+         "filed": "2026-02-13",
+         "accession": "0000764764-26-000007",
+         "start": "2025-01-01",
+         "end": "2025-12-31"
+        }
+       },
+       {
+        "op": "+",
+        "figure": {
+         "value": 595000000,
+         "label": "Pre-tax income, year to date to 2026-09-30",
+         "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+         "cik": "0000764764",
+         "form": "10-Q",
+         "filed": "2026-11-04",
+         "accession": "0000764764-26-000030",
+         "start": "2026-01-01",
+         "end": "2026-09-30"
+        }
+       },
+       {
+        "op": "−",
+        "figure": {
+         "value": 541000000,
+         "label": "Pre-tax income, year to date to 2025-09-30",
+         "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+         "cik": "0000764764",
+         "form": "10-Q",
+         "filed": "2026-11-04",
+         "accession": "0000764764-26-000030",
+         "start": "2025-01-01",
+         "end": "2025-09-30"
+        }
+       }
+      ]
+     },
+     {
+      "value": 746000000,
+      "label": "Depreciation and amortization",
+      "formula": "Depreciation and amortization: the fiscal year to 2025-12-31, plus the year to date to 2026-09-30, less the same period a year earlier",
+      "terms": [
+       {
+        "figure": {
+         "value": 717000000,
+         "label": "Depreciation and amortization, fiscal year to 2025-12-31",
+         "tag": "DepreciationDepletionAndAmortization",
+         "cik": "0000764764",
+         "form": "10-K",
+         "filed": "2026-02-13",
+         "accession": "0000764764-26-000007",
+         "start": "2025-01-01",
+         "end": "2025-12-31"
+        }
+       },
+       {
+        "op": "+",
+        "figure": {
+         "value": 562000000,
+         "label": "Depreciation and amortization, year to date to 2026-09-30",
+         "tag": "DepreciationDepletionAndAmortization",
+         "cik": "0000764764",
+         "form": "10-Q",
+         "filed": "2026-11-04",
+         "accession": "0000764764-26-000030",
+         "start": "2026-01-01",
+         "end": "2026-09-30"
+        }
+       },
+       {
+        "op": "−",
+        "figure": {
+         "value": 533000000,
+         "label": "Depreciation and amortization, year to date to 2025-09-30",
+         "tag": "DepreciationDepletionAndAmortization",
+         "cik": "0000764764",
+         "form": "10-Q",
+         "filed": "2026-11-04",
+         "accession": "0000764764-26-000030",
+         "start": "2025-01-01",
+         "end": "2025-09-30"
+        }
+       }
+      ]
+     }
+    ],
+    "interestAddedBack": false,
+    "industrialDebt": {
+     "value": 10650000000,
+     "label": "Machinery, Power & Energy debt",
+     "formula": "Machinery, Power & Energy debt: LongTermDebtAndCapitalLeaseObligationsCurrent [MachineryPowerEnergyMember] + LongTermDebtAndCapitalLeaseObligations [MachineryPowerEnergyMember]",
+     "terms": [
+      {
+       "figure": {
+        "value": 36000000,
+        "label": "LongTermDebtAndCapitalLeaseObligationsCurrent [MachineryPowerEnergyMember]",
+        "tag": "LongTermDebtAndCapitalLeaseObligationsCurrent",
+        "cik": "0000018230",
+        "form": "10-Q",
+        "filed": "2026-11-04",
+        "accession": "0000018230-26-000057",
+        "end": "2026-09-30",
+        "dimensions": {
+         "srt:ProductOrServiceAxis": "cat:MachineryPowerEnergyMember"
+        }
+       }
+      },
+      {
+       "op": "+",
+       "figure": {
+        "value": 10614000000,
+        "label": "LongTermDebtAndCapitalLeaseObligations [MachineryPowerEnergyMember]",
+        "tag": "LongTermDebtAndCapitalLeaseObligations",
+        "cik": "0000018230",
+        "form": "10-Q",
+        "filed": "2026-11-04",
+        "accession": "0000018230-26-000057",
+        "end": "2026-09-30",
+        "dimensions": {
+         "srt:ProductOrServiceAxis": "cat:MachineryPowerEnergyMember"
+        }
+       }
+      }
+     ]
+    },
+    "industrialCash": null,
+    "armCash": {
+     "value": 662000000,
+     "label": "Cat Financial's cash",
+     "tag": "CashCashEquivalentsAndShortTermInvestments",
+     "cik": "0000764764",
+     "form": "10-Q",
+     "filed": "2026-11-04",
+     "accession": "0000764764-26-000030",
+     "end": "2026-09-30"
+    },
+    "multiple": {
+     "sic": "3531",
+     "eligible": [
+      {
+       "ticker": "CMI",
+       "name": "Cummins",
+       "period": "LTM Sep 2026",
+       "evEbitda": 10.75
+      },
+      {
+       "ticker": "ITW",
+       "name": "Illinois Tool Works",
+       "period": "LTM Sep 2026",
+       "evEbitda": 18.21
+      }
+     ],
+     "excluded": [
+      {
+       "ticker": "DE",
+       "evEbitda": 14.97,
+       "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
+      },
+      {
+       "ticker": "PCAR",
+       "evEbitda": 10.28,
+       "reason": "consolidates its own finance arm, so its EV / EBITDA mixes the two businesses this view separates"
+      },
+      {
+       "ticker": "HON",
+       "evEbitda": 6.99,
+       "reason": "spun off its aerospace business in June 2026, so its saved EV / EBITDA puts the smaller company's value over EBITDA that still holds aerospace"
+      }
+     ],
+     "exCaptive": [
+      {
+       "ticker": "CMI",
+       "evEbitda": 10.75
+      },
+      {
+       "ticker": "ITW",
+       "evEbitda": 18.21
+      }
+     ],
+     "industry": {
+      "name": "Machinery",
+      "firms": 105,
+      "evEbitda": 16.22,
+      "source": "Damodaran",
+      "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/vebitda.html",
+      "asOf": "January 2026"
+     },
+     "alsoShown": [],
+     "priceDate": "2026-12-18"
+    }
    }
   },
   "utilities": {}
@@ -1132,6 +1579,17 @@
     "filed": "2026-08-27",
     "accession": "0001104659-26-102213",
     "url": "https://www.sec.gov/Archives/edgar/data/315189/000110465926102213/"
+   },
+   "CAT": {
+    "date": "2026-09-30",
+    "current": 11051000000,
+    "nonCurrent": 14402000000,
+    "total": 25453000000,
+    "label": "Receivables – finance and long-term receivables – finance (Cat Financial)",
+    "form": "10-Q",
+    "filed": "2026-11-04",
+    "accession": "0000018230-26-000057",
+    "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823026000057/"
    }
   }
  }

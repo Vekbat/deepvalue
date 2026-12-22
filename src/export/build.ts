@@ -422,7 +422,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[], wit
   // ── Projection ────────────────────────────────────────────────────────────
   // A consolidated captive's finance arm (results.financeArm): its EBITDA and D&A come out of each year at their share of
   // revenue (column C), as in the app, and the arm is added in the bridge at its price to book. The band above the rows
-  // names the arm; the rows say "the arm's", so each label fits column A.
+  // names the arm; the rows use short labels to fit column A.
   const arm = input.results.financeArm ?? null;
   section(sheet, R.projectionSection, arm ? `Projection, ${possessive(arm.arm)} EBITDA and D&A taken out (the arm's shares of revenue, column C)` : "Projection", columns);
   const base = assumptions(`$${C}$${A.baseRevenue}`);
@@ -441,11 +441,11 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[], wit
   perYear(R.sbcAmount, "Less: stock-based compensation", (column) => `${column}${R.revenue}*${column}${R.sbc}`, money);
   perYear(
     R.ebitda,
-    arm ? "EBITDA without the arm's" : "EBITDA",
+    arm ? "EBITDA without finance arm" : "EBITDA",
     (column) => `${column}${R.revenue}-${column}${R.costOfRevenue}-${column}${R.sgaAmount}-${column}${R.rndAmount}-${column}${R.otherAmount}-${column}${R.sbcAmount}`,
     { ...money, bold: true, ruleAbove: true },
   );
-  perYear(R.ebitdaMargin, arm ? "EBITDA margin without the arm's EBITDA" : "EBITDA margin", (column) => `IF(${column}${R.revenue}=0,0,${column}${R.ebitda}/${column}${R.revenue})`, { numFmt: percent, italic: true });
+  perYear(R.ebitdaMargin, arm ? "Margin without finance arm" : "EBITDA margin", (column) => `IF(${column}${R.revenue}=0,0,${column}${R.ebitda}/${column}${R.revenue})`, { numFmt: percent, italic: true });
   if (arm) {
     perYear(R.daAmount, "Less: D&A without the arm's D&A", (column) => `${column}${R.revenue}*MAX(${column}${R.da}-$${C}$${R.daAmount},0)`, money);
     setValue(sheet, `${C}${R.daAmount}`, arm.daShare, { role: "input", numFmt: FORMAT.percent(2) });
@@ -481,8 +481,8 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[], wit
   );
 
   // ── Discount rate ─────────────────────────────────────────────────────────
-  const single = (row: number, text: string, value: number | string | null, numFmt: string): void => {
-    label(sheet, row, text);
+  const single = (row: number, text: string, value: number | string | null, numFmt: string, style?: CellStyle): void => {
+    label(sheet, row, text, style);
     setValue(sheet, `${C}${row}`, value, { role: "input", numFmt, ...(typeof value === "string" ? { align: "right" as const } : {}) });
   };
   const computed = (row: number, text: string, formula: string, numFmt: string, bold = false): void => {
@@ -567,7 +567,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[], wit
   computed(R.terminalPresentValue, "Present value of terminal value", `${C}${R.presentValueOfTerminal}`, FORMAT.millions);
   computed(R.enterpriseValue, "Enterprise value", `${C}${R.sumOfPresentValues}+${C}${R.terminalPresentValue}`, FORMAT.millions, true);
   // A consolidated captive's DCF nets the industrial business's own debt and cash, not the comparables' consolidated figure.
-  single(R.netDebt, arm ? "Less: net debt of the industrial business" : "Less: net debt, before long-term investments", settings.netDebt, FORMAT.millions);
+  single(R.netDebt, arm ? "Less: net debt (industrial business)" : "Less: net debt, before long-term investments", settings.netDebt, FORMAT.millions);
   single(R.minorityInterest, "Less: noncontrolling interests", settings.minorityInterest, FORMAT.millions);
   single(R.preferredEquity, "Less: preferred stock", settings.preferredEquity, FORMAT.millions);
   const longTerm = input.inputs.investmentsAsCash ? settings.otherAdjustments : 0;
@@ -580,6 +580,8 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[], wit
         : "Plus: long-term investments (left in the business, so nil)",
     longTerm + (arm?.value ?? 0),
     FORMAT.millions,
+    // Span the empty spacer before the value in C. The writer sizes merged rows for wrapping.
+    arm ? { span: 2, wrap: true } : undefined,
   );
   single(R.equityInvestments, "Plus: equity-method stakes", settings.equityInvestments, FORMAT.millions);
   if (settings.strategicInvestments !== undefined) {

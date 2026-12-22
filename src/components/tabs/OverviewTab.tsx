@@ -21,7 +21,7 @@ import { possessive } from "@/workspace/kinds/operating";
 import { SAMPLE_DEALS } from "@/workspace/deals";
 import { claimsAhead } from "@/workspace/peers";
 import { addDeals } from "@/workspace/store";
-import { CASE_LABEL, impliedTitle, reverseRows } from "@/workspace/tables/dcf";
+import { articleFor, CASE_LABEL, impliedTitle, reverseRows } from "@/workspace/tables/dcf";
 import { ACQUISITION_WARNING } from "@/workspace/tables/adjustments";
 import { sponsorPriceRows } from "@/workspace/tables/lbo";
 import { relativeSummaryTable } from "@/workspace/tables/relative";
@@ -176,7 +176,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
       { key: "ebitda", label: "EBITDA before adjustments", cells: [sourced(income?.ebitda, "EBITDA", "ebitda")] },
       {
         key: "ebitdaMargin",
-        label: arm ? "EBITDA margin before adjustments, consolidated" : "EBITDA margin before adjustments",
+        label: arm ? "EBITDA margin, consolidated" : "EBITDA margin before adjustments",
         style: "ratio",
         cells: [ratio(income?.ebitda, income?.revenue, "percent", arm ? `EBITDA ÷ revenue, both the consolidated company's, ${possessive(arm)} included.` : "EBITDA ÷ revenue.")],
       },
@@ -196,7 +196,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
             subject.ebitda ? (netDebt.value * MILLION) / subject.ebitda : null,
             "multiple",
             arm
-              ? `The DCF's net debt above, the industrial business's own, ÷ adjusted EBITDA, which is the consolidated company's, ${possessive(arm)} included. See the Financials reconciliation.`
+              ? `The DCF's net debt above ÷ adjusted EBITDA, which is the consolidated company's, ${possessive(arm)} included. See the Financials reconciliation.`
               : "Net debt ÷ adjusted EBITDA. See the Financials reconciliation.",
           ),
         ],
@@ -243,7 +243,9 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         {
           key: "claims",
           // A captive's claims name its net debt's basis; what else is in them is listed, with amounts, in the sources panel.
-          label: `Plus ${consolidatedDebt ?? "net debt"}${investmentsAsCash ? "" : " (long-term investments not counted as cash)"}${captive ? ", and other claims" : ", noncontrolling interests and preferred stock"}`,
+          label: captive
+            ? captive.receivables ? "Plus net debt less finance receivables, and other claims" : "Plus consolidated net debt and other claims"
+            : `Plus net debt${investmentsAsCash ? "" : " (long-term investments not counted as cash)"}, noncontrolling interests and preferred stock`,
           style: "indent",
           cells: [
             captive
@@ -259,7 +261,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
               enterpriseValue !== null ? enterpriseValue / MILLION : null,
               "millions",
               captive
-                ? `Equity market value + the claims above: ${consolidatedDebt}, and the other claims ahead of the common equity, as on the Comps tab. It does not use the DCF's net debt, which is the industrial business's own.`
+                ? `Equity market value + the claims above: ${consolidatedDebt}, and the other claims ahead of the common equity, as on the Comps tab. It does not use the DCF's net debt.`
                 : "Equity market value + net debt + noncontrolling interests + preferred stock, as on the Comps tab.",
               undefined,
               tape(
@@ -290,7 +292,7 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   const margin = subject.ebitda !== null && revenue ? subject.ebitda / revenue : null;
   const figuresTitle =
     revenue !== null && margin !== null
-      ? `${name} earned ${money()}${(revenue / 1e9).toFixed(1)} billion of revenue at a ${percent(margin)} adjusted EBITDA margin${arm ? `, ${arm} included,` : ""} over ${period === "Latest" ? "the latest period" : period.startsWith("LTM") ? "the last twelve months" : period}`
+      ? `${name} earned ${money()}${(revenue / 1e9).toFixed(1)} billion of revenue at ${articleFor(percent(margin))} ${percent(margin)} adjusted EBITDA margin${arm ? `, ${arm} included,` : ""} over ${period === "Latest" ? "the latest period" : period.startsWith("LTM") ? "the last twelve months" : period}`
       : "Headline figures";
 
   // ── Everything the reader should know before trusting the numbers ─────────

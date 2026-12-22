@@ -89,7 +89,7 @@ const CASE_NAME: Record<ValuationCase, string> = { downside: "downside", base: "
 
 /** What a consolidated captive's margin rows here are, and what the DCF does with them. Empty for any other company. */
 const consolidated = (arm: string | null): string =>
-  arm ? ` The consolidated company's, ${possessive(arm)} included: the DCF takes ${possessive(arm)} EBITDA out of each year, so its margin is lower.` : "";
+  arm ? ` These figures include ${arm}. The DCF subtracts ${possessive(arm)} EBITDA from its own operating assumptions each year.` : "";
 
 export interface AssumptionTable {
   columns: SheetColumn[];

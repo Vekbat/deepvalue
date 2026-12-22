@@ -249,8 +249,8 @@ export function DcfTab() {
           <div className="mb-4 max-w-[78ch]">
             <Notice>
               To estimate industrial cash flow, {possessive(results.financeArm.arm)} EBITDA ({money()}{millions(results.financeArm.ebitda)} million over the last twelve months) and its D&amp;A ({money()}
-              {millions(results.financeArm.da)} million) are taken out of each year at their share of revenue ({percent(results.financeArm.ebitdaShare, 1)} and {percent(results.financeArm.daShare, 1)}), so
-              EBITDA and the EBITDA margin here are below the consolidated figures in the assumptions above. The margin is still measured against consolidated revenue. Capital spending and working capital use consolidated ratios. {results.financeArm.arm} is added in the bridge at {results.financeArm.multiple.toFixed(2)}x its book equity.
+              {millions(results.financeArm.da)} million) are taken out of each year at their share of revenue ({percent(results.financeArm.ebitdaShare, 1)} and {percent(results.financeArm.daShare, 1)}).
+              The DCF measures its EBITDA margin against consolidated revenue. Capital spending and working capital use consolidated ratios. {results.financeArm.arm} is added in the bridge at {results.financeArm.multiple.toFixed(2)}x its book equity.
             </Notice>
           </div>
         )}

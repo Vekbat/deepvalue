@@ -5,7 +5,7 @@
 // (captiveMarketClaims) and the operating assumptions are the consolidated company's. Every such figure names its basis,
 // each printed sum adds up to the figure beside it, and a company without a captive finance arm keeps its words.
 //
-// Fixed inputs, so a weekly data release moves nothing checked here: GM's and Deere's Dec 11 saved statements
+// Fixed inputs, so a weekly data release moves nothing checked here: GM, Caterpillar and Deere's Dec 11 saved statements
 // (tests/fixtures/dec11) and their finance arms' figures as committed at d820e01c (tests/fixtures/finance-arms.json),
 // in place of src/data/reference/lens-figures.json and finance-receivables.json. Deere's saved data may be withheld by a
 // filing hold; assembleWorkspace applies none, so its page is checked as it shows once a hold ends.
@@ -16,6 +16,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import receivablesFile from "@/data/reference/finance-receivables.json";
 import { OverviewTab } from "@/components/tabs/OverviewTab";
+import { CompsTab } from "@/components/tabs/CompsTab";
+import { FinancialsTab } from "@/components/tabs/FinancialsTab";
+import { seededPeers } from "@/data/reference/peerMultiples";
+import { setOverride } from "@/workspace/store";
 import { DcfTab } from "@/components/tabs/DcfTab";
 import type { SheetCell, SheetRow } from "@/components/ui/Sheet";
 import { WorkspaceProvider, type WorkspaceData } from "@/components/workspace/WorkspaceProvider";
@@ -37,6 +41,10 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/company/test",
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock("@/data/reference/peer-multiples.json", async () => {
+  const { readFileSync } = await import("node:fs");
+  return { default: JSON.parse(readFileSync(new URL("../fixtures/dec11/peer-multiples.json", import.meta.url), "utf8")) };
+});
 vi.mock("@/data/reference/lens-figures.json", async () => {
   const { readFileSync } = await import("node:fs");
   return { default: JSON.parse(readFileSync(new URL("../fixtures/finance-arms.json", import.meta.url), "utf8")).lens };
@@ -67,9 +75,11 @@ afterEach(() => {
 const visible = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"')
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
-async function workspace(ticker: "GM" | "DE" | "CMI"): Promise<WorkspaceData> {
+async function workspace(ticker: "GM" | "DE" | "CAT" | "CMI"): Promise<WorkspaceData> {
   const { financials, quote } = dec11Snapshot(ticker);
-  return assembleWorkspace(financials, quote, { financials: "fixture", prices: "fixture", demoFinancials: true, demoPrices: true });
+  const data = await assembleWorkspace(financials, quote, { financials: "fixture", prices: "fixture", demoFinancials: true, demoPrices: true });
+  const peers = ["CAT", "DE", "CMI", "GM"].filter((peer) => peer !== ticker);
+  return { ...data, defaults: { ...data.defaults, peers }, peerSeed: seededPeers(peers) };
 }
 
 /** Render a tab and keep the rows of every table it shows, and its visible text. */
@@ -101,6 +111,15 @@ const worked = (terms: Term[]): number => terms.reduce((total, entry, i) => {
 }, 0);
 
 describe("GM's Overview names which net debt each figure is", () => {
+  it("chooses the article from the displayed adjusted margin", async () => {
+    const data = await workspace("GM");
+    const income = data.company.ltm.incomeStatement!;
+    const adjustments = data.defaults.ebitdaAdjustments;
+    const adjusted = adjustedFinancials(toHistoricalFinancials(data.company), adjustments);
+    adjustments.other += (income.revenue!.value * 0.087 - adjusted.ltm.incomeStatement!.ebitda!) / 1e6;
+    expect(overview(data).text).toContain("at an 8.7% adjusted EBITDA margin");
+  });
+
   it("prints the DCF's industrial net debt and the market's consolidated claims, each adding up from what it names", async () => {
     const { sheets } = overview(await workspace("GM"));
     const rows = sheets.get("overview-figures");
@@ -112,17 +131,17 @@ describe("GM's Overview names which net debt each figure is", () => {
     expect(termsOf(net).map((t) => t.display)).toEqual(["15,799", "23,374"]);
     expect(worked(termsOf(net))).toBe(Math.round(net.value!));
     expect(Math.round(net.value!)).toBe(-7575);
-    expect(formula(net)).toContain("the net debt the DCF's equity bridge takes off");
-    expect(formula(net)).toContain("leaves GM Financial's debt and cash out and adds GM Financial at its price to book");
+    expect(formula(net)).toContain("The DCF uses the industrial business's own debt less its own cash.");
+    expect(formula(net)).toContain("adds GM Financial at its price to book");
     expect(formula(net)).toContain("consolidated net debt less GM Financial's receivables");
     expect(formula(net)).not.toContain("the enterprise value below adds the same figure");
 
     expect(row(rows, "leverage").label).toBe("Net debt in the DCF / consolidated adjusted EBITDA");
-    expect(formula(cell(rows, "leverage"))).toContain("the industrial business's own, ÷ adjusted EBITDA, which is the consolidated company's, GM Financial's included");
-    expect(row(rows, "ebitdaMargin").label).toBe("EBITDA margin before adjustments, consolidated");
+    expect(formula(cell(rows, "leverage"))).toContain("above ÷ adjusted EBITDA, which is the consolidated company's, GM Financial's included");
+    expect(row(rows, "ebitdaMargin").label).toBe("EBITDA margin, consolidated");
     expect(formula(cell(rows, "ebitdaMargin"))).toBe("EBITDA ÷ revenue, both the consolidated company's, GM Financial's included.");
 
-    expect(row(rows, "claims").label).toBe("Plus consolidated net debt less GM Financial's receivables, and other claims");
+    expect(row(rows, "claims").label).toBe("Plus net debt less finance receivables, and other claims");
     const claims = cell(rows, "claims");
     expect(termsOf(claims).map((t) => `${t.op ?? ""}${t.label} ${t.display}`)).toEqual([
       "Consolidated debt 128,743",
@@ -134,14 +153,14 @@ describe("GM's Overview names which net debt each figure is", () => {
     ]);
     expect(worked(termsOf(claims))).toBe(Math.round(claims.value!));
     expect(Math.round(claims.value!)).toBe(10335);
-    expect(formula(claims)).toContain("Consolidated debt less GM Financial's receivables, which its borrowing funds");
-    expect(formula(claims)).toContain("The DCF's net debt above is the industrial business's own instead.");
+    expect(formula(claims)).toContain("Consolidated debt less GM Financial's receivables");
+    expect(formula(claims)).toContain("pension deficit, less equity-method stakes");
 
     // Enterprise value is equity market value plus the claims row: not the DCF's net debt.
     const ev = cell(rows, "enterpriseValue");
     expect(termsOf(ev).map((t) => t.label)).toEqual(["Equity market value", "Consolidated net debt and other claims"]);
     expect(ev.value).toBeCloseTo(cell(rows, "marketValue").value! + claims.value!, 6);
-    expect(formula(ev)).toContain("It does not use the DCF's net debt, which is the industrial business's own.");
+    expect(formula(ev)).toContain("It does not use the DCF's net debt.");
   });
 
   it("says when GM Financial's receivables were not taken off, and the sum still adds up", async () => {
@@ -149,14 +168,52 @@ describe("GM's Overview names which net debt each figure is", () => {
     companies.GM!.date = "2026-06-30";
     const { sheets } = overview(await workspace("GM"));
     const rows = sheets.get("overview-figures");
-    expect(row(rows, "claims").label).toBe("Plus consolidated net debt, and other claims");
+    expect(row(rows, "claims").label).toBe("Plus consolidated net debt and other claims");
     const claims = cell(rows, "claims");
-    expect(formula(claims)).toContain("GM Financial's receivables are not taken off: they were not read at this balance sheet's date");
+    expect(formula(claims)).toContain("GM Financial's receivables are not taken off because they are unavailable at this balance sheet's date");
     expect(termsOf(claims).map((t) => t.label)).not.toContain("GM Financial's receivables");
     expect(worked(termsOf(claims))).toBe(Math.round(claims.value!));
     expect(Math.round(claims.value!)).toBe(10335 + 91432);
+    expect(formula(cell(rows, "netDebt"))).toContain("GM Financial's receivables are not taken off");
+    expect(formula(cell(rows, "netDebt"))).not.toContain("less GM Financial's receivables");
+    const comps = render(await workspace("GM"), createElement(CompsTab)).sheets;
+    const subject = cell(comps.get("comps-figures"), "figures-subject", 4);
+    expect(formula(subject)).toContain("GM Financial's receivables are not taken off");
+    expect(worked(termsOf(subject))).toBe(101767);
     // The DCF's industrial net debt does not use the receivables at all.
     expect(Math.round(cell(rows, "netDebt").value!)).toBe(-7575);
+  });
+
+  it("separates the entered net debt from the filed starting value even for a small edit", async () => {
+    const data = await workspace("GM");
+    data.defaults.dcf.netDebt += 0.25;
+    const rows = overview(data).sheets.get("overview-figures");
+    const net = cell(rows, "netDebt");
+    expect(formula(net)).toContain("net debt you entered");
+    expect(formula(net)).toContain("starting value");
+    expect(termsOf(net)[0]).toMatchObject({ label: "Net debt entered", form: "input" });
+    for (const key of ["leverage", "claims", "enterpriseValue"]) {
+      expect(formula(cell(rows, key))).not.toContain("the industrial business's own");
+    }
+  });
+
+  it("shows the subject's complete claims and equity bridge only on its own Comps tab", async () => {
+    const data = await workspace("GM");
+    const { sheets } = render(data, createElement(CompsTab));
+    const subject = cell(sheets.get("comps-figures"), "figures-subject", 4);
+    expect(formula(subject)).toContain("less GM Financial's receivables");
+    expect(worked(termsOf(subject))).toBe(10335);
+    expect(subject.value).toBe(10335);
+    const ev = cell(sheets.get("comps-peers"), "subject", 2);
+    expect(formula(ev)).toContain(formula(subject));
+    expect(ev.value).toBeCloseTo(cell(sheets.get("comps-peers"), "subject", 1).value! + 10335, 6);
+    const equity = cell(sheets.get("comps-implied"), "evRevenue-equity", 1);
+    expect(formula(equity)).toContain("pension deficit");
+    expect(formula(equity)).toContain("less equity-method stakes");
+    expect(termsOf(equity)[1]).toMatchObject({ label: "Net debt and other claims", display: "10,335", op: "−" });
+    const peer = cell(sheets.get("comps-figures"), "figures-CAT", 4);
+    expect(formula(peer)).not.toContain("receivables");
+    expect(termsOf(peer)).toEqual([]);
   });
 
   it("adds long-term investments counted as cash to the DCF's tape, which still adds up", async () => {
@@ -167,12 +224,26 @@ describe("GM's Overview names which net debt each figure is", () => {
     expect(counted.arm).toBe("GM Financial");
     expect(counted.value).toBeCloseTo(base.value - (data.defaults.investmentsAsCash ? 125 - data.defaults.dcf.otherAdjustments : 125), 6);
     expect(counted.terms!.map((t) => t.label)).toEqual(["Industrial debt", "Industrial cash", "Long-term investments"]);
+    expect(counted.terms!.at(-1)?.form).toBe("input");
     expect(worked(counted.terms!)).toBe(Math.round(counted.value));
-    expect(counted.formula).toMatch(/^The industrial business's own debt less its own cash, and less long-term investments counted as cash:/);
+    expect(counted.formula).toContain("your assumption for long-term investments counted as cash");
   });
 });
 
-describe("GM's DCF names which margin each figure is", () => {
+describe("The DCF names which margin each figure is", () => {
+  it("explains the deduction even when an override puts the DCF above the shared margin", async () => {
+    const data = await workspace("GM");
+    data.defaults = setOverride(data.defaults, "dcf", "otherOpexPercent", 0, 0.75);
+    const shared = render(data, createElement(FinancialsTab));
+    const margin = cell(shared.sheets.get("assumptions-shared"), "ebitdaMargin");
+    const { text, sheets } = dcf(data);
+    const projection = cell(sheets.get("dcf-projection-base"), "ebitdaMargin");
+    expect(percent(margin.value!)).toBe("13.1%");
+    expect(percent(projection.value!)).toBe("20.7%");
+    expect(formula(margin)).toContain("from its own operating assumptions");
+    expect([text, formula(margin), formula(projection)].join(" ")).not.toMatch(/below the consolidated|margin is lower/);
+  });
+
   it("titles the consolidated opening margin and the DCF's own, the latter the projection's first year", async () => {
     const data = await workspace("GM");
     const { text, sheets } = dcf(data);
@@ -180,49 +251,64 @@ describe("GM's DCF names which margin each figure is", () => {
     const projection = sheets.get("dcf-projection-base");
     expect(row(assumptions, "ebitdaMargin").label).toBe("EBITDA margin, consolidated");
     expect(row(assumptions, "ebitda").label).toBe("EBITDA, consolidated");
-    expect(formula(cell(assumptions, "ebitdaMargin"))).toContain("The consolidated company's, GM Financial's included: the DCF takes GM Financial's EBITDA out of each year, so its margin is lower.");
-    expect(row(projection, "ebitda").label).toBe("EBITDA without GM Financial's");
-    expect(row(projection, "ebitdaMargin").label).toBe("EBITDA margin without GM Financial's EBITDA");
+    expect(formula(cell(assumptions, "ebitdaMargin"))).toContain("The DCF subtracts GM Financial's EBITDA from its own operating assumptions each year.");
+    expect(row(projection, "ebitda").label).toBe("EBITDA without finance arm");
+    expect(row(projection, "ebitdaMargin").label).toBe("Margin without finance arm");
 
     const consolidated = cell(assumptions, "ebitdaMargin").value!;
     const own = cell(projection, "ebitdaMargin").value!;
     const share = evaluate(adjustedFinancials(toHistoricalFinancials(data.company), data.defaults.ebitdaAdjustments), data.quote, data.defaults).financeArm!.ebitdaShare;
     // The DCF's margin is the consolidated one less GM Financial's EBITDA as a share of revenue.
     expect(own).toBeCloseTo(consolidated - share, 9);
-    expect(formula(cell(projection, "ebitdaMargin"))).toContain(`below the consolidated margin in the operating assumptions by ${percent(share)} of revenue`);
+    expect(formula(cell(projection, "ebitdaMargin"))).toContain(`The DCF subtracts GM Financial's EBITDA at ${percent(share)} of revenue`);
     expect(text).toContain(`The opening consolidated EBITDA margin is ${percent(consolidated)}; without GM Financial's EBITDA, the DCF's is ${percent(own)}.`);
     expect(text).not.toContain("The opening EBITDA margin is");
     expect(text).toContain("To estimate industrial cash flow, GM Financial's EBITDA");
-    expect(text).toContain("EBITDA and the EBITDA margin here are below the consolidated figures in the assumptions above.");
+    expect(text).toContain("The DCF measures its EBITDA margin against consolidated revenue.");
     expect(text).not.toMatch(/Financial's's|Services's/);
 
     const reverse = sheets.get("dcf-reverse-base");
-    expect(row(reverse, "impliedMargin").label).toBe("EBITDA margin without GM Financial's EBITDA");
+    expect(row(reverse, "impliedMargin").label).toBe("EBITDA margin without finance arm");
     expect(formula(cell(reverse, "impliedMargin"))).toContain("As in the DCF, GM Financial's EBITDA is taken out and the margin is measured against consolidated revenue.");
   });
 
-  it("exports the same bases, each label inside its column", async () => {
-    const data = await workspace("GM");
+  it.each(["GM", "DE", "CAT"] as const)("exports %s with legible labels and a wrapped bridge", async (ticker) => {
+    const data = await workspace(ticker);
     const financials = adjustedFinancials(toHistoricalFinancials(data.company), data.defaults.ebitdaAdjustments);
     const results = evaluate(financials, data.quote, data.defaults);
     const price = data.quote?.price ?? null;
-    const subject = { ...peerFigures(financials, data.company.identity.name, "LTM", price), ticker: "GM" };
+    const subject = { ...peerFigures(financials, data.company.identity.name, "LTM", price), ticker };
     const book = buildWorkbook({ ...data, inputs: data.defaults, results, subject, comps: compsFor(subject, data.defaults, data.peerSeed ?? {}),
       precedents: precedentsFor(subject, data.defaults.deals, price, data.defaults.investmentsAsCash), appName: "DeepValue", generatedOn: "2026-12-22", savedData: true });
     const sheet = findSheet(book, SHEET.dcf);
     const label = (at: number) => String(sheet.cells.get(`A${at}`)?.value ?? "");
-    expect(label(DCF_ROW.projectionSection)).toBe("Projection, GM Financial's EBITDA and D&A taken out (the arm's shares of revenue, column C)");
+    const armName = { GM: "GM Financial's", CAT: "Cat Financial's", DE: "Financial Services'" }[ticker];
+    expect(label(DCF_ROW.projectionSection)).toBe(`Projection, ${armName} EBITDA and D&A taken out (the arm's shares of revenue, column C)`);
+    expect(label(DCF_ROW.otherAdjustments)).toContain(results.financeArm!.arm);
+    expect(sheet.cells.get("A84")?.style).toMatchObject({ wrap: true, span: 2 });
     expect(label(DCF_ROW.otherAmount)).toBe("Less: other costs and the arm's EBITDA");
-    expect(label(DCF_ROW.ebitda)).toBe("EBITDA without the arm's");
-    expect(label(DCF_ROW.ebitdaMargin)).toBe("EBITDA margin without the arm's EBITDA");
+    expect(label(DCF_ROW.ebitda)).toBe("EBITDA without finance arm");
+    expect(label(DCF_ROW.ebitdaMargin)).toBe("Margin without finance arm");
     expect(label(DCF_ROW.daAmount)).toBe("Less: D&A without the arm's D&A");
     expect(label(DCF_ROW.baseMargin)).toBe("Base EBITDA margin, consolidated");
-    expect(label(DCF_ROW.netDebt)).toBe("Less: net debt of the industrial business");
+    expect(label(DCF_ROW.netDebt)).toBe("Less: net debt (industrial business)");
     for (const at of [DCF_ROW.otherAmount, DCF_ROW.ebitda, DCF_ROW.ebitdaMargin, DCF_ROW.daAmount, DCF_ROW.baseMargin, DCF_ROW.netDebt]) {
       expect(label(at).length).toBeLessThan(sheet.widths[0]!);
     }
     expect([...sheet.cells.values()].map((c) => String(c.value ?? "")).join(" ")).not.toMatch(/Financial's's|Services's/);
   });
+});
+
+it("reconciles Caterpillar's two bases on frozen statements", async () => {
+  const data = await workspace("CAT");
+  const rows = overview(data).sheets.get("overview-figures");
+  expect(worked(termsOf(cell(rows, "netDebt")))).toBe(3383);
+  expect(worked(termsOf(cell(rows, "claims")))).toBe(45201 - 25453 - 7929);
+  expect(formula(cell(rows, "claims"))).toContain("Cat Financial's receivables");
+  const { sheets, text } = dcf(data);
+  expect(text).toContain("Cat Financial's EBITDA");
+  expect(row(sheets.get("dcf-summary"), "netDebt").label).toBe("Less: net debt (industrial business)");
+  expect(row(sheets.get("dcf-projection-base"), "ebitdaMargin").label).toBe("Margin without finance arm");
 });
 
 describe("Deere's arm, whose name ends in an s", () => {
@@ -232,12 +318,12 @@ describe("Deere's arm, whose name ends in an s", () => {
     const rows = sheets.get("overview-figures");
     expect(row(rows, "netDebt").label).toBe("Net debt in the DCF (industrial business)");
     expect(worked(termsOf(cell(rows, "netDebt")))).toBe(Math.round(cell(rows, "netDebt").value!));
-    expect(row(rows, "claims").label).toBe("Plus consolidated net debt less Financial Services' receivables, and other claims");
+    expect(row(rows, "claims").label).toBe("Plus net debt less finance receivables, and other claims");
     expect(worked(termsOf(cell(rows, "claims")))).toBe(Math.round(cell(rows, "claims").value!));
     expect(cell(rows, "netDebt").value).not.toBeCloseTo(cell(rows, "claims").value!, 0);
 
     const { text, sheets: dcfSheets } = dcf(data);
-    expect(row(dcfSheets.get("dcf-projection-base"), "ebitdaMargin").label).toBe("EBITDA margin without Financial Services' EBITDA");
+    expect(row(dcfSheets.get("dcf-projection-base"), "ebitdaMargin").label).toBe("Margin without finance arm");
     expect(text).toContain("To estimate industrial cash flow, Financial Services' EBITDA");
     expect(text).not.toContain("Services's");
   });

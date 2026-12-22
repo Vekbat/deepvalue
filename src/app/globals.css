@@ -387,7 +387,9 @@ textarea {
     /* Room between wrapped lines for a raised reference mark to clear the line above. */
     line-height: 1.5;
   }
-  .note-mark {
+  .sheet th .note-mark {
+    /* The vertical alignment already raises the mark. Reset the additional sup offset on wrapped rows. */
+    top: auto;
     font-size: 0.72em;
     vertical-align: 0.25em;
   }
