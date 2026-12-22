@@ -20,7 +20,8 @@ import type { Statistics } from "@/engines/shared/statistics";
 import { longDate, millions, type FigureKind, moneyMillions } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
 import { marketValue, tradingMetrics, type PeerFigures } from "@/workspace/peers";
-import type { PeerSourceField } from "@/workspace/peerSources";
+import { UNITS_INCOME_LABEL, unitsIncomeSource, unitsIncomeWords, unitsPeWords, unitsSharesSource, type PeerSourceField } from "@/workspace/peerSources";
+import type { ExhibitNote } from "@/workspace/caveats";
 import { CHART_MULTIPLES, peerPrice, type CompsFigures, type CompsView, type PeerData } from "@/workspace/relative";
 import { setPeerPrice, updateDeal } from "@/workspace/store";
 
@@ -29,6 +30,8 @@ type Edit = (change: (inputs: WorkspaceInputs) => WorkspaceInputs) => void;
 interface Table {
   columns: SheetColumn[];
   rows: SheetRow[];
+  /** The notes the rows' marks point to, printed at the foot of the exhibit. */
+  notes?: ExhibitNote[];
 }
 
 const MILLION = 1_000_000;
@@ -94,7 +97,8 @@ export function peerTable(
         figures === subject && claims
           ? `Equity market value plus net debt and other claims. ${claims.formula}`
           : "Equity market value + net debt + noncontrolling interests + preferred stock.", needsPrice),
-      ...MULTIPLE_KINDS.map((kind) => figure(multiples[kind], "multiple", MULTIPLE_FORMULA[kind], NO_MULTIPLE)),
+      ...MULTIPLE_KINDS.map((kind) => figure(multiples[kind], "multiple",
+        kind === "priceEarnings" && figures.unitsIncome ? unitsPeWords(figures.unitsIncome) : MULTIPLE_FORMULA[kind], NO_MULTIPLE)),
     ];
   };
 
@@ -175,6 +179,7 @@ export function peerFiguresTable(view: CompsView, subject: CompsFigures, claims?
     { key: "claims", label: "Net debt and other claims" },
     { key: "shares", label: "Diluted shares (m)" },
   ];
+  const notes: ExhibitNote[] = [];
   // Each figure carries the filing it was read from, or how it was derived, exactly as on the company's own pages.
   const row = (figures: CompsFigures): SheetRow => {
     const from = `From ${figures.ticker}'s SEC filings, ${figures.period}.`;
@@ -206,11 +211,25 @@ export function peerFiguresTable(view: CompsView, subject: CompsFigures, claims?
               term(basis, inMillions(Math.abs(delta)), "millions", "derived", delta > 0 ? "+" : "−"),
             ) } };
       }
-      return { value: value / MILLION, kind, source: known && known.kind !== "missing" ? known : { kind: "derived", formula: from } };
+      // The first paint has the figures but no filing sources.
+      const units = figures.unitsIncome;
+      if (field === "dilutedShares" && units && !units.unitsAlreadyIncluded && known?.kind !== "estimated") {
+        return { value: value / MILLION, kind, source: unitsSharesSource(units.shares, units.units) };
+      }
+      const fallback: SheetCell["source"] = field === "netIncome" && figures.unitsIncome ? unitsIncomeSource(figures.unitsIncome) : { kind: "derived", formula: from };
+      return { value: value / MILLION, kind, source: known && known.kind !== "missing" ? known : fallback };
     };
+    // Its row is marked, and the note at the foot says what the figure is and how it comes from the filing.
+    const units = figures.unitsIncome && figures.netIncome !== null ? figures.unitsIncome : null;
+    let mark: string | undefined;
+    if (units) {
+      mark = "abcdefghijklmnopqrstuvwxyz"[notes.length % 26]!;
+      notes.push({ mark, text: `${figures.ticker}: ${unitsIncomeWords(units)}` });
+    }
     return {
       key: `figures-${figures.ticker}`,
       label: `${figures.name} (${figures.ticker})`,
+      ...(mark ? { marks: [mark] } : {}),
       // The company itself may be an uploaded report under a made-up ticker: only a peer, which is always a listed company, carries a logo.
       ...(figures.ticker !== subject.ticker ? { logo: { ticker: figures.ticker, name: figures.name } } : {}),
       cells: [
@@ -223,10 +242,8 @@ export function peerFiguresTable(view: CompsView, subject: CompsFigures, claims?
       ],
     };
   };
-  return {
-    columns,
-    rows: [...view.peers.map(row), { key: "section-subject", label: "For comparison" }, { ...row(subject), key: "figures-subject" }],
-  };
+  const rows = [...view.peers.map(row), { key: "section-subject", label: "For comparison" }, { ...row(subject), key: "figures-subject" }];
+  return { columns, rows, ...(notes.length ? { notes } : {}) };
 }
 
 const QUARTILE_COLUMNS: SheetColumn[] = [
@@ -238,12 +255,20 @@ const QUARTILE_COLUMNS: SheetColumn[] = [
 /** The value per share each multiple implies, at the peers' lower quartile, median and upper quartile. */
 export function compsImpliedTable(result: CompsResult, subject?: CompsFigures, claims?: SubjectClaims): Table {
   const rows: SheetRow[] = [];
+  const estimatedShares = subject?.unitsIncome && !subject.unitsIncome.unitsAlreadyIncluded;
+  const shareTerm = subject ? term(estimatedShares ? "Est. diluted shares, millions" : "Diluted shares, millions",
+    inMillions(subject.dilutedShares), "shares", estimatedShares ? "estimated" : "reported", "÷") : null;
+  const perShareFormula = estimatedShares ? "Equity value ÷ estimated diluted shares including exchangeable units." : "Equity value ÷ diluted shares.";
   for (const range of result.implied) {
     const label = MULTIPLE_LABEL[range.kind];
     const ends = [range.low, range.mid, range.high];
     const onEquity = range.kind === "priceEarnings";
+    // An Up-C's P / E is applied to its net income including the exchangeable units' share, derived from the filed figure.
+    const units = onEquity ? subject?.unitsIncome : undefined;
     // With the company's figures at hand each result carries its sum: the company's figure × the multiple, less the claims, ÷ the shares.
-    const metric = subject ? term(METRIC[range.kind].label, inMillions(METRIC[range.kind].pick(subject)), "millions", "reported") : null;
+    const metric = !subject ? null : units
+      ? term(`${UNITS_INCOME_LABEL}, ${moneyMillions()}`, inMillions(subject.netIncome), "millions", "estimated", undefined, 5)
+      : term(METRIC[range.kind].label, inMillions(METRIC[range.kind].pick(subject)), "millions", "reported");
     const addBack = range.kind === "evEbitda" && subject ? ebitdaTerms(subject) : undefined;
     const formula = addBack && subject ? ebitdaBasis(subject) + ` Multiply the resulting EBITDA of ${millions(inMillions(subject.ebitda))} million by the peer multiple.` : "The company's own figure × the peer multiple.";
     const applied = (multipleValue: number | null) => term("Peer multiple", multipleValue, "multiple", "model", "×", 7);
@@ -268,7 +293,7 @@ export function compsImpliedTable(result: CompsResult, subject?: CompsFigures, c
           figure(
             end.equityValue / MILLION,
             "millions",
-            onEquity ? "The company's net income × the peer multiple."
+            onEquity ? units ? `Estimated net income × the peer multiple. ${unitsIncomeWords(units)}` : "The company's net income × the peer multiple."
               : claims ? `Enterprise value less net debt and other claims. ${claims.formula}`
               : "Enterprise value − net debt − noncontrolling interests − preferred stock.",
             "",
@@ -286,8 +311,9 @@ export function compsImpliedTable(result: CompsResult, subject?: CompsFigures, c
         label: "Value per share",
         style: "total",
         cells: ends.map((end) =>
-          figure(end.perShare, "perShare", "Equity value ÷ diluted shares.", "The diluted share count is not available.", undefined,
-            subject ? tape(term(`Equity value, ${moneyMillions()}`, end.equityValue / MILLION, "millions", "model"), term("Diluted shares, millions", inMillions(subject.dilutedShares), "shares", "reported", "÷")) : undefined,
+          figure(end.perShare, "perShare", units ? `${perShareFormula} P / E = ${unitsPeWords(units)}` : perShareFormula,
+            "The diluted share count is not available.", undefined,
+            subject ? tape(term(`Equity value, ${moneyMillions()}`, end.equityValue / MILLION, "millions", "model"), shareTerm) : undefined,
           ),
         ),
       },

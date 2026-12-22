@@ -5,6 +5,7 @@ import { resolveDataSources } from "@/data/sources";
 import { calculateDCF, type DCFAssumptions, type DCFOutput } from "@/engines/dcf";
 import { effectiveTerminalMethod } from "@/engines/dcf/engine";
 import { adjustedFinancials } from "@/workspace/adjustments";
+import { shareEstimateNote } from "@/workspace/peerSources";
 import { loadCompany } from "@/workspace/load";
 import { evaluate, type WorkspaceResults } from "@/workspace/model";
 import { peerFigures } from "@/workspace/peers";
@@ -111,6 +112,7 @@ export async function attribution(ticker: string, stress?: Stress, { holds = tru
   const comps = compsFor(peer, defaults, peerSeed ?? {}).result;
   const range = comps.implied.find((r) => r.kind === "evEbitda");
   const assumptions = results.dcfAssumptions.base;
+  const shareEstimate = shareEstimateNote(peer.unitsIncome);
   return {
     ticker,
     stress: stress ?? null,
@@ -133,6 +135,7 @@ export async function attribution(ticker: string, stress?: Stress, { holds = tru
       terminalGrowth: assumptions.terminalGrowthRate,
       exit: assumptions.exitMultiple,
       shares: assumptions.dilutedShares,
+      ...(shareEstimate ? { shareEstimate } : {}),
       debt: assumptions.netDebt,
     },
     warnings: [...results.dataWarnings, ...base.warnings],

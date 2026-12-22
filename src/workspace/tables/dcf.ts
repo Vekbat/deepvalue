@@ -10,6 +10,7 @@ import { riskFreeBond } from "@/data/reference/local";
 import { risklessLocalRate } from "@/data/reference";
 import { displayCurrency, longDate, multiple, percent, perShare, projectionYearLabel, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
 import { EBITDA_COVER_FLOOR, LOW_LEVERAGE, NET_CASH_RATING, type DcfSettings, type FinanceArmDcf, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
+import type { PeerFigures } from "@/workspace/peers";
 import { possessive } from "@/workspace/kinds/operating";
 import { setDcfSetting } from "@/workspace/store";
 import { tape, term, type Term } from "@/workspace/terms";
@@ -38,10 +39,16 @@ export function dcfSummaryRows(
   results: WorkspaceResults,
   marketPrice: number | null,
   inputs?: Pick<WorkspaceInputs, "dcf" | "investmentsAsCash">,
+  subject?: PeerFigures,
 ): { columns: SheetColumn[]; rows: SheetRow[] } {
   const each = (build: (output: DCFOutput, assumptions: DCFAssumptions) => SheetCell): SheetCell[] =>
     VALUATION_CASES.map((c) => build(results.dcf[c], results.dcfAssumptions[c]));
   const settings = inputs?.dcf;
+  const shareSource = subject?.sources?.dilutedShares;
+  const units = subject?.unitsIncome;
+  const unitEstimate = units && !units.unitsAlreadyIncluded;
+  const editedShares = unitEstimate && settings?.dilutedShares !== units.shares / 1e6;
+  const estimatedShares = unitEstimate && !editedShares;
   // The lines between net debt and equity value, each shown when it has an amount.
   const bridgeLine = (key: string, label: string, amount: number, formula: string): SheetRow[] =>
     Math.abs(amount) > 0.05 ? [{ key, label, cells: each(() => model(amount, "millions", formula)) }] : [];
@@ -108,14 +115,24 @@ export function dcfSummaryRows(
         );
       }),
     },
-    { key: "shares", label: "Diluted shares (millions)", cells: each((_, a) => model(a.dilutedShares, "shares", settings?.shareBasis ?? "The diluted share count. Edit it under the equity bridge inputs.")) },
+    {
+      key: "shares",
+      label: estimatedShares ? "Est. diluted shares (m)" : "Diluted shares (millions)",
+      cells: each((_, a) => {
+        if (estimatedShares && shareSource?.kind === "estimated") {
+          return { value: a.dilutedShares, kind: "shares", source: shareSource };
+        }
+        if (editedShares) return { value: a.dilutedShares, kind: "shares", source: { kind: "input", basis: "Diluted shares entered under the equity bridge inputs." } };
+        return model(a.dilutedShares, "shares", settings?.shareBasis ?? "The diluted share count. Edit it under the equity bridge inputs.");
+      }),
+    },
     {
       key: "perShare",
       label: "Value per share",
       style: "total",
       cells: each((o, a) =>
         model(o.impliedSharePrice, "perShare", "Equity value ÷ diluted shares.", undefined,
-          tape(term(`Equity value, ${moneyMillions()}`, o.equityValue, "millions", "model"), term("Diluted shares, millions", a.dilutedShares, "shares", "reported", "÷")),
+          tape(term(`Equity value, ${moneyMillions()}`, o.equityValue, "millions", "model"), term(estimatedShares ? "Est. diluted shares, millions" : "Diluted shares, millions", a.dilutedShares, "shares", editedShares ? "input" : unitEstimate ? "estimated" : "reported", "÷")),
         ),
       ),
     },

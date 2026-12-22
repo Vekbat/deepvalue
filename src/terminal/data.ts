@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { modelRows, screenRows, screenPriceDate } from "@/components/landing/screenData";
+import { shareEstimateNote } from "@/workspace/peerSources";
 import { loadCompany } from "@/workspace/load";
 import { resolveDataSources } from "@/data/sources";
 import { filingUrl, toHistoricalFinancials } from "@/data/model";
@@ -148,7 +149,8 @@ export async function research(ticker: string, { holds = true }: { holds?: boole
       n: statistics.evEbitda?.count ?? 0,
     };
   });
-  return { ...base, peers: { note, sets, bridge } };
+  const shareEstimate = shareEstimateNote(subject.unitsIncome);
+  return { ...base, peers: { note, sets, bridge, ...(shareEstimate ? { shareEstimate } : {}) } };
 }
 export type Research = NonNullable<Awaited<ReturnType<typeof research>>>;
 export type Snapshot = Awaited<ReturnType<typeof buildSnapshot>>;

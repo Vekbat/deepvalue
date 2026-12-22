@@ -429,8 +429,8 @@ function EquityBridge({ group, selected }: { group: PeerGroup; selected: PeerSet
       {selected.multiple.toFixed(4)}× by {mm(ebitda)}m adjusted trailing EBITDA,{" "}
       {netDebtAndOtherClaims < 0 ? "add" : "subtract"} {mm(Math.abs(netDebtAndOtherClaims))}m{" "}
       {netDebtAndOtherClaims < 0 ? "net assets" : "net claims"}, then divide by{" "}
-      {dollarsAsMillions(dilutedShares, 6)}m diluted shares for {usd(selected.price)} per share. USD millions. The
-      model uses unrounded figures.
+      {dollarsAsMillions(dilutedShares, 6)}m {group.shareEstimate ? "estimated diluted shares" : "diluted shares"} for {usd(selected.price)} per share. USD millions. The
+      model uses unrounded figures.{group.shareEstimate && " " + group.shareEstimate}
     </p>
   );
 }

@@ -222,6 +222,7 @@ export function CompsTab() {
       {comps.peers.length > 0 && (
         <Exhibit
           title="What the multiples are built from: each company's last twelve months"
+          notes={tables.figures.notes}
           source={`Source: ${filings}. Figures in green are read from a filing or report; figures in italic are derived from them. Select a figure to see its filing.`}
         >
           <Sheet id="comps-figures" caption="Peer figures" unit={peerUnit} columns={tables.figures.columns} rows={tables.figures.rows} />

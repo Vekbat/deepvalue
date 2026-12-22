@@ -26,7 +26,7 @@ import { headlineWithComps, type CompanyLens } from "./lens";
 import { memoFacts, type MemoFactsInput, type ModelFact } from "./memoFacts";
 import { entryFigures, entryOptions, evaluate, SPONSOR_RETURN_BAND, type WorkspaceInputs } from "./model";
 import { peerFigures } from "./peers";
-import { peerSources } from "./peerSources";
+import { filedLineSource, peerSources, UNITS_INCOME_LABEL } from "./peerSources";
 import { compsFor, precedentsFor, type PeerData } from "./relative";
 import type { FigureSource } from "./store";
 import { periodLabel } from "./tables/statements";
@@ -388,13 +388,15 @@ function atomsFromFacts(build: Build): void {
       fromFact(build, fact, { key: "company.ebitda", phrase: subject.period.startsWith("LTM") ? "EBITDA over the last twelve months" : "EBITDA over the latest fiscal year", unit: "millions", measure: "ebitda", period: subject.period, basis: "consolidated", value: subject.ebitda === null ? null : subject.ebitda / M, format: dollars });
     } else if (label === "EBITDA margin, " + subject.period) {
       fromFact(build, fact, { key: "company.ebitdaMargin", phrase: subject.period.startsWith("LTM") ? "the last twelve months' EBITDA margin" : "the latest fiscal year's EBITDA margin", unit: "percent", measure: "ebitda-margin", period: subject.period, basis: "consolidated", value: subject.revenue && subject.ebitda !== null ? subject.ebitda / subject.revenue : null, format: (v) => percent(v) });
-    } else if (label === "Net income, " + subject.period) {
-      // peerFigures grosses up exchangeable units for P/E. Keep the filing's ownership here.
+    } else if (label === "Net income, " + subject.period || (subject.unitsIncome && label === UNITS_INCOME_LABEL + ", " + subject.period)) {
+      // peerFigures grosses up exchangeable units for P/E, and an Up-C's fact says so. Keep the filing's ownership here,
+      // sourced to the filed line itself, not to the sum that grosses it up.
       const income = input.company.ltm.incomeStatement ?? input.company.annual.incomeStatements.at(-1);
       const net = income?.netIncome?.value;
       put(build, { key: "company.netIncome", label: "Net income on the filing basis, " + subject.period,
         phrase: "net income on the filing basis", unit: "millions", measure: "net-income", period: subject.period,
-        basis: "consolidated", value: net == null ? null : net / M, format: dollars, source: fact.source });
+        basis: "consolidated", value: net == null ? null : net / M, format: dollars,
+        source: subject.unitsIncome ? filedLineSource(input.company, "netIncome", "Net income") : fact.source });
     } else if (label === "Net debt plus noncontrolling interests and preferred stock, latest balance sheet") {
       fromFact(build, fact, { key: "company.claims", phrase: "net debt plus noncontrolling interests and preferred stock", unit: "millions", measure: "net-debt-and-claims", period: "latest balance sheet", basis: claimsBasis(input.company), value: subject.netDebtAndOtherClaims === null ? null : subject.netDebtAndOtherClaims / M, format: dollars });
     } else if (label === "Share price, entered by the analyst" || (quote && label === "Share price, " + longDate(quote.asOf))) {
