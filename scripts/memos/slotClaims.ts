@@ -285,6 +285,7 @@ function numberWords(r: Reading, book: ClaimBook): Found[] {
     if (words.replace(/^(?:by|nearly|about|almost|roughly|over|than|under|only) |,? (?:of|the|its|as)$/g, "").split(/[- ]/).every((w) => new RegExp(`\\b${w}\\b`).test(own))) continue;
     found.push(block("number-word", `"${m[0]}" is an amount in words: use the fact's slot, or drop it.`));
   }
+  if (share?.unit === "percent") found.push(...shareWords(text, share));
   for (const m of text.matchAll(COUNTED)) {
     const n = value(m[1] ?? m[4]!);
     if (n < 2) continue;
@@ -300,6 +301,23 @@ function numberWords(r: Reading, book: ClaimBook): Found[] {
   return found;
 }
 const RATE_ONCE = new RegExp(RATE.source, "i");
+
+const TERMINAL = String.raw`(?:terminalValue|cash flows (?:beyond|after) the (?:explicit )?forecast(?: (?:period|years?))?)`;
+const WHOLE = String.raw`(?:DCF|enterpriseValue|value|valuation|total|estimate|model|answer|result|it)\b`;
+const PORTION = String.raw`(?:(small|slim|slight|modest|minor|tiny|narrow|large|clear|comfortable|vast|great|overwhelming|bare) )?(minority|majority|most|bulk|lion['’]s share|sliver|(?<=small |slim |modest |minor |tiny )(?:part|share|portion|fraction|slice))`;
+/** "Terminal value makes up a minority of the DCF", "most of the value comes from terminal value". */
+const TERMINAL_SHARE = new RegExp(String.raw`\b${TERMINAL}\b([^.;:,‹]{0,30}?)\b(?:makes? up|is|are|accounts? for|represents?|suppl(?:y|ies)|provides?|contributes?|forms?|carr(?:y|ies)|holds?)\b([^.;:,‹]{0,12}?) (?:the |a |an |its )?${PORTION} of (?:(?:the|our|its|this|that|base(?:[- ]case)?|whole) )*${WHOLE}|\b${PORTION} of (?:(?:the|our|its|this|that|base(?:[- ]case)?|whole) )*${WHOLE}[^.;:,‹]{0,30}?\b(?:is|comes? from|sits? in|lies in|rests? on|depends? on)\b([^.;:,‹]{0,12}?) (?:the )?${TERMINAL}`, "gi");
+
+/** A word for more or less than half, against the terminal share as printed. */
+function shareWords(text: string, share: NumberAtom): Found[] {
+  return [...text.matchAll(TERMINAL_SHARE)].flatMap((m): Found[] => {
+    const portion = (m[4] ?? m[6])!;
+    const small = !/^(?:majority|most|bulk|lion)/i.test(portion);
+    if (small ? share.shown < 0.5 : share.shown > 0.5) return [];
+    const denied = NOT.test(`${text.slice(0, m.index).split(/[;:,—]/).at(-1)} ${m[1] ?? ""} ${m[2] ?? ""} ${m[7] ?? ""}`);
+    return denied || /\b(?:if|would|could|might|may)\b/i.test(text) ? [] : [block("number-word", `"${portion}": terminal value is ${share.text} of the enterprise value.`, [share.key])];
+  });
+}
 
 /** "More than three quarters" against the terminal share, or null when the words set no bound. */
 function fraction(text: string, share: number): boolean | null {

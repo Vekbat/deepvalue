@@ -1,10 +1,12 @@
 // =============================================================================
 // MEMO LANE: WHAT A SENTENCE SAYS OF THE FIGURES IT PRINTS
-// Three mechanical questions about one sentence of a slot draft, beside the names and comparisons of slotFigures.ts:
+// Five mechanical questions about one sentence of a slot draft, beside the names and comparisons of slotFigures.ts:
 //
 // - signs: does "positive", "a loss of" or "pays for itself" agree with the sign the figure is printed with?
 // - pairs: does a sponsor price stand with the yearly return it was worked out for?
 // - exceptions: is the "exception" the sentence names the one its group relation names?
+// - attributed: is a rate worked out from the share price said to be the base case's own?
+// - offerValues: is the share price plus an offer premium said to be what the shares are worth?
 //
 // BLOCK where the printed figure settles it, FLAG where a reader must. Words outside these lists pass: they are not
 // a list of every way to say "loss". Pure: no network, no AI, no files.
@@ -13,7 +15,7 @@
 import type { NumberAtom } from "../../src/workspace/memoAtoms";
 import { isFigure, named, traitsOf, type Book, type Finding, type Reading } from "./slotFigures";
 
-export type FactRule = "sign" | "pair" | "exception";
+export type FactRule = "sign" | "pair" | "exception" | "attribution" | "offer-value";
 type Found = Finding<FactRule>;
 
 const is = (atom: NumberAtom) => `${atom.phrase} (${atom.text})`;
@@ -96,4 +98,54 @@ export function exceptions({ text, cites }: Reading, book: Book): Found[] {
   return wrong.length ? [{ level: "block", rule: "exception", reason: `The exception named is not the relation's: it is ${off.map((k) => book.atoms.get(k)).filter(isFigure).map(is).join(" and ")}.`, keys: [group.key, ...off] }] : [];
 }
 
-// ── Citations ───────────────────────────────────────────────────────────────
+// ── Whose rate it is ────────────────────────────────────────────────────────
+
+const BASE = String.raw`(?:(?:the|our|its) )?(?:DCF['’]s )?(?:base(?:[- ]case)?(?: DCF| forecast| model)?|DCF|forecast|model)(?:['’]s?)?`;
+/** "The base case assumes growth of ‹0›": nothing between that sets the figure against the case. */
+const CASE_FIRST = new RegExp(String.raw`\b${BASE} (?:(?!\b(?:above|below|over|under|than|from|against|versus|beyond|besides?|assumptions?|and|but|or|if|for|fixed|unchanged)\b)[^‹›;:,—]){0,60}$`, "i");
+/** "Revenue grows ‹0› a year in the base case." */
+const CASE_AFTER = new RegExp(String.raw`^(?: (?:growth|margins?))?(?: (?:a|per|each|every) year| annually| yearly)?,? (?:in|under|by|on) ${BASE}(?=\s*(?:[.,;:)!?—]|$|\b(?:and|but|while)\b))`, "i");
+/** "In the base case, revenue grows ‹0›." */
+const CASE_OPENS = new RegExp(String.raw`\b(?:in|under|on) ${BASE}, [^‹›;:,—]*$`, "i");
+/** The price behind the figure, or what would have to happen to meet it: the sentence says whose rate it is. */
+const FROM_PRICE = /\bimpl(?:y|ies|ied)\b|\bimpliedBy\b|\b(?:price|quote|market|shares?|stock|investors?|buyers?)\b|\b(?:needs?|needed|requires?|required|would|could|must|if|justif\w+|instead|unlike|other)\b/i;
+/** "Working back from the price, the model gives ‹0›." */
+const WORKED_BACK = /\b(?:solv(?:es?|ed|ing)|(?:work|back|run)\w* (?:back|out|backwards?)|revers\w+)\b/i;
+
+/**
+ * "Revenue is expected to grow ‹the rate the price implies› a year in the base case": the rate the share price implies
+ * is worked out from the price, and the base case has its own.
+ */
+export function attributed({ text, slots }: Reading, book: Book): Found[] {
+  return [...text.matchAll(/‹(\d+)›/g)].flatMap((hit): Found[] => {
+    const atom = book.atoms.get(slots[Number(hit[1])]!);
+    if (!isFigure(atom) || !atom.key.startsWith("dcf.implied.")) return [];
+    const before = text.slice(0, hit.index).split(/[;:—]|,\s|\b(?:while|whereas|but|and)\b/i).at(-1)!;
+    const after = text.slice(hit.index + hit[0].length);
+    if (!CASE_FIRST.test(before) && !CASE_AFTER.test(after) && !CASE_OPENS.test(text.slice(0, hit.index))) return [];
+    const measure = traitsOf(atom.key).measure![0]!;
+    const own = [...book.atoms.values()].filter(isFigure).filter((a) => a.key.startsWith(`dcf.${measure}.`));
+    if (FROM_PRICE.test(before) || WORKED_BACK.test(text) || own.some((a) => a.text === atom.text)) return [];
+    // Denied, or said after what the price needs in another clause: a reader settles it.
+    const open = DENIED.test(before) || /\b(?:not|never|no|than)\b|n['’]t\b/i.test(before) || /\b(?:impl(?:y|ies|ied)|impliedBy|needs?|requires?|asks?|would|must)\b/i.test(text.slice(0, hit.index));
+    return [{ level: open ? "flag" : "block", rule: "attribution", reason: `This is not the base case's figure: it is ${is(atom)}.${own.length ? ` The base case's own: ${own.map(is).join("; ")}.` : ""}`, keys: [atom.key, ...own.map((a) => a.key)] }];
+  });
+}
+
+// ── The share price plus an offer premium ───────────────────────────────────
+
+const WORTH = /\b(?:worth|(?:intrinsic|fair|true|underlying) value (?:is|of|at))\s+(?:about |around |only |just |at least |closer to )?$/i;
+const VALUED = /\b(?:values?|puts?|prices?) (?:the )?(?:shares?|stock|company|business|it) at\s+(?:about |around |only |just )?$/i;
+
+/** "The premium shows the shares are worth ‹0›": the figure is the share price with a premium on top, so it values nothing. */
+export function offerValues({ text, slots }: Reading, book: Book): Found[] {
+  return [...text.matchAll(/‹(\d+)›/g)].flatMap((hit): Found[] => {
+    const atom = book.atoms.get(slots[Number(hit[1])]!);
+    if (!isFigure(atom) || !/^(?:deals|announcements)\.premium\.value\./.test(atom.key)) return [];
+    const before = text.slice(0, hit.index).split(/[;:—]/).at(-1)!;
+    const worth = WORTH.exec(before) ?? VALUED.exec(before);
+    if (!worth || DENIED.test(before.slice(0, worth.index)) || /\b(?:nothing|none|nobody)\b/i.test(before)) return [];
+    const settled = WORTH.test(before) && !/\b(?:would|could|might|may|if)\b|\bto an? (?:buyer|acquirer|bidder)\b/i.test(before);
+    return [{ level: settled ? "block" : "flag", rule: "offer-value", reason: `This is the share price plus an offer premium, so it is no evidence of what the shares are worth: it is ${is(atom)}.`, keys: [atom.key] }];
+  });
+}

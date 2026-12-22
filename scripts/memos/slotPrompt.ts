@@ -45,13 +45,14 @@ The argument
 - A heading states what its section finds, in under ${SLOT_SHAPE.headingWords} words, not the topic it covers. The headline and each heading are one sentence or phrase.
 - Order the sections by what matters most here. Do not walk through growth, margins, peers and buyouts in turn, and leave out a method that changes nothing in the argument.
 - Each paragraph makes one point a reader could dispute. Never repeat a comparison. Give the strongest counterargument its own paragraph.
+- Do not explain which method leads the model or which is a cross-check: argue from the figures.
 - Say what the base case assumes, never why. The model has no intentions: its assumptions are not cautious, generous or deliberate.
 - Write nothing about products, customers, markets, management, events or causes that the facts do not state, however well known. Describe the peers only as the statement that lists them does, and cite it.
 - If there is a watch item, end with what to look for in the next filing. State no verdict on what it would prove.
 
 Style
 - Plain declarative sentences of varied length, each saying something about this company. No signposting, no rhetorical questions, no disclaimers, no comment on missing data, the model's instructions or this request. No advice, price target or prediction. Where the memo speaks for itself it says "we", never "I". Avoid stock phrases: "is no easier", "settles the matter", "carries the argument", "leaves little room", "does not rescue", "just as demanding", "just as steep".
-- ${SLOT_SHAPE.targetWords[0]} to ${SLOT_SHAPE.targetWords[1]} words of your own; what code prints does not count. Exactly four sections of two short paragraphs each. The eight paragraphs together need at least ${SHAPE.minWords} words, whatever the summary holds, and the whole memo with its caveats at most ${SHAPE.maxChars.toLocaleString("en-US")} characters. No Markdown.
+- ${SLOT_SHAPE.targetWords[0]} to ${SLOT_SHAPE.targetWords[1]} words of your own, headline and headings included; what code prints does not count. Exactly four sections of two short paragraphs each. To land inside that, give each paragraph ${SLOT_SHAPE.paragraphWords[0]} to ${SLOT_SHAPE.paragraphWords[1]} words, two or three sentences, and the summary about 40. Drafts tend to run long: cut a sentence rather than pass ${SLOT_SHAPE.targetWords[1]}. The eight paragraphs together need at least ${SHAPE.minWords} words, whatever the summary holds, and the whole memo with its caveats at most ${SHAPE.maxChars.toLocaleString("en-US")} characters. No Markdown.
 - Caveats: one to four, each only the citation of a limitation listed under Limitations, in square brackets; code prints it. If none are listed, give an empty list. A limitation given as a caveat is printed once, there: do not cite it alone in the body or repeat what it says.
 
 Answer as JSON: {"headline": "...", "summary": "...", "sections": [{"heading": "...", "paragraphs": ["...", "..."]}, ...four], "caveats": ["..."]}`;

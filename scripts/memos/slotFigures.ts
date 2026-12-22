@@ -39,6 +39,7 @@ export interface Book {
   e: MemoEvidence;
   atoms: Map<string, Atom>;
   relations: Map<string, Relation>;
+  issuer?: { ticker: string; company: string };
 }
 
 // ── What a phrase names, and what a fact is ─────────────────────────────────
@@ -148,7 +149,11 @@ const SLOT_MARK = /‹(\d+)›/g;
 const STOP = String.raw`[;:—()‹›]|,|\.\s|\b(?:above|below|over|under|than|from|to|with|without|while|although|though|even|despite|before|after|until|unless|then|yet|and|or|but|versus|against|inside|outside|within|between|by|whereas|that|which|where|because|since|so|if|when|as|beside|near|exceeds?|trails?|sits?|stands?|trades?|lies|says?|shows?|suggests?|requires?|needs?|means|implies|assumes?|gives?)\b`;
 const LINK = /(?:\b(?:of|is|was|are|were|at|reach(?:es|ed)?|equals?|remains?)|([,:]))\s*(?:\b(?:about|around|roughly|only|just|still|now|even|already|currently)\s+)*$/i;
 const GIVES = /\b(?:gives?|gave|yields?|assumes?|shows?|starts at|lands at|produces?)\s+(?:about |around |only |just )?$/i;
+/** "The deals' lower quartile gives a value of ‹0›", "puts the shares at ‹0›": the subject names the value. */
+const GIVES_VALUE = /\b(?:(?:gives?|gave|yields?|implies|produces?|shows?|means|sets?) (?:an? |the )?(?:(?:implied|per[- ]share|share|fair) )*(?:value|price)(?: per share)? (?:of|at)|(?:puts?|values?|places?|prices?) (?:the )?(?:shares?|stock|value|company|it)(?: price)?(?: per share)? at) (?:about |around |only |just )?$/i;
 const ALL_TRAITS: readonly Trait[] = ["measure", "source", "case", "rate", "time", "stat", "method"];
+/** What the subject of "gives" says of the value it gives. */
+const SUBJECT_TRAITS: readonly Trait[] = ["source", "case", "rate", "time", "stat", "method"];
 const WORDS_FOR: Record<Trait, string> = { measure: "measure", source: "source", case: "case", rate: "discount rate", time: "period", stat: "statistic", method: "multiple" };
 
 /** "‹0› EBITDA margin", "‹0› of revenue", "‹0› at a point lower": only words that name facts, so a verb ends the name. */
@@ -178,6 +183,7 @@ function listed(text: string, at: number): Traits | null {
 function namesOf(text: string, start: number, end: number, atom: Atom): { names: Traits; traits: readonly Trait[] }[] {
   // "Growth, which was ‹0›" is "growth was ‹0›"; "the downside and upside cases give ‹0› and ‹1›" names both.
   const before = text.slice(0, start).replace(/,?\s(?:which|that) (?=(?:is|was|are|were|stood at|reached) (?:\w+ )?$)/i, " ")
+    .replace(/\b(lower|upper) quartile and (?=(?:lower|upper) quartile\b)/gi, "$1 quartile ")
     .replace(/ and (?=(?:[\w'’-]+ ){0,3}(?:cases|quartiles|years|medians|ranges)\b[^,;]*$)/i, " ");
   const after = text.slice(end);
   const link = LINK.exec(before);
@@ -189,9 +195,18 @@ function namesOf(text: string, start: number, end: number, atom: Atom): { names:
   // "The downside case reaches ‹the price›" sets one value against another; it names neither.
   const isLabel = !(atom.unit === "per-share" && /\b(?:reach(?:es|ed)?|equals?)\b[^‹]*$/i.test(link?.[0] ?? ""));
   const gives = GIVES.exec(before);
+  const value = atom.unit === "per-share" ? GIVES_VALUE.exec(before) : null;
+  // "The DCF and the peers' median give ‹0› and ‹1›": a plural verb has every name before it for its subject, and which
+  // of them this value comes from is not said.
+  const subject = (cut: RegExpExecArray) => {
+    const words = before.slice(0, cut.index);
+    const several = /^(?:give|yield|produce|show|mean|set|put|value|place|price)\b/i.test(cut[0]) && / and /i.test(words);
+    return { names: named(last(several ? words.replace(/ and (?:the |its |their )?/gi, " ") : words)), traits: several || atom.unit !== "per-share" ? (["case", "rate", "time"] as const) : SUBJECT_TRAITS };
+  };
   // A comma names the slot only when it closes again: "the price, ‹0›, is". "Above the base case, ‹0› ..." does not.
   if (link && isLabel && (!link[1] || /^\s*(?:[,.;)]|$)/.test(after))) found.push({ names: named(last(before.slice(0, link.index))), traits: ALL_TRAITS });
-  else if (gives) found.push({ names: named(last(before.slice(0, gives.index))), traits: ["case", "rate", "time"] });
+  else if (gives) found.push(subject(gives));
+  if (value) found.push(subject(value));
   const next = AFTER.exec(after);
   // "‹2› of EBITDA" names an amount of money; "‹2› of revenue" beside a percentage is what it is a share of.
   // "Enters at ‹7.7x› EBITDA" says what the multiple is of.
@@ -328,10 +343,10 @@ const DIRECTIONS: [Dir, RegExp][] = [
   ["inside", /\bbracketed by\b/gi],
   ["below", /\b(?:is|are|was|were) dwarfed by\b|\bpales? (?:beside|next to|against)\b/gi],
   ["near", /\bin line with\b|\bclose to\b(?!\s+\w+ing\b)|\bnear(?: to)?(?= (?:‹|the\b|its\b))/gi],
-  ["level", /\blevel with\b|\bon par with\b|\bthe same as\b|\bequal to\b|\bequals\b|\bmatches\b(?= (?:‹|the\b|its\b))/gi],
+  ["level", /\blevel with\b|\bon par with\b|\bthe same as\b|\bequal to\b|\bequals\b|\bmatch(?:es)?\b(?= (?:‹|the\b|its\b|what\b|impliedBy\b))/gi],
   ["far", /\bfar from\b|\ba long way from\b/gi],
-  ["above", /\b(?:higher|greater|larger|bigger|faster|richer) than\b|\bmore than(?= (?:‹|the (?:share )?price\b))|\bexceed(?:s|ed|ing)?\b|\bahead of\b|\b(?:at|carries|commands) a (?:[\w-]+ ){0,2}premium (?:to|over)\b|\bpremium (?:to|over)(?= the DCF)|\b(?:outpac|eclips|surpass|outstrip|dwarf|top)(?:es|s|ed|ped)(?= (?:‹|the\b|its\b|every\b|all\b))|\babove\b|\bover(?= ‹)/gi],
-  ["below", /\b(?:lower|smaller|slower|cheaper|less) than\b|\bshort of\b|\bat a (?:[\w-]+ ){0,2}discount to\b|\bbeneath\b|\bbelow\b|\bunder(?= (?:‹|the (?:share )?price\b))|(?<=\b(?:just|well|far|slightly|comfortably|still) )under\b|\b(?:trail|lag)s?(?= (?:‹|the\b|its\b|both\b|every\b|all\b))/gi],
+  ["above", /\b(?:higher|greater|larger|bigger|faster|richer|dearer|pricier|costlier) than\b|\b(?:more (?:expensive(?:ly)?|dearly|richly)|less cheap(?:ly)?) than\b|\bmore than(?= (?:‹|the (?:share )?price\b))|\bexceed(?:s|ed|ing)?\b|\bahead of\b|\b(?:at|carries|commands) a (?:[\w-]+ ){0,2}premium (?:to|over)\b|\bpremium (?:to|over)(?= the DCF)|\b(?:outpac|eclips|surpass|outstrip|dwarf|top)(?:es|s|ed|ped)(?= (?:‹|the\b|its\b|every\b|all\b))|\babove\b|\bover(?= ‹)/gi],
+  ["below", /\b(?:lower|smaller|slower|cheaper|less) than\b|\b(?:more (?:cheaply|modestly)|less (?:expensive(?:ly)?|dear(?:ly)?|costly|richly)) than\b|\bshort of\b|\bat a (?:[\w-]+ ){0,2}discount to\b|\bbeneath\b|\bbelow\b|\bunder(?= (?:‹|the (?:share )?price\b))|(?<=\b(?:just|well|far|slightly|comfortably|still) )under\b|\b(?:trail|lag)s?(?= (?:‹|the\b|its\b|both\b|every\b|all\b))/gi],
   ["outside", /\boutside\b/gi],
   ["inside", /\binside\b|\bwithin\b|\b(?:is|sits|lies|falls|trades) between\b/gi],
 ];
@@ -491,6 +506,13 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
         weigh(p, lead, tail, left, right, base + p.at);
       }
     }
+  }
+
+  /** Whether the words before a comparison are the company itself: "Apple trades", "the shares are". */
+  function isIssuer(words: string): boolean {
+    const mine = new Set(`${book.issuer?.company ?? ""} ${book.issuer?.ticker ?? ""} the shares stock company`.toLowerCase().split(/[^\p{L}\d&]+/u).filter(Boolean));
+    const said = words.replace(BETWEEN, "").toLowerCase().replace(/['’]s\b/g, "").split(/[^\p{L}\d&]+/u).filter(Boolean);
+    return said.length > 0 && said.every((w) => mine.has(w));
   }
 
   /** The figure just before the phrase; with `like`, the nearest one it could be compared with. */
@@ -653,7 +675,7 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     if (verdict === "no") {
       const turned = ["above", "below"].includes(p.dir) && left.atoms.some((x) => members(right).some(([y, z]) => place(x, y, z, p.dir, null) === "no"));
       // "Comes near": how near is a matter of judgement.
-      return add(sure && !/^near/i.test(p.words) ? "block" : "flag", turned ? "reversed" : "comparison", `"${`${size ? lead.replace(/^.*\s(?=\S+\s*$)/, "") : ""}${p.words}`.trim()}" is not what the figures show: ${all.map((x) => `${x.phrase} is ${x.text}`).join("; ")}.`, keys);
+      return add((sure && !/^near/i.test(p.words)) || contradicted(lead, left, right, each) ? "block" : "flag", turned ? "reversed" : "comparison", `"${`${size ? lead.replace(/^.*\s(?=\S+\s*$)/, "") : ""}${p.words}`.trim()}" is not what the figures show: ${all.map((x) => `${x.phrase} is ${x.text}`).join("; ")}.`, keys);
     }
     remember();
     beside(a, right.atoms);
@@ -661,6 +683,16 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
       add("flag", "comparison", `True as figures, but not a comparison the evidence makes: ${phrase(a)} against ${phrase(b)}.`, keys);
     }
 
+    /**
+     * "Apple trades more cheaply than its peers on every multiple [R34]": the names alone fit several facts, but the one
+     * relation cited is about the share price and all of them, and every one of them says the opposite.
+     */
+    function contradicted(words: string, one: Side, others: Side, all: Verdict[]): boolean {
+      const cited = s.cites.map((k) => book.relations.get(k)).filter((r): r is Relation => !!r);
+      if (cited.length !== 1 || !["above", "below"].includes(p.dir) || size || !all.every((v) => v === "no") || one.atoms.length !== 1) return false;
+      const own = concerns(cited[0]!, book);
+      return cited[0]!.subject === one.atoms[0]!.key && others.atoms.every((x) => own.has(x.key)) && (one.sure || isIssuer(words));
+    }
     function loose() { add("flag", "comparison", `${claim} is not settled by the figures, or not sized as the evidence sizes it: ${all.slice(0, 5).map((x) => `${x.phrase} is ${x.text}`).join("; ")}.`, keys); }
     /** Whether a relation cited with the comparison is about its two sides. */
     function beside(one: NumberAtom, others: NumberAtom[]) {

@@ -32,11 +32,11 @@ import { SLOT, type Atom, type Statement } from "../../src/workspace/memoAtoms";
 import type { MemoEvidence, Relation } from "../../src/workspace/memoRelations";
 import { shapeProblems } from "./checks";
 import { claims, leadNamed, norm, stockHeadline, type ClaimBook, type ClaimRule } from "./slotClaims";
-import { exceptions, pairs, signs, type FactRule } from "./slotFacts";
+import { attributed, exceptions, offerValues, pairs, signs, type FactRule } from "./slotFacts";
 import { comparisons, labels, medianRange, moves, named, plain, titleComparisons, type FigureRule, type Finding, type Reading } from "./slotFigures";
 
 export const SLOT_SHAPE = {
-  sections: 4, paragraphs: 2, minWords: 360, maxWords: 560, targetWords: [380, 480], maxCaveats: 4, headlineWords: 20, headingWords: 8,
+  sections: 4, paragraphs: 2, minWords: 360, maxWords: 560, targetWords: [380, 480], paragraphWords: [40, 45], maxCaveats: 4, headlineWords: 20, headingWords: 8,
   /** A saved memo may be shorter: a reviewer's deletion is not the writer's shortfall. */
   minWordsSaved: 300,
 } as const;
@@ -192,6 +192,8 @@ interface Context extends ClaimBook {
   printed: Map<string, string>;
   /** Words with a digit that the evidence itself uses as names ("F5"), and the issuer's. */
   names: Set<string>;
+  /** Words of the issuer's and the peers' names that end in a stop: the "Yum!" of "Yum! Brands". */
+  stops: string[];
   digest: string;
 }
 
@@ -219,8 +221,11 @@ function contextOf(raw: MemoEvidence, options: SlotOptions): Context {
   const cited = [...e.statements, ...e.relations, ...e.watchItems];
   const own = [...e.statements.map((s) => s.text), ...(options.issuer ? [`${options.issuer.company} ${options.issuer.ticker}`] : [])].join(" ").replace(SLOTS, " ");
   const words = `${own} ${cited.map((x) => x.text).join(" ")} ${e.atoms.map((a) => `${a.phrase} ${a.label} ${a.text}`).join(" ")} ${plain("DCF WACC LTM IRR")}`;
+  // "The peers are Starbucks, Yum! Brands and Darden Restaurants." The statement's own full stop is no part of a name.
+  const peers = e.statements.filter((s) => s.kind === "peers").map((s) => s.text.replace(/\.\s*$/, ""));
   return {
     e, atoms, ids: slotIds(e), issuer: options.issuer,
+    stops: [...new Set([options.issuer?.company ?? "", ...peers].join(" ").split(/[\s,;:()]+/).filter((w) => /[\p{L}\d][.!?]$/u.test(w)))],
     statements: new Map(e.statements.map((s) => [s.key, s])),
     relations: new Map(e.relations.map((r): [string, Relation] => [r.key, r])),
     printed: new Map(cited.map((x) => [x.key, fill(x.text)])),
@@ -332,21 +337,33 @@ interface Sentence extends SlotSentence {
 /** A full stop here ends no sentence: "A. O. Smith", "U.S.", "Inc.". */
 const ABBREVIATED = /(?:\b[A-Z]|\b(?:Inc|Corp|Co|Ltd|vs|No|St|Mr|Ms|Dr|approx|incl|e\.g|i\.e))\.$/;
 
+/** A stop inside a name, while the text is split: characters no draft may hold (`ALLOWED`). */
+const MASKS: Record<string, string> = { "!": "\uE000", "?": "\uE001", ".": "\uE002" };
+const unmask = (text: string) => text.replace(/[\uE000-\uE002]/g, (ch) => Object.keys(MASKS).find((k) => MASKS[k] === ch)!);
+
 /**
  * Splits a text into sentences. Citations after a full stop belong to the sentence before them, unless they carry a
- * full stop of their own or open the text: then they stand alone, and code prints what they cite.
+ * full stop of their own or open the text: then they stand alone, and code prints what they cite. The WACC result has
+ * no other place, so cited after a finished sentence it stands alone with or without one. A company's own name ends
+ * no sentence ("Yum! Brands"), unless a citation follows it ("Crocs, Inc. [S5]").
  */
-function split(keyed: string): string[] {
+function split(text: string, c: Context): string[] {
+  const keyed = c.stops.reduce((all, word) => all.replace(new RegExp(String.raw`(?<![\p{L}\d])${word.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")}(?=\s+[^\s[])`, "gu"), () => word.slice(0, -1) + MASKS[word.at(-1)!]!), text);
   const moved = keyed
     .replace(/^\s*((?:\[\[[^[\]]+\]\]\s*)+)(?=["“(]?[A-Z{])/, (_, cites: string) => cites.trim() + ". ")
-    .replace(/([.!?]["”’)]?)\s*((?:\[\[[^[\]]+\]\]\s*)+)(?![.[])/g, (whole, stop: string, cites: string, at: number) =>
-      (/\]\]$/.test(keyed.slice(0, at)) ? whole : cites.replace(/\s+/g, "") + stop + " "));
+    .replace(/([.!?]["”’)]?)\s*((?:\[\[[^[\]]+\]\]\s*)+)(?![.[])/g, (whole, stop: string, group: string, at: number, all: string) => {
+      const keys = [...group.matchAll(CITES)].map((m) => m[1]!);
+      const alone = keys.filter((key) => c.relations.get(key)?.explains).map((key) => `[[${key}]]. `).join("");
+      const cites = keys.filter((key) => !c.relations.get(key)?.explains).map((key) => `[[${key}]]`).join("");
+      if (/\]\]$/.test(all.slice(0, at))) return alone ? `${stop} ${alone}${cites}${cites && " "}` : whole;
+      return `${cites}${stop} ${alone}`;
+    });
   const out: string[] = [];
   for (const piece of moved.split(/(?<=[.!?]["”’)]?)\s+(?=["“(]?[A-Z{[$])/).map((s) => s.trim()).filter(Boolean)) {
     if (out.length && ABBREVIATED.test(out.at(-1)!)) out[out.length - 1] += " " + piece;
     else out.push(piece);
   }
-  return out;
+  return out.map(unmask);
 }
 
 const tidy = (text: string) => text.replace(/\s+([.,;:!?)])/g, "$1").replace(/\(\s+/g, "(").replace(/\s{2,}/g, " ").trim();
@@ -354,7 +371,7 @@ const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const slotted = (keyed: string, c: Context) => keyed.replace(CITES, (_, key: string) => `[${c.ids.name(key)}]`).replace(SLOTS, (_, key: string) => `{${c.ids.name(key)}}`);
 
 function sentencesOf(part: Part, c: Context): Sentence[] {
-  const texts = split(part.keyed);
+  const texts = split(part.keyed, c);
   return texts.map((keyed, i) => {
     const slots: string[] = [];
     const cites = [...keyed.matchAll(CITES)].map((m) => m[1]!);
@@ -385,12 +402,17 @@ function check(s: Sentence, earlier: Sentence | null, c: Context, used: Set<stri
   const compared = comparisons(s.reading, before, c, used);
   // A headline or heading with no slot is read as a title; the sentence rules would only guess at its two sides.
   const title = s.kind === "headline" || s.kind === "heading" ? titleComparisons(s.reading, c, c.issuer, s.kind === "headline") : null;
-  found.push(...labels(s.reading, before, c), ...medianRange(s.reading), ...moves(s.reading, c), ...signs(s.reading, c), ...pairs(s.reading, c), ...exceptions(s.reading, c), ...(title ?? compared), ...claims(s.reading, s.rendered, c),
+  found.push(...labels(s.reading, before, c), ...medianRange(s.reading), ...moves(s.reading, c), ...signs(s.reading, c), ...pairs(s.reading, c), ...exceptions(s.reading, c), ...attributed(s.reading, c), ...offerValues(s.reading, c), ...(title ?? compared), ...claims(s.reading, s.rendered, c),
     ...(s.kind === "headline" ? stockHeadline(s.rendered, c.issuer) : []));
   // One reason per rule is enough for a reader, and a block says it already.
   const blocked = new Set(found.filter((f) => f.level === "block").map((f) => f.rule));
   return found.filter((f, i) => (f.level === "block" ? found.findIndex((g) => g.rule === f.rule && g.reason === f.reason) === i : !blocked.has(f.rule)));
 }
+
+/** "‹0› points the same way", "‹0› clearly points to": the verb. */
+const POINTS_VERB = /^\s*points? (?:(?:\w+ly|also|instead|still|even) )?(?:(?:to|towards?|at|out|away|beyond|back|elsewhere|upwards?|downwards?)\b|(?:in )?(?:the|that|this|an?|its|our) (?:[\w-]+ )?(?:way|direction|path|picture|conclusion|side)\b|in favou?r\b)/i;
+/** Points as a unit: at the end of a phrase or before "of" beside any figure, and beside a percentage wherever it is no verb. */
+const pointsUnit = (after: string, atom: Atom) => !POINTS_VERB.test(after) && (atom.unit === "percent" ? /^\s*points?\b/i : /^\s*points?(?:\s*(?:[.,;:!?)]|$)| of\b)/i).test(after);
 
 /** A unit or sign written again beside a figure that carries it. */
 function units(s: Sentence, c: Context): Any[] {
@@ -402,7 +424,7 @@ function units(s: Sentence, c: Context): Any[] {
     const what = /[$€£]\s*$|\b(?:USD|US\$)\s*$/.test(before) ? "carries its own currency sign"
       : /(?:^|[\s(])[-−+]$|\b(?:is|are|was|were|be|of|at|to|equals?)\s+[-−–+]\s*$|\b(?:minus|plus)\s+$/i.test(before) || (/(?:\b(?:is|are|was|were|of|at|to)|[:=])\s*\($/.test(before) && /^\)/.test(after)) ? "carries its own sign; brackets or a minus make it negative"
       : /^[A-Za-z0-9%$]/.test(after) ? "runs into the next word"
-      : /^\s*(?:%|percent\b|per cent\b|pct\b|percentage points?\b|pp\b|(?:basis )?points?\b(?! (?:to|towards?|at|out|away|beyond)\b)|bps\b|million\b|billion\b|trillion\b|thousand\b|mn\b|bn\b|x\b|times\b|dollars?\b|usd\b)/i.test(after) || (atom.unit === "years" && /^\s*years?\b/i.test(after)) ? "carries its own unit"
+      : /^\s*(?:%|percent\b|per cent\b|pct\b|(?:percentage|basis) points?\b|pp\b|bps\b|million\b|billion\b|trillion\b|thousand\b|mn\b|bn\b|x\b|times\b|dollars?\b|usd\b)/i.test(after) || pointsUnit(after, atom) || (atom.unit === "years" && /^\s*years?\b/i.test(after)) ? "carries its own unit"
       : /^\s*‹\d+›/.test(after) ? "runs into the next figure" : null;
     return what ? [{ level: "block", rule: "unit", reason: `{${c.ids.name(atom.key)}} is "${atom.text}" and ${what}: write the slot alone, with words between figures.` }] : [];
   });
@@ -502,7 +524,7 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   if (limits.length && !kept.length) add("caveats", "caveats", `No caveats: give at least one of the limitations, ${limits.map((x) => `[${x}]`).join(", ")}, as its citation alone.`);
   if (kept.length > most) add("caveats", "caveats", `${kept.length} caveats: give at most ${most}, the ones that matter.`);
 
-  if (own < (saved ? SLOT_SHAPE.minWordsSaved : SLOT_SHAPE.minWords) || own > SLOT_SHAPE.maxWords) add("length", "memo", `${own} words of your own: write ${SLOT_SHAPE.targetWords[0]} to ${SLOT_SHAPE.targetWords[1]} (headline, summary, headings and paragraphs; what code prints is not counted).`);
+  if (own < (saved ? SLOT_SHAPE.minWordsSaved : SLOT_SHAPE.minWords) || own > SLOT_SHAPE.maxWords) add("length", "memo", `${own} words of your own: write ${SLOT_SHAPE.targetWords[0]} to ${SLOT_SHAPE.targetWords[1]}, ${SLOT_SHAPE.paragraphWords[0]} to ${SLOT_SHAPE.paragraphWords[1]} a paragraph (headline, summary, headings and paragraphs count; what code prints does not).`);
   const printedCaveats = kept.map((keys) => keys.map((k) => c.printed.get(k)).join(" "));
   const memo: Memo = assemble(texts.rendered, draft, printedCaveats);
   // The shape a published memo is held to (checks.ts), on the memo as it would publish, so a memo that passes here never
