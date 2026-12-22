@@ -27,11 +27,10 @@ import type { FilingRegister } from "../../src/data/universe/filingHolds";
 import { readMemoBasis } from "../../src/workspace/memoBasis";
 import { upCents } from "./budget";
 import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, recordsOf, settleName, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
-import { laneConfig, reviewEfforts, type LaneConfig } from "./config";
+import { laneConfig, type LaneConfig } from "./config";
 import { paidAI } from "../refresh/policy";
 import { assemble, BATCH_WINDOW_MS, batchRecordProblem, batchRequestsProblem, collectReviewBatch, draft, pendingResult, plan, review, submitReviewBatch, writeRewritten, type DraftState, type LaneResult,
   type Plan, type ReviewBatch, type ReviewState, type StaleList } from "./lane";
-import { pilotMarkdown } from "./pilot";
 import { readMemoSet, type MemoSet } from "../../src/workspace/memoSet";
 import { batchDrafter, batchFailure, sdkBatches } from "./providers/anthropic";
 import { fetchBatches, responsesReviewer } from "./providers/openai";
@@ -182,7 +181,7 @@ type SavedPlan = Plan & { config: LaneConfig; keys?: { anthropic: boolean; opena
 /**
  * The plan and drafts a run left with its batch, or null when they cannot be read or do not agree with each other and
  * with the ledger: the batch record must be in the form the lane writes, for that run and attempt, with each request's
- * custom_id its own; the plan's reviewer, effort, comparison effort and month the batch's; every request exactly one
+ * custom_id its own; the plan's reviewer, effort and month the batch's; every request exactly one
  * the plan and drafts make, its digest and its own ceiling recomputed from the text it reviewed (`batchRequestsProblem`);
  * and the drafts' spend and the requests' ceilings must add up to what the run counted in the ledger for that batch.
  * Not a full schema of the plan and drafts: assemble checks each memo again, down to the digest each verdict was given for.
@@ -196,7 +195,6 @@ function pendingState(folder: string, ref: { run: number; attempt: number }, cou
     const held = batch.requests.reduce((sum, r) => sum + r.ceiling, 0);
     const ok = plan.decision === "go" && plan.month === batch.month && Array.isArray(plan.jobs) && Array.isArray(plan.planted) && plan.config?.reviewer?.price &&
       plan.config.reviewer.mode === "batch" && plan.config.reviewer.model === batch.model && plan.config.reviewer.effort === batch.effort &&
-      (plan.config.compare ?? null) === (batch.compare ?? null) &&
       Array.isArray(drafts.records) && Number.isFinite(drafts.spent) && drafts.spent >= 0 &&
       counted.pending !== undefined && upCents(drafts.spent + held) === counted.pending && counted.batch === batch.batch &&
       batchRequestsProblem(plan, drafts, batch, plan.config.reviewer) === null;
@@ -285,10 +283,9 @@ async function collectFindStep() {
  * pull request with its memos exists, or after assemble when those memos publish nothing, with the reasons. A run
  * that fails between the two leaves the batch unsettled, and the next run collects it again.
  */
-function settle(month: string, target: { run: number; attempt: number; batch: string | null }, cents: number, note: string, mode: "plan" | "assemble",
-  byEffort?: ReviewState["byEffort"]) {
+function settle(month: string, target: { run: number; attempt: number; batch: string | null }, cents: number, note: string, mode: "plan" | "assemble") {
   const name = settleName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", target, cents);
-  write("settle.json", { name, settled: { run: target.run, attempt: target.attempt, batch: target.batch }, cents, note, ...(byEffort ? { byEffort } : {}) });
+  write("settle.json", { name, settled: { run: target.run, attempt: target.attempt, batch: target.batch }, cents, note });
   output("settle", name);
   output("mode", mode);
 }
@@ -329,7 +326,7 @@ async function collectReadStep() {
   write("collected.json", { run: String(found.target.run), attempt: String(found.target.attempt), batch: batch.batch });
   const total = found.drafts.spent + reviews.spent;
   summary(`**Memo lane: collected review batch ${batch.batch}** from run ${found.target.run} (sent ${batch.submitted}, ${batch.status}). That run cost ${money(total)}: drafts ${money(found.drafts.spent)}, reviews ${money(reviews.spent)}${unknownNote(reviews.unknown)}.${batch.mismatch ? " " + batch.mismatch + "." : ""} Its ledger count is settled at that once its memos are proposed, or found to publish nothing.`);
-  settle(found.month, { ...found.target, batch: found.batch.batch }, upCents(total), "collected", "assemble", reviews.byEffort);
+  settle(found.month, { ...found.target, batch: found.batch.batch }, upCents(total), "collected", "assemble");
 }
 
 async function planStep() {
@@ -374,9 +371,6 @@ async function planStep() {
   ];
   // A price below its verified rate is used only by override, and every plan says so.
   for (const note of config.overrides) lines.push(`**Price override:** ${note}.`);
-  if (result.decision === "go" && config.compare) {
-    lines.push(`**Comparison pilot:** every memo and planted fault is reviewed twice in one batch, at ${config.reviewer.effort} effort (which alone decides publication) and at ${config.compare} effort (recorded and never acted on). Both reviews are reserved in full, so the ${money(config.runCap)} pilot cap admits ${result.jobs.length} memo(s) and ${reviewEfforts(config).length * (result.jobs.length + result.planted.length)} reviews.`);
-  }
   if (result.decision === "go") {
     lines.push(`Attempting ${result.jobs.length} memo(s) and 3 planted faults. The most the first attempts could cost: ${money(result.ceiling)}. This run may spend up to ${money(result.allowance!.dollars)} (run cap ${money(config.runCap)}, month cap ${money(config.monthCap)}, spent this month ${money(result.allowance!.monthToDate)}).`);
   }
@@ -422,13 +416,12 @@ async function reviewStep() {
       { deadline, run, attempt, now: clock, save: (b) => write("review-batch.json", b) });
     write("review-batch.json", batch);
     if (!reviews) {
-      summary(`**Review:** batch ${batch.batch} (${batch.requests.length} reviews, ${p.config.reviewer.effort} effort${batch.compare ? ` and ${batch.compare} for comparison` : ""}) had not ended by the deadline; it is left running and a later run collects it. Until then each review counts at its ceiling.`);
+      summary(`**Review:** batch ${batch.batch} (${batch.requests.length} reviews, ${p.config.reviewer.effort} effort) had not ended by the deadline; it is left running and a later run collects it. Until then each review counts at its ceiling.`);
       return;
     }
     write("reviews.json", reviews);
     const verdicts = reviews.records.filter((r) => !r.planted && r.verdict).map((r) => r.verdict!.verdict);
-    const compared = reviews.comparison ? ` The ${reviews.comparison.effort}-effort comparison reviews are in the same batch and the cost; assemble reports them.` : "";
-    summary(`**Review (batch ${batch.batch ?? "not created"}, ${p.config.reviewer.effort} effort):** ${verdicts.filter((v) => v === "approve").length} approved, ${verdicts.filter((v) => v === "edits").length} with edits, ${verdicts.filter((v) => v === "reject").length} rejected. Cost ${money(reviews.spent)} from the API's usage${unknownNote(reviews.unknown)}.${batch.failure ? " " + batch.failure.message + "." : ""}${compared}`);
+    summary(`**Review (batch ${batch.batch ?? "not created"}, ${p.config.reviewer.effort} effort):** ${verdicts.filter((v) => v === "approve").length} approved, ${verdicts.filter((v) => v === "edits").length} with edits, ${verdicts.filter((v) => v === "reject").length} rejected. Cost ${money(reviews.spent)} from the API's usage${unknownNote(reviews.unknown)}.${batch.failure ? " " + batch.failure.message + "." : ""}`);
     return;
   }
   const state = await review(p, drafts, stale.rewrite, p.config, responsesReviewer(p.config.reviewer, key), { deadline, now: clock });
@@ -472,11 +465,6 @@ async function assembleStep() {
   const result = await assemble({ plan: p, drafts, reviews, stale, saved: set.saved, config: p.config, savedOn: clock().toISOString().slice(0, 10),
     collected: collected ? { run: collected.run, attempt: collected.attempt } : null });
   write("result.json", { ...result, base: env.GITHUB_SHA ?? null, run: env.GITHUB_RUN_ID ?? null });
-  // A comparison pilot's report, as its own record for the run's artifact: tickers, verdicts, rule numbers and measures only.
-  if (result.pilot) {
-    write("pilot-report.json", { ...result.pilot, run: env.GITHUB_RUN_ID ?? null, attempt: env.GITHUB_RUN_ATTEMPT ?? null, collected: result.review.collected });
-    writeFileSync(file("pilot-report.md"), pilotMarkdown(result.pilot));
-  }
   // Only the rewritten set is written; the historical set never changes.
   if (result.decision === "publish") writeFileSync(REWRITTEN_MEMOS, writeRewritten(set.historical, set.rewritten, result.records));
   summary(resultSummary(result));
@@ -544,19 +532,13 @@ async function ledgerStep(kind: string) {
   const drafts = stateOf<DraftState>("drafts.json");
   const reviews = stateOf<ReviewState>("reviews.json");
   const running = leftRunning();
-  const reviewer = { model: p.config.reviewer.model, effort: p.config.reviewer.effort, mode: p.config.reviewer.mode, ...(p.config.compare ? { compare: p.config.compare } : {}) };
+  const reviewer = { model: p.config.reviewer.model, effort: p.config.reviewer.effort, mode: p.config.reviewer.mode };
   if (running && drafts) {
     // The batch is still running: its reviews count at their ceilings until a later run collects it and settles.
     const held = running.requests.reduce((sum, r) => sum + r.ceiling, 0);
     const total = drafts.spent + held;
-    // A comparison pilot's batch holds each effort's reviews at their ceilings, split here; the total is the ledger's.
-    const byEffort = running.compare ? [running.effort, running.compare].map((effort) => {
-      const mine = running.requests.filter((r) => (r.effort ?? running.effort) === effort);
-      return { effort, requests: mine.length, held: mine.reduce((sum, r) => sum + r.ceiling, 0) };
-    }) : null;
     write("actual.json", { kind: "pending", month: p.month, run, attempt, drafts: drafts.spent, reviews: held, total, reviewer, batch: running.batch,
-      usage: { drafts: drafts.usage, reviews: null }, unknown: { drafts: drafts.unknown, reviews: { requests: running.requests.length, dollars: held } },
-      ...(byEffort ? { byEffort } : {}) });
+      usage: { drafts: drafts.usage, reviews: null }, unknown: { drafts: drafts.unknown, reviews: { requests: running.requests.length, dollars: held } } });
     output("actual", ledgerName(p.month, run, attempt, "pending", upCents(total), running.batch));
     output("pending", "true");
     return;
@@ -569,11 +551,9 @@ async function ledgerStep(kind: string) {
   // Requests of unknown billing (counted at their ceilings) may still bill after the run: the ledger keeps them in the
   // next month too for a day, as it does a pending batch.
   const recorded = (drafts?.unknown?.requests ?? 0) + (reviews?.unknown?.requests ?? 0) > 0 ? "unknown" : "actual";
-  // A comparison pilot's reviews, split by effort: what each cost, its reported usage and its requests of unknown billing.
-  const byEffort = p.config.compare && reviews?.byEffort ? reviews.byEffort : null;
   write("actual.json", { kind: recorded, month: p.month, run, attempt, drafts: drafts?.spent ?? 0, reviews: reviews?.spent ?? 0, total, reviewer,
     batch: reviews?.batch ?? null, usage: { drafts: drafts?.usage ?? null, reviews: reviews?.usage ?? null },
-    unknown: { drafts: drafts?.unknown ?? null, reviews: reviews?.unknown ?? null }, ...(byEffort ? { byEffort } : {}) });
+    unknown: { drafts: drafts?.unknown ?? null, reviews: reviews?.unknown ?? null } });
   output("actual", ledgerName(p.month, run, attempt, recorded, upCents(total)));
 }
 

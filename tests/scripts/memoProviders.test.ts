@@ -198,13 +198,13 @@ describe("memo lane: Anthropic batch drafter", () => {
 const verdict = { verdict: "approve", rules: [], reasons: ["Supported"], edits: [] };
 const body = (overrides: object = {}) => ({
   status: "completed",
-  reasoning: { effort: "medium", summary: null },
+  reasoning: { effort: "low", summary: null },
   output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text: JSON.stringify(verdict) }] }],
   usage: { input_tokens: 6000, output_tokens: 2000 },
   ...overrides,
 });
-/** Request ids as a batch sends them, each at the reviewer's medium effort. */
-const sentAt = (ids: string[], effort: Effort = "medium") => new Map(ids.map((id) => [id, effort]));
+/** Request ids as a batch sends them, each at the reviewer's low effort. */
+const sentAt = (ids: string[], effort: Effort = "low") => new Map(ids.map((id) => [id, effort]));
 const respond = (status: number, json: unknown) => new Response(typeof json === "string" ? json : JSON.stringify(json), { status, headers: { "content-type": "application/json" } });
 
 describe("memo lane: OpenAI Responses reviewer", () => {
@@ -218,9 +218,9 @@ describe("memo lane: OpenAI Responses reviewer", () => {
   });
 
   it("rejects a synchronous answer at another effort than the one asked for, or none reported, with unknown billing", async () => {
-    for (const reasoning of [{ effort: "low" }, { effort: "high" }, { effort: null }, {}, null, "medium", undefined]) {
+    for (const reasoning of [{ effort: "medium" }, { effort: "high" }, { effort: null }, {}, null, "low", undefined]) {
       const reviewer = responsesReviewer(cfg.reviewer, "mock", async () => respond(200, { ...body({ model: REVIEW_SNAPSHOT }), reasoning }));
-      expect(await reviewer.review(job)).toEqual({ id: "m001", ok: false, kind: "mismatch", message: "The review did not run at medium effort", usage: null });
+      expect(await reviewer.review(job)).toEqual({ id: "m001", ok: false, kind: "mismatch", message: "The review did not run at low effort", usage: null });
     }
   });
 
@@ -244,7 +244,7 @@ describe("memo lane: OpenAI Responses reviewer", () => {
     expect(seen[0]!.url).toBe("https://api.openai.com/v1/responses");
     const sent = JSON.parse(String(seen[0]!.init.body));
     expect(sent).toEqual({
-      model: "gpt-6.3-astra", instructions: "REVIEW", input: "MEMO", reasoning: { effort: "medium" }, max_output_tokens: 25000, store: false,
+      model: "gpt-6.3-astra", instructions: "REVIEW", input: "MEMO", reasoning: { effort: "low" }, max_output_tokens: 25000, store: false,
       prompt_cache_options: { mode: "explicit" },
       text: { format: { type: "json_schema", name: "memo_review", strict: true, schema: VERDICT_JSON_SCHEMA } },
     });
@@ -347,7 +347,7 @@ describe("memo lane: OpenAI Batch API", () => {
   it("writes each review as a Responses request line, matched back by its id", () => {
     const line = JSON.parse(batchLine(cfg.reviewer, { id: "m007", system: "REVIEW", user: "MEMO" }));
     expect(line).toEqual({ custom_id: "m007", method: "POST", url: "/v1/responses", body: {
-      model: "gpt-6.3-astra", instructions: "REVIEW", input: "MEMO", reasoning: { effort: "medium" }, max_output_tokens: 25000, store: false,
+      model: "gpt-6.3-astra", instructions: "REVIEW", input: "MEMO", reasoning: { effort: "low" }, max_output_tokens: 25000, store: false,
       prompt_cache_options: { mode: "explicit" }, text: { format: { type: "json_schema", name: "memo_review", strict: true, schema: VERDICT_JSON_SCHEMA } } } });
   });
 

@@ -2,8 +2,8 @@
 // MEMO LANE: SETTINGS
 // Which models draft and review a stale memo, how hard they think, what they
 // cost and how much one run and one month may spend. Code holds the models and
-// the defaults; the owner sets the switch, the caps, the pilot, the reviewer's
-// effort, review mode and price as repository variables (docs/memos.md, "Memo
+// the defaults; the owner sets the switch, the caps, the pilot, the review
+// mode and the reviewer's price as repository variables (docs/memos.md, "Memo
 // lane"). Pure: no network here.
 // =============================================================================
 
@@ -21,7 +21,8 @@ import { VERDICT_JSON_SCHEMA } from "./review";
 export interface Price { input: number; output: number; cache?: { read: number; write: number } }
 
 export type Effort = "low" | "medium" | "high";
-export const EFFORTS: readonly Effort[] = ["low", "medium", "high"];
+/** The one effort whose review decides a memo (owner, Dec 21, 2026). No setting changes it. */
+export const DECIDING_EFFORT = "low" satisfies Effort;
 /** batch: OpenAI's Batch API at half price, collected by this run or a later one. sync: one Responses request each. */
 export type ReviewMode = "batch" | "sync";
 
@@ -44,7 +45,7 @@ export interface Reviewer {
   model: string;
   label: string;
   /** Recorded with every review, in the ledger and in the status. */
-  effort: Effort;
+  effort: typeof DECIDING_EFFORT;
   mode: ReviewMode;
   /** Reasoning counts towards it. The reservation for each review uses it in full. */
   maxOutputTokens: number;
@@ -64,11 +65,6 @@ export interface LaneConfig {
   overrides: string[];
   /** A small first run that measures the reviewer: the run cap at most PILOT_RUN_CAP and at most PILOT_MEMOS memos. */
   pilot: boolean;
-  /**
-   * A comparison pilot: each memo is also reviewed at this effort, in the same batch, recorded and never acted on. Null
-   * outside one. Only a batch pilot takes it, and never at the reviewer's own effort.
-   */
-  compare: Effort | null;
   drafter: Drafter;
   reviewer: Reviewer;
   /** Dollars. A run stops before any call that could take it past either cap. */
@@ -90,12 +86,12 @@ export interface LaneConfig {
 }
 
 /**
- * Owner decisions of Dec 2026: Claude Sonnet 5.6 drafts at medium effort through Batches; Astra 6.3 reviews at medium
- * effort (configurable, for a later medium-against-high pilot) through OpenAI's Batch API at half price.
+ * Owner decisions of Dec 2026: Claude Sonnet 5.6 drafts at medium effort through Batches; Astra 6.3 reviews at low
+ * effort (Dec 21, 2026; docs/memos.md, "Reviewer effort") through OpenAI's Batch API at half price. The low review
+ * alone decides: no memo is reviewed twice.
  */
 export const DRAFTER_MODEL = "claude-sonnet-5-6";
 export const REVIEWER_MODEL = "gpt-6.3-astra";
-export const DEFAULT_REVIEWER_EFFORT: Effort = "medium";
 export const DEFAULT_REVIEW_MODE: ReviewMode = "batch";
 /** OpenAI's Batch price for gpt-6.3-astra, per million tokens: half of the standard 8/40. */
 export const DEFAULT_REVIEWER_PRICE = `${REVIEWER_MODEL}:4/20`;
@@ -166,38 +162,14 @@ function choice<T extends string>(text: string | undefined, allowed: readonly T[
   return value as T;
 }
 
-/** The one comparison the pilot runs: medium effort decides publication, and low is reviewed alongside, for comparison only. */
-export const PILOT_COMPARISON = { decides: "medium", compared: "low" } as const;
-
-/**
- * DEEPVALUE_MEMO_PILOT_COMPARE: the second effort a comparison pilot reviews each memo at, or null when unset. Parsed as
- * strictly as the pilot switch, and refused outside a batch pilot and for any pair but low compared against a medium
- * reviewer: a comparison never runs, runs the other way round, or silently stops running, by accident.
- */
-function comparison(env: NodeJS.ProcessEnv, pilot: boolean, mode: ReviewMode, effort: Effort): Effort | null {
-  const value = env.DEEPVALUE_MEMO_PILOT_COMPARE?.trim();
-  if (!value) return null;
-  const compare = choice(value, EFFORTS, effort, "DEEPVALUE_MEMO_PILOT_COMPARE");
-  if (!pilot) throw new Error("DEEPVALUE_MEMO_PILOT_COMPARE is only valid in a pilot: set DEEPVALUE_MEMO_PILOT to true, or clear it");
-  if (mode !== "batch") throw new Error("DEEPVALUE_MEMO_PILOT_COMPARE needs batch reviews: both efforts go in the same batch");
-  if (compare !== PILOT_COMPARISON.compared || effort !== PILOT_COMPARISON.decides) {
-    throw new Error(`DEEPVALUE_MEMO_PILOT_COMPARE compares ${PILOT_COMPARISON.compared} effort against a ${PILOT_COMPARISON.decides}-effort reviewer only: set it to ${PILOT_COMPARISON.compared}, with DEEPVALUE_MEMO_REVIEWER_EFFORT ${PILOT_COMPARISON.decides} or unset (it is ${effort})`);
-  }
-  return compare;
-}
-
-/** The efforts each memo is reviewed at: the reviewer's own, which governs publication, then any comparison effort. */
-export const reviewEfforts = (config: Pick<LaneConfig, "reviewer" | "compare">): Effort[] =>
-  config.compare ? [config.reviewer.effort, config.compare] : [config.reviewer.effort];
-
 export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
   const policy = paidAI(env);
   const drafterPrice = listPrice(DRAFTER_MODEL);
   const mode = choice(env.DEEPVALUE_MEMO_REVIEW_MODE, ["batch", "sync"] as const, DEFAULT_REVIEW_MODE, "DEEPVALUE_MEMO_REVIEW_MODE");
-  const effort = choice(env.DEEPVALUE_MEMO_REVIEWER_EFFORT, EFFORTS, DEFAULT_REVIEWER_EFFORT, "DEEPVALUE_MEMO_REVIEWER_EFFORT");
+  // The setting is read so that a value left in it stops the lane, and is never taken for a change of who decides.
+  const effort = choice(env.DEEPVALUE_MEMO_REVIEWER_EFFORT, [DECIDING_EFFORT], DECIDING_EFFORT, "DEEPVALUE_MEMO_REVIEWER_EFFORT");
   // Like a cap, a malformed pilot switch is never read as off.
   const pilot = choice(env.DEEPVALUE_MEMO_PILOT, ["true", "false"] as const, "false", "DEEPVALUE_MEMO_PILOT") === "true";
-  const compare = comparison(env, pilot, mode, effort);
   const runCap = dollars(env.DEEPVALUE_MEMO_RUN_CAP_USD, DEFAULT_RUN_CAP, "DEEPVALUE_MEMO_RUN_CAP_USD");
   // DEEPVALUE_MEMO_REVIEWER_PRICE is always the Batch price, whatever the mode, so switching to synchronous reviews
   // can never price them at the Batch discount: they reserve and count at twice it.
@@ -220,7 +192,6 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
     reason: policy.reason,
     overrides,
     pilot,
-    compare,
     drafter: {
       model: DRAFTER_MODEL, label: "Claude Sonnet 5.6", effort: "medium", maxTokens: 16_000,
       // Cache reads and writes as the app's own list prices give them (src/ai/spend.ts): for Sonnet 5.6, 5% and 1.25 times.

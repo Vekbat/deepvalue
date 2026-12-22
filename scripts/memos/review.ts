@@ -109,14 +109,19 @@ export function reviewUserMessage(evidence: { company: string; ticker: string; a
 export function readVerdict(raw: unknown): { ok: true; verdict: Verdict } | { ok: false; reason: string } {
   const parsed = VerdictSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "The review was not in the form asked for" };
-  const verdict = parsed.data;
-  if (verdict.verdict === "approve" && verdict.edits.length) return { ok: false, reason: "An approval with edits" };
-  if (verdict.verdict === "approve" && verdict.rules.length) return { ok: false, reason: "An approval that names a broken rule" };
-  if (verdict.verdict === "edits" && !verdict.edits.length) return { ok: false, reason: "An edits verdict with no edits" };
-  if (verdict.verdict === "reject" && !verdict.rules.length) return { ok: false, reason: "A rejection that names no broken rule" };
-  if (verdict.verdict === "reject" && verdict.edits.length) return { ok: false, reason: "A rejection with edits" };
-  if (new Set(verdict.rules).size !== verdict.rules.length) return { ok: false, reason: "A rule named twice" };
-  return { ok: true, verdict };
+  const problem = verdictProblem(parsed.data);
+  return problem ? { ok: false, reason: problem } : { ok: true, verdict: parsed.data };
+}
+
+/** Why a verdict contradicts its own edits or rules, or null. */
+export function verdictProblem(verdict: { verdict: "approve" | "edits" | "reject"; rules: readonly number[]; edits: readonly unknown[] }): string | null {
+  if (verdict.verdict === "approve" && verdict.edits.length) return "An approval with edits";
+  if (verdict.verdict === "approve" && verdict.rules.length) return "An approval that names a broken rule";
+  if (verdict.verdict === "edits" && !verdict.edits.length) return "An edits verdict with no edits";
+  if (verdict.verdict !== "approve" && !verdict.rules.length) return `${verdict.verdict === "reject" ? "A rejection" : "An edits verdict"} that names no broken rule`;
+  if (verdict.verdict === "reject" && verdict.edits.length) return "A rejection with edits";
+  if (new Set(verdict.rules).size !== verdict.rules.length) return "A rule named twice";
+  return null;
 }
 
 /**

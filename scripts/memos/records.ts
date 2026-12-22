@@ -9,6 +9,7 @@
 // =============================================================================
 
 import { z } from "zod";
+import { DECIDING_EFFORT } from "./config";
 import { settlements, type LedgerRun } from "./ledger";
 
 /** `memo-result-<run>-<attempt>`: a lane run's plan and result, for the status report. */
@@ -86,15 +87,21 @@ export type ResultRecord = z.infer<typeof ResultRecord>;
 /** The part of a lane run's plan the status reads: which keys it found. */
 export const PlanKeys = z.object({ keys: z.object({ anthropic: z.boolean(), openai: z.boolean() }) });
 
-/** The review batch a run left running, as it saved it (scripts/memos/lane.ts, ReviewBatch). */
+/** A field no record of ours has. An unknown field is dropped on reading; one that says another review decides is refused. */
+const foreign = z.never().optional();
+const deciding = z.literal(DECIDING_EFFORT);
+
+/**
+ * The review batch a run left running, as it saved it (scripts/memos/lane.ts, ReviewBatch). Its reviews decide, so it
+ * ran at the deciding effort, and nothing in it may say otherwise: a request at another effort, or a comparison run.
+ */
 export const PendingBatchRecord = z.object({
   schema: z.literal(1), run: z.string(), attempt: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/), submitted: z.iso.datetime(),
-  model: z.string(), effort, compare: effort.optional(),
+  model: z.string(), effort: deciding, compare: foreign,
   created: z.literal("yes"), inputFile: z.string().min(1), batch: z.string().regex(/^batch_[A-Za-z0-9]+$/), status: z.string().nullable(),
-  // `effort` marks a comparison pilot's second review of a memo (scripts/memos/lane.ts, BatchRequest).
   requests: z.array(z.object({ id: z.string(), ticker: z.string(), planted: z.boolean(), ceiling: money, digest: z.string().regex(/^[a-f0-9]{64}$/),
-    customId: z.string().min(1), effort: effort.optional() })).min(1),
+    customId: z.string().min(1), effort: deciding.optional(), compare: foreign })).min(1),
   unsent: z.array(z.object({ id: z.string(), ticker: z.string(), planted: z.boolean(), status: z.literal("failed"),
-    attempts: z.array(z.object({ kind: z.string(), detail: z.array(z.string()) })), effort: effort.optional() })),
+    attempts: z.array(z.object({ kind: z.string(), detail: z.array(z.string()) })), effort: deciding.optional() })),
   failure: z.object({ kind: z.string(), message: z.string() }).optional(),
 });

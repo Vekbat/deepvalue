@@ -123,18 +123,18 @@ const STOP_REASONS: ReadonlySet<string> = new Set(["end_turn", "refusal", "max_t
 /** Whether an answer came from the model asked: the model itself or one of its dated snapshots. */
 export const fromModel = (got: unknown, model: string) => typeof got === "string" && (got === model || got.startsWith(model + "-"));
 
+/** The Messages request for one draft: what a batch entry carries. */
+export const draftParams = (drafter: Drafter, job: Job) => ({
+  model: drafter.model,
+  max_tokens: drafter.maxTokens,
+  system: job.system,
+  output_config: { effort: drafter.effort, format: job.form ? { type: "json_schema" as const, schema: job.form.schema as Record<string, unknown> } : MEMO_FORMAT },
+  messages: [{ role: "user" as const, content: job.user }],
+});
+
 export function batchDrafter(batches: BatchClient, drafter: Drafter, options: BatchOptions = {}): DraftProvider {
   return {
-    draft: (jobs: readonly Job[], deadline: Date) => runBatch(batches, jobs.map((job) => ({
-      custom_id: job.id,
-      params: {
-        model: drafter.model,
-        max_tokens: drafter.maxTokens,
-        system: job.system,
-        output_config: { effort: drafter.effort, format: MEMO_FORMAT },
-        messages: [{ role: "user", content: job.user }],
-      },
-    })), deadline, options, "drafting"),
+    draft: (jobs: readonly Job[], deadline: Date) => runBatch(batches, jobs.map((job) => ({ custom_id: job.id, params: draftParams(drafter, job) })), deadline, options, "drafting"),
   };
 }
 

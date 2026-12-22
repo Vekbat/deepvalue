@@ -129,7 +129,7 @@ export function responsesBody(reviewer: Reviewer, job: Job) {
     store: false,
     // Explicit mode with no breakpoints: no prompt caching and no cache writes (each prompt is unique to its memo).
     prompt_cache_options: { mode: "explicit" },
-    text: { format: { type: "json_schema", name: "memo_review", strict: true, schema: VERDICT_JSON_SCHEMA } },
+    text: { format: { type: "json_schema", name: job.form?.name ?? "memo_review", strict: true, schema: job.form?.schema ?? VERDICT_JSON_SCHEMA } },
   };
 }
 
@@ -229,8 +229,7 @@ export function batchMismatch(found: OpenAIBatch, sent: SentBatch): string | nul
 export const fromModel = (body: ResponseBody, model: string) => typeof body.model === "string" && (body.model === model || body.model.startsWith(model + "-"));
 /**
  * Whether a response says it ran at the reasoning effort its request asked for. The effort is part of each request's
- * digest, so a verdict from another effort (a comparison pilot's other review of the same memo, say) is not the one
- * that request's custom_id names.
+ * digest, so a verdict from another effort, or from one the response does not say, is never used.
  */
 export const atEffort = (body: ResponseBody, effort: Effort) => isObject(body.reasoning) && body.reasoning.effort === effort;
 
