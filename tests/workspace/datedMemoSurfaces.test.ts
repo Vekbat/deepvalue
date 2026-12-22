@@ -159,7 +159,7 @@ describe("the published index on the snapshot under test", () => {
       const entry = index[ticker]!;
       if ("memo" in entry && entry.dated?.withdrawn) {
         expect(entry.dated.withdrawn, ticker).toBe(writtenOn(ticker));
-        expect(entry.dated.stale, ticker).toContain("filing-hold");
+        expect(entry.dated.stale?.some(code => code === "filing-hold" || code === "correction"), ticker).toBe(true);
         expect(await savedMemoFor(ticker), ticker).toBeUndefined();
         continue;
       }

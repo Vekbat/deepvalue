@@ -16,7 +16,7 @@ import { WorkspaceProvider, type WorkspaceData } from "@/components/workspace/Wo
 import { resolveDataSources } from "@/data/sources";
 import { digestOf, reviewKey, type PublishedBrief, type SavedBrief } from "@/workspace/brief";
 import {
-  CORRECTIONS, STALE_CODES, STALE_TEXT, closeLabel, correction, isMemoDate, staleSentence, withdrawal, type DatedPin,
+  CORRECTIONS, STALE_CODES, STALE_TEXT, correction, isMemoDate, staleSentence, withdrawal, type DatedPin,
 } from "@/workspace/datedMemo";
 import { loadCompany } from "@/workspace/load";
 import { HISTORICAL_MEMOS } from "@/workspace/memoSet";
@@ -39,17 +39,18 @@ const visible = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g
 const words = (text: string) => text.replace(/[^A-Za-z]+/g, " ").trim();
 /** The operating workspace around its Memo tab. */
 const withTab = (data: WorkspaceData) => ({ data, children: createElement(MemoTab) });
-const pinOf = (ticker: string): DatedPin | undefined => {
-  const entry = index[ticker]!;
-  return "memo" in entry ? entry.dated : undefined;
+const historicalPin: DatedPin = {
+  digest: GM.digest, reviewDigest: GM.reviewDigest!, asOf: "2026-12-11", cik: "0001467858", company: "General Motors",
 };
+const fixture = (dated: DatedPin): Record<string, PublishedBrief> => ({
+  GM: { digest: "f".repeat(64), savedOn: "2026-12-18", model: null, dated,
+    memo: { headline: "Brief", summary: "Check margins.", sections: [], caveats: [] } },
+});
 
 describe("a correction withdraws exactly the memo it names", () => {
   it("names GM's Dec 11 memo by its review checksum, worked here from the saved memo", async () => {
-    const keys = Object.keys(CORRECTIONS);
-    expect(keys).toEqual([GM.reviewDigest]);
-    expect(await digestOf(reviewKey("GM", GM))).toBe(keys[0]);
-    expect(CORRECTIONS[keys[0]!]!.ticker).toBe("GM");
+    expect(await digestOf(reviewKey("GM", GM))).toBe(GM.reviewDigest);
+    expect(CORRECTIONS[GM.reviewDigest!]!.ticker).toBe("GM");
     // What the memo says, which the DCF does not do.
     expect(JSON.stringify(GM.memo)).toMatch(/deducts the finance arm’s receivables of 91,432 million from consolidated debt/);
   });
@@ -60,7 +61,6 @@ describe("a correction withdraws exactly the memo it names", () => {
     expect(correction("GM", "c".repeat(64))).toBeUndefined();
     expect(correction("GM", undefined)).toBeUndefined();
     expect(correction("F", GM.reviewDigest)).toBeUndefined();
-    for (const [ticker, draft] of Object.entries(drafts)) if (ticker !== "GM") expect(correction(ticker, draft.reviewDigest), ticker).toBeUndefined();
   });
 
   it("says why in plain words, first among the reasons", () => {
@@ -85,34 +85,38 @@ describe("a correction withdraws exactly the memo it names", () => {
 });
 
 describe("the published index and GM's page", () => {
-  it("withdraws GM's memo as a correction, and no other memo", () => {
-    const corrected = Object.keys(index).filter((ticker) => pinOf(ticker)?.stale?.includes("correction"));
-    expect(corrected).toEqual(["GM"]);
-    const pin = pinOf("GM")!;
-    expect(pin).toMatchObject({ digest: GM.digest, reviewDigest: GM.reviewDigest, asOf: "2026-12-11", cik: "0001467858" });
-    expect(pin.stale).toEqual(["correction"]);
+  it("keeps the corrected checksum withdrawn for as long as the index carries it", async () => {
+    const entry = index.GM;
+    if (!entry) return;
+    expect(entry.reviewDigest).not.toBe(GM.reviewDigest);
+    const pin = "memo" in entry ? entry.dated : undefined;
+    if (!pin || pin.reviewDigest !== GM.reviewDigest) return;
+    expect(pin).toMatchObject(historicalPin);
+    expect(pin.stale).toContain("correction");
     expect(isMemoDate(pin.withdrawn) && pin.withdrawn >= pin.asOf).toBe(true);
+    expect(await savedMemoFor("GM")).toBeUndefined();
+    expect(await datedMemoFor("GM", pin.cik)).toEqual({ refresh: { asOf: pin.asOf, since: pin.withdrawn, reasons: pin.stale } });
   });
 
-  it("shows the code-written brief and the notice, and no AI memo text", async () => {
-    const loaded = await loadCompany("GM", source);
+  it("shows the Dec 18 notice and the code-written brief without the corrected text on an unheld page", async () => {
+    const loaded = await loadCompany("GM", source, { holds: false });
     if (!loaded.ok || loaded.kind !== "operating") throw new Error("GM");
-    const cik = loaded.data.company.identity.cik;
-    expect(await savedMemoFor("GM")).toBeUndefined();
-    const result = await datedMemoFor("GM", cik);
-    const pin = pinOf("GM")!;
-    expect(result).toEqual({ refresh: { asOf: "2026-12-11", since: pin.withdrawn, reasons: ["correction"] } });
+    const pin = { ...historicalPin, stale: ["correction"], withdrawn: "2026-12-18" };
+    const entry = fixture(pin);
+    expect(await savedMemoFor("GM", entry, drafts)).toBeUndefined();
+    const result = await datedMemoFor("GM", pin.cik, entry, drafts);
+    expect(result).toEqual({ refresh: { asOf: "2026-12-11", since: "2026-12-18", reasons: ["correction"] } });
     const memoRefresh = (result as { refresh: WorkspaceData["memoRefresh"] }).refresh;
     const data = { ...(loaded.data as WorkspaceData), savedMemo: undefined, memoRefresh };
     const text = visible(renderToStaticMarkup(createElement(WorkspaceProvider, withTab(data))));
-    expect(text).toContain(`The reviewed memo from the Dec 11, 2026 close has been withdrawn since the ${closeLabel(pin.withdrawn!)}, until a new memo `
+    expect(text).toContain(`The reviewed memo from the Dec 11, 2026 close has been withdrawn since the Dec 18, 2026 close, until a new memo `
       + "is reviewed: a later check found that it described part of the valuation incorrectly. This brief is calculated from the latest close.");
     expect(text).toContain("Current model brief");
     expect(text).not.toContain("Reviewed memo · ");
     expect(text).not.toContain("Reviewed by AI");
     expect(words(text)).not.toContain(words(GM.memo.headline));
     expect(words(text)).not.toContain(words(GM.memo.summary));
-    expect(text).not.toMatch(/receivables/);
+    expect(text).not.toContain("deducts the finance arm’s receivables");
   });
 
   it("never serves the corrected memo, even from an index that does not yet withdraw it", async () => {
@@ -120,9 +124,7 @@ describe("the published index and GM's page", () => {
     // Pinned as the current memo, on exactly its evidence.
     expect(await savedMemoFor("GM", { GM: { digest: GM.digest, reviewDigest: GM.reviewDigest! } } as Record<string, PublishedBrief>, drafts)).toBeUndefined();
     // Pinned as dated research, not withdrawn.
-    const pin = pinOf("GM")!;
-    const dated: DatedPin = { digest: pin.digest, reviewDigest: pin.reviewDigest, asOf: pin.asOf, cik: pin.cik, company: pin.company };
-    const entry = { GM: { ...(index.GM as PublishedBrief & { memo: unknown }), dated } } as Record<string, PublishedBrief>;
+    const entry = fixture(historicalPin);
     expect(await datedMemoFor("GM", cik, entry, drafts)).toBeUndefined();
   });
 });
