@@ -12,9 +12,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 
-/** The model used unless ANTHROPIC_MODEL names another. */
-/** The model the evaluation in evals/RESULTS.md was run on, so a copy with only a key set uses what was tested. */
-export const DEFAULT_MODEL = "claude-sonnet-5-5";
+/** The model used unless ANTHROPIC_MODEL names another: the one last checked in evals/README.md, so a copy with only a key set uses what was tested. */
+export const DEFAULT_MODEL = "claude-sonnet-5-6";
 
 type Environment = Record<string, string | undefined>;
 
@@ -81,6 +80,11 @@ export async function askStructured<T>(request: StructuredRequest<T>): Promise<A
     }
     if (message.stop_reason === "max_tokens") {
       return failure("truncated", "The answer was cut off before it was complete. Try again with a shorter text.");
+    }
+
+    // Sonnet 5.6 can stop because its answer never matched the schema (the SDK's types do not list this reason yet).
+    if ((message.stop_reason as string) === "schema_enforcement_failed") {
+      return failure("invalid", "The answer was not in the form asked for. Try again.");
     }
 
     const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");

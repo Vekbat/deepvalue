@@ -25,6 +25,8 @@ These commands test [the validation code](../tests/ai/) and verify the saved mem
 
 The [December 8, 2026 run](RESULTS.md) scored **58 of 58 fields correct** and **zero invented figures**. The app independently located all 17 returned numbers in their quoted passages. The field count includes names, dates, payment types and correctly omitted values.
 
+**December 22, 2026 comparison.** Before the default model moved from Claude Sonnet 5.5 to Claude Sonnet 5.6, both read the same six announcements with the current code. Their scores were the same: **57 of 58 fields correct**, **zero invented figures**, and 10 of 16 returned figures confirmed in their quoted passages. Both left out the Microsoft–Activision transaction value. The confirmed count was lower than on December 8 because the product check, made stricter on December 11, did not accept six passages that state the right figure, such as "values VMware at approximately $61 billion". The check now accepts those wordings. Run again on the same saved answers, it confirms 16 of 16 for both models.
+
 ### What counts as a correct answer?
 
 [The six cases](deals.json) use acquisition announcements filed as Form 8-K exhibits. Each has four descriptive fields and up to six numeric fields. Four cases score ten fields each. Microsoft–Activision scores one transaction value in place of separate enterprise and equity values. Pfizer–Seagen omits the equity-value field from scoring. That gives nine fields for each of those two cases.
@@ -54,6 +56,8 @@ The following are recorded readings from December 8, 2026. The counts measure ho
 | Costco Wholesale · US 10-K, HTML | 2024–26 | 110 of 110 | 34 s · $0.25 |
 | Unilever · IFRS, HTML in 77 parts | 2022–24 | 127 of 127 on the first read | 28–33 s · $0.46 |
 | John Lewis · UK private accounts, PDF | 2024–25 | 68 of 68 after revision | 21 s · $0.33 |
+
+**December 22, 2026 comparison.** Claude Sonnet 5.5 and 5.6 each read Costco's 10-K for the year ended August 30, 2026. Sonnet 5.5 returned 110 figures, all located, in 32 s for about $0.25. Sonnet 5.6 returned the same 110 with the same values and 14 more in 48 s for about $0.28. The app located 122 of its 124 and left out two lease figures it matched to the wrong column.
 
 **Costco.** Of the 106 figures comparable to SEC XBRL, 103 agreed. Three readings used interest income alone from management’s discussion. The corresponding tag also includes other income.
 

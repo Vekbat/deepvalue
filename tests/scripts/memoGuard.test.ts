@@ -270,7 +270,7 @@ describe("memo lane: the spending guard", () => {
   const cfg = config();
 
   it("prices drafts at the in-app list price, halved for Batches, and refuses an unknown model", () => {
-    expect(listPrice("claude-sonnet-5-5")).toMatchObject({ input: 2, output: 10 });
+    expect(listPrice("claude-sonnet-5-6")).toMatchObject({ input: 2, output: 10 });
     expect(listPrice("gpt-6.3-astra")).toBeNull();
     expect(listPrice("constructor")).toBeNull();
     // 1,000 bytes in, plus the schema and framing, at $2 and 16,000 tokens out at $10 per million, halved.
@@ -283,7 +283,7 @@ describe("memo lane: the spending guard", () => {
     // The reviewer's reservation uses its whole 25,000-token output limit, reasoning included.
     expect(cfg.reviewer.maxOutputTokens).toBe(25_000);
     expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.reviewer.overheadTokens) * 4 + 25000 * 20) / 1e6, 12);
-    // Sonnet 5.5 bills a cache read at $0.10 a million, 5% of its input price, not a tenth (re-review): as configured
+    // Sonnet 5.6 bills a cache read at $0.10 a million, 5% of its input price, not a tenth (re-review): as configured
     // and as the fallback for a price without cache multiples.
     expect(cfg.drafter.price!.cache).toEqual({ read: 0.05, write: 1.25 });
     const million = { inputTokens: 1e6, outputTokens: 1e6, cachedInputTokens: 1e6, cacheWriteTokens: 1e6 };
