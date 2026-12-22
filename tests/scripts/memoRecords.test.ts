@@ -318,8 +318,8 @@ describe("memo lane: the collect step", () => {
     none.runs([{ id: 200, created: `${MONTH}-02T10:00:00Z`, artifacts: [ledgerName(MONTH, "200", "1", "actual", 500)] }]);
     const plain = collect(clean, none.bin, { STALE_FILE: join(root, "stale.json") }).find;
     expect(plain.output).toBe("mode=plan\n");
-    // The plan reuses this listing instead of reading every run again.
-    expect(plain.lane("runs.json").runs.map((r: { id: number }) => r.id)).toEqual([200]);
+    // Its listing is not kept: the plan's caps are checked against one of its own.
+    expect(existsSync(join(clean, "lane", "runs.json"))).toBe(false);
   }, 120_000);
 
   it("with the stop switch on or paid AI off, reads no run, no batch and no provider, and settles nothing", async () => {

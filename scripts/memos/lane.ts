@@ -599,8 +599,8 @@ async function readEnded(client: ReviewBatchClient, ended: OpenAIBatch, ids: Rea
   }
   const { outcomes, mismatch } = readBatchRows(files, ids, model);
   if (mismatch) return { outcomes: new Map(), mismatch };
-  // A batch that failed validation ran nothing.
-  if (ended.status === "failed") for (const id of ids.keys()) if (!outcomes.has(id)) outcomes.set(id, { id, ok: false, kind: "invalid-request", message: "The batch failed validation; nothing in it ran", usage: NO_USAGE });
+  // A batch that failed validation ran nothing. One that reports requests completed, or an output file, ran some: what has no line is unknown.
+  if (ended.status === "failed" && !ended.request_counts?.completed && !ended.output_file_id) for (const id of ids.keys()) if (!outcomes.has(id)) outcomes.set(id, { id, ok: false, kind: "invalid-request", message: "The batch failed validation; nothing in it ran", usage: NO_USAGE });
   return { outcomes, mismatch: null };
 }
 

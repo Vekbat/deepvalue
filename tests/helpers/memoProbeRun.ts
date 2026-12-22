@@ -38,15 +38,15 @@ export const answers = (batch: Models["batch"]) => (file: ProbeFile): Models => 
   return { batch, drafts: { default: host, "m002-a1": withSentence("Investors should buy the shares now.") }, verdicts: { default: approved(), ...Object.fromEntries(file.faults.map((_, n) => [`p${n + 1}`, review(`p${n + 1}`)])) } };
 };
 
-/** Plan, reserve, draft and review, as run 400's workflow does. */
-export function probeRun(batch: Models["batch"]) {
-  const run = workflow("400", BY_HAND, answers(batch));
-  run.gh.runs([{ id: 400, created, artifacts: [] }]);
+/** Plan, reserve, draft and review, as the workflow of run 400, or of run `id`, does. */
+export function probeRun(batch: Models["batch"], id = 400) {
+  const run = workflow(String(id), BY_HAND, answers(batch));
+  run.gh.runs([{ id, created, artifacts: [] }]);
   const plan = run.step(["plan"]);
   expect(plan.out.status, plan.out.stderr).toBe(0);
-  expect(plan.output).toMatch(/^go=true\nreserve=memo-ledger-2026-12-r400-a1-reserve-\d+\n$/);
+  expect(plan.output).toMatch(new RegExp(`^go=true\\nreserve=memo-ledger-2026-12-r${id}-a1-reserve-\\d+\\n$`));
   const reserve = plan.lane("reserve.json") as { name: string; probe: true };
-  run.gh.runs([{ id: 400, created, artifacts: [reserve.name] }]);
+  run.gh.runs([{ id, created, artifacts: [reserve.name] }]);
   expect(run.step(["ledger", "confirm"]).output).toBe("confirmed=true\n");
   // Main has moved and nothing says otherwise: the probe reads only its own saved evidence.
   expect(run.step(["guard"]).output).toBe("ok=true\n");

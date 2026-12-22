@@ -49,7 +49,7 @@ export function mockWriter(script: (ticker: string, attempt: number, job: Job) =
   const provider: DraftProvider = { async draft(jobs) {
     batches.push([...jobs]);
     return jobs.map((job): Outcome => {
-      const out = script(companyOf(job), Number(/-a(\d)$/.exec(job.id)![1]), job) ?? host;
+      const out = script(companyOf(job), Number(/-a(\d)(?:-|$)/.exec(job.id)![1]), job) ?? host;
       return "ok" in out ? { ...out, id: job.id } : { id: job.id, ok: true, value: out, usage: usage(6000, 1750) };
     });
   } };

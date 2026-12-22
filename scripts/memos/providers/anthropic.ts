@@ -71,7 +71,8 @@ const known = (word: unknown) => (word === undefined || word === null ? "no reas
 
 /**
  * One batch result as an outcome. A succeeded result is billed, so its usage is kept even when the answer is unusable;
- * an errored, canceled or expired one is not billed (the Batches documentation says so for each). An answer is used
+ * an errored, canceled or expired one is not billed (the Batches documentation says so for each), unless it carries a
+ * usage record all the same: then it contradicts itself, and what it was billed is unknown. An answer is used
  * only if it came from the model asked for and the model finished it: any stop reason but "end_turn" is an answer
  * that was cut off, declined or never completed, whatever its text parses to.
  */
@@ -79,6 +80,8 @@ export function readResult(row: Anthropic.Messages.MessageBatchIndividualRespons
   const id = row.custom_id;
   const fail = (kind: FailureKind, message: string, usage: Usage = NO_USAGE): Outcome => ({ id, ok: false, kind, message, usage });
   const result = row.result as Anthropic.Messages.MessageBatchResult | undefined;
+  // Wherever it stands, and whether or not it can be read.
+  if (result?.type !== "succeeded" && /"usage":(?!null)/.test(JSON.stringify(row))) return fail("errored", "A result that says the request did not run reports usage for it", null);
   switch (result?.type) {
     case "succeeded": {
       const message = result.message;
@@ -122,7 +125,7 @@ export const MESSAGE_BATCH_ID = /^msgbatch_[A-Za-z0-9]{1,120}$/;
 export const fromModel = (got: unknown, model: string) => typeof got === "string" && (got === model || (got.startsWith(model + "-") && /^\d{8}$/.test(got.slice(model.length + 1))));
 
 /** The Messages request for one draft: what a batch entry carries. */
-export const draftParams = (drafter: Drafter, job: Job) => ({
+export const draftParams = (drafter: Pick<Drafter, "model" | "maxTokens" | "effort">, job: Job) => ({
   model: drafter.model,
   max_tokens: drafter.maxTokens,
   system: job.system,

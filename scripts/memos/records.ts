@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { DECIDING_EFFORT } from "./config";
 import { recordsOf, settlements, type LedgerRun } from "./ledger";
+import { verdictOf } from "./probe";
 
 /** `memo-result-<run>-<attempt>`: a lane run's plan and result, for the status report. */
 export const resultArtifact = (run: string | number, attempt: string | number) => `memo-result-${run}-${attempt}`;
@@ -68,7 +69,7 @@ const effort = z.enum(["low", "medium", "high"]);
 
 const providerCost = z.object({ reserved: money, spent: money, unusable: money, unknown: money });
 const release = z.object({ snapshot: z.string(), close: z.string() });
-/** A probe's report (scripts/memos/probe.ts), as the status shows it. */
+/** A probe's report (scripts/memos/probe.ts), as the status shows it. One whose verdict is not the one its own measures give is not read at all. */
 const ProbeRecord = z.object({
   state: z.enum(["reviewed", "pending"]), verdict: z.enum(["go", "probe again", "stop", "not measured"]),
   measures: z.array(z.object({ name: z.string(), value: z.string(), band: z.enum(["go", "probe again", "stop", "not measured"]) })),
@@ -81,7 +82,7 @@ const ProbeRecord = z.object({
   skipped: z.array(z.object({ ticker: z.string(), reason: z.string() })),
   cost: z.object({ anthropic: providerCost, openai: providerCost }), blocked: z.record(z.string(), z.number()),
   release: z.object({ saved: release, live: release.nullable() }),
-});
+}).refine((report) => report.verdict === verdictOf(report.measures, report.held));
 
 /** The fields of a lane result the status reads. */
 export const ResultRecord = z.object({

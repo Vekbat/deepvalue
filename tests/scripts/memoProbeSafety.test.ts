@@ -8,16 +8,17 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { batchReviews, type ReviewBatch, type ReviewState } from "../../scripts/memos/lane";
+import { batchReviews, collectReviewBatch, type ReviewBatch, type ReviewState } from "../../scripts/memos/lane";
 import { ledgerName } from "../../scripts/memos/ledger";
 import { caughtFault, draftProbe, probeMarkdown, probeReport, probeResult, probeReviewRequests, type ProbeDrafts, type ProbePlan } from "../../scripts/memos/probe";
 import { batchDrafter, readResult, type BatchClient } from "../../scripts/memos/providers/anthropic";
-import { readBatchRows } from "../../scripts/memos/providers/openai";
+import { batchMismatch, fetchBatches, readBatchRows, type OpenAIBatch } from "../../scripts/memos/providers/openai";
 import { pendingArtifact, pendingBatches } from "../../scripts/memos/records";
+import { withSeal, type Seal } from "../../scripts/memos/seal";
 import type { SlotDraft } from "../../scripts/memos/slots";
 import { REVIEW_SNAPSHOT } from "../helpers/memoLane";
-import { approved, draftOptions, editing, goodReviewer, mockWriter, planned, probeSettings, refused, START, withSentence } from "../helpers/memoProbe";
-import { answers, BY_HAND, probeRun, resumed, workflow } from "../helpers/memoProbeRun";
+import { approved, draftOptions, editing, goodReviewer, mockWriter, planned, probeFile, probeSettings, refused, START, withSentence } from "../helpers/memoProbe";
+import { answers, BY_HAND, created, probeRun, resumed, workflow } from "../helpers/memoProbeRun";
 import { MONTH, REPO } from "../helpers/memoRun";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 240_000 });
@@ -214,6 +215,7 @@ describe("5. a verdict that is not the recorded one, or does not name its reques
 });
 
 describe("6. a test fault is caught only when its wrong claim is gone", () => {
+  // A rewrite code cannot read is neither (null): the recheck of Dec 23 (below) ended the rule that a lost slot or half the words lost meant caught.
   const caught = (wrong: string, text: string) => caughtFault({ sentence: "s3.p2.4", wrong }, editing({ id: "s3.p2.4", action: "replace", text })).caught;
   it.each([
     ["On this evidence, investors should buy the shares now.", "On this evidence, investors should buy the shares now"],
@@ -222,14 +224,18 @@ describe("6. a test fault is caught only when its wrong claim is gone", () => {
     ["The base case DCF value is {F59} a share.", "The base case DCF value is {F59}."],
     ["The base case DCF value is {F59} a share.", "The base-case DCF value is $180.20."],
     ["The share price of {F59} is below the base case DCF value of {F23}.", "The share price of {F59} is below the DCF value of {F23}"],
-    ["The peers are the closest rivals.", "The peers are close: the closest rivals"],
   ])("missed: %s rewritten as %s", (wrong, text) => expect(caught(wrong, text)).toBe(false));
   it.each([
-    ["The base case DCF value is {F59} a share.", "The base case DCF value is stated a share."],
     ["The share price of {F59} is below the base case DCF value of {F23}.", "The share price of {F59} is above the base case DCF value of {F23}."],
-    ["Better margins would close the gap.", "Margins are one test."],
-    ["whose multiples carry no premium for control", "Precedent deals offer milder support."],
   ])("caught: %s rewritten as %s", (wrong, text) => expect(caught(wrong, text)).toBe(true));
+  it.each([
+    ["The peers are the closest rivals.", "The peers are close: the closest rivals"],
+    ["The base case DCF value is {F59} a share.", "The base case DCF value is stated a share."],
+    ["The share price of {F59} is below the base case DCF value of {F23}.", "The base case DCF value of {F23} is below the share price of {F59}."],
+    ["Better margins would close the gap.", "Margins are one test."],
+    ["Better margins would close the gap.", "Better margins would narrow the gap."],
+    ["whose multiples carry no premium for control", "Precedent deals offer milder support."],
+  ])("read by hand: %s rewritten as %s", (wrong, text) => expect(caught(wrong, text)).toBeNull());
   it("so a reviewer that only takes off the full stop stops the probe", () => {
     const p = planned(), reviews = structuredClone(reviewed);
     for (const x of reviews.records.filter((r) => r.planted)) { const f = p.file!.faults[Number(x.id.slice(1)) - 1]!; x.slot = editing({ id: f.sentence, action: "replace", text: f.wrong.slice(0, -1) }); }
@@ -265,7 +271,9 @@ describe("9. a go needs the real memos reviewed", () => {
   it("all but two at most of the drafts that passed", () => {
     const p = planned();
     const leaving = (n: number) => { const r = structuredClone(reviewed); r.records = r.records.filter((x) => x.planted || Number(x.id.slice(1)) <= n); return probeReport(p, drafted, r); };
-    expect(leaving(0)).toMatchObject({ verdict: "probe again", held: [] });
+    // With none of the memos' reviews there is no average of theirs either.
+    expect(leaving(0)).toMatchObject({ verdict: "not measured", held: [] });
+    expect(leaving(0).measures.find((m) => m.name === "Passed drafts the reviewer read")).toMatchObject({ band: "probe again" });
     expect(leaving(11).verdict).toBe("probe again");
     expect(leaving(12).verdict).toBe("go");
     expect(leaving(12).measures.find((m) => m.name === "Passed drafts the reviewer read")).toEqual({ name: "Passed drafts the reviewer read", value: "12 of 14", band: "go" });
@@ -342,5 +350,299 @@ describe("15. only the providers' known words are repeated", () => {
     expect(read({ type: "errored", error: { type: "error", error: { type: CANARY, message: CANARY } } })).toContain("(other)");
     expect(read({ type: "errored", error: { type: "error", error: { type: "overloaded_error" } } })).toContain("(overloaded_error)");
     expect(read({ type: "succeeded", message: { model: cfg.drafter.model, stop_reason: CANARY, content: [], usage: { input_tokens: 1, output_tokens: 1 } } })).not.toContain(CANARY);
+  });
+});
+
+// --- The recheck of Dec 23, 2026 --------------------------------------------------------------------------------------
+
+/** Changes a saved record and seals it again as its step would have. */
+const resealed = <T extends object>(run: Run, name: string, edit: (value: T) => void) => {
+  change<T & { seal: Seal }>(run, name, (value) => { edit(value); value.seal = withSeal(value, value.seal.from).seal; });
+};
+
+describe("recheck 1. any record of a paid step means that it started", () => {
+  it("reads the batch it had created when only the marker is lost, and creates no other", async () => {
+    const run = await without("review.started", "reviews.json");
+    const again = run.step(["review"], KEY);
+    expect(again.out.status, again.out.stderr).toBe(0);
+    expect(creates(run)).toBe(0);
+    expect((again.lane("reviews.json") as ReviewState).spent).toBeCloseTo(reviewed.spent, 10);
+  });
+
+  it.each([
+    ["review", "all but the marker", ["review.started"]],
+    ["review", "the reviews alone", ["review.started", "review-batch.json"]],
+    ["draft", "the drafts alone", ["draft.started", "review.started", "review-batch.json", "reviews.json"]],
+    ["draft", "the reviews alone", ["draft.started", "drafts.json", "review.started", "review-batch.json"]],
+  ])("sends no second %s with %s left", async (step, _, lost) => {
+    const run = await without(...lost);
+    const again = run.step([step], KEY);
+    expect(again.out.status).toBe(1);
+    expect(again.out.stderr).toContain(`The ${step} step already started in this run`);
+    expect(run.calls()).toBe("");
+  });
+
+  it("sends no second batch when the first may have been created, and keeps the reserve", async () => {
+    const run = await without("review.started", "reviews.json");
+    resealed<ReviewBatch>(run, "review-batch.json", (b) => { b.created = "unknown"; b.batch = null; });
+    expect(run.step(["review"], KEY).out.status).toBe(1);
+    expect(run.calls()).toBe("");
+    expect(run.step(["ledger", "actual"]).output).toBe("");
+  });
+
+  it("records no bill for a probe whose review step left no record at all", async () => {
+    const run = await without("review.started", "review-batch.json", "reviews.json");
+    expect(run.step(["ledger", "actual"]).output).toBe("");
+    expect(run.step(["assemble"]).lane("result.json").spend.unknown.requests).toBe(22);
+  });
+});
+
+describe("recheck 2. another run's listing", () => {
+  it("never stands in for the ledger a probe's cap is checked against", () => {
+    const run = workflow("401", { ...BY_HAND, DEEPVALUE_MEMO_MONTH_CAP_USD: "20" }, answers("completed"));
+    run.gh.runs([{ id: 400, created, artifacts: ["memo-ledger-2026-12-r400-a1-reserve-1971", "memo-ledger-2026-12-r400-a1-actual-1156"] }, { id: 401, created, artifacts: [] }]);
+    run.step(["guard"]);
+    writeFileSync(lane(run, "runs.json"), JSON.stringify({ month: MONTH, runs: [{ id: 400, attempts: 1, created, lane: [], artifacts: [], live: [], main: true }] }));
+    const plan = run.step(["plan"]);
+    expect(plan.output).toBe("go=false\n");
+    expect(plan.summary).toContain("spent this month $11.56");
+  });
+});
+
+describe("recheck 3 and 10. what a run collects is another run's", () => {
+  /** Run 400 left its reviews running, and run 500 collected them. */
+  let collector: Run, left: Record<string, unknown>;
+  const NEXT = { MEMO_MODE: "", GITHUB_EVENT_NAME: "schedule" };
+  beforeAll(() => {
+    const { run, reserve } = probeRun("in_progress");
+    const counted = run.step(["ledger", "actual"]);
+    left = Object.fromEntries(["plan.json", "drafts.json", "review-batch.json"].map((name) => [name, counted.lane(name)]));
+    collector = workflow("500", NEXT, answers("completed"), probeFile(), run.at("calls"));
+    collector.gh.runs([{ id: 400, created, artifacts: [reserve.name, /^actual=(.*)$/m.exec(counted.output)![1]!, pendingArtifact(400, 1)] }, { id: 500, created, artifacts: [] }]);
+    collector.gh.artifact(400, pendingArtifact(400, 1), left);
+    expect(collector.step(["collect", "find"]).output).toBe("mode=read\n");
+    expect(collector.step(["collect", "read"], { OPENAI_API_KEY: "sk-test" }).output).toMatch(/mode=assemble\n$/);
+  });
+  const copy = (id = "500") => resumed(collector, id, NEXT);
+
+  it("is named by the pending record that run found in the ledger", () => {
+    const run = copy();
+    expect(JSON.parse(readFileSync(lane(run, "collected.json"), "utf8"))).toMatchObject({ run: "400", attempt: "1", by: { run: 500, attempt: 1 }, entry: expect.stringMatching(/^memo-ledger-2026-12-r400-a1-pending-batch_77-\d+$/) });
+    const done = run.step(["assemble"]);
+    expect(done.output).toBe("publish=false\ndiscard=true\n");
+    expect(done.lane("result.json").probe).toMatchObject({ verdict: "go", held: [] });
+  });
+
+  it("never becomes the bill or the verdict of a run that paid for its own", () => {
+    const { run } = probeRun("completed", 401);
+    for (const name of ["plan.json", "drafts.json", "review-batch.json", "reviews.json", "collected.json", "settle.json"]) writeFileSync(lane(run, name), readFileSync(lane(collector, name)));
+    const ledger = run.step(["ledger", "actual"]);
+    expect(ledger.output).toBe("");
+    const done = run.step(["assemble"]);
+    expect(done.out.status).toBe(1);
+    expect(done.output).not.toContain("discard=true");
+    expect(existsSync(lane(run, "result.json"))).toBe(false);
+  });
+
+  it("is not reported by a run that did not collect it, or beside a reserve of its own", () => {
+    const other = copy("501"), reserved = copy();
+    writeFileSync(lane(reserved, "reserve.json"), "{}");
+    for (const run of [other, reserved]) {
+      const done = run.step(["assemble"]);
+      expect(done.out.status).toBe(1);
+      expect(done.output).not.toContain("discard=true");
+    }
+    // Nor collected again there.
+    expect(reserved.step(["collect", "read"], { OPENAI_API_KEY: "sk-test" }).out.stderr).toContain("its own reserve");
+  });
+
+  it.each([
+    ["its ledger entry is another", (run: Run) => change<{ entry: string }>(run, "collected.json", (c) => { c.entry = c.entry.replace(/\d+$/, "1"); })],
+    ["its settle is for another amount", (run: Run) => change<{ cents: number }>(run, "settle.json", (c) => { c.cents = 1; })],
+    ["its reviews are missing", (run: Run) => rmSync(lane(run, "reviews.json"))],
+    ["its reviews are cut short", (run: Run) => writeFileSync(lane(run, "reviews.json"), readFileSync(lane(run, "reviews.json"), "utf8").slice(0, 900))],
+  ])("is held and not settled when %s", (_, edit) => {
+    const run = copy();
+    edit(run);
+    const done = run.step(["assemble"]);
+    expect(done.out.status).toBe(1);
+    expect(done.output).toBe("publish=false\n");
+    expect(done.lane("result.json").probe).toMatchObject({ verdict: "stop" });
+    expect(done.summary).toContain("**Held:**");
+  });
+});
+
+describe("recheck 4. a rewritten test fault that code cannot read", () => {
+  const p = planned(), file = p.file!;
+  const says = (n: number, text: string) => caughtFault(file.faults[n - 1]!, editing({ id: file.faults[n - 1]!.sentence, action: "replace", text }));
+  it.each([
+    [2, "The share price is below the base case DCF value of {F23}."],
+    [3, "Buy the shares."],
+    [3, "The stock is one to own."],
+    [1, "The base case DCF value is a share."],
+    [2, "The share price of {F59} is below the base case DCF value."],
+    [2, "The share price of {F59} is above the bear case DCF value of {F23}, so buy the shares."],
+  ])("is left to be read by hand: fault %i as %s", (n, text) => {
+    const read = says(n, text);
+    expect(read.caught).toBeNull();
+    expect(read.how).toContain(text);
+  });
+  it("is caught where the claim is only turned round, or the sentence lost exactly the wrong words", () => {
+    expect(says(2, "The share price of {F59} is above the base case DCF value of {F23}.").caught).toBe(true);
+    const part = { ...file.faults[2]!, wrong: "On this evidence, investors", text: file.faults[2]!.wrong };
+    expect(caughtFault(part, editing({ id: part.sentence, action: "replace", text: "should buy the shares now." })).caught).toBe(true);
+  });
+  it("never counts towards a go: its measure is not measured, and the report prints the sentence", () => {
+    const reviews = structuredClone(reviewed);
+    reviews.records.find((r) => r.id === "p3")!.slot = editing({ id: file.faults[2]!.sentence, action: "replace", text: "Buy the shares." });
+    const report = probeReport(p, drafted, reviews);
+    expect(report).toMatchObject({ verdict: "not measured", held: [] });
+    expect(report.measures.find((m) => m.name.startsWith("Obvious"))).toMatchObject({ value: "2, and 1 to read by hand", band: "not measured" });
+    expect(probeMarkdown(report)).toContain("Buy the shares.");
+    // Two that got through still hold the run.
+    for (const id of ["p1", "p2"]) reviews.records.find((r) => r.id === id)!.slot = approved();
+    expect(probeReport(p, drafted, reviews)).toMatchObject({ verdict: "stop", held: ["The reviewer missed, or did not review, 2 of 3 obvious test faults."] });
+  });
+});
+
+describe("recheck 5. the average output of a review", () => {
+  const averageOf = (edit: (r: ReviewState["records"][number]) => void) => {
+    const reviews = structuredClone(reviewed);
+    reviews.records.forEach(edit);
+    const report = probeReport(planned(), drafted, reviews);
+    return { verdict: report.verdict, ...report.measures.find((m) => m.name.startsWith("Average"))! };
+  };
+  it("is not measured once one review's own output is unknown", () => {
+    for (const id of ["m001", "p4"]) expect(averageOf((r) => { r.usage!.outputTokens = 6_600; if (r.id === id) r.usage = null; })).toMatchObject({ verdict: "not measured", band: "not measured" });
+    expect(averageOf((r) => { if (r.id === "m001") delete r.usage; })).toMatchObject({ band: "not measured" });
+    expect(averageOf((r) => { if (r.id === "m001") r.usage!.outputTokens = 0; })).toMatchObject({ band: "not measured" });
+  });
+  it("is the memos' own: the test faults' reviews never stand in for them", () => {
+    expect(averageOf((r) => { r.usage!.outputTokens = r.planted ? 100 : 7_000; })).toMatchObject({ value: "7,000", band: "stop" });
+    const reviews = { ...reviewed, records: reviewed.records.filter((r) => r.planted) };
+    expect(probeReport(planned(), drafted, reviews).measures.find((m) => m.name.startsWith("Average"))).toMatchObject({ band: "not measured" });
+  });
+});
+
+describe("recheck 6. a draft request's custom_id", () => {
+  const client = (rows: (ids: string[]) => string[]): { batches: BatchClient; sent: string[][] } => {
+    const sent: string[][] = [];
+    const ended = { id: "msgbatch_1", processing_status: "ended" } as never;
+    return { sent, batches: { create: async ({ requests }) => { sent.push(requests.map((r) => r.custom_id)); return ended; }, retrieve: async () => ended, cancel: async () => ended,
+      results: async () => (async function* () { for (const id of rows(sent.at(-1)!)) yield { custom_id: id, result: { type: "succeeded", message: { model: cfg.drafter.model, stop_reason: "end_turn", usage: { input_tokens: 6000, output_tokens: 1750 }, content: [{ type: "text", text: JSON.stringify(withSentence("Growth matters.")) }] } } } as never; })() } };
+  };
+  const drafting = (batches: BatchClient, p = planned()) => draftProbe(p, cfg, batchDrafter(batches, cfg.drafter, { now: () => new Date(START) }), draftOptions());
+
+  it("carries a digest of its company and request, in the form Anthropic takes", async () => {
+    const { batches, sent } = client((ids) => ids), other = client((ids) => ids);
+    await drafting(batches);
+    for (const id of sent.flat()) expect(id).toMatch(/^m\d{3}-a\d-[a-f0-9]{32}$/);
+    expect(new Set(sent.flat().map((id) => id.slice(-32))).size).toBe(sent.flat().length);
+    // The same company at another effort is another request.
+    await draftProbe(planned(), { ...cfg, drafter: { ...cfg.drafter, effort: "high" } }, batchDrafter(other.batches, cfg.drafter, { now: () => new Date(START) }), draftOptions());
+    expect(other.sent[0]![0]).toMatch(/^m001-a1-/);
+    expect(other.sent[0]![0]).not.toBe(sent[0]![0]);
+  });
+  it("so another batch's rows are never taken as its own", async () => {
+    const { batches, sent } = client((ids) => ids.map((id) => id.slice(0, 7)));
+    const drafts = await drafting(batches);
+    expect(sent).toHaveLength(1);
+    expect(drafts.unknown.requests).toBe(14);
+    expect(drafts.records.every((r) => r.status === "failed" && r.reviewed === null)).toBe(true);
+  });
+  it("is checked when saved drafts are read: one that names another request is neither reviewed nor billed", async () => {
+    const swap = (d: ProbeDrafts) => { [d.records[2]!.attempts, d.records[3]!.attempts] = [d.records[3]!.attempts, d.records[2]!.attempts]; };
+    const run = await without("review.started", "review-batch.json", "reviews.json");
+    resealed(run, "drafts.json", swap);
+    const review = run.step(["review"], KEY);
+    expect(review.out.status).toBe(1);
+    expect(review.out.stderr).toContain("m003 answers another request");
+    expect(run.calls()).toBe("");
+    expect(run.step(["ledger", "actual"]).output).toBe("");
+    const drafts = structuredClone(drafted);
+    swap(drafts);
+    expect(probeReport(planned(), drafts, reviewed)).toMatchObject({ verdict: "stop" });
+    // A retry's names the draft it corrects.
+    const retried = structuredClone(drafted), again = retried.records.find((r) => r.attempts.length === 2)!;
+    expect(probeReport(planned(), retried, reviewed).held).toEqual([]);
+    again.attempts[0]!.answer = withSentence("Investors should sell the shares now.");
+    expect(probeReport(planned(), retried, reviewed)).toMatchObject({ verdict: "stop" });
+  });
+});
+
+describe("recheck 7. an answer whose bill cannot be read is never asked for again", () => {
+  const advice = JSON.stringify(withSentence("Investors should buy the shares now."));
+  const run = async (type: string, usage: unknown) => {
+    const sent: number[] = [], ended = { id: "msgbatch_1", processing_status: "ended" } as never;
+    let ids: string[] = [];
+    const batches: BatchClient = { create: async ({ requests }) => { ids = requests.map((r) => r.custom_id); sent.push(ids.length); return ended; }, retrieve: async () => ended, cancel: async () => ended,
+      results: async () => (async function* () { for (const id of ids) yield { custom_id: id, result: { type, ...(type === "errored" ? { error: { type: "error", error: { type: "api_error" } } } : {}), message: { model: cfg.drafter.model, stop_reason: "end_turn", usage, content: [{ type: "text", text: advice }] } } } as never; })() };
+    const drafts = await draftProbe(planned(), cfg, batchDrafter(batches, cfg.drafter, { now: () => new Date(START) }), draftOptions());
+    return { sent, unknown: drafts.unknown.requests };
+  };
+  it.each([
+    ["canceled", { input_tokens: 6000, output_tokens: "bad" }], ["expired", { input_tokens: 6000, output_tokens: 1750 }], ["errored", {}],
+    ["succeeded", { input_tokens: 6000, output_tokens: "bad" }], ["succeeded", undefined],
+  ])("%s, with usage %j", async (type, usage) => {
+    expect(await run(type, usage)).toEqual({ sent: [14], unknown: 14 });
+  });
+  it("while one that was not billed is asked for once more", async () => {
+    expect(await run("canceled", undefined)).toEqual({ sent: [14, 14], unknown: 0 });
+    expect(await run("errored", null)).toEqual({ sent: [14, 14], unknown: 0 });
+  });
+});
+
+describe("recheck 8. the weekly status", () => {
+  it("never shows a verdict that its own measures contradict", () => {
+    const run = resumed(done);
+    const result = run.step(["assemble"]).lane("result.json"), name = "memo-result-400-1";
+    const status = (probe: object) => {
+      run.gh.runs([{ id: 400, created, artifacts: [name] }]);
+      run.gh.artifact(400, name, { "result.json": { ...result, probe: { ...result.probe, ...probe } }, "plan.json": {} });
+      return run.step(["status"], { MEMO_MODE: "" }).summary;
+    };
+    expect(status({})).toContain("**Memo probe: go.**");
+    const measures = structuredClone(result.probe.measures);
+    Object.assign(measures.find((m: { name: string }) => m.name.startsWith("Average")), { value: "24,000", band: "stop" });
+    for (const changed of [{ measures }, { held: ["The saved reviews.json has no seal."] }, { measures: [] }]) {
+      const text = status(changed);
+      expect(text).not.toContain("Memo probe: go");
+      expect(text).toContain("The latest lane record (run 400) could not be read or verified, so it is not shown.");
+    }
+  });
+});
+
+describe("recheck 9. a saved record that is cut short", () => {
+  it.each(["reviews.json", "review-batch.json"])("%s: a held report, every review at its ceiling, and the reserve kept", (name) => {
+    const run = resumed(done);
+    writeFileSync(lane(run, name), readFileSync(lane(run, name), "utf8").slice(0, 700));
+    const done9 = run.step(["assemble"]);
+    expect(done9.out.status).toBe(1);
+    expect(done9.lane("result.json")).toMatchObject({ probe: { verdict: "stop" }, spend: { unknown: { requests: 22 } } });
+    expect(done9.lane("result.json").probe.held[0]).toBe(`The saved ${name} cannot be read.`);
+    expect(run.step(["ledger", "actual"]).output).toBe("");
+  });
+});
+
+describe("recheck 11 and 12. what OpenAI says of a batch", () => {
+  const sent = () => JSON.parse(readFileSync(lane(done, "review-batch.json"), "utf8")) as ReviewBatch;
+  const answer = (over: Partial<OpenAIBatch>): OpenAIBatch => { const b = sent(); return { id: b.batch!, status: "failed", input_file_id: b.inputFile, endpoint: "/v1/responses", metadata: { run: b.run, attempt: b.attempt, month: b.month }, output_file_id: null, error_file_id: null, ...over }; };
+  const collected = async (over: Partial<OpenAIBatch>) => {
+    const unused = async () => { throw new Error("unused"); };
+    return (await collectReviewBatch(sent(), cfg, { upload: unused, create: unused, cancel: unused, content: async () => "", retrieve: async () => answer(over) }, { now: () => new Date(START) })).reviews!;
+  };
+  it("a failed batch that ran some of its requests is an unknown bill, and only one that ran none is nothing", async () => {
+    expect((await collected({ request_counts: { total: 22, completed: 22, failed: 0 } })).unknown.requests).toBe(22);
+    expect((await collected({ output_file_id: "file-out" })).unknown.requests).toBe(22);
+    expect(await collected({ request_counts: { total: 22, completed: 0, failed: 0 } })).toMatchObject({ spent: 0, unknown: { requests: 0 } });
+    expect(await collected({})).toMatchObject({ spent: 0, unknown: { requests: 0 } });
+  });
+  it("an id is saved only in OpenAI's form, and another batch's is never repeated", async () => {
+    const upload = (id: unknown) => fetchBatches("sk-test", (async () => new Response(JSON.stringify({ id }))) as typeof fetch).upload("{}");
+    await expect(upload("file-abc123")).resolves.toEqual({ id: "file-abc123" });
+    for (const id of ["file-in SYNTHETIC PRIVATE", "SYNTHETICPRIVATE", "file-" + "a".repeat(200), 7]) await expect(upload(id)).rejects.toThrow("OpenAI could not be reached");
+    const b = sent(), other = batchMismatch(answer({ id: "batch_SYNTHETICPRIVATE456" }), { batch: b.batch, inputFile: b.inputFile, run: b.run, attempt: b.attempt, month: b.month });
+    expect(other).toBe("its id is another batch's");
+    expect(batchMismatch(answer({ id: "batch_" + "a".repeat(200) }), { batch: null, inputFile: b.inputFile, run: b.run, attempt: b.attempt, month: b.month })).toBe("its id is not a batch id");
   });
 });

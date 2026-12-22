@@ -220,7 +220,9 @@ export interface OpenAIBatch {
 export const BATCH_ENDED: ReadonlySet<string> = new Set(["completed", "expired", "cancelled", "failed"]);
 
 /** A batch id as OpenAI writes it. */
-export const BATCH_ID = /^batch_[A-Za-z0-9]+$/;
+export const BATCH_ID = /^batch_[A-Za-z0-9]{1,120}$/;
+/** A file id as OpenAI writes it. */
+const FILE_ID = /^file-[A-Za-z0-9_-]{1,120}$/;
 /** The endpoint every review request in a batch goes to. */
 export const BATCH_ENDPOINT = "/v1/responses";
 
@@ -233,7 +235,7 @@ export interface SentBatch { batch: string | null; inputFile: string | null; run
  */
 export function batchMismatch(found: OpenAIBatch, sent: SentBatch): string | null {
   if (!BATCH_ID.test(found.id)) return "its id is not a batch id";
-  if (sent.batch !== null && found.id !== sent.batch) return `it is ${found.id}, not ${sent.batch}`;
+  if (sent.batch !== null && found.id !== sent.batch) return "its id is another batch's";
   if (!sent.inputFile || found.input_file_id !== sent.inputFile) return "its input file is not the one this run uploaded";
   if (found.endpoint !== BATCH_ENDPOINT) return `its endpoint is not ${BATCH_ENDPOINT}`;
   const meta = found.metadata ?? {};
@@ -296,7 +298,8 @@ export function fetchBatches(apiKey: string, fetchImpl: Fetch = fetch, timeoutMs
       form.append("purpose", "batch");
       form.append("file", new Blob([jsonl], { type: "application/jsonl" }), "memo-reviews.jsonl");
       const body = (await (await call("/files", { method: "POST", body: form })).json().catch(() => null)) as { id?: unknown } | null;
-      if (typeof body?.id !== "string") throw new OpenAIError(0);
+      // Saved, and sent on in the next call: only an id in OpenAI's own form.
+      if (typeof body?.id !== "string" || !FILE_ID.test(body.id)) throw new OpenAIError(0);
       return { id: body.id };
     },
     create: (inputFile, metadata) => json("/batches", { method: "POST", headers: { "Content-Type": "application/json" },
