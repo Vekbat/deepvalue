@@ -10,7 +10,7 @@
 // - brackets: do the peers or deals said to bracket the price lie on both sides of it?
 // - takesSide: does the summary side with the price? The body has to argue the same side.
 //
-// BLOCK where the evidence settles it, FLAG where a reader must. Pure: no network, no AI, no files.
+// BLOCK where the evidence settles it and no true sentence is worded so, FLAG where a reader must settle it. Pure: no network, no AI, no files.
 // =============================================================================
 
 import type { Atom, NumberAtom } from "../../src/workspace/memoAtoms";
@@ -26,31 +26,52 @@ const slotsOf = ({ text, slots }: Reading, book: Book) => [...text.matchAll(/‹
 // ── Trailing growth ─────────────────────────────────────────────────────────
 
 const TRAILING = "company.revenueGrowth";
-const COMPARED = String.raw`(?:above|below|over|under|beyond|higher than|lower than|faster than|slower than|more than|less than|ahead of|short of|exceeds?|outpaces?|outruns?|trails?|lags?)`;
+/** Over and under are comparisons only beside the figure: "‹18.1%› over the forecast" is a period. */
+const COMPARED = String.raw`(?:above|below|(?:over|under)(?= (?:the |its )?(?:trailing|latest|recent|reported|last)|\s*$)|beyond|higher than|lower than|faster than|slower than|more than|less than|ahead of|short of|exceeds?|outpaces?|outruns?|trails?|lags?)`;
 /** "‹18.1%›, well above the trailing rate of ‹6.5%›": one figure, the comparison, the other. */
-const BESIDE = new RegExp(String.raw`^[^‹;:]{0,40}?\b${COMPARED}\b(?:(?!\b(?:and|while|whereas|but|with)\b)[^‹;:]){0,45}$`, "i");
+const BESIDE = new RegExp(String.raw`^[^‹;:]{0,40}?\b${COMPARED}\b(?:(?!\b(?:and|while|whereas|but|with|twice|times|double|half)\b)[^‹;:,]){0,45}$`, "i");
 /** "That is well above trailing growth of ‹13.5%›": the figure is the sentence before's. */
-const THAT_IS = new RegExp(String.raw`^(?:that|this|it|which)\s+(?:\w+\s+){0,3}?${COMPARED}\b(?:(?!\b(?:and|while|whereas|but|with)\b)[^‹;:]){0,45}$`, "i");
+const THAT_IS = new RegExp(String.raw`^(?:that|this|it|which)\s+(?:\w+\s+){0,3}?${COMPARED}\b(?:(?!\b(?:and|while|whereas|but|with|twice|times|double|half)\b)[^‹;:,]){0,45}$`, "i");
+
+/** Any other way of setting one beside the other: "compared with", "versus", "a faster pace than", "which dwarfs". A reader decides. */
+const CONTRAST = /\b(?:compared|comparison|contrast\w*|against|versus|vs|relative to|beside|next to|than|times|twice|double|triple|half|multiple of|higher|lower|faster|slower|quicker|greater|smaller|larger|bigger|more|less|exceed\w*|excess|dwarf\w*|eclips\w+|surpass\w*|outstrip\w*|outpac\w+|outrun\w*|top(?:s|ped)|beats?|tower\w*|leav(?:es|ing)|gap|jump|leap|step[- ]up|acceleration|above|below|beyond|ahead of|short of|trails?|lags?|up from|down from|on top of)\b/i;
+/** The same said after both: "‹6.5%›, and the price implies ‹18.1%›, almost three times as much". */
+const AFTERWARDS = /^,?\s+(?:(?:or|which is|that is|a|an|far|much|well|nearly|almost|about|roughly|some|over|more than|two|three|several)\s+)*(?:more|less|higher|lower|faster|slower|quicker|greater|twice|double|triple|times|half|above (?:it|that)|below (?:it|that))\b/i;
+/** Two figures joined under one comparison: "above the base case's ‹11.0%› and trailing growth of ‹6.5%›". */
+const JOINED = /^[^‹.;:]{0,20}?,?\s?(?:and|or|as well as)\b[^‹;:,]{0,45}$/i;
+const lastPart = (text: string) => text.split(",").at(-1)!;
 
 /**
  * Relations set the growth the price implies against the forecast's rates and the history's, never against one trailing
- * year: a comparison with it is the writer's own.
+ * year: a comparison with it is the writer's own. One made in so many words blocks. Any other wording that sets the two
+ * against each other is flagged, and two figures given side by side say nothing of the kind.
  */
 export function trailing(s: Reading, earlier: Reading | null, book: Book): Found[] {
   if (book.e.relations.some((r) => r.kind === "compare" && r.atoms.includes(TRAILING))) return [];
   const all = slotsOf(s, book);
-  const found = (other: Atom): Found[] => [{ level: "block", rule: "trailing", keys: [other.key, TRAILING],
+  const growth = (atom: Atom | undefined): atom is NumberAtom => isFigure(atom) && atom.key !== TRAILING && atom.measure === "revenue-growth";
+  const found = (other: Atom, level: Found["level"] = "block"): Found[] => [{ level, rule: "trailing", keys: [other.key, TRAILING],
     reason: `No relation compares trailing revenue growth with ${is(other)}. Give trailing growth in a sentence of its own with no comparison, or compare the implied rate with one a relation sets beside it, and cite that relation.` }];
+  let loose: Found[] = [];
   for (const [i, x] of all.entries()) {
     if (x.atom?.key !== TRAILING) continue;
     for (const [one, two] of [[all[i - 1], x], [x, all[i + 1]]] as const) {
       const other = one === x ? two?.atom : one?.atom;
-      if (one && two && isFigure(other) && other.measure === "revenue-growth" && BESIDE.test(s.text.slice(one.end, two.at))) return found(other);
+      if (!one || !two || !growth(other)) continue;
+      const between = s.text.slice(one.end, two.at);
+      if (BESIDE.test(between)) return found(other);
+      const third = all[i - 2];
+      if (CONTRAST.test(lastPart(between)) || AFTERWARDS.test(s.text.slice(two.end))) loose = found(other, "flag");
+      else if (two === x && third && growth(third.atom) && JOINED.test(between) && CONTRAST.test(lastPart(s.text.slice(third.end, one.at)))) loose = found(third.atom, "flag");
     }
     const before = earlier ? slotsOf(earlier, book).map((y) => y.atom) : [];
-    if (i === 0 && before.length === 1 && isFigure(before[0]) && before[0].key !== TRAILING && before[0].measure === "revenue-growth" && THAT_IS.test(s.text.slice(0, x.at))) return found(before[0]);
+    const opening = s.text.slice(0, x.at);
+    if (i === 0 && before.length === 1 && growth(before[0])) {
+      if (THAT_IS.test(opening)) return found(before[0]);
+      if (/^(?:that|this|it|which|the (?:first|former|implied))\b/i.test(opening) && CONTRAST.test(opening)) loose = found(before[0], "flag");
+    }
   }
-  return [];
+  return loose;
 }
 
 // ── A forecast figure as the present rate ───────────────────────────────────
@@ -78,52 +99,83 @@ export function asPresent(s: Reading, book: Book): Found[] {
 
 const PAYS_PRICE = /\b(?:pay(?:s|ing)?|paid|buy(?:s|ing)?|bought|enter(?:s|ing)?|acquir(?:es?|ed|ing)|purchas(?:es?|ed|ing)|entry)\b[^;:.]{0,30}?(?:\b(?:today['’]s|the|this|its|current|quoted|closing|present|market)\s+(?:(?:current|share|stock|market|quoted|closing|present)\s+)*(?:price|quote)\b|‹(\d+)›)/gi;
 
+/** Between the verb and the price, words that leave no doubt the price is what is paid. */
+const PAID = /^\s*(?:(?:at|for|exactly|only|just|the|its|this|company|business|shares?|stock|it|them|whole|of|in|equal|to|price|set|[A-Z][\w&.'’-]*)\s+)*$/;
+/** What follows makes it another price: "the share price plus a premium of ‹30.0%›". */
+const ON_TOP = /^\s*,?\s*(?:(?:plus|less)\b|(?:and|with|at|marked up|raised|increased|adjusted|lifted)\b[^,.;:‹]{0,25}(?:‹\d+›[^,.;:‹]{0,12})?\b(?:premium|discount|more)\b|(?:marked up|raised|increased|adjusted|lifted)\b)/i;
+/** "At the current share price, a sponsor earns ...": what is paid is left to the reader. */
+const AT_PRICE = /\b(?:at|from|on)\s+(?:(?:(?:today['’]s|the|this|its|current|quoted|closing|present|market)\s+)(?:(?:current|share|stock|market|quoted|closing|present)\s+)*(?:price|quote)\b|market\b(?! (?:share |stock )?(?:price|value|quote))|‹(\d+)›)/gi;
+/** "Would earn more than ‹(30.1%)›": less than the modelled price does earn more. */
+const MORE = /\b(?:more|better|higher|above|over|exceed\w*|improv\w*|beat\w*|at least|less|lower|worse|below|not|instead)\b/i;
+
 /** "A sponsor paying today's price would earn ‹(30.1%)›": the return is from the modelled entry price, a premium above it. */
 export function entryPrice(s: Reading, book: Book): Found[] {
   const premium = book.atoms.get("lbo.entryPremium");
   const returns = slotsOf(s, book).map((x) => x.atom).filter(isFigure).filter((a) => /^lbo\.(?:irr\.|moic$)/.test(a.key));
   if (!premium || !returns.length) return [];
-  for (const hit of s.text.matchAll(PAYS_PRICE)) {
+  const entry = book.atoms.get("lbo.entryMultiple");
+  const found = (level: Found["level"]): Found[] => [{ level, rule: "entry-price", keys: [returns[0]!.key, premium.key, ...(entry ? [entry.key] : []), "statement.entryPrice"],
+    reason: `${is(returns[0]!)} is not earned by paying the share price: ${is(premium)}${entry ? `, at ${is(entry)}` : ""}. Say "at the modelled entry price".` }];
+  let loose: Found[] = [];
+  for (const hit of [...s.text.matchAll(PAYS_PRICE), ...s.text.matchAll(AT_PRICE)]) {
     if (hit[1] && s.slots[Number(hit[1])] !== "market.price") continue;
-    if (DENIED.test(s.text.slice(0, hit.index)) || /\b(?:above|below|premium|over|more than|not|plus)\b/i.test(hit[0])) continue;
-    const entry = book.atoms.get("lbo.entryMultiple");
-    return [{ level: "block", rule: "entry-price", keys: [returns[0]!.key, premium.key, ...(entry ? [entry.key] : []), "statement.entryPrice"],
-      reason: `${is(returns[0]!)} is not earned by paying the share price: ${is(premium)}${entry ? `, at ${is(entry)}` : ""}. Say "at the modelled entry price".` }];
+    const after = s.text.slice(hit.index + hit[0].length);
+    if (DENIED.test(s.text.slice(0, hit.index)) || /\b(?:above|below|premium|discount|over|under|more than|less than|not|plus|and)\b/i.test(hit[0]) || ON_TOP.test(after)) continue;
+    const verb = /^(?:pay|buy|bought|enter|acquir|purchas|entry)\w*/i.exec(hit[0]);
+    const gap = verb && hit[0].slice(verb[0].length).replace(/(?:today['’]s|the|this|its|current|quoted|closing|present|market)\s+(?:(?:current|share|stock|market|quoted|closing|present)\s+)*(?:price|quote)$|‹\d+›$/i, "");
+    if (gap !== null && PAID.test(gap) && !MORE.test(after.split("‹")[0]!)) return found("block");
+    loose = found("flag");
   }
-  return [];
+  return loose;
 }
 
 // ── The exit multiple ───────────────────────────────────────────────────────
 
 const BUYOUT = /\b(?:sponsors?|sponsorPrice|buyouts?|buyers?|LBO|entry|IRR|MOIC|purchase)\b/i;
 
+const DCF_SIDE = String.raw`(?:DCF|terminalValue|cash flows?|valuation|enterpriseValue|base case)`;
+/** The words that give the DCF an exit multiple, in one clause and with no word between that takes it away again. */
+const DCF_USES = new RegExp(String.raw`\b${DCF_SIDE}\b[^,;:]{0,50}?\b(?:uses?|using|rel(?:y|ies) on|runs? on|rests? on|assumes?|appl(?:y|ies)|takes|corresponds? to|based on|built on|depends? on|implies|equals?|comes? from|set by|embeds?)\b[^,;:]{0,30}\bexit(?:[- ]\w+)? multiples?\b`
+  + String.raw`|\bexit(?:[- ]\w+)? multiples?\b(?! (?:belongs?|is) )[^,;:]{0,25}\b(?:embedded|used|built|assumed|applied|behind|in|sets?|drives?|supports?|gives?)\b[^,;:]{0,20}\b${DCF_SIDE}\b`, "i");
+/** Said of the multiple itself: "not an exit multiple", "in place of an exit multiple". "But the buyout does not" is said of something else. */
+const WITHOUT = /(?:\b(?:not|no|never|nor|neither|without|rather than|instead of|in place of|unlike|as opposed to|excludes?|excluding|omits?|ignores?|avoids?|drops?|replaces?)\b|n['’]t\b)[^,;:‹]{0,40}$/i;
+
 /** An exit multiple belongs to the buyout alone where the DCF's terminal value runs on perpetuity growth. */
 export function exitMultiple(s: Reading, book: Book): Found[] {
   const hit = /\bexit(?:[- ]\w+)? multiples?\b/i.exec(s.text);
   const method = book.e.statements.find((x) => x.kind === "terminal-method");
-  if (!hit || !method || /exit multiple/i.test(method.text) || BUYOUT.test(s.text)) return [];
-  if (/\b(?:not|no|never|without|rather than|instead of)\b/i.test(s.text)) return [];
+  if (!hit || !method || /exit multiple/i.test(method.text) || WITHOUT.test(s.text.slice(0, hit.index))) return [];
+  const uses = DCF_USES.test(s.text);
+  const buyout = BUYOUT.test(s.text);
+  if (buyout && !uses) return [];
   const own = slotsOf(s, book).map((x) => x.atom).find((a) => a?.key === "lbo.exitMultiple");
-  const said = /\b(?:DCF|terminalValue|cash flows?|valuation|enterpriseValue|base case)\b/i.test(s.text);
+  const said = new RegExp(String.raw`\b${DCF_SIDE}\b`, "i").test(s.text);
   if (!own && !said) return [];
-  // Evidence from before Dec 22 offered the unused multiple as a fact: there the reader settles it.
-  return [{ level: said && !book.atoms.has("dcf.exitMultiple") ? "block" : "flag", rule: "exit-multiple", keys: [method.key, ...(own ? [own.key] : [])],
+  // A sentence that also names perpetuity growth, the buyout or a contrast may be telling the two apart. And evidence from
+  // before Dec 22 offered the unused multiple as a fact: there the reader settles it.
+  const plainly = uses && !buyout && !/\bperpetuityGrowth\b|\b(?:not|no|never|unlike|whereas|while|but)\b|n['’]t\b/i.test(s.text) && !book.atoms.has("dcf.exitMultiple");
+  return [{ level: plainly ? "block" : "flag", rule: "exit-multiple", keys: [method.key, ...(own ? [own.key] : [])],
     reason: `The DCF uses no exit multiple: its terminal value uses perpetuity growth.${own ? ` This one is the buyout's: ${is(own)}.` : ""}` }];
 }
 
 // ── Peers on both sides of the price ────────────────────────────────────────
 
 const METHODS = ["evRevenue", "evEbitda", "evEbit", "priceEarnings"];
+/** "Fall short of bracketing the price", "fail to bracket it". */
+const MISSES = /\b(?:(?:falls?|stops?|comes?) short of|fail(?:s|ed)? to|unable to|hardly|barely|scarcely|rarely|almost|nearly|nowhere near)\s+(?:\w+\s+)?$/i;
+/** "The share price is bracketed by the peers' range." */
+const AROUND_BY = /\b(?:bracketed|straddled|surrounded) (?:by|between)\b/i;
 const AROUND = /\b(?:brackets?|straddles?|surrounds?|bracketing|straddling|surrounding)\s+/i;
 
 /** "The peers bracket the price on earnings after depreciation": their range has the price inside it, or it does not. */
 export function brackets(s: Reading, earlier: Reading | null, book: Book): Found[] {
-  const hit = AROUND.exec(s.text);
+  const passive = AROUND_BY.exec(s.text);
+  const hit = passive ?? AROUND.exec(s.text);
   const price = book.atoms.get("market.price");
-  if (!hit || !isFigure(price) || DENIED.test(s.text.slice(0, hit.index))) return [];
-  const object = s.text.slice(hit.index + hit[0].length);
+  if (!hit || !isFigure(price) || DENIED.test(s.text.slice(0, hit.index)) || MISSES.test(s.text.slice(0, hit.index))) return [];
+  const object = passive ? s.text.slice(0, hit.index).split(/[,;:]/).at(-1)!.trim() : s.text.slice(hit.index + hit[0].length);
   const mine = `${book.issuer?.company ?? ""} ${book.issuer?.ticker ?? ""}`.toLowerCase().split(/[^\p{L}\d]+/u).filter((w) => w.length > 2);
-  if (!/^(?:[\w'’-]+ ){0,3}?(?:price|quote|stock|shares|market)\b/i.test(object) && !mine.includes(object.toLowerCase().split(/[^\p{L}\d]+/u)[0]!)) return [];
+  if (!/^(?:[\w'’-]+ ){0,3}?(?:price|quote|stock|shares|market)\b(?! (?:implied|needed|required|target|a sponsor))/i.test(object) && !mine.includes(object.toLowerCase().split(/[^\p{L}\d]+/u)[0]!)) return [];
   const source = named(s.text).source?.find((x) => x === "peers" || x === "deals") ?? (/\bmultiples?\b/i.test(s.text) ? "peers" : null);
   if (!source) return [];
   const methods = (r: Reading | null) => [...new Set(r ? [...(named(r.text).method ?? []), ...r.slots.filter((k) => k.startsWith(`${source}.`)).map((k) => k.split(".")[1]!)] : [])].filter((m) => METHODS.includes(m));
@@ -133,9 +185,12 @@ export function brackets(s: Reading, earlier: Reading | null, book: Book): Found
     .map((m) => ["low", "high"].map((end) => book.atoms.get(`${source}.${m}.value.${end}`))).filter((r): r is [NumberAtom, NumberAtom] => r.every(isFigure));
   const off = ranges.filter(([low, high]) => price.shown < low.shown || price.shown > high.shown);
   // With no method named, "the multiples surround the price" is also true of values on both sides of it.
-  const both = which.length !== 1 && ranges.some(([low]) => low.shown <= price.shown) && ranges.some(([, high]) => high.shown >= price.shown) && off.length < ranges.length;
+  // "The peers' range" is a range all the same, and the price is outside most of them.
+  const both = which.length !== 1 && !/\b(?:ranges?|bands?|quartileRange)\b/i.test(s.text) && ranges.some(([low]) => low.shown <= price.shown) && ranges.some(([, high]) => high.shown >= price.shown) && off.length < ranges.length;
   if (!off.length || both) return [];
-  return [{ level: own.length === 1 ? "block" : "flag", rule: "bracket", keys: [price.key, ...off.slice(0, 2).map(([low]) => `range:market.price:${low.key.replace(/\.low$/, "")}`).filter((k) => book.relations.has(k)), ...off.slice(0, 1).flat().map((a) => a.key)],
+  // One method's own values, and nothing else beside them, are what its range settles. "Its median and the DCF" are two values.
+  const alone = !passive && own.length === 1 && !named(s.text).stat && !/\b(?:DCF|cash flows?|and|with|together|only|both|sponsorPrice)\b/i.test(s.text.slice(0, hit.index)) && (named(s.text).source ?? []).every((x) => x === source);
+  return [{ level: alone ? "block" : "flag", rule: "bracket", keys: [price.key, ...off.slice(0, 2).map(([low]) => `range:market.price:${low.key.replace(/\.low$/, "")}`).filter((k) => book.relations.has(k)), ...off.slice(0, 1).flat().map((a) => a.key)],
     reason: `The price is not inside ${off.length > 1 ? "these ranges" : "this range"}: ${is(price)} against ${off.slice(0, 2).map(([low, high]) => `${low.text} to ${high.text}`).join(" and ")}.` }];
 }
 

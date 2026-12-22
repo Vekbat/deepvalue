@@ -317,7 +317,8 @@ function withEntryPrice(given: MemoAtoms, { inputs: { deal } }: MemoFactsInput):
     key: ENTRY_PREMIUM, label: "Buyout entry price against the share price", phrase: `the buyout entry price's ${premium < 0 ? "discount" : "premium"} to the share price`,
     text, unit: "percent", measure: "entry-premium", period: "entry", basis: "buyout", source: entry.source, value: Math.abs(premium), shown, decimals: decimalsOf(text),
   };
-  const at = shown === 0 ? "at the share price itself" : `at a price {${atom.key}} ${premium < 0 ? "below" : "above"} the share price`;
+  // A premium too small to print is still one: "at the share price itself" is said only where the two are equal.
+  const at = premium === 0 ? "at the share price itself" : shown === 0 ? "at almost exactly the share price" : `at a price {${atom.key}} ${premium < 0 ? "below" : "above"} the share price`;
   const statement = `The sponsor's returns assume buying the company ${at}, or {${entry.key}} EBITDA${shown === 0 ? "" : ", and not at the share price"}.`;
   return {
     ...given,

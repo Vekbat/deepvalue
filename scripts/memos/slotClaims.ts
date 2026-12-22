@@ -234,6 +234,53 @@ function supports({ text }: Reading, book: Book): Found[] {
   return [flag("support", `"${m[0]}": ${side === "mixed" ? "some of those values are above the price and some below" : side ? `${side === "all" ? "every" : "no"} such value is at or above the price` : "check which values reach the price"}.`, price)];
 }
 
+const PRICE_WORD = /\b(?:price|quote|shares|stock|market|impliedBy|today['’]s level)\b/i;
+/** "Offer the price little support", "do not support the price", "no support for paying today's price". */
+const LITTLE = String.raw`(?:little|no|limited|scant|weak|thin|slim|minimal|scarce|slight|meagre|not much|hardly any|scarcely any|less)`;
+const NO_SUPPORT = new RegExp(String.raw`\b${LITTLE}\s+(?:\w+\s+)?(?:support|backing)\b|(?:\b(?:not|cannot|never|nor|hardly|barely|scarcely|fails? to|neither)\b|n['’]t\b)[^‹.;:,]{0,25}\b(?:support|back|justify)s?\b|\bunsupported by\b`, "gi");
+const METHOD_NAMES: [string, RegExp][] = [
+  ["dcf", /\bDCF\b|\bcash[- ]flows?\b|\bbase case\b|\bforecasts?\b/i],
+  ["peers", /\bpeers?\b|\bcomparables?\b|\b(?:listed|comparable) companies\b|\bcomparable trading\b|\bmultiples?\b/i], ["deals", /\bdeals?\b|\bprecedents?\b|\btransactions?\b/i],
+];
+const MULTIPLES = ["evRevenue", "evEbitda", "evEbit", "priceEarnings"];
+
+/**
+ * "Cash flow forecasts offer the price little support", with the price inside both DCF ranges: a method whose own range
+ * holds the price gives it some. How much is a judgement, so the relations go to the reader beside the sentence.
+ */
+function littleSupport({ text }: Reading, book: Book): Found[] {
+  const price = book.atoms.get("market.price");
+  if (!price || price.unit === "date" || /\?\s*$/.test(text)) return [];
+  const said = [...text.matchAll(NO_SUPPORT)].flatMap((m) => {
+    // The clause it stands in, and else all that is before it: "Peers support the price; the DCF gives it little support".
+    const start = Math.max(...[";", ":", ",", " but ", " while ", " whereas ", " though ", " although "].map((w) => { const i = text.lastIndexOf(w, m.index); return i < 0 ? 0 : i + w.length; }));
+    const rest = text.slice(m.index + m[0].length);
+    const clause = text.slice(start, m.index) + m[0] + rest.split(/[;:,]|\b(?:but|while|whereas|though|although)\b/i)[0]!;
+    // "Little support for the margin" is about the margin.
+    const object = /^\s*(?:for|to|the|its|our|any|an?)\s+([^;:,]*)/i.exec(rest)?.[1];
+    return !object || PRICE_WORD.test(object) || PRICE_WORD.test(clause.slice(0, clause.indexOf(m[0]))) ? [{ words: m[0], clause, before: text.slice(0, m.index) }] : [];
+  });
+  // "Finds support in peer revenue multiples, not peer earnings": the second gives none.
+  const not = /\b(?:support|backing)\b[^;:‹]*?,?\s(?:but )?(not (?:in |from |by )?([^;:,]*))/i.exec(text);
+  if (not && PRICE_WORD.test(text) && !said.length) said.push({ words: not[1]!, clause: not[2]!, before: "" });
+  const keys = new Set<string>();
+  let words = "";
+  for (const x of said) {
+    const areas = [x.clause, x.before].map((t) => METHOD_NAMES.filter(([, pattern]) => pattern.test(t)).map(([area]) => area)).find((list) => list.length) ?? [];
+    // "Peer multiples" and "deal multiples": the word alone is the peers'.
+    const own = areas.includes("deals") && !/\bpeers?\b|\bcomparable/i.test(x.clause) ? areas.filter((a) => a !== "peers") : areas;
+    const methods = MULTIPLES.filter((m) => x.clause.includes(m));
+    const profits = /\bearnings\b|\bprofits?\b/i.test(x.clause) ? MULTIPLES.slice(1) : MULTIPLES;
+    for (const area of own) for (const r of book.e.relations) {
+      if (r.kind !== "range" || r.subject !== "market.price" || !r.reference[0]!.startsWith(`${area}.`)) continue;
+      if (area !== "dcf" && !(methods.length ? methods : profits).includes(r.reference[0]!.split(".")[1]!)) continue;
+      const ends = r.reference.map((k) => book.atoms.get(k)).filter((a): a is NumberAtom => !!a && a.unit !== "date").map((a) => a.shown);
+      if (ends.length === 2 && price.shown >= Math.min(...ends) && price.shown <= Math.max(...ends)) { keys.add(r.key); words ||= x.words; }
+    }
+  }
+  return keys.size ? [flag("support", `"${words}": the price is inside a range this method gives, so it does give the price some support. Check the claim against the relations.`, ["market.price", ...keys])] : [];
+}
+
 // ── The lead method ─────────────────────────────────────────────────────────
 
 const LEADS = String.raw`(?:leads\b(?! to\b)|(?:is|are|as|remains?) (?:the|its|our|their) (?:lead\b|(?:leading|primary|main|principal) (?:valuation|method|measure|approach|anchor|model|guide|lens|basis|yardstick|benchmark)\b))`;
@@ -540,8 +587,9 @@ function businessFact(r: Reading, book: ClaimBook): Found[] {
 /** Every phrase rule on one sentence. `r.text` is plain() text with slots marked; `rendered` is as published. */
 export function claims(r: Reading, rendered: string, book: ClaimBook): Found[] {
   const driven = drivers(r, book);
+  const little = littleSupport(r, book);
   const found = [
-    ...driven, ...(driven.length ? [] : waccProse(r, book)), ...limits(r, book), ...supports(r, book), ...lead(r, book), ...numberWords(r, book), ...advice(rendered, book.issuer),
+    ...driven, ...(driven.length ? [] : waccProse(r, book)), ...limits(r, book), ...(little.length ? little : supports(r, book)), ...lead(r, book), ...numberWords(r, book), ...advice(rendered, book.issuer),
     ...pasted(rendered, r.slots, book), ...certainty(r.text, book), ...settled(r.text, book), ...demoted(r.text, book), ...businessFact(r, book), ...unsourced(r, book),
   ];
   const seen = new Set<string>();
