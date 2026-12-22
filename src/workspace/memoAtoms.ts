@@ -1,7 +1,7 @@
 // =============================================================================
 // MEMO ATOMS
 // The memo's facts (memoFacts) as single figures, for the memo lane's slot drafts (plan step 2). A range, a pair or a
-// note is split into atoms; each atom is one figure exactly as the app shows it, with a stable key, its exact value,
+// note is split into atoms; each atom is one figure in the memo display format, with a stable key, its exact value,
 // unit, period, source and basis. The notes become short plain statements whose figures are atoms. Pure.
 //
 // This layer sits beside memoFacts and changes nothing it gives Claude or the site: the published briefs, their
@@ -12,15 +12,19 @@ import type { CompanyFinancials } from "@/data/model";
 import { toHistoricalFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
 import { MULTIPLE_LABEL, type MultipleKind } from "@/engines/comps/engine";
-import { discountStress } from "@/engines/dcf/engine";
+import { limitations, transactionNote } from "@/data/universe/transactionNotes";
+import { statistics } from "@/engines/shared/statistics";
+import { growthSteps, upsideOneOff } from "@/engines/shared/defaults";
+import { toDcfHistoricals } from "@/engines/dcf/fromFinancials";
+import { calculateDCF, discountStress } from "@/engines/dcf/engine";
 import { latest } from "@/engines/shared/financials";
 import { DEAL_MULTIPLE_LABEL, includedInPrecedents, type DealMultipleKind } from "@/engines/precedents/engine";
 import { adjustedFinancials } from "./adjustments";
 import { industrialDebt } from "./capital";
-import { longDate, millions, multiple, percent, perShare, withSign } from "./format";
-import { lowerFirst, type CompanyLens } from "./lens";
+import { displayCurrency, longDate, millions, multiple, percent, perShare, withSign } from "./format";
+import { headlineWithComps, type CompanyLens } from "./lens";
 import { memoFacts, type MemoFactsInput, type ModelFact } from "./memoFacts";
-import { evaluate, SPONSOR_RETURN_BAND, type WorkspaceInputs } from "./model";
+import { entryFigures, entryOptions, evaluate, SPONSOR_RETURN_BAND, type WorkspaceInputs } from "./model";
 import { peerFigures } from "./peers";
 import { peerSources } from "./peerSources";
 import { compsFor, precedentsFor, type PeerData } from "./relative";
@@ -71,7 +75,9 @@ interface AtomBase {
   label: string;
   /** The same, as a noun phrase for a sentence: "the base-case DCF value per share". */
   phrase: string;
-  /** Exactly as the app shows it: "$472.19", "24.6%", "12.9x", "Dec 18, 2026". */
+  /** Sample for a median or quartile, with the contributing peers' actual price dates. */
+  sample?: { count: number; countKey: string; prices?: { ticker: string; asOf: string | null }[] };
+  /** Memo display: "$472.19", "24.6%", "12.9x", "Dec 18, 2026". */
   text: string;
   unit: AtomUnit;
   /** What is measured: two figures are compared only when they measure the same thing on the same basis. */
@@ -137,7 +143,7 @@ export interface Absent {
   reason: string;
 }
 
-export type RefusalCode = "not-operating" | "filing-hold" | "withheld" | "no-share-price";
+export type RefusalCode = "not-operating" | "filing-hold" | "withheld" | "no-share-price" | "unsupported-currency" | "invalid-input";
 
 export interface Refusal {
   code: RefusalCode;
@@ -146,6 +152,9 @@ export interface Refusal {
 
 export interface MemoAtoms {
   ok: true;
+  lead?: "dcf" | "comps" | "none";
+  flatPaths?: ("growth" | "margin")[];
+  beforeStockComp?: boolean;
   atoms: Atom[];
   ranges: AtomRange[];
   statements: Statement[];
@@ -228,7 +237,7 @@ export function memoInputFor({ company, quote, defaults: inputs, notes, lens, pe
 /** Why a company gets no atoms at all, or null. Only an operating company with a valuation shown and a price gets them. */
 export function refusalFor(kind: string, input: MemoFactsInput | null): Refusal | null {
   if (kind !== "operating" || !input) {
-    return { code: "not-operating", reason: `Memo atoms and relations cover operating companies only; a ${kind} company is valued on its own model, which they do not read.` };
+    return { code: "not-operating", reason: `Memo atoms and relations cover operating companies only; the ${kind} model is outside their scope.` };
   }
   const { company, lens, subject, results, comps, quote } = input;
   if (lens?.filingHold) {
@@ -236,7 +245,8 @@ export function refusalFor(kind: string, input: MemoFactsInput | null): Refusal 
   }
   const withheld = caseValuationNotice(company, lens, subject.ebitda, results.dcf.base, comps.result.implied);
   if (withheld) return { code: "withheld", reason: `The valuation is withheld, so the memo states no model value to relate: ${withheld}` };
-  if (!quote) return { code: "no-share-price", reason: "There is no share price, so nothing can be compared with the market." };
+  if (company.currency !== "USD" || displayCurrency() !== "USD") return { code: "unsupported-currency", reason: "Memo comparisons require USD statements and USD display." };
+  if (!quote || !Number.isFinite(quote.price) || quote.price <= 0 || perShare(quote.price) === "$0.00") return { code: "no-share-price", reason: "There is no share price, so nothing can be compared with the market." };
   return null;
 }
 
@@ -304,9 +314,13 @@ function put(build: Build, spec: NumberSpec): NumberAtom | null {
     build.absent.push({ key: spec.key, reason: "The model has no value for it." });
     return null;
   }
-  const text = spec.text ?? spec.format(value);
+  const original = spec.text ?? spec.format(value);
+  const text = spec.unit === "millions" ? dollars(value).replace(/^\$\(([^)]+)\)/, (_, amount) => `($${amount})`)
+    : spec.unit === "multiple" ? multiple(value)
+    : spec.unit === "percent" && !["discount-rate", "terminal-growth", "terminal-share"].includes(spec.measure) ? percent(value)
+    : original;
   const shown = shownValue(text, spec.unit);
-  if (shown === null || spec.format(value) !== text) {
+  if (shown === null || spec.format(value) !== original) {
     build.absent.push({ key: spec.key, reason: `Its text (${text}) is not the model's value as the app writes it (${spec.format(value)}).` });
     return null;
   }
@@ -353,6 +367,12 @@ function atomsFromFacts(build: Build): void {
   const { subject, results, inputs, quote, comps, precedents } = input;
   const base = results.dcf.base;
   const sponsor = results.sponsorPrice.base;
+  for (const which of ["minimum", "demanding"] as const) {
+    if (!results.lbo.base.ok || build.atoms.has("lbo.targetReturn." + which)) continue;
+    put(build, { key: `lbo.targetReturn.${which}`, label: `Sponsor's target yearly return, ${which}`,
+      phrase: `the sponsor's ${which} annual return target`, unit: "percent", measure: "irr", period: "holding period", basis: "buyout",
+      source: { kind: "input", basis: "SPONSOR_RETURN_BAND" }, value: SPONSOR_RETURN_BAND[which], format: percent });
+  }
   const M = 1_000_000;
   for (const fact of build.facts) {
     const { label } = fact;
@@ -369,7 +389,12 @@ function atomsFromFacts(build: Build): void {
     } else if (label === "EBITDA margin, " + subject.period) {
       fromFact(build, fact, { key: "company.ebitdaMargin", phrase: subject.period.startsWith("LTM") ? "the last twelve months' EBITDA margin" : "the latest fiscal year's EBITDA margin", unit: "percent", measure: "ebitda-margin", period: subject.period, basis: "consolidated", value: subject.revenue && subject.ebitda !== null ? subject.ebitda / subject.revenue : null, format: (v) => percent(v) });
     } else if (label === "Net income, " + subject.period) {
-      fromFact(build, fact, { key: "company.netIncome", phrase: subject.period.startsWith("LTM") ? "net income over the last twelve months" : "net income over the latest fiscal year", unit: "millions", measure: "net-income", period: subject.period, basis: "consolidated", value: subject.netIncome === null ? null : subject.netIncome / M, format: dollars });
+      // peerFigures grosses up exchangeable units for P/E. Keep the filing's ownership here.
+      const income = input.company.ltm.incomeStatement ?? input.company.annual.incomeStatements.at(-1);
+      const net = income?.netIncome?.value;
+      put(build, { key: "company.netIncome", label: "Net income on the filing basis, " + subject.period,
+        phrase: "net income on the filing basis", unit: "millions", measure: "net-income", period: subject.period,
+        basis: "consolidated", value: net == null ? null : net / M, format: dollars, source: fact.source });
     } else if (label === "Net debt plus noncontrolling interests and preferred stock, latest balance sheet") {
       fromFact(build, fact, { key: "company.claims", phrase: "net debt plus noncontrolling interests and preferred stock", unit: "millions", measure: "net-debt-and-claims", period: "latest balance sheet", basis: claimsBasis(input.company), value: subject.netDebtAndOtherClaims === null ? null : subject.netDebtAndOtherClaims / M, format: dollars });
     } else if (label === "Share price, entered by the analyst" || (quote && label === "Share price, " + longDate(quote.asOf))) {
@@ -433,8 +458,7 @@ function atomsFromFacts(build: Build): void {
       fromFact(build, fact, { key: "lbo.holding", phrase: "the buyout's holding period", unit: "years", measure: "horizon", period: "holding period", basis: "buyout", value: inputs.deal.exitYear, format: (v) => v + " years" });
     } else if ((m = /^Price per share a sponsor could pay for a (\d+%) yearly return, base case$/.exec(label)) && RETURN_KEY[m[1]!]) {
       const which = RETURN_KEY[m[1]!]!;
-      const rate = SPONSOR_RETURN_BAND[which];
-      const target = put(build, { key: `lbo.targetReturn.${which}`, label: `Sponsor's target yearly return, ${which}`, phrase: `a ${which === "minimum" ? "minimum" : "demanding"} sponsor's target yearly return`, unit: "percent", measure: "irr", period: "holding period", basis: "buyout", source: { kind: "input", basis: "The yearly return the sponsor price is solved for (SPONSOR_RETURN_BAND)." }, value: rate, format: (v) => percent(v, 0) });
+      const target = build.atoms.get(`lbo.targetReturn.${which}`);
       fromFact(build, fact, { key: `lbo.sponsorPrice.${which}`, phrase: `the base-case price per share a sponsor could pay for a ${target ? `{${target.key}}` : m[1]} yearly return`, unit: "per-share", measure: "per-share", period: build.close, basis: "consolidated", value: which === "minimum" ? sponsor.atMinimumReturn : sponsor.atDemandingReturn, format: perShare });
     }
     // ── Trading comparables ──
@@ -603,6 +627,7 @@ function keepAsContext(build: Build, fact: ModelFact): void {
   let key = `context.${group}.${shortHash(fact.value.replace(/\d/g, "#"))}`;
   if (build.context.some((note) => note.key === key)) key += "." + shortHash(fact.value);
   if (build.context.some((note) => note.key === key && note.text === fact.value)) return;
+  build.absent.push({ key, reason: `${fact.label} retained for review only. No verified statement for this note.` });
   build.context.push({ key, label: fact.label, text: fact.value });
 }
 
@@ -615,8 +640,13 @@ const CAPTIVE = /^The consolidated figures include a captive finance arm\. To es
 function wordsFact(build: Build, fact: ModelFact): void {
   const { label, value } = fact;
   build.noteText = value;
-  if (label === "Industry") return state(build, fact, "industry", "statement.industry", `The company's industry is ${lowerFirst(value)}.`);
-  if (label === "Trading comparables: peers") return state(build, fact, "peers", "statement.peers", `The peers are ${listed(value.split(", "))}.`);
+  // SEC industry labels can be abbreviated or truncated. Do not turn them into prose.
+  if (label === "Industry") return keepAsContext(build, fact);
+  if (label === "Trading comparables: peers") {
+    const names = listed(build.input.comps.peers.map((peer) => peer.name));
+    return state(build, fact, "peers", "statement.peers", `The peers are ${names.replace(/\.+$/, "")}.`);
+  }
+  if (caveat(build, fact)) return;
   if (label === "DCF terminal value method") return state(build, fact, "terminal-method", "statement.terminalMethod", `The DCF's terminal value uses ${value}.`);
   const method = NO_RESULT[label];
   if (method && value.startsWith("No result")) {
@@ -643,46 +673,54 @@ function precedentNote(build: Build, fact: ModelFact): void {
   const count = (key: string, printed: string, label: string, phrase: string, statement: string, basis: Basis = "deals") =>
     noteFigure(build, statement, printed, { key, same: key, label, phrase, unit: "count", measure: "count", period: "deal library", basis, source: derived(`As the precedent methodology note states it: "${value}".`) });
   if ((m = /^Library outcomes · (\d+) completed, (\d+) excluded\. Only completed library acquisitions enter the valuation, using terms at announcement\.$/.exec(value))) {
-    const completed = count("deals.completed", m[1]!, "Completed library deals", "the completed library deals", "statement.dealOutcomes");
-    const excluded = count("deals.excluded", m[2]!, "Library announcements left out", "the library announcements left out", "statement.dealOutcomes");
-    if (!completed || !excluded) return keepAsContext(build, fact);
+    const eligible = build.atoms.get("deals.eligible");
+    if (!eligible || eligible.unit === "date" || eligible.value !== Number(m[1])) return keepAsContext(build, fact);
+    const excluded = Number(m[2]) && count("deals.excluded", m[2]!, "Library announcements left out", "the library announcements left out", "statement.dealOutcomes");
     return state(build, fact, "deal-outcomes", "statement.dealOutcomes",
-      `{deals.completed} completed library ${completed.value === 1 ? "deal enters" : "deals enter"} the precedent values, on their terms at announcement; `
-      + `{deals.excluded} other ${excluded.value === 1 ? "announcement is" : "announcements are"} left out.`);
+      `The precedent values use {deals.eligible} completed library deals on their announcement terms.`
+      + (excluded ? ` The library excludes {deals.excluded} other ${excluded.value === 1 ? "announcement" : "announcements"}.` : ""));
   }
-  if ((m = /^For comparison only · All (\d+) library announcements, including excluded offers, have median EV \/ EBITDA (insufficient|[\d.]+×) \(n=(\d+)\) and offer premium (insufficient|[\d.]+%) \(n=(\d+)\)\.$/.exec(value))) {
-    const all = count("announcements.count", m[1]!, "Library announcements, excluded offers included", "every library announcement, excluded offers included", "statement.announcements", "announcements");
+  if (value.startsWith("For comparison only · All ")) {
+    const library = build.input.precedents.deals.filter((deal) => deal.id.startsWith("lib-"));
+    const all = count("announcements.count", String(library.length), "All library announcements", "all library announcements", "statement.announcements", "announcements");
     const parts: string[] = [];
-    if (m[2] !== "insufficient") {
-      const median = noteFigure(build, "statement.announcements", m[2]!, { key: "announcements.evEbitda.median", label: "Median EV / EBITDA of every library announcement, excluded offers included", phrase: "the median EV / EBITDA of every library announcement", unit: "multiple", measure: "multiple:evEbitda", period: "deal library", basis: "announcements", source: derived(`As the precedent methodology note states it: "${value}".`) });
-      if (median) parts.push(`a median EV / EBITDA of {${median.key}}`);
-    }
-    if (m[4] !== "insufficient") {
-      const premium = noteFigure(build, "statement.announcements", m[4]!, { key: "announcements.premium.median", label: "Median offer premium of every library announcement, excluded offers included", phrase: "the median offer premium of every library announcement", unit: "percent", measure: "offer-premium", period: "deal library", basis: "announcements", source: derived(`As the precedent methodology note states it: "${value}".`) });
-      if (premium) parts.push(`a median offer premium of {${premium.key}}`);
+    for (const kind of ["evEbitda", "premium"] as const) {
+      const premium = kind === "premium";
+      const stats = statistics(library.map((deal) => premium ? deal.premium : deal.multiples.evEbitda));
+      if (!stats || stats.count < 3) continue;
+      const label = premium ? "offer premium" : "EV / EBITDA";
+      const key = `announcements.${kind}`;
+      const n = count(key + ".count", String(stats.count), `Announcements with ${label}`, `observations of ${label}`, "statement.announcements", "announcements");
+      const median = put(build, { key: key + ".median", label: `Median ${label} including excluded offers`, phrase: `the median ${label} including excluded offers`,
+        unit: premium ? "percent" : "multiple", measure: premium ? "offer-premium" : "multiple:evEbitda", period: "deal library", basis: "announcements",
+        source: derived(`Median of usable ${label} observations including excluded offers.`), value: stats.median, format: premium ? percent : multiple });
+      if (median && n) {
+        median.sample = { count: stats.count, countKey: n.key };
+        parts.push(`a median ${label} of {${median.key}} from {${n.key}} observations`);
+      }
     }
     if (!all || !parts.length) return keepAsContext(build, fact);
     return state(build, fact, "announcements", "statement.announcements",
-      `Counting the offers left out, the {announcements.count} library announcements have ${parts.join(" and ")}; these are for comparison only and do not enter the precedent values.`);
+      `Including excluded offers, the {announcements.count} announcements give ${parts.join(" and ")}. These medians do not enter the valuation.`);
   }
   if ((m = /^EV \/ EBITDA: (\d+) of (\d+) deals are above (\d+)x and are left out as not meaningful\.$/.exec(value))) {
     const left = count("deals.evEbitda.notMeaningful", m[1]!, "Deals left out of EV / EBITDA as not meaningful", "the deals left out of EV / EBITDA as not meaningful", "statement.dealsNotMeaningful");
-    const all = count("deals.all", m[2]!, "Eligible deals, as the precedent methodology counts them", "the eligible deals", "statement.dealsNotMeaningful");
+    const all = count("deals.eligible", m[2]!, "Eligible deals, as the precedent methodology counts them", "the eligible deals", "statement.dealsNotMeaningful");
     const cap = noteFigure(build, "statement.dealsNotMeaningful", m[3]! + "x", { key: "deals.evEbitda.meaningfulCap", label: "EV / EBITDA above which a deal's multiple is not meaningful", phrase: "the EV / EBITDA above which a deal's multiple is left out", unit: "multiple", measure: "multiple:evEbitda", period: "deal library", basis: "deals", source: derived(`As the precedent methodology note states it: "${value}".`) });
     if (!left || !all || !cap) return keepAsContext(build, fact);
     return state(build, fact, "deals-not-meaningful", "statement.dealsNotMeaningful",
-      `{deals.evEbitda.notMeaningful} of the {deals.all} deals ${left.value === 1 ? "has an EV / EBITDA above {deals.evEbitda.meaningfulCap} and is" : "have an EV / EBITDA above {deals.evEbitda.meaningfulCap} and are"} left out of that multiple as not meaningful.`);
+      `{deals.evEbitda.notMeaningful} of the {deals.eligible} deals ${left.value === 1 ? "has an EV / EBITDA above {deals.evEbitda.meaningfulCap} and is" : "have an EV / EBITDA above {deals.evEbitda.meaningfulCap} and are"} left out of that multiple as not meaningful.`);
   }
   if ((m = /^(EV \/ Revenue|EV \/ EBITDA): (\d+) of (\d+) deals have this multiple; at least (\d+) are needed\.$/.exec(value)) ||
       (m = /^(Offer premium): (\d+) of (\d+) deals state a premium; at least (\d+) are needed\.$/.exec(value))) {
     const kind = DEAL_KIND[m[1]!]!;
     const what = m[1] === "Offer premium" ? "an offer premium" : `an ${m[1]}`;
     const have = count(`deals.${kind}.count`, m[2]!, `Deals with ${what}`, `the deals with ${what}`, `statement.dealsTooFew.${kind}`);
-    const all = count("deals.all", m[3]!, "Eligible deals, as the precedent methodology counts them", "the eligible deals", `statement.dealsTooFew.${kind}`);
+    const all = count("deals.eligible", m[3]!, "Eligible deals, as the precedent methodology counts them", "the eligible deals", `statement.dealsTooFew.${kind}`);
     const needed = count("deals.minimum", m[4]!, "Fewest deals a method needs", "the fewest deals a method needs", `statement.dealsTooFew.${kind}`);
     if (!have || !all || !needed) return keepAsContext(build, fact);
     return state(build, fact, "deals-too-few", `statement.dealsTooFew.${kind}`,
-      `Only {${have.key}} of the {deals.all} deals ${m[1] === "Offer premium" ? (have.value === 1 ? "states" : "state") + " an offer premium" : `${have.value === 1 ? "has" : "have"} an ${m[1]}`}, fewer than the {deals.minimum} needed, so that method gives no value.`);
+      `Only {${have.key}} of the {deals.eligible} deals ${m[1] === "Offer premium" ? (have.value === 1 ? "states" : "state") + " an offer premium" : `${have.value === 1 ? "has" : "have"} an ${m[1]}`}, fewer than the {deals.minimum} needed, so that method gives no value.`);
   }
   keepAsContext(build, fact);
 }
@@ -695,7 +733,7 @@ function buyoutNote(build: Build, fact: ModelFact): void {
   const largest = noteFigure(build, "statement.buyoutTooLarge", m[2]!, { key: "lbo.largestDone", label: "Enterprise value of the largest buyouts done so far, about", phrase: "the largest buyouts done so far", unit: "billions", measure: "enterprise-value", period: "to date", basis: "buyout", source });
   if (!size || !largest) return keepAsContext(build, fact);
   state(build, fact, "buyout-too-large", "statement.buyoutTooLarge",
-    "At about {lbo.enterpriseValue} of enterprise value, the buyout would be far larger than any done so far (around {lbo.largestDone}), so the sponsor prices are for reference only.");
+    "At about {lbo.enterpriseValue} of enterprise value, the buyout would be far larger than any done so far (around {lbo.largestDone}), so sponsor prices and returns are for reference only.");
 }
 
 function startingNote(build: Build, fact: ModelFact): void {
@@ -703,16 +741,16 @@ function startingNote(build: Build, fact: ModelFact): void {
   const { results } = build.input;
   let m: RegExpExecArray | null;
   if (UTILITY_NOTE.test(value)) {
-    return state(build, fact, "utility", "statement.utility", "For a regulated utility an unlevered DCF often comes out low or negative, so the comparables lead the valuation.");
+    return state(build, fact, "utility", "statement.utility", "For a regulated utility an unlevered DCF often comes out low or negative.");
   }
   if (MANAGED_CARE.test(value)) {
-    return state(build, fact, "managed-care", "statement.managedCare", "Long-term investments back medical reserves, so they are not counted as cash, and the headline leads with the comparables' P/E.");
+    return state(build, fact, "managed-care", "statement.managedCare", "Long-term investments back medical reserves, so they are not counted as cash.");
   }
   if (CAPTIVE.test(value)) {
     return state(build, fact, "captive", "statement.captive",
       "The DCF values the industrial business: it takes the finance arm's EBITDA and D&A out of every projected year, nets only the industrial business's own debt and cash, and adds the arm at its price to book.");
   }
-  if ((m = /^([A-Z][A-Z.]*) excluded from peers\. /.exec(value))) {
+  if ((m = /^([A-Z][A-Z.-]*) excluded from peers\. /.exec(value))) {
     return state(build, fact, "peer-excluded", `statement.peerExcluded.${m[1]}`, `${m[1]} is left out of the peer group.`);
   }
   // A consolidated captive's margin note: the DCF's own margins first, then the consolidated company's (captiveMarginNotes).
@@ -720,12 +758,12 @@ function startingNote(build: Build, fact: ModelFact): void {
   if (arm && (m = new RegExp(`^The default DCF's EBITDA margin (?:runs from (${NUM})% in year one to (${NUM})% in the final year|is (${NUM})% in every year), measured against consolidated revenue\\. The default DCF estimates industrial cash flow by removing (.+?) EBITDA \\((${NUM})% of consolidated revenue\\) and D&A from each projected year\\. Capital spending and working capital use consolidated ratios\\.(?: For the consolidated company, (.*))?$`).exec(value))) {
     const first = noteFigure(build, "statement.dcfMargin", (m[1] ?? m[3]!) + "%", { key: "dcf.margin.first", same: "dcf.margin.first", label: "Projected EBITDA margin, first year, base case", phrase: "the base case's first-year EBITDA margin", unit: "percent", measure: "ebitda-margin", period: forecastYear(build, "first"), basis: build.dcfBasis });
     const final = noteFigure(build, "statement.dcfMargin", (m[2] ?? m[3]!) + "%", { key: "dcf.margin.final", same: "dcf.margin.final", label: "Projected EBITDA margin, final year, base case", phrase: "the base case's final-year EBITDA margin", unit: "percent", measure: "ebitda-margin", period: forecastYear(build, "final"), basis: build.dcfBasis });
-    const share = noteFigure(build, "statement.financeArm", m[5]! + "%", { key: "dcf.financeArm.ebitdaShare", exact: arm.ebitdaShare, label: `${arm.arm}'s EBITDA as a share of consolidated revenue`, phrase: `${arm.arm}'s EBITDA as a share of consolidated revenue`, unit: "percent", measure: "finance-arm-ebitda-share", period: "last twelve months", basis: "consolidated", source: model(arm.ebitdaBasis) });
+    const share = noteFigure(build, "statement.financeArm", m[5]! + "%", { key: "dcf.financeArm.ebitdaShare", exact: arm.ebitdaShare, label: `${possessiveOf(arm.arm)} EBITDA as a share of consolidated revenue`, phrase: `${possessiveOf(arm.arm)} EBITDA as a share of consolidated revenue`, unit: "percent", measure: "finance-arm-ebitda-share", period: "last twelve months", basis: "consolidated", source: model(arm.ebitdaBasis) });
     if (first && final && share && m[4] === possessiveOf(arm.arm)) {
       state(build, fact, "dcf-margin", "statement.dcfMargin", first.key === final.key || first.text === final.text
         ? `The DCF's EBITDA margin is {${first.key}} in every year, measured against consolidated revenue.`
         : `The DCF's EBITDA margin runs from {${first.key}} in year one to {${final.key}} in the final year, measured against consolidated revenue.`);
-      state(build, fact, "finance-arm", "statement.financeArm", `The DCF takes ${arm.arm}'s EBITDA, {dcf.financeArm.ebitdaShare} of consolidated revenue, and its D&A out of every projected year; capital spending and working capital use consolidated ratios.`);
+      state(build, fact, "finance-arm", "statement.financeArm", `The DCF takes ${possessiveOf(arm.arm)} EBITDA, {dcf.financeArm.ebitdaShare} of consolidated revenue, and its D&A out of every projected year; capital spending and working capital use consolidated ratios.`);
       if (m[6]) marginNote(build, fact, m[6].charAt(0).toUpperCase() + m[6].slice(1), true);
       return;
     }
@@ -734,20 +772,36 @@ function startingNote(build: Build, fact: ModelFact): void {
   if (marginNote(build, fact, value, false)) return;
   if ((m = new RegExp(`^Historical revenue growth of (${NUM})% a year over the last (year|\\d+ years) is (held to|capped at) (${NUM})% for the first projected year`).exec(value))) {
     const span = m[2] === "year" ? 1 : Number(m[2]!.split(" ")[0]);
-    const history = noteFigure(build, "statement.growthHeld", m[1]! + "%", { key: "history.growth", label: `Compound annual revenue growth over the last ${span === 1 ? "year" : `${span} years`}, as the starting assumptions measure it`, phrase: "the company's historical revenue growth", unit: "percent", measure: "revenue-growth", period: span === 1 ? "last fiscal year" : `last ${inWords(span)} fiscal years`, basis: "consolidated" });
+    const years = build.input.company.annual.incomeStatements;
+    const start = years.at(-span - 1);
+    const end = years.at(-1);
+    const from = start?.revenue?.value;
+    const to = end?.revenue?.value;
+    const excluded = growthSteps(toHistoricalFinancials(build.input.company));
+    const contiguous = start && years.slice(-span).every((year, i) =>
+      year.fiscalYear === start.fiscalYear + i + 1 && !excluded.some((step) => step.fiscalYear === year.fiscalYear));
+    const rate = contiguous && start && end && from && from > 0 && to && to > 0 && end.fiscalYear - start.fiscalYear === span
+      ? (to / from) ** (1 / span) - 1 : null;
+    const history = noteFigure(build, "statement.growthHeld", m[1]! + "%", { key: "history.growth", exact: rate, source: derived(`Revenue at ${end?.date} divided by revenue at ${start?.date}, raised to 1/${span}, less one.`), label: `Compound annual revenue growth over the last ${span === 1 ? "year" : `${span} years`}, as the starting assumptions measure it`, phrase: "the company's historical revenue growth", unit: "percent", measure: "revenue-growth", period: span === 1 ? "last fiscal year" : `last ${inWords(span)} fiscal years`, basis: "consolidated" });
     const held = noteFigure(build, "statement.growthHeld", m[4]! + "%", { key: "dcf.growth.first", same: "dcf.growth.first", label: "Projected revenue growth, first year, base case", phrase: "the base case's first-year revenue growth", unit: "percent", measure: "revenue-growth", period: forecastYear(build, "first"), basis: "consolidated" });
     if (!history || !held) return keepAsContext(build, fact);
     return state(build, fact, "growth-held", "statement.growthHeld",
-      `Revenue grew {history.growth} a year over the last ${span === 1 ? "year" : `${inWords(span)} years`}; the base case ${m[3] === "held to" ? "holds" : "caps"} first-year growth at {${held.key}}${m[3] === "held to" ? " because of the company's size" : ""}, then fades it to the long-run rate.`);
+      `Revenue grew {history.growth} a year over the last ${span === 1 ? "fiscal year" : `${inWords(span)} fiscal years`}. The base case ${m[3] === "held to" ? "holds" : "caps"} first-year growth at {${held.key}}${m[3] === "held to" ? " because of the company's size" : ""}, then fades it to the long-run rate.`);
   }
   if ((m = new RegExp(`^Net debt in the default DCF is (${NUM}) million( \\(net cash\\))?: the industrial business's own debt of (${NUM}) million .*? less its own cash of (${NUM}) million`).exec(value)) && arm) {
     const source = derived(`As the note on the starting assumptions states it: "${value}".`);
-    const netDebt = noteFigure(build, "statement.dcfNetDebt", m[1]! + " million", { key: "dcf.netDebt", exact: results.dcfAssumptions.base.netDebt, label: "Net debt in the DCF", phrase: "the net debt the DCF takes off", unit: "millions", measure: "net-debt", period: "latest balance sheet", basis: "dcf-ex-finance-arm", source });
+    const netDebt = noteFigure(build, "statement.dcfNetDebt", m[1]! + " million", { key: "dcf.netDebt", exact: results.dcfAssumptions.base.netDebt, label: "Net debt in the DCF", phrase: "signed DCF net debt", unit: "millions", measure: "net-debt", period: "latest balance sheet", basis: "dcf-ex-finance-arm", source });
     const debt = noteFigure(build, "statement.dcfNetDebt", m[3]! + " million", { key: "dcf.industrialDebt", label: "The industrial business's own debt", phrase: "the industrial business's own debt", unit: "millions", measure: "debt", period: "latest balance sheet", basis: "dcf-ex-finance-arm", source });
     const cash = noteFigure(build, "statement.dcfNetDebt", m[4]! + " million", { key: "dcf.industrialCash", label: "The industrial business's own cash", phrase: "the industrial business's own cash", unit: "millions", measure: "cash", period: "latest balance sheet", basis: "dcf-ex-finance-arm", source });
-    if (!netDebt || !debt || !cash) return keepAsContext(build, fact);
+    if (!netDebt || !debt || !cash || Math.abs(debt.value - cash.value - netDebt.value) > 1) return keepAsContext(build, fact);
+    if (netDebt.value < 0) {
+      put(build, { key: "dcf.netCash", label: "Net cash added by the DCF", phrase: "industrial net cash", unit: "millions", measure: "net-cash",
+        period: netDebt.period, basis: netDebt.basis, source: derived("Negative of signed industrial net debt."), value: -netDebt.value, format: dollars });
+      delete netDebt.note;
+    }
+    const bridge = netDebt.value < 0 ? "adds net cash of {dcf.netCash}" : "subtracts net debt of {dcf.netDebt}";
     return state(build, fact, "dcf-net-debt", "statement.dcfNetDebt",
-      `The DCF takes off net ${netDebt.value < 0 ? "cash" : "debt"} of {dcf.netDebt}: the industrial business's own debt of {dcf.industrialDebt} less its own cash of {dcf.industrialCash}. ${arm.arm}'s debt and cash are left out, and the DCF adds ${arm.arm} at its price to book instead.`);
+      `The DCF ${bridge} based on industrial debt of {dcf.industrialDebt} and cash of {dcf.industrialCash}. It excludes ${possessiveOf(arm.arm)} debt and cash and adds the arm at its price to book.`);
   }
   keepAsContext(build, fact);
 }
@@ -760,14 +814,14 @@ function marginNote(build: Build, fact: ModelFact, text: string, consolidated: b
   const noteKey = consolidated ? "statement.marginPath.consolidated" : "statement.marginPath";
   const ltm = (printed: string) => noteFigure(build, noteKey, printed, { key: "company.ebitdaMargin", same: "company.ebitdaMargin", label: "EBITDA margin, " + build.ltm, phrase: "the last twelve months' EBITDA margin", unit: "percent", measure: "ebitda-margin", period: build.ltm, basis: "consolidated" });
   const average = (printed: string, years: number) => noteFigure(build, noteKey, printed, { key: "history.margin.average", label: `EBITDA margin, ${years}-year average, as the starting assumptions measure it`, phrase: `the ${inWords(years)}-year average EBITDA margin`, unit: "percent", measure: "ebitda-margin", period: `${inWords(years)}-year average`, basis: "consolidated" });
-  const before = consolidated ? "For the consolidated company, before the finance arm is taken out, the starting assumptions" : "The base case";
+  const before = consolidated ? "Before removing the finance arm, the consolidated assumptions" : "The base case";
   if ((m = new RegExp(`^Margins start at the last twelve months' \\(EBITDA (${NUM})% of revenue\\) and move in equal steps to the (\\d+)-year average \\((${NUM})%\\) by the final year`).exec(text))) {
     const a = ltm(m[1]! + "%");
     const years = Number(m[2]);
     const b = average(m[3]! + "%", years);
     if (!a || !b) return false;
     state(build, fact, "margin-path", noteKey,
-      `${before} start${consolidated ? "" : "s"} the EBITDA margin at the last twelve months' {${a.key}} and move${consolidated ? "" : "s"} it in equal steps to the ${inWords(years)}-year average of {${b.key}} by the final year.`);
+      `${before} start${consolidated ? "" : "s"} the EBITDA margin at the trailing level of {${a.key}} and move${consolidated ? "" : "s"} it in equal steps to the ${inWords(years)}-year average of {${b.key}} by the final year.`);
     return true;
   }
   if ((m = new RegExp(`^Margins are (the last twelve months'|the latest year's) \\(EBITDA (${NUM})% of revenue\\) in every year, not rising back to the (\\d+)-year average \\((${NUM})%\\)`).exec(text))) {
@@ -804,6 +858,14 @@ function marginNote(build: Build, fact: ModelFact, text: string, consolidated: b
  * (loadCompany): only "operating" has memo facts of this shape.
  */
 export function memoAtoms(kind: string, input: MemoFactsInput | null): MemoAtomsResult {
+  try {
+    return buildAtoms(kind, input);
+  } catch {
+    return { ok: false, refused: { code: "invalid-input", reason: "Could not verify this company's memo inputs." } };
+  }
+}
+
+function buildAtoms(kind: string, input: MemoFactsInput | null): MemoAtomsResult {
   const refused = refusalFor(kind, input);
   if (refused || !input) return { ok: false, refused: refused ?? { code: "not-operating", reason: "No operating workspace." } };
   const { quote, subject, results } = input;
@@ -829,17 +891,244 @@ export function memoAtoms(kind: string, input: MemoFactsInput | null): MemoAtoms
   atomsFromFacts(build);
   // A figure read from a note serves the statement that restates it: if no statement uses it, the note is context and
   // the figure is not offered.
+  const years = results.dcf.base.projectedFinancials;
+  const flatPaths: NonNullable<MemoAtoms["flatPaths"]> = [];
+  // Numerical dust in EBITDA ÷ revenue is not a change in the assumed margin.
+  const flat = (rates: number[]) => rates.length > 1 && rates.every((r) => Math.abs(r - rates[0]!) < 1e-12);
+  if (flat(years.map((y) => y.ebitdaMargin))) flatPaths.push("margin");
+  if (flat(years.map((y) => y.revenueGrowthRate))) flatPaths.push("growth");
+  const lead = headline(build);
+  samples(build);
+  checkGrowth(build);
+  watchInputs(build, lead);
+  if (results.sponsorPrice.base.tooLarge && !build.statements.some((s) => s.kind === "buyout-too-large")) {
+    state(build, { group: "lbo", label: "Buyout size", value: results.sponsorPrice.base.tooLarge },
+      "buyout-too-large", "statement.buyoutTooLarge", "The buyout size makes sponsor results illustrative only.");
+  }
+  if (!(results.dcf.base.enterpriseValue > 0) && build.atoms.delete("dcf.terminalShare")) {
+    build.absent.push({ key: "dcf.terminalShare", reason: "A share of non-positive enterprise value is not meaningful." });
+  }
   const used = new Set(build.statements.flatMap((statement) => statement.atoms));
   for (const atom of [...build.atoms.values()]) {
     if (atom.note && !used.has(atom.key)) build.atoms.delete(atom.key);
   }
   const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   return {
-    ok: true,
+    ok: true, lead, flatPaths, beforeStockComp: Boolean(input.inputs.ebitdaBeforeStockComp),
     atoms: [...build.atoms.values()].sort(byKey),
     ranges: build.ranges.sort(byKey),
     statements: build.statements.sort(byKey),
     context: build.context.sort(byKey),
     absent: build.absent.sort(byKey),
   };
+}
+
+// Some default decisions leave the engine only as notes. Recognise the decision, never
+// copy its figures. Unknown variants remain in context with an explicit absence.
+function caveat(build: Build, fact: ModelFact): boolean {
+  const { company, inputs, results, lens } = build.input;
+  const note = fact.value;
+  const warn = company.warnings.find((warning) => warning.message === note);
+  const say = (kind: string, text: string) => {
+    state(build, fact, kind, "statement." + kind, text);
+    return true;
+  };
+  if (lens?.review === note) {
+    const ratio = results.dcf.base.impliedSharePrice / build.input.quote!.price;
+    return say("reliability", lens.reviewKeepsLead && ratio > 0 && (ratio < 0.5 || ratio > 2)
+      ? "The model flags valuation reliability. The base DCF is far from the share price and should be treated as a sensitivity check."
+      : "The model flags valuation reliability. The valuation depends on assumptions under review.");
+  }
+  if (lens?.differentLens === note) return say("differentLens", "The company's business calls for a different valuation method from a standard operating DCF.");
+  if (warn?.code === "debt-carried-forward") return say("debtEstimate", "Debt is carried forward from an earlier balance sheet, so current net debt is an estimate.");
+  if (warn?.code === "mixed-reporting-basis") return say("mixedPeriods", "Quarterly and trailing figures may mix reporting bases. The implied fourth quarter is unusual.");
+  if (warn?.code === "history-restated" && warn.period) {
+    const year = company.annual.incomeStatements.find((y) => "FY" + y.fiscalYear === warn.period);
+    if (!year) return false;
+    build.atoms.set("history.restated", { key: "history.restated", unit: "date", iso: year.date, text: warn.period,
+      label: "First restated year", phrase: "the first restated year", period: warn.period, measure: "period", basis: "consolidated", source: derived(note) });
+    return say("restated", "The restated history starts in {history.restated}. Growth across that break is excluded.");
+  }
+  if (fact.label === "Buyout return constraint" && results.sponsorPrice.base.demandingReason === note) {
+    return say("returnConstraint", "The buyout model finds no entry price for a {lbo.targetReturn.demanding} return on these terms.");
+  }
+  if (fact.label !== "Note on the starting assumptions") return false;
+  if (/^The effective tax rate |^No profitable year to measure/.test(note)) {
+    put(build, { key: "dcf.taxRate", label: "Base operating tax rate", phrase: "the model tax rate", unit: "percent",
+      measure: "tax-rate", period: forecastYears(build), basis: build.dcfBasis, value: inputs.shared.taxRate, format: percent,
+      source: model("Tax rate in the shared operating assumptions.") });
+    return say("tax", (note.startsWith("No profitable") ? "No profitable year supports a measured tax rate." : "The historical effective tax rate is unusually high in at least one year.")
+      + " The model uses {dcf.taxRate}.");
+  }
+  if (/^Growth is measured over |^First-year growth is assumed .*leaving out/.test(note)) {
+    const acquisitions = growthSteps(toHistoricalFinancials(company)).filter((s) => s.kind === "acquisition" && note.includes("to FY" + s.fiscalYear + ", revenue up"));
+    if (acquisitions.length) {
+      const periods = acquisitions.map((step) => {
+        const year = company.annual.incomeStatements.find((y) => y.fiscalYear === step.fiscalYear)!;
+        const key = "history.acquisition.fy" + year.fiscalYear;
+        build.atoms.set(key, { key, unit: "date", iso: year.date, text: "FY" + step.fiscalYear, label: "Acquisition year excluded from growth",
+          phrase: "an excluded growth year", period: year.date, measure: "period", basis: "consolidated", source: derived(step.why) });
+        return "{" + key + "}";
+      });
+      return say("acquisition", "Acquisition effects exclude growth into " + listed(periods) + " from the historical trend.");
+    }
+    return say("excludedGrowth", "The growth assumption excludes breaks in the reported revenue history.");
+  }
+  if (/^Growth is measured from .*pandemic/.test(note)) return say("rebound", "The growth estimate excludes pandemic rebound years.");
+  if (/left out of the margins and the cycle test/.test(note)) return say("excludedMargins", "An unusually weak year is excluded from the margin history and cycle test.");
+  if (/^Year one's EBITDA .*twelve months/.test(note)) return say("oneOff", "The starting margin uses fiscal history because the latest twelve months may reflect a temporary dip.");
+  if (note.includes("a commodity price spike")) return say("commodity", "The model treats the latest period as a commodity spike and starts from fiscal revenue and historical margins.");
+  if (note.includes("a chip business in the down-leg")) return say("chipCycle", "The forecast starts in a semiconductor downturn and assumes no full return to peak revenue.");
+  if (note.includes("is left out of the starting margin") && upsideOneOff(adjustedFinancials(toHistoricalFinancials(company), inputs.ebitdaAdjustments))) {
+    return say("oneOff", "The model excludes an unusually high margin from its starting assumptions as a possible one-off gain.");
+  }
+  if (transactionNote(company, build.input.quote?.asOf) === note && note.includes("released results through")) {
+    const release = limitations[company.identity.ticker]!;
+    build.atoms.set("company.releasePeriod", { key: "company.releasePeriod", label: "Earnings release period end",
+      phrase: "the earnings release period end", text: longDate(release.through), unit: "date", iso: release.through,
+      period: release.through, measure: "period", basis: "consolidated", source: derived("SEC " + release.accession) });
+    return say("release", "The earnings release through {company.releasePeriod} postdates the filed statements used here.");
+  }
+  if (note.startsWith("Affiliate review.")) return say("affiliate", "The model flags the treatment of affiliate earnings for review.");
+  return false;
+}
+
+function headline(build: Build) {
+  const { lens, subject, results, comps } = build.input;
+  const base = results.dcf.base;
+  const choice = headlineWithComps(lens, { ltmEbitda: subject.ebitda, terminalShare: base.terminalValue.tvAsPctOfEV,
+    dcfValue: base.errors.length ? null : base.impliedSharePrice }, comps.result.implied);
+  const reason = lens?.utility ? "regulated investment can depress free cash flow"
+    : lens?.managedCare ? "earnings reflect the managed care business"
+    : lens?.captiveFinance ? "consolidated EBITDA includes a finance arm"
+    : lens?.differentLens ? "the standard DCF is a poor fit for this business"
+    : lens?.review && !lens.reviewKeepsLead ? "the model figures are under review"
+    : subject.ebitda !== null && subject.ebitda < 0 ? "trailing EBITDA is negative"
+    : "the DCF depends heavily on terminal value";
+  const lead = choice.lead;
+  const text = lead === "comps" ? `Peer ${MULTIPLE_LABEL[choice.multiple]} leads because ${reason}.`
+    : lead === "none" ? "Neither method gives a meaningful headline value."
+    : choice.notMeaningful ? "The DCF leads because the peer method gives no positive value."
+    : "The DCF leads under the standard operating model. Peer multiples serve as a cross-check.";
+  state(build, { label: "Headline method", value: choice.reason ?? choice.notMeaningful ?? text, group: "dcf" }, "lead", "statement.lead", text);
+
+  return lead;
+}
+
+function samples(build: Build) {
+  const { comps, precedents, quote } = build.input;
+  const sampleSize = (family: "peers" | "deals", method: string, count: number) => {
+    const key = `${family}.${method}.count`;
+    if (build.atoms.has(key)) return key;
+    const label = method === "premium" ? "offer premium" : MULTIPLE_LABEL[method as MultipleKind];
+    const phrase = `${family} contributing to median ${label}`;
+    put(build, { key, label: phrase, phrase, unit: "count", measure: "sample-count", basis: family, value: count,
+      period: family === "peers" ? "peer sample" : "deal library", source: derived("Count of usable " + label + " observations."), format: String });
+    return key;
+  };
+  for (const atom of [...build.atoms.values()]) {
+    const [family, method] = atom.key.split(".");
+    if (family === "peers" && !atom.key.endsWith(".count")) {
+      const kind = method as MultipleKind;
+      const count = comps.result.statistics[kind]?.count;
+      const prices = comps.result.peers.filter((p) => p.multiples[kind] !== null).map(({ ticker }) =>
+        ({ ticker, asOf: comps.peers.find((p) => p.ticker === ticker)?.priceAsOf ?? null }));
+      if (!count || prices.length !== count) throw new Error("Missing peer sample");
+      atom.sample = { count, prices, countKey: sampleSize("peers", kind, count) };
+      const dates = [...new Set(prices.map((p) => p.asOf ? longDate(p.asOf) : "undated"))].sort();
+      atom.period = "Peer prices: " + dates.join(", ");
+    }
+    if (family === "deals" && /\.(median|value\.(low|high))$/.test(atom.key)) {
+      const count = precedents.statistics[method as keyof typeof precedents.statistics]?.count;
+      if (!count) throw new Error("Missing deal sample");
+      atom.sample = { count, countKey: sampleSize("deals", method!, count) };
+      if (method === "premium" && atom.unit === "per-share") {
+        atom.label += " (own price plus takeover premium)";
+        atom.assumes = "Share price multiplied by one plus the offer premium. No independent valuation.";
+      }
+    }
+  }
+  for (const peer of comps.peers) {
+    if (!peer.priceAsOf || !quote || peer.priceAsOf >= quote.asOf) continue;
+    const key = "market.peer." + peer.ticker;
+    build.atoms.set(key, { key, unit: "date", iso: peer.priceAsOf, text: longDate(peer.priceAsOf), label: peer.name + " earlier close",
+      phrase: "the earlier peer close", period: peer.priceAsOf, measure: "date", basis: "market", source: derived("Peer price as of " + peer.priceAsOf) });
+    state(build, { label: "Older peer price", value: peer.priceAsOf, group: "comps" }, "olderPeer", "statement.olderPeer." + peer.ticker,
+      `The peer price for ${peer.ticker} is from the earlier close on {${key}}.`);
+  }
+
+}
+
+function checkGrowth(build: Build) {
+  const { company, inputs, quote, results } = build.input;
+  const base = results.dcf.base;
+  const raw = toHistoricalFinancials(company);
+  const growth = build.atoms.get("dcf.implied.growth");
+  if (!growth) build.absent.push({ key: "dcf.implied.growth", reason: "No usable implied growth solution." });
+  if (growth && growth.unit !== "date" && quote) {
+    const f = adjustedFinancials(raw, inputs.ebitdaAdjustments);
+    const entry = entryFigures(f, entryOptions(inputs, quote.price));
+    const market = quote.price * entry.dilutedShares;
+    const { historicals } = toDcfHistoricals(f, { price: quote.price, marketCap: quote.marketCap ?? market, enterpriseValue: market + entry.netDebt });
+    const a = results.dcfAssumptions.base;
+    const reprice = (rates: number[]) => {
+      const rerun = calculateDCF(historicals, { ...a, revenueGrowthRates: rates });
+      return rerun.errors.length ? NaN : rerun.impliedSharePrice;
+    };
+    // Check both the solved constant path and the actual base path with a one-basis-point bump.
+    const flat = Array<number>(a.projectionYears).fill(growth.value);
+    const price = reprice(flat);
+    const higher = (rates: number[]) => reprice(rates.map((rate) => rate + 0.0001));
+    const solved = Math.abs(price - quote.price) < 0.005;
+    if (!solved || !(higher(flat) > price && higher(a.revenueGrowthRates) > base.impliedSharePrice)) {
+      build.atoms.delete(growth.key);
+      build.absent.push({ key: growth.key, reason: solved ? "The DCF does not rise with faster growth on both the solved and base paths." : "The solution does not reproduce the price." });
+    }
+  }
+
+}
+
+function watchInputs(build: Build, lead: MemoAtoms["lead"]) {
+  const { company, results, subject } = build.input;
+  const base = results.dcf.base;
+  const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1);
+  const flags = new Set(build.statements.map((s) => s.kind));
+  const omit = (what: string, reason: string) => build.absent.push({ key: "watch." + what, reason });
+  const why = lead !== "dcf" ? "DCF does not lead the valuation."
+    : !(base.impliedSharePrice > 0) || !build.atoms.has("dcf.value.base") ? "No positive base DCF."
+    : flags.has("commodity") || flags.has("release") || flags.has("mixedPeriods") ? "The reported and forecast bases may differ."
+    : null;
+  if (why) {
+    omit("growth", why);
+    omit("margin", why);
+    return;
+  }
+  // Material for a reproducible filing watch means any change to EBITDA, even
+  // one too small to change the printed margin. Require the filing bridge too.
+  const op = income?.operatingIncome?.value;
+  const da = income?.depreciationAndAmortization?.value;
+  if (results.financeArm || flags.has("oneOff") || !income?.revenue?.value || op == null || da == null || subject.ebitda !== op + da ||
+      subject.ebitda !== income?.ebitda?.value || subject.sources?.ebitda?.kind === "estimated") {
+    omit("margin", "Requires unadjusted operating income plus D&A on the same consolidated basis.");
+  }
+  const fy = company.annual.incomeStatements.at(-1);
+  const qs = company.quarterly.incomeStatements.filter((q) => income && q.date <= income.date).slice(-8);
+  const sum = (rows: typeof qs) => rows.reduce((total, q) => total + (q.revenue?.value ?? NaN), 0);
+  const now = income?.revenue?.value;
+  const prior = sum(qs.slice(0, 4));
+  const first = base.projectedFinancials[0];
+  const ytd = fy ? sum(qs.filter((q) => q.date > fy.date)) : NaN;
+  const consecutive = qs.every((q, i) => {
+    if (i === 0) return true;
+    const days = (Date.parse(q.date) - Date.parse(qs[i - 1]!.date)) / 86_400_000;
+    return days >= 80 && days <= 100;
+  });
+  if (!now || !first || !consecutive || qs.length !== 8 || qs.at(-1)?.date !== income?.date || sum(qs.slice(-4)) !== now || !(prior > 0) ||
+      !fy?.revenue?.value || !(ytd < fy.revenue.value * (1 + first.revenueGrowthRate))) {
+    omit("growth", "Cannot reconcile two trailing years or year-to-date sales already reach the annual growth benchmark.");
+  } else {
+    put(build, { key: "company.revenueGrowth", label: "Trailing revenue growth year over year", phrase: "trailing revenue growth", unit: "percent",
+      measure: "revenue-growth", period: subject.period, basis: "consolidated", value: now / prior - 1, format: percent,
+      source: derived(`Four quarters through ${income.date} divided by four quarters through ${qs[3]!.date}, less one.`) });
+  }
 }
