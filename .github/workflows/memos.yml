@@ -71,7 +71,6 @@ jobs:
       DEEPVALUE_MEMO_REVIEWER_EFFORT: ${{ vars.DEEPVALUE_MEMO_REVIEWER_EFFORT }}
       DEEPVALUE_MEMO_REVIEW_MODE: ${{ vars.DEEPVALUE_MEMO_REVIEW_MODE }}
       DEEPVALUE_MEMO_PILOT: ${{ vars.DEEPVALUE_MEMO_PILOT }}
-      DEEPVALUE_MEMO_PILOT_COMPARE: ${{ vars.DEEPVALUE_MEMO_PILOT_COMPARE }}
       DEEPVALUE_MEMO_PRICE_OVERRIDE: ${{ vars.DEEPVALUE_MEMO_PRICE_OVERRIDE }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -247,8 +246,6 @@ jobs:
             ${{ runner.temp }}/memo-lane/drafts.json
             ${{ runner.temp }}/memo-lane/reviews.json
             ${{ runner.temp }}/memo-lane/actual.json
-            ${{ runner.temp }}/memo-lane/pilot-report.json
-            ${{ runner.temp }}/memo-lane/pilot-report.md
           if-no-files-found: ignore
           retention-days: 62
 
@@ -322,7 +319,6 @@ jobs:
       DEEPVALUE_MEMO_REVIEWER_EFFORT: ${{ vars.DEEPVALUE_MEMO_REVIEWER_EFFORT }}
       DEEPVALUE_MEMO_REVIEW_MODE: ${{ vars.DEEPVALUE_MEMO_REVIEW_MODE }}
       DEEPVALUE_MEMO_PILOT: ${{ vars.DEEPVALUE_MEMO_PILOT }}
-      DEEPVALUE_MEMO_PILOT_COMPARE: ${{ vars.DEEPVALUE_MEMO_PILOT_COMPARE }}
       DEEPVALUE_MEMO_PRICE_OVERRIDE: ${{ vars.DEEPVALUE_MEMO_PRICE_OVERRIDE }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

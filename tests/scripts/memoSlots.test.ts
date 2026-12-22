@@ -15,6 +15,7 @@ import {
   applyEdits, checkSentences, checkSlotDraft, evidenceDigest, limitations, renderKeyed, retryNote, SLOT_SHAPE, slotIds, slotView,
   type KeyedMemo, type SlotDraft, type SlotEdit, type SlotResult,
 } from "../../scripts/memos/slots";
+import { shapeProblems } from "../../scripts/memos/checks";
 import { AMAT, BAX, draft, frozen, host, read, view, withParagraph } from "./fixtures/memoSlots";
 
 const rules = (r: Pick<SlotResult, "problems">) => [...new Set(r.problems.map((p) => p.rule))].sort();
@@ -208,7 +209,7 @@ describe("shape, length and what is refused before anything parses it (decision 
   it("shape", () => {
     expect(rules(checkSlotDraft({ ...host, sections: host.sections.slice(0, 3) }, AMAT))).toContain("shape");
     expect(rules(checkSlotDraft(withParagraph("One more paragraph.", 0, 2), AMAT))).toContain("shape");
-    expect(rules(checkSlotDraft({ ...host, headline: "Two sentences here. Not one." }, AMAT))).toEqual(["shape"]);
+    expect(rules(checkSlotDraft({ ...host, headline: "Growth carries the price. Margins do not." }, AMAT))).toEqual(["shape"]);
     expect(rules(checkSlotDraft(withParagraph("**Bold** text in a paragraph."), AMAT))).toContain("shape");
     expect(rules(checkSlotDraft(withParagraph("A line\nbreak."), AMAT))).toEqual(["shape"]);
     expect(rules(checkSlotDraft(withParagraph(""), AMAT))).toContain("shape");
@@ -227,9 +228,16 @@ describe("shape, length and what is refused before anything parses it (decision 
     const long = withParagraph(Array(20).fill("The price is well above the base-case DCF value per share of {F23}.").join(" "));
     expect(rules(checkSlotDraft(long, AMAT))).toEqual(["length"]);
     // A saved memo may be shorter: a reviewer's deletions cost nobody a retry.
-    const cut = applyEdits(checkSlotDraft(host, AMAT).keyed!, ["summary.3", "summary.4", "s3.p2.1"].map((id) => ({ id, action: "delete" as const })), AMAT);
+    const without = (...ids: string[]) => applyEdits(checkSlotDraft(host, AMAT).keyed!, ids.map((id) => ({ id, action: "delete" as const })), AMAT);
+    const cut = without("summary.2", "s4.p1.4", "s3.p2.1");
     expect(cut.words!).toBeLessThan(SLOT_SHAPE.minWords);
     expect(cut.problems).toEqual([]);
+    expect(shapeProblems(cut.memo!)).toEqual([]);
+    // 300 words in all is not enough: a published memo has 300 in its sections, and both checkers count them alike.
+    const under = without("s4.p1.3", "s4.p1.4", "s3.p2.1", "s3.p2.2");
+    expect(under.words!).toBeGreaterThanOrEqual(SLOT_SHAPE.minWordsSaved);
+    expect(under.problems.map((p) => p.rule)).toEqual(["length"]);
+    expect(under.problems[0]!.detail).toBe(`${shapeProblems(under.memo!)[0]}.`);
     // Longer caveats are longer statements, not more words.
     expect(checkSlotDraft({ ...host, caveats: [...host.caveats, "[S8]"] }, AMAT).words).toBe(words);
   });

@@ -1,5 +1,5 @@
 // =============================================================================
-// MEMO LANE: SLOT DRAFTS, THEIR RENDERING AND THEIR CHECKS (plan step 3)
+// MEMO LANE: SLOT DRAFTS, THEIR RENDERING AND THEIR CHECKS (plan steps 3 and 4)
 // The writer drafts a memo whose figures are slots, `{F7}`, numbered as memoPrompt numbers one company's evidence
 // (src/workspace/memoRelations.ts). It cites what a sentence rests on in square brackets: `[R12]` a computed relation,
 // `[S3]` a statement, `[W1]` a watch item. Code resolves every slot and citation against the same evidence, saves the
@@ -14,14 +14,15 @@
 //   words, characters, unknown slots and citations, typed digits and amounts in words, a unit written twice, a name
 //   beside a slot that contradicts the fact in it, a comparison or a count the figures contradict, a named cause for
 //   the gap to the price, a WACC result the figures contradict, the wrong lead method, "unavailable" sentences, orders
-//   to trade, a pasted context note, and a missing required caveat.
+//   to trade, a pasted context note, a headline that would fit any company, and a missing required caveat. The memo as
+//   it renders must also have the shape of a published one (checks.ts, shapeProblems).
 // - FLAG (`flags`): everything that needs reading. It never costs a retry. Each flag carries the sentence, the reasons
 //   and the facts, relations and statements a reader needs beside it, for the reviewer.
 //
 // Limits: these checks read words, not meaning. A flag is a question, not a finding, and a sentence with neither may
 // still be wrong. An invented business fact with a figure beside it, or in words the rules do not know, passes.
 //
-// The figure rules are in slotFigures.ts and the phrase rules in slotClaims.ts. Pure: no network, no AI, no files. One
+// The figure rules are in slotFigures.ts, the phrase rules in slotClaims.ts and the prompts in slotPrompt.ts. Pure: no network, no AI, no files. One
 // company's problem never throws: every entry point returns a typed result. Nothing on the site imports this file.
 // =============================================================================
 
@@ -29,7 +30,8 @@ import { createHash } from "node:crypto";
 import type { Memo } from "../../src/ai/memo";
 import { SLOT, type Atom, type Statement } from "../../src/workspace/memoAtoms";
 import type { MemoEvidence, Relation } from "../../src/workspace/memoRelations";
-import { claims, leadNamed, norm, type ClaimBook, type ClaimRule } from "./slotClaims";
+import { shapeProblems } from "./checks";
+import { claims, leadNamed, norm, stockHeadline, type ClaimBook, type ClaimRule } from "./slotClaims";
 import { comparisons, labels, medianRange, moves, plain, type FigureRule, type Finding, type Reading } from "./slotFigures";
 
 export const SLOT_SHAPE = {
@@ -78,6 +80,8 @@ export interface SlotSentence {
   slotted: string;
   /** Printed by code from the evidence: not the writer's words, and not open to edits. */
   locked: boolean;
+  /** What the sentence cites, as it reads with its figures filled in: a comparison beside the sentence that rests on it. */
+  cites: { name: string; key: string; text: string }[];
 }
 
 /** A memo in the drafting form: the in-app Memo's shape, with slots and citations in its text. */
@@ -193,6 +197,7 @@ function contextOf(raw: MemoEvidence, options: SlotOptions): Context {
     relations: new Map(e.relations.map((r): [string, Relation] => [r.key, r])),
     printed: new Map(cited.map((x) => [x.key, fill(x.text)])),
     notes: [...e.statements.map((s) => ({ key: s.key, text: fill(s.text), context: false })), ...e.context.map((c) => ({ key: c.key, text: c.text, context: true }))],
+    caveats: new Set(),
     names: new Set(own.split(/[\s,;:()]+/).filter((w) => /\d/.test(w)).map((w) => w.replace(/[.'’]+$/, ""))),
     vocabulary: new Set(words.toLowerCase().split(/[^\p{L}\d&'’-]+/u).flatMap((w) => [w, w.replace(/['’]s?$/, "")])),
     digest: evidenceDigest(raw),
@@ -327,10 +332,11 @@ function sentencesOf(part: Part, c: Context): Sentence[] {
     const cites = [...keyed.matchAll(CITES)].map((m) => m[1]!);
     const marked = tidy(keyed.replace(CITES, "").replace(SLOTS, (_, key: string) => `‹${slots.push(key) - 1}›`));
     const alone = cites.length > 0 && !marked.replace(/[.\s]/g, "") ? [...new Set(cites)] : [];
-    const rendered = alone.length ? alone.map((key) => c.printed.get(key)).join(" ") : marked.replace(/‹(\d+)›/g, (_, n: string) => c.atoms.get(slots[Number(n)]!)!.text);
+    // A limitation the memo gives as a caveat is printed there, once: cited alone in the body it prints nothing.
+    const rendered = alone.length ? alone.filter((key) => !c.caveats.has(key)).map((key) => c.printed.get(key)).join(" ") : marked.replace(/‹(\d+)›/g, (_, n: string) => c.atoms.get(slots[Number(n)]!)!.text);
     return {
       id: ["summary", "paragraph"].includes(part.kind) ? `${part.id}.${i + 1}` : part.id, where: part.where, kind: part.kind, keyed, rendered,
-      slotted: slotted(keyed, c), locked: alone.length > 0, alone, reading: { text: plain(marked), slots, cites },
+      slotted: slotted(keyed, c), locked: alone.length > 0, alone, cites: [...new Set(cites)].map((key) => ({ name: c.ids.name(key), key, text: c.printed.get(key) ?? key })), reading: { text: plain(marked), slots, cites },
     };
   });
 }
@@ -348,7 +354,8 @@ function check(s: Sentence, earlier: Sentence | null, c: Context, used: Set<stri
     if (/\d/.test(word) && !c.names.has(bare)) found.push({ level: "block", rule: "typed-figure", reason: `"${bare}" is typed: write every figure as a slot such as {F7}; a figure that is not in the facts cannot be used.` });
   }
   const before = earlier && !earlier.locked ? earlier.reading : null;
-  found.push(...labels(s.reading, before, c), ...medianRange(s.reading), ...moves(s.reading, c), ...comparisons(s.reading, before, c, used), ...claims(s.reading, s.rendered, c));
+  found.push(...labels(s.reading, before, c), ...medianRange(s.reading), ...moves(s.reading, c), ...comparisons(s.reading, before, c, used), ...claims(s.reading, s.rendered, c),
+    ...(s.kind === "headline" ? stockHeadline(s.rendered, c.issuer) : []));
   // One reason per rule is enough for a reader, and a block says it already.
   const blocked = new Set(found.filter((f) => f.level === "block").map((f) => f.rule));
   return found.filter((f, i) => (f.level === "block" ? found.findIndex((g) => g.rule === f.rule && g.reason === f.reason) === i : !blocked.has(f.rule)));
@@ -406,6 +413,7 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   draft.sections.forEach((s, i) => { if (s.paragraphs.length !== SLOT_SHAPE.paragraphs) add("shape", `section ${i + 1}`, `${s.paragraphs.length} paragraphs: each section has exactly ${SLOT_SHAPE.paragraphs}.`); });
   if (new Set(draft.sections.map((s) => s.heading.trim().toLowerCase())).size !== draft.sections.length) add("shape", "memo", "Two sections share a heading: each asks a different question.");
 
+  c.caveats = caveatsIn(draft, saved, c);
   const used = new Set<string>();
   const cited = new Set<string>();
   const texts = { keyed: new Map<string, string>(), rendered: new Map<string, string>() };
@@ -420,8 +428,8 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     if (keyed === null) continue;
     if (part.kind === "caveat") { caveats.push(caveatOf(part, keyed, c, caveats.flat(), add)); continue; }
     const list = sentencesOf({ ...part, keyed }, c);
-    const text = list.map((s) => s.rendered).join(" ");
-    if (!keyed.trim()) add("shape", part.where, "Empty: every part needs text.");
+    const text = list.map((s) => s.rendered).filter(Boolean).join(" ");
+    if (!text) add("shape", part.where, "Empty: every part needs text.");
     else if (part.kind !== "paragraph" && list.every((s) => s.locked)) add("shape", part.where, "A citation alone: this part needs words of its own.");
     if (/\*\*|^#+\s|^\s*[-•]\s/.test(keyed)) add("shape", part.where, "Plain prose only: no markdown or bullets.");
     if (part.kind === "headline" && list.length > 1) add("shape", part.where, "The headline is one sentence.");
@@ -439,13 +447,14 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
       for (const f of found) if (f.level === "block") add(f.rule, s.where, f.reason, s.rendered);
       const open = found.filter((f) => f.level === "flag");
       if (open.length) flags.push(flagOf(s, open, c));
-      sentences.push({ id: s.id, where: s.where, rendered: s.rendered, slotted: s.slotted, locked: s.locked });
+      if (s.rendered) sentences.push({ id: s.id, where: s.where, rendered: s.rendered, slotted: s.slotted, locked: s.locked, cites: s.cites });
     }
   }
 
   // Caveats: printed by code from the statements the writer cites; every one a relation requires must be there.
   const kept = caveats.filter((keys) => keys.length);
-  kept.forEach((keys, i) => sentences.push({ id: `c${i + 1}`, where: `caveat ${i + 1}`, rendered: keys.map((k) => c.printed.get(k)).join(" "), slotted: keys.map((k) => `[${c.ids.name(k)}]`).join(""), locked: true }));
+  kept.forEach((keys, i) => sentences.push({ id: `c${i + 1}`, where: `caveat ${i + 1}`, rendered: keys.map((k) => c.printed.get(k)).join(" "), slotted: keys.map((k) => `[${c.ids.name(k)}]`).join(""), locked: true,
+    cites: keys.map((k) => ({ name: c.ids.name(k), key: k, text: c.printed.get(k)! })) }));
   const required = new Map<string, string[]>();
   const need = (key: string, by: string) => required.set(key, [...(required.get(key) ?? []), by]);
   for (const key of new Set([...used, ...cited])) for (const caveat of c.relations.get(key)?.requiredCaveats ?? []) need(caveat, c.ids.name(key));
@@ -459,14 +468,28 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
 
   if (own < (saved ? SLOT_SHAPE.minWordsSaved : SLOT_SHAPE.minWords) || own > SLOT_SHAPE.maxWords) add("length", "memo", `${own} words of your own: write ${SLOT_SHAPE.targetWords[0]} to ${SLOT_SHAPE.targetWords[1]} (headline, summary, headings and paragraphs; what code prints is not counted).`);
   const printedCaveats = kept.map((keys) => keys.map((k) => c.printed.get(k)).join(" "));
+  const memo: Memo = assemble(texts.rendered, draft, printedCaveats);
+  // The shape a published memo is held to (checks.ts), on the memo as it would publish, so a memo that passes here never
+  // fails there: a body of at least 300 words above all, which an edited memo can fall under with 300 in all. A company
+  // with no limitation to print is the one difference: there is nothing to ask the writer for.
+  if (!problems.some((p) => ["shape", "length", "caveats", "unknown-slot"].includes(p.rule))) {
+    for (const detail of shapeProblems(memo.caveats.length ? memo : { ...memo, caveats: ["-"] })) add(/words|characters/.test(detail) ? "length" : "shape", "memo", `${detail}.`);
+  }
   const all = [...new Set([...cited, ...used, ...kept.flat()])].sort();
   return {
     ok: problems.length === 0, problems, flags, sentences,
     keyed: { evidence: c.digest, ...assemble(texts.keyed, draft, kept.map((keys) => keys.map((k) => `[[${k}]]`).join(""))) },
-    memo: assemble(texts.rendered, draft, printedCaveats),
+    memo,
     words: own, evidence: c.digest,
     cites: { relations: all.filter((k) => c.relations.has(k)), statements: all.filter((k) => c.statements.has(k)), watch: all.filter((k) => !c.relations.has(k) && !c.statements.has(k)) },
   };
+}
+
+/** The limitations a draft gives as caveats, read before its body is: a caveat is printed once. */
+function caveatsIn(draft: SlotDraft, saved: boolean, c: Context): Set<string> {
+  const keys: string[] = [];
+  for (const part of partsOf(draft).filter((p) => p.kind === "caveat")) keys.push(...caveatOf(part, toKeyed(part.keyed, saved, c, () => {}) ?? "", c, keys, () => {}));
+  return new Set(keys);
 }
 
 /** The limitations one caveat stands for: the statements it cites, or the one whose words it repeats. The writer's own words are not used. */
@@ -528,6 +551,7 @@ export interface SlotEdit {
 const FUNCTION_WORDS = new Set(("a an the and or of to in on at by for with from as is are was were be been being has have had do does did it its this that these those their they them there here " +
   "which who whose what when where how such own other another some any each per into also still yet then than may might could can would about one same itself").split(" "));
 const QUALIFIERS = new Set("not no never cannot nor neither without may might could would can only partly partially some unless if nearly almost about around roughly".split(" "));
+const HEDGES = new Set("may might could perhaps possibly".split(" "));
 const stem = (word: string) => word.replace(/['’]s?$/, "").replace(/(?:ies|es|s|ed|ing|ly)$/, "");
 const wordsOf = (text: string) => text.toLowerCase().replace(CITES, " ").replace(SLOTS, " ").replace(/n['’]t\b/g, " not").split(/[^\p{L}'’-]+/u).filter(Boolean);
 /** Each qualifier with the word it governs: "does not close" is not → clos. */
@@ -548,6 +572,7 @@ export function applyEdits(keyed: KeyedMemo, edits: readonly SlotEdit[], e: Memo
     if (!Array.isArray(edits) || edits.length > LIMITS.edits) return failed(digest, [{ rule: "edit", where: "memo", detail: "The edits must be a list, at most one for each sentence." }]);
     const problems: SlotProblem[] = [];
     const draft = structuredClone(before.keyed) as SlotDraft;
+    c.caveats = caveatsIn(draft, true, c);
     const parts = partsOf(draft).filter((p) => p.kind !== "caveat").map((p) => ({ ...p, list: sentencesOf(p, c) }));
     const known = new Map(before.sentences.map((s) => [s.id, s]));
     const done = new Set<string>();
@@ -604,6 +629,9 @@ function replacement(text: unknown, old: Sentence, earlier: Sentence | null, c: 
   const lent = new Set(wordsOf(old.reading.cites.map((k) => c.printed.get(k) ?? "").join(" ")).map(stem));
   const added = mine.filter((w) => !FUNCTION_WORDS.has(w) && !stems.includes(stem(w)) && !lent.has(stem(w)));
   if (added.length) no(`"${[...new Set(added)].join(", ")}": an edit adds no claim. New words may come only from a relation or statement the sentence already cites.`);
+  // A hedge in place of a claim the evidence does not support leaves the claim standing.
+  const hedges = mine.filter((w) => HEDGES.has(w) && !had.includes(w));
+  if (hedges.length) no(`"${hedges.join(", ")}": an edit does not hedge an unsupported claim. Narrow it to what the evidence says, or delete it.`);
   // Dropping "not" or "may" from a claim that stays, or adding "not" to one, makes another claim.
   const [was, is] = [governed(had), governed(mine)];
   const free = (words: string[], bound: string[], w: string) => words.filter((x) => stem(x) === w).length - bound.filter((x) => x === w).length;

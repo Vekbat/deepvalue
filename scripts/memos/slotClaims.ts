@@ -1,7 +1,7 @@
 // =============================================================================
-// MEMO LANE: WHAT A SENTENCE CLAIMS IN WORDS (plan step 3)
+// MEMO LANE: WHAT A SENTENCE CLAIMS IN WORDS (plan steps 3 and 4)
 // Phrase rules for one sentence of a slot draft: what closes the gap to the price, which method leads, what is
-// unavailable, advice, amounts written in words, notes pasted in, and business facts with nothing behind them.
+// unavailable, advice, amounts written in words, notes pasted in, stock headlines, and claims about the business, the peers or the model's intentions with nothing behind them.
 //
 // BLOCK is kept for a claim that is wrong as written, or that no evidence here could ever bear out: a named cause said
 // to explain the gap, the WACC result with the wrong sign, a typed amount, an order to trade. Softer wording ("rests
@@ -16,7 +16,7 @@ import { support, type Book, type Finding, type Reading } from "./slotFigures";
 
 export type ClaimRule =
   | "driver" | "wacc" | "lead" | "number-word" | "unavailable" | "advice" | "pasted-note" | "disclaimer" | "signposting"
-  | "support" | "certainty" | "business-fact";
+  | "support" | "certainty" | "business-fact" | "headline";
 type Found = Finding<ClaimRule>;
 
 export interface ClaimBook extends Book {
@@ -25,6 +25,8 @@ export interface ClaimBook extends Book {
   vocabulary: Set<string>;
   /** Statements and context notes as they render. */
   notes: { key: string; text: string; context: boolean }[];
+  /** The limitations the memo gives as caveats, by key: code prints each there, and nowhere else. */
+  caveats: Set<string>;
 }
 
 const block = (rule: ClaimRule, reason: string, keys?: string[]): Found => ({ level: "block", rule, reason, keys });
@@ -112,12 +114,30 @@ function drivers({ text: whole, slots }: Reading, book: Book): Found[] {
   if (found.length) return found;
   for (const [pattern, needs] of SOFT) {
     const m = pattern.exec(text);
+    if (m && harmless(text, m)) continue;
     const after = m ? text.slice(m.index, m.index + m[0].length + 60).split(/[.;]/)[0]! : "";
     if (m && (!needs || new RegExp(`${CAUSE.source}|${RATE.source}|\\bwhether\\b`, "i").test(after))) {
       return [flag("driver", `"${m[0].trim()}" says what the price or the case for it depends on. ${only}.`, keys)];
     }
   }
   return [];
+}
+
+const PRICED = new RegExp(String.raw`\b(?:price|quote|premium|discount(?! rate)|${GAP})\b|\bcase for\b`, "i");
+/** What the DCF's value is made of, by construction: saying it rests on these says nothing about the price. */
+const BUILT_ON = /^\s*(?:(?:a|an|the|its|our|that)\s+)?(?:perpetuityGrowth|perpetuity-growth terminalValue|terminalValue|discount[- ]rate|WACC|rate(?:Higher|Lower))\b/i;
+/**
+ * Soft wording that claims nothing about the price, so no reader is needed: "than our cash flows do" (a comparison's
+ * verb), "the objection does not rest on ..." (the memo on its own argument), and "terminal value rests on perpetuity
+ * growth" (arithmetic). Any of them with the price, the gap or "the case for" as its subject is still flagged.
+ */
+function harmless(text: string, m: RegExpExecArray): boolean {
+  const before = text.slice(0, m.index);
+  const clause = before.slice((lastMatch(before, CLAUSE)?.index ?? -1) + 1);
+  if (/\b(?:do|does)\s*$/i.test(m[0]) && /\bthan\b[^.;,]*$/i.test(before)) return true;
+  if (PRICED.test(clause)) return false;
+  if (/^(?:rest|depend|rel|lean|hing)/i.test(m[0]) && /\b(?:do|does|did)\s+not\s*$|n['’]t\s*$/i.test(before) && /\b(?:views?|objections?|preferences?|arguments?|conclusions?|judge?ments?)\b/i.test(clause)) return true;
+  return BUILT_ON.test(text.slice(m.index + m[0].length));
 }
 
 const SOFT: [RegExp, boolean][] = [
@@ -293,6 +313,9 @@ export const norm = (text: string) => text.toLowerCase().replace(/[’']/g, "").
 
 function pasted(rendered: string, book: ClaimBook): Found[] {
   const body = norm(rendered);
+  for (const note of book.notes.filter((n) => book.caveats.has(n.key))) {
+    if (restates(body, norm(note.text))) return [flag("pasted-note", "Says again what a caveat of this memo already prints: delete it here unless the sentence adds a point of its own.", [note.key])];
+  }
   for (const note of book.notes) {
     for (const piece of note.text.split(/(?<=[.!?])\s+(?=[A-Z])/).map(norm)) {
       const at = piece.split(" ").length < 8 ? -1 : body.indexOf(piece.replace(/\.$/, ""));
@@ -302,6 +325,27 @@ function pasted(rendered: string, book: ClaimBook): Found[] {
     }
   }
   return [];
+}
+
+const PLAIN_WORDS = new Set("the a an and or of to in on at by for with from as is are was be been it its itself that this these those which so than each per has have".split(" "));
+const contentOf = (text: string) => [...new Set(text.split(" ").filter((w) => w && !PLAIN_WORDS.has(w) && !/[$%\d]/.test(w)).map((w) => w.replace(/(?:ies|ed|es|s|ing|ly)$/, "")))];
+/** Whether one sentence is, in whole or nearly so, one of a statement's own: verbatim, or three quarters of its words of substance (six or more). */
+function restates(body: string, statement: string): boolean {
+  if (statement.split(" ").length >= 6 && body.includes(statement.replace(/\.$/, ""))) return true;
+  const mine = contentOf(body.replace(/\./g, " "));
+  const theirs = new Set(contentOf(statement.replace(/\./g, " ")));
+  return mine.length >= 6 && mine.filter((w) => theirs.has(w)).length / mine.length >= 0.75;
+}
+
+/** Leaning on the DCF: naming it the lead, preferring it, or letting it decide. */
+const DCF_VIEW = String.raw`(?:DCF|discounted cash flows?|cash[- ]flows?(?: (?:view|case|model|value|valuation))?)`;
+const LEANS = new RegExp(String.raw`\b(?:prefer(?:s|red)?|favou?rs?|side with|trust|stand with|stand by|believe)\s+(?:in\s+)?(?:the |our |its )?(?:base-case |base )?${DCF_VIEW}\b|\b${DCF_VIEW}\b[^.;,]{0,30}\b(?:settles?|decides?|proves?|establish(?:es)?|confirms?|has the last word|is right|wins)\b`, "i");
+
+/** With the model's own reliability warning in the evidence, the DCF is one sensitivity among others and settles nothing. */
+function settled(text: string, book: ClaimBook): Found[] {
+  const doubt = book.e.statements.find((s) => s.kind === "reliability");
+  if (!doubt || !(leadNamed(text) === "dcf" || (LEANS.test(text) && !NOT.test(text)))) return [];
+  return [flag("certainty", "Leans on the DCF as the method that decides, and the model says to treat the base DCF as a sensitivity check.", [doubt.key, ...book.e.statements.filter((s) => s.kind === "lead").map((s) => s.key)])];
 }
 
 function certainty(text: string, book: ClaimBook): Found[] {
@@ -314,6 +358,55 @@ const ACTOR = String.raw`\b(?:management|the (?:company|board|business|group|fir
 const OUTLOOK = String.raw`\b(?:management|the (?:company|board|business|group|firm)|customers|regulators|shareholders|revenue|earnings|sales|margins?|growth)`;
 const DONE = String.raw`(?:\w{3,}ed|lost|won|cut|sold|bought|begun|built|made|taken|paid|raised|left|hit|set)`;
 const EVENT = new RegExp(String.raw`${ACTOR}\s+(?:has|have|had|was|were)\s+(?:\w+ly\s+)?(?:been\s+)?${DONE}\b|${OUTLOOK}\s+will\s+(?:\w+ly\s+)?(?!be\b|show\b|tell\b|need\b|not\b)\w{3,}\b|${ACTOR}\s+(?:\w+ly\s+)?(?:launched|acquired|announced|signed|approved|suspended|raised|lost|won|sold|filed|settled|expanded|appointed|resigned|closed|opened|cancell?ed|recalled|hired|invested|agreed|completed|delayed)\b`, "i");
+
+/** What the peers are or do: the evidence gives their names and no more. */
+const PEERS_ARE = /\b(?:peer (?:set|group|list|companies)|peers|comparables)\b(?!['’])\s+(?:\w+ly\s+|also\s+)?(?:mix(?:es)?|includes?|spans?|combines?|blends?|contains?|covers?|consists? of|comprises?|ranges? from|(?:is|are) (?:made up of|dominated by|mostly|mainly|largely|all|an?|not a)\b(?! (?:above|below|higher|lower)))/i;
+/** Why the model assumes what it does: it gives no reasons. */
+const INTENT = /\b(?:deliberate(?:ly)?|intentional(?:ly)?|purposely|on purpose|by design|by choice)\b|\b(?:the |our )?(?:model|base case|forecast|DCF) (?:wants|prefers|believes|intends|chooses|hopes|tries|aims)\b/i;
+/** Things that happen to a business, or that it has. None is in the evidence unless a statement says so. */
+const BUSINESS = /\b(?:launch(?:es|ed)?|pipelines?|patents?|backlogs?|order books?|contracts?|restructurings?|layoffs?|recalls?|lawsuits?|litigation|settlements?|strikes?|tariffs?|regulators?|approvals?|trials?|divestitures?|spin-?offs?|franchises?|moats?|brands?|market share|guidance|new products?)\b/gi;
+
+function unsourced(r: Reading, book: ClaimBook): Found[] {
+  const found: Found[] = [];
+  const list = book.e.statements.find((s) => s.kind === "peers");
+  if (PEERS_ARE.test(r.text) && !(list && r.cites.includes(list.key))) found.push(flag("business-fact", "Describes the peers without citing the peer list, which gives their names only.", list ? [list.key] : []));
+  const intent = INTENT.exec(r.text);
+  if (intent) found.push(flag("business-fact", `"${intent[0]}": says what the model intends. The evidence says what it assumes, never why.`));
+  const words = [...new Set([...r.text.matchAll(BUSINESS)].map((m) => m[0].toLowerCase()))].filter((w) => !w.split(/[\s-]/).every((x) => book.vocabulary.has(x)));
+  if (words.length) found.push(flag("business-fact", `Names something about the business (${words.join(", ")}) that the evidence does not.`));
+  return found;
+}
+
+// ── Headlines ───────────────────────────────────────────────────────────────
+
+/** "The price asks for ...": seven of the first eight drafts under one prompt said it. */
+const ASKS = /\b(?:price|quote|market|valuation|shares?|stock)\s+(?:\w+ly\s+|still\s+|now\s+|already\s+)?(?:asks?|is asking|wants?|demands?|calls? for)\b/i;
+const VAGUELY = /^\s*(?:for\s+)?(?:(?:a|an|far|much|even|very|quite|something)\s+)*(?:more|less|better|different|another|new|stronger|bigger|lot)\b/i;
+const MEASURE = /\b(?:growth|grow|margins?|profits?|profitability|revenue|sales|earnings|income|EBITDA|EBIT|P\s?\/\s?E|returns?|equity|capital|spending|debt|leverage|discount[- ]rate|WACC|terminal|peers?|multiples?|deals?|sponsor|buyout|cash flows?)\b/i;
+
+/** Words any company's headline could be made of. A headline of these and the company's name alone says nothing about it. */
+const ANYONE = new Set(("the a an and or but of to in on at by for with from as is are was be it its itself that this than then so yet not no nor only still even much more most less least far well " +
+  "price prices priced pricing quote market markets share shares stock value values valued valuation company business firm story case cases base model models forecast forecasts dcf cash flow flows assumption assumptions investor investors buyer buyers " +
+  "ask asks asking need needs needed require requires required demand demands want wants expect expects expected imply implies implied assume assumes assumed sit sits stand stands trade trades rest rests run runs outrun outruns say says tell tells show shows " +
+  "different another other new better stronger weaker bigger higher lower high low above below beyond between ahead behind apart gap distance tension question answer lot too very what which how why whether one two who " +
+  "give gives given allow allows allowed offer offers offered deliver delivers delivered support supports supported justify justifies prove earn earns meet meets reach reaches bridge close closes wide there here has have must can cannot could would should will do does").split(" "));
+
+/**
+ * A headline that would fit any company. This blocks and does not flag, because a flag would lead nowhere: a reviewer can
+ * neither delete a headline nor add a word to it, so only the writer can mend one. It is kept to what is certain: nothing
+ * in it but the company's name and words any headline could use, or a price that "asks for more". The same verb with a
+ * measure ("demands that peak margins last") says something, and is only a flag: one is fine, eight in a row are not.
+ */
+export function stockHeadline(text: string, issuer?: ClaimBook["issuer"]): Found[] {
+  const fix = "Name what is at stake at this company: the measure, the record or the cross-check the view turns on, and which way it points.";
+  const own = new Set(`${issuer?.company ?? ""} ${issuer?.ticker ?? ""}`.toLowerCase().split(/[^\p{L}\d]+/u));
+  const left = text.toLowerCase().replace(/['’]s?(?![\p{L}\d])/gu, " ").split(/[^\p{L}\d]+/u).filter((w) => w && !ANYONE.has(w) && !own.has(w));
+  if (!left.length) return [block("headline", `Nothing in it is about this company: with another name it would fit any other. ${fix}`)];
+  const frame = ASKS.exec(text);
+  if (!frame) return [];
+  if (VAGUELY.test(text.slice(frame.index + frame[0].length)) && !MEASURE.test(text)) return [block("headline", `"${frame[0]}" for more or less of nothing in particular is a stock frame. ${fix}`)];
+  return [flag("headline", `"${frame[0]}" is a frame many memos use. It is noted so that repeats can be counted, and is no reason to edit or reject.`)];
+}
 
 /** A sentence with no slot and no citation that names an event, a product, a person or an action. */
 function businessFact(r: Reading, book: ClaimBook): Found[] {
@@ -331,7 +424,7 @@ function businessFact(r: Reading, book: ClaimBook): Found[] {
 export function claims(r: Reading, rendered: string, book: ClaimBook): Found[] {
   const found = [
     ...drivers(r, book), ...supports(r, book), ...lead(r, book), ...numberWords(r, book), ...advice(rendered, book.issuer),
-    ...pasted(rendered, book), ...certainty(r.text, book), ...businessFact(r, book),
+    ...pasted(rendered, book), ...certainty(r.text, book), ...settled(r.text, book), ...businessFact(r, book), ...unsourced(r, book),
   ];
   const seen = new Set<string>();
   for (const [pattern, level, rule, why] of PHRASES) {

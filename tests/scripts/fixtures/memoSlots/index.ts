@@ -20,9 +20,9 @@ export const draft = (file: string): SlotDraft => {
   return memo;
 };
 
-/** A memo that passes: the AMAT sample with a few more words of its own, since its caveats no longer count towards its length. */
+/** A memo that passes: the AMAT sample with a few more words of its own in the body, since neither its caveats nor its summary count towards the 300 words a published body needs. */
 export const host = draft("winning-AMAT-fixed.json");
-host.summary += " The forecast describes one scenario for the business, and the next filing is the first chance to test it. Each section takes one of the questions that scenario raises, starting with the gap to the price and ending with what the filing should show.";
+host.sections[3]!.paragraphs[0] += " The forecast describes one scenario for the business, and the next filing is the first chance to test it. Each section takes one of the questions that scenario raises, starting with the gap to the price and ending with what the filing should show.";
 
 /** The host with one paragraph replaced: section 3, paragraph 2 unless told otherwise. */
 export function withParagraph(text: string, section = 2, paragraph = 1, base: SlotDraft = host): SlotDraft {

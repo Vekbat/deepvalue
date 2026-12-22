@@ -77,17 +77,6 @@ if (collected) {
 } else {
   assert.equal(env.SETTLE ?? "", "", "A settle record for a run that collected no review batch");
 }
-// A comparison pilot's review spend by effort, from the bound result: carried into the settle record, as the lane's
-// own settle carries it when the memos publish nothing. Medium (which decides) and low (compared) once each, and
-// together exactly the reviews' spend.
-const byEffort = result.spend?.byEffort;
-if (byEffort !== undefined) {
-  assert(Array.isArray(byEffort) && byEffort.length === 2 && byEffort.map((e) => e?.effort).sort().join() === "low,medium" &&
-    byEffort.every((e) => Number.isSafeInteger(e.requests) && e.requests >= 0 && Number.isFinite(e.spent) && e.spent >= 0),
-    "The result's spend by effort is malformed");
-  assert(Math.abs(byEffort.reduce((sum, e) => sum + e.spent, 0) - Number(result.spend.reviews)) < 1e-6, "The result's spend by effort does not add up to its review spend");
-}
-
 // 2. The patch on the base gives exactly the bound tree, in a throwaway index.
 const index = join(mkdtempSync(join(tmpdir(), "memo-propose-")), "index");
 const indexed = (...args) => execFileSync("git", args, { encoding: "utf8", env: { ...env, GIT_INDEX_FILE: index } }).trim();
@@ -149,7 +138,7 @@ if (collected) {
   const folder = join(env.RUNNER_TEMP ?? tmpdir(), "settle");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "settle.json"), JSON.stringify({ name: settle[0], settled: { run: Number(collected.run), attempt: Number(collected.attempt), batch: settle[6] },
-    cents: Number(settle[7]), note: `collected and proposed in ${pr.html_url}`, ...(byEffort ? { byEffort } : {}) }, null, 2) + "\n");
+    cents: Number(settle[7]), note: `collected and proposed in ${pr.html_url}` }, null, 2) + "\n");
   output("settle", settle[0]);
 }
 // Dispatch first so the bound-tree check is requested before the eligible PR check starts. A dispatch

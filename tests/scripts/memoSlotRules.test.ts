@@ -9,8 +9,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import type { MemoEvidence } from "@/workspace/memoRelations";
-import { checkSentences } from "../../scripts/memos/slots";
-import { AMAT, BAX, CAT, frozen, read, says, view } from "./fixtures/memoSlots";
+import { stockHeadline } from "../../scripts/memos/slotClaims";
+import { checkSentences, checkSlotDraft } from "../../scripts/memos/slots";
+import { AMAT, BAX, CAT, frozen, host, read, says, view } from "./fixtures/memoSlots";
 
 type Row = [says: string, text: string, e?: MemoEvidence];
 const each = (rows: Row[]) => it.each(rows.map(([want, text, e]) => [want || "silent", text, want, e] as const))("%s: %s", (_, text, want, e) => {
@@ -318,5 +319,71 @@ describe("words for amounts, the lead method, advice and the rest", () => {
     expect(says("The chip business at Zephyr is cyclical.")).toEqual(["flag business-fact"]);
     expect(says("The chip business at Applied Materials is cyclical.", AMAT, { ticker: "AMAT", company: "Applied Materials" })).toEqual([]);
     expect(says("Hold AMAT.", AMAT, { ticker: "AMAT", company: "Applied Materials" })).toEqual(["block advice"]);
+  });
+});
+
+describe("the DCF where the model flags its reliability", () => {
+  each([
+    ["flag certainty", "The DCF is the leading method here."],
+    ["flag certainty", "We side with the cash flow view over the multiples."],
+    ["flag certainty", "The DCF settles the matter."],
+    ["", "The DCF does not settle the matter."],
+    ["", "Every DCF value per share is below the share price [R28]."],
+  ]);
+  it("says nothing of the kind where it does not", () => {
+    const sure = Object.keys(frozen).find((t) => frozen[t]!.lead === "dcf" && !frozen[t]!.statements.some((x) => x.kind === "reliability"))!;
+    expect(says("The DCF is the leading method here.", view(sure))).toEqual([]);
+  });
+});
+
+describe("what the evidence does not say about the peers, the model or the business", () => {
+  const peers = `[S${AMAT.statements.findIndex((x) => x.kind === "peers") + 1}]`;
+  each([
+    ["flag business-fact", "The peer set mixes equipment makers with chip designers."],
+    ["", `The peer set mixes equipment makers with chip designers ${peers}.`],
+    ["", "The peers are above the price on earnings."],
+    ["flag business-fact", "The fade in the margin is a deliberately cautious judgment."],
+    ["flag business-fact", "The base case prefers a lower margin."],
+    ["", "The base case takes the margin lower."],
+    ["flag business-fact", "A strong launch period would not be enough at a share price of {F59}."],
+    ["flag business-fact", "The franchise is worth more than the base-case DCF value per share of {F23}."],
+  ]);
+});
+
+describe("soft wording that claims nothing about the price, and its neighbours that do", () => {
+  each([
+    ["", "The peers rate the shares more highly than our cash flows do."],
+    ["", "The objection does not rest on margins alone."],
+    ["", "The terminal value rests on perpetuity growth."],
+    ["flag driver", "The price rests on growth."],
+    ["flag driver", "The price does not rest on margins."],
+    ["flag driver", "The case for the shares depends on margins."],
+  ]);
+});
+
+describe("stock headlines", () => {
+  const issuer = { ticker: "AMAT", company: "Applied Materials" };
+  const level = (text: string) => stockHeadline(text, issuer).map((f) => `${f.level} ${f.rule}`);
+  it.each([
+    "The share price asks for a different company from the base case",
+    "Applied Materials' price asks for more than its boom",
+    "The price demands a better business",
+    "AMAT trades far above its value",
+    "A price that needs more than the forecast gives",
+  ])("block, for the writer alone can mend one: %s", (text) => expect(level(text)).toEqual(["block headline"]));
+  it.each([
+    "The price asks for growth the trailing record never reached",
+    "The market demands that peak margins last",
+  ])("flag the frame when it carries a measure: %s", (text) => expect(level(text)).toEqual(["flag headline"]));
+  it.each([
+    "Peer earnings multiples reach the price; cash flows do not",
+    "A fading margin meets an accelerating top line",
+    "A modest operating bar, a fragile valuation cushion",
+  ])("say nothing about a headline with something in it: %s", (text) => expect(level(text)).toEqual([]));
+  it("block a draft in the headline and nowhere else", () => {
+    const r = checkSlotDraft({ ...host, headline: "The price asks for a different business." }, AMAT, { issuer });
+    expect(r.problems.map((x) => `${x.rule} @ ${x.where}`)).toEqual(["headline @ headline"]);
+    // The plain comparison is left alone in the body.
+    expect(says("The price asks for growth well above the base case.", AMAT)).not.toContain("block headline");
   });
 });

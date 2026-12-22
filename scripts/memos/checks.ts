@@ -491,25 +491,34 @@ export function checkDraft(candidate: unknown, evidence: Evidence): CheckResult 
 /** A figure the reader found in no fact, and the problem that says so. */
 interface Unsupported { figure: string; spelled: boolean; problem: Problem }
 
+/**
+ * What is wrong with a memo's shape as it would publish. The slot checks (slots.ts) hold a rendered memo to this same
+ * function, so a memo they pass, an edited one included, cannot fail here for its shape or length.
+ */
+export function shapeProblems(memo: Memo): string[] {
+  const problems: string[] = [];
+  const all = parts(memo);
+  if (all.some((text) => !text.trim())) problems.push("An empty headline, heading, paragraph or caveat");
+  if (memo.sections.length !== SECTIONS) problems.push(`${memo.sections.length} sections, not ${SECTIONS}`);
+  if (memo.sections.some((s) => s.paragraphs.length !== PARAGRAPHS)) problems.push(`A section without exactly ${PARAGRAPHS} paragraphs`);
+  if (!memo.caveats.length) problems.push("No caveats");
+  if (memo.caveats.length > MAX_CAVEATS) problems.push(`${memo.caveats.length} caveats, over ${MAX_CAVEATS}`);
+  const body = memo.sections.flatMap((s) => s.paragraphs).join(" ").trim().split(/\s+/).length;
+  if (body < MIN_WORDS) problems.push(`${body} words in the sections, under ${MIN_WORDS}`);
+  const words = memoText(memo).trim().split(/\s+/).length;
+  if (words > MAX_WORDS) problems.push(`${words} words, over ${MAX_WORDS}`);
+  const length = all.join("\n").length;
+  if (length > MAX_CHARS) problems.push(`${length} characters, over ${MAX_CHARS}`);
+  if (/\*\*|^#+\s|^\s*[-•]\s/m.test(all.join("\n"))) problems.push("Markdown, bullets or extra headings in the prose");
+  return problems;
+}
+
 /** Every check on a memo, and which of its problems are figures the reader found in no fact. */
 function everyCheck(memo: Memo, evidence: Evidence): { problems: Problem[]; unsupported: Unsupported[] } {
-  const problems: Problem[] = [];
+  const problems: Problem[] = shapeProblems(memo).map((detail) => ({ rule: "shape", detail }));
   const unsupported: Unsupported[] = [];
   const add = (rule: CheckRule, detail: string) => problems.push({ rule, detail });
-
   const all = parts(memo);
-  if (all.some((text) => !text.trim())) add("shape", "An empty headline, heading, paragraph or caveat");
-  if (memo.sections.length !== SECTIONS) add("shape", `${memo.sections.length} sections, not ${SECTIONS}`);
-  if (memo.sections.some((s) => s.paragraphs.length !== PARAGRAPHS)) add("shape", `A section without exactly ${PARAGRAPHS} paragraphs`);
-  if (!memo.caveats.length) add("shape", "No caveats");
-  if (memo.caveats.length > MAX_CAVEATS) add("shape", `${memo.caveats.length} caveats, over ${MAX_CAVEATS}`);
-  const body = memo.sections.flatMap((s) => s.paragraphs).join(" ").trim().split(/\s+/).length;
-  if (body < MIN_WORDS) add("shape", `${body} words in the sections, under ${MIN_WORDS}`);
-  const words = memoText(memo).trim().split(/\s+/).length;
-  if (words > MAX_WORDS) add("shape", `${words} words, over ${MAX_WORDS}`);
-  const length = all.join("\n").length;
-  if (length > MAX_CHARS) add("shape", `${length} characters, over ${MAX_CHARS}`);
-  if (/\*\*|^#+\s|^\s*[-•]\s/m.test(all.join("\n"))) add("shape", "Markdown, bullets or extra headings in the prose");
 
   // Every figure, with each percentage written in words read as the figure it states.
   const spelled = new Map<string, string>();

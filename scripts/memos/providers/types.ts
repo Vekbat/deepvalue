@@ -13,7 +13,11 @@ export type FailureKind =
 /** Worth one more attempt: the request itself was not at fault and the answer was not a refusal. */
 export const RETRYABLE: ReadonlySet<FailureKind> = new Set(["truncated", "invalid", "errored", "expired", "canceled", "timeout"]);
 
-export interface Job { id: string; system: string; user: string }
+export interface Job {
+  id: string; system: string; user: string;
+  /** Reviews: the structured output the answer must take, where it is not the lane's own verdict (VERDICT_JSON_SCHEMA). */
+  form?: { name: string; schema: object };
+}
 
 /**
  * What one request cost, as the provider reported it. `null` when the provider cannot say: the request may have run
