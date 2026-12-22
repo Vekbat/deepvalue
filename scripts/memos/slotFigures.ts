@@ -538,6 +538,8 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
       const slot = /‹(\d+)›/.exec(piece);
       if (taken.length && /\b(?:almost|nearly|about|roughly|exactly|just|well|far|under|over|close|near|level|equal|is|are|was|were|has|have|gives?|implies|assumes|leaves?|sits?|stands?|makes?|suggests?|means)\b/i.test(slot ? piece.slice(0, slot.index) : piece)) break;
       if (!slot) { label += piece; continue; }
+      // "Below ‹1›, returning toward the average of ‹2›": what follows the comma is not compared.
+      if (taken.length && /^\s*(?!(?:opening|trailing)\b)\w+ing\b/i.test(piece)) break;
       const atom = atomAt(slot[1]!);
       if (!atom || (like && atom.unit !== like.unit) || (taken.length && atom.unit !== taken[0]!.unit)) continue;
       // The price named before the first figure is the operand: "below the price, at ‹2›".
@@ -669,4 +671,133 @@ export function support(words: string, book: Book): "all" | "none" | "mixed" | n
   if (!price || price.unit === "date" || !set?.members.length) return null;
   const on = set.members.map(([k]) => book.atoms.get(k)).filter((a): a is NumberAtom => isFigure(a) && !unsafe(a)).map((a) => a.shown >= price.shown);
   return on.every(Boolean) ? "all" : on.some(Boolean) ? "mixed" : "none";
+}
+
+// ── Headlines and headings ──────────────────────────────────────────────────
+
+const PLACED = String.raw`(?:is|sits?|stands?|trades?|lies|runs?|towers?|remains?|stays?|priced|well|far|just)`;
+const TITLE_WAYS: [Dir, RegExp][] = [
+  ["above", new RegExp(String.raw`\b(?:clear|beat|outprice|outrun|outstrip|outpace|exceed|surpass|overshoot|eclipse)(?:e?s|e?d)?\b|\btop(?:s|ped)\b(?! out\b)|\b(?:above|ahead of|(?:higher|richer) than)\b|(?<!\bfor (?:(?:far|much|even) )?)\bmore than\b|(?<=\b${PLACED} )(?:over|past|beyond)\b|\b(?:dear|expensive|rich|costly|pricey) (?:beside|against|next to|versus|relative to|on)\b`, "gi")],
+  ["below", new RegExp(String.raw`\b(?:trail|lag|undercut|undershoot)s?\b(?: behind\b)?|\b(?:below|beneath|short of|behind|(?:lower|cheaper) than)\b|(?<!\bfor (?:(?:far|much|even) )?)\bless than\b|\bunder\b(?= (?:the|its|every|all|most|even|each|both|peers?|DCF)\b)|\b(?:cheap|inexpensive) (?:beside|against|next to|versus|relative to|on)\b`, "gi")],
+  ["near", /\bmatch(?:es)?\b|\bin line with\b|\bclose to\b|\bnear\b|\b(?:level|on par) with\b/gi],
+  ["inside", /\binside\b|\bwithin\b/gi], ["outside", /\boutside\b/gi],
+  ["far", /\bbetween\b|\breach(?:es)?\b/gi],
+];
+const TITLE_SPLIT = /[;:—,]|\b(?:but|while|whereas|yet|though|although|because|so)\b/i;
+/** What a noun phrase in a title names. The last one before the verb is its subject, the first one after it the object. */
+const TITLE_NAMES: [("price" | "dcf" | "peers" | "deals" | "lbo" | "other"), RegExp][] = [
+  ["lbo", /\bsponsorPrices?\b/gi], ["deals", /\b(?:deals?|precedents?|transactions?)\b/gi],
+  ["peers", /\b(?:peers?['’]? )?(?:earningsMultiples?|ev(?:Ebitda|Ebit|Revenue)|priceEarnings)(?: (?:multiples?|medians?|values?|ranges?))*\b|\b(?:peers?|comparables)\b(?:['’]? (?:multiples?|medians?|values?|ranges?|sets?|groups?))*|\bmultiples?\b/gi],
+  ["dcf", /\b(?:(?:base|upside|downside)(?:[- ]case)? )?(?:DCF|cash[- ]flows?)\b(?: (?:values?|forecasts?|model|cases?|ranges?|view))*|\b(?:base|upside|downside)(?: cases?)?\b/gi],
+  ["price", /\b(?:price|quote|shares|stock|impliedBy)\b/gi],
+  ["other", /\b(?:margins?|growth|revenue|sales|earnings|income|profits?|EBITDA|EBIT|spending|capital|debt|leverage|rate|WACC|returns?|tax|terminalValue|perpetuityGrowth|average|record|pace|cash)\b/gi],
+];
+type TitleSide = { is: "price" | "other"; sure: boolean } | { is: "set"; sure: boolean; most: boolean; members: [NumberAtom, NumberAtom?][] };
+
+/**
+ * A headline or heading has no slot and no citation, so `comparisons` has little to hold on to: this reads which side of
+ * the DCF, the peers or the buyout prices it puts the share price on. "The DCF" is the base case and "peers" their
+ * medians. What the figures contradict blocks, for only the writer can turn a headline round. In a headline
+ * (`strict`), a comparison this cannot confirm is flagged. Null: it compares nothing, has slots of its own, or is a
+ * heading this cannot read, which is left to `comparisons`.
+ */
+export function titleComparisons({ text: whole }: Reading, book: Book, issuer: { ticker: string; company: string } | undefined, strict: boolean): Finding<FigureRule>[] | null {
+  if (/‹|\?\s*$/.test(whole)) return null;
+  const text = whole.replace(/\bsales multiples?\b/gi, "evRevenue multiples").replace(/\b(earnings|profit) (multiples?)\b/gi, (_, _e, m: string) => (/s$/i.test(m) ? "earningsMultiples" : "earningsMultiple"))
+    .replace(/\bpeer earnings (?=(?:values?|ranges?|medians?)\b)/gi, "peer earningsMultiples ").replace(/\bEBITDA (?=(?:multiples?|values?)\b)/g, "evEbitda ")
+    // "A falling-margin DCF": what the DCF is like, not another measure.
+    .replace(/\b[a-z]+-(?:margin|growth|revenue|earnings)\b/g, "modest");
+  const price = numberAtoms(book).find((a) => a.key === "market.price");
+  const names = new Set(`${issuer?.company ?? ""} ${issuer?.ticker ?? ""}`.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean));
+  const found: Finding<FigureRule>[] = [];
+  let subject: TitleSide | null = null;
+  let last: { dir: Dir; words: string; subject: TitleSide | null } | null = null;
+  let read = 0;
+  let open = false;
+
+  for (const clause of text.split(TITLE_SPLIT)) {
+    const ways = TITLE_WAYS.flatMap(([dir, pattern]) => [...clause.matchAll(pattern)].map((m) => ({ dir, at: m.index, end: m.index + m[0].length, words: m[0] }))).sort((a, b) => a.at - b.at);
+    // "Matches peer multiples but not its own cash-flow forecast": the verb carries over.
+    const but = /^\s*not\s+(?!only\b)/i.exec(clause);
+    if (!ways.length && but && last) judge(last, "not", clause.slice(but[0].length), last.subject);
+    let from = 0;
+    for (const [i, way] of ways.entries()) {
+      const next = ways[i + 1]?.at ?? clause.length;
+      const lead = clause.slice(from, way.at);
+      const tail = clause.slice(way.end, next);
+      const joint = i + 1 < ways.length ? tail.lastIndexOf(" and ") : -1;
+      from = joint >= 0 ? way.end + joint + 5 : next;
+      const own = lead.replace(/\b(?:looks?|seems?|even|and|priced|valued|trading)\b/gi, " ").replace(BETWEEN, "").trim();
+      if (own) subject = side(own, true);
+      last = { ...way, subject };
+      judge(way, lead, joint >= 0 ? tail.slice(0, joint) : tail, subject);
+    }
+  }
+  return read && !(open && !strict && !found.length) ? found : null;
+
+  function judge(way: { dir: Dir; words: string }, lead: string, tail: string, left: TitleSide | null) {
+    read++;
+    const pronoun = /^\s*(?:it|them)\b/i.test(tail) && left?.is === "set" && /\b(?:price|quote|shares|stock|impliedBy)\b/i.test(text);
+    // "Above every DCF case and rests on peer multiples": only what goes on naming things is compared.
+    const listed = tail.split(/\b(?:that|which|whose)\b/i)[0]!.split(/\band\b/i).filter((words, i) => !i || !/^\s*(?!(?:its|peers|deals|multiples|medians|values|precedents|sponsorPrices|earningsMultiples|priceEarnings)\b)\w+s\b/.test(words));
+    const parts = pronoun ? [{ is: "price", sure: true } as TitleSide] : listed.map((words) => side(words, false));
+    const unsure = () => {
+      open = true;
+      const reason = `"${way.words}": a headline cites nothing, and code cannot confirm this comparison. Check it against the relations.`;
+      // "Growth near its opening pace" gives no side to be wrong about.
+      const vague = way.dir === "far" ? left?.is !== "price" && !/^reach/i.test(way.words) : !["above", "below"].includes(way.dir) && ![left, ...parts].some((x) => x?.is === "price");
+      if (strict && !vague && !found.some((f) => f.reason === reason)) found.push({ level: "flag", rule: "comparison", reason, keys: price ? [price.key] : [] });
+    };
+    if (/^between$/i.test(way.words)) {
+      const [one, two] = parts;
+      const stands = (x: TitleSide | null | undefined, dir: Dir) => !!price && x?.is === "set" && x.sure && x.members.every(([a, b]) => !unsafe(a) && place(price, a, b, dir, null) === "yes");
+      if (!(left?.is === "price" && left.sure && parts.length === 2 && ((stands(one, "above") && stands(two, "below")) || (stands(one, "below") && stands(two, "above"))))) unsure();
+      return;
+    }
+    if (!price || way.dir === "far" || /\b(?:whether|or|only(?! (?:just|slightly))|nearly|almost|if|unless|until|once|would|could|might|may|must|some|one|two|three|partly)\b/i.test(`${lead} ${listed.join(" ")}`) || /\bwhether\b/i.test(whole)) return unsure();
+    const negated = /\b(?:not|never|no longer|cannot|no)\b|n['’]t\b/i.test(lead);
+    const before = lead.replace(/\b(?:not|never|also|still|even|now)\s*$/i, "");
+    const size: Size = CLOSE_BEFORE.test(before) ? "close" : WIDE_BEFORE.test(before) ? "wide" : null;
+    for (const right of parts) {
+      const set = left?.is === "set" ? left : right?.is === "set" ? right : null;
+      const other = set === left ? right : left;
+      if (!set || other?.is !== "price" || !set.sure || !other.sure || (negated && set.members.length > 1) || set.members.flat().some((a) => a && unsafe(a))) return unsure();
+      const dir = set === right ? way.dir : way.dir === "above" ? "below" : way.dir === "below" ? "above" : way.dir;
+      const each = set.members.map(([a, b]) => place(price, a, b, dir, size)).map((v) => (negated ? flip(v) : v));
+      if (each.every((v) => v === "yes") || (set.most && each.filter((v) => v === "yes").length > each.length / 2)) continue;
+      const wrong = ["above", "below"].includes(dir) && set.members.every(([a, b]) => place(price, a, b, dir, null) === (negated ? "yes" : "no") && relate(price, a)?.direction !== "level");
+      const shown = [price, ...set.members.flat().filter(isFigure)];
+      const figures = shown.slice(0, 7).map((x) => `${x.phrase} is ${x.text}`).join("; ");
+      // "The DCF sits above it": the price, or what was named before it.
+      if (wrong && !pronoun) found.push({ level: "block", rule: "reversed", reason: `"${way.words}" is not what the figures show: ${figures}. Say which side the price is on, or name the figure it holds for.`, keys: shown.map((x) => x.key).slice(0, 6) });
+      else found.push({ level: "flag", rule: "comparison", reason: `"${way.words}" does not hold for every figure it could mean, or is not sized as the evidence sizes it: ${figures}.`, keys: shown.map((x) => x.key).slice(0, 6) });
+    }
+  }
+
+  function side(words: string, before: boolean): TitleSide | null {
+    const hits = TITLE_NAMES.flatMap(([is, pattern]) => [...words.matchAll(pattern)].map((m) => ({ is, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at || b.end - a.end);
+    const hit = before ? hits.at(-1) : hits[0];
+    // The company itself is its shares. With no issuer given, a capitalised name is taken for it.
+    if (!hit) return before && (names.size ? words.toLowerCase().replace(/['’]s?\b/g, "").split(/[^\p{L}\d]+/u).filter(Boolean).every((w) => names.has(w) || /^(?:the|a|an|at|itself)$/.test(w)) : /^(?:[A-Z][\w&.'’-]*\s*){1,4}$/.test(words)) ? { is: "price", sure: true } : null;
+    if (hit.is === "other") return { is: "other", sure: true };
+    // "Its DCF growth" is not its DCF: only words that leave the name as it is may follow.
+    const sure = before ? !/\w/.test(words.slice(hit.end)) : /^['’]?\s*(?:$|(?:on|at|by|alone|today|that|which|for|even|and|with|as|in)\b)/i.test(words.slice(hit.end));
+    if (hit.is === "price") return { is: "price", sure };
+    const traits = named(words);
+    const get = (key: string) => { const a = book.atoms.get(key); return isFigure(a) ? a : null; };
+    const pairs = (keys: [string, string?][]): [NumberAtom, NumberAtom?][] => keys.flatMap(([a, b]) => { const [x, y] = [get(a), b ? get(b) : null]; return x && (!b || y) ? [[x, y ?? undefined] as [NumberAtom, NumberAtom?]] : []; });
+    const ranged = /\b(?:ranges?|bands?|quartileRange|quartiles?)\b/i.test(words);
+    let keys: [string, string?][];
+    if (hit.is === "dcf") {
+      const rate = traits.rate?.[0];
+      keys = rate ? [[rate === "higher" ? "dcf.value.waccHigher" : "dcf.value.waccLower"]] : ranged ? [["dcf.value.downside", "dcf.value.upside"]]
+        : /\b(?:every|all|each|any|whole|cases)\b/i.test(words) && !traits.case ? [["dcf.value.downside"], ["dcf.value.base"], ["dcf.value.upside"]] : (traits.case ?? ["base"]).map((c) => [`dcf.value.${c}`]);
+    } else if (hit.is === "lbo") keys = [["lbo.sponsorPrice.demanding"], ["lbo.sponsorPrice.minimum"]];
+    else {
+      const methods = /\bearningsMultiples\b/.test(words) ? ["evEbitda", "evEbit", "priceEarnings"] : /\bearningsMultiple\b/.test(words) ? ["priceEarnings"] : traits.method ?? VALUES;
+      keys = methods.map((m) => (ranged || hit.is === "deals" ? [`${hit.is}.${m}.value.low`, `${hit.is}.${m}.value.high`] : [`peers.${m}.value.median`]));
+    }
+    const members = pairs(keys);
+    return members.length ? { is: "set", sure, most: /\bmost\b/i.test(words), members } : null;
+  }
 }

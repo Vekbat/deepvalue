@@ -225,9 +225,10 @@ The finished memo meets the same shape rules as the published ones (`shapeProble
 Some rules came from reading the first eight drafts, seven of whose headlines said the price "asks" for something:
 
 - **A stock headline blocks.** That means a headline made only of the company's name and words any headline could use, or a price that "asks for more" of nothing in particular. It blocks because only the writer can fix it: a reviewer cannot delete a headline or add a word to it. The same frame with a measure in it ("asks for growth the forecast never reaches") is only flagged. The rule covers headlines alone, so plain sentences comparing the price with a figure are untouched.
+- **A headline's comparison is checked against the figures.** A headline cites nothing, so code reads which side of the DCF, the peers or the buyout prices it puts the share price on ("clears its DCF", "trails its peers", "sits between"). A direction the figures contradict blocks, in a heading too. "Its DCF" is read as the base case and "peers" as their median values. In a headline, a comparison code cannot confirm is flagged: one that holds for some of those values and not others, that carries an "only if", or that is about margins or growth.
 - **A caveat is printed once.** Cited alone in the body, it is dropped there. Repeated in the writer's words, it is flagged.
-- **Where the model flags its own reliability**, a sentence that calls the DCF the leading method, or lets it settle the argument, is flagged.
-- **Claims the evidence does not make** are flagged: what the peers are, without the peer list cited; why the model assumes something ("deliberately cautious"); and launches, franchises, contracts and the like.
+- **Where the model flags its own reliability**, a sentence that calls the DCF the leading method, or lets it settle the argument, is flagged. The writer is told so only for those companies. **Where the DCF leads and carries no such warning**, calling it a sensitivity check or a cross-check blocks.
+- **Claims the evidence does not make** are flagged: what the peers are, without the peer list cited; why the model assumes something ("deliberately cautious"); a label of the writer's own for a year or a case ("its reset-year DCF"); and launches, franchises, contracts and the like. So is wording that says what "keeps the gap open".
 
 To try one company without a key or an API call:
 

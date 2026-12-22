@@ -10,6 +10,7 @@ vi.mock("server-only", () => ({}));
 
 import type { MemoEvidence } from "@/workspace/memoRelations";
 import { stockHeadline } from "../../scripts/memos/slotClaims";
+import { plain, titleComparisons } from "../../scripts/memos/slotFigures";
 import { checkSentences, checkSlotDraft } from "../../scripts/memos/slots";
 import { AMAT, BAX, CAT, frozen, host, read, says, view } from "./fixtures/memoSlots";
 
@@ -133,6 +134,11 @@ describe("comparisons (decisions 2, 3 and 10)", () => {
     ["block reversed", "The deals give {F36} to {F35} on EV / EBITDA, all above the share price."],
     ["flag comparison", "The deals' EV / EBITDA range of {F36} to {F35} is just below the share price."], // its nearer end is 8% below
     ["", "The deals' EV / Revenue range of {F40} to {F39} is far below the share price."],
+    // "Below" governs the first figure, not what a phrase after the comma goes on to say. The final margin equals the average.
+    ["", "The base case's final-year EBITDA margin of {F17} is below its first-year margin of {F18}, returning toward the three-year average of {F46}.", view("ANET")],
+    ["block reversed", "The base case's final-year EBITDA margin of {F17} is above its first-year margin of {F18}, returning toward the three-year average of {F46}.", view("ANET")],
+    ["block reversed", "The base case's first-year EBITDA margin of {F18} is below its final-year margin of {F17}, returning toward the three-year average of {F46}.", view("ANET")],
+    ["block reversed", "The base case's final-year EBITDA margin of {F17} is below its first-year margin of {F18} and the three-year average of {F46}.", view("ANET")],
     ["flag comparison", "The price sits between the EV / EBITDA and P / E ranges."],
     // A citation excuses nothing.
     ["block comparison", "The price is just above the base-case DCF value per share of {F23} [R16]."],
@@ -233,6 +239,9 @@ describe("what closes the gap to the price (decisions 2 and 3)", () => {
     ["flag driver", "Capital spending accounts for much of the difference."],
     ["block driver", "Growth accounts for much of the difference to the share price."],
     ["flag driver", "Faster growth would narrow the gap to peers."],
+    ["flag driver", "Cash-flow assumptions keep the gap open"],
+    ["flag driver", "The forecast holds the gap to the price wide."],
+    ["", "The peers keep the range wide."],
     ["flag driver", "Margins do not make up the gap."],
     ["flag driver", "Margins do not close it."],
     ["flag driver", "Does margin recovery close the gap?"],
@@ -334,6 +343,16 @@ describe("the DCF where the model flags its reliability", () => {
     const sure = Object.keys(frozen).find((t) => frozen[t]!.lead === "dcf" && !frozen[t]!.statements.some((x) => x.kind === "reliability"))!;
     expect(says("The DCF is the leading method here.", view(sure))).toEqual([]);
   });
+  it("calls the DCF a check only where the evidence does", () => {
+    const calls = "The DCF is a sensitivity check here, and it shows its own fragility.";
+    expect(BAX.lead).toBe("dcf");
+    expect(says(calls, BAX)).toEqual(["block lead"]);
+    expect(says(calls, AMAT)).toEqual([]); // AMAT carries the reliability statement
+    expect(says(calls, CAT)).toEqual([]); // the DCF does not lead
+    expect(says("We treat the DCF as a cross-check.", BAX)).toEqual(["block lead"]);
+    expect(says("No peer multiple settles it, and the DCF is a sensitivity check.", BAX)).toEqual(["flag lead"]); // what "no" governs is for a reader
+    for (const good of ["The DCF is not a mere cross-check.", "The DCF leads here, with peers as a cross-check.", "The discount rate is the DCF's main sensitivity.", "Peer multiples are a cross-check on the DCF."]) expect(says(good, BAX)).toEqual([]);
+  });
 });
 
 describe("what the evidence does not say about the peers, the model or the business", () => {
@@ -346,6 +365,8 @@ describe("what the evidence does not say about the peers, the model or the busin
     ["flag business-fact", "The base case prefers a lower margin."],
     ["", "The base case takes the margin lower."],
     ["flag business-fact", "A strong launch period would not be enough at a share price of {F59}."],
+    ["flag business-fact", "The price is above the reset-year DCF."],
+    ["", "The price is above the base-case DCF, and first-year growth slows."],
     ["flag business-fact", "The franchise is worth more than the base-case DCF value per share of {F23}."],
   ]);
 });
@@ -385,5 +406,52 @@ describe("stock headlines", () => {
     expect(r.problems.map((x) => `${x.rule} @ ${x.where}`)).toEqual(["headline @ headline"]);
     // The plain comparison is left alone in the body.
     expect(says("The price asks for growth well above the base case.", AMAT)).not.toContain("block headline");
+  });
+});
+
+describe("comparisons in a headline or a heading, which cite nothing", () => {
+  const issuer = { ticker: "AMAT", company: "Applied Materials" };
+  const check = (text: string, e: MemoEvidence, company = issuer, part: "headline" | "heading" = "headline") => {
+    const r = titleComparisons({ text: plain(text), slots: [], cites: [] }, { e, atoms: new Map(e.atoms.map((a) => [a.key, a])), relations: new Map(e.relations.map((x) => [x.key, x])) }, company, part === "headline");
+    return r && r.map((f) => `${f.level} ${f.rule}`);
+  };
+  // AMAT: price $328.26, DCF $128.07 to $170.98, every peer median above the price.
+  it.each([
+    "Applied Materials' price sits under its DCF but below its peers",
+    "Applied Materials trails its own cash flows",
+    "AMAT's fading-margin DCF clears the price",
+    "Applied Materials outprices its peers' earnings multiples",
+    "The price tops every peer median",
+    "The price sits between its peers and an even higher DCF, and beats every peer value",
+  ])("block a direction the figures contradict: %s", (text) => expect(check(text, AMAT)).toContain("block reversed"));
+  it.each([
+    "Applied Materials clears its DCF but trails its peers",
+    "The price outruns every DCF case while peers sit above it",
+    "Applied Materials' price sits between its own DCF and richer peer multiples",
+    "The price is above the upside DCF and implies faster growth",
+    "Applied Materials does not trail its DCF",
+  ])("say nothing where the figures bear it out: %s", (text) => expect(check(text, AMAT)).toEqual([]));
+  it.each([
+    "The price clears its DCF only if margins last",
+    "The price needs a margin above the last one earned",
+    "Only peer earnings multiples reach the share price",
+    "The price sits above every method we have",
+    "Small shifts decide whether the price sits above or below its DCF",
+  ])("flag what code cannot confirm: %s", (text) => expect(check(text, AMAT)).toContain("flag comparison"));
+  it("flag, and never block, a name that some of its figures bear out and some do not", () => {
+    // Baxter's price is above its peers on EV / EBITDA and below them on EV / Revenue.
+    expect(check("Baxter trades above its peers", { ...BAX, atoms: BAX.atoms.filter((a) => a.key !== "peers.evEbit.value.median") }, { ticker: "BAX", company: "Baxter" })).toEqual(["flag comparison"]);
+    expect(check("Baxter trades above most peer medians", BAX, { ticker: "BAX", company: "Baxter" })).toEqual(["flag comparison"]); // one is below zero
+  });
+  it("read a heading too, but leave what it cannot read to the sentence rules", () => {
+    expect(check("The price sits under the DCF", AMAT, issuer, "heading")).toEqual(["block reversed"]);
+    expect(check("The price clears its DCF only if margins last", AMAT, issuer, "heading")).toBeNull();
+    expect(check("Margins are the open question", AMAT)).toBeNull();
+    expect(check("The price sits below {F23}".replace("{F23}", "‹0›"), AMAT)).toBeNull();
+  });
+  it("send a contradicted headline back to the writer", () => {
+    const r = checkSlotDraft({ ...host, headline: "Applied Materials trades beneath a DCF with a fading margin" }, AMAT, { issuer });
+    expect(r.problems.map((x) => `${x.rule} @ ${x.where}`)).toEqual(["reversed @ headline"]);
+    expect(r.problems[0]!.detail).toMatch(/\$328\.26.*\$148\.28/);
   });
 });

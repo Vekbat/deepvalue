@@ -147,6 +147,8 @@ const SOFT: [RegExp, boolean][] = [
   [/\b(?:growth|margins?|multiples?|cash flows?|earnings)\s+(?:must|has to|have to|will have to|does|do)\s*(?=[.,;]|$)/i, false],
   [new RegExp(String.raw`\b(?:is|lies) where (?:the|that|this) ${GAP}\b|\bleav(?:e|es|ing)\s+(?:\w+\s+){0,2}?${GAP}\b|\breasons? (?:for|behind) (?:the |that |this )?(?:${GAP}|premium|discount)\b`, "i"), false],
   [/\b(?:dispute|crux|debate|disagreement)\s+(?:is|comes down to|centres on|centers on)\b/i, true],
+  // "Cash-flow assumptions keep the gap open".
+  [new RegExp(String.raw`\b(?:keep|kept|hold|held|sustain|maintain|preserve|creat|open)(?:e?s|e?d|ing)?\s+(?:\w+\s+){0,3}?${GAP}\b(?!\s+(?:in|between)\b(?![^.;]{0,60}\b(?:price|quote)\b))`, "i"), false],
   [/\bseparat(?:e|es|ed|ing)\s+(?:the\s+)?(?:share\s+)?price\s+from\b|\bsupport\s+for\s+(?:assuming|(?:a|the)\s+recovery)\b/i, false],
 ];
 
@@ -348,6 +350,15 @@ function settled(text: string, book: ClaimBook): Found[] {
   return [flag("certainty", "Leans on the DCF as the method that decides, and the model says to treat the base DCF as a sensitivity check.", [doubt.key, ...book.e.statements.filter((s) => s.kind === "lead").map((s) => s.key)])];
 }
 
+/** "The DCF is a sensitivity check here", of a company whose DCF leads and has no such warning. */
+const DEMOTED = new RegExp(String.raw`\b${DCF_NAME}(?: (?:value|model|result))?\s+(?:is|remains?|(?:serves?|acts?|works?) as|becomes?|reads? as)\s+(?:(?:here|therefore|only|just|merely|best read as|better read as|no more than)\s+)*(?:(?:a|an|one|our|the)\s+)?(?:\w+\s+)?(?:sensitivity(?: (?:check|test|case))?|cross-?check)\b|\b(?:treat|read|use|tak)(?:e?s|e?d|ing|e)?\s+(?:the |our |its )?(?:base |base-case )?${DCF_NAME}\s+as\s+(?:(?:only|just|merely|no more than)\s+)?(?:a|an|one)\s+(?:\w+\s+)?(?:sensitivity|cross-?check)\b`, "i");
+function demoted(text: string, book: ClaimBook): Found[] {
+  if (!DEMOTED.test(text) || book.e.lead !== "dcf" || book.e.statements.some((s) => s.kind === "reliability")) return [];
+  const statement = book.e.statements.filter((s) => s.kind === "lead").map((s) => s.key);
+  return [NOT.test(text) ? flag("lead", "Weighs whether the DCF is only a check; it is this model's lead method, with no reliability warning.", statement)
+    : block("lead", "The DCF is this model's lead method and the evidence gives no reliability warning: it is not a sensitivity check or a cross-check here.", statement)];
+}
+
 function certainty(text: string, book: ClaimBook): Found[] {
   if (NOT.test(text) || !/\b(?:reliabl[ey]|dependabl[ey]|verified|confirmed|certain|proven|precise(?:ly)?|exact(?:ly)?|accurate(?:ly)?)\b/i.test(text)) return [];
   const doubt = book.e.statements.filter((s) => (s.kind === "reliability" && /\bDCF\b|\bcash flow|\bmodel\b|\bvaluation\b/i.test(text)) || (s.kind === "debtEstimate" && /\bdebt\b/i.test(text)));
@@ -366,6 +377,10 @@ const INTENT = /\b(?:deliberate(?:ly)?|intentional(?:ly)?|purposely|on purpose|b
 /** Things that happen to a business, or that it has. None is in the evidence unless a statement says so. */
 const BUSINESS = /\b(?:launch(?:es|ed)?|pipelines?|patents?|backlogs?|order books?|contracts?|restructurings?|layoffs?|recalls?|lawsuits?|litigation|settlements?|strikes?|tariffs?|regulators?|approvals?|trials?|divestitures?|spin-?offs?|franchises?|moats?|brands?|market share|guidance|new products?)\b/gi;
 
+/** "Its reset-year DCF": a name for a year, case or basis that the evidence does not give. */
+const LABEL = /\b[a-z]+-(?:year|case|cycle|period|quarter|basis|scenario)\b/gi;
+const ORDINARY = new Set("first second third fourth fifth final last opening closing next prior previous earlier later current full half mid multi single one two three four five six seven eight nine ten per each every any same whole high low higher lower best worst year in out".split(" "));
+
 function unsourced(r: Reading, book: ClaimBook): Found[] {
   const found: Found[] = [];
   const list = book.e.statements.find((s) => s.kind === "peers");
@@ -373,6 +388,8 @@ function unsourced(r: Reading, book: ClaimBook): Found[] {
   const intent = INTENT.exec(r.text);
   if (intent) found.push(flag("business-fact", `"${intent[0]}": says what the model intends. The evidence says what it assumes, never why.`));
   const words = [...new Set([...r.text.matchAll(BUSINESS)].map((m) => m[0].toLowerCase()))].filter((w) => !w.split(/[\s-]/).every((x) => book.vocabulary.has(x)));
+  const labels = [...new Set([...r.text.matchAll(LABEL)].map((m) => m[0]))].filter((x) => { const w = x.split("-")[0]!.toLowerCase(); return !ORDINARY.has(w) && !book.vocabulary.has(w) && !book.vocabulary.has(x.toLowerCase()); });
+  if (labels.length) found.push(flag("business-fact", `"${labels.join('", "')}" is a label the evidence does not use: check that it says no more than the facts.`));
   if (words.length) found.push(flag("business-fact", `Names something about the business (${words.join(", ")}) that the evidence does not.`));
   return found;
 }
@@ -424,7 +441,7 @@ function businessFact(r: Reading, book: ClaimBook): Found[] {
 export function claims(r: Reading, rendered: string, book: ClaimBook): Found[] {
   const found = [
     ...drivers(r, book), ...supports(r, book), ...lead(r, book), ...numberWords(r, book), ...advice(rendered, book.issuer),
-    ...pasted(rendered, book), ...certainty(r.text, book), ...settled(r.text, book), ...businessFact(r, book), ...unsourced(r, book),
+    ...pasted(rendered, book), ...certainty(r.text, book), ...settled(r.text, book), ...demoted(r.text, book), ...businessFact(r, book), ...unsourced(r, book),
   ];
   const seen = new Set<string>();
   for (const [pattern, level, rule, why] of PHRASES) {

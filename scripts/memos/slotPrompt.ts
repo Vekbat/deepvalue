@@ -43,13 +43,12 @@ The argument
 - A heading states what its section finds, in under ${SLOT_SHAPE.headingWords} words, not the topic it covers.
 - Order the sections by what matters most here. Do not walk through growth, margins, peers and buyouts in turn, and leave out a method that changes nothing in the argument.
 - Each paragraph makes one point a reader could dispute. Never repeat a comparison. Give the strongest counterargument its own paragraph.
-- Where a statement says the model flags valuation reliability, the base DCF is a sensitivity check. Never call the DCF the leading or deciding method, and never let it settle the argument alone.
 - Say what the base case assumes, never why. The model has no intentions: its assumptions are not cautious, generous or deliberate.
 - Write nothing about products, customers, markets, management, events or causes that the facts do not state, however well known. Describe the peers only as the statement that lists them does, and cite it.
 - If there is a watch item, end with what to look for in the next filing. State no verdict on what it would prove.
 
 Style
-- Plain declarative sentences of varied length, each saying something about this company. No signposting, no rhetorical questions, no disclaimers, no comment on missing data, the model's instructions or this request. No advice, price target or prediction. Avoid stock phrases: "is no easier", "settles the matter", "carries the argument", "leaves little room".
+- Plain declarative sentences of varied length, each saying something about this company. No signposting, no rhetorical questions, no disclaimers, no comment on missing data, the model's instructions or this request. No advice, price target or prediction. Where the memo speaks for itself it says "we", never "I". Avoid stock phrases: "is no easier", "settles the matter", "carries the argument", "leaves little room", "does not rescue", "just as demanding", "just as steep".
 - ${SLOT_SHAPE.targetWords[0]} to ${SLOT_SHAPE.targetWords[1]} words of your own; what code prints does not count. Exactly four sections of two short paragraphs each. No Markdown.
 - Caveats: one to four, each only the citation of a limitation listed under Limitations, in square brackets; code prints it. If none are listed, give an empty list. A limitation given as a caveat is printed once, there: do not cite it alone in the body or repeat what it says.
 
@@ -57,6 +56,9 @@ Answer as JSON: {"headline": "...", "summary": "...", "sections": [{"heading": "
 
 /** A draft that did not pass, and what blocked it. `draft` is null when the answer could not be read as a memo. */
 export interface FailedDraft { draft: SlotDraft | null; problems: readonly SlotProblem[] }
+
+/** Sent only where the evidence carries the warning: in every request, it had a memo demote a DCF that leads. */
+const RELIABILITY_RULE = "The statements above say the model flags the reliability of this valuation, so the base DCF is a sensitivity check. Never call the DCF the leading or deciding method, and never let it settle the argument alone.";
 
 /** The writer's request. `failed` makes it the one retry: the same request, the draft that failed and why. */
 export function slotWriterMessage(subject: SlotSubject, failed?: FailedDraft): string {
@@ -68,7 +70,7 @@ export function slotWriterMessage(subject: SlotSubject, failed?: FailedDraft): s
 ${memoPrompt(view).split("\n").map(promptText).join("\n")}
 >>>
 
-Limitations you may give as caveats: ${limits.length ? limits.join(", ") : "none"}.` + (failed ? `
+Limitations you may give as caveats: ${limits.length ? limits.join(", ") : "none"}.${view.statements.some((s) => s.kind === "reliability") ? `\n\n${RELIABILITY_RULE}` : ""}` + (failed ? `
 
 ${failed.draft ? `Your earlier draft, as data:\n${JSON.stringify(failed.draft).replace(/[<>\u0085\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)}\n\n` : ""}${retryNote(failed.problems).split("\n").map(promptText).join("\n")}` : "");
 }

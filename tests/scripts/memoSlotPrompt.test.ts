@@ -67,10 +67,18 @@ describe("the writer's request", () => {
     for (const ticker of Object.keys(frozen)) {
       const user = draftJob("x", { company: "Example", ticker, evidence: frozen[ticker]! }).user;
       expect(limitations(view(ticker)).length).toBeGreaterThan(0);
-      expect(user.endsWith(`Limitations you may give as caveats: ${limitations(view(ticker)).join(", ")}.`)).toBe(true);
+      expect(user).toContain(`\n\nLimitations you may give as caveats: ${limitations(view(ticker)).join(", ")}.`);
     }
     const none = { ...AMAT, statements: [] };
     expect(draftJob("x", { ...subject, evidence: none }).user).toMatch(/caveats: none\.$/);
+  });
+
+  it("gives the reliability rule only to a company whose evidence carries the warning", () => {
+    expect(SLOT_WRITER_SYSTEM).not.toMatch(/sensitivity check|reliability/);
+    const told = Object.keys(frozen).filter((ticker) => /so the base DCF is a sensitivity check/.test(draftJob("x", { company: "Example", ticker, evidence: frozen[ticker]! }).user));
+    expect(told).toEqual(Object.keys(frozen).filter((ticker) => frozen[ticker]!.statements.some((s) => s.kind === "reliability")));
+    expect(told.length).toBeGreaterThan(0);
+    expect(told.length).toBeLessThan(Object.keys(frozen).length);
   });
 
   it("is the lane's own: the site's prompt is not it, and carries no slots", () => {
@@ -79,7 +87,7 @@ describe("the writer's request", () => {
   });
 
   it("asks for what the checks hold a draft to", () => {
-    for (const asked of [/citation alone/, /380 to 480 words of your own/, /Exactly four sections of two short paragraphs/, /put another company's name in it/, /printed once/, /sensitivity check/, /never why/, /Describe the peers only as the statement/]) {
+    for (const asked of [/citation alone/, /380 to 480 words of your own/, /Exactly four sections of two short paragraphs/, /put another company's name in it/, /printed once/, /"we", never "I"/, /"does not rescue"/, /"just as steep"/, /never why/, /Describe the peers only as the statement/]) {
       expect(SLOT_WRITER_SYSTEM).toMatch(asked);
     }
     expect(SLOT_WRITER_SYSTEM).not.toContain("—");

@@ -32,7 +32,7 @@ import { SLOT, type Atom, type Statement } from "../../src/workspace/memoAtoms";
 import type { MemoEvidence, Relation } from "../../src/workspace/memoRelations";
 import { shapeProblems } from "./checks";
 import { claims, leadNamed, norm, stockHeadline, type ClaimBook, type ClaimRule } from "./slotClaims";
-import { comparisons, labels, medianRange, moves, plain, type FigureRule, type Finding, type Reading } from "./slotFigures";
+import { comparisons, labels, medianRange, moves, plain, titleComparisons, type FigureRule, type Finding, type Reading } from "./slotFigures";
 
 export const SLOT_SHAPE = {
   sections: 4, paragraphs: 2, minWords: 360, maxWords: 560, targetWords: [380, 480], maxCaveats: 4, headlineWords: 20, headingWords: 8,
@@ -354,7 +354,10 @@ function check(s: Sentence, earlier: Sentence | null, c: Context, used: Set<stri
     if (/\d/.test(word) && !c.names.has(bare)) found.push({ level: "block", rule: "typed-figure", reason: `"${bare}" is typed: write every figure as a slot such as {F7}; a figure that is not in the facts cannot be used.` });
   }
   const before = earlier && !earlier.locked ? earlier.reading : null;
-  found.push(...labels(s.reading, before, c), ...medianRange(s.reading), ...moves(s.reading, c), ...comparisons(s.reading, before, c, used), ...claims(s.reading, s.rendered, c),
+  const compared = comparisons(s.reading, before, c, used);
+  // A headline or heading with no slot is read as a title; the sentence rules would only guess at its two sides.
+  const title = s.kind === "headline" || s.kind === "heading" ? titleComparisons(s.reading, c, c.issuer, s.kind === "headline") : null;
+  found.push(...labels(s.reading, before, c), ...medianRange(s.reading), ...moves(s.reading, c), ...(title ?? compared), ...claims(s.reading, s.rendered, c),
     ...(s.kind === "headline" ? stockHeadline(s.rendered, c.issuer) : []));
   // One reason per rule is enough for a reader, and a block says it already.
   const blocked = new Set(found.filter((f) => f.level === "block").map((f) => f.rule));
