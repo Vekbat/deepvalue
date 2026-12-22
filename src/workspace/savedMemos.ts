@@ -5,7 +5,7 @@ import { publicBrief, resolveBrief, unsupportedDates, type PublishedBrief, type 
 import { memoSegments, memoText } from "@/ai/memoText";
 import { readMemoBasis } from "./memoBasis";
 import { readMemoSet, type SavedRecord } from "./memoSet";
-import { isMemoDate, staleCodes, storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
+import { correction, isMemoDate, staleCodes, storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
 
 // Reviewed memos: the fixed Dec 11 set with the memo lane's rewritten records in place (memoSet.ts). Read from disk at
 // request time, as the company snapshots are, so the company route does not compile them in. The publication index
@@ -25,6 +25,8 @@ export async function savedMemoFor(ticker: string, index: Record<string, Publish
   if (!Object.hasOwn(index, ticker) || !Object.hasOwn(memos, ticker)) return undefined;
   const draft = memos[ticker]!;
   if (typeof draft.evidence !== "string" || sha(draft.evidence) !== draft.digest) return undefined;
+  // A memo a later check found wrong (datedMemo.ts CORRECTIONS) is never served as current, whatever the index says.
+  if (correction(ticker, draft.reviewDigest)) return undefined;
   const brief = publicBrief(await resolveBrief(ticker, index[ticker], draft));
   return brief?.model ? { ...brief, evidence: draft.evidence } : undefined;
 }
@@ -56,6 +58,8 @@ export async function datedMemoFor(ticker: string, cik: string, index: Record<st
     const since = pin.withdrawn;
     return reasons && isMemoDate(since) && since >= pin.asOf ? { refresh: { asOf: pin.asOf, since, reasons } } : undefined;
   }
+  // A corrected memo is only ever shown withdrawn: an index that does not yet say so shows nothing.
+  if (correction(ticker, pin.reviewDigest)) return undefined;
   const request = { company: pin.company, asOf: stored.asOf, facts: stored.facts };
   const text = memoText(brief.memo);
   if (memoSegments(text, request).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length) return undefined;

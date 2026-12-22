@@ -7313,7 +7313,11 @@
       "reviewDigest": "110fb85e43fd07411bc16566549aced5bd4eea544a7bad1a9ee87e9ceb105e23",
       "asOf": "2026-12-11",
       "cik": "0001467858",
-      "company": "General Motors"
+      "company": "General Motors",
+      "stale": [
+        "correction"
+      ],
+      "withdrawn": "2026-12-18"
     }
   },
   "GNRC": {
