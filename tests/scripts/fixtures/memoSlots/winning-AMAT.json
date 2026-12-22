@@ -1,0 +1,36 @@
+{
+ "note": "samples/winning-AMAT.md (Dec 21 design D3, Sonnet 5.5), converted to slots against the frozen AMAT evidence in evidence-dec18.json. Words and figures are unchanged; each old {F#} became the new fact with the same meaning and text, the old caveats became the statements they restate ([S7] reliability, [S1] buyout too large, [S5] mixed periods), and the memo-level relies_on list became citations in the sentences that make those claims. The old list had no relation that explains the gap; the sentence about the discount rate cites the new R44*.",
+ "headline": "The price needs growth the forecast does not give.",
+ "summary": "The share price sits above every DCF case, and the growth it implies is well above the forecast [R28, R31]. Peer multiples support the price, but they do not show that the cash flows can reach it [R33].",
+ "sections": [
+  {
+   "heading": "Price against the DCF",
+   "paragraphs": [
+    "The share price of {F59} is well above every DCF case [R28]. The base-case DCF value per share is {F23}, the downside case is {F24} and the upside case is {F25}.",
+    "A lower discount rate does not close the gap [R44]. With WACC one percentage point lower the DCF value per share is {F27}, and with WACC one percentage point higher it is {F26}. The price is well above both."
+   ]
+  },
+  {
+   "heading": "What the price needs",
+   "paragraphs": [
+    "The share price implies yearly revenue growth of {F14} on the DCF's other assumptions. That is well above the base case's compound annual revenue growth of {F10}, its first-year growth of {F12} and its final-year growth of {F11}.",
+    "Margins do not make up the gap: the base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}. The terminal value share of base-case DCF enterprise value is {F20}."
+   ]
+  },
+  {
+   "heading": "The peer case",
+   "paragraphs": [
+    "The strongest case against this view is the peers. The price is inside the peers' EV / EBITDA range of {F68} to {F67} and below the value per share on the peers' median EV / EBITDA of {F69}. It is below the whole of the peers' EV / EBIT range of {F63} to {F62} and the whole of the peers' P / E range of {F78} to {F77}.",
+    "Peers do not rescue the cash flows, though. The base-case DCF value per share of {F23} is far below the value per share on the peers' median EV / EBITDA of {F69}. The price is also above the whole of the deals' EV / EBITDA range of {F36} to {F35}."
+   ]
+  },
+  {
+   "heading": "Next filing test",
+   "paragraphs": [
+    "The figure to watch is reported revenue growth in the next annual report. Growth at or below the base case's first-year growth of {F12} would leave the gap to the DCF in place, while growth moving toward the {F14} the price implies would support the price.",
+    "One question remains. What explains the fourth quarter being a larger share of fiscal 2026 revenue than the year before?"
+   ]
+  }
+ ],
+ "caveats": ["[S7]", "[S1]", "[S5]"]
+}

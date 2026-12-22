@@ -1,0 +1,39 @@
+{
+ "note": "winning-BAX.json with the smallest changes that clear the checks: driver sentences about margin and growth dropped or restated as plain facts, the heading's 'equals' made 'close to' (R17 says just above), 'twenty percent' written as its slot, and the two comparisons no relation computes (the price against the offer-premium values, deal against peer multiples) taken out.",
+ "headline": "Baxter's share price already pays for a margin recovery.",
+ "summary": "The share price is just above the base-case DCF value per share [R17], and the base case lifts the EBITDA margin over the forecast. Peer EBITDA and sponsor values sit below the price [R24, R30]. Revenue multiples and deal values point higher but carry little weight.",
+ "sections": [
+  {
+   "heading": "Price close to the base case",
+   "paragraphs": [
+    "The share price of {F59} is close to the base-case DCF value per share of {F24}. The yearly revenue growth the share price implies, {F15}, is close to the base-case compound annual revenue growth of {F11}.",
+    "The base case lifts the EBITDA margin from {F3} in the last twelve months to {F18} in the final year, which is higher. The implied growth is below the first-year growth of {F13} and above the final-year growth of {F12}."
+   ]
+  },
+  {
+   "heading": "What must be true",
+   "paragraphs": [
+    "Terminal value is {F21} of the base-case DCF enterprise value of {F9}, at a WACC of {F29}. With WACC one percentage point lower, value per share is {F28}, and the price is far below it. One point higher gives {F27}, and the price is far above it.",
+    "Standalone checks give no relief. The price is above the whole peers' EV / EBITDA range of {F68} to {F67}, and far above the value per share at that median of {F69}. A sponsor could pay {F55} per share for a {F57} yearly return, and the price is far above that. The base-case sponsor IRR of {F50} is below {F57}."
+   ]
+  },
+  {
+   "heading": "Strongest case against",
+   "paragraphs": [
+    "The shares look cheap on revenue and deal values. The price is below the whole peers' EV / Revenue range of {F73} to {F72}, and far below the value per share at the peers' median EV / Revenue of {F74}. It is also below the whole deals' EV / EBITDA range of {F36} to {F35}.",
+    "That case carries little weight. The base-case DCF value of {F24} is far below the peers' median EV / Revenue value, and a revenue multiple ignores an EBITDA margin of {F3}. Deal values include takeover premiums, so they price control of the company rather than a single share."
+   ]
+  },
+  {
+   "heading": "Next filing test",
+   "paragraphs": [
+    "Watch the reported EBITDA margin against the {F3} the base case starts from and the {F18} it reaches in the final year.",
+    "The base case needs unlevered free cash flow to rise from {F23} in the first year to {F22} in the final year. What is behind the net loss of {F4} over the last twelve months?"
+   ]
+  }
+ ],
+ "caveats": [
+  "[S3]",
+  "[S9]"
+ ]
+}
