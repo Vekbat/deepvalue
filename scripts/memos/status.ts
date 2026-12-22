@@ -12,6 +12,7 @@ import { publicDetail } from "./checks";
 import type { Ledger } from "./ledger";
 import type { LaneConfig } from "./config";
 import type { LaneResult, StaleList } from "./lane";
+import { probeMarkdown } from "./probe";
 
 const plantedLine = (planted: LaneResult["planted"]) =>
   planted.map((x) => `${x.fault} on ${x.ticker}: code checks ${x.code}, reviewer ${x.reviewer}${x.reviewerCaught ? " (caught)" : " (not caught)"}`).join("; ");
@@ -32,6 +33,7 @@ export function measuresLine(result: LaneResult): string {
 }
 
 export function resultSummary(result: LaneResult): string {
+  if (result.probe) return [probeMarkdown(result.probe), measuresLine(result)].join("\n\n");
   const lines = [`**Memo lane: ${result.decision === "publish" ? `proposing ${result.counts.rewritten} rewritten memo(s)` : "nothing published"}.**`, ...result.reasons];
   const c = result.counts;
   lines.push(`Attempted ${c.attempted}: rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}${c.pending ? `, awaiting review ${c.pending}` : ""}. Deferred ${c.deferred}. Dated and still shown ${c.dated}; withdrawn ${c.withdrawn}.`);
@@ -100,7 +102,8 @@ export function statusReport(input: StatusInput): string {
   out.push("### Memos");
   const withdrawn = Object.entries(stale.stale).sort(([a], [b]) => a.localeCompare(b));
   out.push(`${input.current !== undefined ? `Current: ${input.current}. ` : ""}Dated and still shown: ${stale.dated.length}. Withdrawn: ${withdrawn.length}. Not attached because the ticker now names another issuer: ${stale.unbound.length}.`);
-  if (input.last) {
+  if (input.last?.probe) out.push("The last run was a probe, so it changed no memo.", probeMarkdown(input.last.probe));
+  else if (input.last) {
     const c = input.last.counts;
     out.push(`Last run: attempted ${c.attempted}, rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}, deferred ${c.deferred}.${input.last.reasons.length ? " " + input.last.reasons.join(" ") : ""}`);
     if (input.last.planted.length) out.push(`Planted faults: ${plantedLine(input.last.planted)}.`);

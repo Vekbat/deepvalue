@@ -34,6 +34,7 @@ import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from 
 import { applyEdits, readVerdict, REVIEW_SYSTEM, reviewUserMessage, type Verdict } from "./review";
 import { RETRYABLE, type Billing, type DraftProvider, type FailureKind, type Job, type Outcome, type ReviewProvider, type Usage } from "./providers/types";
 import { BATCH_ENDED, BATCH_ID, batchCreateFailure, batchLine, batchMismatch, readBatchRows, type OpenAIBatch, type ReviewBatchClient, type SentBatch } from "./providers/openai";
+import type { ProbeReport } from "./probe";
 import { readSlotVerdict, type SlotVerdict } from "./slotPrompt";
 import { storedEvidence } from "../../src/workspace/datedMemo";
 
@@ -820,6 +821,8 @@ export interface LaneResult {
   /** Reasoning tokens the reviews used, as the API reported them (null: none reported). */
   reasoning: { reviews: number; total: number; max: number } | null;
   records: Record<string, SavedRecord>;
+  /** The run was a probe (scripts/memos/probe.ts): what it measured. Such a result never publishes. */
+  probe?: ProbeReport;
 }
 
 export interface AssembleInput {

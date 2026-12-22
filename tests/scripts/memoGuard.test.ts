@@ -640,7 +640,16 @@ describe("memo lane: the workflow", () => {
     expect(workflow).toMatch(/workflow_run:\n {4}workflows: \["Refresh S&P 500 data"\]\n {4}types: \[completed\]\n {4}branches: \[main\]/);
     expect(readFileSync(".github/workflows/refresh.yml", "utf8")).toMatch(/^name: Refresh S&P 500 data$/m);
     expect(workflow).toMatch(/\npermissions: \{\}\n/);
-    expect(workflow).toContain("options: [status, rewrite]");
+    expect(workflow).toContain("options: [status, rewrite, probe]");
+  });
+
+  it("starts a probe by hand only, and never proposes from one", () => {
+    // The lane job runs on a schedule without a mode; `inputs.mode` is set by a dispatch alone, and run.ts checks the event too.
+    expect(job("lane")).toContain("(github.event_name == 'workflow_dispatch' && (inputs.mode == 'rewrite' || inputs.mode == 'probe'))");
+    expect(job("lane")).toContain("MEMO_MODE: ${{ inputs.mode }}");
+    expect(job("propose")).toContain("inputs.mode != 'probe' && needs.lane.outputs.publish == 'true'");
+    expect(readFileSync("scripts/memos/run.ts", "utf8")).toContain('byHand: env.GITHUB_EVENT_NAME === "workflow_dispatch"');
+    expect(workflow.match(/== 'probe'/g)).toHaveLength(1);
   });
 
   it("gives each job only what it needs", () => {

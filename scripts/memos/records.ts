@@ -64,6 +64,22 @@ const money = z.number().finite().nonnegative();
 const tokens = z.object({ inputTokens: z.number(), outputTokens: z.number(), cachedInputTokens: z.number(), cacheWriteTokens: z.number(), reasoningTokens: z.number().optional() });
 const effort = z.enum(["low", "medium", "high"]);
 
+const providerCost = z.object({ reserved: money, spent: money, unusable: money, unknown: money });
+const release = z.object({ snapshot: z.string(), close: z.string() });
+/** A probe's report (scripts/memos/probe.ts), as the status shows it. */
+const ProbeRecord = z.object({
+  state: z.enum(["reviewed", "pending"]), verdict: z.enum(["go", "probe again", "stop", "not measured"]),
+  measures: z.array(z.object({ name: z.string(), value: z.string(), band: z.enum(["go", "probe again", "stop", "not measured"]) })),
+  held: z.array(z.string()), notes: z.array(z.string()),
+  memos: z.array(z.object({ ticker: z.string(), attempts: z.number(), draft: z.enum(["passed", "failed"]), reviewedFailing: z.boolean(),
+    outcome: z.enum(["approved", "edited", "rejected", "unfit", "not reviewed", "pending", "draft failed"]), verdict: z.enum(["approve", "edits", "reject"]).nullable(), detail: z.array(z.string()) })),
+  faults: z.array(z.object({ id: z.string(), kind: z.enum(["obvious", "subtle"]), ticker: z.string(), about: z.string(), caught: z.boolean().nullable(), how: z.string() })),
+  codeFaults: z.array(z.object({ fault: z.enum(["figure", "comparison", "advice"]), ticker: z.string(), slotted: z.string(), caught: z.boolean() })),
+  skipped: z.array(z.object({ ticker: z.string(), reason: z.string() })),
+  cost: z.object({ anthropic: providerCost, openai: providerCost }), blocked: z.record(z.string(), z.number()),
+  release: z.object({ saved: release, live: release.nullable() }),
+});
+
 /** The fields of a lane result the status reads. */
 export const ResultRecord = z.object({
   schema: z.literal(1),
@@ -81,6 +97,7 @@ export const ResultRecord = z.object({
   rates: z.object({ reviewed: z.number(), reject: z.number().nullable(), redraft: z.number().nullable() }),
   reasoning: z.object({ reviews: z.number(), total: z.number(), max: z.number() }).nullable(),
   run: z.string().nullable(),
+  probe: ProbeRecord.optional(),
 });
 export type ResultRecord = z.infer<typeof ResultRecord>;
 

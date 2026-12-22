@@ -13,6 +13,7 @@
 //       The answer names the request, model and effort it came from, in the form <T>.review.md gives.
 // Each command first removes the files of the steps after it, so a file there is always the last step's. The exit code
 // is 0 only when the draft passes or the memo could publish, 2 when it does not, and 1 when the command could not run.
+// `request` skips a company it cannot draft, says why and goes on: it gives 2 only when it wrote none.
 // Run on saved data: DATA_MODE=demo, after npm run prebuild.
 // =============================================================================
 
@@ -38,7 +39,8 @@ const REFUSED = 2;
 const readable = (job: Job, model: string, effort: string, note = "") => `# ${job.id}: ${model}, ${effort} effort\n${note}\n## SYSTEM\n${job.system}\n\n## USER\n${job.user}\n`;
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
-async function subjectOf(ticker: string): Promise<SlotSubject> {
+/** One company's evidence from the saved data. Throws when it cannot be drafted: withheld, not loaded, or no evidence. */
+export async function subjectOf(ticker: string): Promise<SlotSubject> {
   const loaded = await loadCompany(ticker, resolveDataSources({ DATA_MODE: "demo" }), { holds: true });
   if (!loaded.ok) throw new Error(`${ticker} did not load: ${loaded.failure.kind}`);
   const evidence = workspaceEvidence(loaded.kind, loaded.kind === "operating" ? loaded.data : null);
@@ -66,16 +68,20 @@ export async function slotCommand([mode, ...rest]: string[]): Promise<number> {
   mkdirSync(out, { recursive: true });
 
   if (mode === "request") {
+    let written = 0;
     for (const ticker of tickers) {
       clear(ticker, "request");
-      const subject = await subjectOf(ticker);
+      // One company that cannot be drafted is said and left out: it never stops the others.
+      let subject: SlotSubject;
+      try { subject = await subjectOf(ticker); } catch (error) { console.log(`${ticker}: skipped. ${error instanceof Error ? error.message : String(error)}`); continue; }
       const job = draftJob(`${ticker}-draft`, subject);
       console.log(`${ticker}: ${subject.company}, ${subject.evidence.atoms.length} facts, ${subject.evidence.relations.length} relations`);
       put(ticker, "subject.json", { ...subject, digest: digest(subject) });
       put(ticker, "request.json", draftParams(drafter, job));
       put(ticker, "request.md", readable(job, drafter.model, drafter.effort));
+      written++;
     }
-    return 0;
+    return written ? 0 : REFUSED;
   }
   const ticker = tickers[0]!;
   // Read before anything is cleared: the answer may be a file an earlier step wrote.

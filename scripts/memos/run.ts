@@ -13,6 +13,9 @@
 //   run.ts patch          no keys: the proposal patch, checked (scripts/memos/allowed.mjs)
 //   run.ts ledger actual  no keys: the name of this run's actual (or pending) spend artifact
 //   run.ts status         no keys: the weekly status report
+// Dispatched by hand as a probe (MEMO_MODE=probe), plan reads the saved requests instead of the withdrawn memos, and
+// draft, review and assemble follow the plan's own `probe` flag (scripts/memos/probe.ts): it proposes nothing, and
+// neither does a later run that collects its reviews.
 // Every step writes its state under MEMO_LANE_DIR (default $RUNNER_TEMP/memo-lane, or the system temp folder)
 // and a plain summary to the job summary. No key is ever printed.
 // Run with: node --conditions=react-server --import tsx scripts/memos/run.ts <step>
@@ -29,9 +32,10 @@ import { upCents } from "./budget";
 import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, recordsOf, settleName, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
 import { laneConfig, type LaneConfig } from "./config";
 import { paidAI } from "../refresh/policy";
-import { assemble, BATCH_WINDOW_MS, batchRecordProblem, batchRequestsProblem, collectReviewBatch, draft, pendingResult, plan, review, submitReviewBatch, writeRewritten, type DraftState, type LaneResult,
+import { assemble, BATCH_WINDOW_MS, batchRecordProblem, batchRequestsProblem, collectReviewBatch, draft, pendingResult, plan, review, sendReviewBatch, submitReviewBatch, writeRewritten, type DraftState, type LaneResult,
   type Plan, type ReviewBatch, type ReviewState, type StaleList } from "./lane";
 import { readMemoSet, type MemoSet } from "../../src/workspace/memoSet";
+import { costLines, draftProbe, isProbe, planProbe, PROBE_FILE, probeConfig, probeRequestsProblem, probeResult, probeReviewRequests, type ProbeDrafts, type ProbePlan, type ProbeRelease } from "./probe";
 import { batchDrafter, batchFailure, sdkBatches } from "./providers/anthropic";
 import { fetchBatches, responsesReviewer } from "./providers/openai";
 import { latestResult, PendingBatchRecord, pendingBatches, PlanKeys, ResultRecord, type ListedRun } from "./records";
@@ -56,6 +60,8 @@ const repo = () => {
   if (!/^[\w.-]+\/[\w.-]+$/.test(name)) throw new Error("GITHUB_REPOSITORY is not set");
   return name;
 };
+/** This run was dispatched as a probe. */
+const probeAsked = () => env.MEMO_MODE === "probe";
 /** GitHub's API through the gh CLI, authenticated by GH_TOKEN from the job (read access only, except in the status job). */
 const gh = (...args: string[]) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 120_000, maxBuffer: 64e6 });
 
@@ -184,6 +190,8 @@ type SavedPlan = Plan & { config: LaneConfig; keys?: { anthropic: boolean; opena
  * custom_id its own; the plan's reviewer, effort and month the batch's; every request exactly one
  * the plan and drafts make, its digest and its own ceiling recomputed from the text it reviewed (`batchRequestsProblem`);
  * and the drafts' spend and the requests' ceilings must add up to what the run counted in the ledger for that batch.
+ * A probe's plan, drafts and batch must all say so, and its requests are rebuilt as a probe's (`probeRequestsProblem`):
+ * a record that lost its flag matches neither form, so it is never read as the lane's own.
  * Not a full schema of the plan and drafts: assemble checks each memo again, down to the digest each verdict was given for.
  */
 function pendingState(folder: string, ref: { run: number; attempt: number }, counted: { pending?: number; batch?: string }): { plan: SavedPlan; drafts: DraftState; batch: ReviewBatch } | null {
@@ -197,7 +205,8 @@ function pendingState(folder: string, ref: { run: number; attempt: number }, cou
       plan.config.reviewer.mode === "batch" && plan.config.reviewer.model === batch.model && plan.config.reviewer.effort === batch.effort &&
       Array.isArray(drafts.records) && Number.isFinite(drafts.spent) && drafts.spent >= 0 &&
       counted.pending !== undefined && upCents(drafts.spent + held) === counted.pending && counted.batch === batch.batch &&
-      batchRequestsProblem(plan, drafts, batch, plan.config.reviewer) === null;
+      ([plan, drafts, batch].some(isProbe) ? probeRequestsProblem(plan as unknown as ProbePlan, drafts as unknown as ProbeDrafts, batch, plan.config)
+        : batchRequestsProblem(plan, drafts, batch, plan.config.reviewer)) === null;
     return ok ? { plan, drafts, batch } : null;
   } catch {
     return null;
@@ -255,6 +264,12 @@ async function collectFindStep() {
   const own = earlier ? recordsOf(earlier, target.attempt) : {};
   const folder = download(target.run, target.artifact);
   const state = folder ? pendingState(folder, target, own) : null;
+  if (state && probeAsked() && !isProbe(state.plan)) {
+    // Collecting it would propose its memos, which a probe's run never does.
+    summary(`**Memo probe: not started.** Run ${target.run} left a review batch of the lane's own running. A lane run has to collect it first (the daily one does); then start the probe again.`);
+    output("mode", "wait");
+    return;
+  }
   if (state) {
     write("collecting.json", { month, target: { run: target.run, attempt: target.attempt }, ...state } satisfies Collecting);
     output("mode", "read");
@@ -316,6 +331,7 @@ async function collectReadStep() {
     output("mode", "wait");
     return;
   }
+  const probe = isProbe(found.plan);
   // This run assembles the earlier run's memos against today's data (stale.json from this run).
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
   write("plan.json", found.plan);
@@ -323,9 +339,9 @@ async function collectReadStep() {
   write("reviews.json", reviews);
   write("review-batch.json", batch);
   write("stale.json", stale);
-  write("collected.json", { run: String(found.target.run), attempt: String(found.target.attempt), batch: batch.batch });
+  write("collected.json", { ...(probe ? { probe: true } : {}), run: String(found.target.run), attempt: String(found.target.attempt), batch: batch.batch });
   const total = found.drafts.spent + reviews.spent;
-  summary(`**Memo lane: collected review batch ${batch.batch}** from run ${found.target.run} (sent ${batch.submitted}, ${batch.status}). That run cost ${money(total)}: drafts ${money(found.drafts.spent)}, reviews ${money(reviews.spent)}${unknownNote(reviews.unknown)}.${batch.mismatch ? " " + batch.mismatch + "." : ""} Its ledger count is settled at that once its memos are proposed, or found to publish nothing.`);
+  summary(`**Memo lane: collected review batch ${batch.batch}** from run ${found.target.run} (sent ${batch.submitted}, ${batch.status}). That run cost ${money(total)}: drafts ${money(found.drafts.spent)}, reviews ${money(reviews.spent)}${unknownNote(reviews.unknown)}.${batch.mismatch ? " " + batch.mismatch + "." : ""} ${probe ? `It was a probe: this run reports it, settles its cost and proposes nothing.${probeAsked() ? " The probe asked for now was not started: start it again once this run has ended." : ""}` : "Its ledger count is settled at that once its memos are proposed, or found to publish nothing."}`);
   settle(found.month, { ...found.target, batch: found.batch.batch }, upCents(total), "collected", "assemble");
 }
 
@@ -345,6 +361,7 @@ async function planStep() {
     return;
   }
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
+  if (probeAsked()) return planProbeStep(config, keys, stale);
   const { historical, names } = savedSet();
   const month = monthOf(clock());
   // The ledger, the open proposals, main and the refresh are read only when the lane could otherwise spend.
@@ -384,6 +401,49 @@ async function planStep() {
   }
 }
 
+/** The data release this run was built on, or null when it names none. */
+function liveRelease(): ProbeRelease | null {
+  try {
+    const market = JSON.parse(readFileSync(".generated/market.json", "utf8")) as { id?: unknown; date?: unknown };
+    return typeof market.id === "string" && typeof market.date === "string" ? { snapshot: market.id, close: market.date } : null;
+  } catch { return null; }
+}
+
+/** The plan of a probe: the saved requests, checked against today's prompts and settings, and its whole reserve or nothing. */
+function planProbeStep(settings: LaneConfig, keys: { anthropic: boolean; openai: boolean }, stale: StaleList) {
+  const config = probeConfig(settings);
+  const month = monthOf(clock());
+  const path = env.MEMO_PROBE_FILE || PROBE_FILE;
+  let saved: { value: unknown } | { missing: string };
+  try { saved = { value: JSON.parse(readFileSync(path, "utf8")) }; } catch { saved = { missing: existsSync(path) ? `${path} is not JSON` : `There are no saved requests at ${path}` }; }
+  let spent: number | null = null, ranBefore: number | null = null, note: string | null = null;
+  // The ledger is read only when the probe could otherwise spend.
+  if (config.enabled && keys.anthropic && keys.openai && "value" in saved) {
+    const reader = self(), read = ledger(month, reader, () => listedRuns(month));
+    if ("error" in read) note = read.error;
+    else { spent = read.dollars; ranBefore = read.entries.find((e) => e.run === reader.run)?.attempt ?? null; }
+  }
+  const result = planProbe({ config, file: saved, keys, byHand: env.GITHUB_EVENT_NAME === "workflow_dispatch", monthToDate: spent, ranBefore, live: liveRelease(), month });
+  if (note) result.reasons.push(`Ledger: ${note}.`);
+  write("plan.json", { ...result, config, keys });
+  write("stale.json", stale);
+  const lines = [`**Memo probe plan: ${result.decision === "go" ? "calling the models" : "no calls"}.** Nothing it writes is proposed or published.`, ...result.reasons];
+  for (const override of config.overrides) lines.push(`**Price override:** ${override}.`);
+  if (result.file) {
+    lines.push(...costLines(result.file, config));
+    if (result.file.skipped.length) lines.push(`Skipped when the requests were saved: ${result.file.skipped.map((d) => `${d.ticker} (${d.reason})`).join("; ")}.`);
+    const { release } = result.file;
+    lines.push(result.live?.snapshot === release.snapshot ? `The requests are from the ${release.close} data release, which the site serves now.`
+      : `The requests are from the ${release.close} data release, and the site now serves ${result.live ? `the ${result.live.close} one` : "another"}. The probe uses only the saved evidence and reads no current figure.`);
+  }
+  summary(lines.join("\n\n"));
+  output("go", result.decision === "go" ? "true" : "false");
+  if (result.decision !== "go") { process.exitCode = result.held ? 1 : 0; return; }
+  const name = ledgerName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", "reserve", upCents(result.allowance!.dollars));
+  write("reserve.json", { probe: true, name, month, run: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, allowance: result.allowance, ceiling: result.ceiling, reserves: result.reserves });
+  output("reserve", name);
+}
+
 const loadPlan = () => read<Plan & { config: LaneConfig }>("plan.json");
 
 async function draftStep() {
@@ -394,6 +454,12 @@ async function draftStep() {
   writeFileSync(file("draft.started"), clock().toISOString() + "\n");
   const stale = read<StaleList>("stale.json");
   const deadline = new Date(clock().getTime() + p.config.batchDeadlineMinutes * 60_000);
+  if (isProbe(p)) {
+    const state = await draftProbe(p, p.config, batchDrafter(sdkBatches(), p.config.drafter, { now: clock }), { deadline, classify: batchFailure, now: clock });
+    write("drafts.json", state);
+    summary(`**Probe drafts:** ${state.records.filter((r) => r.status === "passed").length} of ${state.records.length} passed the checks within two attempts; ${state.records.filter((r) => r.reviewed !== null).length} can be reviewed. Cost ${money(state.spent)} from the API's usage${unknownNote(state.unknown)}.`);
+    return;
+  }
   const state = await draft(p, stale.rewrite, p.config, batchDrafter(sdkBatches(), p.config.drafter, { now: clock }), { deadline, classify: batchFailure, now: clock });
   write("drafts.json", state);
   const drafted = state.records.filter((r) => r.status === "drafted").length;
@@ -410,6 +476,16 @@ async function reviewStep() {
   const stale = read<StaleList>("stale.json");
   const drafts = read<DraftState>("drafts.json");
   const deadline = new Date(clock().getTime() + p.config.reviewDeadlineMinutes * 60_000);
+  if (isProbe(p)) {
+    const ref = { run: env.GITHUB_RUN_ID ?? "0", attempt: env.GITHUB_RUN_ATTEMPT ?? "1" };
+    const { batch, reviews } = await sendReviewBatch(probeReviewRequests(p, drafts as unknown as ProbeDrafts, p.config, clock(), ref), p.month, p.config, fetchBatches(key),
+      { ...ref, deadline, now: clock, save: (b) => write("review-batch.json", b) }, true);
+    write("review-batch.json", batch);
+    if (reviews) write("reviews.json", reviews);
+    summary(reviews ? `**Probe reviews (batch ${batch.batch ?? "not created"}):** ${reviews.records.filter((r) => r.status === "reviewed").length} of ${reviews.records.length} answered. Cost ${money(reviews.spent)} from the API's usage${unknownNote(reviews.unknown)}.${batch.failure ? " " + batch.failure.message + "." : ""}`
+      : `**Probe reviews:** batch ${batch.batch} (${batch.requests.length} reviews) had not ended by the deadline. It is left running, and a later run collects it, reports the probe and proposes nothing. Until then each review counts at its ceiling.`);
+    return;
+  }
   if (p.config.reviewer.mode === "batch") {
     const run = env.GITHUB_RUN_ID ?? "0", attempt = env.GITHUB_RUN_ATTEMPT ?? "1";
     const { batch, reviews } = await submitReviewBatch(p, drafts, stale.rewrite, p.config, fetchBatches(key),
@@ -436,9 +512,33 @@ const leftRunning = (): ReviewBatch | null => {
   return batch?.created === "yes" && !existsSync(file("reviews.json")) ? batch : null;
 };
 
+/**
+ * A probe's report, whether this run sent its reviews or a later one collected them. Never writes a memo and never says
+ * publish. A collected probe is settled here, as a batch whose memos publish nothing is. A held run ends red.
+ */
+function assembleProbeStep(p: Plan & { config: LaneConfig }, stale: StaleList) {
+  output("publish", "false");
+  if (!isProbe(p) || !p.file) throw new Error("A saved record is a probe's and its plan is not: nothing is published");
+  const collected = stateOf<{ run: string; attempt: string }>("collected.json");
+  const drafts = stateOf<ProbeDrafts>("drafts.json");
+  if (collected) {
+    const record = read<{ name: string; note: string }>("settle.json");
+    write("settle.json", { ...record, probe: true, note: "collected; a probe: nothing is proposed" });
+    output("discard", "true");
+  }
+  if (!drafts) throw new Error("The probe's drafts were not recorded, so there is nothing to report");
+  const running = leftRunning();
+  const result = probeResult(p, drafts, stateOf<ReviewState>("reviews.json"), running, { dated: stale.dated.length, withdrawn: Object.keys(stale.stale).length },
+    collected ? { run: collected.run, attempt: collected.attempt } : null);
+  write("result.json", { ...result, base: env.GITHUB_SHA ?? null, run: env.GITHUB_RUN_ID ?? null });
+  summary(resultSummary(result));
+  if (result.probe.held.length) process.exitCode = 1;
+}
+
 async function assembleStep() {
   const p = loadPlan();
   const stale = read<StaleList>("stale.json");
+  if ([p, stateOf("drafts.json"), stateOf("reviews.json"), stateOf("review-batch.json")].some(isProbe)) return assembleProbeStep(p, stale);
   const empty = { schema: 1 as const, records: [], spent: 0, usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 }, unknown: { requests: 0, dollars: 0 } };
   // Only an explicit guard stop before the first paid step can defer the plan.
   // Missing output from a step that started is still a failure.
@@ -537,7 +637,7 @@ async function ledgerStep(kind: string) {
     // The batch is still running: its reviews count at their ceilings until a later run collects it and settles.
     const held = running.requests.reduce((sum, r) => sum + r.ceiling, 0);
     const total = drafts.spent + held;
-    write("actual.json", { kind: "pending", month: p.month, run, attempt, drafts: drafts.spent, reviews: held, total, reviewer, batch: running.batch,
+    write("actual.json", { ...(isProbe(p) ? { probe: true } : {}), kind: "pending", month: p.month, run, attempt, drafts: drafts.spent, reviews: held, total, reviewer, batch: running.batch,
       usage: { drafts: drafts.usage, reviews: null }, unknown: { drafts: drafts.unknown, reviews: { requests: running.requests.length, dollars: held } } });
     output("actual", ledgerName(p.month, run, attempt, "pending", upCents(total), running.batch));
     output("pending", "true");
@@ -551,7 +651,7 @@ async function ledgerStep(kind: string) {
   // Requests of unknown billing (counted at their ceilings) may still bill after the run: the ledger keeps them in the
   // next month too for a day, as it does a pending batch.
   const recorded = (drafts?.unknown?.requests ?? 0) + (reviews?.unknown?.requests ?? 0) > 0 ? "unknown" : "actual";
-  write("actual.json", { kind: recorded, month: p.month, run, attempt, drafts: drafts?.spent ?? 0, reviews: reviews?.spent ?? 0, total, reviewer,
+  write("actual.json", { ...(isProbe(p) ? { probe: true } : {}), kind: recorded, month: p.month, run, attempt, drafts: drafts?.spent ?? 0, reviews: reviews?.spent ?? 0, total, reviewer,
     batch: reviews?.batch ?? null, usage: { drafts: drafts?.usage ?? null, reviews: reviews?.usage ?? null },
     unknown: { drafts: drafts?.unknown ?? null, reviews: reviews?.unknown ?? null } });
   output("actual", ledgerName(p.month, run, attempt, recorded, upCents(total)));
@@ -559,6 +659,8 @@ async function ledgerStep(kind: string) {
 
 /** Before each paid step: main has not moved and no data refresh is running. Ends green with ok=false otherwise. */
 async function guardStep() {
+  // A probe reads only the evidence in its plan, so a moved main or a running refresh cannot change what it writes from.
+  if (isProbe(stateOf("plan.json"))) { output("ok", "true"); return; }
   const reason = unsettled();
   output("ok", reason ? "false" : "true");
   if (reason) {
@@ -611,6 +713,7 @@ async function statusStep() {
 async function replayStep(folder?: string) {
   const from = folder || dir;
   const runPlan = JSON.parse(readFileSync(join(from, "plan.json"), "utf8")) as Plan;
+  if (isProbe(runPlan)) throw new Error("this run was a probe: its report is in result.json, and its drafts are in slot form (npm run memos:slots)");
   const drafts = JSON.parse(readFileSync(join(from, "drafts.json"), "utf8")) as DraftState;
   console.log(replayMarkdown(replayDrafts(runPlan, drafts)));
 }
