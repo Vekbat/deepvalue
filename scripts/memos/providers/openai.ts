@@ -106,6 +106,10 @@ export function readResponse(id: string, body: ResponseBody): Outcome {
     return reason === "content_filter" ? fail("refused", "The reviewer declined") : fail("truncated", `The review was incomplete (${reason ?? "no reason given"})`);
   }
   if (body.status !== "completed") return fail("errored", `The review ended with status ${body.status ?? "none"}`);
+  // Each message says how it ended too: one that was not completed is a cut-off answer, whatever its text parses to.
+  if (Array.isArray(body.output) && body.output.some((item) => isObject(item) && item.type === "message" && typeof item.status === "string" && item.status !== "completed")) {
+    return fail("truncated", "The review was incomplete (a message was not finished)");
+  }
   const content = messageParts(body.output);
   // Malformed output is not a response the lane can read, so its usage is not trusted either: counted at the ceiling.
   if (!content) return { id, ok: false, kind: "invalid", message: "The review's output could not be read", usage: null };
@@ -225,8 +229,9 @@ export function batchMismatch(found: OpenAIBatch, sent: SentBatch): string | nul
   return null;
 }
 
-/** Whether a response came from the configured model: the model itself or one of its dated snapshots. */
-export const fromModel = (body: ResponseBody, model: string) => typeof body.model === "string" && (body.model === model || body.model.startsWith(model + "-"));
+/** Whether a response came from the configured model: the model itself or one of its dated snapshots, never a longer name ("...-mini"). */
+export const fromModel = (body: ResponseBody, model: string) => typeof body.model === "string" &&
+  (body.model === model || (body.model.startsWith(model + "-") && /^\d{4}-\d{2}-\d{2}$/.test(body.model.slice(model.length + 1))));
 /**
  * Whether a response says it ran at the reasoning effort its request asked for. The effort is part of each request's
  * digest, so a verdict from another effort, or from one the response does not say, is never used.

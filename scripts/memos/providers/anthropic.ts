@@ -5,7 +5,8 @@
 // the in-app writer (src/ai/writeMemo.ts). The Batches API does not take the
 // server-side refusal fallback the in-app client uses, so a refusal here is
 // reported and that memo stays as it is. Results arrive in any order and are
-// matched by custom_id, never by position.
+// matched by custom_id, never by position. An answer from another model, or one
+// the model did not finish, is never used.
 // Billing: the API bills a succeeded request by the usage in its result, and
 // not an errored, canceled or expired one. Anything else is unknown and the
 // lane counts it at its ceiling: a succeeded result with missing or malformed
@@ -62,9 +63,11 @@ export function usageOf(message: Anthropic.Messages.Message | undefined): Usage 
 
 /**
  * One batch result as an outcome. A succeeded result is billed, so its usage is kept even when the answer is unusable;
- * an errored, canceled or expired one is not billed (the Batches documentation says so for each).
+ * an errored, canceled or expired one is not billed (the Batches documentation says so for each). An answer is used
+ * only if it came from the model asked for and the model finished it: any stop reason but "end_turn" is an answer
+ * that was cut off, declined or never completed, whatever its text parses to.
  */
-export function readResult(row: Anthropic.Messages.MessageBatchIndividualResponse, timedOut: boolean, strict?: Strict): Outcome {
+export function readResult(row: Anthropic.Messages.MessageBatchIndividualResponse, timedOut: boolean, model: string): Outcome {
   const id = row.custom_id;
   const fail = (kind: FailureKind, message: string, usage: Usage = NO_USAGE): Outcome => ({ id, ok: false, kind, message, usage });
   const result = row.result as Anthropic.Messages.MessageBatchResult | undefined;
@@ -72,16 +75,14 @@ export function readResult(row: Anthropic.Messages.MessageBatchIndividualRespons
     case "succeeded": {
       const message = result.message;
       const usage = usageOf(message);
-      if (strict) {
-        // Billed, but not provably an answer from the model asked: never used, and its cost counts at the ceiling.
-        if (!fromModel(message?.model, strict.model)) return fail("mismatch", `The answer did not come from ${strict.model}`, null);
-        if (usage === null) return fail("errored", "The answer's usage is missing, so what it cost is unknown", null);
-        if (!STOP_REASONS.has(message.stop_reason ?? "")) return fail("invalid", `The answer stopped for a reason the reader does not accept (${String(message.stop_reason).slice(0, 40)})`, usage);
-      }
+      // Billed at another model's prices, or not at all: never used, and its cost counts at the ceiling.
+      if (!fromModel(message?.model, model)) return fail("mismatch", `The answer did not come from ${model}`, null);
       if (message.stop_reason === "refusal") return fail("refused", "The model declined to write this memo", usage);
       if (message.stop_reason === "max_tokens") return fail("truncated", "The draft was cut off at the output limit", usage);
+      if (message.stop_reason === "model_context_window_exceeded") return fail("truncated", "The draft was cut off at the model's context window", usage);
       // Sonnet 5.6 can stop because its answer never matched the schema (the SDK's types do not list this reason yet).
       if ((message.stop_reason as string) === "schema_enforcement_failed") return fail("invalid", "The draft did not match the form asked for", usage);
+      if (message.stop_reason !== "end_turn") return fail("invalid", `The draft was not finished (${String(message.stop_reason).slice(0, 40)})`, usage);
       const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
       try {
         return { id, ok: true, value: JSON.parse(text), usage };
@@ -105,23 +106,12 @@ export interface BatchOptions {
   now?: () => Date;
   /** How long to wait for a cancelled batch to end before giving up on its results. */
   cancelGraceMs?: number;
-  /** Identity checks the filing reader asks for (scripts/refresh/filingReaderRun.ts); the memo drafts do without them. */
-  strict?: Strict;
 }
 
-/**
- * The filing reader's identity checks on a batch and its results, as the memo lane's review batches have them
- * (providers/openai.ts readBatchRows): the batch's id is a Message Batches id and polling returns the same batch; a
- * result naming a request the batch did not send means none of its results are this batch's; a request with two
- * results has neither; each answer comes from the model asked (or one of its dated snapshots), reports its usage and
- * stops for a reason the reader knows. Every failure but the stop reason leaves the request's billing unknown.
- */
-export interface Strict { model: string }
 /** A Message Batches id. */
 export const MESSAGE_BATCH_ID = /^msgbatch_[A-Za-z0-9]{1,120}$/;
-const STOP_REASONS: ReadonlySet<string> = new Set(["end_turn", "refusal", "max_tokens"]);
-/** Whether an answer came from the model asked: the model itself or one of its dated snapshots. */
-export const fromModel = (got: unknown, model: string) => typeof got === "string" && (got === model || got.startsWith(model + "-"));
+/** Whether an answer came from the model asked: the model itself or one of its dated snapshots, never a longer name. */
+export const fromModel = (got: unknown, model: string) => typeof got === "string" && (got === model || (got.startsWith(model + "-") && /^\d{8}$/.test(got.slice(model.length + 1))));
 
 /** The Messages request for one draft: what a batch entry carries. */
 export const draftParams = (drafter: Drafter, job: Job) => ({
@@ -134,17 +124,19 @@ export const draftParams = (drafter: Drafter, job: Job) => ({
 
 export function batchDrafter(batches: BatchClient, drafter: Drafter, options: BatchOptions = {}): DraftProvider {
   return {
-    draft: (jobs: readonly Job[], deadline: Date) => runBatch(batches, jobs.map((job) => ({ custom_id: job.id, params: draftParams(drafter, job) })), deadline, options, "drafting"),
+    draft: (jobs: readonly Job[], deadline: Date) => runBatch(batches, jobs.map((job) => ({ custom_id: job.id, params: draftParams(drafter, job) })), drafter.model, deadline, options, "drafting"),
   };
 }
 
 /**
  * One batch of requests, polled until it ends or the deadline: then it is cancelled, and given `cancelGraceMs` to end.
  * Resolves with one outcome per request, matched by custom_id, in any order. Nothing is sent once the deadline has
- * passed. Throws only when the batch could not be created (batchFailure classifies that error). The memo lane's drafts
- * and the filing reader's reads (scripts/refresh/filingReaderRun.ts) both go through here.
+ * passed. Throws only when the batch could not be created (batchFailure classifies that error). What comes back must be
+ * this batch's, as the reviewer's batches are checked (openai.ts, readBatchRows): the batch keeps its id; a result for a
+ * request it did not send means none of the results are its own; and a request with two results has neither. Each of
+ * those leaves the requests it touches with no answer, at their ceilings.
  */
-export async function runBatch(batches: BatchClient, requests: readonly Anthropic.Messages.BatchCreateParams.Request[], deadline: Date,
+export async function runBatch(batches: BatchClient, requests: readonly Anthropic.Messages.BatchCreateParams.Request[], model: string, deadline: Date,
   options: BatchOptions = {}, purpose = "batch"): Promise<Outcome[]> {
   const pollMs = options.pollMs ?? 60_000;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
@@ -154,11 +146,10 @@ export async function runBatch(batches: BatchClient, requests: readonly Anthropi
   if (!jobs.length) return [];
   // Nothing is sent once the deadline has passed: it would be cancelled at once and could still be billed.
   if (now() >= deadline) return jobs.map((job) => ({ id: job.id, ok: false, kind: "timeout", message: `Not sent: the ${purpose} deadline had passed`, usage: NO_USAGE }));
-  const strict = options.strict;
   const mismatch = (message: string): Outcome[] => jobs.map((job) => ({ id: job.id, ok: false, kind: "mismatch", message, usage: null }));
   const batch = await batches.create({ requests: [...requests] });
   // A batch whose id is not one may still have been created and run: every request's billing is unknown.
-  if (strict && (typeof batch?.id !== "string" || !MESSAGE_BATCH_ID.test(batch.id))) return mismatch("The API's answer to the batch is not a Message Batches id");
+  if (typeof batch?.id !== "string" || !MESSAGE_BATCH_ID.test(batch.id)) return mismatch("The API's answer to the batch is not a Message Batches id");
   // From here the batch exists: a failed read is retried at the next poll, never treated as nothing sent.
   let ended = batch.processing_status === "ended";
   let timedOut = false;
@@ -179,7 +170,7 @@ export async function runBatch(batches: BatchClient, requests: readonly Anthropi
     await sleep(timedOut ? Math.min(pollMs, 15_000) : pollMs);
     try {
       const seen = await batches.retrieve(batch.id);
-      if (strict && seen?.id !== batch.id) { foreign = "Polling the batch returned another batch"; break; }
+      if (seen?.id !== batch.id) { foreign = "Polling the batch returned another batch"; break; }
       ended = seen.processing_status === "ended";
     } catch {
       // A poll that failed is tried again at the next interval.
@@ -192,9 +183,9 @@ export async function runBatch(batches: BatchClient, requests: readonly Anthropi
   if (ended) {
     try {
       for await (const row of await batches.results(batch.id)) {
-        if (!ids.has(row.custom_id)) { if (strict) foreign ??= "A result names a request this batch did not send"; continue; }
-        if (outcomes.has(row.custom_id)) { if (strict) twice.add(row.custom_id); continue; }
-        outcomes.set(row.custom_id, readResult(row, timedOut, strict));
+        if (!ids.has(row.custom_id)) { foreign ??= "A result names a request this batch did not send"; continue; }
+        if (outcomes.has(row.custom_id)) { twice.add(row.custom_id); continue; }
+        outcomes.set(row.custom_id, readResult(row, timedOut, model));
       }
     } catch {
       // The rows not read stay unknown.
