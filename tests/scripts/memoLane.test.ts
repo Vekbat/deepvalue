@@ -157,7 +157,7 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
       const record = result.records[ticker]!;
       expect(Object.keys(record)).toEqual(["digest", "savedOn", "model", "reviewedBy", "reviewDigest", "evidence", "memo", "basis"]);
       expect(sha(record.evidence)).toBe(record.digest);
-      expect(record).toMatchObject({ savedOn: "2026-12-19", model: "Claude Sonnet 5.5", reviewedBy: "Astra 6.3", basis: BASIS[ticker] });
+      expect(record).toMatchObject({ savedOn: "2026-12-19", model: "Claude Sonnet 5.6", reviewedBy: "Astra 6.3", basis: BASIS[ticker] });
       // The review digest binds the whole basis too, so no field of it can change without a fresh review.
       expect(record.reviewDigest).toBe(await digestOf(reviewKey(ticker, { digest: record.digest, savedOn: record.savedOn, model: record.model, reviewedBy: record.reviewedBy, memo: record.memo, basis: record.basis })));
       expect(record.reviewDigest).not.toBe(await digestOf(reviewKey(ticker, { digest: record.digest, savedOn: record.savedOn, model: record.model, reviewedBy: record.reviewedBy, memo: record.memo })));
