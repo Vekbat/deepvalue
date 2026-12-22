@@ -25,6 +25,7 @@ import {
 import { Checkbox } from "@/components/ui/Checkbox";
 import { useValuationLead } from "./useFootballField";
 import { DIAGNOSTIC_DCF } from "@/workspace/valuationNotice";
+import { possessive } from "@/workspace/kinds/operating";
 import { AssumptionsExhibit } from "./AssumptionsExhibit";
 
 /** What the valuation date means against the accounts and the rates, in a line. */
@@ -74,7 +75,7 @@ export function DcfTab() {
           "Value per share at this WACC and exit multiple, valuing the terminal year on the exit multiple alone.",
           i.dcf.terminalValueMethod === "exitMultiple",
         ),
-        reverse: reverseRows(o, i.dcf.terminalGrowthRate, quote),
+        reverse: reverseRows(o, i.dcf.terminalGrowthRate, quote, r.financeArm?.arm ?? null),
       };
     };
     return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
@@ -156,7 +157,7 @@ export function DcfTab() {
       ? `Half a point of WACC moves the value by about ${perShare(Math.abs(step))} a share`
       : "Value per share across WACC and terminal assumptions";
 
-  const reverseTitle = (marketPrice !== null ? impliedTitle(output, quote) : null) ?? "Enter a share price in the bar above to see the growth and margin it implies";
+  const reverseTitle = (marketPrice !== null ? impliedTitle(output, quote, results.financeArm?.arm ?? null) : null) ?? "Enter a share price in the bar above to see the growth and margin it implies";
 
   // With no share price the engine notes that it skipped the reverse DCF; that exhibit says so itself.
   const modelWarnings = output.warnings.filter((message) => !message.startsWith("Current price"));
@@ -247,9 +248,9 @@ export function DcfTab() {
         {results.financeArm && (
           <div className="mb-4 max-w-[78ch]">
             <Notice>
-              To estimate industrial cash flow, {results.financeArm.arm}&apos;s EBITDA ({money()}{millions(results.financeArm.ebitda)} million over the last twelve months) and its D&amp;A ({money()}
+              To estimate industrial cash flow, {possessive(results.financeArm.arm)} EBITDA ({money()}{millions(results.financeArm.ebitda)} million over the last twelve months) and its D&amp;A ({money()}
               {millions(results.financeArm.da)} million) are taken out of each year at their share of revenue ({percent(results.financeArm.ebitdaShare, 1)} and {percent(results.financeArm.daShare, 1)}), so
-              EBITDA here is below the consolidated assumptions above. Capital spending and working capital use consolidated ratios. {results.financeArm.arm} is added in the bridge at {results.financeArm.multiple.toFixed(2)}x its book equity.
+              EBITDA and the EBITDA margin here are below the consolidated figures in the assumptions above. The margin is still measured against consolidated revenue. Capital spending and working capital use consolidated ratios. {results.financeArm.arm} is added in the bridge at {results.financeArm.multiple.toFixed(2)}x its book equity.
             </Notice>
           </div>
         )}

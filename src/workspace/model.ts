@@ -57,8 +57,8 @@ import { adjustedFinancials, classificationFinancials, defaultEbitdaAdjustments,
 import { industrialDebt, minorityClaim, shareCount, strategicHoldings, type ShareCount } from "./capital";
 import { armContribution, armInBridge, captiveDcf, captiveFiguresFor, possessive, type CaptiveFigures, type LensFiledFigure, type LensWorkedFigure } from "./kinds/operating";
 import { CAPTIVE_LBO_REASON, isCaptiveFinance, isConsolidatedCaptive } from "./lens";
-import { startingPeers } from "./peers";
-import { tape, term, type Term } from "./terms";
+import { claimsAhead, startingPeers, type PeerFigures } from "./peers";
+import { tape, term, type Term, type TermForm } from "./terms";
 
 const MILLION = 1_000_000;
 
@@ -842,26 +842,41 @@ export function exitMultipleFor(reference: Pick<CostOfCapitalReference, "industr
 }
 
 /**
- * Net debt as the DCF's equity bridge takes it off enterprise value, and the market's enterprise value adds it, in
- * millions: total debt (the industrial business's, for a captive finance company) less cash and short-term investments,
- * and less long-term investments where they count as cash. With the arithmetic from the latest balance sheet, when the
- * bridge's figure is still the one it gives (an edited figure has none).
+ * Net debt as the DCF's equity bridge takes it off enterprise value, in millions: total debt less cash and short-term
+ * investments, and less long-term investments where they count as cash. With the arithmetic from the latest balance
+ * sheet, when the bridge's figure is still the one it gives (an edited figure has none).
+ *
+ * For a consolidated captive (`arm`, the finance arm's name) it is the industrial business's own debt less its own cash,
+ * and the enterprise value at the market price adds a different figure: the comparables' consolidated net debt less the
+ * arm's receivables (captiveMarketClaims). For every other company the market's enterprise value adds this same net debt.
  */
 export function netDebtAsValued(
   financials: HistoricalFinancials,
   inputs: Pick<WorkspaceInputs, "investmentsAsCash"> & { dcf: Pick<DcfSettings, "netDebt" | "otherAdjustments" | "financeArm"> },
-): { value: number; formula: string; terms?: Term[] } {
+): { value: number; formula: string; terms?: Term[]; arm?: string } {
   const value = inputs.dcf.netDebt - (inputs.investmentsAsCash ? inputs.dcf.otherAdjustments : 0);
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
-  // A consolidated captive: the industrial business's own debt less its own cash, the arm's left with it.
+  // A consolidated captive: the industrial business's own debt less its own cash, the arm's left out.
   const captiveFigures = inputs.dcf.financeArm ? captiveFiguresFor(inputs.dcf.financeArm.ticker) : null;
   if (captiveFigures) {
     const own = captiveDcf(captiveFigures, { cash: finite(sheet?.cashAndCashEquivalents), shortTermInvestments: sheet?.shortTermInvestments ?? null, date: sheet?.date ?? null });
-    const ties = Math.abs((own.netDebt / MILLION) - (inputs.investmentsAsCash ? inputs.dcf.otherAdjustments : 0) - value) < 0.5;
+    const investments = inputs.investmentsAsCash ? inputs.dcf.otherAdjustments : 0;
+    const counted = Math.abs(investments) > 0.05;
+    const ties = Math.abs((own.netDebt / MILLION) - investments - value) < 0.5;
+    const arm = own.arm;
     return {
       value,
-      formula: `The industrial business's own debt less its own cash (${own.arm}'s debt and cash are left with it, and it is valued at its price to book in the DCF's bridge): the net debt the DCF's equity bridge takes off and the enterprise value below adds.`,
-      ...(ties ? { terms: tape(term("Industrial debt", own.debt / MILLION, "millions", "derived"), term("Industrial cash", own.cash / MILLION, "millions", "derived", "−")) } : {}),
+      arm,
+      formula: `The industrial business's own debt less its own cash${counted ? ", and less long-term investments counted as cash" : ""}: the net debt the DCF's equity bridge takes off. The DCF leaves ${possessive(arm)} debt and cash out and adds ${arm} at its price to book instead. The comparables, and the enterprise value at the market price, value the consolidated company: they take consolidated net debt less ${possessive(arm)} receivables, which its borrowing funds, so they add a different figure.`,
+      ...(ties
+        ? {
+            terms: tape(
+              term("Industrial debt", own.debt / MILLION, "millions", "derived"),
+              term("Industrial cash", own.cash / MILLION, "millions", "derived", "−"),
+              ...(counted ? [term("Long-term investments", investments, "millions", "reported", "−")] : []),
+            ),
+          }
+        : {}),
     };
   }
   const filedDebt = finite(sheet?.totalDebt);
@@ -880,6 +895,61 @@ export function netDebtAsValued(
       )
     : undefined;
   return { value, formula, ...(terms ? { terms } : {}) };
+}
+
+/**
+ * For a consolidated captive, what the enterprise value at the market price adds to equity market value: the
+ * comparables' claims ahead of the common equity (peerFigures, claimsAhead), which value the consolidated company.
+ * Consolidated debt less the finance arm's receivables (industrialDebt), less cash and short-term investments, and less
+ * long-term investments where they count as cash; plus noncontrolling interests, preferred stock and the pension
+ * deficit, less equity-method stakes. Not the DCF's net debt (netDebtAsValued), which is the industrial business's own.
+ * `receivables` says whether the arm's receivables came off: only when they were read at the balance sheet's own date.
+ * The arithmetic, from the latest balance sheet, is given only when it adds up to the comparables' figure. Null for every
+ * other company.
+ */
+export function captiveMarketClaims(
+  financials: HistoricalFinancials,
+  inputs: Pick<WorkspaceInputs, "investmentsAsCash"> & { dcf: Pick<DcfSettings, "financeArm"> },
+  subject: PeerFigures,
+  marketValue: number | null,
+): { arm: string; receivables: boolean; formula: string; terms?: Term[] } | null {
+  const figures = inputs.dcf.financeArm ? captiveFiguresFor(inputs.dcf.financeArm.ticker) : null;
+  if (!figures) return null;
+  const arm = figures.arm.short;
+  const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  const filedDebt = sheet?.totalDebt;
+  const { receivables } = industrialDebt(financials, finite(filedDebt));
+  const cash = finite(sheet?.cashAndCashEquivalents) + finite(sheet?.shortTermInvestments);
+  const longTerm = inputs.investmentsAsCash ? finite(subject.longTermInvestments) : 0;
+  const counted = Math.abs(longTerm) > 0.05 * MILLION;
+  const investments = counted ? ", and long-term investments counted as cash" : inputs.investmentsAsCash ? "" : " (long-term investments are not counted as cash)";
+  const debt = receivables
+    ? `Consolidated debt less ${possessive(arm)} receivables, which its borrowing funds, less cash and short-term investments${investments}`
+    : `Consolidated debt less cash and short-term investments${investments} (${possessive(arm)} receivables are not taken off: they were not read at this balance sheet's date)`;
+  const formula = `${debt}: net debt as the comparables take it, for the consolidated company. Plus noncontrolling interests, preferred stock and the pension deficit, less equity-method stakes, from the latest balance sheet. The DCF's net debt above is the industrial business's own instead.`;
+
+  // Each claim beside the debt, signed as it is added; only those with an amount are listed.
+  const listed: { label: string; amount: number; form: TermForm; op: "+" | "−" }[] = [
+    { label: "Noncontrolling interests", amount: minorityClaim(financials, marketValue).value, form: "derived", op: "+" },
+    { label: "Preferred stock and temporary equity", amount: finite(sheet?.preferredStock) + finite(sheet?.temporaryEquity), form: "reported", op: "+" },
+    { label: "Pension deficit", amount: finite(sheet?.pensionDeficit), form: "reported", op: "+" },
+    { label: "Equity-method stakes", amount: Math.max(finite(sheet?.equityMethodInvestments), 0), form: "reported", op: "−" },
+    { label: "Private holdings, estimated", amount: strategicHoldings(financials)?.value ?? 0, form: "estimated", op: "−" },
+  ];
+  const others = listed.filter((claim) => Math.abs(claim.amount) > 0.05 * MILLION);
+  const claims = claimsAhead(subject, inputs.investmentsAsCash);
+  const sum = finite(filedDebt) - (receivables?.total ?? 0) - cash - longTerm + others.reduce((total, claim) => total + (claim.op === "+" ? claim.amount : -claim.amount), 0);
+  const ties = typeof filedDebt === "number" && Number.isFinite(filedDebt) && claims !== null && Math.abs(sum - claims) < 0.5 * MILLION;
+  const terms = ties
+    ? tape(
+        term("Consolidated debt", finite(filedDebt) / MILLION, "millions", "reported"),
+        ...(receivables ? [term(`${possessive(arm)} receivables`, receivables.total / MILLION, "millions", "reported", "−")] : []),
+        term("Cash and short-term investments", cash / MILLION, "millions", "reported", "−"),
+        ...(counted ? [term("Long-term investments", longTerm / MILLION, "millions", "reported", "−")] : []),
+        ...others.map((claim) => term(claim.label, claim.amount / MILLION, "millions", claim.form, claim.op)),
+      )
+    : undefined;
+  return { arm, receivables: receivables !== null, formula, ...(terms ? { terms } : {}) };
 }
 
 /** A whole number of millions from dollars, with a true minus sign: "10,650", "−7,575". */
