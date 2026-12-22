@@ -16,7 +16,7 @@ import { VERDICT_JSON_SCHEMA } from "./review";
 /**
  * Per million tokens, in dollars. Null when not known: the lane then refuses to call the model. `cache` prices cached
  * input and cache writes as multiples of the input price; without it they are priced as Anthropic lists them for
- * Claude Sonnet 5.5 (5% and 1.25 times, scripts/memos/budget.ts).
+ * Claude Sonnet 5.6 (5% and 1.25 times, scripts/memos/budget.ts).
  */
 export interface Price { input: number; output: number; cache?: { read: number; write: number } }
 
@@ -90,10 +90,10 @@ export interface LaneConfig {
 }
 
 /**
- * Owner decisions of Dec 2026: Claude Sonnet 5.5 drafts at medium effort through Batches; Astra 6.3 reviews at medium
+ * Owner decisions of Dec 2026: Claude Sonnet 5.6 drafts at medium effort through Batches; Astra 6.3 reviews at medium
  * effort (configurable, for a later medium-against-high pilot) through OpenAI's Batch API at half price.
  */
-export const DRAFTER_MODEL = "claude-sonnet-5-5";
+export const DRAFTER_MODEL = "claude-sonnet-5-6";
 export const REVIEWER_MODEL = "gpt-6.3-astra";
 export const DEFAULT_REVIEWER_EFFORT: Effort = "medium";
 export const DEFAULT_REVIEW_MODE: ReviewMode = "batch";
@@ -104,8 +104,8 @@ export const SYNC_PRICE_MULTIPLE = 2;
 /** OpenAI lists cached input at 5% of the input price and 30-minute cache writes at 125%. */
 export const OPENAI_CACHE = { read: 0.05, write: 1.25 } as const;
 /**
- * The rates the lane was checked against (Dec 17, 2026), per million tokens: OpenAI's Batch rate for gpt-6.3-astra and
- * Anthropic's list rate for Claude Sonnet 5.5 (its Batches bill half). A lower price would let a run admit memos it
+ * The rates the lane was checked against (Dec 17, 2026; Sonnet 5.6, at the same rate, Dec 22), per million tokens: OpenAI's Batch rate for gpt-6.3-astra and
+ * Anthropic's list rate for Claude Sonnet 5.6 (its Batches bill half). A lower price would let a run admit memos it
  * cannot pay for, so it is refused unless DEEPVALUE_MEMO_PRICE_OVERRIDE is true, and then said in every plan. The AI
  * filing reader (scripts/refresh/filingReader.ts) prices its first reads at no less than the drafter's rate, and its
  * second reads at no less than Anthropic's list rate for Claude Opus 5.5 (`secondReaderList`).
@@ -222,8 +222,8 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
     pilot,
     compare,
     drafter: {
-      model: DRAFTER_MODEL, label: "Claude Sonnet 5.5", effort: "medium", maxTokens: 16_000,
-      // Cache reads and writes as the app's own list prices give them (src/ai/spend.ts): for Sonnet 5.5, 5% and 1.25 times.
+      model: DRAFTER_MODEL, label: "Claude Sonnet 5.6", effort: "medium", maxTokens: 16_000,
+      // Cache reads and writes as the app's own list prices give them (src/ai/spend.ts): for Sonnet 5.6, 5% and 1.25 times.
       price: drafterPrice ? { input: drafterPrice.input, output: drafterPrice.output,
         cache: { read: drafterPrice.cachedInput / drafterPrice.input, write: drafterPrice.cacheWrite / drafterPrice.input } } : null,
       batchDiscount: 0.5,
