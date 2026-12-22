@@ -10,6 +10,7 @@ import {
   quoteStates,
   type DealExtraction,
 } from "@/ai/dealExtraction";
+import traps from "./fixtures/dealTraps.json";
 
 // An invented announcement, in the wording such announcements use.
 const TEXT = `NORTHFIELD, Ill. — Harbor Industrial Corp. (“Harbor”) today announced a definitive agreement to acquire
@@ -201,5 +202,17 @@ describe("turning a checked answer into a deal", () => {
   it("does not pass on a date in the wrong form, or a missing name", () => {
     const deal = dealFromExtraction(checkExtraction(extraction({ target: " ", acquirer: null, announced: "March 4, 2025" }), TEXT), "d1", "x");
     expect(deal).toMatchObject({ target: "Not named", acquirer: "Not stated", announced: "" });
+  });
+});
+
+// Invented announcements where the quote is really there and the number is really
+// in it, but in the "wrong" cases it is some other figure: a dividend, another
+// deal's value, a total that includes debt, a premium to a different date.
+describe("figures quoted correctly but meaning something else", () => {
+  it.each(traps.map((trap) => [trap.id, trap] as const))("%s", (_, { field, value, quote, basis, valid, source }) => {
+    const empty = Object.fromEntries(FIGURE_FIELDS.map((name) => [name, none]));
+    const answer = extraction({ ...empty, target: "Redwood Corp.", acquirer: "Northwind", [field]: { value, quote, basis } });
+    const figure = checkExtraction(answer, source).figures.find((each) => each.field === field)!;
+    expect(figure.status === "verified", `${figure.status}: ${quote}`).toBe(valid);
   });
 });

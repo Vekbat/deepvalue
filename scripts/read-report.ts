@@ -47,12 +47,16 @@ async function main(): Promise<void> {
   console.log(`Reading ${fileName} (${(bytes.length / 1024 / 1024).toFixed(1)} MB) with AI.`);
   const started = Date.now();
   const result = await readReportStatements(bytes, fileName);
+  const spend = new Spend();
   if (!result.ok) {
     console.log(`No reading (${result.kind}): ${result.message}`);
+    if (result.spent) {
+      spend.add(result.spent.model, result.spent.usage);
+      console.log(`Spent: ${spend.report()}`);
+    }
     process.exitCode = 1;
     return;
   }
-  const spend = new Spend();
   spend.add(result.model, result.usage);
   const { checked } = result.value;
   const report = { ...result.value.report, model: AI_LABEL };
