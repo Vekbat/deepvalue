@@ -16,6 +16,7 @@ import {
   type SharedOperatingAssumptions,
 } from "@/engines/shared/projections";
 import { percent, projectionYearLabel } from "@/workspace/format";
+import { possessive } from "@/workspace/kinds/operating";
 import type { WorkspaceInputs } from "@/workspace/model";
 import { setOverride, setShared } from "@/workspace/store";
 
@@ -86,6 +87,10 @@ const DRIVERS: DriverSpec[] = [
 
 const CASE_NAME: Record<ValuationCase, string> = { downside: "downside", base: "base", upside: "upside" };
 
+/** What a consolidated captive's margin rows here are, and what the DCF does with them. Empty for any other company. */
+const consolidated = (arm: string | null): string =>
+  arm ? ` These figures include ${arm}. The DCF subtracts ${possessive(arm)} EBITDA from its own operating assumptions each year.` : "";
+
 export interface AssumptionTable {
   columns: SheetColumn[];
   rows: SheetRow[];
@@ -104,9 +109,14 @@ interface AssumptionTableOptions {
   /** The end of the last twelve months, when the projection starts there rather than at a fiscal year end. */
   startsAt?: string | null;
   edit: Edit;
+  /**
+   * A consolidated captive's finance arm (the results' financeArm): these cost lines are the consolidated company's, the
+   * arm's included, and the DCF takes the arm's EBITDA out below them, so the margin rows here are named consolidated.
+   */
+  arm?: string | null;
 }
 
-export function assumptionTable({ inputs, defaults, scope, baseRevenue, lastFiscalYear, startsAt = null, edit }: AssumptionTableOptions): AssumptionTable {
+export function assumptionTable({ inputs, defaults, scope, baseRevenue, lastFiscalYear, startsAt = null, edit, arm = null }: AssumptionTableOptions): AssumptionTable {
   const years = inputs.shared.projectionYears;
   const activeCase = inputs.activeCase;
   const editable = activeCase === "base";
@@ -190,21 +200,24 @@ export function assumptionTable({ inputs, defaults, scope, baseRevenue, lastFisc
     })),
     {
       key: "ebitdaMargin",
-      label: "EBITDA margin",
+      label: arm ? "EBITDA margin, consolidated" : "EBITDA margin",
       style: "total",
       cells: columns.map((_, i) => ({
         value: ebitdaMarginForYear(shown, i),
         kind: "percent",
-        source: { kind: "model", formula: "100% less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation, each as a share of revenue." },
+        source: {
+          kind: "model",
+          formula: `100% less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation, each as a share of revenue.${consolidated(arm)}`,
+        },
       })),
     },
     {
       key: "ebitda",
-      label: "EBITDA",
+      label: arm ? "EBITDA, consolidated" : "EBITDA",
       cells: lines.map((line, i) => ({
         value: line.revenue * ebitdaMarginForYear(shown, i),
         kind: "millions",
-        source: { kind: "model", formula: "Revenue × EBITDA margin." },
+        source: { kind: "model", formula: `Revenue × EBITDA margin.${consolidated(arm)}` },
       })),
     },
     { key: "section-cash", label: "Cash flow items" },

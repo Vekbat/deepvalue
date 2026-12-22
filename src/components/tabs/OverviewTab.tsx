@@ -16,11 +16,12 @@ import { buildFootballField, METHOD_LABEL, METHOD_ORDER, type ValuationMethod, t
 import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { longDate, percent, priceAttribution, type FigureKind, money, moneyMillions, moneyUnit } from "@/workspace/format";
-import { ENTERED_PRICE_NOTE, netDebtAsValued, NO_PRICE_NOTE, type WorkspaceResults } from "@/workspace/model";
+import { captiveMarketClaims, ENTERED_PRICE_NOTE, netDebtAsValued, NO_PRICE_NOTE, type WorkspaceResults } from "@/workspace/model";
+import { possessive } from "@/workspace/kinds/operating";
 import { SAMPLE_DEALS } from "@/workspace/deals";
 import { claimsAhead } from "@/workspace/peers";
 import { addDeals } from "@/workspace/store";
-import { CASE_LABEL, impliedTitle, reverseRows } from "@/workspace/tables/dcf";
+import { articleFor, CASE_LABEL, impliedTitle, reverseRows } from "@/workspace/tables/dcf";
 import { ACQUISITION_WARNING } from "@/workspace/tables/adjustments";
 import { sponsorPriceRows } from "@/workspace/tables/lbo";
 import { relativeSummaryTable } from "@/workspace/tables/relative";
@@ -131,12 +132,13 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
 
 
   // The market-implied view beside the default DCF: the growth and margin the share price implies, base case.
-  const implied = useMemo(() => reverseRows(results.dcf.base, terminalGrowth, quote), [results, terminalGrowth, quote]);
+  // A consolidated captive's DCF takes its finance arm's EBITDA out: its margins here say so.
+  const implied = useMemo(() => reverseRows(results.dcf.base, terminalGrowth, quote, results.financeArm?.arm ?? null), [results, terminalGrowth, quote]);
   const previousImplied = useMemo(
-    () => (previousResults && previousTerminalGrowth !== null ? reverseRows(previousResults.dcf.base, previousTerminalGrowth, quote) : null),
+    () => (previousResults && previousTerminalGrowth !== null ? reverseRows(previousResults.dcf.base, previousTerminalGrowth, quote, previousResults.financeArm?.arm ?? null) : null),
     [previousResults, previousTerminalGrowth, quote],
   );
-  const impliedHeading = impliedTitle(results.dcf.base, quote);
+  const impliedHeading = impliedTitle(results.dcf.base, quote, results.financeArm?.arm ?? null);
 
   const caseColumns = VALUATION_CASES.map((c) => ({ key: c, label: CASE_LABEL[c] }));
   const methods = useMemo(() => methodRows(results), [results]);
@@ -148,6 +150,9 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
   const period = income ? periodLabel(income) : "Latest";
 
   const netDebt = useMemo(() => netDebtAsValued(financials, { investmentsAsCash, dcf: dcfInputs }), [financials, investmentsAsCash, dcfInputs]);
+  // A consolidated captive's DCF nets the industrial business's own debt and cash, while the comparables and the market's
+  // enterprise value take consolidated net debt less the finance arm's receivables: each figure says which it is.
+  const arm = netDebt.arm ?? null;
 
   const figures = useMemo(() => {
     const sourced = (value: SourcedValue | null | undefined, label: string, line: string): SheetCell => ({
@@ -169,29 +174,46 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
     const rows: SheetRow[] = [
       { key: "revenue", label: "Revenue", cells: [sourced(income?.revenue, "Revenue", "revenue")] },
       { key: "ebitda", label: "EBITDA before adjustments", cells: [sourced(income?.ebitda, "EBITDA", "ebitda")] },
-      { key: "ebitdaMargin", label: "EBITDA margin before adjustments", style: "ratio", cells: [ratio(income?.ebitda, income?.revenue, "percent", "EBITDA ÷ revenue.")] },
+      {
+        key: "ebitdaMargin",
+        label: arm ? "EBITDA margin, consolidated" : "EBITDA margin before adjustments",
+        style: "ratio",
+        cells: [ratio(income?.ebitda, income?.revenue, "percent", arm ? `EBITDA ÷ revenue, both the consolidated company's, ${possessive(arm)} included.` : "EBITDA ÷ revenue.")],
+      },
       { key: "adjustedEbitda", label: "Adjusted EBITDA", cells: [computed(subject.ebitda === null ? null : subject.ebitda / MILLION, "millions", "EBITDA after the adjustments shown on Financials.")] },
       { key: "netIncome", label: "Net income", cells: [sourced(income?.netIncome, "Net income", "netIncome")] },
       { key: "freeCashFlow", label: "Free cash flow", cells: [sourced(cashFlow?.freeCashFlow, "Free cash flow", "freeCashFlow")] },
-      // Net debt as the DCF's bridge and the enterprise value below take it: one figure in the panel, not the filed debt
-      // less cash beside a sum that also nets investments (GE Aerospace's 10,562 against (25,159)).
-      { key: "netDebt", label: "Net debt", cells: [computed(netDebt.value, "millions", netDebt.formula, undefined, netDebt.terms)] },
+      // Net debt as the DCF's bridge takes it: one figure in the panel, not the filed debt less cash beside a sum that also
+      // nets investments (GE Aerospace's 10,562 against (25,159)). The enterprise value below adds the same figure, except
+      // for a consolidated captive, whose rows name the two bases.
+      { key: "netDebt", label: arm ? "Net debt in the DCF (industrial business)" : "Net debt", cells: [computed(netDebt.value, "millions", netDebt.formula, undefined, netDebt.terms)] },
       {
         key: "leverage",
-        label: "Net debt / adjusted EBITDA",
+        label: arm ? "Net debt in the DCF / consolidated adjusted EBITDA" : "Net debt / adjusted EBITDA",
         style: "ratio",
-        cells: [computed(subject.ebitda ? (netDebt.value * MILLION) / subject.ebitda : null, "multiple", "Net debt ÷ adjusted EBITDA. See the Financials reconciliation.")],
+        cells: [
+          computed(
+            subject.ebitda ? (netDebt.value * MILLION) / subject.ebitda : null,
+            "multiple",
+            arm
+              ? `The DCF's net debt above ÷ adjusted EBITDA, which is the consolidated company's, ${possessive(arm)} included. See the Financials reconciliation.`
+              : "Net debt ÷ adjusted EBITDA. See the Financials reconciliation.",
+          ),
+        ],
       },
     ];
 
     if (quote) {
       const shares = subject.dilutedShares;
       const marketValue = shares !== null ? quote.price * shares : null;
-      // One definition of enterprise value across the app, as on the Comps tab and in the DCF bridge:
-      // what ranks ahead of the common equity (net debt, noncontrolling interests, preferred stock) is added.
-      // Long-term investments are netted only where they count as cash (not for a managed care insurer).
+      // One definition of enterprise value at the market price, as on the Comps tab: what ranks ahead of the common equity
+      // (net debt, noncontrolling interests, preferred stock) is added. Long-term investments are netted only where they
+      // count as cash (not for a managed care insurer). For a consolidated captive the net debt here is the comparables'
+      // (consolidated, less the finance arm's receivables), not the DCF bridge's industrial net debt above.
       const claims = claimsAhead(subject, investmentsAsCash);
       const enterpriseValue = marketValue !== null && claims !== null ? marketValue + claims : null;
+      const captive = captiveMarketClaims(financials, { investmentsAsCash, dcf: dcfInputs }, subject, marketValue);
+      const consolidatedDebt = captive ? `consolidated net debt${captive.receivables ? ` less ${possessive(captive.arm)} receivables` : ""}` : null;
       rows.push(
         { key: "section-market", label: quote.manual ? "At the share price entered" : `Market, ${longDate(quote.asOf)}` },
         {
@@ -220,16 +242,32 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
         },
         {
           key: "claims",
-          label: investmentsAsCash ? "Plus net debt, noncontrolling interests and preferred stock" : "Plus net debt (long-term investments not counted as cash), noncontrolling interests and preferred stock",
+          // A captive's claims name its net debt's basis; what else is in them is listed, with amounts, in the sources panel.
+          label: captive
+            ? captive.receivables ? "Plus net debt less finance receivables, and other claims" : "Plus consolidated net debt and other claims"
+            : `Plus net debt${investmentsAsCash ? "" : " (long-term investments not counted as cash)"}, noncontrolling interests and preferred stock`,
           style: "indent",
-          cells: [computed(claims !== null ? claims / MILLION : null, "millions", "Net debt + noncontrolling interests + preferred stock, from the latest balance sheet.")],
+          cells: [
+            captive
+              ? computed(claims !== null ? claims / MILLION : null, "millions", captive.formula, undefined, captive.terms)
+              : computed(claims !== null ? claims / MILLION : null, "millions", "Net debt + noncontrolling interests + preferred stock, from the latest balance sheet."),
+          ],
         },
         {
           key: "enterpriseValue",
           label: "Enterprise value",
           cells: [
-            computed(enterpriseValue !== null ? enterpriseValue / MILLION : null, "millions", "Equity market value + net debt + noncontrolling interests + preferred stock, as on the Comps tab.", undefined,
-              tape(term("Equity market value", marketValue !== null ? marketValue / MILLION : null, "millions", "model"), term("Net debt and other claims", claims !== null ? claims / MILLION : null, "millions", "derived", "+")),
+            computed(
+              enterpriseValue !== null ? enterpriseValue / MILLION : null,
+              "millions",
+              captive
+                ? `Equity market value + the claims above: ${consolidatedDebt}, and the other claims ahead of the common equity, as on the Comps tab. It does not use the DCF's net debt.`
+                : "Equity market value + net debt + noncontrolling interests + preferred stock, as on the Comps tab.",
+              undefined,
+              tape(
+                term("Equity market value", marketValue !== null ? marketValue / MILLION : null, "millions", "model"),
+                term(captive ? "Consolidated net debt and other claims" : "Net debt and other claims", claims !== null ? claims / MILLION : null, "millions", "derived", "+"),
+              ),
             ),
           ],
         },
@@ -248,13 +286,13 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
     // A stale cash or earnings bridge also invalidates market EV and leverage.
     const bridge = new Set(["netDebt", "leverage", "claims", "enterpriseValue", "evEbitda"]);
     return annotate([companyLens?.withheld ? rows.filter(row => !bridge.has(row.key)) : rows], caveats);
-  }, [company, income, cashFlow, quote, caveats, subject, investmentsAsCash, netDebt, companyLens?.withheld]);
+  }, [company, income, cashFlow, quote, caveats, subject, investmentsAsCash, netDebt, arm, financials, dcfInputs, companyLens?.withheld]);
 
   const revenue = income?.revenue?.value ?? null;
   const margin = subject.ebitda !== null && revenue ? subject.ebitda / revenue : null;
   const figuresTitle =
     revenue !== null && margin !== null
-      ? `${name} earned ${money()}${(revenue / 1e9).toFixed(1)} billion of revenue at a ${percent(margin)} adjusted EBITDA margin over ${period === "Latest" ? "the latest period" : period.startsWith("LTM") ? "the last twelve months" : period}`
+      ? `${name} earned ${money()}${(revenue / 1e9).toFixed(1)} billion of revenue at ${articleFor(percent(margin))} ${percent(margin)} adjusted EBITDA margin${arm ? `, ${arm} included,` : ""} over ${period === "Latest" ? "the latest period" : period.startsWith("LTM") ? "the last twelve months" : period}`
       : "Headline figures";
 
   // ── Everything the reader should know before trusting the numbers ─────────

@@ -24,6 +24,7 @@ import type { PeerSourceField } from "@/workspace/peerSources";
 import { CHART_MULTIPLES, peerPrice, type CompsFigures, type CompsView, type PeerData } from "@/workspace/relative";
 import { setPeerPrice, updateDeal } from "@/workspace/store";
 
+type SubjectClaims = { formula: string; terms?: Term[] } | null;
 type Edit = (change: (inputs: WorkspaceInputs) => WorkspaceInputs) => void;
 interface Table {
   columns: SheetColumn[];
@@ -73,6 +74,7 @@ export function peerTable(
   subject: PeerFigures,
   subjectPrice: number | null,
   edit: Edit,
+  claims?: SubjectClaims,
 ): Table {
   const columns: SheetColumn[] = [
     { key: "price", label: "Share price" },
@@ -88,7 +90,10 @@ export function peerTable(
     const needsPrice = "Needs a share price.";
     return [
       figure(marketValue(figures, price) === null ? null : marketValue(figures, price)! / MILLION, "millions", "Share price × diluted shares.", needsPrice),
-      figure(value === null ? null : value / MILLION, "millions", "Equity market value + net debt + noncontrolling interests + preferred stock.", needsPrice),
+      figure(value === null ? null : value / MILLION, "millions",
+        figures === subject && claims
+          ? `Equity market value plus net debt and other claims. ${claims.formula}`
+          : "Equity market value + net debt + noncontrolling interests + preferred stock.", needsPrice),
       ...MULTIPLE_KINDS.map((kind) => figure(multiples[kind], "multiple", MULTIPLE_FORMULA[kind], NO_MULTIPLE)),
     ];
   };
@@ -161,7 +166,7 @@ const ebitdaBasis = (figures: CompsFigures) => figures.stockCompensation == null
   : figures.stockCompensation < 0 ? "No positive stock-based compensation to add back." : "EBITDA after stock-based compensation + stock-based compensation.";
 
 /** What each peer's multiples are built from, with the company's own figures beside them. */
-export function peerFiguresTable(view: CompsView, subject: CompsFigures): Table {
+export function peerFiguresTable(view: CompsView, subject: CompsFigures, claims?: SubjectClaims): Table {
   const columns: SheetColumn[] = [
     { key: "revenue", label: "Revenue" },
     { key: "ebitda", label: "EBITDA" },
@@ -185,6 +190,11 @@ export function peerFiguresTable(view: CompsView, subject: CompsFigures): Table 
         return { value: value / MILLION, kind, source: known?.kind === "estimated"
           ? { ...known, formula }
           : { kind: "derived", formula, terms: ebitdaTerms(figures) } };
+      }
+      if (field === "netDebtAndOtherClaims" && figures === subject && claims) {
+        const source = known?.kind === "estimated" ? { ...known, formula: claims.formula }
+          : { kind: "derived" as const, formula: claims.formula, terms: claims.terms };
+        return { value: value / MILLION, kind, source };
       }
       if (field === "netDebtAndOtherClaims" && figures.claimsAdjustment !== undefined) {
         const delta = figures.claimsAdjustment;
@@ -226,7 +236,7 @@ const QUARTILE_COLUMNS: SheetColumn[] = [
 ];
 
 /** The value per share each multiple implies, at the peers' lower quartile, median and upper quartile. */
-export function compsImpliedTable(result: CompsResult, subject?: CompsFigures): Table {
+export function compsImpliedTable(result: CompsResult, subject?: CompsFigures, claims?: SubjectClaims): Table {
   const rows: SheetRow[] = [];
   for (const range of result.implied) {
     const label = MULTIPLE_LABEL[range.kind];
@@ -258,13 +268,15 @@ export function compsImpliedTable(result: CompsResult, subject?: CompsFigures): 
           figure(
             end.equityValue / MILLION,
             "millions",
-            onEquity ? "The company's net income × the peer multiple." : "Enterprise value − net debt − noncontrolling interests − preferred stock.",
+            onEquity ? "The company's net income × the peer multiple."
+              : claims ? `Enterprise value less net debt and other claims. ${claims.formula}`
+              : "Enterprise value − net debt − noncontrolling interests − preferred stock.",
             "",
             undefined,
             subject
               ? onEquity
                 ? tape(metric, applied(end.multiple))
-                : tape(term("Enterprise value", inMillions(end.enterpriseValue), "millions", "model"), term("Net debt, noncontrolling interests and preferred stock", inMillions(subject.netDebtAndOtherClaims), "millions", "derived", "−"))
+                : tape(term("Enterprise value", inMillions(end.enterpriseValue), "millions", "model"), term(claims ? "Net debt and other claims" : "Net debt, noncontrolling interests and preferred stock", inMillions(subject.netDebtAndOtherClaims), "millions", "derived", "−"))
               : undefined,
           ),
         ),
