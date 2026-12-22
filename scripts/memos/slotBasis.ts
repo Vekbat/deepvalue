@@ -38,7 +38,7 @@ const CONTRAST = /\b(?:compared|comparison|contrast\w*|against|versus|vs|relativ
 /** The same said after both: "‹6.5%›, and the price implies ‹18.1%›, almost three times as much". */
 const AFTERWARDS = /^,?\s+(?:(?:or|which is|that is|a|an|far|much|well|nearly|almost|about|roughly|some|over|more than|two|three|several)\s+)*(?:more|less|higher|lower|faster|slower|quicker|greater|twice|double|triple|times|half|above (?:it|that)|below (?:it|that))\b/i;
 /** Two figures joined under one comparison: "above the base case's ‹11.0%› and trailing growth of ‹6.5%›". */
-const JOINED = /^[^‹.;:]{0,20}?,?\s?(?:and|or|as well as)\b[^‹;:,]{0,45}$/i;
+const JOINED = /^[^‹.;:]{0,20}?,?\s?(?:and|or|as well as)\b(?:(?!\b(?:is|was|are|were|stands?|stood|runs?|ran)\b)[^‹;:,]){0,45}$/i;
 const lastPart = (text: string) => text.split(",").at(-1)!;
 
 /**

@@ -188,6 +188,7 @@ describe("13. what a figure stands for: no block on a true sentence, no silence 
     ["", `${implied} over the forecast, trailing ${trailing} aside.`],
     ["", `${implied} over the forecast horizon, trailing ${trailing} notwithstanding.`],
     ["", `${implied} over the forecast period, with trailing ${trailing}.`],
+    ["", `${implied}, above the base case's compound rate of {dcf.growth.compound}, and trailing growth was {company.revenueGrowth}.`],
     ["", "Trailing revenue growth was {company.revenueGrowth} over the last year, while the price implies growth of {dcf.implied.growth}."],
   ]);
 });
