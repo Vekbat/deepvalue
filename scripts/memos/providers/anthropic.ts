@@ -80,6 +80,8 @@ export function readResult(row: Anthropic.Messages.MessageBatchIndividualRespons
       }
       if (message.stop_reason === "refusal") return fail("refused", "The model declined to write this memo", usage);
       if (message.stop_reason === "max_tokens") return fail("truncated", "The draft was cut off at the output limit", usage);
+      // Sonnet 5.6 can stop because its answer never matched the schema (the SDK's types do not list this reason yet).
+      if ((message.stop_reason as string) === "schema_enforcement_failed") return fail("invalid", "The draft did not match the form asked for", usage);
       const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
       try {
         return { id, ok: true, value: JSON.parse(text), usage };

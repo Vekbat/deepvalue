@@ -18,7 +18,7 @@ const cfg = config();
 const jobs = ["m001-a1", "m002-a1", "m003-a1", "m004-a1", "m005-a1", "m006-a1", "m007-a1", "m008-a1"].map((id) => ({ id, system: "S", user: "U " + id }));
 
 const message = (text: string, stop: Anthropic.Messages.StopReason = "end_turn") => ({
-  id: "msg", type: "message", role: "assistant", model: "claude-sonnet-5-5", stop_reason: stop, stop_sequence: null,
+  id: "msg", type: "message", role: "assistant", model: "claude-sonnet-5-6", stop_reason: stop, stop_sequence: null,
   content: [{ type: "text", text, citations: null }],
   usage: { input_tokens: 5000, output_tokens: 3000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
 }) as unknown as Anthropic.Messages.Message;
@@ -63,7 +63,7 @@ describe("memo lane: Anthropic batch drafter", () => {
     await batchDrafter(client, cfg.drafter, noWait).draft(jobs.slice(0, 2), new Date(Date.now() + 60_000));
     const request = calls.create[0]!.requests[0]!;
     expect(request.custom_id).toBe("m001-a1");
-    expect(request.params).toMatchObject({ model: "claude-sonnet-5-5", max_tokens: 16000, system: "S",
+    expect(request.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 16000, system: "S",
       output_config: { effort: "medium", format: { type: "json_schema" } }, messages: [{ role: "user", content: "U m001-a1" }] });
     expect(request.params).not.toHaveProperty("fallbacks");
     expect(request.params).not.toHaveProperty("stream");
@@ -96,6 +96,13 @@ describe("memo lane: Anthropic batch drafter", () => {
     expect(by["m006-a1"]).toMatchObject({ ok: false, kind: "invalid-request" });
     expect(by["m007-a1"]).toMatchObject({ ok: false, kind: "expired" });
     expect(by["m008-a1"]).toMatchObject({ ok: false, kind: "timeout" });
+  });
+
+  it("never uses a draft that stopped because it did not match the schema, even one that parses, and counts its cost", async () => {
+    const stop = "schema_enforcement_failed" as Anthropic.Messages.StopReason;
+    const { client } = mockBatches([succeeded("m001-a1", JSON.stringify(savedMemo("AAPL")), stop)]);
+    const [out] = await batchDrafter(client, cfg.drafter, noWait).draft(jobs.slice(0, 1), new Date(Date.now() + 60_000));
+    expect(out).toMatchObject({ ok: false, kind: "invalid", usage: { inputTokens: 5000, outputTokens: 3000 } });
   });
 
   it("cancels a batch at the deadline and reports what it had not finished as timeouts", async () => {

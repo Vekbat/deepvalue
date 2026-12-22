@@ -4,7 +4,7 @@
 // only those, in four phases, each a step of .github/workflows/memos.yml:
 //   plan     no keys. Decides whether to call anything at all, which memos to
 //            attempt within the spending caps, and plants three faults.
-//   draft    the Anthropic key only. Claude Sonnet 5.5 drafts each memo through
+//   draft    the Anthropic key only. Claude Sonnet 5.6 drafts each memo through
 //            Batches with the in-app prompt, its facts numbered, and writes
 //            each figure's fact id after it; code checks each draft and its
 //            ids, and keeps it without them; a draft that fails is redrafted
