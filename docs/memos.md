@@ -151,7 +151,7 @@ Run `npm run memos:replay -- <folder>` on a memo-result artifact. Replay reads t
 | `DEEPVALUE_MEMO_MONTH_CAP_USD` | Repository variable | `120` | Most the lane may spend in a calendar month (UTC) |
 | `DEEPVALUE_MEMO_PILOT` | Repository variable | unset | `true` limits each run to $25 (or the run cap, if lower) and 25 memos. Only `true` or `false` |
 | `DEEPVALUE_MEMO_REVIEW_MODE` | Repository variable | `batch` | `batch`: one OpenAI Batch, collected by this run or a later one. `sync`: one Responses request per review, at twice the Batch price |
-| `DEEPVALUE_MEMO_REVIEWER_EFFORT` | Repository variable | `low` | The reviewer's reasoning effort: `low`, `medium` or `high`. It decides alone, and an answer that ran at another effort is refused |
+| `DEEPVALUE_MEMO_REVIEWER_EFFORT` | Repository variable | `low` | Accepts only `low`, the effort that decides. Any other value stops the lane. Leave it unset |
 | `DEEPVALUE_MEMO_REVIEWER_PRICE` | Repository variable | `gpt-6.3-astra:4/20` | The reviewer's **Batch** price, `<model>:<input>/<output>` in dollars per million tokens, in either mode. Synchronous reviews count at twice it, so a value left in place when the mode changes can only over-reserve. A malformed price, or one for another model id, is no price, and the lane does not call the reviewer |
 | `DEEPVALUE_MEMO_PRICE_OVERRIDE` | Repository variable | unset | Without `true`, a reviewer Batch price below 4/20 or a drafter list price below 2/10 (`src/ai/spend.ts`) stops the run. With `true`, the lower price is used and the plan's summary names it. Only `true` or `false` |
 | `ANTHROPIC_API_KEY` | Secret in the `memo-ai` environment | none | Given to the draft step only |
@@ -191,14 +191,14 @@ The 25,000 output tokens reserved for each review set these numbers. Actual spen
 Run a pilot before the first full run:
 
 1. Set `DEEPVALUE_MEMO_PILOT=true`. Each run then spends at most $25 (or the run cap, if lower) and rewrites at most 25 memos. The month cap still applies.
-2. Leave the review mode at `batch` and the effort at `low`.
+2. Leave the review mode at `batch` and the effort unset.
 3. Turn the lane on (below). The next release runs it, or dispatch `rewrite`. If the batch has not ended within 120 minutes, the daily collection, the next release or a dispatch reads it, and that run publishes.
 4. Read the run's summary and the weekly status. They give the reasoning tokens over the reviews (total, average and most), the reject rate (new drafts the reviewer rejected, of those it reviewed), the redraft rate (memos drafted more than once, after failing the checks or a failed request) and the actual cost against what the plan reserved for the first attempts.
 5. If the figures hold, unset `DEEPVALUE_MEMO_PILOT` for runs of up to $100.
 
 ### Reviewer effort
 
-The owner decided on Dec 21, 2026 that Astra 6.3 at `low` effort decides whether a memo publishes. A test that day, in free sessions and not through the API, reviewed 24 memos with 18 known errors, twice at each effort. Medium caught 15 and 16 of the 18. Low caught 15 both times. Low is therefore the default, and each memo is reviewed once.
+The owner decided on Dec 21, 2026 that Astra 6.3 at `low` effort decides whether a memo publishes. A test that day, in free sessions and not through the API, reviewed 24 memos with 18 known errors, twice at each effort. Medium caught 15 and 16 of the 18. Low caught 15 both times. Low is therefore the only effort that decides, and each memo is reviewed once. No setting changes it: the lane stops on any other value of `DEEPVALUE_MEMO_REVIEWER_EFFORT`, and a plan, a saved batch or a review record that names another effort, or a comparison run, is refused.
 
 That decision replaces the comparison pilot, which would have reviewed every memo at medium and low in one run. Its setting, `DEEPVALUE_MEMO_PILOT_COMPARE`, no longer exists, and setting it does nothing.
 
@@ -212,22 +212,29 @@ The lane is moving to memos in which the writer never types a figure. The writin
 |---|---|
 | `src/workspace/memoAtoms.ts`, `memoRelations.ts` | One company's facts, statements, relations and watch items |
 | `scripts/memos/slotPrompt.ts` | The writer's and the reviewer's prompts and requests, and what the review does to the memo |
-| `scripts/memos/slots.ts`, `slotFigures.ts`, `slotClaims.ts` | The checks, the rendering and the reviewer's edits |
+| `scripts/memos/slots.ts`, `slotFigures.ts`, `slotFacts.ts`, `slotClaims.ts` | The checks, the rendering and the reviewer's edits |
 | `scripts/memos/slotRequest.ts` | `npm run memos:slots`, for trying one company by hand |
 
-1. **Writes.** Sonnet 5.6 at medium effort gets the evidence with each item numbered, and the statements it may give as caveats. It writes `{F7}` for a figure and cites `[R12]`, `[S3]` or `[W1]` for what a sentence rests on. It writes the discount-rate result and each caveat as a citation alone, and code prints them. The in-app writer's prompt (`MEMO_SYSTEM`) is separate and unchanged.
-2. **Checks.** Code fills in the figures and reads every sentence. What it can be sure is wrong **blocks** the draft: the writer gets one retry, with its draft and the reasons. What needs reading is **flagged** for the reviewer and never costs a retry.
-3. **Reviews.** Astra 6.3 at low effort gets the evidence and every sentence, each beside the text of what it cites and any flags. It approves, rejects, or edits by sentence: `{ id, action, text }`, with `delete` or `replace`, at most 12. It must delete or narrow an unsupported claim. It may not turn one into a question, hedge it or add a sentence about what is unavailable.
-4. **Checks again.** Code applies the edits. A replacement can use only the figures, citations and words its sentence already had or cites. The whole memo is then checked again and nobody reads it after that, so an edit that breaks a rule, or leaves another sentence open to a new question, leaves the memo unpublished.
+1. **Writes.** Sonnet 5.6 at medium effort gets the evidence with each item numbered, and the statements it may give as caveats. It writes `{F7}` for a figure and cites `[R12]`, `[S3]` or `[W1]` for what a sentence rests on. It writes the discount-rate result, where the evidence has one, and each caveat as a citation alone, and code prints them. The answer's form has its own descriptions (`SLOT_MEMO_FORM`). The in-app writer's prompt (`MEMO_SYSTEM`) is separate and unchanged.
+2. **Checks.** Code fills in the figures and reads every sentence. What it can be sure is wrong **blocks** the draft: the writer gets one retry, with its draft and the reasons as one JSON object. What needs reading is **flagged** for the reviewer and never costs a retry.
+3. **Reviews.** Astra 6.3 at low effort gets the evidence and every sentence, each beside the text of what it cites and any flags. It approves, rejects, or edits by sentence: `{ id, action, text }`, with `delete` or `replace`, at most 12. It must delete or narrow an unsupported claim, and reject the memo when no edit it is allowed can put it right. It may not turn a claim into a question, hedge it or add a sentence about what is unavailable.
+4. **Checks again.** Code applies the edits. A sentence with a figure can only be deleted, or lose whole clauses at its end: everything that stays keeps its words, order, figures, signs and dates. A sentence without one can use only the citations and words it already had or cites. No edit may drop a "not" or another word that limits a claim, or delete a sentence the next one leans on. The whole memo is then checked again and nobody reads it after that, so an edit that breaks a rule, or leaves another sentence open to a new question, leaves the memo unpublished.
 
-The finished memo meets the same shape rules as the published ones (`shapeProblems` in `scripts/memos/checks.ts`), including at least 300 words in its body.
+A verdict counts for one request only. `slotReview` gives each review a digest over the company, the evidence, the keyed draft, the exact instructions, message and answer form, the model and the effort. `settleReview` works it out again from the draft it is about to publish, and refuses an answer to any other request, from any other model or effort, or for sentences or flags that are not that draft's.
+
+Evidence is refused before it is sent, checked or printed if any text in it, or the company's name, holds a line break, another control character or the markers around the evidence block. Such a text could read as a relation of its own.
+
+The finished memo meets the same shape rules as the published ones (`shapeProblems` in `scripts/memos/checks.ts`), including at least 300 words in its body and at most 6,000 characters. Both prompts state both limits. The headline and each heading are one sentence.
 
 Some rules came from reading the first eight drafts, seven of whose headlines said the price "asks" for something:
 
 - **A stock headline blocks.** That means a headline made only of the company's name and words any headline could use, or a price that "asks for more" of nothing in particular. It blocks because only the writer can fix it: a reviewer cannot delete a headline or add a word to it. The same frame with a measure in it ("asks for growth the forecast never reaches") is only flagged. The rule covers headlines alone, so plain sentences comparing the price with a figure are untouched.
 - **A headline's comparison is checked against the figures.** A headline cites nothing, so code reads which side of the DCF, the peers or the buyout prices it puts the share price on ("clears its DCF", "trails its peers", "sits between"). A direction the figures contradict blocks, in a heading too. "Its DCF" is read as the base case and "peers" as their median values. In a headline, a comparison code cannot confirm is flagged: one that holds for some of those values and not others, that carries an "only if", or that is about margins or growth.
+- **The discount-rate result is said by code alone.** A sentence that cites it, or says in its own words what a change in the rate does to the gap, is flagged for deletion, and blocks where the figures contradict it.
+- **The words beside a figure agree with it.** These block: a direction the figures contradict ("beats", "clears", "accelerates"); "a profit of" or "positive" beside a figure printed the other way; the wrong period, date or per-share measure; a sponsor price beside the return of another price; a median said to give a range. A citation that is not about the comparison it stands beside is flagged.
+- **Actions by the company** ("Apple bought", "its board removed") are flagged unless the statement cited says so.
 - **A caveat is printed once.** Cited alone in the body, it is dropped there. Repeated in the writer's words, it is flagged.
-- **Where the model flags its own reliability**, a sentence that calls the DCF the leading method, or lets it settle the argument, is flagged. The writer is told so only for those companies. **Where the DCF leads and carries no such warning**, calling it a sensitivity check or a cross-check blocks.
+- **Where the model flags its own reliability**, a sentence that calls the DCF the leading method, or lets it settle the argument, is flagged. The writer is told so only for those companies, and the lead statement it may cite says which method the model runs on, not that the DCF leads. Denying the warning blocks. **Where the DCF leads and carries no such warning**, calling it a sensitivity check or a cross-check blocks.
 - **Claims the evidence does not make** are flagged: what the peers are, without the peer list cited; why the model assumes something ("deliberately cautious"); a label of the writer's own for a year or a case ("its reset-year DCF"); and launches, franchises, contracts and the like. So is wording that says what "keeps the gap open".
 
 To try one company without a key or an API call:
@@ -238,7 +245,7 @@ npm run memos:slots -- check TXN --out <folder> --draft <answer.json>
 npm run memos:slots -- settle TXN --out <folder> --verdict <answer.json>
 ```
 
-`request` writes the exact API request as JSON and the same text as Markdown. `check` prints what blocks and what is flagged, then writes the writer's retry or the reviewer's request. `settle` applies the reviewer's answer and writes the memo if it could publish.
+`request` writes the exact API request as JSON and the same text as Markdown. `check` prints what blocks and what is flagged, then writes the writer's retry or the reviewer's request. `settle` applies the reviewer's answer, saved in the form `<T>.review.md` gives, and writes the memo if it could publish. Each command first removes the files of the steps after it. The exit code is 0 when the draft passes or the memo could publish, 2 when it does not and 1 when the command could not run.
 
 ### Weekly status
 
@@ -253,7 +260,7 @@ The workflow grants nothing by default. `lane` holds the `memo-ai` environment a
 1. Approve the spend and choose the caps. The defaults are $100 a run and $120 a month. Set a $100 spending limit on the Anthropic workspace and a $100 budget on the OpenAI project that hold the keys, with **Enforce a hard limit** on: they bound what the ledger cannot see, though OpenAI's enforcement can lag.
 2. Confirm the reviewer's API model id and Batch price with OpenAI. The default is `gpt-6.3-astra` at $4 in and $20 out per million tokens through Batch, half the standard $8/$40. If the id is not `gpt-6.3-astra`, change `REVIEWER_MODEL` in `scripts/memos/config.ts` through a reviewed pull request. If the price differs, set `DEEPVALUE_MEMO_REVIEWER_PRICE` to `<id>:<input>/<output>`, the Batch price.
 3. Create the `memo-ai` environment under Settings → Environments. Limit it to the `main` branch, and add `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` to it as environment secrets, not repository secrets. If the environment requires a reviewer, each rewrite run waits for that approval, and so does each daily collection run. Status runs do not use it.
-4. Optionally set `DEEPVALUE_MEMO_RUN_CAP_USD`, `DEEPVALUE_MEMO_MONTH_CAP_USD`, `DEEPVALUE_MEMO_REVIEWER_EFFORT` and `DEEPVALUE_MEMO_REVIEW_MODE`. Set `DEEPVALUE_MEMO_PILOT=true` for the first runs (see Pilot).
+4. Optionally set `DEEPVALUE_MEMO_RUN_CAP_USD`, `DEEPVALUE_MEMO_MONTH_CAP_USD` and `DEEPVALUE_MEMO_REVIEW_MODE`. Set `DEEPVALUE_MEMO_PILOT=true` for the first runs (see Pilot).
 5. Set `DEEPVALUE_MEMO_AI=true`. The next published data release runs the lane. Dispatching `rewrite` runs it at once, and it calls nothing if no memo is withdrawn.
 6. Read the run summary and the pull request. CI runs on the exact proposed tree, once dispatched and once for the pull request. Merge it yourself once `check` passes. If the run summary says the pull request's CI was not started, approve it there first (**Approve workflows to run**).
 
