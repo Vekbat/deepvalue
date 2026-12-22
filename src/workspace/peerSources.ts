@@ -21,7 +21,15 @@ export type PeerSources = Record<PeerSourceField, FigureSource>;
 
 const millions = (amount: number): string =>
   `${amount < 0 ? "−" : ""}${Math.abs(amount / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })}m`;
-const shareMillions = (count: number): string => `${(count / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}m`;
+// An Up-C's sum is printed to enough places that, worked from what is printed, it gives the figure shown (TKO: 287.2 ×
+// 176.54 ÷ 74.15 = 683.8, shown as 684; to fewer places, 287 × 176.5 ÷ 74.2 = 682.7): net income to a tenth of a
+// million, shares to a hundredth.
+const INCOME_PLACES = 1;
+const SHARE_PLACES = 2;
+const places = (value: number, digits: number): string =>
+  value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const incomeMillions = (amount: number): string => `${amount < 0 ? "−" : ""}${places(Math.abs(amount / 1e6), INCOME_PLACES)}m`;
+const shareMillions = (count: number): string => `${places(count / 1e6, SHARE_PLACES)}m`;
 
 /** An Up-C's net income, in a label's few words: the figure includes the exchangeable units' share. */
 export const UNITS_INCOME_LABEL = "Net income incl. exchangeable units' share";
@@ -30,7 +38,7 @@ export const UNITS_INCOME_LABEL = "Net income incl. exchangeable units' share";
 export function unitsIncomeWords(basis: UnitsIncome): string {
   return basis.epsDiluted !== undefined
     ? `the filing's diluted EPS of ${perShare(basis.epsDiluted)}, which counts the units, × ${shareMillions(basis.shares)} diluted shares`
-    : `${millions(basis.filed)} as filed × ${shareMillions(basis.shares)} diluted shares ÷ ${shareMillions(basis.shares - basis.units)} shares other than the units`;
+    : `${incomeMillions(basis.filed)} as filed × ${shareMillions(basis.shares)} diluted shares ÷ ${shareMillions(basis.shares - basis.units)} shares other than the units`;
 }
 
 /** What the filed line is, in words: its tag and filing, or how it was derived. */
@@ -49,16 +57,16 @@ export function unitsIncomeSource(basis: UnitsIncome, filed?: FigureSource): Fig
   const line = describe(filed);
   const why = "Net income including the exchangeable units' share, used for the P / E: the diluted shares include the units, whose holders' share of profit the filing puts in noncontrolling interests.";
   const formula = basis.epsDiluted !== undefined
-    ? `${why} The filing's diluted EPS, ${perShare(basis.epsDiluted)}, counts the units already: × ${shareMillions(basis.shares)} diluted shares, the ${shareMillions(basis.units)} units included. Net income as filed is ${millions(basis.filed)}${line ? ` (${line})` : ""}.`
-    : `${why} Net income as filed, ${millions(basis.filed)}${line ? ` (${line})` : ""}, × ${shareMillions(basis.shares)} diluted shares ÷ ${shareMillions(basis.shares - basis.units)} shares other than the ${shareMillions(basis.units)} units.`;
+    ? `${why} The filing's diluted EPS, ${perShare(basis.epsDiluted)}, counts the units already: × ${shareMillions(basis.shares)} diluted shares, the ${shareMillions(basis.units)} units included. Net income as filed is ${incomeMillions(basis.filed)}${line ? ` (${line})` : ""}.`
+    : `${why} Net income as filed, ${incomeMillions(basis.filed)}${line ? ` (${line})` : ""}, × ${shareMillions(basis.shares)} diluted shares ÷ ${shareMillions(basis.shares - basis.units)} shares other than the ${shareMillions(basis.units)} units.`;
   if (filed?.kind === "estimated") return { kind: "estimated", formula, caveat: filed.caveat };
   const form = filed?.kind === "reported" || filed?.kind === "document" ? "reported" as const : "derived" as const;
   const terms = basis.epsDiluted !== undefined
     ? tape(term("Diluted EPS as filed", basis.epsDiluted, "perShare", "reported"),
-      term("Diluted shares, units included, millions", basis.shares / 1e6, "shares", "derived", "×"))
-    : tape(term("Net income as filed, millions", basis.filed / 1e6, "millions", form),
-      term("Diluted shares, units included, millions", basis.shares / 1e6, "shares", "derived", "×"),
-      term("Shares other than the units, millions", (basis.shares - basis.units) / 1e6, "shares", "derived", "÷"));
+      term("Diluted shares, units included, millions", basis.shares / 1e6, "number", "derived", "×", SHARE_PLACES))
+    : tape(term("Net income as filed, millions", basis.filed / 1e6, "millions", form, undefined, INCOME_PLACES),
+      term("Diluted shares, units included, millions", basis.shares / 1e6, "number", "derived", "×", SHARE_PLACES),
+      term("Shares other than the units, millions", (basis.shares - basis.units) / 1e6, "number", "derived", "÷", SHARE_PLACES));
   return { kind: "derived", formula, ...(terms ? { terms } : {}) };
 }
 
