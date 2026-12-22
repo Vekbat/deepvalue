@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { evidenceKey, reviewKey, type PublishedBrief } from "@/workspace/brief";
-import type { CompanySnapshot } from "@/data/providers/demo";
 import { MEMO_BASIS } from "@/workspace/memoBasis";
 import { readMemoSet } from "@/workspace/memoSet";
 import { datedMemoFor, savedMemoFor } from "@/workspace/savedMemos";
@@ -89,8 +88,9 @@ it("withdraws the corrected GM memo through a price move and a hold, then pins a
     const index = (): Record<string, PublishedBrief> => JSON.parse(readFileSync(file, "utf8"));
     writeFileSync(file, "{}");
     copyFileSync(MEMO_BASIS, join(dir, MEMO_BASIS));
-    const snapshot: CompanySnapshot = JSON.parse(readFileSync("src/data/demo/GM.json", "utf8"));
-    snapshot.quote = { ticker: "GM", source: "fixture", price: 120, marketCap: null, yearLow: null, yearHigh: null, asOf: "2026-12-18" };
+    const snapshot = dec11Snapshot("GM");
+    snapshot.quote!.price = 120;
+    snapshot.quote!.asOf = "2026-12-18";
     writeFileSync(join(dir, "src/data/demo/GM.json"), JSON.stringify(snapshot));
     const original = { GM: readMemoSet().historical.GM! };
     const refresh = (memos: object, held = false): StaleList => {
@@ -98,6 +98,8 @@ it("withdraws the corrected GM memo through a price move and a hold, then pins a
       expect(out.status, out.stderr).toBe(0);
       return JSON.parse(out.stdout);
     };
+    const moved = refresh(original);
+    expect(moved.stale.GM!.reasons.map(r => r.code)).toEqual(expect.arrayContaining(["correction", "price-move"]));
     const held = refresh(original, true);
     expect(held.stale.GM!.reasons.map(r => r.code)).toEqual(expect.arrayContaining(["correction", "filing-hold", "price-move"]));
     expect(held.rewrite.GM).toBeUndefined();

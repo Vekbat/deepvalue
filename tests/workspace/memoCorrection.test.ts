@@ -13,13 +13,13 @@ import { describe, expect, it, vi } from "vitest";
 import archive from "@/data/briefs.json";
 import { MemoTab } from "@/components/tabs/MemoTab";
 import { WorkspaceProvider, type WorkspaceData } from "@/components/workspace/WorkspaceProvider";
-import { resolveDataSources } from "@/data/sources";
+import { dec11Snapshot } from "../fixtures/dec11";
 import { digestOf, reviewKey, type PublishedBrief, type SavedBrief } from "@/workspace/brief";
 import {
   CORRECTIONS, STALE_CODES, STALE_TEXT, correction, isMemoDate, staleSentence, withdrawal, type DatedPin,
 } from "@/workspace/datedMemo";
-import { loadCompany } from "@/workspace/load";
-import { HISTORICAL_MEMOS } from "@/workspace/memoSet";
+import { assembleWorkspace } from "@/workspace/load";
+import { HISTORICAL_MEMOS, readMemoSet } from "@/workspace/memoSet";
 import { datedMemoFor, savedMemoFor } from "@/workspace/savedMemos";
 
 vi.mock("server-only", () => ({}));
@@ -32,7 +32,6 @@ vi.mock("next/navigation", () => ({
 type Draft = SavedBrief & { evidence: string };
 const drafts: Record<string, Draft> = JSON.parse(readFileSync(HISTORICAL_MEMOS, "utf8"));
 const index = archive as Record<string, PublishedBrief>;
-const source = resolveDataSources({ DATA_MODE: "demo" });
 const GM = drafts.GM!;
 const visible = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"')
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -90,6 +89,7 @@ describe("the published index and GM's page", () => {
     if (!entry) return;
     expect(entry.reviewDigest).not.toBe(GM.reviewDigest);
     const pin = "memo" in entry ? entry.dated : undefined;
+    if (readMemoSet().memos.GM?.reviewDigest === GM.reviewDigest) expect(pin?.reviewDigest).toBe(GM.reviewDigest);
     if (!pin || pin.reviewDigest !== GM.reviewDigest) return;
     expect(pin).toMatchObject(historicalPin);
     expect(pin.stale).toContain("correction");
@@ -99,15 +99,16 @@ describe("the published index and GM's page", () => {
   });
 
   it("shows the Dec 18 notice and the code-written brief without the corrected text on an unheld page", async () => {
-    const loaded = await loadCompany("GM", source, { holds: false });
-    if (!loaded.ok || loaded.kind !== "operating") throw new Error("GM");
+    const { financials, quote } = dec11Snapshot("GM");
+    const workspace = await assembleWorkspace(financials, { ...quote!, asOf: "2026-12-18" },
+      { financials: "fixture", prices: "fixture", demoFinancials: true, demoPrices: true });
     const pin = { ...historicalPin, stale: ["correction"], withdrawn: "2026-12-18" };
     const entry = fixture(pin);
     expect(await savedMemoFor("GM", entry, drafts)).toBeUndefined();
     const result = await datedMemoFor("GM", pin.cik, entry, drafts);
     expect(result).toEqual({ refresh: { asOf: "2026-12-11", since: "2026-12-18", reasons: ["correction"] } });
-    const memoRefresh = (result as { refresh: WorkspaceData["memoRefresh"] }).refresh;
-    const data = { ...(loaded.data as WorkspaceData), savedMemo: undefined, memoRefresh };
+    if (!result || !("refresh" in result)) throw new Error("Expected a withdrawal");
+    const data = { ...workspace, memoRefresh: result.refresh };
     const text = visible(renderToStaticMarkup(createElement(WorkspaceProvider, withTab(data))));
     expect(text).toContain(`The reviewed memo from the Dec 11, 2026 close has been withdrawn since the Dec 18, 2026 close, until a new memo `
       + "is reviewed: a later check found that it described part of the valuation incorrectly. This brief is calculated from the latest close.");
@@ -116,7 +117,7 @@ describe("the published index and GM's page", () => {
     expect(text).not.toContain("Reviewed by AI");
     expect(words(text)).not.toContain(words(GM.memo.headline));
     expect(words(text)).not.toContain(words(GM.memo.summary));
-    expect(text).not.toContain("deducts the finance arm’s receivables");
+    expect(text).not.toMatch(/receivables/);
   });
 
   it("never serves the corrected memo, even from an index that does not yet withdraw it", async () => {
