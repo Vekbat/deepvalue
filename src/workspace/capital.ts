@@ -77,6 +77,8 @@ export interface ShareCount {
    * "Up-C"), added to the count; zero for any other company.
    */
   exchangeableUnits: number;
+  /** The starting count already includes dilution. No estimated units were added. */
+  unitsAlreadyIncluded?: true;
   /** How the count was built, in words. */
   basis: string;
 }
@@ -233,6 +235,12 @@ const finite = (value: number | null | undefined): number | null =>
 const millions = (shares: number): string =>
   `${(shares / 1e6).toLocaleString("en-US", { maximumFractionDigits: shares < 1e8 ? 2 : 1 })} million`;
 
+/** The same sum for a full share bridge and a peer saved without its filing sources. */
+export function estimatedShareSum(shares: number, units: number): string {
+  const m = (n: number) => (n / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "m";
+  return `${m(shares - units)} shares + ${m(units)} estimated exchangeable units = ${m(shares)} estimated diluted shares.`;
+}
+
 /**
  * The diluted share count at a share price. Without a price, options are left
  * out (they cannot be valued) and the basis says so.
@@ -251,14 +259,14 @@ export function shareCount(financials: HistoricalFinancials, price: number | nul
     // A count that holds the units already (the diluted count of a 10-K's year, which takes them as converted): no
     // shares are added, but the units are still recorded, so P/E grosses the parent's profit up to the same basis.
     if (count.shares >= basic * (1 + unitsPerShare / 2)) {
-      return { ...count, exchangeableUnits: Math.min(basic * unitsPerShare, Math.max(count.shares - basic, 0)) };
+      return { ...count, unitsAlreadyIncluded: true, exchangeableUnits: Math.min(basic * unitsPerShare, Math.max(count.shares - basic, 0)) };
     }
     const units = basic * unitsPerShare;
     return {
       ...count,
       shares: count.shares + units,
       exchangeableUnits: units,
-      basis: `${count.basis} Plus ${millions(units)} units of the operating company the noncontrolling holders can exchange one for one for shares (an Up-C): ${(unitsPerShare * 100).toFixed(0)}% of the basic count, as the latest annual diluted share count counts them. They share in the equity value like any shareholder, so they are not taken off as noncontrolling interests.`,
+      basis: `${count.basis} ${estimatedShareSum(count.shares + units, units)} The Up-C estimate uses past dilution (${(unitsPerShare * 100).toFixed(0)}% of basic shares) and may include other dilutive securities. The model counts these units as equity and does not deduct them again as noncontrolling interests.`,
     };
   };
 

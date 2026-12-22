@@ -246,6 +246,7 @@ function SourceDetail({ source, result, label }: { source: FigureSource; result:
         <>
           <p>{source.caveat}</p>
           <p className="mt-2 text-ink-2">{source.formula}</p>
+          {source.terms && source.terms.length > 0 && <Tape terms={source.terms} result={result} label={label} />}
         </>
       );
     case "input":

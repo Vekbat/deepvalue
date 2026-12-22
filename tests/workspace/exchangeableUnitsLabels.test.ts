@@ -27,6 +27,8 @@ import { evaluate } from "@/workspace/model";
 import { filedPeerFigures, marketValue, peerFigures, unitsIncomeValue } from "@/workspace/peers";
 import { peerSources, UNITS_INCOME_LABEL, unitsIncomeWords } from "@/workspace/peerSources";
 import { compsFor, precedentsFor, type PeerData } from "@/workspace/relative";
+import { dcfSummaryRows } from "@/workspace/tables/dcf";
+import { peerTable } from "@/workspace/tables/relative";
 import { periodLabel } from "@/workspace/tables/statements";
 import type { Term } from "@/workspace/terms";
 import { operatingPeer } from "../../scripts/universe/peer-multiples";
@@ -39,10 +41,11 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/company/test",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/data/reference/peer-multiples.json", async () => {
-  const { readFileSync } = await import("node:fs");
-  return { default: JSON.parse(readFileSync(new URL("../fixtures/dec11/peer-multiples.json", import.meta.url), "utf8")) };
-});
+vi.mock("@/data/reference/peer-multiples.json", () => import("../fixtures/dec11/peer-multiples.json"));
+vi.mock("@/data/reference/betas.json", () => import("../fixtures/dec11/betas.json"));
+vi.mock("@/data/reference/yields.json", () => import("../fixtures/dec11/yields.json"));
+vi.mock("@/data/universe/companies.json", () => import("../fixtures/dec11/companies.json"));
+vi.mock("@/data/universe/peers.json", () => ({ default: {} }));
 // Every table's rows as the page hands them over, by the table's id.
 const SHEETS = vi.hoisted(() => new Map<string, SheetRow[]>());
 vi.mock("@/components/ui/Sheet", async (importOriginal) => {
@@ -109,7 +112,7 @@ async function built(ticker: Ticker, peers: Record<string, PeerData>, change?: (
   const precedents = precedentsFor(subject, inputs.deals, price, inputs.investmentsAsCash);
   const facts = memoFacts({ company, subject, quote, inputs, results, comps: view, precedents, notes: data.notes, lens: data.lens });
   const book = buildWorkbook({ ...data, inputs, results, subject, comps: view, precedents, appName: "DeepValue", generatedOn: "2026-12-22", savedData: true });
-  return { subject, facts, book, price };
+  return { subject, facts, book, price, results, inputs, view };
 }
 
 const row = (rows: SheetRow[] | undefined, key: string): SheetRow => {
@@ -123,7 +126,7 @@ const termsOf = (target: SheetCell): Term[] => ("terms" in target.source ? targe
 const tape = (target: SheetCell) => termsOf(target).map((t) => `${t.op ?? ""}${t.label} ${t.display}`);
 /** A product and quotient worked through, from the figures as printed. */
 const worked = (terms: Term[]): number => terms.reduce((total, entry, i) => {
-  const value = Number(entry.display.replace(/[$,]/g, ""));
+  const value = Number(entry.display.replace(/[$,x]/g, ""));
   if (i === 0) return value;
   if (entry.op === "×") return total * value;
   if (entry.op === "÷") return total / value;
@@ -132,6 +135,41 @@ const worked = (terms: Term[]): number => terms.reduce((total, entry, i) => {
 const NET_INCOME = 3;
 const PRICE_EARNINGS = 6;
 
+function checkEstimate(words: string) {
+  expect(words).toContain("Estimated net income");
+  expect(words).toContain("74.15m shares + 102.39m estimated exchangeable units = 176.54m estimated diluted shares");
+  expect(words).toContain("past dilution");
+  expect(words).toContain("other dilutive securities");
+  expect(words).toContain("same earnings per share");
+}
+
+it.each(["TKO", "CVNA"] as const)("reproduces %s equity from the printed income and multiple at every quartile", async (ticker) => {
+  const { sheets } = comps(await workspace(ticker, { DIS: served("DIS"), LYV: served("LYV"), NFLX: served("NFLX") }));
+  const implied = sheets.get("comps-implied");
+  const { financials } = dec11Snapshot(ticker);
+  const filed = financials.ltm.incomeStatement!;
+  const eps = filed.netIncome!.value / filed.weightedAverageSharesOutDiluted!.value;
+  for (const index of [0, 1, 2]) {
+    const equity = cell(implied, "priceEarnings-equity", index);
+    expect(Math.round(worked(termsOf(equity)))).toBe(Math.round(equity.value!));
+    const perShare = cell(implied, "priceEarnings-perShare", index);
+    expect(perShare.value).toBeCloseTo(eps * cell(implied, "priceEarnings-multiple", index).value!, 9);
+    expect(formula(perShare)).toContain("cancels out");
+    expect(termsOf(perShare)[1].form).toBe("estimated");
+  }
+});
+
+it.each([["seeded", seeded], ["served", served]] as const)("derives shares for the subject and %s peer from the base and estimated units", async (_how, peer) => {
+  const { sheets } = comps(await workspace("CVNA", { TKO: peer("TKO") }));
+  const figures = sheets.get("comps-figures");
+  for (const [key, sum] of [["figures-TKO", "74.15m shares + 102.39m"], ["figures-subject", "739.91m shares + 453.79m"]]) {
+    const shares = cell(figures, key, 5);
+    expect(shares.source.kind).toBe("estimated");
+    expect(formula(shares)).toContain(sum + " estimated exchangeable units");
+    expect(formula(shares)).toContain("estimated diluted shares");
+  }
+});
+
 describe("TKO's net income on its own Comps tab", () => {
   it("is marked, noted and sourced as including the exchangeable units' share, worked from the 287m filed", async () => {
     const { text, sheets } = comps(await workspace("TKO", { DIS: served("DIS"), LYV: served("LYV"), NFLX: served("NFLX") }));
@@ -139,29 +177,30 @@ describe("TKO's net income on its own Comps tab", () => {
     expect(row(figures, "figures-subject").marks).toEqual(["a"]);
     const income = cell(figures, "figures-subject", NET_INCOME);
     expect(income.value).toBeCloseTo(FROZEN.TKO!.netIncome / 1e6, 6);
-    expect(income.source.kind).toBe("derived");
-    expect(formula(income)).toMatch(/^Net income including the exchangeable units' share, used for the P \/ E: /);
-    expect(formula(income)).toContain("Net income as filed, 287.2m (Fiscal year to 2025-12-31 plus year-to-date to 2026-09-30 less year-to-date to 2025-09-30 (NetIncomeLoss)), × 176.54m diluted shares ÷ 74.15m shares other than the 102.39m units.");
+    expect(income.source.kind).toBe("estimated");
+    expect(formula(income)).toContain("NetIncomeLoss");
+    checkEstimate(formula(income));
     expect(tape(income)).toEqual([
       "Net income as filed, millions 287.2",
-      "×Diluted shares, units included, millions 176.54",
+      "×Estimated diluted shares, millions 176.54",
       "÷Shares other than the units, millions 74.15",
     ]);
     // Worked from the figures as printed, the sum gives the figure shown: 287.2 × 176.54 ÷ 74.15 = 683.8, shown as 684.
     expect(Math.round(worked(termsOf(income)))).toBe(Math.round(income.value!));
-    expect(text).toContain("TKO: net income including the exchangeable units' share, used for the P / E: 287.2m as filed × 176.54m diluted shares ÷ 74.15m shares other than the units.");
+    checkEstimate(text);
     // The peers, with no units, keep their words and no mark.
     expect(row(figures, "figures-DIS").marks).toBeUndefined();
     expect(formula(cell(figures, "figures-DIS", NET_INCOME))).not.toContain("exchangeable");
 
     const pe = cell(sheets.get("comps-peers"), "subject", PRICE_EARNINGS);
-    expect(formula(pe)).toBe("Equity market value ÷ last-twelve-months net income including the exchangeable units' share, as the diluted shares include the units.");
+    expect(formula(pe)).toContain("Share price ÷ (filed net income ÷ shares excluding units)");
+    expect(formula(pe)).toContain("cancels out");
     expect(pe.value).toBeCloseTo(FROZEN.TKO!.multiples.priceEarnings!, 2);
     expect(formula(cell(sheets.get("comps-peers"), "DIS", PRICE_EARNINGS))).toBe("Equity market value ÷ last-twelve-months net income.");
 
     const implied = cell(sheets.get("comps-implied"), "priceEarnings-equity", 1);
-    expect(termsOf(implied)[0]).toMatchObject({ label: "Net income incl. exchangeable units' share, $ millions", display: "684", form: "derived" });
-    expect(formula(implied)).toBe("The company's net income including the exchangeable units' share (287.2m as filed × 176.54m diluted shares ÷ 74.15m shares other than the units) × the peer multiple.");
+    expect(termsOf(implied)[0]).toMatchObject({ label: "Est. net income incl. units, $ millions", form: "estimated" });
+    checkEstimate(formula(implied));
   });
 
   it("keeps the P / E the filing's earnings on the shares other than the units give", async () => {
@@ -182,8 +221,8 @@ describe("TKO's net income on its own Comps tab", () => {
     expect(facts.find((fact) => fact.label === "Net income, LTM Sep 2026")).toBeUndefined();
     const fact = facts.find((entry) => entry.label === `${UNITS_INCOME_LABEL}, LTM Sep 2026`)!;
     expect(fact.value).toBe("$684 million");
-    expect(fact.source).toMatchObject({ kind: "derived" });
-    expect("formula" in fact.source! ? fact.source.formula : "").toContain("Net income as filed, 287.2m");
+    expect(fact.source).toMatchObject({ kind: "estimated" });
+    checkEstimate("formula" in fact.source! ? fact.source.formula : "");
   });
 
   it("is marked in the workbook's Comps sheet, with its note after the sheet's other notes and its figure unchanged", async () => {
@@ -195,7 +234,11 @@ describe("TKO's net income on its own Comps tab", () => {
     expect(sheet.cells.get(`E${at!.slice(1)}`)?.value).toBeCloseTo(FROZEN.TKO!.netIncome / 1e6, 6);
     const notes = [...sheet.cells.entries()].filter(([, entry]) => entry.style?.role === "note").map(([ref, entry]) => [ref, String(entry.value)]);
     const last = notes.at(-1)!;
-    expect(last[1]).toBe("[a] TKO: net income including the exchangeable units' share, used for the P / E: 287.2m as filed × 176.54m diluted shares ÷ 74.15m shares other than the units.");
+    expect(last[1]).toContain("[a] TKO");
+    checkEstimate(last[1]!);
+    expect(sheet.cells.get(`G${at!.slice(1)}`)?.style?.role).toBe("estimated");
+    expect(sheet.cells.get(`E${at!.slice(1)}`)?.style?.role).toBe("estimated");
+    expect(findSheet(book, SHEET.dcf).cells.get("A89")?.value).toContain("Est. diluted shares");
     // Nothing is written below the note, and no formula refers to its row.
     const lastRow = Number(last[0].slice(1));
     expect([...sheet.cells.keys()].every((ref) => Number(ref.replace(/^[A-Z]+/, "")) <= lastRow)).toBe(true);
@@ -211,7 +254,7 @@ describe("Carvana's net income", () => {
   it("is labelled and sourced the same way, worked from the 1,706m filed", async () => {
     const { subject, facts } = await built("CVNA", { TKO: served("TKO") });
     expect(subject.netIncome).toBeCloseTo(FROZEN.CVNA!.netIncome, 3);
-    expect(unitsIncomeWords(subject.unitsIncome!)).toBe("1,706.0m as filed × 1,193.70m diluted shares ÷ 739.91m shares other than the units");
+    expect(unitsIncomeWords(subject.unitsIncome!)).toContain("739.91m shares + 453.79m estimated exchangeable units = 1,193.70m estimated diluted shares");
     const fact = facts.find((entry) => entry.label === `${UNITS_INCOME_LABEL}, LTM Sep 2026`)!;
     expect(fact.value).toBe("$2,752 million");
     const { sheets } = comps(await workspace("CVNA", { TKO: served("TKO") }));
@@ -221,7 +264,7 @@ describe("Carvana's net income", () => {
     expect(row(figures, "figures-subject").marks).toEqual(["b"]);
     expect(tape(cell(figures, "figures-subject", NET_INCOME))).toEqual([
       "Net income as filed, millions 1,706.0",
-      "×Diluted shares, units included, millions 1,193.70",
+      "×Estimated diluted shares, millions 1,193.70",
       "÷Shares other than the units, millions 739.91",
     ]);
     expect(Math.round(worked(termsOf(cell(figures, "figures-subject", NET_INCOME))))).toBe(2752);
@@ -239,12 +282,12 @@ describe("TKO as Disney's peer", () => {
     expect(row(figures, "figures-TKO").marks).toEqual(["a"]);
     const income = cell(figures, "figures-TKO", NET_INCOME);
     expect(income.value).toBeCloseTo(FROZEN.TKO!.netIncome / 1e6, 6);
-    expect(formula(income)).toMatch(/^Net income including the exchangeable units' share, used for the P \/ E: /);
+    checkEstimate(formula(income));
     expect(tape(income)[0]).toBe("Net income as filed, millions 287.2");
     expect(Math.round(worked(termsOf(income)))).toBe(Math.round(income.value!));
-    expect(text).toContain("TKO: net income including the exchangeable units' share, used for the P / E: 287.2m as filed × 176.54m diluted shares ÷ 74.15m shares other than the units.");
+    checkEstimate(text);
     expect(cell(sheets.get("comps-peers"), "TKO", PRICE_EARNINGS).value).toBeCloseTo(FROZEN.TKO!.multiples.priceEarnings!, 2);
-    expect(formula(cell(sheets.get("comps-peers"), "TKO", PRICE_EARNINGS))).toContain("including the exchangeable units' share");
+    expect(formula(cell(sheets.get("comps-peers"), "TKO", PRICE_EARNINGS))).toContain("cancels out");
     // Disney itself and Live Nation have no units: no mark, their own words.
     expect(row(figures, "figures-subject").marks).toBeUndefined();
     expect(row(figures, "figures-LYV").marks).toBeUndefined();
@@ -273,18 +316,41 @@ describe("a company and peers without exchangeable units", () => {
 
 it("says the filing's diluted EPS when the latest period is a fiscal year", async () => {
   // Without its quarters the latest period is FY2025, whose filed diluted EPS counts the units: income = EPS × shares.
-  const { subject, facts } = await built("TKO", { DIS: served("DIS") }, (company) => {
+  const { subject, facts, view, inputs, price } = await built("TKO", { DIS: served("DIS") }, (company) => {
     company.ltm.incomeStatement = null;
   });
   const units = subject.unitsIncome!;
   expect(units.epsDiluted).toBe(2.26);
   expect(subject.netIncome).toBeCloseTo(2.26 * units.shares, 3);
-  expect(unitsIncomeWords(units)).toBe("the filing's diluted EPS of $2.26, which counts the units, × 194.01m diluted shares");
+  expect(unitsIncomeWords(units)).toContain("filed diluted EPS of $2.26 × 194.01m diluted shares");
+  expect(unitsIncomeWords(units)).not.toMatch(/cancels out|same earnings|estimated diluted shares/);
+  expect(subject.sources.dilutedShares.kind).toBe("reported");
+  const pe = cell(peerTable(view, inputs, subject, price, () => {}).rows, "subject", PRICE_EARNINGS);
+  expect(formula(pe)).toBe("Share price ÷ filed diluted EPS.");
+  expect(pe.value).toBeCloseTo(price! / 2.26, 9);
   const fact = facts.find((entry) => entry.label.startsWith(UNITS_INCOME_LABEL))!;
   const terms = "terms" in fact.source! ? fact.source.terms! : [];
   expect(Math.round(worked(terms))).toBe(Math.round(subject.netIncome! / 1e6));
   expect(terms.map((t) => `${t.op ?? ""}${t.label} ${t.display}`)).toEqual([
     "Diluted EPS as filed $2.26",
-    "×Diluted shares, units included, millions 194.01",
+    "×Diluted shares, millions 194.01",
   ]);
+});
+
+it("distinguishes the DCF estimate from an analyst edit", async () => {
+  const { subject, price, results, inputs } = await built("TKO", { DIS: served("DIS") });
+  const rows = dcfSummaryRows(results, price, inputs, subject).rows;
+  expect(cell(rows, "shares", 1).source.kind).toBe("estimated");
+  expect(termsOf(cell(rows, "perShare", 1))[1].form).toBe("estimated");
+  const edited = { ...inputs, dcf: { ...inputs.dcf, dilutedShares: 200 } };
+  const after = dcfSummaryRows(results, price, edited, subject).rows;
+  expect(cell(after, "shares", 1).source.kind).toBe("input");
+  expect(termsOf(cell(after, "perShare", 1))[1].form).toBe("input");
+});
+
+it("keeps the share calculation in Excel after removing all peers", async () => {
+  const { book } = await built("TKO", {});
+  const notes = [...findSheet(book, SHEET.comps).cells.values()].map((c) => c.value).join(" ");
+  expect(notes).toContain("74.15m shares + 102.39m estimated exchangeable units = 176.54m estimated diluted shares");
+  expect(notes).toContain("past dilution");
 });

@@ -35,7 +35,7 @@ export type FigureSource =
   /** A share price read from a market data source. */
   | { kind: "market"; source: string; asOf: string }
   /** Derived, but from a line the filings do not state, so it is an estimate. */
-  | { kind: "estimated"; formula: string; caveat: string }
+  | { kind: "estimated"; formula: string; caveat: string; terms?: Term[] }
   | { kind: "input"; basis: string; overrides?: "dcf" | "lbo" }
   /** Something the analyst entered that is not a figure: a name, a date. */
   | { kind: "entry"; note: string }

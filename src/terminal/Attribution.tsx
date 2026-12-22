@@ -125,7 +125,8 @@ function Scenario({ data, side, choose }: { data: AttributionData; side: Side; c
               Saved DCF · WACC {percent(inputs.wacc)}.{" "}
               {inputs.method !== "exitMultiple" && "Terminal growth " + percent(inputs.terminalGrowth) + ". "}
               {inputs.method !== "perpetuity" && "Exit " + number(inputs.exit) + "x. "}Net debt{" "}
-              {money(inputs.debt)}m. Diluted shares {number(inputs.shares, 4)}m.
+              {money(inputs.debt)}m. {inputs.shareEstimate ? "Estimated diluted shares" : "Diluted shares"} {number(inputs.shares, 4)}m.
+              {inputs.shareEstimate && " " + inputs.shareEstimate}
             </p>
             <p>
               Growth shifts two percentage points each year. The largest cost line changes by up to two points,

@@ -30,8 +30,10 @@ export interface UnitsIncome {
   filed: number;
   /** The diluted share count, the exchangeable units included. */
   shares: number;
-  /** The exchangeable units within it. */
+  /** Estimated from past dilution, which may also include other securities. */
   units: number;
+  /** The diluted share count already included the units, so no estimate was added. */
+  unitsAlreadyIncluded?: true;
   /**
    * On a fiscal year's statements, the filing's own diluted EPS, which counts the units already: the figure is it × the
    * shares. Absent when the figure is the filed net income × the shares ÷ the shares other than the units.
@@ -83,16 +85,17 @@ export interface PeerFigures {
  */
 export function unitsIncomeBasis(
   income: Pick<IncomeStatement, "netIncome" | "period" | "epsDiluted"> | null | undefined,
-  count: Pick<ShareCount, "shares" | "exchangeableUnits">,
+  count: Pick<ShareCount, "shares" | "exchangeableUnits" | "unitsAlreadyIncluded">,
 ): UnitsIncome | null {
   const parentIncome = finite(income?.netIncome);
   const shares = count.shares;
   const units = count.exchangeableUnits ?? 0;
   if (parentIncome === null || !(units > 0) || !(shares > units)) return null;
   const filedEps = income?.period === "FY" ? finite(income.epsDiluted) : null;
+  const basis = { filed: parentIncome, shares, units, ...(count.unitsAlreadyIncluded ? { unitsAlreadyIncluded: true as const } : {}) };
   return filedEps !== null && filedEps > 0 && parentIncome > 0
-    ? { filed: parentIncome, shares, units, epsDiluted: filedEps }
-    : { filed: parentIncome, shares, units };
+    ? { ...basis, epsDiluted: filedEps }
+    : basis;
 }
 
 /**

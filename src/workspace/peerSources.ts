@@ -7,7 +7,7 @@
 import { toHistoricalFinancials, type CompanyFinancials } from "@/data/model";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
 import { adjustedFinancials, defaultEbitdaAdjustments } from "./adjustments";
-import { shareCount, strategicHoldings } from "./capital";
+import { estimatedShareSum, shareCount, strategicHoldings } from "./capital";
 import { caveatsFor } from "./caveats";
 import { perShare } from "./format";
 import { unitsIncomeBasis, type UnitsIncome } from "./peers";
@@ -31,14 +31,44 @@ const places = (value: number, digits: number): string =>
 const incomeMillions = (amount: number): string => `${amount < 0 ? "−" : ""}${places(Math.abs(amount / 1e6), INCOME_PLACES)}m`;
 const shareMillions = (count: number): string => `${places(count / 1e6, SHARE_PLACES)}m`;
 
-/** An Up-C's net income, in a label's few words: the figure includes the exchangeable units' share. */
-export const UNITS_INCOME_LABEL = "Net income incl. exchangeable units' share";
+export const UNITS_INCOME_LABEL = "Est. net income incl. units";
+const UNIT_ESTIMATE = "DeepValue estimates exchangeable units from past dilution, which may include other dilutive securities.";
 
-/** How an Up-C's net income comes from the filed figure, in a few words with its figures. */
+/** Short source for a share count displayed without a separate filing panel. */
+export function shareEstimateNote(basis?: UnitsIncome): string | undefined {
+  if (!basis || basis.unitsAlreadyIncluded) return undefined;
+  return estimatedShareSum(basis.shares, basis.units) + " " + UNIT_ESTIMATE;
+}
+
+export function unitsPeWords(basis: UnitsIncome): string {
+  if (basis.epsDiluted !== undefined) return "Share price ÷ filed diluted EPS.";
+  const pe = "Share price ÷ (filed net income ÷ shares excluding units).";
+  // Cancellation requires the same estimated units to be added to both sides.
+  return basis.unitsAlreadyIncluded ? pe : pe + " The estimated unit count cancels out of both P / E and the value per share implied by peer P / E.";
+}
+
+/** Also used as the standalone note in Comps and Excel. */
 export function unitsIncomeWords(basis: UnitsIncome): string {
-  return basis.epsDiluted !== undefined
-    ? `the filing's diluted EPS of ${perShare(basis.epsDiluted)}, which counts the units, × ${shareMillions(basis.shares)} diluted shares`
-    : `${incomeMillions(basis.filed)} as filed × ${shareMillions(basis.shares)} diluted shares ÷ ${shareMillions(basis.shares - basis.units)} shares other than the units`;
+  const shares = shareMillions(basis.shares);
+  const sum = basis.unitsAlreadyIncluded ? "" : estimatedShareSum(basis.shares, basis.units) + " ";
+  if (basis.epsDiluted !== undefined) {
+    return `${sum}Estimated net income uses filed diluted EPS of ${perShare(basis.epsDiluted)} × ${shares} diluted shares.${sum ? " " + UNIT_ESTIMATE : ""}`;
+  }
+  const base = shareMillions(basis.shares - basis.units);
+  return `${sum}Estimated net income = ${incomeMillions(basis.filed)} as filed × ${shares} ÷ ${base}. ${UNIT_ESTIMATE} We assume the same earnings per share for units and existing shares. P / E = ${unitsPeWords(basis)}`;
+}
+
+/** A saved peer may have no sources. Its estimated count must still show the sum. */
+export function unitsSharesSource(shares: number, units: number, basis?: string): FigureSource {
+  return {
+    kind: "estimated",
+    caveat: "Derived share count. " + (basis ? "The added units are an estimate." : UNIT_ESTIMATE),
+    formula: basis ?? estimatedShareSum(shares, units),
+    terms: tape(
+      term("Shares excluding units, millions", (shares - units) / 1e6, "number", "derived", undefined, SHARE_PLACES),
+      term("Estimated units, millions", units / 1e6, "number", "estimated", "+", SHARE_PLACES),
+    ),
+  };
 }
 
 /** What the filed line is, in words: its tag and filing, or how it was derived. */
@@ -48,26 +78,19 @@ const describe = (filed: FigureSource | undefined): string | null =>
     : filed.kind === "document" ? `${filed.fileName}, ${filed.location}`
     : "formula" in filed ? filed.formula : null;
 
-/**
- * An Up-C's net income as the comparables read it: what it is, used for the P / E, and the sum from the filed figure.
- * `filed` is the filed net income's own source, named in the formula; without it (a peer saved without its sources) the
- * figures alone are given. A sum on an estimated line stays an estimate.
- */
+/** Keep the filing reference on the input, never on the estimated total. */
 export function unitsIncomeSource(basis: UnitsIncome, filed?: FigureSource): FigureSource {
   const line = describe(filed);
-  const why = "Net income including the exchangeable units' share, used for the P / E: the diluted shares include the units, whose holders' share of profit the filing puts in noncontrolling interests.";
-  const formula = basis.epsDiluted !== undefined
-    ? `${why} The filing's diluted EPS, ${perShare(basis.epsDiluted)}, counts the units already: × ${shareMillions(basis.shares)} diluted shares, the ${shareMillions(basis.units)} units included. Net income as filed is ${incomeMillions(basis.filed)}${line ? ` (${line})` : ""}.`
-    : `${why} Net income as filed, ${incomeMillions(basis.filed)}${line ? ` (${line})` : ""}, × ${shareMillions(basis.shares)} diluted shares ÷ ${shareMillions(basis.shares - basis.units)} shares other than the ${shareMillions(basis.units)} units.`;
-  if (filed?.kind === "estimated") return { kind: "estimated", formula, caveat: filed.caveat };
-  const form = filed?.kind === "reported" || filed?.kind === "document" ? "reported" as const : "derived" as const;
+  const formula = unitsIncomeWords(basis) + (line ? ` Filed net income: ${incomeMillions(basis.filed)} (${line}).` : "");
+  const form = filed?.kind === "reported" || filed?.kind === "document" ? "reported" : "derived";
+  const shares = basis.unitsAlreadyIncluded
+    ? term("Diluted shares, millions", basis.shares / 1e6, "number", "derived", "×", SHARE_PLACES)
+    : term("Estimated diluted shares, millions", basis.shares / 1e6, "number", "estimated", "×", SHARE_PLACES);
   const terms = basis.epsDiluted !== undefined
-    ? tape(term("Diluted EPS as filed", basis.epsDiluted, "perShare", "reported"),
-      term("Diluted shares, units included, millions", basis.shares / 1e6, "number", "derived", "×", SHARE_PLACES))
+    ? tape(term("Diluted EPS as filed", basis.epsDiluted, "perShare", "reported"), shares)
     : tape(term("Net income as filed, millions", basis.filed / 1e6, "millions", form, undefined, INCOME_PLACES),
-      term("Diluted shares, units included, millions", basis.shares / 1e6, "number", "derived", "×", SHARE_PLACES),
-      term("Shares other than the units, millions", (basis.shares - basis.units) / 1e6, "number", "derived", "÷", SHARE_PLACES));
-  return { kind: "derived", formula, ...(terms ? { terms } : {}) };
+      shares, term("Shares other than the units, millions", (basis.shares - basis.units) / 1e6, "number", "derived", "÷", SHARE_PLACES));
+  return { kind: "estimated", formula, terms, caveat: filed?.kind === "estimated" ? filed.caveat : "DeepValue estimates income for P / E on the same basis as diluted shares." };
 }
 
 type FiledLine = "revenue" | "ebitda" | "operatingIncome" | "netIncome" | "weightedAverageSharesOutDiluted";
@@ -126,8 +149,11 @@ export function peerSources(company: CompanyFinancials, adjusted?: HistoricalFin
   };
 
   const count = shareCount(view, price);
-  const shares: FigureSource =
-    count.method === "treasury" ? { kind: "derived", formula: count.basis } : line("weightedAverageSharesOutDiluted", "The diluted share count");
+  const baseShares = count.method === "weighted" ? line("weightedAverageSharesOutDiluted", "The diluted share count") : null;
+  const reference = baseShares && describe(baseShares);
+  const shares: FigureSource = count.exchangeableUnits > 0 && !count.unitsAlreadyIncluded
+    ? unitsSharesSource(count.shares, count.exchangeableUnits, count.basis + (reference ? ` Starting shares: ${reference}.` : ""))
+    : baseShares ?? { kind: "derived", formula: count.basis };
   // An Up-C's net income is grossed up to its share count, exactly as the comparables read it (peerFigures).
   const units = unitsIncomeBasis(viewIncome, count);
   const netIncome = line("netIncome", "Net income");
