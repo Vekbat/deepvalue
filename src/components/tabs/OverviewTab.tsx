@@ -205,6 +205,8 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
 
     if (quote) {
       const shares = subject.dilutedShares;
+      const shareSource = subject.sources?.dilutedShares;
+      const estimate = shareSource?.kind === "estimated" ? shareSource : null;
       const marketValue = shares !== null ? quote.price * shares : null;
       // One definition of enterprise value at the market price, as on the Comps tab: what ranks ahead of the common equity
       // (net debt, noncontrolling interests, preferred stock) is added. Long-term investments are netted only where they
@@ -235,8 +237,10 @@ export function OverviewTab({ onOpen }: { onOpen: (view: string) => void }) {
           key: "marketValue",
           label: "Equity market value",
           cells: [
-            computed(marketValue !== null ? marketValue / MILLION : null, "millions", "Share price × current diluted shares, including exchangeable units.", undefined,
-              tape(term("Share price", quote.price, "perShare", quote.manual ? "input" : "market"), term("Diluted shares and units, millions", shares !== null ? shares / MILLION : null, "shares", "model", "×")),
+            computed(marketValue !== null ? marketValue / MILLION : null, "millions", estimate
+              ? `Share price × estimated diluted shares. ${estimate.formula}`
+              : "Share price × current diluted shares, including exchangeable units.", undefined,
+              tape(term("Share price", quote.price, "perShare", quote.manual ? "input" : "market"), term(estimate ? "Est. diluted shares, millions" : "Diluted shares and units, millions", shares !== null ? shares / MILLION : null, "shares", estimate ? "estimated" : "model", "×")),
             ),
           ],
         },

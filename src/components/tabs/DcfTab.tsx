@@ -43,7 +43,7 @@ function staleValuation(periodEnd: string, valuationDate: string | null, ratesAs
 }
 
 export function DcfTab() {
-  const { store, notes, results, previousResults, defaults, quote, company, industry, referenceNotes, fieldNotes } = useWorkspace();
+  const { store, subject, notes, results, previousResults, defaults, quote, company, industry, referenceNotes, fieldNotes } = useWorkspace();
   const inputs = useWorkspaceState((state) => state.inputs);
   const previous = useWorkspaceState((state) => state.previous);
   const edit = store.getState().edit;
@@ -62,7 +62,7 @@ export function DcfTab() {
     const tables = (r: WorkspaceResults, i: typeof inputs) => {
       const o = r.dcf[i.activeCase];
       return {
-        summary: dcfSummaryRows(r, marketPrice, i),
+        summary: dcfSummaryRows(r, marketPrice, i, subject),
         projection: dcfProjectionRows(o, r.dcfAssumptions[i.activeCase], projectionStart(company), r.financeArm ?? null),
         wacc: waccRows(i, defaults, o, industry, edit),
         terminal: terminalRows(i, defaults, o, edit),
@@ -79,7 +79,7 @@ export function DcfTab() {
       };
     };
     return { now: tables(results, inputs), before: previous && previousResults ? tables(previousResults, previous) : null };
-  }, [results, previousResults, inputs, previous, defaults, industry, edit, marketPrice, company, quote]);
+  }, [results, previousResults, inputs, previous, defaults, industry, edit, marketPrice, company, quote, subject]);
   const { now, before } = build;
 
   // Rows that rest on an estimated or missing line carry a reference mark, with the note at the exhibit's foot.

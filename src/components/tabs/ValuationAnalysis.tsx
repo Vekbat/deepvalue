@@ -1,5 +1,6 @@
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { displayCurrency, percent, perShare, plain, signedPercent } from "@/workspace/format";
+import { UNITS_INCOME_LABEL } from "@/workspace/peerSources";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import { useValuationLead, valuationCell } from "./useFootballField";
 
@@ -119,6 +120,8 @@ function Trend({ label, values, start, end }: { label: string; values: number[];
 export function ValuationAnalysis({ onOpen, compact = false }: { onOpen: (id: string) => void; compact?: boolean }) {
   const { active, peer, value, lead, subject, dcf, shares, years } = useAnalysis();
   const earnings = lead.multiple === "priceEarnings";
+  const units = subject.unitsIncome;
+  const estimatedShares = units && !units.unitsAlreadyIncluded && (peer || shares === units.shares / 1e6);
   const first = years[0];
   const last = years.at(-1);
   const mm = (amount: number | null, decimals = 0) => plain(amount === null ? null : amount / 1e6, decimals);
@@ -145,7 +148,7 @@ export function ValuationAnalysis({ onOpen, compact = false }: { onOpen: (id: st
                 {line("+ Stock-based compensation", subject.stockCompensation == null ? "Unavailable" : mm(Math.max(subject.stockCompensation, 0)))}
               </>
             )}
-            {line(earnings ? "LTM net income" : "LTM adjusted EBITDA", mm(earnings ? subject.netIncome : subject.ebitda))}
+            {line(earnings ? (units ? UNITS_INCOME_LABEL : "LTM net income") : "LTM adjusted EBITDA", mm(earnings ? subject.netIncome : subject.ebitda))}
             {line(earnings ? "× Peer median P/E" : "× Peer median EV / EBITDA", plain(peer.multiple, 3) + "×")}
             {!earnings && (
               <>
@@ -164,7 +167,7 @@ export function ValuationAnalysis({ onOpen, compact = false }: { onOpen: (id: st
             {line("Equity value", plain(dcf.equityValue), true)}
           </>
         )}
-        {line("÷ Diluted shares (millions)", peer ? mm(shares, 1) : plain(shares, 1))}
+        {line(estimatedShares ? "÷ Est. diluted shares (m)" : "÷ Diluted shares (millions)", peer ? mm(shares, 1) : plain(shares, 1))}
         {line("Implied share price", perShare(value), true)}
       </dl>
       <p className="text-note text-ink-2">Calculated at full precision</p>

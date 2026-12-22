@@ -37,6 +37,7 @@ import { possessive } from "@/workspace/kinds/operating";
 import { ebitdaAdjustmentRows } from "@/workspace/tables/adjustments";
 import { COST_OF_EQUITY_FLOOR_SPREAD, entryFigures, entryOptions, offerPrice, SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
 import type { PrecedentsResult } from "@/engines/precedents/engine";
+import { shareEstimateNote } from "@/workspace/peerSources";
 import type { PeerFigures } from "@/workspace/peers";
 import { headlineOn, type Headline } from "@/workspace/headlineBand";
 import type { CompanyLens } from "@/workspace/lens";
@@ -602,7 +603,9 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[], wit
     FORMAT.millions,
     true,
   );
-  single(R.dilutedShares, "Diluted shares (millions)", settings.dilutedShares, FORMAT.shares);
+  const units = input.subject.unitsIncome;
+  const estimatedShares = units && !units.unitsAlreadyIncluded && settings.dilutedShares === units.shares / 1e6;
+  single(R.dilutedShares, estimatedShares ? "Est. diluted shares (m, see Comps)" : "Diluted shares (millions)", settings.dilutedShares, FORMAT.shares);
   const shares = `${C}${R.dilutedShares}`, equityValue = `${C}${R.equityValue}`, perShare = `${C}${R.perShare}`;
   const price = `${C}${R.sharePrice}`, appValue = `${C}${R.appValue}`;
   computed(R.perShare, "Value per share", `IF(AND(COUNT(${equityValue},${shares})=2,${shares}>0),${equityValue}/${shares},"N/M")`, FORMAT.perShare(), true);
@@ -808,7 +811,12 @@ function buildComps(input: WorkbookInput, headline: Headline, withheld?: string)
   const peers = peerTable(comps, inputs, comps.subject, quote?.price ?? null, noEdit);
   const firstPeer = row + 2;
   row = writeTable(sheet, row, "Peers, their value and their multiples", dollarsBeside(subject.name), peers);
-  if (!linked) return sheet;
+  if (!linked) {
+    // The DCF share input points here even if every peer has been removed.
+    const estimate = shareEstimateNote(subject.unitsIncome);
+    if (estimate) setValue(sheet, `A${row}`, estimate, { role: "note", wrap: true, span: 8 });
+    return sheet;
+  }
 
   const figures = peerFiguresTable(comps, comps.subject);
   const firstFigure = row + 2;
@@ -878,7 +886,7 @@ function buildComps(input: WorkbookInput, headline: Headline, withheld?: string)
     stats.forEach((key, i) => formula(col + peerRow("stat-" + key), `IF(${count}>0,${expressions[i]},"N/M")`, multiple));
   }
 
-  if (withheld) return sourceInputs(sheet, row, comps, firstPeer);
+  if (withheld) return sourceInputs(sheet, row, comps, firstPeer, figures.notes);
   section(sheet, ++row, "Reconciliation with the app at export", 4);
   ["Per share at the median", "App at export", "Current", "Difference"].forEach((name, i) =>
     setValue(sheet, address(i + 1, row + 1), name, { role: "header", align: i ? "right" : "left" }));
@@ -913,11 +921,14 @@ function buildComps(input: WorkbookInput, headline: Headline, withheld?: string)
     label(sheet, 3, "Headline per share at the peer median", { bold: true });
     formula("B3", "C" + valueRow(headline.multiple + "-perShare"), FORMAT.perShare());
   }
-  return sourceInputs(sheet, row, comps, firstPeer);
+  return sourceInputs(sheet, row, comps, firstPeer, figures.notes);
 }
 
-/** The original peer prices beside the editable ones, and how to read the sheet. */
-function sourceInputs(sheet: SheetModel, row: number, comps: WorkbookInput["comps"], firstPeer: number): SheetModel {
+/**
+ * The original peer prices beside the editable ones, and how to read the sheet. The notes the financial inputs' marks
+ * point to come last, below every formula, so a marked row moves no cell any formula reads.
+ */
+function sourceInputs(sheet: SheetModel, row: number, comps: WorkbookInput["comps"], firstPeer: number, notes: ExhibitNote[] = []): SheetModel {
   section(sheet, ++row, "Source inputs at export", 5);
   row++;
   ["Peer", "Period", "Original price", "Quote date", "Source"].forEach((name, i) =>
@@ -934,6 +945,7 @@ function sourceInputs(sheet: SheetModel, row: number, comps: WorkbookInput["comp
   setValue(sheet, `A${row + 1}`, "Peer inputs use the saved or loaded comparables for each stated period. Differences below 0.00000001 per share display as zero.", { role: "note" });
   setValue(sheet, `A${row + 2}`, "Prices drive equity market value. Shares and net claims stay at their exported levels unless edited directly.", { role: "note" });
   setValue(sheet, `A${row + 3}`, "N/M indicates missing inputs, a nonpositive multiple component or too few observations. Valuation methods are fixed at export.", { role: "note" });
+  notes.forEach((note, i) => setValue(sheet, `A${row + 4 + i}`, `[${note.mark}] ${String(note.text)}`, { role: "note", wrap: true, span: 8 }));
   return sheet;
 }
 

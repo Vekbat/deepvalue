@@ -6,9 +6,9 @@
 
 import type { CompanyFinancials } from "@/data/model";
 import type { Peer, Subject, TradingMetrics } from "@/engines/comps/engine";
-import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
+import { latest, type HistoricalFinancials, type IncomeStatement } from "@/engines/shared/financials";
 import { adjustedFinancials, defaultEbitdaAdjustments } from "./adjustments";
-import { industrialDebt, minorityClaim, shareCount, strategicHoldings } from "./capital";
+import { industrialDebt, minorityClaim, shareCount, strategicHoldings, type ShareCount } from "./capital";
 import type { PeerSources } from "./peerSources";
 import generatedPeers from "@/data/universe/peers.json";
 import { insurancePortfolio, isManagedCare } from "./lens";
@@ -18,6 +18,32 @@ const GENERATED_PEERS = generatedPeers as Record<string, { group: string; ticker
 
 const finite = (value: number | null | undefined): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
+
+/**
+ * How an Up-C's net income is put on the basis of its share count, which holds the units the noncontrolling holders can
+ * exchange for shares (TKO, Carvana): the net income the comparables read includes the units' share of profit, so the
+ * P / E has one ownership basis. Recorded beside the figure so every surface can say what it is and how it comes from
+ * the filed figure.
+ */
+export interface UnitsIncome {
+  /** Net income as filed: the parent's, without the units' share, which the filing puts in noncontrolling interests. */
+  filed: number;
+  /** The diluted share count, the exchangeable units included. */
+  shares: number;
+  /** Estimated from past dilution, which may also include other securities. */
+  units: number;
+  /** The diluted share count already included the units, so no estimate was added. */
+  unitsAlreadyIncluded?: true;
+  /**
+   * On a fiscal year's statements, the filing's own diluted EPS, which counts the units already: the figure is it × the
+   * shares. Absent when the figure is the filed net income × the shares ÷ the shares other than the units.
+   */
+  epsDiluted?: number;
+}
+
+/** The net income an Up-C's figures carry, from its basis: exactly as peerFigures computes it. */
+export const unitsIncomeValue = (basis: UnitsIncome): number =>
+  basis.epsDiluted !== undefined ? basis.epsDiluted * basis.shares : basis.filed * (basis.shares / (basis.shares - basis.units));
 
 /** The latest twelve months of earnings and the latest balance sheet, as plain figures in dollars. */
 export interface PeerFigures {
@@ -29,6 +55,8 @@ export interface PeerFigures {
   ebitda: number | null;
   ebit: number | null;
   netIncome: number | null;
+  /** Set only for an Up-C: net income includes the exchangeable units' share, and this is how it comes from the filing. */
+  unitsIncome?: UnitsIncome;
   /** Stock-based compensation over the same period, positive: added back when multiples are read before it. */
   stockCompensation?: number | null;
   /**
@@ -46,6 +74,28 @@ export interface PeerFigures {
   dilutedShares: number | null;
   /** The filing or formula behind each figure, when it has been worked out. */
   sources?: PeerSources;
+}
+
+/**
+ * An Up-C's net income basis, or null for any other company. Its count holds the exchangeable units, whose holders'
+ * share of profit sits in noncontrolling interests: the earnings beside that count are the parent's grossed up to every
+ * share and unit, so P/E has one ownership basis. On a fiscal year's statements the filing's own diluted EPS has the
+ * units' profit in it on the company's own bridge (TKO's $2.26 for 2025, Carvana's $8.45): that is used, so P/E is the
+ * price over it; the twelve months, summed from quarters, are grossed up as above.
+ */
+export function unitsIncomeBasis(
+  income: Pick<IncomeStatement, "netIncome" | "period" | "epsDiluted"> | null | undefined,
+  count: Pick<ShareCount, "shares" | "exchangeableUnits" | "unitsAlreadyIncluded">,
+): UnitsIncome | null {
+  const parentIncome = finite(income?.netIncome);
+  const shares = count.shares;
+  const units = count.exchangeableUnits ?? 0;
+  if (parentIncome === null || !(units > 0) || !(shares > units)) return null;
+  const filedEps = income?.period === "FY" ? finite(income.epsDiluted) : null;
+  const basis = { filed: parentIncome, shares, units, ...(count.unitsAlreadyIncluded ? { unitsAlreadyIncluded: true as const } : {}) };
+  return filedEps !== null && filedEps > 0 && parentIncome > 0
+    ? { ...basis, epsDiluted: filedEps }
+    : basis;
 }
 
 /**
@@ -74,20 +124,9 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
       : finite(sheet?.netDebt);
   const count = shareCount(financials, price);
   const shares = count.shares;
-  // An Up-C's count holds the exchangeable units, whose holders' share of profit sits in noncontrolling interests: the
-  // earnings beside that count are the parent's grossed up to every share and unit, so P/E has one ownership basis.
   const parentIncome = finite(income?.netIncome);
-  const units = count.exchangeableUnits ?? 0;
-  // On a fiscal year's statements the filing's own diluted EPS has the units' profit in it on the company's own bridge
-  // (TKO's $2.26 for 2025, Carvana's $8.45): that is used, so P/E is the price over it; the twelve months, summed from
-  // quarters, are grossed up as above.
-  const filedEps = income?.period === "FY" ? finite(income.epsDiluted) : null;
-  const netIncome =
-    parentIncome !== null && units > 0 && shares > units
-      ? filedEps !== null && filedEps > 0 && parentIncome > 0
-        ? filedEps * shares
-        : parentIncome * (shares / (shares - units))
-      : parentIncome;
+  const unitsIncome = unitsIncomeBasis(income, count);
+  const netIncome = unitsIncome ? unitsIncomeValue(unitsIncome) : parentIncome;
   const minorities = minorityClaim(financials, price !== null && shares > 0 ? price * shares : null);
   const otherClaims =
     minorities.value +
@@ -105,6 +144,7 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
     ebitda: finite(income?.ebitda),
     ebit: finite(income?.operatingIncome),
     netIncome,
+    ...(unitsIncome ? { unitsIncome } : {}),
     stockCompensation: stockCompensation === null ? null : Math.abs(stockCompensation),
     netDebtAndOtherClaims: netDebt === null ? null : netDebt + otherClaims,
     longTermInvestments: debt !== null ? longTermInvestments : 0,
