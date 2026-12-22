@@ -96,7 +96,7 @@ const deciding = z.literal(DECIDING_EFFORT);
  * ran at the deciding effort, and nothing in it may say otherwise: a request at another effort, or a comparison run.
  */
 export const PendingBatchRecord = z.object({
-  schema: z.literal(1), run: z.string(), attempt: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/), submitted: z.iso.datetime(),
+  schema: z.literal(1), probe: z.literal(true).optional(), run: z.string(), attempt: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/), submitted: z.iso.datetime(),
   model: z.string(), effort: deciding, compare: foreign,
   created: z.literal("yes"), inputFile: z.string().min(1), batch: z.string().regex(/^batch_[A-Za-z0-9]+$/), status: z.string().nullable(),
   requests: z.array(z.object({ id: z.string(), ticker: z.string(), planted: z.boolean(), ceiling: money, digest: z.string().regex(/^[a-f0-9]{64}$/),

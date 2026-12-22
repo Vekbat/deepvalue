@@ -126,7 +126,7 @@ export function collectionPrice(recorded: Price | null | undefined): Price {
 export const REVIEWER_MAX_OUTPUT = 25_000;
 
 /** One token per byte of the schema, and a thousand for the request's framing (roles, tool and format wrappers). */
-const overhead = (schema: unknown) => Buffer.byteLength(JSON.stringify(schema), "utf8") + 1000;
+export const overhead = (schema: unknown) => Buffer.byteLength(JSON.stringify(schema), "utf8") + 1000;
 
 export const DEFAULT_RUN_CAP = 100;
 export const DEFAULT_MONTH_CAP = 120;
