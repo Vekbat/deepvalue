@@ -62,6 +62,19 @@ export function unitsIncomeSource(basis: UnitsIncome, filed?: FigureSource): Fig
   return { kind: "derived", formula, ...(terms ? { terms } : {}) };
 }
 
+type FiledLine = "revenue" | "ebitda" | "operatingIncome" | "netIncome" | "weightedAverageSharesOutDiluted";
+
+/**
+ * A line of the company's latest twelve months (else its latest fiscal year) as filed: its tag and filing, how it was
+ * derived, or why it is estimated or missing. An Up-C's net income as filed, before the units' share, is this line.
+ */
+export function filedLineSource(company: CompanyFinancials, key: FiledLine, label: string, caveats = caveatsFor(company, [])): FigureSource {
+  const income = company.ltm.incomeStatement ?? company.annual.incomeStatements.at(-1) ?? null;
+  const value = income?.[key] ?? null;
+  return figureSource(company, value, `${label} is not available from ${company.identity.name}'s filings for this period.`,
+    estimateNote(caveats, key === "operatingIncome" ? "operatingIncome" : key, value, income));
+}
+
 /**
  * Where each figure the comparables read comes from. `adjusted` is the
  * company's statements as the models read them (EBITDA adjusted); by default,
@@ -75,10 +88,7 @@ export function peerSources(company: CompanyFinancials, adjusted?: HistoricalFin
   const sheet = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1) ?? null;
   const name = company.identity.name;
 
-  const line = (key: "revenue" | "ebitda" | "operatingIncome" | "netIncome" | "weightedAverageSharesOutDiluted", label: string): FigureSource => {
-    const value = income?.[key] ?? null;
-    return figureSource(company, value, `${label} is not available from ${name}'s filings for this period.`, estimateNote(caveats, key === "operatingIncome" ? "operatingIncome" : key, value, income));
-  };
+  const line = (key: FiledLine, label: string): FigureSource => filedLineSource(company, key, label, caveats);
 
   const netDebt = sheet?.netDebt ?? null;
   const carried = estimateNote(caveats, "netDebt", netDebt, income);
