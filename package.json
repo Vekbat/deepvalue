@@ -17,6 +17,7 @@
     "memos:refresh": "npm run memos:check -- --write",
     "memos:stale": "node --conditions=react-server --import tsx scripts/briefs.ts --stale",
     "memos:replay": "node --conditions=react-server --import tsx scripts/memos/run.ts replay",
+    "memos:inspect": "node --conditions=react-server --import tsx scripts/memos/inspect.ts",
     "test:watch": "vitest",
     "goldens:capture": "UPDATE_GOLDENS=1 vitest run tests/engines",
     "demo:capture": "tsx --env-file=.env.local scripts/capture-demo.ts",
