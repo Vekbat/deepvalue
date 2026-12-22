@@ -11,11 +11,11 @@
 // =============================================================================
 
 import {
-  inWords, memoAtoms, memoInputFor, type MemoWorkspace, scaleOf, slotsIn,
+  decimalsOf, inWords, memoAtoms, memoInputFor, type MemoWorkspace, scaleOf, shownValue, slotsIn,
   type Absent, type Atom, type AtomRange, type Basis, type MemoAtoms, type NumberAtom, type Refusal,
 } from "./memoAtoms";
 import type { MemoFactsInput } from "./memoFacts";
-
+import { percent } from "./format";
 
 // ── Size words ──────────────────────────────────────────────────────────────
 
@@ -295,18 +295,58 @@ export function memoEvidence(kind: string, input: MemoFactsInput | null): MemoEv
   const atoms = memoAtoms(kind, input);
   if (!atoms.ok) return atoms;
   try {
-    return memoRelations(atoms);
+    return memoRelations(input ? withEntryPrice(atoms, input) : atoms);
   } catch {
     return { ok: false, refused: { code: "invalid-input", reason: "Could not verify this company's comparisons." } };
   }
+}
+
+const ENTRY_PREMIUM = "lbo.entryPremium";
+
+/**
+ * What the sponsor pays, stated: its returns are earned from the modelled entry price, which in a public buyout is the
+ * share price plus a premium. Without it "a sponsor paying today's price would earn {lbo.irr.base}" reads as true.
+ */
+function withEntryPrice(given: MemoAtoms, { inputs: { deal } }: MemoFactsInput): MemoAtoms {
+  const entry = given.atoms.find((atom) => atom.key === "lbo.entryMultiple");
+  const { premiumPct: premium } = deal;
+  if (!entry || deal.entryMode !== "premium" || deal.sharePrice === null || !Number.isFinite(premium)) return given;
+  const text = percent(Math.abs(premium));
+  const shown = shownValue(text, "percent")!;
+  const atom: NumberAtom = {
+    key: ENTRY_PREMIUM, label: "Buyout entry price against the share price", phrase: `the buyout entry price's ${premium < 0 ? "discount" : "premium"} to the share price`,
+    text, unit: "percent", measure: "entry-premium", period: "entry", basis: "buyout", source: entry.source, value: Math.abs(premium), shown, decimals: decimalsOf(text),
+  };
+  const at = shown === 0 ? "at the share price itself" : `at a price {${atom.key}} ${premium < 0 ? "below" : "above"} the share price`;
+  const statement = `The sponsor's returns assume buying the company ${at}, or {${entry.key}} EBITDA${shown === 0 ? "" : ", and not at the share price"}.`;
+  return {
+    ...given,
+    atoms: [...given.atoms, ...(shown === 0 ? [] : [atom])],
+    statements: [...given.statements, { key: "statement.entryPrice", kind: "entry-price", text: statement, atoms: slotsIn(statement), from: { label: atom.label, value: text } }],
+  };
 }
 
 /** What memoRelations adds to the atoms: dropped from its input, so running it on its own output changes nothing. */
 const DERIVED_ATOMS = new Set(["dcf.waccGap.closed"]);
 const DERIVED_RANGES = new Set(["dcf.cases", "dcf.waccRange"]);
 
+/**
+ * The atoms the valuation runs on. The DCF tab always holds an exit multiple, but it moves nothing unless the terminal
+ * value uses one: given as a fact, memos argued from it ("the exit multiple the DCF relies on").
+ */
+function inUse(given: MemoAtoms): MemoAtoms {
+  const method = given.statements.find((s) => s.kind === "terminal-method");
+  if (!method || /exit multiple/i.test(method.text) || !given.atoms.some((a) => a.key === "dcf.exitMultiple")) return given;
+  return {
+    ...given,
+    atoms: given.atoms.filter((a) => a.key !== "dcf.exitMultiple"),
+    absent: [...given.absent, { key: "dcf.exitMultiple", reason: "The DCF's terminal value does not use an exit multiple, so it is no part of the valuation." }],
+  };
+}
+
 /** The relations and watch items over a company's atoms. Pure in the atoms alone. */
-export function memoRelations(given: MemoAtoms): MemoEvidence {
+export function memoRelations(all: MemoAtoms): MemoEvidence {
+  const given = inUse(all);
   const atoms = new Map<string, Atom>(given.atoms.filter((atom) => !DERIVED_ATOMS.has(atom.key)).map((atom) => [atom.key, atom]));
   const ranges = given.ranges.filter((range) => !DERIVED_RANGES.has(range.key));
   const relations = new Map<string, Relation>();
@@ -552,12 +592,14 @@ export function memoPrompt(e: MemoEvidence): string {
   const statements = new Map(e.statements.map((s, i) => [s.key, "S" + (i + 1)]));
   const slots = (text: string) => text.replace(/\{([^}]+)\}/g, (_, key) => "{" + facts.get(key) + "}");
   const ids = (keys: string[]) => keys.map((k) => facts.get(k)).join(",");
+  const entry = facts.get(ENTRY_PREMIUM);
   return [
     "Facts in USD. DCF and company EBITDA use model adjustments. Deal EBITDA excludes stock compensation. Peer EBITDA " +
       (e.beforeStockComp ? "excludes" : "includes") + " stock compensation. Implied rates hold every year, all other assumptions fixed.",
     ...e.atoms.map((a) => `${facts.get(a.key)} ${slots(a.phrase)} = ${a.text}` +
       (a.basis === "dcf-ex-finance-arm" ? (a.measure === "ebitda-margin" ? " (ex finance arm, consolidated revenue)" : " (ex finance arm)") : "") +
-      (a.sample ? " n={" + facts.get(a.sample.countKey) + "}" : "") + (a.key.startsWith("deals.premium.value") ? " (own price plus premium)" : "")),
+      (a.sample ? " n={" + facts.get(a.sample.countKey) + "}" : "") + (a.key.startsWith("deals.premium.value") ? " (own price plus premium)" : "") +
+      (entry && (a.key.startsWith("lbo.irr.") || a.key === "lbo.moic") ? " (from the entry price, not the share price)" : "")),
     "Statements",
     ...e.statements.map((s) => statements.get(s.key) + " " + slots(s.text)),
     "Relations. Only * can explain a price gap. Require listed S caveats.",

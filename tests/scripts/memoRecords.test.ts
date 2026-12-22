@@ -1,8 +1,7 @@
 // Which lane records the status and the collect step read: only this repository's memo lane runs on main, every
 // page of GitHub's listings, and only records that pass their schema and name their own run. run.ts is driven with
 // a fake `gh` (canned API pages and artifacts) and a fake `fetch` for the OpenAI Batch API: no network, no key.
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -16,14 +15,12 @@ import type { ReviewBatchClient } from "../../scripts/memos/providers/openai";
 import { latestResult, pendingArtifact, pendingBatches, ResultRecord, resultArtifact } from "../../scripts/memos/records";
 import { upCents } from "../../scripts/memos/budget";
 import { approve, config, KEYS, mockDrafter, NAMES, reject, requestIdOf, REVIEW_SNAPSHOT, SAVED, staleList } from "../helpers/memoLane";
+import { CLOCK_NOW as NOW, fakeGitHub, MONTH, REPO, runStep } from "../helpers/memoRun";
 import { REWRITTEN_MEMOS } from "../../scripts/memos/allowed.mjs";
 import type { Verdict } from "../../scripts/memos/review";
 
-const REPO = "Vekbat/deepvalue";
 // Every step here, in this process and in run.ts, reads one fixed clock (tests/helpers/fixedClock.mjs), whatever the real date.
-const NOW = Date.parse("2026-12-18T15:00:00Z");
 const testNow = () => new Date(NOW);
-const MONTH = "2026-12";
 const run = (id: number, artifacts: string[], extra: Partial<LedgerRun> = {}): LedgerRun & { live?: string[] } =>
   ({ id, attempts: 1, created: `2026-12-${String(10 + (id % 10)).padStart(2, "0")}T10:00:00Z`, lane: [], artifacts, main: true, ...extra });
 
@@ -86,71 +83,6 @@ describe("memo lane: which run's record is read", () => {
 });
 
 // --- run.ts against a fake GitHub and a fake OpenAI -----------------------------------------------------------------
-
-/** A `gh` that answers `gh api <path>` from files and `gh run download` from folders, and nothing else. */
-function fakeGitHub(root: string) {
-  const bin = join(root, "bin");
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, "gh"), `#!/bin/sh
-D="${root}/gh"
-if [ "$1" = api ]; then
-  key=$(printf '%s' "$2" | tr '/?&=%' '_____')
-  [ -f "$D/api/$key" ] || { echo "no fixture for $2" >&2; exit 1; }
-  cat "$D/api/$key"; exit 0
-fi
-if [ "$1" = run ] && [ "$2" = download ]; then
-  r="$3"; shift 3
-  while [ $# -gt 0 ]; do case "$1" in -n) n="$2"; shift 2;; -D) d="$2"; shift 2;; *) shift;; esac; done
-  [ -d "$D/artifacts/$r/$n" ] || exit 1
-  mkdir -p "$d"; cp -R "$D/artifacts/$r/$n/." "$d/"; exit 0
-fi
-exit 1
-`, { mode: 0o700 });
-  const api = (path: string, body: unknown) => {
-    mkdirSync(join(root, "gh", "api"), { recursive: true });
-    writeFileSync(join(root, "gh", "api", path.replace(/[/?&=%]/g, "_")), JSON.stringify(body));
-  };
-  const artifact = (runId: number, name: string, files: Record<string, unknown>) => {
-    const into = join(root, "gh", "artifacts", String(runId), name);
-    mkdirSync(into, { recursive: true });
-    for (const [file, value] of Object.entries(files)) writeFileSync(join(into, file), JSON.stringify(value));
-  };
-  /** The workflow's runs since the ledger window opens, in pages of 100, each with its jobs and artifacts. */
-  const runs = (list: { id: number; created: string; branch?: string; fork?: boolean; attempts?: number; artifacts: string[] }[]) => {
-    const since = encodeURIComponent(">=" + windowStartOf(MONTH));
-    const pages = Math.max(1, Math.ceil(list.length / 100));
-    for (let page = 1; page <= pages; page++) {
-      api(`repos/${REPO}/actions/workflows/memos.yml/runs?created=${since}&per_page=100&page=${page}`, { total_count: list.length,
-        workflow_runs: list.slice((page - 1) * 100, page * 100).map((r) => ({ id: r.id, run_attempt: r.attempts ?? 1, path: ".github/workflows/memos.yml", created_at: r.created,
-          head_branch: r.branch ?? "main", repository: { full_name: REPO }, head_repository: { full_name: r.fork ? "someone/deepvalue" : REPO } })) });
-    }
-    for (const r of list) {
-      api(`repos/${REPO}/actions/runs/${r.id}/jobs?filter=all&per_page=100&page=1`, { total_count: 0, jobs: [] });
-      api(`repos/${REPO}/actions/runs/${r.id}/artifacts?per_page=100&page=1`, { total_count: r.artifacts.length,
-        artifacts: r.artifacts.map((name, n) => ({ id: r.id * 100 + n, name, expired: false, workflow_run: { id: r.id } })) });
-    }
-  };
-  return { bin, api, artifact, runs };
-}
-
-/** Thirty-five days before the month: GitHub re-runs a run up to 30 days after it was created, under that date. */
-function windowStartOf(month: string): string {
-  const [year, m] = month.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(year, m - 1, 1) - 35 * 86_400_000).toISOString().slice(0, 10);
-}
-
-const CLOCK = join(process.cwd(), "tests/helpers/fixedClock.mjs");
-
-function runStep(root: string, bin: string, step: string[], env: Record<string, string> = {}) {
-  const out = spawnSync(process.execPath, ["--conditions=react-server", "--import", "tsx", "--import", CLOCK, ...(env.FETCH_MOCK ? ["--import", env.FETCH_MOCK] : []),
-    "scripts/memos/run.ts", ...step], {
-    encoding: "utf8", timeout: 120_000,
-    env: { NODE_ENV: "test", FAKE_NOW: new Date(NOW).toISOString(), PATH: `${bin}:${process.env.PATH}`, HOME: root, MEMO_LANE_DIR: join(root, "lane"), GITHUB_OUTPUT: join(root, "output"),
-      GITHUB_STEP_SUMMARY: join(root, "summary"), GITHUB_REPOSITORY: REPO, GITHUB_RUN_ID: "400", GITHUB_RUN_ATTEMPT: "1", ...env },
-  });
-  const read = (name: string) => { try { return readFileSync(join(root, name), "utf8"); } catch { return ""; } };
-  return { out, output: read("output"), summary: read("summary"), lane: (name: string) => JSON.parse(readFileSync(join(root, "lane", name), "utf8")) };
-}
 
 const resultFor = (id: number, reasons: string[]) => ({
   schema: 1, decision: "none", reasons, memos: [], planted: [], run: String(id), base: "abc",
@@ -260,7 +192,7 @@ describe("memo lane: the collect step", () => {
   /** The find part with the fake GitHub and no key, then the read part with the fake OpenAI and a `gh` that only records being called. */
   function collect(root: string, bin: string, env: Record<string, string>) {
     env = { ...ON, ...env };
-    const find = runStep(root, bin, ["collect", "find"], { STALE_FILE: env.STALE_FILE!, DEEPVALUE_MEMO_AI: env.DEEPVALUE_MEMO_AI ?? "", DEEPVALUE_STOP: env.DEEPVALUE_STOP ?? "" });
+    const find = runStep(root, bin, ["collect", "find"], { STALE_FILE: env.STALE_FILE!, DEEPVALUE_MEMO_AI: env.DEEPVALUE_MEMO_AI ?? "", DEEPVALUE_STOP: env.DEEPVALUE_STOP ?? "", MEMO_MODE: env.MEMO_MODE ?? "" });
     expect(find.out.status, find.out.stderr).toBe(0);
     if (find.output !== "mode=read\n") return { find, read: null };
     rmSync(join(root, "output"));
@@ -299,6 +231,21 @@ describe("memo lane: the collect step", () => {
     expect(step.summary).toContain("**Memo lane: collected review batch batch_77** from run 200");
     expect(find.out.stderr + find.out.stdout + step.out.stderr + step.out.stdout + step.summary).not.toContain("sk-test");
   }, 120_000);
+
+  it("does not collect the lane's own batch in a run dispatched as a probe, which could not propose its memos", async () => {
+    const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
+    const gh = fakeGitHub(root);
+    const left = await pendingRun("completed");
+    const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
+    gh.runs([{ id: 200, created: `${MONTH}-02T10:00:00Z`, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
+    gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
+    writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
+    const { find, read } = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), MEMO_MODE: "probe" });
+    expect(read).toBeNull();
+    expect(find.output).toBe("mode=wait\n");
+    expect(find.summary).toContain("**Memo probe: not started.** Run 200 left a review batch of the lane's own running.");
+    expect(existsSync(join(root, "lane", "collecting.json"))).toBe(false);
+  }, 60_000);
 
   it("never trusts a pending record that was changed after its run: lowered spend, a lowered price, ceilings moved between requests and an edited draft all wait", async () => {
     const left = await pendingRun("completed");

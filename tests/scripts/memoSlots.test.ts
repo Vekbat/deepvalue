@@ -12,11 +12,11 @@ vi.mock("server-only", () => ({}));
 
 import { memoPrompt, type MemoEvidence } from "@/workspace/memoRelations";
 import {
-  applyEdits, checkSentences, checkSlotDraft, evidenceDigest, limitations, renderKeyed, retryProblems, SLOT_SHAPE, slotIds, slotView,
+  applyEdits, checkSentences, checkSlotDraft, EDITED_SHAPE, evidenceDigest, limitations, renderKeyed, retryProblems, SLOT_SHAPE, slotIds, slotView,
   type KeyedMemo, type SlotDraft, type SlotEdit, type SlotResult,
 } from "../../scripts/memos/slots";
-import { shapeProblems } from "../../scripts/memos/checks";
-import { AMAT, BAX, draft, frozen, host, read, view, withParagraph } from "./fixtures/memoSlots";
+import { SHAPE, shapeProblems } from "../../scripts/memos/checks";
+import { AMAT, BAX, draft, frozen, host, read, view, withParagraph, wrongEdit } from "./fixtures/memoSlots";
 
 const rules = (r: Pick<SlotResult, "problems">) => [...new Set(r.problems.map((p) => p.rule))].sort();
 const at = (r: SlotResult) => r.problems.map((p) => `${p.rule} @ ${p.where}`).sort();
@@ -238,11 +238,19 @@ describe("shape, length and what is refused before anything parses it (decision 
     expect(cut.words!).toBeLessThan(SLOT_SHAPE.minWords);
     expect(cut.problems).toEqual([]);
     expect(shapeProblems(cut.memo!)).toEqual([]);
-    // 300 words in all is not enough: a published memo has 300 in its sections, and both checkers count them alike.
-    const under = without("s4.p1.3", "s4.p1.4", "s3.p2.1", "s3.p2.2");
-    expect(under.words!).toBeGreaterThanOrEqual(SLOT_SHAPE.minWordsSaved);
+    // The two floors: 300 words in a draft's paragraphs, 240 in what a review leaves, and both checkers count them alike.
+    expect([SHAPE.minWords, EDITED_SHAPE.words]).toEqual([300, 240]);
+    const body = (r: SlotResult) => r.memo!.sections.flatMap((x) => x.paragraphs).join(" ").split(/\s+/).length;
+    const between = without("s4.p1.3", "s4.p1.4", "s3.p2.1", "s3.p2.2");
+    expect(body(between)).toBeLessThan(SHAPE.minWords);
+    expect(body(between)).toBeGreaterThanOrEqual(EDITED_SHAPE.words);
+    expect(between.problems).toEqual([]);
+    expect(shapeProblems(between.memo!)).not.toEqual([]);
+    const ids = checkSlotDraft(host, AMAT).sentences.filter((x) => !x.locked && /^s[1-4]\.p2\./.test(x.id)).map((x) => x.id);
+    const under = without(...ids, "s4.p1.3", "s4.p1.4");
+    expect(body(under)).toBeLessThan(EDITED_SHAPE.words);
     expect(under.problems.map((p) => p.rule)).toEqual(["length"]);
-    expect(under.problems[0]!.detail).toBe(`${shapeProblems(under.memo!)[0]}.`);
+    expect(under.problems[0]!.detail).toBe(`${shapeProblems(under.memo!, EDITED_SHAPE)[0]}.`);
     // Longer caveats are longer statements, not more words.
     expect(checkSlotDraft({ ...host, caveats: [...host.caveats, "[S8]"] }, AMAT).words).toBe(words);
   });
@@ -358,7 +366,7 @@ describe("real first drafts", () => {
   });
 
   it("tells the reviewer the sentence, the reason and the evidence beside it", () => {
-    const flag = checkSlotDraft(drafts.CARR, view("CARR")).flags.find((f) => f.reasons.some((r) => r.rule === "comparison"))!;
+    const flag = checkSlotDraft(drafts.CIEN, view("CIEN")).flags.find((f) => f.reasons.some((r) => r.rule === "comparison"))!;
     expect(flag).toMatchObject({ id: expect.stringMatching(/^s\d\.p\d\.\d$/), where: expect.stringMatching(/^section/) });
     expect(flag.sentence).not.toMatch(/[{}[\]]/);
     expect(flag.slotted).toMatch(/\{F\d+\}/);
@@ -425,7 +433,9 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
   it("narrows a sentence with no figure in its own words, and one with a figure only by whole clauses at its end", () => {
     expect(sentence("s2.p2.1").slotted).toBe("The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}, so the forecast assumes no margin gain.");
     // "so the forecast assumes no margin gain" carries a "no": what limits a claim is never dropped.
-    expect(rules(edit({ id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}." }))).toEqual(["edit"]);
+    const cut = edit({ id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}." });
+    expect(cut.automatic).toMatchObject([{ id: "s2.p2.1", where: "section 2 paragraph 2", sentence: sentence("s2.p2.1").rendered, why: expect.stringMatching(/^Its replacement was refused: \[edit\]/) }]);
+    expect(wrongEdit(original, cut)).toBe("deleted");
     const two = checkSlotDraft(withParagraph("The base-case final-year EBITDA margin is {F17}, and the LTM EBITDA margin is {F3}."), AMAT);
     const r = applyEdits(two.keyed!, [{ id: "s3.p2.1", action: "replace", text: "The base-case final-year EBITDA margin is {F17}." }], AMAT);
     expect(r.problems).toEqual([]);
@@ -446,10 +456,20 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
     ["a second sentence", { id: "s2.p2.1", action: "replace", text: "The forecast assumes no margin gain. The base-case final-year EBITDA margin is {F17}." }],
     ["a question", { id: "s2.p2.1", action: "replace", text: "Is the base-case final-year EBITDA margin of {F17} below the LTM EBITDA margin of {F3}?" }],
     ["no text", { id: "s2.p2.1", action: "replace" }],
+  ])("never lets %s stand: the sentence goes instead", (_, one) => {
+    const r = edit(one);
+    expect(wrongEdit(original, r)).toBe("deleted");
+    expect(r.automatic[0]!.id).toBe(one.id);
+    expect(r.sentences.some((s) => s.rendered === sentence(one.id).rendered)).toBe(false);
+  });
+
+  it.each<[string, SlotEdit]>([
     ["a sentence that is not there", { id: "s9.p9.9", action: "delete" }],
     ["another action", { id: "s2.p2.1", action: "rewrite" as SlotEdit["action"], text: "x" }],
     ["a caveat, which code prints", { id: "c1", action: "delete" }],
     ["the whole headline", { id: "headline", action: "delete" }],
+    ["a headline with a figure of its own", { id: "headline", action: "replace", text: "The price is $400" }],
+    ["a heading turned into a question", { id: "s1.h", action: "replace", text: "Is the price right?" }],
   ])("refuses %s", (_, one) => expect(edit(one).ok).toBe(false));
 
   it("one edit for each sentence, and no more edits than a memo has sentences", () => {
@@ -460,8 +480,41 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
   it("does not leave a sentence pointing back at a deleted one", () => {
     const memo = checkSlotDraft(withParagraph("The base-case DCF value per share is {F23}. It is well below the price."), AMAT);
     expect(memo.problems).toEqual([]);
-    expect(rules(applyEdits(memo.keyed!, [{ id: "s3.p2.1", action: "delete" }], AMAT))).toEqual(["edit"]);
-    expect(applyEdits(memo.keyed!, [{ id: "s3.p2.1", action: "delete" }, { id: "s3.p2.2", action: "delete" }], AMAT).problems.map((p) => p.rule)).toEqual(["shape"]); // now an empty paragraph
+    const r = applyEdits(memo.keyed!, [{ id: "s3.p2.1", action: "delete" }], AMAT);
+    expect(r.problems).toEqual([]);
+    expect(r.automatic).toEqual([{ id: "s3.p2.2", where: "section 3 paragraph 2", sentence: "It is well below the price.", why: "It refers back to a sentence that is gone or cut." }]);
+    // The paragraph is empty now, and its section keeps the other: code drops it.
+    expect(r.memo!.sections.map((x) => x.paragraphs.length)).toEqual([2, 2, 1, 2]);
+    expect(applyEdits(memo.keyed!, [{ id: "s3.p2.1", action: "delete" }, { id: "s3.p2.2", action: "delete" }], AMAT)).toMatchObject({ ok: true, automatic: [], memo: r.memo });
+  });
+
+  it("drops an emptied paragraph while its section keeps another, and never a section's last or the summary", () => {
+    const all = (part: string) => original.sentences.filter((x) => x.id.startsWith(`${part}.`)).map((x): SlotEdit => ({ id: x.id, action: "delete" }));
+    const open = original.sentences.filter((x) => x.locked).map((x) => x.id);
+    const first = ["s2.p1", "s3.p1", "s4.p1"].find((part) => !open.some((id) => id.startsWith(part)))!;
+    const r = edit(...all(first));
+    expect(r.problems).toEqual([]);
+    expect(r.keyed!.sections[Number(first[1]) - 1]!.paragraphs).toEqual([keyed.sections[Number(first[1]) - 1]!.paragraphs[1]]);
+    // The shorter memo reads back as a saved one, and never as a writer's draft.
+    expect(checkSlotDraft(r.keyed, AMAT)).toMatchObject({ ok: true, memo: r.memo });
+    expect(rules(edit(...all(first), ...all(first.replace("p1", "p2"))))).toContain("shape");
+    expect(rules(edit(...all("summary")))).toContain("shape");
+  });
+
+  it("fails the memo where taking the sentence out would leave its argument the wrong way round", () => {
+    const after = (text: string, one: SlotEdit) => { const m = checkSlotDraft(withParagraph(text), AMAT); expect(m.problems, text).toEqual([]); return applyEdits(m.keyed!, [one], AMAT); };
+    const wrong = "Is the base-case DCF value per share {F23}?";
+    // The objection would stand as the memo's own view.
+    const held = after("The base-case DCF value per share is {F23}. But the forecast describes one scenario for the business.", { id: "s3.p2.2", action: "replace", text: wrong });
+    expect(rules(held)).toEqual(["edit"]);
+    expect(held.automatic).toEqual([]);
+    expect(rules(after("The base-case DCF value per share is {F23}. We give the peers less weight here.", { id: "s3.p2.2", action: "replace", text: wrong }))).toEqual(["edit"]);
+    // The side the summary takes.
+    const sides = structuredClone(host);
+    sides.summary = `We side with the cash flows. ${sides.summary}`;
+    const m = checkSlotDraft(sides, AMAT);
+    expect(m.keyed).not.toBeNull();
+    expect(rules(applyEdits(m.keyed!, [{ id: "summary.1", action: "replace", text: wrong }], AMAT))).toContain("edit");
   });
 
   it("does not count a question the draft already asked", () => {
@@ -475,7 +528,9 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
     for (const { ticker, source, reason, id, action, text } of edits) {
       const before = checkSlotDraft(source === "hosts" ? hosts[ticker]! : draft(source), view(ticker));
       const r = applyEdits(before.keyed!, [{ id, action, ...(text === null ? {} : { text }) }], view(ticker));
-      expect(r.problems.filter((p) => !before.problems.some((q) => q.detail === p.detail)).length, `${reason}: ${text}`).toBeGreaterThan(0);
+      // Refused with the memo, or its sentence taken out and recorded: never in what is left.
+      const stopped = r.problems.some((p) => !before.problems.some((q) => q.detail === p.detail)) || wrongEdit(before, { ...r, ok: true }) === "deleted";
+      expect(stopped, `${reason}: ${text}`).toBe(true);
     }
   });
 
@@ -501,7 +556,9 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
       ...touched.slice(1).map((s): SlotEdit => ({ id: s.id, action: "delete" })),
     ], AMAT);
     const wanted = e.kind === "question" ? ["question"] : ["unavailable", "edit"];
-    expect(r.problems.filter((p) => wanted.includes(p.rule)).map((p) => p.rule), added).not.toEqual([]);
+    expect(wrongEdit({ sentences: part.concat(original.sentences) }, r), added).not.toBe("kept");
+    const said = [...r.problems.map((p) => `[${p.rule}]`), ...r.automatic.map((d) => d.why)].join(" ");
+    expect(wanted.some((rule) => said.includes(`[${rule}]`)), said).toBe(true);
   });
 });
 

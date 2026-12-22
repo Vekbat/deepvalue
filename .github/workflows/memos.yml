@@ -10,8 +10,10 @@ name: Memo lane
 # The collected batch is settled in the ledger only once its memos are in a
 # pull request, or found to publish nothing; a run that fails in between leaves
 # it to be collected again. With DEEPVALUE_STOP on or paid AI off, nothing is
-# collected. Only the propose job can write, and it never merges. See
-# docs/memos.md.
+# collected. Only the propose job can write, and it never merges. The probe
+# mode, started by hand, drafts and reviews a saved list of requests to measure
+# the writer and the reviewer: it proposes nothing, and neither does the later
+# run that collects its reviews. See docs/memos.md.
 on:
   workflow_run:
     workflows: ["Refresh S&P 500 data"]
@@ -28,7 +30,7 @@ on:
         type: choice
         required: true
         default: status
-        options: [status, rewrite]
+        options: [status, rewrite, probe]
 
 permissions: {}
 
@@ -43,7 +45,7 @@ jobs:
     if: >-
       github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') ||
-       (github.event_name == 'workflow_dispatch' && inputs.mode == 'rewrite') ||
+       (github.event_name == 'workflow_dispatch' && (inputs.mode == 'rewrite' || inputs.mode == 'probe')) ||
        (github.event_name == 'schedule' && github.event.schedule == '41 6 * * *' && vars.DEEPVALUE_MEMO_AI == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 350
@@ -63,6 +65,8 @@ jobs:
     env:
       DATA_MODE: demo
       NEXT_TELEMETRY_DISABLED: "1"
+      # "probe" only when a person dispatched it: empty on every schedule and after a data release.
+      MEMO_MODE: ${{ inputs.mode }}
       DEEPVALUE_MEMO_AI: ${{ vars.DEEPVALUE_MEMO_AI }}
       DEEPVALUE_STOP: ${{ vars.DEEPVALUE_STOP }}
       DEEPVALUE_MEMO_RUN_CAP_USD: ${{ vars.DEEPVALUE_MEMO_RUN_CAP_USD }}
@@ -252,7 +256,7 @@ jobs:
   propose:
     needs: lane
     if: >-
-      needs.lane.result == 'success' && needs.lane.outputs.publish == 'true' && needs.lane.outputs.tree != '' &&
+      needs.lane.result == 'success' && inputs.mode != 'probe' && needs.lane.outputs.publish == 'true' && needs.lane.outputs.tree != '' &&
       vars.DEEPVALUE_MEMO_AI == 'true' && vars.DEEPVALUE_STOP != 'true' &&
       github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

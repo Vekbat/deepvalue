@@ -34,6 +34,8 @@ import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from 
 import { applyEdits, readVerdict, REVIEW_SYSTEM, reviewUserMessage, type Verdict } from "./review";
 import { RETRYABLE, type Billing, type DraftProvider, type FailureKind, type Job, type Outcome, type ReviewProvider, type Usage } from "./providers/types";
 import { BATCH_ENDED, BATCH_ID, batchCreateFailure, batchLine, batchMismatch, readBatchRows, type OpenAIBatch, type ReviewBatchClient, type SentBatch } from "./providers/openai";
+import type { ProbeReport } from "./probe";
+import { readSlotVerdict, type SlotVerdict } from "./slotPrompt";
 import { storedEvidence } from "../../src/workspace/datedMemo";
 
 // --- Inputs -------------------------------------------------------------------------------------------------------
@@ -257,7 +259,7 @@ const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
 });
 
 /** Adds one request to the spend: its reported cost, or its ceiling when what it was billed is unknown. Returns the amount. */
-function charge(spend: Spend, price: { input: number; output: number }, usage: Usage, ceiling: number, discount = 1): number {
+export function charge(spend: Spend, price: { input: number; output: number }, usage: Usage, ceiling: number, discount = 1): number {
   const cost = charged(price, usage, ceiling, discount);
   if (usage) spend.usage = addUsage(spend.usage, usage);
   else spend.unknown = { requests: spend.unknown.requests + 1, dollars: spend.unknown.dollars + cost };
@@ -265,7 +267,7 @@ function charge(spend: Spend, price: { input: number; output: number }, usage: U
   return cost;
 }
 
-const NO_SPEND = (): Spend => ({ spent: 0, usage: NO_USAGE, unknown: { requests: 0, dollars: 0 } });
+export const NO_SPEND = (): Spend => ({ spent: 0, usage: NO_USAGE, unknown: { requests: 0, dollars: 0 } });
 
 export interface DraftOptions {
   deadline: Date;
@@ -356,7 +358,12 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
 export interface ReviewRecord { id: string; ticker: string; planted: boolean; status: "reviewed" | "failed" | "skipped"; verdict?: Verdict; attempts: Attempt[];
   effort?: Effort; reasoningTokens?: number;
   /** The digest of the exact request the verdict answers (`reviewDigest`): assemble publishes only on a match. */
-  digest?: string }
+  digest?: string;
+  /**
+   * A probe's review (probe.ts): its verdict, in the slot verdict's form and never in `verdict`, which is all assemble
+   * reads, and what it used and cost.
+   */
+  slot?: SlotVerdict; usage?: Usage; cost?: number }
 
 /**
  * The digest of one review request: the reviewer's instructions and the text it reviews (the evidence and the memo),
@@ -373,6 +380,8 @@ export interface ReviewState extends Spend {
   schema: 1; records: ReviewRecord[]; note?: string;
   /** How the reviews were made: the mode, model and effort, and the batch's id in batch mode. */
   mode?: ReviewMode; model?: string; effort?: Effort; batch?: string | null;
+  /** A probe's reviews: nothing they approve can publish (`assemble` refuses them). */
+  probe?: true;
 }
 
 /** Runs the tasks with at most `limit` at once, in order of starting. */
@@ -477,6 +486,8 @@ export interface BatchRequest { id: string; ticker: string; planted: boolean; ce
  */
 export interface ReviewBatch {
   schema: 1;
+  /** Sent by a probe (probe.ts): its answers are slot verdicts and settle nothing but the probe's own report. */
+  probe?: true;
   run: string; attempt: string; month: string;
   /** When the requests were sent (ISO). The Batch API finishes or expires a batch within 24 hours of it. */
   submitted: string;
@@ -540,21 +551,23 @@ export function reviewBatchRequests(p: Plan, drafts: DraftState, inputs: Record<
  * withdrawn for the next run.
  */
 export function batchReviews(batch: ReviewBatch, outcomes: Map<string, Outcome>, config: LaneConfig, missing: string, kind: FailureKind = "timeout"): ReviewState {
-  const state: ReviewState = { schema: 1, records: [...batch.unsent], ...NO_SPEND(), mode: "batch", model: batch.model, effort: batch.effort, batch: batch.batch };
+  const state: ReviewState = { schema: 1, ...(batch.probe ? { probe: true as const } : {}), records: [...batch.unsent], ...NO_SPEND(), mode: "batch", model: batch.model, effort: batch.effort, batch: batch.batch };
   const price = config.reviewer.price;
   if (!price) throw new Error("A review batch was sent with no price");
   for (const request of batch.requests) {
     // Matched by the custom_id the request was sent under: unique to this run and attempt, and naming its digest.
     const outcome = outcomes.get(request.customId) ?? { id: request.customId, ok: false as const, kind, message: missing, usage: null };
-    charge(state, price, outcome.usage, request.ceiling);
-    const record: ReviewRecord = { id: request.id, ticker: request.ticker, planted: request.planted, status: "failed", attempts: [], effort: batch.effort, digest: request.digest };
+    const cost = charge(state, price, outcome.usage, request.ceiling);
+    const record: ReviewRecord = { id: request.id, ticker: request.ticker, planted: request.planted, status: "failed", attempts: [], effort: batch.effort, digest: request.digest,
+      ...(batch.probe ? { usage: outcome.usage, cost } : {}) };
     if (outcome.usage?.reasoningTokens !== undefined) record.reasoningTokens = outcome.usage.reasoningTokens;
     const unknown = outcome.usage === null ? ["billing unknown, counted at its ceiling"] : [];
     if (outcome.ok) {
-      const read = readVerdict(outcome.value);
+      const read = batch.probe ? readSlotVerdict(outcome.value) : readVerdict(outcome.value);
       if (read.ok) {
         record.status = "reviewed";
-        record.verdict = read.verdict;
+        if (batch.probe) record.slot = read.verdict as SlotVerdict;
+        else record.verdict = read.verdict as Verdict;
         record.attempts.push({ kind: "ok", detail: unknown });
       } else record.attempts.push({ kind: "invalid", detail: [read.reason, ...unknown] });
     } else record.attempts.push({ kind: outcome.kind, detail: [outcome.message, ...unknown] });
@@ -641,18 +654,25 @@ export function batchRequestsProblem(p: Plan, drafts: DraftState, batch: ReviewB
  * cancelled here, so finished work is not thrown away).
  */
 export async function submitReviewBatch(p: Plan, drafts: DraftState, inputs: Record<string, RewriteInput>, config: LaneConfig, client: ReviewBatchClient,
-  options: BatchTiming & { deadline: Date; run: string; attempt: string; save: (batch: ReviewBatch) => void }): Promise<{ batch: ReviewBatch; reviews: ReviewState | null }> {
+  options: SendOptions): Promise<{ batch: ReviewBatch; reviews: ReviewState | null }> {
+  return sendReviewBatch(reviewBatchRequests(p, drafts, inputs, config, (options.now ?? (() => new Date()))(), { run: options.run, attempt: options.attempt }), p.month, config, client, options);
+}
+
+export type SendOptions = BatchTiming & { deadline: Date; run: string; attempt: string; save: (batch: ReviewBatch) => void };
+
+/** `submitReviewBatch` for requests already made: the lane's own, or a probe's (`probe`). */
+export async function sendReviewBatch({ jobs, requests, unsent }: { jobs: Job[]; requests: BatchRequest[]; unsent: ReviewRecord[] }, month: string, config: LaneConfig, client: ReviewBatchClient,
+  options: SendOptions, probe = false): Promise<{ batch: ReviewBatch; reviews: ReviewState | null }> {
   const now = options.now ?? (() => new Date());
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
-  const { jobs, requests, unsent } = reviewBatchRequests(p, drafts, inputs, config, now(), { run: options.run, attempt: options.attempt });
-  const batch: ReviewBatch = { schema: 1, run: options.run, attempt: options.attempt, month: p.month, submitted: now().toISOString(),
+  const batch: ReviewBatch = { schema: 1, ...(probe ? { probe: true as const } : {}), run: options.run, attempt: options.attempt, month, submitted: now().toISOString(),
     model: config.reviewer.model, effort: config.reviewer.effort,
     created: "no", inputFile: null, batch: null, status: null, requests, unsent };
   const done = (outcomes: Map<string, Outcome>, missing: string, kind?: FailureKind) => ({ batch, reviews: batchReviews(batch, outcomes, config, missing, kind) });
   if (!requests.length) return done(new Map(), "Not sent");
   /** Why nothing may be created now, if it may not: the deadline has passed, or the billing month is no longer the plan's. */
   const late = (): { kind: Attempt["kind"]; detail: string } | null => now() >= options.deadline ? { kind: "timeout", detail: "Not sent: the review deadline had passed" }
-    : monthOf(now()) !== p.month ? { kind: "cap", detail: "Not sent: the billing month changed during the run" } : null;
+    : monthOf(now()) !== month ? { kind: "cap", detail: "Not sent: the billing month changed during the run" } : null;
   const withdraw = (why: { kind: Attempt["kind"]; detail: string }) => {
     batch.unsent = [...batch.unsent, ...requests.map((r) => ({ id: r.id, ticker: r.ticker, planted: r.planted, status: "failed" as const,
       attempts: [{ kind: why.kind, detail: [why.detail] }], effort: batch.effort }))];
@@ -678,7 +698,7 @@ export async function submitReviewBatch(p: Plan, drafts: DraftState, inputs: Rec
   if (after) return withdraw(after);
   let current: OpenAIBatch;
   try {
-    current = await client.create(batch.inputFile, { run: options.run, attempt: options.attempt, month: p.month });
+    current = await client.create(batch.inputFile, { run: options.run, attempt: options.attempt, month });
   } catch (error) {
     const failure = batchCreateFailure(error, "create");
     batch.created = failure.billing === "none" ? "no" : "unknown";
@@ -801,6 +821,8 @@ export interface LaneResult {
   /** Reasoning tokens the reviews used, as the API reported them (null: none reported). */
   reasoning: { reviews: number; total: number; max: number } | null;
   records: Record<string, SavedRecord>;
+  /** The run was a probe (scripts/memos/probe.ts): what it measured. Such a result never publishes. */
+  probe?: ProbeReport;
 }
 
 export interface AssembleInput {
@@ -828,6 +850,7 @@ const reviewOf = (reviews: ReviewState, config: LaneConfig, collected: AssembleI
 
 export async function assemble(input: AssembleInput): Promise<LaneResult> {
   const { plan: p, drafts, reviews, stale, saved, config, savedOn } = input;
+  if ([p, drafts, reviews].some((x) => "probe" in x)) throw new Error("A probe's memos are never published");
   const memos: LaneResult["memos"] = [];
   const records: Record<string, SavedRecord> = {};
   const reasons: string[] = [...p.reasons];

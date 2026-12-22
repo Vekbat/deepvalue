@@ -23,7 +23,7 @@ import {
 import { DECIDING_EFFORT, REVIEWER_MODEL } from "../../scripts/memos/config";
 import { limitations, type SlotDraft, type SlotResult } from "../../scripts/memos/slots";
 import { config, REVIEW_SNAPSHOT } from "../helpers/memoLane";
-import { AMAT, frozen, host, view, withParagraph } from "./fixtures/memoSlots";
+import { AMAT, frozen, host, view, withParagraph, wrongEdit } from "./fixtures/memoSlots";
 
 const subject: SlotSubject = { company: "Applied Materials", ticker: "AMAT", evidence: frozen.AMAT! };
 const cfg = config();
@@ -152,7 +152,7 @@ describe("the reviewer's request", () => {
   });
 
   it("tells the reviewer to delete or narrow, never to question, hedge or note an absence, and to prefer deleting", () => {
-    for (const rule of [/Delete an unsupported sentence\. Prefer deleting/, /can only be deleted, or cut at its end by whole clauses/, /reject: .*no edit allowed below can put it right/, /at least 300 words/, /at most 6,000 characters/, /what the discount rate does to the gap is deleted/, /Prefer deleting to rewriting/, /Never turn a claim into a question or hedge it/, /Never write that something is unclear, missing or unavailable/, /A dull headline, a stock phrase or a repeated word is not a reason to edit or reject/]) {
+    for (const rule of [/Delete an unsupported sentence\. Prefer deleting/, /can only be deleted, or cut at its end by whole clauses/, /reject: .*no edit allowed below can put it right/, /one paragraph in every section and 240 words/, /code deletes the sentence instead/, /compare the side the summary takes with the one the body argues/, /at most 6,000 characters/, /what the discount rate does to the gap is deleted/, /Prefer deleting to rewriting/, /Never turn a claim into a question or hedge it/, /Never write that something is unclear, missing or unavailable/, /A dull headline, a stock phrase or a repeated word is not a reason to edit or reject/]) {
       expect(SLOT_REVIEW_SYSTEM).toMatch(rule);
     }
     expect(SLOT_REVIEW_SYSTEM).toContain(`At most ${MAX_EDITS} edits`);
@@ -215,7 +215,7 @@ describe("the reviewer's answer", () => {
     expect(settle(checkAnswer(subject, withParagraph("The price is $400.")), verdict())).toMatchObject({ outcome: "failed" });
   });
 
-  it("applies edits by sentence and checks the whole memo again: one that breaks a rule leaves nothing to publish", () => {
+  it("applies edits by sentence and checks the whole memo again: one that breaks a rule never stands", () => {
     const edited = settle(reviewed, edits({ id: "s4.p2.1", action: "replace", text: "What explains the fourth quarter being a larger share of the year's revenue?" }));
     expect(edited.outcome, JSON.stringify(edited)).toBe("edited");
     for (const edit of [
@@ -223,11 +223,18 @@ describe("the reviewer's answer", () => {
       { id: "s1.p1.1", action: "replace", text: "Is the share price of {F59} well above every DCF case?" }, // a question
       { id: "s1.p1.1", action: "replace", text: "The value on the deals is unavailable." }, // an absence
       { id: "s1.p1.1", action: "replace", text: "The share price of {F59} is well below every DCF case [R28]." }, // reversed
+    ] as const) {
+      const settled = settle(reviewed, edits(edit));
+      expect(settled, JSON.stringify(edit)).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.p1.1", sentence: reviewed.sentences.find((s) => s.id === "s1.p1.1")!.rendered }] });
+      expect("result" in settled && wrongEdit(reviewed, { ...settled.result, automatic: settled.automatic })).toBe("deleted");
+    }
+    for (const edit of [
+      { id: "headline", action: "replace", text: "The share price is $400" }, { id: "s1.h", action: "replace", text: "Is the price right?" },
       { id: "headline", action: "delete", text: null }, { id: "c1", action: "delete", text: null }, { id: "s9.p1.1", action: "delete", text: null },
     ] as const) expect(settle(reviewed, edits(edit)), JSON.stringify(edit)).toMatchObject({ outcome: "failed" });
   });
 
-  it("refuses edits that leave the published body under 300 words, as the published memos' own check does", () => {
+  it("refuses edits that leave the body under its floor after review", () => {
     const long = reviewed.sentences.filter((s) => !s.locked && /^s\d\.p\d\.\d+$/.test(s.id));
     const cut = long.filter((s) => !s.id.endsWith(".1")).slice(0, MAX_EDITS).map((s) => ({ id: s.id, action: "delete" as const, text: null }));
     const settled = settle(reviewed, edits(...cut));

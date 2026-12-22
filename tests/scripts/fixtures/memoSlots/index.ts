@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MemoEvidence } from "@/workspace/memoRelations";
-import { checkSentences, slotView, type SlotDraft } from "../../../../scripts/memos/slots";
+import { checkSentences, slotView, type EditedResult, type SlotDraft, type SlotResult } from "../../../../scripts/memos/slots";
 
 export const read = <T = unknown>(file: string): T => JSON.parse(readFileSync(join(__dirname, file), "utf8")) as T;
 
@@ -35,4 +35,14 @@ export function withParagraph(text: string, section = 2, paragraph = 1, base: Sl
 export function says(text: string, e: MemoEvidence = AMAT, issuer?: { ticker: string; company: string }): string[] {
   const { problems, flags } = checkSentences(text, e, { issuer });
   return [...new Set([...problems.map((p) => `block ${p.rule}`), ...flags.flatMap((f) => f.reasons.map((r) => `flag ${r.rule}`))])];
+}
+
+/**
+ * What became of an edit that says something wrong: "refused", the memo fails; "deleted", code took the sentence out
+ * instead and recorded it, and every sentence left is one the reviewed draft had; "kept", the edit stands.
+ */
+export function wrongEdit(reviewed: Pick<SlotResult, "sentences">, after: Pick<EditedResult, "ok" | "sentences" | "automatic">): "refused" | "deleted" | "kept" {
+  if (!after.ok) return "refused";
+  const had = new Set(reviewed.sentences.map((s) => s.rendered));
+  return after.automatic.length > 0 && after.sentences.every((s) => had.has(s.rendered)) ? "deleted" : "kept";
 }

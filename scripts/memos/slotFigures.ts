@@ -26,6 +26,8 @@ export interface Finding<R extends string = string> {
   reason: string;
   /** Facts, relations and statements a reader needs beside the sentence. */
   keys?: string[];
+  /** A size word stronger than the relation's between two slots, where dropping it leaves the claim true: "well below". */
+  narrow?: { words: string; at: number };
 }
 
 /** One sentence as the checks read it: citations removed, slot i written ‹i›. */
@@ -107,6 +109,7 @@ const FIXED: Record<string, Traits> = {
   "dcf.enterpriseValue": { measure: ["enterprise"], source: ["dcf"], case: ["base"] },
   "dcf.terminalGrowth": { measure: ["perpetuity", "growth"], source: ["dcf"], time: ["every"] }, "dcf.terminalShare": { measure: ["terminal", "enterprise", "value"], source: ["dcf"], case: ["base"] },
   "dcf.wacc": { measure: ["wacc"], source: ["dcf"], time: ["every"] }, "dcf.taxRate": { measure: ["tax"], time: ["every"] }, "dcf.exitMultiple": { measure: ["exit"], source: ["dcf"], stat: [] },
+  "lbo.entryPremium": { measure: ["entry", "price"], source: ["lbo"], method: ["premium"], stat: [] },
   "dcf.industrialDebt": { measure: ["debt"] }, "dcf.industrialCash": { measure: ["cash"] }, "dcf.financeArm.ebitdaShare": { measure: ["ebitda", "revenue"], time: ["every"] },
   "lbo.entryMultiple": { measure: ["entry"], source: ["lbo"], stat: [] }, "lbo.exitMultiple": { measure: ["exit"], source: ["lbo"], stat: [] }, "lbo.moic": { measure: ["moic", "return"], source: ["lbo"], stat: [] },
   "lbo.enterpriseValue": { measure: ["enterprise"], source: ["lbo", "deals"] }, "lbo.largestDone": { measure: ["enterprise"], source: ["lbo", "deals"] },
@@ -372,7 +375,13 @@ interface Side {
   slotted?: boolean;
 }
 /** "Every", "both", "all but one", "three of": whether so many of the set on the claimed side bears it out. */
-interface Count { label: string; holds: (on: number) => boolean; exception?: string }
+interface Count {
+  label: string;
+  holds: (on: number, of: number) => boolean;
+  exception?: string;
+  /** Where the words do not say whose set it is, the sets they could mean instead. */
+  readings?: [string, string?][][];
+}
 
 /** Figures a sentence can compare: not a year count, a sample size or the cap above which a multiple is left out. */
 export const isFigure = (a: Atom | null | undefined): a is NumberAtom => !!a && !["date", "years", "count"].includes(a.unit) && !a.key.endsWith("meaningfulCap");
@@ -413,7 +422,7 @@ const SET = /^\s*(?:(?:the|its|their|these|those|of|per|two|three|four|five|peer
 const SET_NOUN = /\b(?:peers|comparables|cases?|scenarios?|values?|valuations?|medians?|share|(?:quartile)?ranges?|bands?|multiples?|benchmarks?|sponsorPrices?)['’]?[\s,]*(?:(?:and|or)\b[\s,]*)?$/i;
 
 /** The set a quantifier counts over: atoms, or pairs of range ends. */
-function family(words: string, book: Book): { label: string; members: [string, string?][] } | null {
+function family(words: string, book: Book): { label: string; members: [string, string?][]; readings?: [string, string?][][] } | null {
   const has = (key: string) => book.atoms.has(key);
   const ranges = (area: string) => VALUES.map((m): [string, string] => [`${area}.${m}.value.low`, `${area}.${m}.value.high`]).filter(([a, b]) => has(a) && has(b));
   const medians = VALUES.map((m): [string] => [`peers.${m}.value.median`]).filter(([k]) => has(k));
@@ -423,7 +432,10 @@ function family(words: string, book: Book): { label: string; members: [string, s
   if (/\b(?:ranges?|bands?|quartileRange)\b/i.test(words)) {
     const of = (source: string) => !names.source || names.source.includes(source);
     const dcf: [string, string][] = of("dcf") && cases.length ? [["dcf.value.downside", "dcf.value.upside"]] : [];
-    return { label: names.source ? `${names.source.join(" and ")} ranges` : "ranges", members: [...dcf, ...(of("peers") ? ranges("peers") : []), ...(of("deals") ? ranges("deals") : [])] };
+    return {
+      label: names.source ? `${names.source.join(" and ")} ranges` : "ranges", members: [...dcf, ...(of("peers") ? ranges("peers") : []), ...(of("deals") ? ranges("deals") : [])],
+      ...(names.source ? {} : { readings: [ranges("peers"), ranges("deals")].filter((set) => set.length > 1) }),
+    };
   }
   if (/\bcentral\b|\bbenchmarks?\b/i.test(words)) return { label: "central values", members: [["dcf.value.base"], ...medians] };
   if (names.source && names.source.length > 1) return null;
@@ -446,7 +458,10 @@ function place(a: NumberAtom, b: NumberAtom, c: NumberAtom | undefined, dir: Dir
   const relation = relate(a, b);
   if (!relation) return "loose";
   const gap = relation.direction === "level" ? "close" : relation.size;
-  const sized = (want: "close" | "wide"): Verdict => (gap === want ? "yes" : gap === "clear" || gap === null ? "loose" : "no");
+  // A gap's size is its share of the reference, and the evidence may make the comparison from the other side: "the DCF
+  // is well below the price" is as true as "the price is well above the DCF", whichever of the two is over a quarter.
+  const back = relate(b, a)?.size;
+  const sized = (want: "close" | "wide"): Verdict => (gap === want || (gap === "clear" && back === want) ? "yes" : gap === "clear" || gap === null ? "loose" : "no");
   if (dir === "level") return relation.direction === "level" ? "yes" : gap === "close" ? "loose" : "no";
   if (dir === "near") return sized("close");
   if (dir === "far") return sized("wide");
@@ -461,7 +476,7 @@ const worst = (all: Verdict[]): Verdict => (all.includes("no") ? "no" : all.incl
 export function comparisons(s: Reading, earlier: Reading | null, book: Book, used: Set<string>): Finding<FigureRule>[] {
   if (/\?\s*$/.test(s.text)) return [];
   const found: Finding<FigureRule>[] = [];
-  const add = (level: Level, rule: FigureRule, reason: string, keys: string[] = []) => { found.push({ level, rule, reason, keys: [...new Set(keys)].slice(0, 6) }); };
+  const add = (level: Level, rule: FigureRule, reason: string, keys: string[] = [], narrow?: Finding["narrow"]) => { found.push({ level, rule, reason, keys: [...new Set(keys)].slice(0, 6), ...(narrow ? { narrow } : {}) }); };
   const atomAt = (i: string): NumberAtom | null => { const a = book.atoms.get(s.slots[Number(i)]!); return isFigure(a) ? a : null; };
   const price = numberAtoms(book).find((a) => a.key === "market.price");
   // An aside, in brackets or ", with a range of ‹1› to ‹2›,", is read on its own, and the sentence as if it were not there.
@@ -557,7 +572,7 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     const after = text.slice(q[0].length).split("‹")[0]!;
     const phrase = SET.exec(after)![0];
     const over = after.slice(phrase.length);
-    let set = SET_NOUN.test(phrase) && !(whole ? /\w/ : /^(?:except|excluding|other than|apart from|save|bar)\b/i).test(over) ? family(phrase, book) : null;
+    let set: ReturnType<typeof family> = SET_NOUN.test(phrase) && !(whole ? /\w/ : /^(?:except|excluding|other than|apart from|save|bar)\b/i).test(over) ? family(phrase, book) : null;
     if (set && said && said !== set.members.length) {
       // "Both quartile ranges: ‹1› to ‹2› on ... and ‹3› to ‹4› on ...": the ranges it goes on to give.
       const given = [...rest.matchAll(/‹(\d+)› to ‹(\d+)›/g)].map((m): [string, string] => [s.slots[Number(m[1])]!, s.slots[Number(m[2])]!]);
@@ -565,9 +580,8 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     }
     const atoms = set?.members.flat().map((k) => book.atoms.get(k!)).filter(isFigure) ?? [];
     if (!set || !atoms.length) return null;
-    const n = set.members.length;
-    const holds = butOne ? (on: number) => on === n - 1 : none ? (on: number) => on === 0 : most ? (on: number) => on > n / 2 : some ? (on: number) => on === (COUNTS[some.toLowerCase()] ?? 1) : (on: number) => on === n;
-    return { atoms, range: set.members[0]!.length === 2, sure: true, count: { label: set.label, holds, ...(butOne ? { exception: rest } : {}) } };
+    const holds: Count["holds"] = butOne ? (on, n) => on === n - 1 : none ? (on) => on === 0 : most ? (on, n) => on > n / 2 : some ? (on) => on === (COUNTS[some.toLowerCase()] ?? 1) : (on, n) => on === n;
+    return { atoms, range: set.members[0]!.length === 2, sure: true, count: { label: set.label, holds, ...(set.readings ? { readings: set.readings } : {}), ...(butOne ? { exception: rest } : {}) } };
   }
 
   /** The figure or figures just after the phrase. */
@@ -655,12 +669,17 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
       const dir = right.count ? p.dir : p.dir === "above" ? "below" : p.dir === "below" ? "above" : p.dir;
       const each = against.map(([x, y]) => place(one, x, y, dir, size));
       const off = against.filter((_, i) => each[i] === "no").map(([x]) => x);
-      let holds = counted.holds(against.length - off.length);
+      let holds = counted.holds(against.length - off.length, against.length);
       if (holds && counted.exception && off.length === 1) {
         const named_ = [...counted.exception.matchAll(SLOT_MARK)].map((m) => atomAt(m[1]!)?.key);
         holds = named_.length ? named_.includes(off[0]!.key) : !clashes(named(counted.exception.replace(/^[^,—:(]*/, "")), traitsOf(off[0]!.key), ["case", "method"]).length;
       }
-      if (holds === negated) return add(sure ? "block" : "flag", "comparison", `The figures do not bear out this count: of the ${against.length} ${counted.label}, ${phrase(one)} is ${dir} ${against.length - off.length}${off.length ? `, and not ${off.map(phrase).join(" or ")}` : ""}.`, [one.key, ...off.map((x) => x.key)]);
+      // "Every quartile range", after a sentence about the peers: true of the peers' ranges, so a reader settles whose.
+      const reads = (counted.readings ?? []).some((set) => {
+        const pairs = set.map((keys) => keys.map((k) => book.atoms.get(k!)).filter(isFigure));
+        return !negated && counted.holds(pairs.filter(([x, y]) => place(one, x!, y, dir, size) === "yes").length, pairs.length);
+      });
+      if (holds === negated) return add(sure && !reads ? "block" : "flag", "comparison", `The figures do not bear out this count: of the ${against.length} ${counted.label}, ${phrase(one)} is ${dir} ${against.length - off.length}${off.length ? `, and not ${off.map(phrase).join(" or ")}` : ""}.`, [one.key, ...off.map((x) => x.key)]);
       if (each.includes("loose") || (size && negated)) return loose();
       beside(one, against.flat().filter(isFigure));
       return remember();
@@ -671,7 +690,12 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     // A name that fits several facts settles nothing unless they agree.
     const open = [left, right].some((side) => !side.slotted && !side.range && !side.sure && side.atoms.length > 1) && new Set(each).size > 1;
     const verdict = open ? "loose" : !negated ? worst(each) : size && worst(each) === "yes" ? "loose" : flip(worst(each));
-    if (verdict === "loose") return loose();
+    if (verdict === "loose") {
+      // Only the size word goes too far: without it the figures bear the sentence out.
+      const word = size && !negated && !open && left.slotted && right.slotted && (CLOSE_BEFORE.exec(near) ?? WIDE_BEFORE.exec(near));
+      const plainly = word && left.atoms.every((x) => members(right!).every(([y, z]) => place(x, y, z, p.dir, null) === "yes"));
+      return loose(plainly ? { words: word[0].trim(), at: at - lead.length + word.index } : undefined);
+    }
     if (verdict === "no") {
       const turned = ["above", "below"].includes(p.dir) && left.atoms.some((x) => members(right).some(([y, z]) => place(x, y, z, p.dir, null) === "no"));
       // "Comes near": how near is a matter of judgement.
@@ -693,7 +717,7 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
       const own = concerns(cited[0]!, book);
       return cited[0]!.subject === one.atoms[0]!.key && others.atoms.every((x) => own.has(x.key)) && (one.sure || isIssuer(words));
     }
-    function loose() { add("flag", "comparison", `${claim} is not settled by the figures, or not sized as the evidence sizes it: ${all.slice(0, 5).map((x) => `${x.phrase} is ${x.text}`).join("; ")}.`, keys); }
+    function loose(narrow?: Finding["narrow"]) { add("flag", "comparison", `${claim} is not settled by the figures, or not sized as the evidence sizes it: ${all.slice(0, 5).map((x) => `${x.phrase} is ${x.text}`).join("; ")}.`, keys, narrow); }
     /** Whether a relation cited with the comparison is about its two sides. */
     function beside(one: NumberAtom, others: NumberAtom[]) {
       const cited = sure ? s.cites.map((k) => book.relations.get(k)).filter((r): r is Relation => !!r) : [];
@@ -760,6 +784,33 @@ const TITLE_NAMES: [("price" | "dcf" | "peers" | "deals" | "lbo" | "other"), Reg
 type TitleSide = { is: "price" | "other"; sure: boolean } | { is: "set"; sure: boolean; most: boolean; members: [NumberAtom, NumberAtom?][] };
 
 /**
+ * The relations that bear on what a headline names, the closest first: it cites none, so its reader is given them. On a
+ * margin or growth it names, those between the sides it names; else those that place the share price.
+ */
+export function bearing(text: string, book: Book, most = 5): string[] {
+  const names = named(text);
+  const has = (pattern: RegExp) => pattern.test(text);
+  const sides: [boolean, RegExp][] = [
+    [has(/\b(?:price|quote|market|shares|stock)\b|\bimpliedBy\b/i), /^(?:market\.|dcf\.implied\.)/],
+    [has(/\b(?:base|forecasts?|DCF|cash[- ]flows?|model\w*|assum\w+|upside|downside)\b/i), /^dcf\.(?:margin|growth|value)\./],
+    [has(/\b(?:latest|current|today['’]s|trailing|recent|last twelve months|LTM|now)\b/i), /^company\./],
+    [has(/\b(?:history|historical|record|average|past)\b/i), /^history\./],
+    ...(["peers", "deals", "lbo"] as const).map((area): [boolean, RegExp] => [!!names.source?.includes(area) || (area === "peers" && !!names.method && !names.source), new RegExp(`^${area}\\.`)]),
+  ];
+  const about: string[] = names.measure?.filter((m) => m === "margin" || m === "growth") ?? [];
+  const ranked = book.e.relations.filter((r) => r.kind === "compare" || r.kind === "range").flatMap((r) => {
+    const ends = [r.subject, r.reference[0]!];
+    const own = about.includes(traitsOf(r.subject).measure?.[0] ?? "");
+    const placed = r.subject === "market.price" && (!about.length || ends[1] === "dcf.value.base");
+    const hits = ends.filter((key) => sides.some(([said, area]) => said && area.test(key))).length;
+    if (!(own ? hits : placed && hits === 2)) return [];
+    const method = names.method && ends[1]!.startsWith("peers.") ? (names.method.some((m) => ends[1]!.includes(`.${m}.`)) ? 1 : -1) : 0;
+    return [{ key: r.key, rank: hits * 2 + (own ? 2 : 0) + method + (ends.some((key) => /\.(?:base|final|median)$/.test(key)) ? 1 : 0) }];
+  });
+  return ranked.sort((x, y) => y.rank - x.rank).slice(0, most).map((x) => x.key);
+}
+
+/**
  * A headline or heading has no slot and no citation, so `comparisons` has little to hold on to: this reads which side of
  * the DCF, the peers or the buyout prices it puts the share price on. "The DCF" is the base case and "peers" their
  * medians. What the figures contradict blocks, for only the writer can turn a headline round. In a headline
@@ -811,7 +862,7 @@ export function titleComparisons({ text: whole }: Reading, book: Book, issuer: {
       const reason = `"${way.words}": a headline cites nothing, and code cannot confirm this comparison. Check it against the relations.`;
       // "Growth near its opening pace" gives no side to be wrong about.
       const vague = way.dir === "far" ? left?.is !== "price" && !/^reach/i.test(way.words) : !["above", "below"].includes(way.dir) && ![left, ...parts].some((x) => x?.is === "price");
-      if (strict && !vague && !found.some((f) => f.reason === reason)) found.push({ level: "flag", rule: "comparison", reason, keys: price ? [price.key] : [] });
+      if (strict && !vague && !found.some((f) => f.reason === reason)) found.push({ level: "flag", rule: "comparison", reason, keys: [...(price ? [price.key] : []), ...bearing(text, book)] });
     };
     if (/^between$/i.test(way.words)) {
       const [one, two] = parts;

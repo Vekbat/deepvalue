@@ -20,7 +20,7 @@ import { SHAPE } from "./checks";
 import { DECIDING_EFFORT, REVIEWER_MODEL } from "./config";
 import type { Job } from "./providers/types";
 import { MAX_EDITS, RULES, verdictProblem } from "./review";
-import { applyEdits, checkSlotDraft, evidenceProblem, limitations, retryProblems, SLOT_SHAPE, slotIds, slotView, type SlotDraft, type SlotProblem, type SlotResult } from "./slots";
+import { applyEdits, checkSlotDraft, evidenceProblem, limitations, narrowSizes, retryProblems, SLOT_SHAPE, slotIds, slotView, EDITED_SHAPE, type AutomaticDeletion, type SlotDraft, type SlotProblem, type SlotResult } from "./slots";
 
 /** One company, as every request and check here needs it. */
 export interface SlotSubject { company: string; ticker: string; evidence: MemoEvidence }
@@ -33,14 +33,16 @@ export const SLOT_WRITER_SYSTEM = `You write short valuation memos for finance p
 Figures and citations
 - Never write a figure in digits or words, and no ratio in words ("twice", "half"). Write its slot, {F7}; code prints the figure with its sign and unit. Say what each figure is in the words before its slot, as the fact does, with its case, period and method.
 - Do not compute: no gaps, ratios, averages or percentage differences.
-- Compare two figures only where a relation (R) says so, in its direction and with its size word, and cite it in square brackets at the end of the sentence: [R12]. Cite a statement as [S3] and a watch item as [W1]. Citations are removed before publishing.
+- Compare two figures only where a relation (R) says so, in its direction and with its size word, and cite it in square brackets at the end of the sentence: [R12]. Where it says "above", do not write "well above". Give a figure no relation compares, such as trailing growth beside the growth the price implies, without comparing it. Cite a statement as [S3] and a watch item as [W1]. Citations are removed before publishing.
 - Only a relation marked * may support a sentence about what explains, drives or closes the gap to the price. If none is marked, say nothing about that. Never say margins, growth or peers explain the gap.
 - When a relation lists an S number after it, carry that statement among the caveats.
+- A forecast figure is the base case's assumption. Never write it as the rate the company has now or one it can hold.
 - A median multiple gives one value. Quartile multiples give a range.
 - A value on an offer premium is the share price plus that premium. It is no evidence for or against the price.
 
 The argument
 - Find what is particular to this company in these facts: methods that disagree, a forecast that parts from the recent record, a price inside one range and outside another. Take a side on it and defend it.
+- Name in the summary what you side with, the share price or a method's value. The body argues that side, and gives the other as the counterargument.
 - The headline names that, in under ${SLOT_SHAPE.headlineWords - 4} words. Test it: put another company's name in it. If it could still be true, it is the wrong headline. Every expensive share "asks for more", "needs a different business" or "outruns its cash flows", so none of those says anything.
 - A heading states what its section finds, in under ${SLOT_SHAPE.headingWords} words, not the topic it covers. The headline and each heading are one sentence or phrase.
 - Order the sections by what matters most here. Do not walk through growth, margins, peers and buyouts in turn, and leave out a method that changes nothing in the argument.
@@ -104,7 +106,7 @@ function waccRule(view: MemoEvidence): string {
   const tested = view.relations.find((r) => r.explains);
   if (!tested) return "No relation is marked *: say nothing about what a change in the discount rate does to the gap to the price.";
   const name = slotIds(view).name(tested.key);
-  return `The discount-rate result is ${name}. Give it only as its citation alone, [${name}]. as a sentence of its own: code prints it. Say nothing else about what a change in the rate does to the gap.`;
+  return `The discount-rate result is ${name}. Give it only as its citation alone, [${name}]. as a sentence of its own: code prints it. Say nothing else, anywhere, about a higher or lower rate, a cheaper cost of capital or how much the rate matters.`;
 }
 
 /** The writer's request. `failed` makes it the one retry: the same request, the draft that failed and why. */
@@ -147,7 +149,7 @@ The rules:
 3. Causes and business facts. Only a relation marked * supports a claim about what explains, drives or closes the gap to the price, and only as far as it goes. No product, customer, event, plan, cause or reason behind the model's assumptions that the evidence does not state, even if you know it to be true. The peers are described only as the evidence describes them.
 4. Limits. Nothing is more certain than the caveats allow. If the evidence flags valuation reliability, the DCF is a sensitivity check and does not settle the argument. Code prints the caveats and picks none for you: do not ask for more, or for a sentence about what is missing or unavailable.
 5. Advice. No recommendation to buy, sell or hold, no price target and no prediction of the share price. A view on which assumption deserves scrutiny is expected.
-6. Form. Plain sentences that make sense in order.
+6. Form. Plain sentences that make sense in order. The memo takes one side: compare the side the summary takes with the one the body argues. If they differ, correct or delete the summary's sentence, or reject the memo.
 
 Return one verdict:
 - approve: every sentence is supported and follows the rules.
@@ -163,8 +165,8 @@ How to edit
 - An edit is one entry: the sentence's "id", an "action", and "text". For "delete", text is null. For "replace", text is one whole sentence in the slotted form, with its {F} and [R] marks.
 - A replacement adds nothing. It uses only the slots and citations the sentence already has, and only words from that sentence or from what it cites, in the order the sentence has them.
 - If the next sentence leans on one you delete or cut ("It is", "Even this", "The upside case does too"), delete it too.
-- The headline and headings are one sentence each and can be replaced but not deleted. Leave at least one sentence in the summary and in every paragraph, at least ${SHAPE.minWords} words in the paragraphs together, and at most ${SHAPE.maxChars.toLocaleString("en-US")} characters in the memo.
-- An edit that breaks one of these is refused, and the memo is then not published. If the repair a memo needs breaks one of them, reject it.
+- The headline and headings are one sentence each and can be replaced but not deleted. Leave at least one sentence in the summary, one paragraph in every section and ${EDITED_SHAPE.words} words in the paragraphs together, and at most ${SHAPE.maxChars.toLocaleString("en-US")} characters in the memo. A paragraph you empty is dropped.
+- A replacement in the summary or a paragraph that breaks one of these is refused, and code deletes the sentence instead. A memo is not published if its headline or a heading is replaced wrongly, or if too little is left. If the repair a memo needs does that, reject it.
 - A sentence that says in its own words what the discount rate does to the gap is deleted: code prints that result.
 - Do not edit for taste. A dull headline, a stock phrase or a repeated word is not a reason to edit or reject.
 
@@ -183,7 +185,7 @@ export function slotReviewMessage(subject: SlotSubject, result: Pick<SlotResult,
   const body = result.sentences.filter((s) => /^s\d+\.p/.test(s.id)).reduce((sum, s) => sum + s.rendered.split(/\s+/).filter(Boolean).length, 0);
   const flags = new Map(result.flags.map((f) => [f.id, f]));
   return SLOT_REVIEW_PREAMBLE + JSON.stringify({
-    company: subject.company, ticker: subject.ticker, body: { words: body, least: SHAPE.minWords },
+    company: subject.company, ticker: subject.ticker, body: { words: body, least: EDITED_SHAPE.words },
     evidence: memoPrompt(view).split("\n"),
     notes: view.context.map((note) => `${note.label}: ${note.text}`),
     sentences: result.sentences.map((s) => {
@@ -262,11 +264,14 @@ export function readSlotVerdict(raw: unknown): { ok: true; verdict: SlotVerdict 
 }
 
 export type Settled =
-  /** Publishable: approved as it was, or with the reviewer's edits, and past every check again. */
-  | { outcome: "approved" | "edited"; result: SlotResult; verdict: SlotVerdict }
+  /**
+   * Publishable: approved as it was, or with the reviewer's edits, and past every check again. `automatic` is what code
+   * deleted beside those edits, which no reviewer asked for (`applyEdits`): it is always reported.
+   */
+  | { outcome: "approved" | "edited"; result: SlotResult; verdict: SlotVerdict; automatic: AutomaticDeletion[] }
   | { outcome: "rejected"; verdict: SlotVerdict }
   /** The answer could not be used, or the memo it left does not pass. Nothing publishes. */
-  | { outcome: "failed"; reasons: string[] };
+  | { outcome: "failed"; reasons: string[]; automatic: AutomaticDeletion[] };
 
 /**
  * The memo after its one review. The answer must be to exactly this request (`slotReview`, recomputed here from the
@@ -276,7 +281,8 @@ export type Settled =
  * it (`applyEdits` holds a replaced sentence to the same).
  */
 export function settleReview(subject: SlotSubject, reviewed: SlotResult, given: SlotAnswer): Settled {
-  const failed = (...reasons: string[]): Settled => ({ outcome: "failed", reasons });
+  let automatic: AutomaticDeletion[] = [];
+  const failed = (...reasons: string[]): Settled => ({ outcome: "failed", reasons, automatic });
   if (!reviewed?.ok || !reviewed.keyed) return failed("The draft that was reviewed does not pass the checks");
   const options = { issuer: issuerOf(subject) };
   const now = checkSlotDraft(reviewed.keyed, subject.evidence, options);
@@ -288,15 +294,23 @@ export function settleReview(subject: SlotSubject, reviewed: SlotResult, given: 
   if (!read.ok) return failed(read.reason);
   const { verdict } = read;
   if (verdict.verdict === "reject") return { outcome: "rejected", verdict };
-  const result = verdict.verdict === "approve" ? now
-    : applyEdits(reviewed.keyed, verdict.edits.map((e) => ({ id: e.id, action: e.action, ...(e.text === null ? {} : { text: e.text }) })), subject.evidence, options);
+  let result = now;
+  if (verdict.verdict === "edits") {
+    const { automatic: deleted, ...after } = applyEdits(reviewed.keyed, verdict.edits.map((e) => ({ id: e.id, action: e.action, ...(e.text === null ? {} : { text: e.text }) })), subject.evidence, options);
+    result = after;
+    automatic = deleted;
+  }
   if (!result.ok) return failed(...result.problems.map((p) => `[${p.rule}] ${p.where}: ${p.detail}`));
   const kept = new Set(reviewed.sentences.map((s) => s.rendered));
   const seen = new Set(reviewed.flags.flatMap((f) => f.reasons.map((r) => `${r.rule} ${f.sentence}`)));
   const fresh = result.flags.filter((f) => kept.has(f.sentence) && f.reasons.some((r) => !seen.has(`${r.rule} ${f.sentence}`)));
-  if (fresh.length) return { outcome: "failed", reasons: fresh.map((f) => `[${f.reasons[0]!.rule}] ${f.where}: the edits leave "${f.sentence.slice(0, 120)}" open to a question nobody will read`) };
-  return { outcome: verdict.verdict === "approve" ? "approved" : "edited", result, verdict };
+  if (fresh.length) return failed(...fresh.map((f) => `[${f.reasons[0]!.rule}] ${f.where}: the edits leave "${f.sentence.slice(0, 120)}" open to a question nobody will read`));
+  return { outcome: verdict.verdict === "approve" ? "approved" : "edited", result, verdict, automatic };
 }
 
-/** Checks a writer's answer for one company. */
-export const checkAnswer = (subject: SlotSubject, answer: unknown): SlotResult => checkSlotDraft(answer, subject.evidence, { issuer: issuerOf(subject) });
+/** Checks a writer's answer for one company, less the size words its relations do not bear out (`narrowSizes`). */
+export function checkAnswer(subject: SlotSubject, answer: unknown): SlotResult {
+  const options = { issuer: issuerOf(subject) };
+  const { draft, narrowed } = narrowSizes(answer, subject.evidence, options);
+  return { ...checkSlotDraft(draft, subject.evidence, options), ...(narrowed.length ? { narrowed } : {}) };
+}

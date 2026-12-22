@@ -24,11 +24,11 @@ const message = (text: string, stop: Anthropic.Messages.StopReason = "end_turn")
 }) as unknown as Anthropic.Messages.Message;
 const succeeded = (id: string, text: string, stop?: Anthropic.Messages.StopReason): Row => ({ custom_id: id, result: { type: "succeeded", message: message(text, stop) } });
 
-function mockBatches(rows: Row[], options: { pollsToEnd?: number; endsAfterCancel?: boolean; failRetrieves?: number; failCancel?: boolean; failResultsAfter?: number } = {}) {
+function mockBatches(rows: Row[], options: { pollsToEnd?: number; endsAfterCancel?: boolean; failRetrieves?: number; failCancel?: boolean; failResultsAfter?: number; batchId?: (reads: number) => string } = {}) {
   const calls = { create: [] as Anthropic.Messages.BatchCreateParams[], retrieve: 0, cancel: 0, results: 0 };
   let polls = 0;
   let cancelled = false;
-  const batch = (ended: boolean) => ({ id: "batch_1", processing_status: ended ? "ended" : "in_progress" }) as Anthropic.Messages.MessageBatch;
+  const batch = (ended: boolean) => ({ id: options.batchId?.(calls.retrieve) ?? "msgbatch_1", processing_status: ended ? "ended" : "in_progress" }) as Anthropic.Messages.MessageBatch;
   const client: BatchClient = {
     async create(body) { calls.create.push(body); return batch(false); },
     async retrieve() {
@@ -40,7 +40,7 @@ function mockBatches(rows: Row[], options: { pollsToEnd?: number; endsAfterCance
     async cancel() { calls.cancel++; if (options.failCancel) throw new Anthropic.InternalServerError(500, undefined, "down", new Headers()); cancelled = true; return batch(false); },
     async results() {
       calls.results++;
-      // Results arrive in any order; a row for a request not in the batch is ignored.
+      // Results arrive in any order.
       const after = options.failResultsAfter;
       return (async function* () {
         let n = 0;
@@ -48,7 +48,6 @@ function mockBatches(rows: Row[], options: { pollsToEnd?: number; endsAfterCance
           if (after !== undefined && n++ >= after) throw new Anthropic.APIConnectionError({ message: "reset mid-stream" });
           yield row;
         }
-        yield succeeded("stranger", "{}");
       })();
     },
   };
@@ -103,6 +102,36 @@ describe("memo lane: Anthropic batch drafter", () => {
     const { client } = mockBatches([succeeded("m001-a1", JSON.stringify(savedMemo("AAPL")), stop)]);
     const [out] = await batchDrafter(client, cfg.drafter, noWait).draft(jobs.slice(0, 1), new Date(Date.now() + 60_000));
     expect(out).toMatchObject({ ok: false, kind: "invalid", usage: { inputTokens: 5000, outputTokens: 3000 } });
+  });
+
+  it("uses only an answer the model asked for finished, and counts the cost of every other", async () => {
+    const memo = JSON.stringify(savedMemo("AAPL"));
+    const read = (change: object) => readResult({ custom_id: "m001-a1", result: { type: "succeeded", message: { ...message(memo), ...change } } } as unknown as Row, false, cfg.drafter.model);
+    // Each of these parses as a memo.
+    const used = { usage: { inputTokens: 5000, outputTokens: 3000 } };
+    for (const [stop, kind] of [["max_tokens", "truncated"], ["model_context_window_exceeded", "truncated"], ["refusal", "refused"], ["pause_turn", "invalid"],
+      ["tool_use", "invalid"], ["stop_sequence", "invalid"], ["a_new_reason", "invalid"], [null, "invalid"], [undefined, "invalid"]] as const) {
+      expect(read({ stop_reason: stop }), String(stop)).toMatchObject({ ok: false, kind, ...used });
+    }
+    expect(read({})).toMatchObject({ ok: true, ...used });
+    expect(read({ model: "claude-sonnet-5-6-20261201" })).toMatchObject({ ok: true, ...used });
+    // Another model's prices are not this one's, so its answer counts at the request's ceiling (no usage).
+    for (const model of ["claude-haiku-5-5", "claude-sonnet-5-6-mini", "claude-sonnet-5-60", "", undefined, null]) {
+      expect(read({ model }), String(model)).toEqual({ id: "m001-a1", ok: false, kind: "mismatch", message: "The answer did not come from claude-sonnet-5-6", usage: null });
+    }
+  });
+
+  it("trusts no result of a batch that is not its own, and neither of two results for one request", async () => {
+    const memo = JSON.stringify(savedMemo("AAPL"));
+    const both = jobs.slice(0, 2), run = (rows: Row[], options = {}) => batchDrafter(mockBatches(rows, options).client, cfg.drafter, noWait).draft(both, new Date(Date.now() + 60_000));
+    const rows = [succeeded("m001-a1", memo), succeeded("m002-a1", memo)];
+    const none = (message: string) => both.map((j) => ({ id: j.id, ok: false, kind: "mismatch", message, usage: null }));
+    expect(await run([...rows, succeeded("m009-a1", memo)])).toEqual(none("A result names a request this batch did not send"));
+    expect(await run(rows, { batchId: () => "batch_1" })).toEqual(none("The API's answer to the batch is not a Message Batches id"));
+    expect(await run(rows, { batchId: (reads: number) => (reads ? "msgbatch_2" : "msgbatch_1") })).toEqual(none("Polling the batch returned another batch"));
+    const twice = await run([...rows, succeeded("m001-a1", memo)]);
+    expect(twice[0]).toEqual({ id: "m001-a1", ok: false, kind: "mismatch", message: "Two results for this request", usage: null });
+    expect(twice[1]).toMatchObject({ ok: true });
   });
 
   it("cancels a batch at the deadline and reports what it had not finished as timeouts", async () => {
@@ -161,19 +190,19 @@ describe("memo lane: Anthropic batch drafter", () => {
   it("refuses usage that is missing or malformed, and bills nothing for an errored, canceled or expired request", () => {
     const memo = JSON.stringify(savedMemo("AAPL"));
     const withUsage = (usage: unknown): Row => ({ custom_id: "m001-a1", result: { type: "succeeded", message: { ...message(memo), usage } as unknown as Anthropic.Messages.Message } });
-    expect(readResult(withUsage(undefined), false)).toMatchObject({ ok: true, usage: null });
-    expect(readResult(withUsage({ input_tokens: 5000 }), false)).toMatchObject({ ok: true, usage: null });
-    expect(readResult(withUsage({ input_tokens: -1, output_tokens: 3 }), false)).toMatchObject({ ok: true, usage: null });
-    expect(readResult(withUsage({ input_tokens: "5000", output_tokens: 3 }), false)).toMatchObject({ ok: true, usage: null });
-    expect(readResult(withUsage({ input_tokens: 5000, output_tokens: 3.5 }), false)).toMatchObject({ ok: true, usage: null });
-    expect(readResult(withUsage({ input_tokens: 5000, output_tokens: 3, cache_read_input_tokens: -2 }), false)).toMatchObject({ ok: true, usage: null });
-    expect(readResult(withUsage({ input_tokens: 5000, output_tokens: 3, cache_read_input_tokens: null }), false))
+    expect(readResult(withUsage(undefined), false, cfg.drafter.model)).toMatchObject({ ok: true, usage: null });
+    expect(readResult(withUsage({ input_tokens: 5000 }), false, cfg.drafter.model)).toMatchObject({ ok: true, usage: null });
+    expect(readResult(withUsage({ input_tokens: -1, output_tokens: 3 }), false, cfg.drafter.model)).toMatchObject({ ok: true, usage: null });
+    expect(readResult(withUsage({ input_tokens: "5000", output_tokens: 3 }), false, cfg.drafter.model)).toMatchObject({ ok: true, usage: null });
+    expect(readResult(withUsage({ input_tokens: 5000, output_tokens: 3.5 }), false, cfg.drafter.model)).toMatchObject({ ok: true, usage: null });
+    expect(readResult(withUsage({ input_tokens: 5000, output_tokens: 3, cache_read_input_tokens: -2 }), false, cfg.drafter.model)).toMatchObject({ ok: true, usage: null });
+    expect(readResult(withUsage({ input_tokens: 5000, output_tokens: 3, cache_read_input_tokens: null }), false, cfg.drafter.model))
       .toMatchObject({ ok: true, usage: { inputTokens: 5000, outputTokens: 3, cachedInputTokens: 0, cacheWriteTokens: 0 } });
     for (const result of [{ type: "errored", error: { type: "error", error: { type: "api_error", message: "x" } } }, { type: "canceled" }, { type: "expired" }]) {
-      expect(readResult({ custom_id: "m001-a1", result } as unknown as Row, false)).toMatchObject({ ok: false, usage: NO_USAGE });
+      expect(readResult({ custom_id: "m001-a1", result } as unknown as Row, false, cfg.drafter.model)).toMatchObject({ ok: false, usage: NO_USAGE });
     }
     // A kind of result the lane does not know may have been billed.
-    expect(readResult({ custom_id: "m001-a1", result: { type: "paused" } } as unknown as Row, false)).toMatchObject({ ok: false, usage: null });
+    expect(readResult({ custom_id: "m001-a1", result: { type: "paused" } } as unknown as Row, false, cfg.drafter.model)).toMatchObject({ ok: false, usage: null });
   });
 
   it("drafts with the SDK's automatic retries off", () => {
@@ -446,6 +475,29 @@ describe("memo lane: OpenAI Batch API", () => {
     const garbled = { response: { status_code: 200, body: body({ model: REVIEW_SNAPSHOT, output: [null] }) }, error: null };
     expect(readBatchRows([line("m001", garbled) + "\n" + line("r9-a1-m001-" + "0".repeat(32), garbled)], sentAt(["m001"]), model).mismatch)
       .toBe("a result line names a request this run did not send");
+  });
+
+  it("uses only a finished review from the model asked for, in a batch and synchronously alike", async () => {
+    const said = (status?: string) => [{ type: "message", ...(status ? { status } : {}), content: [{ type: "output_text", text: JSON.stringify(verdict) }] }];
+    // Every answer here parses as an approval.
+    const cases: [object, string | true, boolean][] = [
+      [{ output: said() }, true, true], [{ output: said("completed") }, true, true],
+      [{ status: "incomplete", incomplete_details: { reason: "max_output_tokens" } }, "truncated", true],
+      [{ status: "incomplete", incomplete_details: { reason: "model_context_window_exceeded" } }, "truncated", true],
+      [{ output: said("incomplete") }, "truncated", true], [{ output: said("in_progress") }, "truncated", true],
+      [{ status: "in_progress" }, "errored", true], [{ status: "cancelled" }, "errored", true], [{ status: undefined }, "errored", true],
+      [{ model: "gpt-6.3-astra-mini" }, "mismatch", false], [{ model: "gpt-6.3-astra-2026-11-20-mini" }, "mismatch", false], [{ model: "gpt-6.3" }, "mismatch", false],
+    ];
+    for (const [change, want, billed] of cases) {
+      const answer = body({ model: REVIEW_SNAPSHOT, ...change });
+      const batch = readBatchRows([JSON.stringify({ custom_id: "m001", response: { status_code: 200, body: answer }, error: null })], sentAt(["m001"]), "gpt-6.3-astra").outcomes.get("m001");
+      const single = await responsesReviewer(cfg.reviewer, "mock", async () => respond(200, answer)).review({ id: "m001", system: "S", user: "U" });
+      for (const got of [batch, single]) {
+        expect(got, JSON.stringify(change)).toMatchObject(want === true ? { ok: true } : { ok: false, kind: want });
+        // Refused or not, what it used is kept; another model's prices are unknown, so it counts at its ceiling.
+        expect(got!.usage, JSON.stringify(change)).toEqual(billed ? expect.objectContaining({ outputTokens: 2000 }) : null);
+      }
+    }
   });
 
   it("binds each line to the effort its request was sent at: an answer at the other effort, or none reported, is a mismatch at its ceiling", () => {

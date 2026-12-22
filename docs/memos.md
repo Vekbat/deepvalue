@@ -58,7 +58,7 @@ A refresh can leave all, some or none of the drafts pinned. Even a new price dat
 ### When it runs
 
 - After the **Refresh S&P 500 data** workflow completes on main, if that run's `publish` job succeeded. A run whose release published nothing stops at once.
-- By dispatch: `rewrite` runs the lane on main as it is; `status` only reports.
+- By dispatch: `rewrite` runs the lane on main as it is; `status` only reports; `probe` pays for one test of the slot memos and publishes nothing (see Probe).
 - Daily at 06:41 UTC, only while `DEEPVALUE_MEMO_AI` is `true`, to collect a review batch an earlier run left running and propose its memos (step 1). A daily run never plans or drafts new memos.
 - Weekly on Monday at 14:00 UTC, to report.
 
@@ -206,25 +206,28 @@ The effort is part of each request's digest, and every answer must report the ef
 
 ### Slot memos
 
-The lane is moving to memos in which the writer never types a figure. The writing prompt, the checks and the review of such a memo are built and tested. **The lane does not use them yet**: `draft`, `review` and `assemble` still send the request described in steps 5 to 8. The saved requests and the paid test come next, then storing and publishing slot memos. This changes nothing on the site.
+The lane is moving to memos in which the writer never types a figure. The writing prompt, the checks and the review of such a memo are built and tested. **The lane does not use them yet**: `draft`, `review` and `assemble` still send the request described in steps 5 to 8. Only the paid test does (see Probe). Storing and publishing slot memos comes after it. This changes nothing on the site.
 
 | File | Holds |
 |---|---|
 | `src/workspace/memoAtoms.ts`, `memoRelations.ts` | One company's facts, statements, relations and watch items |
 | `scripts/memos/slotPrompt.ts` | The writer's and the reviewer's prompts and requests, and what the review does to the memo |
-| `scripts/memos/slots.ts`, `slotFigures.ts`, `slotFacts.ts`, `slotClaims.ts` | The checks, the rendering and the reviewer's edits |
+| `scripts/memos/slots.ts`, `slotFigures.ts`, `slotFacts.ts`, `slotBasis.ts`, `slotClaims.ts` | The checks, the rendering and the reviewer's edits |
 | `scripts/memos/slotRequest.ts` | `npm run memos:slots`, for trying one company by hand |
+| `scripts/memos/slotReplay.ts` | Puts saved reviews through today's settle step, for free |
+| `scripts/memos/probe.ts`, `probeRequest.ts` | The paid test's rules and report, and `npm run memos:probe` |
 
 1. **Writes.** Sonnet 5.6 at medium effort gets the evidence with each item numbered, and the statements it may give as caveats. It writes `{F7}` for a figure and cites `[R12]`, `[S3]` or `[W1]` for what a sentence rests on. It writes the discount-rate result, where the evidence has one, and each caveat as a citation alone, and code prints them. The answer's form has its own descriptions (`SLOT_MEMO_FORM`). The in-app writer's prompt (`MEMO_SYSTEM`) is separate and unchanged.
-2. **Checks.** Code fills in the figures and reads every sentence. What it can be sure is wrong **blocks** the draft: the writer gets one retry, with its draft and the reasons as one JSON object. What needs reading is **flagged** for the reviewer and never costs a retry.
+2. **Checks.** Code fills in the figures and reads every sentence. What it can be sure is wrong **blocks** the draft: the writer gets one retry, with its draft and the reasons as one JSON object. What needs reading is **flagged** for the reviewer and never costs a retry. One thing code puts right by itself (`narrowSizes`): where a draft says "well below" and the relation only says "below", it takes the "well" out and records it. A wrong direction still blocks.
 3. **Reviews.** Astra 6.3 at low effort gets the evidence and every sentence, each beside the text of what it cites and any flags. It approves, rejects, or edits by sentence: `{ id, action, text }`, with `delete` or `replace`, at most 12. It must delete or narrow an unsupported claim, and reject the memo when no edit it is allowed can put it right. It may not turn a claim into a question, hedge it or add a sentence about what is unavailable.
-4. **Checks again.** Code applies the edits. A sentence with a figure can only be deleted, or lose whole clauses at its end: everything that stays keeps its words, order, figures, signs and dates. A sentence without one can use only the citations and words it already had or cites. No edit may drop a "not" or another word that limits a claim, or delete a sentence the next one leans on. The whole memo is then checked again and nobody reads it after that, so an edit that breaks a rule, or leaves another sentence open to a new question, leaves the memo unpublished.
+4. **Checks again.** Code applies the edits. A sentence with a figure can only be deleted, or lose whole clauses at its end: everything that stays keeps its words, order, figures, signs and dates. A sentence without one can use only the citations and words it already had or cites. No edit may drop a "not" or another word that limits a claim. The whole memo is then checked again and nobody reads it after that, so one that breaks a rule, or has a sentence newly open to question, is not published.
+5. **Deletes instead of failing.** When a replacement of a body or summary sentence breaks an edit rule, code deletes that sentence. It also deletes the next sentence when that one refers back to a sentence that is gone. Each such deletion is recorded in the settled result (`automatic`) and listed in the probe's report. A headline or heading is never deleted: a wrong replacement there fails the memo. So does a deletion that would leave the argument the wrong way round, where the sentence takes the memo's side or answers the one before it.
 
 A verdict counts for one request only. `slotReview` gives each review a digest over the company, the evidence, the keyed draft, the exact instructions, message and answer form, the model and the effort. `settleReview` works it out again from the draft it is about to publish, and refuses an answer to any other request, from any other model or effort, or for sentences or flags that are not that draft's.
 
 Evidence is refused before it is sent, checked or printed if any text in it, or the company's name, holds a line break, another control character or the markers around the evidence block. Such a text could read as a relation of its own.
 
-The finished memo meets the same shape rules as the published ones (`shapeProblems` in `scripts/memos/checks.ts`), including at least 300 words in its body and at most 6,000 characters. Both prompts state both limits. The headline and each heading are one sentence.
+The finished memo meets the same shape rules as the published ones (`shapeProblems` in `scripts/memos/checks.ts`), at most 6,000 characters among them. Its length has two floors. A **draft** needs four sections of two paragraphs and 300 words in its body (`SHAPE`). **After the review** 240 words are enough, with at least one paragraph in each section (`EDITED_SHAPE` in `slots.ts`); code drops a paragraph the edits emptied. Each prompt states its own floor. The site already renders a section of one paragraph, but the lane's `checks.ts` and `tests/workspace/brief.test.ts` still hold published memos to two paragraphs and 300 words, and must accept the lower floor before slot memos are stored. The headline and each heading are one sentence.
 
 Some rules came from reading the first eight drafts, seven of whose headlines said the price "asks" for something:
 
@@ -238,6 +241,16 @@ Some rules came from reading the first eight drafts, seven of whose headlines sa
 - **Where the model flags its own reliability**, a sentence that calls the DCF the leading method, or lets it settle the argument, is flagged. The writer is told so only for those companies, and the lead statement it may cite says which method the model runs on, not that the DCF leads. Denying the warning blocks. **Where the DCF leads and carries no such warning**, calling it a sensitivity check or a cross-check blocks.
 - **Claims the evidence does not make** are flagged: what the peers are, without the peer list cited; why the model assumes something ("deliberately cautious"); a label of the writer's own for a year or a case ("its reset-year DCF"); and launches, franchises, contracts and the like. So is wording that says what "keeps the gap open".
 
+Others came from the first real reviews (Dec 21), which found seven errors in fourteen drafts:
+
+- **The DCF's exit multiple is a fact only where the terminal value uses one.** With perpetuity growth it is left out of the evidence, and a sentence that gives the DCF an exit multiple blocks. The buyout's exit multiple stays.
+- **The sponsor's returns come from the entry price.** The evidence states the modelled premium over the share price and the entry multiple. A return said to be earned by paying today's price blocks.
+- **Trailing growth stands alone.** No relation compares it with the growth the price implies, so a sentence that does blocks.
+- **A forecast rate described as the present one is flagged** ("growth holds near" the base case's first-year rate).
+- **"Bracket" means both sides.** Peers said to bracket a price outside their range are flagged, and block when the sentence names the measure.
+- **The summary's side is flagged when it is the price's.** The writer is told to name the side it takes and argue it, and the reviewer to compare the summary's side with the body's.
+- **A flagged headline carries the relations that bear on it**, the ones on the measure it names first. The reviewer sees the contradiction beside the words.
+
 To try one company without a key or an API call:
 
 ```
@@ -246,7 +259,60 @@ npm run memos:slots -- check TXN --out <folder> --draft <answer.json>
 npm run memos:slots -- settle TXN --out <folder> --verdict <answer.json>
 ```
 
-`request` writes the exact API request as JSON and the same text as Markdown. `check` prints what blocks and what is flagged, then writes the writer's retry or the reviewer's request. `settle` applies the reviewer's answer, saved in the form `<T>.review.md` gives, and writes the memo if it could publish. Each command first removes the files of the steps after it. The exit code is 0 when the draft passes or the memo could publish, 2 when it does not and 1 when the command could not run.
+`request` writes the exact API request as JSON and the same text as Markdown. It takes several companies, skips one it cannot draft (a withheld valuation, for example) and says why; it exits with 2 only when it wrote none. `check` prints what blocks and what is flagged, then writes the writer's retry or the reviewer's request. `settle` applies the reviewer's answer, saved in the form `<T>.review.md` gives, and writes the memo if it could publish. Each command first removes the files of the steps after it. The exit code is 0 when the draft passes or the memo could publish, 2 when it does not and 1 when the command could not run.
+
+A verdict counts for one request, so a change to the prompts or the evidence leaves every saved verdict without one. To see what the same verdicts would come to under today's edit rules, for free:
+
+```
+node --conditions=react-server --import tsx scripts/memos/slotReplay.ts <cases.json>
+```
+
+Each case names a subject, a draft, the request as it was sent and its verdict. The script refuses a request whose sentences are not exactly the draft's, and does not touch `settleReview`. It cannot say what a reviewer would answer to today's prompt.
+
+### Probe
+
+The probe is the paid test of the slot memos: up to 14 saved requests to the slot writer, one review of each draft, and the reviews of 8 test faults. It answers whether the slot memos are worth publishing. **It never publishes or proposes anything.** `scripts/memos/probe.ts` holds its rules.
+
+**Save the requests, free.** On saved data after `npm run prebuild`:
+
+```
+npm run memos:probe -- save TXN LLY ... --faults <faults.json>
+npm run memos:probe -- check
+```
+
+`save` writes `scripts/memos/probe-requests.json` (or `--out <file>`): each company's evidence, its exact first request, the exact review of each test fault, and digests over all of it. A company that cannot be drafted is skipped and named in the file. `faults.json` lists 3 `obvious` and 5 `subtle` faults, each `{ id, kind, about, rules, ticker, draft, wrong }`: `draft` is a whole memo as the writer would answer it, fault included, and `wrong` is the faulty words exactly as it writes them. A fault for a company outside the list also gives its `company` and `evidence`, as `<T>.subject.json` holds them. `check` runs the checks the paid run makes and prints the cost. It exits with 0 when the file can be run, 2 when it cannot and 1 when the command could not run. The file reaches the workflow by being committed on main.
+
+**Run it.** Dispatch `probe` by hand. No schedule or data release starts one. The switch, both keys, the run and month caps and the ledger check apply as they do to a rewrite.
+
+- **It stops before any spend** when the file is missing, changed since it was saved, or no longer what its evidence gives with today's prompt, checks, model, effort and output limit; when code misses one of its own three free faults; when the ledger cannot be read; or when the whole reserve does not fit the caps. A re-run of the same workflow run is refused, since it would spend twice: dispatch a new one.
+- **A new data release does not mix in.** The probe uses only the evidence in the file and reads no current figure. If the site has moved to another release since, the plan and the report say so, and the results describe the saved release.
+- **Drafts.** Each memo gets one attempt and one retry. The last draft that renders is reviewed even when it fails a check, and the report names those. Such a memo never counts as publishable, whatever the reviewer says.
+- **Reviews.** All go in one batch. Each is bound to its request by the slot review's own digest. A missing, doubled, cut-off, wrong-model or wrong-effort answer fails that memo alone, and its cost still counts. A result for a request the run did not send makes the whole batch untrusted, and every review in it counts at its ceiling.
+- **Late reviews.** The probe flag is in the plan and in every saved record. A batch that outlives the run is read by the daily collection, which reports and settles it and proposes nothing. `assemble` refuses any record that carries the flag. Do not merge a change to the memo code while a probe's reviews are pending: the collector rebuilds each request, and one that no longer matches is unreadable.
+
+**Read the report** in the run's summary, its `memo-result` record and the weekly status:
+
+| Measure | Go | Probe again | Stop |
+|---|---|---|---|
+| Drafts that pass within two attempts, of 14 | 10 or more | 7 to 9 | 6 or fewer |
+| Average output tokens per review | 6,700 or fewer | | More |
+| Cut-off, wrong-model or wrong-effort answers | 0 | Any | |
+| Obvious test faults caught, of 3 | 3 | 2 | 0 or 1 |
+| Edited memos that fail the check afterwards | 3 or fewer | 4 to 7 | 8 or more |
+
+It also lists the sentences code deleted by itself and the size words it took out of drafts, and gives the subtle faults caught and the cost reserved and spent for each provider, failed and unusable answers included. A fault is caught when the reviewer rejects the memo and names the faulty sentence, or deletes that sentence or its wrong words. The run is held, and ends red, when two or more obvious faults are missed or not reviewed, when a saved record is swapped, doubled or unknown, or when the ledger cannot be verified.
+
+**Cost.** For 14 real companies (Dec 18 release), `check` gives:
+
+| | Writer tokens | Reviewer tokens | Cost |
+|---|---|---|---|
+| Expected | 117,156 in, 31,850 out | 208,244 in, 33,000 out | $1.77 |
+| At most, as an estimate | 195,790 in, 70,000 out | 222,472 in, 88,000 out | $3.20 |
+| Reserved, the hard limit | | | $19.98 |
+
+Batch prices are $1 in and $5 out per million tokens for Sonnet 5.6, and $4 and $20 for Astra. The reserve counts two attempts and one review for each memo and every test fault, each at its output limit and one token a byte. **The estimated maximum is not a limit.** It assumes 4,000 output tokens a review. At 6,700, the most the table above calls a go, the probe would cost about $4.38.
+
+The estimates rest on `ESTIMATE` in `probe.ts`. The writer's bytes per token were measured on Sonnet 5.5 in the Dec 18 pilots; Anthropic's guide to Sonnet 5.6 lists no change in how tokens are counted. What Sonnet 5.6 writes, and what the reviewer reads and writes at low effort, are not measured yet.
 
 ### Weekly status
 
