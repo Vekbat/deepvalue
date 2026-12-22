@@ -452,8 +452,12 @@ describe("memo lane: a review counts only for the request it answers", () => {
     expect(result.memos.find((m) => m.ticker === record.ticker)!.detail.join(" ")).toContain("mismatch: the verdict is not for this draft, evidence, basis, model and effort");
     // The same verdict, also refused after a change of model or effort in the recorded plan.
     const effort = structuredClone(a.carried);
-    effort.plan.config = { ...effort.plan.config, reviewer: { ...effort.plan.config.reviewer, effort: "high" } };
+    effort.plan.config = { ...effort.plan.config, reviewer: { ...effort.plan.config.reviewer, effort: "high" as "low" } };
     expect((await a.assembled(reviews, effort)).decision).toBe("none");
+    // A review that ran at another effort decides nothing, even where the plan and its digest agree with it.
+    const deeper = structuredClone(reviews!);
+    for (const r of deeper.records) Object.assign(r, { effort: "high" });
+    expect((await a.assembled(deeper)).decision).toBe("none");
     // A second review record for one request: neither verdict is trusted.
     const doubled = { ...reviews!, records: [...reviews!.records, { ...reviews!.records.at(-1)!, verdict: approve() }] };
     const twice = await a.assembled(doubled);
@@ -504,8 +508,9 @@ describe("memo lane: what the caps admit at the default prices", () => {
     expect(laneConfig({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:5/25", DEEPVALUE_MEMO_REVIEW_MODE: "sync" } as unknown as NodeJS.ProcessEnv).reviewer.price)
       .toEqual({ input: 10, output: 50, cache: { read: 0.05, write: 1.25 } });
     expect(laneConfig({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.2-astra:4/20", DEEPVALUE_MEMO_REVIEW_MODE: "sync" } as unknown as NodeJS.ProcessEnv).reviewer.price).toBeNull();
-    expect(laneConfig({ DEEPVALUE_MEMO_REVIEWER_EFFORT: "high" } as unknown as NodeJS.ProcessEnv).reviewer.effort).toBe("high");
-    expect(() => laneConfig({ DEEPVALUE_MEMO_REVIEWER_EFFORT: "max" } as unknown as NodeJS.ProcessEnv)).toThrow(/^DEEPVALUE_MEMO_REVIEWER_EFFORT must be one of low, medium, high/);
+    // The deciding review runs at low, and no setting changes that: any other value stops the lane.
+    for (const value of ["", " ", "low"]) expect(laneConfig({ DEEPVALUE_MEMO_REVIEWER_EFFORT: value } as unknown as NodeJS.ProcessEnv).reviewer.effort).toBe("low");
+    for (const value of ["medium", "high", "max", "LOW", "minimal"]) expect(() => laneConfig({ DEEPVALUE_MEMO_REVIEWER_EFFORT: value } as unknown as NodeJS.ProcessEnv), value).toThrow(/^DEEPVALUE_MEMO_REVIEWER_EFFORT must be one of low/);
     expect(() => laneConfig({ DEEPVALUE_MEMO_REVIEW_MODE: "stream" } as unknown as NodeJS.ProcessEnv)).toThrow(/^DEEPVALUE_MEMO_REVIEW_MODE must be one of batch, sync/);
   });
 
@@ -563,6 +568,20 @@ describe("memo lane: only answers at the reviewer's effort count", () => {
         expect(Object.keys(result.records).sort()).toEqual(TICKERS.filter((t) => t !== ticker));
       }
     }
+  });
+
+  it("does not read a saved batch that says it ran at another effort or as a comparison, anywhere in it", async () => {
+    const lane = await drafted(TICKERS);
+    const c = clock(), api = fakeOpenAI(c, { endsAfter: 3 * HOUR });
+    const { batch } = await submit(lane.p, lane.drafts, lane.stale, lane.cfg, api.client, c);
+    const saved = JSON.parse(JSON.stringify(batch)) as { requests: Record<string, unknown>[] } & Record<string, unknown>;
+    expect(PendingBatchRecord.safeParse(saved).success).toBe(true);
+    const first = (extra: object) => ({ ...saved, requests: saved.requests.map((r, i) => (i ? r : { ...r, ...extra })) });
+    expect(PendingBatchRecord.safeParse(first({ effort: "low" })).success).toBe(true);
+    for (const wrong of [
+      { ...saved, effort: "medium" }, { ...saved, effort: "high" }, { ...saved, compare: true }, { ...saved, compare: "medium" }, first({ effort: "medium" }), first({ compare: true }),
+      { ...saved, unsent: [{ id: "m001", ticker: "AAPL", planted: false, status: "failed", attempts: [], effort: "high" }] },
+    ]) expect(PendingBatchRecord.safeParse(wrong).success, JSON.stringify(wrong).slice(-200)).toBe(false);
   });
 
   it("recomputes each request of a pending batch from its plan and drafts, so no ceiling can move to another", async () => {

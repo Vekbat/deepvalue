@@ -253,11 +253,11 @@ describe("what closes the gap to the price (decisions 2 and 3)", () => {
     ["", "Net debt counts only the industrial business's debt, so the equity bridge depends on that split."],
     // The WACC result, held to its figures. AMAT: one point closes 10%. Baxter: it crosses the price.
     ["block wacc", "A lower discount rate closes the gap [R44]."],
-    ["", "A lower discount rate does not close the gap [R44]."],
-    ["", "A lower discount rate closes the gap [R38].", BAX],
+    ["flag wacc", "A lower discount rate does not close the gap [R44]."],
+    ["flag wacc", "A lower discount rate closes the gap [R38].", BAX],
     ["block wacc", "A lower discount rate does not close the gap [R38].", BAX],
     ["block wacc", "A WACC one point lower closes {F20} of the gap."], // the terminal share
-    ["", "A WACC one point lower closes {F29} of the gap to the price."],
+    ["flag wacc", "A WACC one point lower closes {F29} of the gap to the price."],
     ["", "A WACC one percentage point lower reaches {F27}, so the price is well above it."],
     ["block wacc", "A higher WACC narrows the gap."],
     ["", "The stress does not close the gap; it narrows it."],

@@ -22,7 +22,7 @@
 // Limits: these checks read words, not meaning. A flag is a question, not a finding, and a sentence with neither may
 // still be wrong. An invented business fact with a figure beside it, or in words the rules do not know, passes.
 //
-// The figure rules are in slotFigures.ts, the phrase rules in slotClaims.ts and the prompts in slotPrompt.ts. Pure: no network, no AI, no files. One
+// The figure rules are in slotFigures.ts and slotFacts.ts, the phrase rules in slotClaims.ts and the prompts in slotPrompt.ts. Pure: no network, no AI, no files. One
 // company's problem never throws: every entry point returns a typed result. Nothing on the site imports this file.
 // =============================================================================
 
@@ -32,7 +32,8 @@ import { SLOT, type Atom, type Statement } from "../../src/workspace/memoAtoms";
 import type { MemoEvidence, Relation } from "../../src/workspace/memoRelations";
 import { shapeProblems } from "./checks";
 import { claims, leadNamed, norm, stockHeadline, type ClaimBook, type ClaimRule } from "./slotClaims";
-import { comparisons, labels, medianRange, moves, plain, titleComparisons, type FigureRule, type Finding, type Reading } from "./slotFigures";
+import { exceptions, pairs, signs, type FactRule } from "./slotFacts";
+import { comparisons, labels, medianRange, moves, named, plain, titleComparisons, type FigureRule, type Finding, type Reading } from "./slotFigures";
 
 export const SLOT_SHAPE = {
   sections: 4, paragraphs: 2, minWords: 360, maxWords: 560, targetWords: [380, 480], maxCaveats: 4, headlineWords: 20, headingWords: 8,
@@ -47,7 +48,7 @@ const LIMITS = { text: 2_500, total: 14_000, sections: 8, paragraphs: 8, caveats
 
 export type SlotRule =
   | "invalid" | "evidence" | "characters" | "shape" | "length" | "caveats" | "missing-caveat" | "typed-figure" | "unknown-slot" | "unit" | "edit" | "question"
-  | FigureRule | ClaimRule;
+  | FigureRule | FactRule | ClaimRule;
 
 /** What blocks a draft. */
 export interface SlotProblem {
@@ -120,18 +121,43 @@ export interface SlotOptions {
 
 // ── The evidence a draft is written against ─────────────────────────────────
 
+/** Text that could start a line of its own, or open or close the evidence block, in a request or in what code prints. */
+const BREAKS_OUT = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]|<<<|>>>/u;
+
+/**
+ * Why this evidence cannot be used, or null. Every text in it is one line: a line break inside a statement would read as
+ * a relation of its own in the request, and would be printed as fixed text in the memo.
+ */
+export function evidenceProblem(e: MemoEvidence, issuer?: SlotOptions["issuer"]): string | null {
+  const texts: [string, string][] = [
+    ...e.atoms.flatMap((a): [string, string][] => [[a.key, a.phrase], [a.key, a.label], [a.key, a.text]]),
+    ...[...e.statements, ...e.relations, ...e.watchItems].map((x): [string, string] => [x.key, x.text]),
+    ...e.context.flatMap((c): [string, string][] => [[c.key, c.label], [c.key, c.text]]),
+    ...(issuer ? [["the company's name", issuer.company], ["the ticker", issuer.ticker]] as [string, string][] : []),
+  ];
+  const bad = texts.find(([, text]) => BREAKS_OUT.test(text));
+  return bad ? `The evidence cannot be used: ${bad[0]} holds a line break, a control character or a block marker.` : null;
+}
+class EvidenceFault extends Error {}
+
+/** The lead statement where the model also flags its own reliability: which method it runs on, and no claim that it leads. */
+const LEAD_IN_DOUBT = "The standard operating model values the company on a DCF, with peer multiples as a cross-check.";
+
 /**
  * The evidence as the memo may use it. A value per share at or below zero (Baxter's peer EV / EBIT median of ($0.75))
  * comes from a negative or tiny EBIT: no comparison with it means anything, so every relation that names one, group
  * claims that count one among their members included, moves to `unrelated` with the reason. The atoms stay as facts.
+ * Where the model flags its reliability, "The DCF leads" would contradict what the writer is told: it is reworded.
  * Every entry point below applies this itself; the lane builds memoPrompt from the same view. Idempotent.
  */
 export function slotView(e: MemoEvidence): MemoEvidence {
   const bad = new Map(e.atoms.filter((a) => a.unit === "per-share" && a.shown <= 0).map((a) => [a.key, a]));
   const withheld = e.relations.filter((r) => r.atoms.some((key) => bad.has(key)));
-  if (!withheld.length) return e;
+  const lead = e.lead === "dcf" && e.statements.some((s) => s.kind === "reliability") ? e.statements.find((s) => s.kind === "lead" && s.text !== LEAD_IN_DOUBT) : undefined;
+  if (!withheld.length && !lead) return e;
   return {
     ...e,
+    statements: e.statements.map((s) => (s === lead ? { ...s, text: LEAD_IN_DOUBT, atoms: [] } : s)),
     relations: e.relations.filter((r) => !withheld.includes(r)),
     unrelated: [...e.unrelated, ...withheld.map((r) => ({
       key: r.key,
@@ -182,6 +208,8 @@ export function limitations(e: MemoEvidence): string[] {
 }
 
 function contextOf(raw: MemoEvidence, options: SlotOptions): Context {
+  const unusable = evidenceProblem(raw, options.issuer);
+  if (unusable) throw new EvidenceFault(unusable);
   const view = slotView(raw);
   const shown = new Map(view.atoms.map((a) => [a.key, a.text]));
   const fill = (text: string) => text.replace(SLOTS, (whole, key: string) => shown.get(key) ?? whole);
@@ -347,17 +375,17 @@ type Any = Finding<SlotRule>;
 
 function check(s: Sentence, earlier: Sentence | null, c: Context, used: Set<string>): Any[] {
   if (s.locked) return [];
-  const marked = s.reading.text;
   const found: Any[] = [...units(s, c)];
-  for (const word of marked.replace(/‹\d+›/g, " ").split(/[\s,;:()"“”]+/)) {
+  // As the writer typed it: plain() turns "1 percentage point lower" into a word.
+  for (const word of s.keyed.replace(CITES, " ").replace(SLOTS, " ").split(/[\s,;:()"“”]+/)) {
     const bare = word.replace(/[.!?'’]+$/, "").replace(/['’]s$/, "");
-    if (/\d/.test(word) && !c.names.has(bare)) found.push({ level: "block", rule: "typed-figure", reason: `"${bare}" is typed: write every figure as a slot such as {F7}; a figure that is not in the facts cannot be used.` });
+    if (/\d/.test(word) && !c.names.has(bare)) found.push({ level: "block", rule: "typed-figure", reason: `"${bare}" is typed: write every figure as a slot such as {F7}; a figure that is not in the facts cannot be used. "One percentage point" goes in words.` });
   }
   const before = earlier && !earlier.locked ? earlier.reading : null;
   const compared = comparisons(s.reading, before, c, used);
   // A headline or heading with no slot is read as a title; the sentence rules would only guess at its two sides.
   const title = s.kind === "headline" || s.kind === "heading" ? titleComparisons(s.reading, c, c.issuer, s.kind === "headline") : null;
-  found.push(...labels(s.reading, before, c), ...medianRange(s.reading), ...moves(s.reading, c), ...(title ?? compared), ...claims(s.reading, s.rendered, c),
+  found.push(...labels(s.reading, before, c), ...medianRange(s.reading), ...moves(s.reading, c), ...signs(s.reading, c), ...pairs(s.reading, c), ...exceptions(s.reading, c), ...(title ?? compared), ...claims(s.reading, s.rendered, c),
     ...(s.kind === "headline" ? stockHeadline(s.rendered, c.issuer) : []));
   // One reason per rule is enough for a reader, and a block says it already.
   const blocked = new Set(found.filter((f) => f.level === "block").map((f) => f.rule));
@@ -372,9 +400,9 @@ function units(s: Sentence, c: Context): Any[] {
     const before = text.slice(0, hit.index);
     const after = text.slice(hit.index + hit[0].length);
     const what = /[$€£]\s*$|\b(?:USD|US\$)\s*$/.test(before) ? "carries its own currency sign"
-      : /(?:^|[\s(])[-−]$/.test(before) || (/\b(?:is|was|of|at|to)\s*\($/.test(before) && /^\)/.test(after)) ? "carries its own sign; brackets or a minus make it negative"
+      : /(?:^|[\s(])[-−+]$|\b(?:is|are|was|were|be|of|at|to|equals?)\s+[-−–+]\s*$|\b(?:minus|plus)\s+$/i.test(before) || (/(?:\b(?:is|are|was|were|of|at|to)|[:=])\s*\($/.test(before) && /^\)/.test(after)) ? "carries its own sign; brackets or a minus make it negative"
       : /^[A-Za-z0-9%$]/.test(after) ? "runs into the next word"
-      : /^\s*(?:%|percent\b|per cent\b|pct\b|percentage points?\b|pp\b|points?\b|million\b|billion\b|thousand\b|mn\b|bn\b|x\b|times\b|dollars?\b|usd\b)/i.test(after) || (atom.unit === "years" && /^\s*years?\b/i.test(after)) ? "carries its own unit"
+      : /^\s*(?:%|percent\b|per cent\b|pct\b|percentage points?\b|pp\b|(?:basis )?points?\b(?! (?:to|towards?|at|out|away|beyond)\b)|bps\b|million\b|billion\b|trillion\b|thousand\b|mn\b|bn\b|x\b|times\b|dollars?\b|usd\b)/i.test(after) || (atom.unit === "years" && /^\s*years?\b/i.test(after)) ? "carries its own unit"
       : /^\s*‹\d+›/.test(after) ? "runs into the next figure" : null;
     return what ? [{ level: "block", rule: "unit", reason: `{${c.ids.name(atom.key)}} is "${atom.text}" and ${what}: write the slot alone, with words between figures.` }] : [];
   });
@@ -384,7 +412,7 @@ function units(s: Sentence, c: Context): Any[] {
 
 const EMPTY = { relations: [], statements: [], watch: [] };
 const failed = (evidence: string, problems: SlotProblem[]): SlotResult => ({ ok: false, problems, flags: [], sentences: [], keyed: null, memo: null, words: null, cites: EMPTY, evidence });
-const fault = (digest: string, error: unknown) => failed(digest, [{ rule: "invalid", where: "memo", detail: `The checks could not read this (${error instanceof Error ? error.message : String(error)}).` }]);
+const fault = (digest: string, error: unknown) => error instanceof EvidenceFault ? failed(digest, [{ rule: "evidence", where: "memo", detail: error.message }]) : failed(digest, [{ rule: "invalid", where: "memo", detail: `The checks could not read this (${error instanceof Error ? error.message : String(error)}).` }]);
 
 /**
  * Checks a draft against the evidence it was written from and renders it: a writer's draft, in positions, or a saved
@@ -421,6 +449,7 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   const cited = new Set<string>();
   const texts = { keyed: new Map<string, string>(), rendered: new Map<string, string>() };
   const caveats: string[][] = [];
+  const printed = new Set<string>();
   let own = 0;
   let dcfLead: string | null = null;
 
@@ -431,11 +460,15 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     if (keyed === null) continue;
     if (part.kind === "caveat") { caveats.push(caveatOf(part, keyed, c, caveats.flat(), add)); continue; }
     const list = sentencesOf({ ...part, keyed }, c);
+    // What code prints, it prints once: "[R46]. [R46]." says nothing twice.
+    for (const s of list.filter((x) => x.locked)) {
+      s.rendered = s.alone.filter((key) => !c.caveats.has(key) && !printed.has(key)).map((key) => { printed.add(key); return c.printed.get(key); }).join(" ");
+    }
     const text = list.map((s) => s.rendered).filter(Boolean).join(" ");
     if (!text) add("shape", part.where, "Empty: every part needs text.");
     else if (part.kind !== "paragraph" && list.every((s) => s.locked)) add("shape", part.where, "A citation alone: this part needs words of its own.");
     if (/\*\*|^#+\s|^\s*[-•]\s/.test(keyed)) add("shape", part.where, "Plain prose only: no markdown or bullets.");
-    if (part.kind === "headline" && list.length > 1) add("shape", part.where, "The headline is one sentence.");
+    if ((part.kind === "headline" || part.kind === "heading") && list.length > 1) add("shape", part.where, `The ${part.kind} is one sentence.`);
     const most = part.kind === "headline" ? SLOT_SHAPE.headlineWords : part.kind === "heading" ? SLOT_SHAPE.headingWords : Infinity;
     if (countWords(text) > most) add("shape", part.where, `More than ${most} words.`);
     texts.rendered.set(part.id, text);
@@ -560,9 +593,48 @@ const wordsOf = (text: string) => text.toLowerCase().replace(CITES, " ").replace
 /** Each qualifier with the word it governs: "does not close" is not → clos. */
 const governed = (words: string[]) => words.flatMap((w, i) => (QUALIFIERS.has(w) ? [stem(words.slice(i + 1).find((x) => !FUNCTION_WORDS.has(x) && !QUALIFIERS.has(x)) ?? "")] : []));
 
+/** Words that limit a claim or give it its sign: an edit never drops one. */
+const LIMITS_A_CLAIM = new Set(("not no never cannot nor neither without only unless until except if although though however despite may might could would can partly partially mostly some most many almost nearly about around roughly " +
+  "least short outside beyond out reference positive negative loss losses profit gain gains minus below zero downside").split(" "));
+const kept = (words: string[]) => words.filter((w) => LIMITS_A_CLAIM.has(w));
+
+/** Where one clause of a sentence ends and another begins, so that either could stand alone. "But" and "although" qualify what they follow. */
+const JOINT = /^(?:,? (?:and|while|whereas|so) |; )/i;
+const FINITE = /\b(?:is|are|was|were|has|have|had|does|do|did|can|could|will|would|implies|assumes?|gives?|puts?|sits?|stands?|takes?|falls?|rises?|requires?|leaves?|reach(?:es)?|exceeds?|yields?|starts?|ends?|makes?|accounts?|pays?|earns?|trades?|remains?|comes?)\b/i;
+/** Words that tie the two halves of a sentence together. */
+const TIED = /\b(?:both|either|neither|whether|between|not only|if|unless|although|though|each|together|combined|respectively)\b/i;
+const bare = (keyed: string) => tidy(keyed.replace(CITES, "")).replace(/[.!]$/, "").trim();
+
+/**
+ * Why a replacement of a sentence with a figure in it is refused, or null. Nobody reads the memo after an edit, and a
+ * figure's meaning is in the words around it, so those words stay: the replacement is the sentence itself, or the
+ * sentence less one or more whole clauses at its end, each with a subject and a verb of its own.
+ */
+function clauseCut(old: string, next: string): string | null {
+  const [was, is] = [bare(old), bare(next)];
+  if (was === is) return null;
+  const say = (why: string) => `A sentence with a figure can only lose whole clauses at its end, with the rest word for word: ${why}. Delete the sentence, or reject.`;
+  if (!was.startsWith(is)) return say("these are not its own words in its own order");
+  const joint = JOINT.exec(was.slice(is.length));
+  if (!joint) return say("the cut falls inside a clause");
+  const gone = was.slice(is.length + joint[0].length);
+  const verb = FINITE.exec(gone);
+  if (!FINITE.test(is) || !verb || !/\w/.test(gone.slice(0, verb.index)) || /\{/.test(gone.slice(0, verb.index))) return say("what is left or what is cut is no sentence of its own");
+  if (TIED.test(is) || TIED.test(gone)) return say("its two halves belong together");
+  if (kept(wordsOf(gone)).length) return say(`the cut drops "${kept(wordsOf(gone))[0]}", which limits the claim`);
+  // "Growth is {F1} and the margin is {F2} in the first year": the period may belong to both.
+  const after = gone.split("}");
+  const names = named(plain(after.at(-1)!));
+  if (after.length > 1 ? /\w/.test(after.at(-1)!) : names.time || names.case) return say("the words after the last figure may belong to the part that stays");
+  return null;
+}
+
+/** A sentence that leans on the one before it: "It is ...", "Even this is ...", "The upside case does too." */
+const LEANS_BACK = new RegExp(String.raw`^(?:(?:even|but|yet|and|so|still|at|on|in|for|with|by|from|against|under|of|only|all|then)\s+)*(?:it|this|that|these|those|they|them|such|both|neither|either|each|none|the (?:same|former|latter|other|others|opposite|reverse|second))\b|^(?:so|nor) (?:does|do|did|is|are|has|have|can|will)\b|\b(?:does|do|did|is|are|was|were|has|have|can|will)\s+(?:too|so|not|as well|likewise)\s*[.!]?$|\b(?:too|as well|likewise)\s*[.!]?$`, "i");
+
 /**
  * Applies the reviewer's edits to a saved memo and checks the result as a draft. Edits are made on the slotted text, by
- * sentence. A replacement may use only the slots and citations its sentence had, and no word of substance that neither
+ * sentence. A sentence with a figure can be deleted or lose whole clauses (`clauseCut`). Any other replacement may use only the slots and citations its sentence had, and no word of substance that neither
  * the sentence nor what it cites contains: it can narrow a claim, never make one. What code printed is not editable.
  */
 export function applyEdits(keyed: KeyedMemo, edits: readonly SlotEdit[], e: MemoEvidence, options: SlotOptions = {}): SlotResult {
@@ -589,16 +661,21 @@ export function applyEdits(keyed: KeyedMemo, edits: readonly SlotEdit[], e: Memo
       if (target.locked) { no(edit, "This sentence is printed by code from the evidence and cannot be edited or deleted."); continue; }
       const list = parts.find((p) => p.list.some((s) => s.id === edit.id))!.list;
       const at = list.findIndex((s) => s.id === edit.id);
-      if (edit.action === "delete") {
-        const next = list[at + 1];
-        const nextEdited = edits.some((x) => x?.id === next?.id && x.action !== "keep");
-        if (next && !next.locked && !nextEdited && /^(?:it|this|that|these|those|they|both|neither|either|such)\b/i.test(next.reading.text)) no(edit, `The next sentence ("${next.rendered.slice(0, 80)}") refers back to this one: edit it too.`);
-        texts.set(edit.id, "");
-        continue;
-      }
+      if (edit.action === "delete") { texts.set(edit.id, ""); continue; }
       const wrong = replacement(edit.text, list[at]!, list[at - 1] ?? null, c);
       if ("problems" in wrong) for (const p of wrong.problems) problems.push({ rule: p.rule, where: target.where, detail: p.detail, sentence: String(edit.text).slice(0, 400) });
       else texts.set(edit.id, wrong.keyed);
+    }
+    // A sentence that leaned on one now gone, or now shorter, says something else.
+    for (const { list } of parts) {
+      let changed: Sentence | null = null;
+      for (const s of list) {
+        const text = texts.get(s.id) ?? s.keyed;
+        if (!text) { changed = s; continue; }
+        const [now] = text === s.keyed ? [s] : sentencesOf({ id: s.id, where: s.where, kind: s.kind, keyed: text }, c);
+        if (changed && now && !now.locked && LEANS_BACK.test(now.reading.text)) no({ id: changed.id, action: "delete" }, `The next sentence ("${now.rendered.slice(0, 80)}") refers back to this one: delete it too, or reject.`);
+        changed = text !== s.keyed && bare(text) !== bare(s.keyed) ? s : null;
+      }
     }
     const joined = new Map(parts.map((p) => [p.id, p.list.map((s) => texts.get(s.id) ?? s.keyed).filter(Boolean).join(" ")]));
     const after = checkDraft(assemble(joined, draft, draft.caveats), true, c);
@@ -623,6 +700,10 @@ function replacement(text: unknown, old: Sentence, earlier: Sentence | null, c: 
   if (next.locked) no("A replacement needs words of its own.");
   const over = (mine: string[], had: string[]) => mine.filter((k, i) => mine.slice(0, i + 1).filter((x) => x === k).length > had.filter((x) => x === k).length);
   for (const key of new Set([...over(next.reading.slots, old.reading.slots), ...over(next.reading.cites, old.reading.cites)])) no(`${c.ids.name(key)} is not in the sentence being replaced: an edit adds no figure and no citation.`);
+  if (old.reading.slots.length) {
+    const refused = clauseCut(old.keyed, keyed);
+    if (refused) no(refused);
+  }
   if (/[?]/.test(text) || /\b(?:unclear|not clear|uncertain|an open question)\s+(?:whether|if|how|why)\b|\bquestion is (?:whether|how|if|why)\b/i.test(text) && !/\bwhether\b/i.test(old.rendered)) {
     if (!/\?/.test(old.rendered)) no("The edit adds a question: narrow or delete an unsupported claim instead of asking about it.", "question");
   }
@@ -639,6 +720,8 @@ function replacement(text: unknown, old: Sentence, earlier: Sentence | null, c: 
   const [was, is] = [governed(had), governed(mine)];
   const free = (words: string[], bound: string[], w: string) => words.filter((x) => stem(x) === w).length - bound.filter((x) => x === w).length;
   if (was.some((w) => w && free(mine, is, w) > free(had, was, w)) || (over(is, was).length && mine.some((w) => /^(?:not|no|never|cannot|nor|neither|without)$/.test(w)) && !had.some((w) => /^(?:not|no|never|cannot|nor|neither|without)$/.test(w)))) no("The edit changes what a word such as \"not\", \"may\" or \"only\" applies to, which makes another claim.");
+  const lost = kept(had).filter((w) => !mine.includes(w));
+  if (lost.length) no(`The edit drops "${lost[0]}", which limits the claim: delete the sentence, or reject.`);
   let from = 0;
   for (const w of mine.map(stem).filter((w) => stems.filter((x) => x === w).length === 1 && !FUNCTION_WORDS.has(w))) {
     const at = stems.indexOf(w);
@@ -653,10 +736,6 @@ function replacement(text: unknown, old: Sentence, earlier: Sentence | null, c: 
 
 // ── The writer's retry ──────────────────────────────────────────────────────
 
-/** What blocks, as one message for the writer's single retry. */
-export function retryNote(problems: readonly SlotProblem[]): string {
-  return [
-    "The draft failed these checks. Fix each one and return the whole memo in the same form.",
-    ...(Array.isArray(problems) ? problems : []).map((p, i) => `${i + 1}. [${p.rule}] ${p.where}${p.sentence ? `, "${p.sentence}"` : ""}: ${p.detail}`),
-  ].join("\n");
-}
+/** What blocks, for the writer's single retry: data, for a problem quotes the draft it is in. */
+export const retryProblems = (problems: readonly SlotProblem[]) =>
+  (Array.isArray(problems) ? problems : []).map(({ rule, where, sentence, detail }: SlotProblem) => ({ rule, where, ...(sentence ? { sentence } : {}), detail }));

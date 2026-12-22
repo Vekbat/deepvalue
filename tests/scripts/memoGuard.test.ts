@@ -328,6 +328,11 @@ describe("memo lane: the spending guard", () => {
     expect(affordable([Infinity], 0, 100)).toBe(0);
     expect(upCents(0.101)).toBe(11);
     expect(upCents(0.1)).toBe(10);
+    // The least that can be added to a cent still counts (25 millionths of a cent), and binary rounding does not.
+    expect(upCents(0.01000025)).toBe(2);
+    expect(upCents(0.1 + 0.2)).toBe(30);
+    expect(upCents(1.1 * 3)).toBe(330);
+    expect(upCents(0)).toBe(0);
   });
 
 });

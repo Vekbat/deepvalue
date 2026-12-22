@@ -118,7 +118,7 @@ export function verdictProblem(verdict: { verdict: "approve" | "edits" | "reject
   if (verdict.verdict === "approve" && verdict.edits.length) return "An approval with edits";
   if (verdict.verdict === "approve" && verdict.rules.length) return "An approval that names a broken rule";
   if (verdict.verdict === "edits" && !verdict.edits.length) return "An edits verdict with no edits";
-  if (verdict.verdict === "reject" && !verdict.rules.length) return "A rejection that names no broken rule";
+  if (verdict.verdict !== "approve" && !verdict.rules.length) return `${verdict.verdict === "reject" ? "A rejection" : "An edits verdict"} that names no broken rule`;
   if (verdict.verdict === "reject" && verdict.edits.length) return "A rejection with edits";
   if (new Set(verdict.rules).size !== verdict.rules.length) return "A rule named twice";
   return null;

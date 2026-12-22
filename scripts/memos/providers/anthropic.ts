@@ -128,7 +128,7 @@ export const draftParams = (drafter: Drafter, job: Job) => ({
   model: drafter.model,
   max_tokens: drafter.maxTokens,
   system: job.system,
-  output_config: { effort: drafter.effort, format: MEMO_FORMAT },
+  output_config: { effort: drafter.effort, format: job.form ? { type: "json_schema" as const, schema: job.form.schema as Record<string, unknown> } : MEMO_FORMAT },
   messages: [{ role: "user" as const, content: job.user }],
 });
 

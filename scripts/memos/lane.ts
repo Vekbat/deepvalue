@@ -29,7 +29,7 @@ import type { SavedRecord } from "../../src/workspace/memoSet";
 import { affordable, allowance as allowanceOf, charged, draftCeiling, NO_USAGE, reviewCeiling, type Allowance, type TokenUsage } from "./budget";
 import { monthOf } from "./ledger";
 import { checkDraft, checkMarkedDraft, factId, hasFactMarker, MAX_CHARS, problemLines, publicDetail, SHAPE, type Evidence, type Problem } from "./checks";
-import { collectionPrice, type Effort, type LaneConfig, type ReviewMode, type Reviewer } from "./config";
+import { collectionPrice, DECIDING_EFFORT, type Effort, type LaneConfig, type ReviewMode, type Reviewer } from "./config";
 import { oneOfEach, plantFaults, REVIEW_RULE, type Candidate, type Fault } from "./planted";
 import { applyEdits, readVerdict, REVIEW_SYSTEM, reviewUserMessage, type Verdict } from "./review";
 import { RETRYABLE, type Billing, type DraftProvider, type FailureKind, type Job, type Outcome, type ReviewProvider, type Usage } from "./providers/types";
@@ -845,7 +845,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
   const reviewFor = (id: string, ticker: string, user: string, basis: string): ReviewRecord | undefined => {
     const record = reviews.records.find((r) => r.id === id);
     if (!record || record.status !== "reviewed") return record;
-    if (record.digest !== reviewDigest({ id, ticker, model: config.reviewer.model, effort: config.reviewer.effort, user, basis })) {
+    if (config.reviewer.effort !== DECIDING_EFFORT || record.effort !== DECIDING_EFFORT || record.digest !== reviewDigest({ id, ticker, model: config.reviewer.model, effort: DECIDING_EFFORT, user, basis })) {
       mismatched.push(id);
       return { ...record, status: "failed", verdict: undefined, attempts: [...record.attempts, { kind: "mismatch", detail: ["the verdict is not for this draft, evidence, basis, model and effort"] }] };
     }

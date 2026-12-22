@@ -18,7 +18,7 @@ import type { Atom, NumberAtom } from "../../src/workspace/memoAtoms";
 import { relate, type MemoEvidence, type Relation } from "../../src/workspace/memoRelations";
 
 export type Level = "block" | "flag";
-export type FigureRule = "reversed" | "across-bases" | "nonpositive-value" | "unlike-figures" | "comparison" | "label" | "median-range";
+export type FigureRule = "reversed" | "across-bases" | "nonpositive-value" | "unlike-figures" | "comparison" | "label" | "median-range" | "citation";
 
 export interface Finding<R extends string = string> {
   level: Level;
@@ -58,6 +58,7 @@ export function plain(text: string): string {
     .replace(/\b(?:perpetuity|perpetual|terminal|long[- ](?:run|term)) growth\b|\bgrowth in perpetuity\b/gi, "perpetuityGrowth").replace(/\bterminal value\b/gi, "terminalValue")
     .replace(/\benterprise value\b/gi, "enterpriseValue").replace(/\bmarket value\b/gi, "price").replace(/\bcontrol[- ]prices?\b/gi, "control")
     .replace(/\bprices?(?: per share)?(?: that)? a sponsor (?:could|can|would|might) pay\b|\bsponsor(?:'s|’s|s'|s’)? (?:\w+ )?prices?\b/gi, "sponsorPrice")
+    .replace(/\b(lower|upper) and (?:the )?(lower|upper)[- ]quartiles?\b/gi, "$1 quartile and $2 quartile")
     .replace(/\blower(?:[- ]quartile)?[- ]to[- ](?:the )?upper[- ]quartile\b|\bquartile (?:range|band)s?\b|\binterquartile\b/gi, "quartileRange")
     .replace(/\brevenue (?:growth|grew|grows|growing|compounded|compounds|rose|rises|fell|falls|expanded|increased|declined|shrank|shrinks)\b/gi, "growth")
     .replace(/\b(compound|grow|grew)(?:s|ed|ing)? revenues?\b/gi, (_, verb: string) => (/^c/i.test(verb) ? "compound growth" : "growth")).replace(/\breverse DCF\b/gi, "impliedBy")
@@ -78,14 +79,15 @@ const NAMES: [Trait, string, RegExp][] = [
   ["measure", "return", /\bIRR\b|\breturns?\b(?! to\b)/i], ["measure", "wacc", new RegExp(String.raw`\b${RATE}\b|\bdiscount(?:ed|ing)\b(?! cash)`, "i")], ["measure", "enterprise", /\benterpriseValue\b/],
   ["measure", "terminal", /\bterminalValue\b/], ["measure", "tax", /\btax rate\b/i], ["measure", "capex", /\bcapital (?:spending|expenditures?)\b|\bcapex\b/i],
   ["measure", "debt", /\b(?:net|industrial) debt\b/i], ["measure", "cash", /\bindustrial cash\b/i], ["measure", "perpetuity", /\bperpetuityGrowth\b/],
-  ["measure", "moic", /\bMOIC\b/], ["measure", "entry", /\bent(?:ry|ers|ering)\b/i], ["measure", "exit", /\bexit(?:s|ing)?\b/i],
+  ["measure", "moic", /\bMOIC\b/], ["measure", "dividend", /\bdividends?\b/i], ["measure", "eps", /\b(?:earnings|income|profits?) per (?:diluted )?share\b|\bEPS\b/i], ["measure", "entry", /\bent(?:ry|ers|ering)\b/i], ["measure", "exit", /\bexit(?:s|ing)?\b/i],
   ["source", "dcf", /\bDCF\b|\bcash flow (?:model|value|valuation)\b/i], ["source", "implied", /\bimpliedBy\b|\bimplied (?:\w+ )?(?:growth|margin)\b/i], ["source", "peers", /\bpeers?\b|\bpeers['’]|\btrading comparables\b/i],
   ["source", "deals", /\bdeals?\b|\bdeals['’]|\bprecedents?\b|\btransactions?\b/i], ["source", "lbo", /\bsponsor(?:Price)?\b|\bbuyout\b/i],
-  ["case", "base", /\bbase(?:[- ]case)?\b/i], ["case", "downside", /\bdownside\b/i], ["case", "upside", /\bupside\b/i],
+  ["case", "base", /\bbase(?:[- ]case)?\b/i], ["case", "downside", /\bdownside\b/i], ["case", "upside", /\bupside\b/i], ["case", "target", /\b(?:target|minimum|demanding) (?:(?:annual|yearly) )?(?:returns?|IRR)\b|\breturn targets?\b/i],
   ["rate", "higher", /\brateHigher\b/], ["rate", "lower", /\brateLower\b/],
   ["time", "first", /\bfirst[- ](?:forecast |projected |projection )?year\b|\byear[- ]one\b|\bopening[- ](?:year|level|figure)\b/i],
   ["time", "final", /\bfinal[- ](?:forecast |projected |projection )?year\b|\byear[- ]five\b|\blast (?:forecast|projected) year\b/i],
   ["time", "compound", /\bcompound(?:ed|ing)?\b/i], ["time", "average", /(?<!weighted[- ])\baverage\b/i], ["time", "trailing", /\btrailing\b|\blast twelve months\b|\bLTM\b|\breported\b/i],
+  ["time", "quarter", /\b(?:(?:most )?recent|last|latest|first|second|third|fourth|final|this|next|prior|previous)[- ]quarter\b|\bquarterly\b/i],
   ["stat", "median", /\bmedians?\b|\bmidpoint\b/i], ["stat", "low", /\blower quartile\b|\bquartileRange\b/i], ["stat", "high", /\bupper quartile\b|\bquartileRange\b/i],
   ["method", "evEbitda", /\bevEbitda\b/], ["method", "evEbit", /\bevEbit\b/], ["method", "evRevenue", /\bevRevenue\b/], ["method", "priceEarnings", /\bpriceEarnings\b/],
   ["method", "premium", /\boffer[- ]premium\b/i],
@@ -124,8 +126,8 @@ export function traitsOf(key: string): Traits {
     return { measure: kind === "ufcf" ? ["cash-flow"] : kind === "margin" ? ["margin", "ebitda"] : [kind], source: ["dcf"], case: ["base"], time: which === "compound" ? ["compound", "average"] : [which!] };
   }
   if (area === "lbo" && kind === "irr") return { measure: ["return"], source: ["lbo"], case: [which!] };
-  if (area === "lbo" && kind === "sponsorPrice") return { measure: ["sponsor", "price", "value", "return"], source: ["lbo"], case: ["base"], stat: [], method: [] };
-  if (area === "lbo" && kind === "targetReturn") return { measure: ["return", "sponsor", "price"], source: ["lbo"] };
+  if (area === "lbo" && kind === "sponsorPrice") return { measure: ["sponsor", "price", "value", "return"], source: ["lbo"], case: ["base", "target"], stat: [], method: [] };
+  if (area === "lbo" && kind === "targetReturn") return { measure: ["return", "sponsor", "price"], source: ["lbo"], case: ["target"] };
   if (area === "peers" || area === "deals" || area === "announcements") {
     // "Offers announced" are deals too; a count says whose it is.
     if (which === "count" || kind === "eligible" || kind === "count" || kind === "excluded") return { measure: ["count"], source: [area === "peers" ? "peers" : "deals"], ...(which === "count" ? { method: [kind] } : {}) };
@@ -161,10 +163,13 @@ function listed(text: string, at: number): Traits | null {
     if (at < run.index || at >= run.index + run[0].length) continue;
     const words = text.slice(0, run.index).split(/[;:.—‹›]/).at(-1)!;
     const count = run[0].split("›").length - 1;
-    for (const trait of ["case", "time", "method"] as const) {
+    for (const trait of ["case", "time", "method", "stat"] as const) {
       const said = NAMES.filter(([t]) => t === trait).flatMap(([, value, pattern]) => [...words.matchAll(new RegExp(pattern, "gi"))].map((m) => ({ value, at: m.index }))).sort((a, b) => a.at - b.at);
       if (said.length >= count) return { [trait]: [said.slice(-count)[text.slice(run.index, at).split("›").length - 1]!.value] };
     }
+    // "The price and the base DCF are ‹0› and ‹1›": as many named things as figures.
+    const things = words.split(/,? and |, /).filter((w) => w.trim()).map(named);
+    if (things.length === count && things.every((names) => Object.keys(names).length)) return things[text.slice(run.index, at).split("›").length - 1]!;
   }
   return null;
 }
@@ -192,7 +197,7 @@ function namesOf(text: string, start: number, end: number, atom: Atom): { names:
   // "Enters at ‹7.7x› EBITDA" says what the multiple is of.
   if (next && !(atom.unit === "multiple" && /^(?:EBITDA|earnings)\b/i.test(next[1]!))) found.push({ names: named(next[1]!), traits: /^\s+of /.test(after) && !/llions$/.test(atom.unit) ? ALL_TRAITS.filter((t) => t !== "measure") : ALL_TRAITS });
   // "‹0› in year one", "‹0› at the lower quartile": said after the figure.
-  const later = /^\s*(?:growth |margin |assumed )?(?:in|for|by|at) ((?:its |the )?(?:first|final|last|opening|year|lower|upper|downside|upside|base)[\w -]{0,24})/i.exec(after);
+  const later = /^\s*(?:growth |margin |assumed )?(?:in|for|by|at) ((?:its |the )?(?:first|final|last|latest|most recent|recent|opening|year|lower|upper|downside|upside|base)[\w -]{0,24})/i.exec(after);
   if (later) found.push({ names: named(later[1]!), traits: ["case", "time", "stat"] });
   return found;
 }
@@ -241,6 +246,11 @@ export function labels(s: Reading, earlier: Reading | null, book: Book): Finding
     if (date.startsWith("market.") && book.atoms.get(date)?.unit === "date" && covers) add("block", date, (atom) => `This date is ${is(atom)}, not the period the company's figures cover.`);
     if (date !== "market.close" && book.atoms.get(date)?.unit === "date" && m[1] && slots[Number(m[1])] === "market.price") add("block", date, (atom) => `This date is ${is(atom)}, not the close the price is from.`);
   }
+  // "The share price as of ‹the reported period›", "the closing date is ‹...›": a price is from a close.
+  for (const m of text.matchAll(/\b(?:price|quote|clos(?:e|ing)(?: date| price)?)\b([^‹;,]*?)\b(?:as of|on|at|of|is|was|in) ‹(\d+)›/gi)) {
+    const date = slots[Number(m[2])]!;
+    if (date !== "market.close" && book.atoms.get(date)?.unit === "date" && !/\b(?:revenue|sales|EBITDA|growth|margins?|income|period|months|earnings)\b/i.test(m[1]!) && !(date !== "company.period" && /\bpeers?\b|\bearlier\b/i.test(text.slice(Math.max(0, m.index - 25), m.index) + m[1]))) add("block", date, (atom) => `This date is ${is(atom)}, not the close the price is from.`);
+  }
   return found;
 }
 
@@ -265,7 +275,7 @@ function unsaid({ text, slots }: Reading, earlier: Reading | null, atom: Atom, a
   };
   const other = (t: Trait) => !!fact[t]?.length && !fact[t]!.some((v) => beside(t).includes(v));
   const paired = /^ to ‹|^ and ‹/.test(after) || /‹\d+› (?:to|and) $/.test(text.slice(0, at));
-  if (["first", "final", "average", "compound"].includes(fact.time?.[0] ?? "") && !fact.time!.some((v) => said.time?.includes(v)) && !/\bopening\b|\bfinal\b|\bfade|\bend\b/i.test(text)) return true;
+  if (["first", "final", "average", "compound"].includes(fact.time?.[0] ?? "") && !fact.time!.some((v) => said.time?.includes(v)) && !/\bopening\b|\bfinal\b|\bfade|\bend(?:s|ed|ing)?\b/i.test(text)) return true;
   if (!paired && fact.case && ["downside", "upside"].includes(fact.case[0]!) && !said.case?.includes(fact.case[0]!)) return true;
   if (fact.rate && fact.rate[0] !== "none" && !said.rate?.length && !new RegExp(RATE, "i").test(text)) return true;
   // "Free cash flow rises from ‹0›": what rises is what the figure measures.
@@ -282,12 +292,17 @@ export function medianRange({ text, slots }: Reading): Finding<FigureRule>[] {
   const isEnd = (i: string) => /\.value\.(?:low|high)$/.test(slots[Number(i)] ?? "");
   const gives = [...text.matchAll(/‹(\d+)›[^‹;]{0,40}\b(?:gives?|implies|yields?|puts?|produces?)\b[^‹;]{0,50}‹(\d+)›/gi)].some((m) => isMedian(m[1]!) && isEnd(m[2]!));
   const follows = [...text.matchAll(/‹(\d+)›[^‹;]{0,40}\b(?:follows?|comes?|derives?|results?|range)\b[^‹;]{0,20}\bfrom\b[^‹;]{0,50}‹(\d+)›/gi)].some((m) => isEnd(m[1]!) && isMedian(m[2]!));
+  // "The peers' median EV / EBITDA gives a range from ‹low› to ‹high›": one statistic named, two others printed.
+  const ends = [...text.matchAll(/\bmedians?\b([^‹;]{0,60}\b(?:gives?|implies|yields?|means|produces?|sets?)\b[^‹;]{0,30}\brange\b[^‹;]{0,20})‹(\d+)› (?:to|and) ‹(\d+)›/gi)].find((m) => !/quartile/i.test(m[1]!) && isEnd(m[2]!) && isEnd(m[3]!));
+  if (ends) return [{ level: "block", rule: "median-range", reason: "These two figures are the values at the quartiles, not at the median: a median gives one value.", keys: [slots[Number(ends[2])]!, slots[Number(ends[3])]!] }];
   return gives || follows ? [{ level: "flag", rule: "median-range", reason: "A median gives one value; the lower and upper quartiles give the range.", keys: slots.filter((k) => /\.median$|\.value\.(?:low|high)$/.test(k)) }] : [];
 }
 
-const UP = String.raw`ris(?:es?|ing)|rose|climb(?:s|ed|ing)?|grow(?:s|ing)?|grew|increas(?:es?|ed|ing)|jump(?:s|ed|ing)?|recover(?:s|ed|ing)?|up`;
-const DOWN = String.raw`eas(?:es?|ed|ing)|falls?|fell|falling|slip(?:s|ped|ping)?|slid(?:es?|ing)?|fad(?:es?|ed|ing)|drop(?:s|ped|ping)?|declin(?:es?|ed|ing)|shrinks?|shrank|down`;
-const MOVE = new RegExp(String.raw`\b(?:(${UP})|(${DOWN}))(?: \w+ly)? from ‹(\d+)› (?:[^‹;:.]{0,30} )?to ‹(\d+)›`, "gi");
+const UP = String.raw`ris(?:es?|ing)|rose|climb(?:s|ed|ing)?|grow(?:s|ing)?|grew|increas(?:es?|ed|ing)|jump(?:s|ed|ing)?|recover(?:s|ed|ing)?|accelerat(?:es?|ed|ing)|rebound(?:s|ed|ing)?|expand(?:s|ed|ing)?|up`;
+const DOWN = String.raw`eas(?:es?|ed|ing)|falls?|fell|falling|slip(?:s|ped|ping)?|slid(?:es?|ing)?|fad(?:es?|ed|ing)|drop(?:s|ped|ping)?|declin(?:es?|ed|ing)|decelerat(?:es?|ed|ing)|slow(?:s|ed|ing)?|compress(?:es|ed|ing)?|shrinks?|shrank|down`;
+/** Words between the ends of one move: a second verb would start another. */
+const ALONG = String.raw`(?:(?:(?!\b(?:and|then|before|while|but)\b)[^‹;:.]){0,40} )?`;
+const MOVE = new RegExp(String.raw`\b(?:(${UP})|(${DOWN}))(?: \w+ly)? from ${ALONG}‹(\d+)› ${ALONG}to ${ALONG}‹(\d+)›`, "gi");
 
 /** "Rises from ‹0› to ‹1›": both ends are slots, so the figures settle the direction. */
 export function moves({ text, slots }: Reading, book: Book): Finding<FigureRule>[] {
@@ -305,7 +320,12 @@ type Dir = "above" | "below" | "inside" | "outside" | "level" | "near" | "far";
 type Size = "close" | "wide" | null;
 type Verdict = "yes" | "no" | "loose";
 
+/** What a verb of rank must be followed by to be one: "beats the price", never "a clear view". */
+const RANKED = String.raw`(?= (?:‹|the\b|its\b|every\b|all\b|both\b|each\b|any\b|most\b))`;
 const DIRECTIONS: [Dir, RegExp][] = [
+  ["above", new RegExp(String.raw`\b(?:beats?|overshoots?|clears|(?<!\b(?:is|are|was|be|it|makes?|made|quite|becomes?) )clear)\b${RANKED}|\b(?:implies|gives|offers|shows?|yields?|means|is) an? (?:\w+ )?gains? (?:over|on|from)\b`, "gi")],
+  ["below", new RegExp(String.raw`\bundershoots?\b${RANKED}`, "gi")],
+  ["inside", /\bbracketed by\b/gi],
   ["below", /\b(?:is|are|was|were) dwarfed by\b|\bpales? (?:beside|next to|against)\b/gi],
   ["near", /\bin line with\b|\bclose to\b(?!\s+\w+ing\b)|\bnear(?: to)?(?= (?:‹|the\b|its\b))/gi],
   ["level", /\blevel with\b|\bon par with\b|\bthe same as\b|\bequal to\b|\bequals\b|\bmatches\b(?= (?:‹|the\b|its\b))/gi],
@@ -324,7 +344,7 @@ const WIDE_AFTER = /\bby (?:a (?:wide|large|huge|big|long) (?:margin|way)|far)\b
 const BETWEEN = /(?:[\s,]|\b(?:is|are|was|were|be|sits?|stands?|trades?|lies|falls?|remains?|stays?|comes?|came|runs?|still|also|even|therefore|however|already|now|currently|only|just|well|far|slightly|much|clearly|comfortably|substantially|significantly|considerably|sharply|marginally|fractionally|barely|narrowly|materially|modestly|vastly|greatly|not|never|no longer|does|do|did|per share|a little|a touch|a hair|itself|again|both|all|each|at the close|too|nevertheless|and|but|yet|or)\b)+$/i;
 const SPLIT = /[;:—]|,?\s\b(?:while|whereas|but(?! one\b)|although|though|because|since|so that|even as|which means|suggesting|leaving|putting|meaning)\b|,\s(?=(?:and |yet |so |which |with |as |the |it |a |an )(?!‹))/gi;
 /** A clause that supposes or asks claims nothing. */
-const SUPPOSES = /\b(?:whether|if|unless|until|would|could|should|must|might|may|needs?|has to|have to|for the price to|to (?:get|move|rise|fall|come|stay|remain|reach|hold|push|run))\b/i;
+const SUPPOSES = /\b(?:whether|if|unless|until|would|could|should|must|might|may|needs?|has to|have to|for the price to|to (?:get|move|rise|fall|come|stay|remain|reach|hold|push|run|beat|clear|exceed|top))\b/i;
 const PRONOUN = /\b(?:it|this|that|these|those|they|them|both|which|either|neither)\s*$/i;
 
 interface Side {
@@ -340,7 +360,9 @@ interface Side {
 interface Count { label: string; holds: (on: number) => boolean; exception?: string }
 
 /** Figures a sentence can compare: not a year count, a sample size or the cap above which a multiple is left out. */
-const isFigure = (a: Atom | null | undefined): a is NumberAtom => !!a && !["date", "years", "count"].includes(a.unit) && !a.key.endsWith("meaningfulCap");
+export const isFigure = (a: Atom | null | undefined): a is NumberAtom => !!a && !["date", "years", "count"].includes(a.unit) && !a.key.endsWith("meaningfulCap");
+/** Every figure a relation concerns; for a group claim, those of each comparison it counts. */
+export const concerns = (r: Relation, book: Book) => new Set([...r.atoms, r.subject, ...r.reference, ...(r.group?.members ?? []).flatMap((key) => book.relations.get(key)?.atoms ?? [])]);
 const numberAtoms = (book: Book) => book.e.atoms.filter(isFigure);
 const alike = (a: NumberAtom, b: NumberAtom) => a.unit === b.unit && a.measure === b.measure;
 const unsafe = (a: NumberAtom) => a.unit === "per-share" && a.shown <= 0;
@@ -547,6 +569,9 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
       taken.push(atom);
     }
     if (taken.length) return { atoms: taken, range: range && taken.length === 2, sure: true, slotted: true };
+    const cases = ["dcf.value.downside", "dcf.value.upside"].map((k) => book.atoms.get(k)).filter(isFigure);
+    // "Bracketed by the downside and upside cases".
+    if (cases.length === 2 && /^\s*(?:the |its )?(?:DCF )?(?:downside(?: case)? and (?:the )?upside|upside(?: case)? and (?:the )?downside)\b/i.test(tail) && !/\b(?:growth|margins?|IRR|returns?)\b/i.test(tail)) return { atoms: cases, range: true, sure: true };
     const words = tail.split(/[‹;]|,|\b(?:and|which|that|as|at|by|when|even)\b/i)[0]!;
     if (!words.trim() || QUANTIFIER.test(words) || /^\s*(?:it|this|that|them|these|those|both|either|neither)\b/i.test(words)) return null;
     if (/\b(?:ranges?|bands?|quartileRange)\b/i.test(words)) {
@@ -615,6 +640,7 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
       }
       if (holds === negated) return add(sure ? "block" : "flag", "comparison", `The figures do not bear out this count: of the ${against.length} ${counted.label}, ${phrase(one)} is ${dir} ${against.length - off.length}${off.length ? `, and not ${off.map(phrase).join(" or ")}` : ""}.`, [one.key, ...off.map((x) => x.key)]);
       if (each.includes("loose") || (size && negated)) return loose();
+      beside(one, against.flat().filter(isFigure));
       return remember();
     }
     // "A range of ‹1› to ‹2›, just below the price": the end nearer the price is the one that is just below it.
@@ -630,11 +656,18 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
       return add(sure && !/^near/i.test(p.words) ? "block" : "flag", turned ? "reversed" : "comparison", `"${`${size ? lead.replace(/^.*\s(?=\S+\s*$)/, "") : ""}${p.words}`.trim()}" is not what the figures show: ${all.map((x) => `${x.phrase} is ${x.text}`).join("; ")}.`, keys);
     }
     remember();
+    beside(a, right.atoms);
     if (left.slotted && right.slotted && !right.range && !book.e.relations.some((r) => keys.every((k) => r.atoms.includes(k)) || (r.subject === a.key && r.reference.includes(b.key)) || (r.subject === b.key && r.reference.includes(a.key)))) {
       add("flag", "comparison", `True as figures, but not a comparison the evidence makes: ${phrase(a)} against ${phrase(b)}.`, keys);
     }
 
     function loose() { add("flag", "comparison", `${claim} is not settled by the figures, or not sized as the evidence sizes it: ${all.slice(0, 5).map((x) => `${x.phrase} is ${x.text}`).join("; ")}.`, keys); }
+    /** Whether a relation cited with the comparison is about its two sides. */
+    function beside(one: NumberAtom, others: NumberAtom[]) {
+      const cited = sure ? s.cites.map((k) => book.relations.get(k)).filter((r): r is Relation => !!r) : [];
+      const about = (r: Relation) => { const own = concerns(r, book); return own.has(one.key) && others.some((x) => own.has(x.key)); };
+      if (cited.length && !cited.some(about)) add("flag", "citation", `The relation cited here is not about ${phrase(one)} against ${others.slice(0, 2).map(phrase).join(" or ")}.`, [...cited.map((r) => r.key), one.key, ...others.map((x) => x.key)]);
+    }
     /** The relations this comparison states, whose caveats the memo must then carry. */
     function remember() {
       if (!sure) return;

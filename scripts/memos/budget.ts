@@ -52,8 +52,11 @@ export function actualCost(price: Price, usage: TokenUsage, discount = 1): numbe
   return (input + usage.outputTokens * price.output) / 1e6 * discount;
 }
 
-/** Rounded up to the cent, so a ledger never records less than was spent. */
-export const upCents = (dollars: number) => Math.ceil(Math.round(dollars * 1e6) / 1e4);
+/**
+ * Rounded up to the cent, so a ledger never records less than was spent. The billionth of a dollar allowed is binary
+ * rounding (0.1 + 0.2): the least one token can add is 50 times that.
+ */
+export const upCents = (dollars: number) => Math.max(0, Math.ceil(dollars * 100 - 1e-7));
 
 export interface Allowance {
   /** What this run may spend at most: the smaller of its cap and what is left of the month's. */

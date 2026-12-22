@@ -15,7 +15,7 @@ export const RETRYABLE: ReadonlySet<FailureKind> = new Set(["truncated", "invali
 
 export interface Job {
   id: string; system: string; user: string;
-  /** Reviews: the structured output the answer must take, where it is not the lane's own verdict (VERDICT_JSON_SCHEMA). */
+  /** The structured output the answer must take, where it is not the lane's own memo (MemoSchema) or verdict (VERDICT_JSON_SCHEMA). */
   form?: { name: string; schema: object };
 }
 

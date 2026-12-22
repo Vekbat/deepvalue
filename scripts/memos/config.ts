@@ -2,8 +2,8 @@
 // MEMO LANE: SETTINGS
 // Which models draft and review a stale memo, how hard they think, what they
 // cost and how much one run and one month may spend. Code holds the models and
-// the defaults; the owner sets the switch, the caps, the pilot, the reviewer's
-// effort, review mode and price as repository variables (docs/memos.md, "Memo
+// the defaults; the owner sets the switch, the caps, the pilot, the review
+// mode and the reviewer's price as repository variables (docs/memos.md, "Memo
 // lane"). Pure: no network here.
 // =============================================================================
 
@@ -21,7 +21,8 @@ import { VERDICT_JSON_SCHEMA } from "./review";
 export interface Price { input: number; output: number; cache?: { read: number; write: number } }
 
 export type Effort = "low" | "medium" | "high";
-export const EFFORTS: readonly Effort[] = ["low", "medium", "high"];
+/** The one effort whose review decides a memo (owner, Dec 21, 2026). No setting changes it. */
+export const DECIDING_EFFORT = "low" satisfies Effort;
 /** batch: OpenAI's Batch API at half price, collected by this run or a later one. sync: one Responses request each. */
 export type ReviewMode = "batch" | "sync";
 
@@ -44,7 +45,7 @@ export interface Reviewer {
   model: string;
   label: string;
   /** Recorded with every review, in the ledger and in the status. */
-  effort: Effort;
+  effort: typeof DECIDING_EFFORT;
   mode: ReviewMode;
   /** Reasoning counts towards it. The reservation for each review uses it in full. */
   maxOutputTokens: number;
@@ -91,7 +92,6 @@ export interface LaneConfig {
  */
 export const DRAFTER_MODEL = "claude-sonnet-5-6";
 export const REVIEWER_MODEL = "gpt-6.3-astra";
-export const DEFAULT_REVIEWER_EFFORT: Effort = "low";
 export const DEFAULT_REVIEW_MODE: ReviewMode = "batch";
 /** OpenAI's Batch price for gpt-6.3-astra, per million tokens: half of the standard 8/40. */
 export const DEFAULT_REVIEWER_PRICE = `${REVIEWER_MODEL}:4/20`;
@@ -166,7 +166,8 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
   const policy = paidAI(env);
   const drafterPrice = listPrice(DRAFTER_MODEL);
   const mode = choice(env.DEEPVALUE_MEMO_REVIEW_MODE, ["batch", "sync"] as const, DEFAULT_REVIEW_MODE, "DEEPVALUE_MEMO_REVIEW_MODE");
-  const effort = choice(env.DEEPVALUE_MEMO_REVIEWER_EFFORT, EFFORTS, DEFAULT_REVIEWER_EFFORT, "DEEPVALUE_MEMO_REVIEWER_EFFORT");
+  // The setting is read so that a value left in it stops the lane, and is never taken for a change of who decides.
+  const effort = choice(env.DEEPVALUE_MEMO_REVIEWER_EFFORT, [DECIDING_EFFORT], DECIDING_EFFORT, "DEEPVALUE_MEMO_REVIEWER_EFFORT");
   // Like a cap, a malformed pilot switch is never read as off.
   const pilot = choice(env.DEEPVALUE_MEMO_PILOT, ["true", "false"] as const, "false", "DEEPVALUE_MEMO_PILOT") === "true";
   const runCap = dollars(env.DEEPVALUE_MEMO_RUN_CAP_USD, DEFAULT_RUN_CAP, "DEEPVALUE_MEMO_RUN_CAP_USD");

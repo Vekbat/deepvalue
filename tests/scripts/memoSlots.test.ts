@@ -12,7 +12,7 @@ vi.mock("server-only", () => ({}));
 
 import { memoPrompt, type MemoEvidence } from "@/workspace/memoRelations";
 import {
-  applyEdits, checkSentences, checkSlotDraft, evidenceDigest, limitations, renderKeyed, retryNote, SLOT_SHAPE, slotIds, slotView,
+  applyEdits, checkSentences, checkSlotDraft, evidenceDigest, limitations, renderKeyed, retryProblems, SLOT_SHAPE, slotIds, slotView,
   type KeyedMemo, type SlotDraft, type SlotEdit, type SlotResult,
 } from "../../scripts/memos/slots";
 import { shapeProblems } from "../../scripts/memos/checks";
@@ -38,7 +38,12 @@ describe("the evidence a draft is written against", () => {
     expect(BAX.atoms).toEqual(full.atoms);
     for (const r of leaning) expect(BAX.unrelated.find((u) => u.key === r.key)?.reason).toMatch(/at or below zero/);
     expect(slotView(BAX)).toBe(BAX);
-    expect(slotView(frozen.AMAT!)).toBe(frozen.AMAT);
+    // Where the model doubts its own DCF, the lead statement does not say that the DCF leads; nothing else differs.
+    const said = (e: MemoEvidence) => e.statements.find((s) => s.kind === "lead")!.text;
+    expect(said(frozen.AMAT!)).toMatch(/^The DCF leads/);
+    expect(said(AMAT)).toBe("The standard operating model values the company on a DCF, with peer multiples as a cross-check.");
+    expect({ ...AMAT, statements: [] }).toEqual({ ...frozen.AMAT!, statements: [] });
+    expect(slotView(AMAT)).toBe(AMAT);
   });
 
   it("numbers facts, statements, relations and watch items exactly as memoPrompt does", () => {
@@ -320,6 +325,7 @@ describe("the two winning samples, converted to slots", () => {
       "driver @ s4.p1.2", // "would leave the gap to the DCF in place"
       "signposting @ s4.p2.1", // "One question remains."
       "support @ s4.p1.2", // "would support the price"
+      "wacc @ s1.p2.1", // "A lower discount rate does not close the gap [R44]": code prints that result
     ]);
   });
 
@@ -332,7 +338,8 @@ describe("the two winning samples, converted to slots", () => {
   it.each(["AMAT", "BAX"])("%s passes with the smallest edits that remove those sentences", (ticker) => {
     const r = checkSlotDraft(draft(`winning-${ticker}-fixed.json`), view(ticker));
     expect(r.problems).toEqual([]);
-    expect(r.flags).toEqual([]);
+    // Written before the WACC result was printed by code alone: AMAT still says it in words, which the reader deletes.
+    expect(flagged(r)).toEqual(ticker === "AMAT" ? ["wacc @ s1.p2.1"] : []);
     // AMAT's is exactly the least a draft may be, now that its three caveats are not counted.
     expect(r.words).toBeGreaterThanOrEqual(SLOT_SHAPE.minWords);
     expect(r.words).toBeLessThanOrEqual(SLOT_SHAPE.targetWords[1]);
@@ -346,7 +353,8 @@ describe("real first drafts", () => {
     const r = checkSlotDraft(drafts[ticker], view(ticker));
     // Arista's runs to 569 words of its own: the one true block of the four.
     expect(at(r)).toEqual(ticker === "ANET" ? ["length @ memo"] : []);
-    expect(r.flags.length).toBeLessThanOrEqual(4);
+    // They date from before slots: two or three sentences of each say the WACC result in words, which is now flagged.
+    expect(r.flags.filter((f) => f.reasons.some((x) => x.rule !== "wacc")).length).toBeLessThanOrEqual(4);
   });
 
   it("tells the reviewer the sentence, the reason and the evidence beside it", () => {
@@ -414,11 +422,14 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
     expect(r.memo!.sections[2]!.paragraphs[1]).not.toContain(last.rendered);
   });
 
-  it("replaces with a narrower claim in the sentence's own slots and words", () => {
+  it("narrows a sentence with no figure in its own words, and one with a figure only by whole clauses at its end", () => {
     expect(sentence("s2.p2.1").slotted).toBe("The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}, so the forecast assumes no margin gain.");
-    const r = edit({ id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}." });
+    // "so the forecast assumes no margin gain" carries a "no": what limits a claim is never dropped.
+    expect(rules(edit({ id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}." }))).toEqual(["edit"]);
+    const two = checkSlotDraft(withParagraph("The base-case final-year EBITDA margin is {F17}, and the LTM EBITDA margin is {F3}."), AMAT);
+    const r = applyEdits(two.keyed!, [{ id: "s3.p2.1", action: "replace", text: "The base-case final-year EBITDA margin is {F17}." }], AMAT);
     expect(r.problems).toEqual([]);
-    expect(r.keyed!.sections[1]!.paragraphs[1]).toMatch(/^The base-case final-year EBITDA margin of \{dcf\.margin\.final\} is below the LTM EBITDA margin of \{company\.ebitdaMargin\}\. /);
+    expect(r.keyed!.sections[2]!.paragraphs[1]).toBe("The base-case final-year EBITDA margin is {dcf.margin.final}.");
     // Words of the relation the sentence cites are open to it too.
     expect(sentence("s1.p2.1").slotted).toBe("A lower discount rate does not close the gap [R44].");
     expect(edit({ id: "s1.p2.1", action: "replace", text: "A WACC one percentage point lower does not close the gap [R44]." }).problems).toEqual([]);
@@ -497,11 +508,11 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
 describe("the writer's retry", () => {
   it("names every block with the numbers the writer was given, and no flag", () => {
     const r = checkSlotDraft({ ...draft("winning-AMAT.json"), caveats: ["[S1]"] }, AMAT);
-    const note = retryNote(r.problems);
-    expect(note).toMatch(/^The draft failed these checks/);
-    expect(note).toMatch(/\[typed-figure\] section 4 paragraph 2, ".*fiscal 2026/);
-    expect(note).toMatch(/\[missing-caveat\] caveats: Add \[S\d\]/);
-    expect(note).not.toMatch(/wacc-gap:|dcf\.value\.base|driver|signposting/);
-    expect(retryNote(null as unknown as SlotResult["problems"])).toMatch(/^The draft failed/);
+    const list = retryProblems(r.problems);
+    expect(list).toEqual(r.problems.map((p) => expect.objectContaining({ rule: p.rule, where: p.where })));
+    expect(JSON.stringify(list)).toMatch(/fiscal 2026/);
+    expect(list.find((p) => p.rule === "missing-caveat")).toMatchObject({ where: "caveats", detail: expect.stringMatching(/^Add \[S\d\]/) });
+    expect(JSON.stringify(list)).not.toMatch(/wacc-gap:|dcf\.value\.base|driver|signposting/);
+    expect(retryProblems(null as unknown as SlotResult["problems"])).toEqual([]);
   });
 });

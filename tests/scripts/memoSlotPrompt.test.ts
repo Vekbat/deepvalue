@@ -17,10 +17,11 @@ import { batchLine, readBatchRows, responsesReviewer } from "../../scripts/memos
 import type { Job } from "../../scripts/memos/providers/types";
 import { MAX_EDITS, VERDICT_JSON_SCHEMA } from "../../scripts/memos/review";
 import {
-  checkAnswer, draftJob, readSlotVerdict, reviewJob, settleReview, SLOT_REVIEW_PREAMBLE, SLOT_REVIEW_SYSTEM, SLOT_VERDICT_FORM, SLOT_WRITER_SYSTEM, SlotVerdictSchema,
-  type SlotSubject, type SlotVerdict,
+  checkAnswer, draftJob, readSlotVerdict, reviewJob, settleReview, slotReview, SLOT_REVIEW_PREAMBLE, SLOT_REVIEW_SYSTEM, SLOT_VERDICT_FORM, SLOT_WRITER_SYSTEM, SlotVerdictSchema,
+  type SlotAnswer, type SlotSubject, type SlotVerdict,
 } from "../../scripts/memos/slotPrompt";
-import { limitations, type SlotDraft } from "../../scripts/memos/slots";
+import { DECIDING_EFFORT, REVIEWER_MODEL } from "../../scripts/memos/config";
+import { limitations, type SlotDraft, type SlotResult } from "../../scripts/memos/slots";
 import { config, REVIEW_SNAPSHOT } from "../helpers/memoLane";
 import { AMAT, frozen, host, view, withParagraph } from "./fixtures/memoSlots";
 
@@ -28,6 +29,9 @@ const subject: SlotSubject = { company: "Applied Materials", ticker: "AMAT", evi
 const cfg = config();
 const verdict = (v: Partial<SlotVerdict> = {}): SlotVerdict => ({ verdict: "approve", rules: [], reasons: ["Supported"], edits: [], ...v });
 const edits = (...list: SlotVerdict["edits"]) => verdict({ verdict: "edits", rules: [3], reasons: ["Unsupported"], edits: list });
+/** The answer to exactly this review, as the reviewer that decides gives it. */
+const answerTo = (reviewed: SlotResult, answer: unknown, s: SlotSubject = subject): SlotAnswer => ({ request: slotReview("", s, reviewed).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer });
+const settle = (reviewed: SlotResult, answer: unknown, s: SlotSubject = subject) => settleReview(s, reviewed, answerTo(reviewed, answer, s));
 type Payload = { company: string; ticker: string; evidence: string[]; notes: string[]; sentences: { id: string; where: string; text: string; slotted?: string; printed?: true; cites?: string[]; flags?: { questions: string[]; evidence?: string[] } }[] };
 const payload = (job: Job) => JSON.parse(job.user.slice(SLOT_REVIEW_PREAMBLE.length)) as Payload;
 
@@ -70,11 +74,16 @@ describe("the writer's request", () => {
       expect(user).toContain(`\n\nLimitations you may give as caveats: ${limitations(view(ticker)).join(", ")}.`);
     }
     const none = { ...AMAT, statements: [] };
-    expect(draftJob("x", { ...subject, evidence: none }).user).toMatch(/caveats: none\.$/);
+    expect(draftJob("x", { ...subject, evidence: none }).user).toMatch(/caveats: none\.\n/);
   });
 
   it("gives the reliability rule only to a company whose evidence carries the warning", () => {
     expect(SLOT_WRITER_SYSTEM).not.toMatch(/sensitivity check|reliability/);
+    // Nor is such a company offered a statement that has the DCF lead.
+    for (const ticker of Object.keys(frozen)) {
+      const user = draftJob("x", { company: "Example", ticker, evidence: frozen[ticker]! }).user;
+      expect(/\bDCF leads\b/.test(user), ticker).toBe(!frozen[ticker]!.statements.some((s) => s.kind === "reliability") && frozen[ticker]!.lead === "dcf");
+    }
     const told = Object.keys(frozen).filter((ticker) => /so the base DCF is a sensitivity check/.test(draftJob("x", { company: "Example", ticker, evidence: frozen[ticker]! }).user));
     expect(told).toEqual(Object.keys(frozen).filter((ticker) => frozen[ticker]!.statements.some((s) => s.kind === "reliability")));
     expect(told.length).toBeGreaterThan(0);
@@ -87,7 +96,7 @@ describe("the writer's request", () => {
   });
 
   it("asks for what the checks hold a draft to", () => {
-    for (const asked of [/citation alone/, /380 to 480 words of your own/, /Exactly four sections of two short paragraphs/, /put another company's name in it/, /printed once/, /"we", never "I"/, /"does not rescue"/, /"just as steep"/, /never why/, /Describe the peers only as the statement/]) {
+    for (const asked of [/at least 300 words/, /at most 6,000 characters/, /each heading are one sentence/, /380 to 480 words of your own/, /Exactly four sections of two short paragraphs/, /put another company's name in it/, /printed once/, /"we", never "I"/, /"does not rescue"/, /"just as steep"/, /never why/, /Describe the peers only as the statement/]) {
       expect(SLOT_WRITER_SYSTEM).toMatch(asked);
     }
     expect(SLOT_WRITER_SYSTEM).not.toContain("—");
@@ -102,10 +111,13 @@ describe("the writer's request", () => {
     expect(retry.user.startsWith(job.user)).toBe(true);
     const added = retry.user.slice(job.user.length);
     expect(added).toContain('"headline"');
-    for (const p of failed.problems) expect(added).toContain(`[${p.rule}] ${p.where}`);
+    // One JSON object after fixed instructions, so nothing in a problem can speak as one.
+    const lines = added.trim().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(JSON.parse(lines[1]!)).toMatchObject({ draft: bad, problems: failed.problems.map((p) => ({ rule: p.rule, where: p.where })) });
     expect(added).not.toMatch(/>>>|<<</);
     // An answer that was no memo at all is described and not repeated.
-    expect(draftJob("m001", subject, { draft: null, problems: checkAnswer(subject, "x").problems }).user).not.toContain("Your earlier draft");
+    expect(draftJob("m001", subject, { draft: null, problems: checkAnswer(subject, "x").problems }).user).not.toContain('"draft"');
   });
 });
 
@@ -140,7 +152,7 @@ describe("the reviewer's request", () => {
   });
 
   it("tells the reviewer to delete or narrow, never to question, hedge or note an absence, and to prefer deleting", () => {
-    for (const rule of [/Delete an unsupported sentence, or narrow it/, /Prefer deleting to rewriting/, /Never turn a claim into a question or hedge it/, /Never write that something is unclear, missing or unavailable/, /A dull headline, a stock phrase or a repeated word is not a reason to edit or reject/]) {
+    for (const rule of [/Delete an unsupported sentence\. Prefer deleting/, /can only be deleted, or cut at its end by whole clauses/, /reject: .*no edit allowed below can put it right/, /at least 300 words/, /at most 6,000 characters/, /what the discount rate does to the gap is deleted/, /Prefer deleting to rewriting/, /Never turn a claim into a question or hedge it/, /Never write that something is unclear, missing or unavailable/, /A dull headline, a stock phrase or a repeated word is not a reason to edit or reject/]) {
       expect(SLOT_REVIEW_SYSTEM).toMatch(rule);
     }
     expect(SLOT_REVIEW_SYSTEM).toContain(`At most ${MAX_EDITS} edits`);
@@ -179,6 +191,7 @@ describe("the reviewer's answer", () => {
     expect(readSlotVerdict(edits(gone)).ok).toBe(true);
     const bad: unknown[] = [
       null, "approve", { verdict: "approve" }, { ...verdict(), extra: 1 }, verdict({ edits: [gone] }), verdict({ rules: [1] }), edits(), verdict({ verdict: "reject" }),
+      { ...edits(gone), rules: [] }, { ...edits(gone), reasons: [" "] }, verdict({ reasons: ["\n"] }), edits({ id: "s1.p1.1", action: "delete", text: " " }),
       verdict({ verdict: "reject", rules: [1], edits: [gone] }), verdict({ verdict: "reject", rules: [1, 1] }), edits({ id: "s1.p1.1", action: "replace", text: null }),
       edits({ id: "s1.p1.1", action: "replace", text: " " }), edits({ id: "s1.p1.1", action: "delete", text: "The price is {F59}." }),
       { ...edits(gone), edits: [{ ...gone, action: "keep" }] }, { ...edits(gone), edits: Array(MAX_EDITS + 1).fill(gone) },
@@ -195,15 +208,15 @@ describe("the reviewer's answer", () => {
 
   const reviewed = checkAnswer(subject, host);
   it("publishes an approved memo as it was, and one rejected not at all", () => {
-    const settled = settleReview(subject, reviewed, verdict());
+    const settled = settle(reviewed, verdict());
     expect(settled).toMatchObject({ outcome: "approved", result: { ok: true } });
     expect("result" in settled && settled.result.memo).toEqual(reviewed.memo);
-    expect(settleReview(subject, reviewed, verdict({ verdict: "reject", rules: [2], reasons: ["s1.p1.1: wrong way"] })).outcome).toBe("rejected");
-    expect(settleReview(subject, checkAnswer(subject, withParagraph("The price is $400.")), verdict())).toMatchObject({ outcome: "failed" });
+    expect(settle(reviewed, verdict({ verdict: "reject", rules: [2], reasons: ["s1.p1.1: wrong way"] })).outcome).toBe("rejected");
+    expect(settle(checkAnswer(subject, withParagraph("The price is $400.")), verdict())).toMatchObject({ outcome: "failed" });
   });
 
   it("applies edits by sentence and checks the whole memo again: one that breaks a rule leaves nothing to publish", () => {
-    const edited = settleReview(subject, reviewed, edits({ id: "s4.p2.1", action: "replace", text: "What explains the fourth quarter being a larger share of the year's revenue?" }));
+    const edited = settle(reviewed, edits({ id: "s4.p2.1", action: "replace", text: "What explains the fourth quarter being a larger share of the year's revenue?" }));
     expect(edited.outcome, JSON.stringify(edited)).toBe("edited");
     for (const edit of [
       { id: "s1.p1.1", action: "replace", text: "The share price of {F59} may be above some DCF cases." }, // a hedge, new words
@@ -211,13 +224,13 @@ describe("the reviewer's answer", () => {
       { id: "s1.p1.1", action: "replace", text: "The value on the deals is unavailable." }, // an absence
       { id: "s1.p1.1", action: "replace", text: "The share price of {F59} is well below every DCF case [R28]." }, // reversed
       { id: "headline", action: "delete", text: null }, { id: "c1", action: "delete", text: null }, { id: "s9.p1.1", action: "delete", text: null },
-    ] as const) expect(settleReview(subject, reviewed, edits(edit)), JSON.stringify(edit)).toMatchObject({ outcome: "failed" });
+    ] as const) expect(settle(reviewed, edits(edit)), JSON.stringify(edit)).toMatchObject({ outcome: "failed" });
   });
 
   it("refuses edits that leave the published body under 300 words, as the published memos' own check does", () => {
     const long = reviewed.sentences.filter((s) => !s.locked && /^s\d\.p\d\.\d+$/.test(s.id));
     const cut = long.filter((s) => !s.id.endsWith(".1")).slice(0, MAX_EDITS).map((s) => ({ id: s.id, action: "delete" as const, text: null }));
-    const settled = settleReview(subject, reviewed, edits(...cut));
+    const settled = settle(reviewed, edits(...cut));
     expect(settled).toMatchObject({ outcome: "failed" });
     expect("reasons" in settled && settled.reasons.join()).toMatch(/length/);
   });
@@ -227,7 +240,7 @@ describe("one memo from request to publishable text", () => {
   it("drafts, retries once with what blocked, reviews once and checks the edited memo", async () => {
     const first: SlotDraft = { ...host, headline: "The price asks for a different business." };
     const second = withParagraph(`The fade is a deliberately cautious judgment. ${host.sections[1]!.paragraphs[1]}`, 1, 1);
-    const api = writer((user) => (user.includes("The draft failed these checks") ? second : first));
+    const api = writer((user) => (user.includes("Your earlier draft did not pass") ? second : first));
     const a1 = checkAnswer(subject, await api.draft(draftJob("m001-a1", subject)));
     expect(a1.problems.map((p) => p.rule)).toEqual(["headline"]);
     const a2 = checkAnswer(subject, await api.draft(draftJob("m001-a2", subject, { draft: first, problems: a1.problems })));
@@ -242,8 +255,8 @@ describe("one memo from request to publishable text", () => {
       const wrong = seen.sentences.find((s) => s.flags?.questions.some((q) => q.includes("deliberately")))!;
       return new Response(JSON.stringify(answered(edits({ id: wrong.id, action: "delete", text: null }), { effort: "low" })));
     });
-    const outcome = await reviewer.review(reviewJob("m001", subject, a2));
-    const settled = settleReview(subject, a2, outcome.ok ? outcome.value : null);
+    const outcome = await reviewer.review(slotReview("m001", subject, a2).job);
+    const settled = settle(a2, outcome.ok ? outcome.value : null);
     // One review, at low, and none of the edited memo.
     expect(calls.map((c) => c.reasoning.effort)).toEqual(["low"]);
     expect(settled.outcome, JSON.stringify(settled)).toBe("edited");
