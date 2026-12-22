@@ -5,6 +5,8 @@ import archive from "@/data/briefs.json";
 import analyst from "@/ai/saved/analyst.json";
 import { createHash } from "node:crypto";
 import { readMemoSet } from "@/workspace/memoSet";
+import { slotMemoProblem } from "@/workspace/slotMemo";
+import { EDITED_SHAPE } from "../../scripts/memos/slots";
 
 // The reviewed memos served with the published index: the fixed Dec 11 set with any memo the lane rewrote in place
 // (src/workspace/memoSet.ts). The Dec 8 drafts stay with the historical research.
@@ -34,15 +36,20 @@ describe("default memo publication", () => {
         const key: string = JSON.parse(current[ticker]!.evidence)[0];
         expect(key === ticker || JSON.parse(key)[0] === ticker, ticker).toBe(true);
         expect(memoByline(note)).toBe("Saved AI memo · Reviewed by AI");
+        const { slots } = note;
         expect(publicBrief(note)).toEqual({
           digest: note.digest, savedOn: note.savedOn, memo: note.memo, model: "AI", reviewedBy: "AI",
+          ...(slots ? { slots: { text: slots.text, figures: slots.figures } } : {}),
         });
         expect(note.memo.sections, ticker).toHaveLength(4);
+        // A reviewer can cut a slot memo to one paragraph a section and 240 words (EDITED_SHAPE), and never has to.
         for (const section of note.memo.sections) {
-          expect(section.paragraphs, ticker).toHaveLength(2);
+          if (slots) expect([1, 2], ticker).toContain(section.paragraphs.length);
+          else expect(section.paragraphs, ticker).toHaveLength(2);
         }
         const body = note.memo.sections.flatMap(s => s.paragraphs).join(" ");
-        expect(body.trim().split(/\s+/).length, ticker).toBeGreaterThanOrEqual(300);
+        expect(body.trim().split(/\s+/).length, ticker).toBeGreaterThanOrEqual(slots ? EDITED_SHAPE.words : 300);
+        if (slots) expect(slotMemoProblem(note.memo, slots), ticker).toBeNull();
       } else {
         expect(memoByline(note)).toBe("Saved model brief");
       }

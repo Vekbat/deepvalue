@@ -14,6 +14,7 @@
 import type { Fact, Memo } from "@/ai/memo";
 import type { CompanyKind } from "@/data/kinds";
 import { MULTIPLE_LABEL, type MultipleKind } from "@/engines/comps/engine";
+import type { SlotText } from "./slotMemo";
 
 /** Thirteen weeks after its close, a memo is stale whatever else has changed. */
 export const STALE_AFTER_DAYS = 91;
@@ -101,6 +102,8 @@ export interface DatedMemo {
   model: string;
   reviewedBy?: string;
   memo: Memo;
+  /** A slot memo's template and figures (slotMemo.ts): each figure's source is kept with it, and `facts` lists what else the memo was given. */
+  slots?: SlotText;
   /** The stored evidence, labels and values as of that close, in the order the memo's figures are found in. */
   facts: Fact[];
 }

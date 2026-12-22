@@ -15,6 +15,7 @@ import { Notice, TextButton } from "@/components/ui/Notice";
 import { Sheet, type SheetColumn, type SheetRow } from "@/components/ui/Sheet";
 import { useKept, useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { asSent, FACT_GROUP_LABEL, memoFacts, type FactGroup, type ModelFact } from "@/workspace/memoFacts";
+import { slotExtras, slotFacts, slotMemoProblem, slotSegments, type SlotText } from "@/workspace/slotMemo";
 import type { FigureSource } from "@/workspace/store";
 import { carriedFrom, heldFor, holdTitle } from "@/data/universe/filingHolds";
 
@@ -25,11 +26,15 @@ interface Written {
   asOf: string;
   /** The original evidence for custom writing. The current brief tracks the model. */
   facts: ModelFact[] | null;
+  /** A reviewed memo written in slots, whose text marks its figures. */
+  slots?: SlotText;
 }
 
 /** How the memo's figures are read against the model as it stands now. */
 interface Reading {
   facts: ModelFact[];
+  /** A slot memo: its figures are its own marks, each with its source, and are not looked up in the facts. */
+  slots?: SlotText;
   company: string;
   asOf: string;
   /** Figures that were not in the model's results even when the memo was written. */
@@ -60,10 +65,10 @@ const STALE_COLUMNS: SheetColumn[] = [
 ];
 const GROUPS: FactGroup[] = ["company", "dcf", "lbo", "comps", "precedents", "notes"];
 
-/** The figures in the list as a table, a band for each method. Words are listed apart, under it. */
-function factRows(facts: ModelFact[], given: ModelFact[] | null = null): SheetRow[] {
+/** The figures in the list as a table, a band for each method, and one for those only a slot memo names. Words are listed apart, under it. */
+function factRows(facts: ModelFact[], given: ModelFact[] | null = null, slots?: SlotText): SheetRow[] {
   const rows: SheetRow[] = [];
-  const cell = (fact: ModelFact) => ({ value: null, kind: "number" as const, display: fact.value, source: fact.source! });
+  const cell = (fact: Pick<ModelFact, "value" | "source">) => ({ value: null, kind: "number" as const, display: fact.value, source: fact.source! });
   const gone = (label: string) => ({ value: null, kind: "number" as const, source: { kind: "missing" as const, reason: `${label} was not among the figures when the memo was written.` } });
   for (const group of GROUPS) {
     const figures = facts.filter((fact) => fact.group === group && fact.source);
@@ -78,16 +83,23 @@ function factRows(facts: ModelFact[], given: ModelFact[] | null = null): SheetRo
       rows.push({ key: fact.label, label: fact.label, cells: [then ? cell(then) : gone(fact.label), cell(fact)] });
     }
   }
+  const extras = slots ? slotExtras(slots, facts) : [];
+  if (extras.length) rows.push({ key: "band-memo", label: "Also cited in this memo" }, ...extras.map((fact) => ({ key: `memo/${fact.label}`, label: fact.label, cells: [cell(fact)] })));
   return rows;
 }
 
+/** A figure in the memo as the page lists it: a fact it was found in, or a slot memo's own, with its period. */
+type Cited = Pick<ModelFact, "label" | "value" | "source"> & { period?: string };
+const segmentsOf = (text: string, reading: Reading) => (reading.slots ? slotSegments(text, reading.slots) : memoSegments(text, reading));
+const citedFrom = (reading: Reading): (Cited & { group: string })[] => (reading.slots ? slotFacts(reading.slots) : reading.facts);
+
 /** Where a figure in the memo comes from: the source of the fact it was found in. */
-function sourceOf(fact: ModelFact): FigureSource {
+function sourceOf(fact: Cited): FigureSource {
   return fact.source ?? { kind: "model", formula: `Evidence "${fact.label}: ${fact.value}"` };
 }
 
 /** One figure in the memo's prose: selectable when it was found among the model's results, struck out when not. */
-function MemoFigure({ id, text, amount, fact, wasUnsupported, now }: { id: string; text: string; amount: string; fact: ModelFact | null; wasUnsupported: boolean; now: string | null }) {
+function MemoFigure({ id, text, amount, fact, wasUnsupported, now }: { id: string; text: string; amount: string; fact: Cited | null; wasUnsupported: boolean; now: string | null }) {
   const { store } = useWorkspace();
   const selected = useWorkspaceState((state) => state.selected?.id === id);
   if (!fact) {
@@ -113,7 +125,7 @@ function MemoFigure({ id, text, amount, fact, wasUnsupported, now }: { id: strin
       aria-pressed={selected}
       aria-label={`${amount}: ${fact.label}. Show where it comes from.`}
       // With its scale, as written: "$1,340 million", never "$1,340".
-      onClick={() => store.getState().select({ id, label: fact.label, period: "As stated in the memo", display: amount, source })}
+      onClick={() => store.getState().select({ id, label: fact.label, period: fact.period ?? "As stated in the memo", display: amount, source })}
     >
       {text}
     </button>
@@ -122,13 +134,14 @@ function MemoFigure({ id, text, amount, fact, wasUnsupported, now }: { id: strin
 
 /** Prose with every figure in it traced to the fact it came from. */
 function Prose({ id, text, reading }: { id: string; text: string; reading: Reading }): ReactNode {
-  const segments = memoSegments(text, reading);
+  const segments = segmentsOf(text, reading);
+  const cited = citedFrom(reading);
   return renderMemoProse(segments, (segment, i) => (
     <MemoFigure
       id={`memo/${id}/${i}`}
       text={segment.text}
       amount={memoAmount(segments, i)}
-      fact={segment.fact === null ? null : reading.facts[segment.fact]!}
+      fact={segment.fact === null ? null : cited[segment.fact]!}
       wasUnsupported={reading.unsupportedAtWriting.includes(segment.text)}
       now={segment.fact === null && !reading.unsupportedAtWriting.includes(segment.text) ? nowValue(segment.text, reading) : null}
     />
@@ -161,6 +174,8 @@ export function MemoTab() {
   const saved = useMemo(() => {
     const candidate = edited || invalidQuote || held ? undefined : matchingMemo(savedMemo, ticker, facts);
     if (!candidate) return undefined;
+    // A slot memo's figures come with their sources, and code wrote them in from the same model.
+    if (candidate.slots) return slotMemoProblem(candidate.memo, candidate.slots) ? undefined : candidate;
     const request = { company: name, asOf: quote?.asOf ?? "", facts };
     const text = memoText(candidate.memo);
     return memoSegments(text, request).some((s) => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length
@@ -197,7 +212,8 @@ export function MemoTab() {
 
   const custom = edited && !held ? written : null;
   const shown: Written = custom ?? {
-    memo: saved?.memo ?? local,
+    memo: saved?.slots?.text ?? saved?.memo ?? local,
+    ...(saved?.slots ? { slots: saved.slots } : {}),
     asOf: quote?.asOf ?? "",
     facts: null,
     check: { figures: 0, unsupported: [] },
@@ -205,8 +221,8 @@ export function MemoTab() {
   const stale = custom?.facts ? JSON.stringify(asSent(custom.facts)) !== sentKey : false;
 
   // Every figure is read against the model as it stands, so a figure the model has moved away from is struck out.
-  const reading: Reading = { facts, company: name, asOf: shown.asOf, unsupportedAtWriting: shown.check.unsupported, given: shown.facts };
-  const segments = memoSegments(memoText(shown.memo), reading);
+  const reading: Reading = { facts, slots: shown.slots, company: name, asOf: shown.asOf, unsupportedAtWriting: shown.check.unsupported, given: shown.facts };
+  const segments = segmentsOf(memoText(shown.memo), reading);
   const figures = segments.filter((segment) => segment.kind === "figure");
   const struck = figures.filter((segment) => segment.fact === null).map((segment) => segment.text);
   const unsupported = [...new Set(struck.filter((text) => reading.unsupportedAtWriting.includes(text)))];
@@ -275,7 +291,7 @@ export function MemoTab() {
 
   const research = <><ResearchLink ticker={ticker} asOf={reviewedAsOf} compact={Boolean(dated)} /><DatedMemoLink dated={dated} /></>;
   const datedSection = dated ? <DatedMemoSection dated={dated} /> : null;
-  if (invalidQuote || (!custom && struck.length) || unsupportedDates(memoText(shown.memo), reading).length) return (
+  if (invalidQuote || (!custom && struck.length) || (!shown.slots && unsupportedDates(memoText(shown.memo), reading).length)) return (
     <>
       <Exhibit lead title="Current model brief unavailable" actions={research} source={sourceLine}>
         <p role="alert">A claim could not be verified against the model evidence.</p>
@@ -289,7 +305,7 @@ export function MemoTab() {
   // Stale: two columns, what AI was given and what the model says now. The Moved mark keeps its one meaning
   // (moved by the last edit); a figure that differs between the columns is visible as two different figures.
   const given = stale && written?.facts ? written.facts : null;
-  const rows = factRows(facts, given);
+  const rows = factRows(facts, given, shown.slots);
 
   return (
     <>
@@ -323,7 +339,7 @@ export function MemoTab() {
           {checkLine()}
           <MemoArticle memo={shown.memo} prose={(text, id) => <Prose id={id} text={text} reading={reading} />} />
         </div>
-        <MemoEvidence segments={segments} facts={facts} comparison={stale}>
+        <MemoEvidence segments={segments} facts={citedFrom(reading)} comparison={stale}>
           <p className="mb-2 text-ink-2">
             {given ? "Compare the inputs supplied to AI with the current model." : "All model inputs and notes, including those outside the memo."}
           </p>

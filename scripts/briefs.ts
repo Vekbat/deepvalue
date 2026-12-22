@@ -25,6 +25,10 @@ import { createHash } from "node:crypto";
 import { STALE_TEXT, cents, correction, hasWithdrawal, memoAnchor, staleReasons, storedEvidence, withdrawal, type DatedPin, type MemoBasis, type MemoNow, type StaleReason } from "../src/workspace/datedMemo";
 import { MEMO_BASIS, readMemoBasis, type MemoBasisFile } from "../src/workspace/memoBasis";
 import { HISTORICAL_MEMOS, readMemoSet, REWRITTEN_MEMOS } from "../src/workspace/memoSet";
+import { workspaceEvidence, type MemoEvidence } from "../src/workspace/memoRelations";
+import type { MemoWorkspace } from "../src/workspace/memoAtoms";
+import { marksIn, SLOT, slotFigures, slotMemoProblem, type SlotRecord } from "../src/workspace/slotMemo";
+import { evidenceDigest, renderKeyed, slotView } from "./memos/slots";
 
 // Reviewed memos (the Dec 8 drafts stay with the historical research). Each binds the exact evidence key it was written
 // from: the fixed Dec 11 set, with each memo the memo lane (scripts/memos) rewrote in place of its issuer's record
@@ -37,6 +41,22 @@ const current: Record<string, SavedBrief & { evidence?: string; basis?: MemoBasi
 // each one not held, the evidence a new memo would be written and pinned on (`rewrite`).
 const basisMode = process.argv.includes("--basis");
 const staleMode = process.argv.includes("--stale");
+
+/**
+ * Whether a saved slot memo still reads as it was reviewed on the model as it is now: every figure and every sentence code
+ * prints is the same. Its evidence holds figures the memo facts do not, so the digest of those facts alone cannot say.
+ */
+function stillReads(memo: Memo, slots: SlotRecord, kind: string, data: MemoWorkspace | null): boolean {
+  const now = workspaceEvidence(kind, data);
+  if (!now.ok) return false;
+  const digest = evidenceDigest(now);
+  if (slots.keyed.evidence === digest) return true;
+  try {
+    return JSON.stringify(renderKeyed({ ...slots.keyed, evidence: digest }, now)) === JSON.stringify(memo) && JSON.stringify(slotFigures(slots.text, slotView(now))) === JSON.stringify(slots.figures);
+  } catch {
+    return false;
+  }
+}
 
 async function run() {
   const research = readArchive();
@@ -67,7 +87,9 @@ async function run() {
   const staleReport: Record<string, { since: string; reasons: StaleReason[] }> = {};
   // For the memo lane: exactly what a new memo for a withdrawn, unheld issuer is written from and pinned on.
   const rewrite: Record<string, { kind: string; company: string; ticker: string; asOf: string; facts: { label: string; value: string }[];
-    evidence: string; digest: string; basis: MemoBasis }> = {};
+    evidence: string; digest: string; basis: MemoBasis;
+    /** What a slot memo is written from. Null, with the reason, for a company that gets none. */
+    slots: MemoEvidence | null; deferred?: string }> = {};
   const datedShown: string[] = [];
   // Reviewed memos not attached because their ticker now names another issuer (a different CIK).
   const unbound: string[] = [];
@@ -162,7 +184,10 @@ async function run() {
     const review = drafts[ticker];
     // A memo a later check found wrong (CORRECTIONS in datedMemo.ts) is never current: it is dated, and withdrawn below.
     const corrected = review ? correction(ticker, review.reviewDigest) : undefined;
-    const draft = !held && !corrected && review?.digest === digest && !hasWithdrawal(priorPin, review) ? review : undefined;
+    // A slot memo whose own figures have moved while the memo facts have not is dated, as any other the model left behind.
+    const moved = !!review?.slots && review.digest === digest && !stillReads(review.memo, review.slots, w.kind, w.kind === "operating" ? w.data : null);
+    const draft = !held && !corrected && !moved && review?.digest === digest && !hasWithdrawal(priorPin, review) ? review : undefined;
+    if (moved) reasons.push("memo figures");
     if (held) reasons.push("filing hold");
     if (!draft && reasons.length) reviewQueue[ticker] = reasons;
     // Dated research. A memo pinned on this evidence fixes its basis, which must agree with the model it was reviewed
@@ -210,7 +235,8 @@ async function run() {
         const evidenceOf = { company: fixed.company, asOf: stored.asOf, facts: stored.facts };
         const text = memoText(review.memo);
         if (!review.model || !review.reviewedBy || !review.reviewDigest || review.reviewDigest !== await digestOf(reviewKey(ticker, review)) ||
-            memoSegments(text, evidenceOf).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, evidenceOf).length) {
+            (review.slots ? slotMemoProblem(review.memo, review.slots)
+              : memoSegments(text, evidenceOf).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, evidenceOf).length)) {
           errors.push([ticker, "Dated memo does not verify against its stored evidence"]);
         } else {
           const found = [...(corrected ? [corrected] : []), ...staleReasons(fixed, anchor, now)];
@@ -226,8 +252,9 @@ async function run() {
               .map(code => ({ code, detail: `Carried from the withdrawal at the ${withdrawn.withdrawn} close (${STALE_TEXT[code]}) until a new memo is reviewed` }));
             staleReport[ticker] = { since: withdrawn.withdrawn, reasons: [...found, ...carried] };
             // A held issuer keeps no reviewed memo at all, so none is written for it until the hold clears.
+            const given = !held && staleMode ? workspaceEvidence(w.kind, w.kind === "operating" ? w.data : null) : null;
             if (!held) rewrite[ticker] = { kind: w.kind, company: req.company, ticker, asOf, facts: evidence.facts.map(({ label, value }) => ({ label, value })),
-              evidence: evidenceKey(key, facts), digest, basis: basisNow };
+              evidence: evidenceKey(key, facts), digest, basis: basisNow, slots: given?.ok ? given : null, ...(given && !given.ok ? { deferred: given.refused.reason } : {}) };
           } else datedShown.push(ticker);
         }
       }
@@ -241,7 +268,7 @@ async function run() {
       if (headlines.has(headline) || summaries.has(summary)) errors.push([ticker, "Duplicated analysis"]);
       headlines.add(headline);
       summaries.add(summary);
-      if (!headline.trim() || !summary.trim() || sections.length < 2 || !caveats.length ||
+      if (!headline.trim() || !summary.trim() || sections.length < 2 || (!caveats.length && !saved.slots) ||
           sections.some(s => !s.heading.trim() || !s.paragraphs.length || s.paragraphs.some(p => !p.trim())) ||
           caveats.some(c => !c.trim())) errors.push([ticker, "Incomplete memo"]);
       if (!saved.reviewedBy || !saved.reviewDigest || saved.reviewDigest !== await digestOf(reviewKey(ticker, saved))) {
@@ -251,6 +278,17 @@ async function run() {
     if (process.argv.includes("--evidence")) console.log(JSON.stringify({ ...req, digest, kind: w.kind, close: quote ? perShare(quote.price) : null, facts: facts.map(({label, value}) => ({label, value})) }));
     for (const candidate of new Set([memo, saved.memo])) {
       MemoSchema.parse(candidate);
+      const slots = candidate === saved.memo && saved.model ? saved.slots : undefined;
+      if (slots) {
+        // Code wrote its figures in, each with its source: they are checked as that, not looked up in the prose.
+        const problem = slotMemoProblem(candidate, slots);
+        if (problem) errors.push([ticker, `Slot memo: ${problem}`]);
+        const text = memoText(candidate);
+        figures += [...memoText(slots.text).matchAll(SLOT)].length;
+        words += text.trim().split(/\s+/).length;
+        citations += marksIn(slots.text).length;
+        continue;
+      }
       const dates = unsupportedDates(memoText(candidate), evidence);
       if (dates.length) errors.push([ticker, dates]);
       const check = checkMemo(candidate, evidence);
@@ -292,6 +330,6 @@ async function run() {
   else if (!process.argv.includes("--evidence") && readFileSync(file, "utf8") !== output) throw new Error("Stale memo archive. Review changes and run npm run memos:refresh.");
   // For the memo-rewrite lane: every dated memo a rule withdrew, and why, with the figures on both sides.
   if (staleMode) console.log(JSON.stringify({ memos: HISTORICAL_MEMOS, rewritten: REWRITTEN_MEMOS, reviewedClose: recorded?.asOf ?? null,
-    dated: datedShown, stale: staleReport, unbound, rewrite }, null, 2));
+    dated: datedShown, stale: staleReport, unbound, rewrite }));
 }
 void run();

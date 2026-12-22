@@ -5,6 +5,7 @@ import { publicBrief, resolveBrief, unsupportedDates, type PublishedBrief, type 
 import { memoSegments, memoText } from "@/ai/memoText";
 import { readMemoBasis } from "./memoBasis";
 import { readMemoSet, type SavedRecord } from "./memoSet";
+import { slotMemoProblem } from "./slotMemo";
 import { correction, isMemoDate, staleCodes, storedEvidence, type DatedMemo, type MemoRefresh } from "./datedMemo";
 
 // Reviewed memos: the fixed Dec 11 set with the memo lane's rewritten records in place (memoSet.ts). Read from disk at
@@ -27,6 +28,7 @@ export async function savedMemoFor(ticker: string, index: Record<string, Publish
   if (typeof draft.evidence !== "string" || sha(draft.evidence) !== draft.digest) return undefined;
   // A memo a later check found wrong (datedMemo.ts CORRECTIONS) is never served as current, whatever the index says.
   if (correction(ticker, draft.reviewDigest)) return undefined;
+  if (draft.slots && slotMemoProblem(draft.memo, draft.slots)) return undefined;
   const brief = publicBrief(await resolveBrief(ticker, index[ticker], draft));
   return brief?.model ? { ...brief, evidence: draft.evidence } : undefined;
 }
@@ -62,7 +64,9 @@ export async function datedMemoFor(ticker: string, cik: string, index: Record<st
   if (correction(ticker, pin.reviewDigest)) return undefined;
   const request = { company: pin.company, asOf: stored.asOf, facts: stored.facts };
   const text = memoText(brief.memo);
-  if (memoSegments(text, request).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length) return undefined;
+  // A slot memo's figures come with their sources, and code wrote its dates in: nothing in its prose is left to look up.
+  if (brief.slots ? slotMemoProblem(brief.memo, brief.slots)
+    : memoSegments(text, request).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length) return undefined;
   return { dated: { cik: pin.cik, company: pin.company, asOf: stored.asOf, savedOn: brief.savedOn, model: brief.model, ...(brief.reviewedBy ? { reviewedBy: brief.reviewedBy } : {}),
-    memo: brief.memo, facts: stored.facts } };
+    memo: brief.memo, ...(brief.slots ? { slots: brief.slots } : {}), facts: stored.facts } };
 }

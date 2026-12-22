@@ -30,6 +30,7 @@ import { createHash } from "node:crypto";
 import type { Memo } from "../../src/ai/memo";
 import { SLOT, type Atom, type Statement } from "../../src/workspace/memoAtoms";
 import type { MemoEvidence, Relation } from "../../src/workspace/memoRelations";
+import { slotFigures, slotMemoProblem, type SlotRecord } from "../../src/workspace/slotMemo";
 import { shapeProblems } from "./checks";
 import { asPresent, brackets, entryPrice, exitMultiple, takesSide, trailing, type BasisRule } from "./slotBasis";
 import { claims, leadNamed, norm, stockHeadline, type ClaimBook, type ClaimRule } from "./slotClaims";
@@ -112,6 +113,8 @@ export interface SlotResult {
   keyed: KeyedMemo | null;
   /** The memo as it would publish. Null when the draft could not be read. */
   memo: Memo | null;
+  /** The same memo with a mark at each figure, in what code prints too: what the page takes each figure's source from (slotMemo.ts). */
+  text: Memo | null;
   /** The writer's own words: what code prints is not counted. */
   words: number | null;
   /** Relations the memo cites or that bear out a comparison in it; statements and watch items it cites. */
@@ -198,6 +201,8 @@ interface Context extends ClaimBook {
   statements: Map<string, Statement>;
   /** Any statement, relation or watch item, as it renders. */
   printed: Map<string, string>;
+  /** The same, with a mark at each figure. */
+  marked: Map<string, string>;
   /** Words with a digit that the evidence itself uses as names ("F5"), and the issuer's. */
   names: Set<string>;
   /** Words of the issuer's and the peers' names that end in a stop: the "Yum!" of "Yum! Brands". */
@@ -236,7 +241,7 @@ function contextOf(raw: MemoEvidence, options: SlotOptions): Context {
     stops: [...new Set([options.issuer?.company ?? "", ...peers].join(" ").split(/[\s,;:()]+/).filter((w) => /[\p{L}\d][.!?]$/u.test(w)))],
     statements: new Map(e.statements.map((s) => [s.key, s])),
     relations: new Map(e.relations.map((r): [string, Relation] => [r.key, r])),
-    printed: new Map(cited.map((x) => [x.key, fill(x.text)])),
+    printed: new Map(cited.map((x) => [x.key, fill(x.text)])), marked: new Map(cited.map((x) => [x.key, x.text])),
     notes: [...e.statements.map((s) => ({ key: s.key, text: fill(s.text), context: false })), ...e.context.map((c) => ({ key: c.key, text: c.text, context: true }))],
     caveats: new Set(),
     names: new Set(own.split(/[\s,;:()]+/).filter((w) => /\d/.test(w)).map((w) => w.replace(/[.'’]+$/, ""))),
@@ -336,6 +341,8 @@ function toKeyed(text: string, saved: boolean, c: Context, fail: (detail: string
 interface Sentence extends SlotSentence {
   keyed: string;
   kind: Kind;
+  /** The sentence as it renders, with a mark at each figure. */
+  marked: string;
   /** The sentence as the checks read it. */
   reading: Reading;
   /** For a sentence that is citations alone: what they are. */
@@ -387,8 +394,9 @@ function sentencesOf(part: Part, c: Context): Sentence[] {
     const alone = cites.length > 0 && !marked.replace(/[.\s]/g, "") ? [...new Set(cites)] : [];
     // A limitation the memo gives as a caveat is printed there, once: cited alone in the body it prints nothing.
     const rendered = alone.length ? alone.filter((key) => !c.caveats.has(key)).map((key) => c.printed.get(key)).join(" ") : marked.replace(/‹(\d+)›/g, (_, n: string) => c.atoms.get(slots[Number(n)]!)!.text);
+    const template = alone.length ? alone.filter((key) => !c.caveats.has(key)).map((key) => c.marked.get(key)).join(" ") : marked.replace(/‹(\d+)›/g, (_, n: string) => `{${slots[Number(n)]!}}`);
     return {
-      id: ["summary", "paragraph"].includes(part.kind) ? `${part.id}.${i + 1}` : part.id, where: part.where, kind: part.kind, keyed, rendered,
+      id: ["summary", "paragraph"].includes(part.kind) ? `${part.id}.${i + 1}` : part.id, where: part.where, kind: part.kind, keyed, rendered, marked: template,
       slotted: slotted(keyed, c), locked: alone.length > 0, alone, cites: [...new Set(cites)].map((key) => ({ name: c.ids.name(key), key, text: c.printed.get(key) ?? key })), reading: { text: plain(marked), slots, cites },
     };
   });
@@ -442,7 +450,7 @@ function units(s: Sentence, c: Context): Any[] {
 // ── The whole draft ─────────────────────────────────────────────────────────
 
 const EMPTY = { relations: [], statements: [], watch: [] };
-const failed = (evidence: string, problems: SlotProblem[]): SlotResult => ({ ok: false, problems, flags: [], sentences: [], keyed: null, memo: null, words: null, cites: EMPTY, evidence });
+const failed = (evidence: string, problems: SlotProblem[]): SlotResult => ({ ok: false, problems, flags: [], sentences: [], keyed: null, memo: null, text: null, words: null, cites: EMPTY, evidence });
 const fault = (digest: string, error: unknown) => error instanceof EvidenceFault ? failed(digest, [{ rule: "evidence", where: "memo", detail: error.message }]) : failed(digest, [{ rule: "invalid", where: "memo", detail: `The checks could not read this (${error instanceof Error ? error.message : String(error)}).` }]);
 
 /**
@@ -478,7 +486,7 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   c.caveats = caveatsIn(draft, saved, c);
   const used = new Set<string>();
   const cited = new Set<string>();
-  const texts = { keyed: new Map<string, string>(), rendered: new Map<string, string>() };
+  const texts = { keyed: new Map<string, string>(), rendered: new Map<string, string>(), marked: new Map<string, string>() };
   const caveats: string[][] = [];
   const printed = new Set<string>();
   let own = 0;
@@ -488,12 +496,15 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     const keyed = toKeyed(part.keyed, saved, c, (detail) => add("unknown-slot", part.where, detail));
     texts.keyed.set(part.id, keyed ?? "");
     texts.rendered.set(part.id, "");
+    texts.marked.set(part.id, "");
     if (keyed === null) continue;
     if (part.kind === "caveat") { caveats.push(caveatOf(part, keyed, c, caveats.flat(), add)); continue; }
     const list = sentencesOf({ ...part, keyed }, c);
     // What code prints, it prints once: "[R46]. [R46]." says nothing twice.
     for (const s of list.filter((x) => x.locked)) {
-      s.rendered = s.alone.filter((key) => !c.caveats.has(key) && !printed.has(key)).map((key) => { printed.add(key); return c.printed.get(key); }).join(" ");
+      const prints = s.alone.filter((key) => !c.caveats.has(key) && !printed.has(key));
+      for (const key of prints) printed.add(key);
+      [s.rendered, s.marked] = [prints.map((key) => c.printed.get(key)).join(" "), prints.map((key) => c.marked.get(key)).join(" ")];
     }
     const text = list.map((s) => s.rendered).filter(Boolean).join(" ");
     if (!text) add("shape", part.where, "Empty: every part needs text.");
@@ -503,6 +514,7 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     const most = part.kind === "headline" ? SLOT_SHAPE.headlineWords : part.kind === "heading" ? SLOT_SHAPE.headingWords : Infinity;
     if (countWords(text) > most) add("shape", part.where, `More than ${most} words.`);
     texts.rendered.set(part.id, text);
+    texts.marked.set(part.id, list.map((s) => s.marked).filter(Boolean).join(" "));
     texts.keyed.set(part.id, list.map((s) => s.keyed).join(" "));
     for (const [i, s] of list.entries()) {
       for (const key of s.reading.cites) cited.add(key);
@@ -547,7 +559,7 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   return {
     ok: problems.length === 0, problems, flags, sentences,
     keyed: { evidence: c.digest, ...assemble(texts.keyed, draft, kept.map((keys) => keys.map((k) => `[[${k}]]`).join(""))) },
-    memo,
+    memo, text: assemble(texts.marked, draft, kept.map((keys) => keys.map((k) => c.marked.get(k)).join(" "))),
     words: own, evidence: c.digest,
     cites: { relations: all.filter((k) => c.relations.has(k)), statements: all.filter((k) => c.statements.has(k)), watch: all.filter((k) => !c.relations.has(k) && !c.statements.has(k)) },
   };
@@ -639,6 +651,16 @@ export function checkSentences(text: string, e: MemoEvidence, options: SlotOptio
     problems.push(...fault("", error).problems);
   }
   return { problems, flags };
+}
+
+/** A passing memo as it is saved beside its plain text: what was reviewed, its template and its figures' sources. Throws where the two do not agree. */
+export function slotRecord(result: SlotResult, e: MemoEvidence): SlotRecord {
+  if (!result.ok || !result.keyed || !result.memo || !result.text) throw new Error("Only a memo that passes its checks is saved");
+  // The evidence is parsed from a file in the lane: a source keeps the order its fields have there.
+  const figures = slotFigures(result.text, slotView(e));
+  const problem = slotMemoProblem(result.memo, { text: result.text, figures });
+  if (problem) throw new Error(`The memo cannot be saved: ${problem}`);
+  return { keyed: result.keyed, text: result.text, figures };
 }
 
 /** Renders a saved memo against the evidence it names. Null when the evidence is another object, or any key is unknown. */

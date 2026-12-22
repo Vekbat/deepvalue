@@ -9,7 +9,8 @@ import type { KindMemoFact } from "@/workspace/kinds/types";
 
 interface Props {
   segments: MemoSegment[];
-  facts: KindMemoFact[];
+  /** A slot memo's figures also carry the period each covers. */
+  facts: (KindMemoFact & { period?: string })[];
   children: ReactNode;
   comparison?: boolean;
   /**
@@ -64,7 +65,7 @@ export function MemoEvidence({ segments, facts, comparison, dated, children }: P
                   aria-pressed={selected === id}
                   className="flex min-h-11 w-full items-center justify-between gap-4 border-t border-rule py-2 text-left hover:bg-panel aria-pressed:bg-claret-tint"
                   onClick={() => store.getState().select({
-                    id, label: entry.label, period: dated ? closePeriod(entry.label, dated.asOf) : "As stated in the memo", display: amount,
+                    id, label: entry.label, period: dated ? closePeriod(entry.label, dated.asOf) : entry.period ?? "As stated in the memo", display: amount,
                     source: entry.source ?? { kind: "entry", note: entry.value },
                   })}
                 >
