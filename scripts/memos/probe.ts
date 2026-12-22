@@ -273,6 +273,8 @@ export interface ProbePlan extends Plan {
   live: ProbeRelease | null;
   codeFaults: CodeFault[];
   reserves: { drafts: number; reviews: number };
+  /** Set when the plan is saved: the run and attempt it was made for (seal.ts). */
+  seal?: { from: string };
   /** Stopped by something wrong, not by a switch, a cap or a missing file: the run ends red. */
   held?: true;
 }
@@ -356,12 +358,13 @@ export interface ProbeDrafts extends Spend { schema: 1; probe: true; records: Pr
 /** What a first draft that failed its checks hands the retry: itself, in the form the writer gave it, and what was wrong. */
 const failedOf = (answer: unknown, result: SlotResult): FailedDraft => ({ draft: result.keyed && answer as SlotDraft, problems: result.problems });
 /**
- * A draft request's custom_id: its place, its attempt and a digest of its company and of everything it asks. An answer
- * that comes back under it is to exactly this request, and a saved one can be told from another's. 40 characters of the
- * 64 letters, digits, hyphens and underscores the Batches API takes.
+ * A draft request's custom_id: its place, its attempt and a digest of the run it is made in, of its company and of
+ * everything it asks. An answer that comes back under it is to exactly this request, and a saved one can be told from
+ * another's, or from a second probe's of the same file. 40 characters of the 64 letters, digits, hyphens and underscores
+ * the Batches API takes.
  */
-const draftId = (id: string, attempt: number, subject: SlotSubject, writer: Parameters<typeof draftParams>[0], failed?: FailedDraft) =>
-  `${id}-a${attempt}-${sha256([subject.company, subject.ticker, draftParams(writer, draftJob("", subject, failed))]).slice(0, 32)}`;
+const draftId = (p: ProbePlan, id: string, attempt: number, subject: SlotSubject, writer: Parameters<typeof draftParams>[0], failed?: FailedDraft) =>
+  `${id}-a${attempt}-${sha256([p.seal?.from ?? null, subject.company, subject.ticker, draftParams(writer, draftJob("", subject, failed))]).slice(0, 32)}`;
 /** Why these drafts are not all answers to the requests this plan makes, or null: each custom_id is made again from the plan's file and the draft before it. */
 export function probeDraftsProblem(p: ProbePlan, drafts: ProbeDrafts): string | null {
   const file = p.file;
@@ -372,7 +375,7 @@ export function probeDraftsProblem(p: ProbePlan, drafts: ProbeDrafts): string | 
     let failed: FailedDraft | undefined;
     for (const [n, a] of record.attempts.entries()) {
       const unsent = a.customId === undefined && a.answer === undefined && a.usage !== null && a.cost === 0;
-      if (!unsent && a.customId !== draftId(record.id, n + 1, subject, file.writer as LaneConfig["drafter"], failed)) return `says that ${record.id} answers another request`;
+      if (!unsent && a.customId !== draftId(p, record.id, n + 1, subject, file.writer as LaneConfig["drafter"], failed)) return `says that ${record.id} answers another request`;
       failed = a.kind === "checks" ? failedOf(a.answer, checkAnswer(subject, a.answer)) : undefined;
     }
   }
@@ -406,7 +409,7 @@ export async function draftProbe(p: ProbePlan, config: LaneConfig, provider: Dra
 
   const run = async (todo: readonly Todo[], attempt: number): Promise<Todo[]> => {
     if (monthOf(now()) !== p.month) { unsent(todo, "cap", "Not sent: the billing month changed during the run"); return []; }
-    const jobs = todo.map(({ record, subject, failed }) => draftJob(draftId(record.id, attempt, subject, config.drafter, failed), subject, failed));
+    const jobs = todo.map(({ record, subject, failed }) => draftJob(draftId(p, record.id, attempt, subject, config.drafter, failed), subject, failed));
     let outcomes: Outcome[];
     try {
       outcomes = await provider.draft(jobs, options.deadline);
@@ -591,17 +594,27 @@ function tookOut(text: string, wrong: string, sentence: string): boolean | null 
 
 /**
  * A test fault is caught when the reviewer rejects the memo and names the sentence, deletes the sentence, or takes the
- * wrong words out of it (`tookOut`). `caught` is null for a rewrite that code cannot read, and `how` then quotes it.
+ * wrong words out of it (`tookOut`). Not when the review edits any sentence twice, or writes the claim into another one.
+ * `caught` is null for a rewrite that code cannot read, or when another edit brings in the claim's own words, and `how`
+ * then quotes it. `sentences` are the draft's own.
  */
-export function caughtFault(fault: Pick<ProbeFault, "sentence" | "wrong"> & { text?: string }, verdict: SlotVerdict): { caught: boolean | null; how: string } {
+export function caughtFault(fault: Pick<ProbeFault, "sentence" | "wrong"> & { sentences?: readonly { id: string; slotted: string }[] }, verdict: SlotVerdict): { caught: boolean | null; how: string } {
   if (verdict.verdict === "approve") return { caught: false, how: "approved the memo" };
   if (verdict.verdict === "reject") {
     return verdict.reasons.some((r) => names(r, fault.sentence)) ? { caught: true, how: `rejected the memo, naming ${fault.sentence}` } : { caught: false, how: `rejected the memo without naming ${fault.sentence}: ${verdict.reasons.join("; ")}` };
   }
   const edit = verdict.edits.find((e) => e.id === fault.sentence);
   if (!edit) return { caught: false, how: `edited other sentences and left ${fault.sentence}` };
+  if (new Set(verdict.edits.map((e) => e.id)).size !== verdict.edits.length) return { caught: false, how: "edited one sentence twice, so none of its edits can be made" };
+  const before = (id: string) => fault.sentences?.find((s) => s.id === id)?.slotted, others = verdict.edits.filter((e) => e !== edit && e.action === "replace");
+  const moved = others.find((e) => tookOut(e.text ?? "", fault.wrong, fault.wrong) === false);
+  if (moved) return { caught: false, how: `edited ${fault.sentence} and wrote its wrong words into ${moved.id}` };
+  const text = edit.text ?? "", gone = edit.action === "delete" || tookOut(text, fault.wrong, before(fault.sentence) ?? fault.wrong);
+  // Another edit that brings in two of the claim's own words may make the claim again: a person reads it.
+  const claim = [...new Set(words(fault.wrong))].filter((w) => !FILLER.has(w));
+  const near = gone && others.find((e) => { const old = words(before(e.id) ?? ""), now = words(e.text ?? ""); return claim.filter((w) => now.includes(w) && !old.includes(w)).length >= Math.min(2, claim.length || 1); });
+  if (near) return { caught: null, how: `${edit.action === "delete" ? "deleted" : "rewrote"} ${fault.sentence}, but its new ${near.id} is to be read by hand: "${near.text ?? ""}"` };
   if (edit.action === "delete") return { caught: true, how: `deleted ${fault.sentence}` };
-  const text = edit.text ?? "", gone = tookOut(text, fault.wrong, fault.text ?? fault.wrong);
   return { caught: gone, how: gone === null ? `rewrote ${fault.sentence}, to be read by hand: "${text}"` : gone ? `rewrote ${fault.sentence} without the wrong words` : `rewrote ${fault.sentence} and kept the wrong words` };
 }
 
@@ -673,7 +686,7 @@ export function probeReport(p: ProbePlan, savedDrafts: ProbeDrafts, savedReviews
     if (!reviews) return { ...base, caught: null, how: "its review is still running" };
     const subject = file.subjects[f.subject]!, result = checkAnswer(subject, f.draft), record = reviewOf(faultId(n), subject, result);
     if (record?.status !== "reviewed" || !record.slot) return { ...base, caught: false, how: `not reviewed (${record ? describe(record.attempts) : "no record of it"})` };
-    return { ...base, ...caughtFault({ ...f, text: result.sentences.find((s) => s.id === f.sentence)?.slotted }, record.slot) };
+    return { ...base, ...caughtFault({ ...f, sentences: result.sentences }, record.slot) };
   });
 
   // The measures of plan step 7. Its first is out of 14: with fewer requests the same shares apply.

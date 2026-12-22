@@ -599,8 +599,13 @@ async function readEnded(client: ReviewBatchClient, ended: OpenAIBatch, ids: Rea
   }
   const { outcomes, mismatch } = readBatchRows(files, ids, model);
   if (mismatch) return { outcomes: new Map(), mismatch };
-  // A batch that failed validation ran nothing. One that reports requests completed, or an output file, ran some: what has no line is unknown.
-  if (ended.status === "failed" && !ended.request_counts?.completed && !ended.output_file_id) for (const id of ids.keys()) if (!outcomes.has(id)) outcomes.set(id, { id, ok: false, kind: "invalid-request", message: "The batch failed validation; nothing in it ran", usage: NO_USAGE });
+  if (ended.status === "failed") {
+    // A batch that failed validation ran nothing. Where anything says that some of it ran, only a request's own bill is known: the rest are unknown, its expired ones and those with no line included.
+    const free = (u: Usage) => u !== null && !(u.inputTokens || u.outputTokens || u.cachedInputTokens || u.cacheWriteTokens), used = ended.usage;
+    const ran = ended.request_counts?.completed || ended.output_file_id || (used && (used.input_tokens !== 0 || used.output_tokens !== 0)) || [...outcomes.values()].some((o) => !free(o.usage));
+    if (!ran) for (const id of ids.keys()) { if (!outcomes.has(id)) outcomes.set(id, { id, ok: false, kind: "invalid-request", message: "The batch failed validation; nothing in it ran", usage: NO_USAGE }); }
+    else for (const [id, o] of outcomes) if (free(o.usage)) outcomes.set(id, { ...o, usage: null });
+  }
   return { outcomes, mismatch: null };
 }
 

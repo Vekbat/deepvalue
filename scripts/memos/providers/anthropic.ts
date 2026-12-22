@@ -52,11 +52,16 @@ export function sdkBatches(client: Anthropic = batchClient()): BatchClient {
 const count = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
 const optional = (n: unknown) => n === null || n === undefined || count(n);
 
-/** A result's usage, or null when it is missing or malformed: then what the request was billed is unknown. */
+/**
+ * A result's usage, or null when it is missing or malformed: then what the request was billed is unknown. An answer that
+ * took no input, cached input included, or no output is malformed: the API counts some output even for an empty answer.
+ */
 export function usageOf(message: Anthropic.Messages.Message | undefined): Usage {
   const usage = message?.usage as Partial<Anthropic.Messages.Usage> | undefined;
   if (!usage || !count(usage.input_tokens) || !count(usage.output_tokens) ||
     !optional(usage.cache_read_input_tokens) || !optional(usage.cache_creation_input_tokens)) return null;
+  const input = usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
+  if (Array.isArray(message?.content) && message.content.length && (!input || !usage.output_tokens)) return null;
   return { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens,
     cachedInputTokens: usage.cache_read_input_tokens ?? 0, cacheWriteTokens: usage.cache_creation_input_tokens ?? 0 };
 }

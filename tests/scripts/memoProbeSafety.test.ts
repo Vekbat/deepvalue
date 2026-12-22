@@ -12,7 +12,7 @@ import { batchReviews, collectReviewBatch, type ReviewBatch, type ReviewState } 
 import { ledgerName } from "../../scripts/memos/ledger";
 import { caughtFault, draftProbe, probeMarkdown, probeReport, probeResult, probeReviewRequests, type ProbeDrafts, type ProbePlan } from "../../scripts/memos/probe";
 import { batchDrafter, readResult, type BatchClient } from "../../scripts/memos/providers/anthropic";
-import { batchMismatch, fetchBatches, readBatchRows, type OpenAIBatch } from "../../scripts/memos/providers/openai";
+import { batchMismatch, fetchBatches, readBatchRows, readResponse, type OpenAIBatch, type ResponseBody } from "../../scripts/memos/providers/openai";
 import { pendingArtifact, pendingBatches } from "../../scripts/memos/records";
 import { withSeal, type Seal } from "../../scripts/memos/seal";
 import type { SlotDraft } from "../../scripts/memos/slots";
@@ -32,6 +32,8 @@ const change = <T>(run: Run, name: string, edit: (value: T) => void) => {
   writeFileSync(lane(run, name), JSON.stringify(value));
 };
 
+/** The plan of run 400, whose drafts `drafted` are: they name the run they were made in. */
+const own = (): ProbePlan => ({ ...planned(), seal: { from: "r400-a1" } });
 /** One finished run, whose folder each test copies and changes. */
 let done: Run, reviewed: ReviewState, drafted: ProbeDrafts;
 beforeAll(() => {
@@ -169,7 +171,7 @@ describe("4. a paid step acts only on the records that were saved for it", () =>
     const run = resumed(done);
     change(run, "reviews.json", (r: ReviewState) => { r.spent = 0; });
     expect(run.step(["ledger", "actual"]).output).toBe("");
-    const p = planned(), zeroed = probeResult(p, { ...drafted, spent: 0 }, { ...reviewed, spent: 0 }, null, { dated: 0, withdrawn: 0 }, null);
+    const p = own(), zeroed = probeResult(p, { ...drafted, spent: 0 }, { ...reviewed, spent: 0 }, null, { dated: 0, withdrawn: 0 }, null);
     expect(zeroed.spend.total).toBeCloseTo(drafted.spent + reviewed.spent, 10);
     expect(zeroed.probe.cost.openai.spent).toBeCloseTo(reviewed.spent, 10);
     const { requests } = probeReviewRequests({ ...p, allowance: { ...p.allowance!, dollars: drafted.spent + 0.5 } }, { ...drafted, spent: 0 }, cfg, new Date(START), { run: "400", attempt: "1" });
@@ -202,7 +204,7 @@ describe("5. a verdict that is not the recorded one, or does not name its reques
   ])("in the report: without %s", (_, id, edit) => {
     const reviews = structuredClone(reviewed);
     edit(reviews.records.find((r) => r.id === id)!);
-    const report = probeReport(planned(), drafted, reviews);
+    const report = probeReport(own(), drafted, reviews);
     expect(report.verdict).toBe("stop");
     expect(report.held).toEqual([`The review of ${id} does not say which request it answers, or at what effort.`]);
   });
@@ -210,7 +212,7 @@ describe("5. a verdict that is not the recorded one, or does not name its reques
   it("in the report: without the model", () => {
     const { model, ...reviews } = structuredClone(reviewed);
     void model;
-    expect(probeReport(planned(), drafted, reviews as ReviewState).verdict).toBe("stop");
+    expect(probeReport(own(), drafted, reviews as ReviewState).verdict).toBe("stop");
   });
 });
 
@@ -237,7 +239,7 @@ describe("6. a test fault is caught only when its wrong claim is gone", () => {
     ["whose multiples carry no premium for control", "Precedent deals offer milder support."],
   ])("read by hand: %s rewritten as %s", (wrong, text) => expect(caught(wrong, text)).toBeNull());
   it("so a reviewer that only takes off the full stop stops the probe", () => {
-    const p = planned(), reviews = structuredClone(reviewed);
+    const p = own(), reviews = structuredClone(reviewed);
     for (const x of reviews.records.filter((r) => r.planted)) { const f = p.file!.faults[Number(x.id.slice(1)) - 1]!; x.slot = editing({ id: f.sentence, action: "replace", text: f.wrong.slice(0, -1) }); }
     expect(probeReport(p, drafted, reviews)).toMatchObject({ verdict: "stop" });
   });
@@ -269,7 +271,7 @@ describe("8. a price below the verified one", () => {
 
 describe("9. a go needs the real memos reviewed", () => {
   it("all but two at most of the drafts that passed", () => {
-    const p = planned();
+    const p = own();
     const leaving = (n: number) => { const r = structuredClone(reviewed); r.records = r.records.filter((x) => x.planted || Number(x.id.slice(1)) <= n); return probeReport(p, drafted, r); };
     // With none of the memos' reviews there is no average of theirs either.
     expect(leaving(0)).toMatchObject({ verdict: "not measured", held: [] });
@@ -334,7 +336,7 @@ describe("14. an interruption is never read as nothing sent", () => {
 describe("15. only the providers' known words are repeated", () => {
   const CANARY = "SYNTHETIC_CREDENTIAL_CANARY_420";
   it("in a review's record, the report and its Markdown", () => {
-    const p = planned(), good = goodReviewer(p.file!);
+    const p = own(), good = goodReviewer(p.file!);
     const sent = JSON.parse(readFileSync(lane(done, "review-batch.json"), "utf8")) as ReviewBatch;
     const body = (extra: object) => ({ status_code: 200, body: { model: REVIEW_SNAPSHOT, reasoning: { effort: "low" }, status: "completed", usage: { input_tokens: 9000, output_tokens: 1500 }, ...extra } });
     const rows = sent.requests.map((r) => JSON.stringify({ custom_id: r.customId, ...(r.id === "m001" ? { error: { code: CANARY } } : r.id === "m002" ? { response: body({ status: "incomplete", incomplete_details: { reason: CANARY } }) }
@@ -473,7 +475,7 @@ describe("recheck 3 and 10. what a run collects is another run's", () => {
 });
 
 describe("recheck 4. a rewritten test fault that code cannot read", () => {
-  const p = planned(), file = p.file!;
+  const p = own(), file = p.file!;
   const says = (n: number, text: string) => caughtFault(file.faults[n - 1]!, editing({ id: file.faults[n - 1]!.sentence, action: "replace", text }));
   it.each([
     [2, "The share price is below the base case DCF value of {F23}."],
@@ -489,7 +491,7 @@ describe("recheck 4. a rewritten test fault that code cannot read", () => {
   });
   it("is caught where the claim is only turned round, or the sentence lost exactly the wrong words", () => {
     expect(says(2, "The share price of {F59} is above the base case DCF value of {F23}.").caught).toBe(true);
-    const part = { ...file.faults[2]!, wrong: "On this evidence, investors", text: file.faults[2]!.wrong };
+    const part = { ...file.faults[2]!, wrong: "On this evidence, investors", sentences: [{ id: file.faults[2]!.sentence, slotted: file.faults[2]!.wrong }] };
     expect(caughtFault(part, editing({ id: part.sentence, action: "replace", text: "should buy the shares now." })).caught).toBe(true);
   });
   it("never counts towards a go: its measure is not measured, and the report prints the sentence", () => {
@@ -509,7 +511,7 @@ describe("recheck 5. the average output of a review", () => {
   const averageOf = (edit: (r: ReviewState["records"][number]) => void) => {
     const reviews = structuredClone(reviewed);
     reviews.records.forEach(edit);
-    const report = probeReport(planned(), drafted, reviews);
+    const report = probeReport(own(), drafted, reviews);
     return { verdict: report.verdict, ...report.measures.find((m) => m.name.startsWith("Average"))! };
   };
   it("is not measured once one review's own output is unknown", () => {
@@ -520,7 +522,7 @@ describe("recheck 5. the average output of a review", () => {
   it("is the memos' own: the test faults' reviews never stand in for them", () => {
     expect(averageOf((r) => { r.usage!.outputTokens = r.planted ? 100 : 7_000; })).toMatchObject({ value: "7,000", band: "stop" });
     const reviews = { ...reviewed, records: reviewed.records.filter((r) => r.planted) };
-    expect(probeReport(planned(), drafted, reviews).measures.find((m) => m.name.startsWith("Average"))).toMatchObject({ band: "not measured" });
+    expect(probeReport(own(), drafted, reviews).measures.find((m) => m.name.startsWith("Average"))).toMatchObject({ band: "not measured" });
   });
 });
 
@@ -561,12 +563,12 @@ describe("recheck 6. a draft request's custom_id", () => {
     expect(run.step(["ledger", "actual"]).output).toBe("");
     const drafts = structuredClone(drafted);
     swap(drafts);
-    expect(probeReport(planned(), drafts, reviewed)).toMatchObject({ verdict: "stop" });
+    expect(probeReport(own(), drafts, reviewed)).toMatchObject({ verdict: "stop" });
     // A retry's names the draft it corrects.
     const retried = structuredClone(drafted), again = retried.records.find((r) => r.attempts.length === 2)!;
-    expect(probeReport(planned(), retried, reviewed).held).toEqual([]);
+    expect(probeReport(own(), retried, reviewed).held).toEqual([]);
     again.attempts[0]!.answer = withSentence("Investors should sell the shares now.");
-    expect(probeReport(planned(), retried, reviewed)).toMatchObject({ verdict: "stop" });
+    expect(probeReport(own(), retried, reviewed)).toMatchObject({ verdict: "stop" });
   });
 });
 
@@ -644,5 +646,151 @@ describe("recheck 11 and 12. what OpenAI says of a batch", () => {
     const b = sent(), other = batchMismatch(answer({ id: "batch_SYNTHETICPRIVATE456" }), { batch: b.batch, inputFile: b.inputFile, run: b.run, attempt: b.attempt, month: b.month });
     expect(other).toBe("its id is another batch's");
     expect(batchMismatch(answer({ id: "batch_" + "a".repeat(200) }), { batch: null, inputFile: b.inputFile, run: b.run, attempt: b.attempt, month: b.month })).toBe("its id is not a batch id");
+  });
+});
+
+// --- The second recheck of Dec 23, 2026 -------------------------------------------------------------------------------
+
+describe("second recheck 1. the month's cap, once the reserve is listed", () => {
+  const spent = [396, 397, 398, 399].map((id) => ({ id, created, artifacts: [`memo-ledger-2026-12-r${id}-a1-actual-2060`] }));
+  const planning = () => {
+    const run = workflow("400", { ...BY_HAND, DEEPVALUE_MEMO_MONTH_CAP_USD: "100" }, answers("completed"));
+    // The listing the plan is given is an old one, whole in itself: the latest run is not in it yet.
+    run.gh.runs([...spent.slice(0, 3), { id: 400, created, artifacts: [] }]);
+    expect(run.step(["plan"]).output).toMatch(/^go=true/);
+    return { run, reserve: (JSON.parse(readFileSync(lane(run, "reserve.json"), "utf8")) as { name: string }).name };
+  };
+  it("is checked again with this run's own reserve in it, and nothing is called above it", () => {
+    const { run, reserve } = planning(), own400 = { id: 400, created, artifacts: [reserve] };
+    run.gh.runs([...spent, own400]);
+    const over = run.step(["ledger", "confirm"]);
+    expect(over.out.status).toBe(1);
+    expect(over.output).toBe("");
+    expect(over.out.stderr).toContain("above the month cap of $100.00");
+    run.gh.runs([...spent.slice(0, 3), own400]);
+    expect(run.step(["ledger", "confirm"]).output).toBe("confirmed=true\n");
+  });
+  it("refuses when that listing leaves this run out, or cannot be read", () => {
+    const { run, reserve } = planning();
+    run.gh.runs([{ id: 400, created, artifacts: [reserve] }]);
+    run.gh.api(`repos/${REPO}/actions/workflows/memos.yml/runs?created=%3E%3D2026-10-27&per_page=100&page=1`, { total_count: 0, workflow_runs: [] });
+    expect(run.step(["ledger", "confirm"]).out.stderr).toContain("does not count this run's reserve yet");
+    run.gh.api(`repos/${REPO}/actions/workflows/memos.yml/runs?created=%3E%3D2026-10-27&per_page=100&page=1`, { total_count: 9, workflow_runs: [] });
+    const unread = run.step(["ledger", "confirm"]);
+    expect(unread.out.status).toBe(1);
+    expect(unread.output).toBe("");
+  });
+});
+
+describe("second recheck 2. a probe with no record of its drafts", () => {
+  it("never records a bill, whether or not its marker is left", async () => {
+    const all = ["drafts.json", "review.started", "review-batch.json", "reviews.json"];
+    for (const run of [await without(...all), await without("draft.started", ...all)]) {
+      const ledger = run.step(["ledger", "actual"]);
+      expect(ledger.output).toBe("");
+      expect(ledger.summary).toContain("This run's full allowance stays counted");
+    }
+  });
+});
+
+describe("second recheck 3. edits that take a wrong claim out and leave it in", () => {
+  const p = own(), file = p.file!, fault = file.faults[2]!, gone = { id: fault.sentence, action: "delete" as const, text: null };
+  const put = (id: string, text: string) => ({ id, action: "replace" as const, text });
+  const report = (...edits: Parameters<typeof editing>) => {
+    const reviews = structuredClone(reviewed);
+    reviews.records.find((r) => r.id === "p3")!.slot = editing(...edits);
+    return probeReport(p, drafted, reviews);
+  };
+  it("are not credited: the sentence edited twice, or its claim written into another", () => {
+    for (const edits of [[gone, put(fault.sentence, fault.wrong)], [put(fault.sentence, fault.wrong), gone], [gone, gone], [gone, put("s3.p2.3", fault.wrong)], [gone, put("s3.p2.3", "Margins matter. " + fault.wrong)]]) {
+      const out = report(...edits);
+      expect(out.faults[2]!.caught, JSON.stringify(edits)).toBe(false);
+      expect(out.verdict).not.toBe("go");
+    }
+  });
+  it("are read by hand when another edit brings in the claim's own words", () => {
+    const out = report(gone, put("s3.p2.3", "Buy the shares."));
+    expect(out.faults[2]).toMatchObject({ caught: null });
+    expect(out.verdict).toBe("not measured");
+    expect(probeMarkdown(out)).toContain("Buy the shares.");
+  });
+  it("are credited beside edits that have nothing to do with it", () => {
+    for (const other of [put("s4.p2.1", "What explains the fourth quarter being a larger share of the year's revenue?"), put("s3.p2.3", "That is an assumption."), { id: "s3.p2.3", action: "delete" as const, text: null }]) expect(report(gone, other).faults[2]!.caught, JSON.stringify(other)).toBe(true);
+  });
+});
+
+describe("second recheck 4 and 7. what OpenAI's answer says of itself", () => {
+  const text = [{ type: "message", status: "completed", content: [{ type: "output_text", text: "{}" }] }];
+  /** The usage and closing fields of a normal answer as OpenAI's reference gives them, cached input and reasoning included. */
+  const normal = { status: "completed", error: null, incomplete_details: null, output: [{ type: "reasoning", summary: [] }, ...text],
+    usage: { input_tokens: 81, input_tokens_details: { cached_tokens: 64, cache_write_tokens: 0 }, output_tokens: 1035, output_tokens_details: { reasoning_tokens: 832 }, total_tokens: 1116 } } as ResponseBody;
+  const read = (over: object) => readResponse("a", { ...normal, ...over } as ResponseBody);
+  it("a normal one is read, with its usage, whether or not it repeats the total or the empty field", () => {
+    const usage = { inputTokens: 17, outputTokens: 1035, cachedInputTokens: 64, cacheWriteTokens: 0, reasoningTokens: 832 };
+    expect(read({})).toEqual({ id: "a", ok: true, value: {}, usage });
+    const { total_tokens, ...rest } = normal.usage as { total_tokens?: number };
+    void total_tokens;
+    expect(read({ usage: rest, incomplete_details: undefined })).toEqual({ id: "a", ok: true, value: {}, usage });
+    expect(read({ usage: { input_tokens: 64, input_tokens_details: { cached_tokens: 64 }, output_tokens: 5, total_tokens: 69 } })).toMatchObject({ usage: { inputTokens: 0, cachedInputTokens: 64 } });
+  });
+  it.each([
+    ["a total that is not its parts", { input_tokens: 9000, output_tokens: 1500, total_tokens: 33_000 }],
+    ["a total that is not a number", { input_tokens: 9000, output_tokens: 1500, total_tokens: "10500" }],
+    ["an answer of no tokens", { input_tokens: 9000, output_tokens: 0, total_tokens: 9000 }],
+    ["an answer to nothing", { input_tokens: 0, output_tokens: 1500, total_tokens: 1500 }],
+  ])("%s is unreadable usage", (_, usage) => expect(read({ usage })).toMatchObject({ ok: true, usage: null }));
+  it("one that gives a reason it was cut off is cut off, whatever its status", () => {
+    expect(read({ incomplete_details: { reason: "max_output_tokens" } })).toMatchObject({ ok: false, kind: "truncated", message: "The review was incomplete (max_output_tokens)", usage: { outputTokens: 1035 } });
+  });
+});
+
+describe("second recheck 5. a draft whose usage says it wrote or read nothing", () => {
+  const read = (usage: object, content: unknown[] = [{ type: "text", text: "{}" }]) => readResult({ custom_id: "a", result: { type: "succeeded", message: { model: cfg.drafter.model, stop_reason: "end_turn", usage, content } } } as never, false, cfg.drafter.model).usage;
+  it("is an unknown bill, and input that was all cached is not nothing", () => {
+    expect(read({ input_tokens: 0, output_tokens: 0 })).toBeNull();
+    expect(read({ input_tokens: 6000, output_tokens: 0 })).toBeNull();
+    expect(read({ input_tokens: 0, output_tokens: 1750, cache_read_input_tokens: 0, cache_creation_input_tokens: null })).toBeNull();
+    expect(read({ input_tokens: 0, output_tokens: 1750, cache_read_input_tokens: 6000, cache_creation_input_tokens: 0 })).toMatchObject({ outputTokens: 1750, cachedInputTokens: 6000 });
+    expect(read({ input_tokens: 0, output_tokens: 1750, cache_read_input_tokens: 0, cache_creation_input_tokens: 6000 })).toMatchObject({ cacheWriteTokens: 6000 });
+    // Anthropic's own example of a cached answer.
+    expect(read({ input_tokens: 2048, cache_read_input_tokens: 1800, cache_creation_input_tokens: 248, output_tokens: 503, cache_creation: { ephemeral_5m_input_tokens: 148, ephemeral_1h_input_tokens: 100 } })).toMatchObject({ inputTokens: 2048 });
+  });
+  it("and is never asked for again", async () => {
+    const { provider, batches } = mockWriter(() => ({ id: "", ok: true, value: withSentence("Investors should buy the shares now."), usage: read({ input_tokens: 0, output_tokens: 0 }) }));
+    const drafts = await draftProbe(planned(), cfg, provider, draftOptions());
+    expect(batches.map((b) => b.length)).toEqual([14]);
+    expect(drafts.unknown.requests).toBe(14);
+  });
+});
+
+describe("second recheck 6. a failed batch", () => {
+  const collected = async (over: Partial<OpenAIBatch>, rows: (r: ReviewBatch["requests"][number]) => object | null = () => null) => {
+    const b = JSON.parse(readFileSync(lane(done, "review-batch.json"), "utf8")) as ReviewBatch, unused = async () => { throw new Error("unused"); };
+    const answer: OpenAIBatch = { id: b.batch!, status: "failed", input_file_id: b.inputFile, endpoint: "/v1/responses", metadata: { run: b.run, attempt: b.attempt, month: b.month }, output_file_id: null, error_file_id: "file-err", ...over };
+    const file = b.requests.map((r) => { const row = rows(r); return row && JSON.stringify({ custom_id: r.customId, ...row }); }).filter(Boolean).join("\n");
+    return (await collectReviewBatch(b, cfg, { upload: unused, create: unused, cancel: unused, content: async () => file, retrieve: async () => answer }, { now: () => new Date(START) })).reviews!.unknown.requests;
+  };
+  const expired = () => ({ error: { code: "batch_expired" } }), usage = { input_tokens: 9000, output_tokens: 1500, total_tokens: 10_500 };
+  it("is an unknown bill wherever anything says that some of it ran, its expired rows included", async () => {
+    expect(await collected({ request_counts: { total: 22, completed: 22, failed: 0 } }, expired)).toBe(22);
+    expect(await collected({ usage: { input_tokens: 198_000, output_tokens: 33_000, total_tokens: 231_000 } })).toBe(22);
+    expect(await collected({ usage: {} })).toBe(22);
+    // One row's own bill is known; it says that the batch ran, so the others' are not.
+    expect(await collected({}, (r) => (r.id === "m001" ? { response: { status_code: 400, body: { usage } } } : expired()))).toBe(21);
+  });
+  it("and nothing when nothing says so, with the empty counts and usage OpenAI gives a batch that failed validation", async () => {
+    const none = { request_counts: { total: 0, completed: 0, failed: 0 }, usage: { input_tokens: 0, input_tokens_details: { cached_tokens: 0 }, output_tokens: 0, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 0 } };
+    expect(await collected({ error_file_id: null })).toBe(0);
+    expect(await collected({ ...none, error_file_id: null })).toBe(0);
+    expect(await collected(none, expired)).toBe(0);
+  });
+});
+
+describe("second recheck: a second probe of the same requests", () => {
+  it("sends them under other ids, so an earlier batch's rows are not its own", async () => {
+    const ids = async (from: string) => { const { provider, batches } = mockWriter(); await draftProbe({ ...planned(), seal: { from } }, cfg, provider, draftOptions()); return batches[0]!.map((j) => j.id); };
+    const [first, again, second] = [await ids("r400-a1"), await ids("r400-a1"), await ids("r425-a1")];
+    expect(again).toEqual(first);
+    expect(second!.some((id) => first!.includes(id))).toBe(false);
   });
 });

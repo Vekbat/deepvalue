@@ -758,6 +758,13 @@ async function ledgerStep(kind: string) {
   if (kind === "confirm") {
     paidPlan("spending");
     if (!listed(read<{ name?: string }>("reserve.json").name)) throw new Error("This run's reserve is not listed in the ledger; nothing is called");
+    if (isProbe(p)) {
+      // The plan may have been given an old listing, whole in itself. Read again, it must hold this run's own reserve, and with it the month must still fit its cap.
+      const read = ledger(p.month), me = self(), { dollars, monthCap } = p.allowance!;
+      if ("error" in read) throw new Error(`The month's ledger cannot be read again (${read.error}); nothing is called`);
+      if (!read.entries.some((e) => e.run === me.run && e.attempt === me.attempt && e.cents >= upCents(dollars))) throw new Error("The month's ledger does not count this run's reserve yet; nothing is called");
+      if (read.dollars > monthCap + 1e-6) throw new Error(`With this run's reserve the month comes to ${money(read.dollars)}, above the month cap of ${money(monthCap)}; nothing is called`);
+    }
     output("confirmed", "true");
     return;
   }
@@ -785,8 +792,8 @@ async function ledgerStep(kind: string) {
     output("pending", "true");
     return;
   }
-  // A probe that drafted always records its reviews, or a batch of them: none at all means that they were lost.
-  if ((started("draft") && !drafts) || ((started("review") || (isProbe(p) && drafts)) && !reviews)) {
+  // A probe that was to go always records its drafts, and then its reviews or a batch of them: none means that they were lost, whether or not a marker is left.
+  if (((started("draft") || isProbe(p)) && !drafts) || ((started("review") || isProbe(p)) && !reviews)) {
     summary("Actual spend not recorded: a paid step started and did not finish. This run's full allowance stays counted for the month.");
     return;
   }

@@ -38,7 +38,7 @@ const ENDPOINT = `${API}/responses`;
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 interface ResponseUsage {
-  input_tokens?: unknown; output_tokens?: unknown;
+  input_tokens?: unknown; output_tokens?: unknown; total_tokens?: unknown;
   input_tokens_details?: { cached_tokens?: unknown; cache_write_tokens?: unknown } | null;
   output_tokens_details?: { reasoning_tokens?: unknown } | null;
 }
@@ -84,6 +84,7 @@ const optional = (n: unknown) => n === null || n === undefined || count(n);
  * The response's usage, or null when it is missing or malformed. OpenAI counts cached input inside `input_tokens`:
  * it is priced at the cached rate and the rest at the input rate. Cache writes, if any are reported, are priced at
  * the write rate on top of their input price (an overcount, never an undercount). Reasoning is inside `output_tokens`.
+ * A total that is not input plus output, or an answer that took no input or no output, is malformed too.
  */
 export function usageOf(body: ResponseBody): Usage {
   const usage = body.usage;
@@ -91,6 +92,9 @@ export function usageOf(body: ResponseBody): Usage {
   const cached = usage.input_tokens_details?.cached_tokens, writes = usage.input_tokens_details?.cache_write_tokens;
   const reasoning = usage.output_tokens_details?.reasoning_tokens;
   if (!optional(cached) || !optional(writes) || !optional(reasoning)) return null;
+  const total = usage.total_tokens;
+  if (total !== undefined && total !== null && total !== usage.input_tokens + usage.output_tokens) return null;
+  if (Array.isArray(body.output) && body.output.length && (!usage.input_tokens || !usage.output_tokens)) return null;
   const read = (cached as number | null | undefined) ?? 0;
   if (read > usage.input_tokens || ((reasoning as number | null | undefined) ?? 0) > usage.output_tokens) return null;
   return { inputTokens: usage.input_tokens - read, outputTokens: usage.output_tokens, cachedInputTokens: read,
@@ -106,6 +110,8 @@ export function readResponse(id: string, body: ResponseBody): Outcome {
     return reason === "content_filter" ? fail("refused", "The reviewer declined") : fail("truncated", `The review was incomplete (${known(reason, "no reason given")})`);
   }
   if (body.status !== "completed") return fail("errored", `The review ended with status ${known(body.status, "none")}`);
+  // A finished answer gives no reason for being incomplete (null). One that does was cut off, whatever its status says.
+  if (body.incomplete_details !== undefined && body.incomplete_details !== null) return fail("truncated", `The review was incomplete (${known(body.incomplete_details.reason, "no reason given")})`);
   // Each message says how it ended too: one that was not completed is a cut-off answer, whatever its text parses to.
   if (Array.isArray(body.output) && body.output.some((item) => isObject(item) && item.type === "message" && typeof item.status === "string" && item.status !== "completed")) {
     return fail("truncated", "The review was incomplete (a message was not finished)");
@@ -214,6 +220,8 @@ export interface OpenAIBatch {
   output_file_id?: string | null;
   error_file_id?: string | null;
   request_counts?: { total?: number; completed?: number; failed?: number } | null;
+  /** What the whole batch used. OpenAI fills it in for batches created after Sept 7, 2025, with zeros where nothing ran. */
+  usage?: Record<string, unknown> | null;
 }
 
 /** Statuses after which a batch runs nothing more and its files are final. */
