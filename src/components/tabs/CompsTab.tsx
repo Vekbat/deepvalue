@@ -9,7 +9,8 @@ import { Sheet, type SheetRow } from "@/components/ui/Sheet";
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { MINIMUM_PEERS } from "@/engines/comps/engine";
 import { dollarsBeside, multiple, perShare } from "@/workspace/format";
-import { startingPeers } from "@/workspace/peers";
+import { captiveMarketClaims } from "@/workspace/model";
+import { marketValue, startingPeers } from "@/workspace/peers";
 import { addPeer, removePeer } from "@/workspace/store";
 import { compsImpliedTable, peerFiguresTable, peerTable } from "@/workspace/tables/relative";
 import { DIAGNOSTIC_COMPS } from "@/workspace/valuationNotice";
@@ -20,7 +21,7 @@ const list = (items: string[]): string => (items.length <= 1 ? (items[0] ?? "") 
 
 /** Trading comparables: the peers, their multiples, and what those multiples make the company worth. */
 export function CompsTab() {
-  const { subject, comps, previousComps, peerErrors, retryPeer, quote, hasMarketQuote, store, sources, company } = useWorkspace();
+  const { financials, subject, comps, previousComps, peerErrors, retryPeer, quote, hasMarketQuote, store, sources, company } = useWorkspace();
   const filings = company.report
     ? `${company.identity.name}'s uploaded report, read by AI; each peer's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}`
     : `each company's filings on SEC EDGAR${sources.demoFinancials ? ", saved" : ""}`;
@@ -36,12 +37,16 @@ export function CompsTab() {
   const [problem, setProblem] = useState<string | null>(null);
 
   const tables = useMemo(
-    () => ({
-      implied: compsImpliedTable(comps.result, comps.subject),
-      peers: peerTable(comps, inputs, comps.subject, price, edit),
-      figures: peerFiguresTable(comps, comps.subject),
-    }),
-    [comps, inputs, price, edit],
+    () => {
+      // Override the subject's displayed sources only. Saved peers and memo evidence share peerSources.
+      const claims = captiveMarketClaims(financials, inputs, subject, marketValue(subject, price));
+      return {
+        implied: compsImpliedTable(comps.result, comps.subject, claims),
+        peers: peerTable(comps, inputs, comps.subject, price, edit, claims),
+        figures: peerFiguresTable(comps, comps.subject, claims),
+      };
+    },
+    [comps, inputs, price, edit, financials, subject],
   );
   const before = useMemo(
     () =>
@@ -171,7 +176,7 @@ export function CompsTab() {
             <TextButton submit>Add</TextButton>
           </form>
         }
-        source={`Source: ${filings}; share prices from ${comps.peers.some((peer) => peer.price !== null) ? "the market data source named on each" : "your entries"}. Amounts: ${peerUnit}. Enterprise value is equity market value plus net debt, noncontrolling interests and preferred stock.`}
+        source={`Source: ${filings}; share prices from ${comps.peers.some((peer) => peer.price !== null) ? "the market data source named on each" : "your entries"}. Amounts: ${peerUnit}. Enterprise value is equity market value plus ${inputs.dcf.financeArm ? "net debt and other claims" : "net debt, noncontrolling interests and preferred stock"}.`}
       >
         {(problem || loading.length > 0 || failed.length > 0) && (
           <div className="mb-3 space-y-2">

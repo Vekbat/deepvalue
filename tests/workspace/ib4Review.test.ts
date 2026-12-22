@@ -137,7 +137,7 @@ describe("captives (item 6)", () => {
     expect(results.sponsorPrice.base.reason).toBe(CAPTIVE_LBO_REASON);
   });
 
-  it("nets GM Financial's receivables out of the comparables' net debt, as in the DCF bridge", async () => {
+  it("nets GM Financial's receivables out of the comparables' consolidated net debt (the DCF's bridge takes the industrial business's own instead)", async () => {
     const { data } = await open("GM");
     const { peerFigures } = await import("@/workspace/peers");
     const figures = peerFigures(toHistoricalFinancials(data.company), "GM", "LTM", data.quote!.price);

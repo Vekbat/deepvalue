@@ -10,6 +10,7 @@ import { projectionBaseRevenue } from "@/engines/dcf/engine";
 import type { OperatingField, ProjectionHorizon } from "@/engines/shared/projections";
 import { annotate, caveatsFor } from "@/workspace/caveats";
 import { percent, moneyUnit, projectionStart } from "@/workspace/format";
+import { possessive } from "@/workspace/kinds/operating";
 import { clearOverride, setHorizon } from "@/workspace/store";
 import { assumptionTable, type AssumptionScope } from "@/workspace/tables/assumptions";
 
@@ -46,13 +47,15 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
   const lastFiscalYear = financials.annual.incomeStatements.at(-1)?.fiscalYear ?? new Date().getFullYear();
   const startsAt = projectionStart(financials);
   const baseRevenue = projectionBaseRevenue(results.dcfHistoricals);
+  // A consolidated captive: these margins are the consolidated company's, and the DCF takes the finance arm's EBITDA out.
+  const arm = results.financeArm?.arm ?? null;
 
   const table = useMemo(
-    () => assumptionTable({ inputs, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit }),
-    [inputs, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit],
+    () => assumptionTable({ inputs, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit, arm }),
+    [inputs, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit, arm],
   );
   const previousTable = useMemo(
-    () => (previous && previousResults ? assumptionTable({ inputs: previous, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit }) : null),
+    () => (previous && previousResults ? assumptionTable({ inputs: previous, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit, arm: previousResults.financeArm?.arm ?? null }) : null),
     [previous, previousResults, defaults, scope, baseRevenue, lastFiscalYear, startsAt, edit],
   );
 
@@ -61,9 +64,16 @@ export function AssumptionsExhibit({ scope }: { scope: AssumptionScope }) {
   const firstGrowth = table.rows.find((row) => row.key === "revenueGrowth")?.cells?.[0]?.value ?? null;
   const lastGrowth = table.rows.find((row) => row.key === "revenueGrowth")?.cells?.at(-1)?.value ?? null;
   const margin = table.rows.find((row) => row.key === "ebitdaMargin")?.cells?.[0]?.value ?? null;
+  // On the DCF tab a captive's projection below opens on its own margin, without the arm's EBITDA: the title gives both.
+  const dcfMargin = arm && scope === "dcf" ? (results.dcf[inputs.activeCase].projectedFinancials[0]?.ebitdaMargin ?? null) : null;
+  const opening = !arm
+    ? `The opening EBITDA margin is ${percent(margin ?? 0)}.`
+    : dcfMargin !== null
+      ? `The opening consolidated EBITDA margin is ${percent(margin ?? 0)}; without ${possessive(arm)} EBITDA, the DCF's is ${percent(dcfMargin)}.`
+      : `The opening consolidated EBITDA margin is ${percent(margin ?? 0)}.`;
   const title =
     firstGrowth !== null && lastGrowth !== null && margin !== null
-      ? `Revenue growth is ${percent(firstGrowth)} next year and ${percent(lastGrowth)} in the final forecast year. The opening EBITDA margin is ${percent(margin)}.`
+      ? `Revenue growth is ${percent(firstGrowth)} next year and ${percent(lastGrowth)} in the final forecast year. ${opening}`
       : "Operating assumptions";
 
   const description =

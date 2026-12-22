@@ -74,7 +74,7 @@ export function dcfSummaryRows(
     },
     {
       key: "netDebt",
-      label: "Less: net debt",
+      label: arm ? "Less: net debt (industrial business)" : "Less: net debt",
       cells: each((_, a) =>
         model(
           a.netDebt,
@@ -171,11 +171,11 @@ export function dcfProjectionRows(
     rows: [
       row("revenue", "Revenue", (y) => y.revenue, "millions", "Prior-year revenue × (1 + growth)."),
       row("growth", "Growth", (y) => y.revenueGrowthRate, "percent", "The revenue growth assumption for the year.", "ratio"),
-      row("ebitda", "EBITDA", (y) => y.ebitda, "millions", arm
+      row("ebitda", arm ? "EBITDA without finance arm" : "EBITDA", (y) => y.ebitda, "millions", arm
         ? `Revenue less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation, less ${possessive(arm.arm)} own EBITDA at ${percent(arm.ebitdaShare)} of revenue each year. The DCF also removes the arm's D&A to estimate industrial cash flow. Capital spending and working capital use consolidated ratios.`
         : "Revenue less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation.", "total"),
-      row("ebitdaMargin", "EBITDA margin", (y) => y.ebitdaMargin, "percent", arm
-        ? `EBITDA ÷ revenue. Revenue is the consolidated company's, ${possessive(arm.arm)} included, so this is not the industrial business's own margin.`
+      row("ebitdaMargin", arm ? "Margin without finance arm" : "EBITDA margin", (y) => y.ebitdaMargin, "percent", arm
+        ? `EBITDA ÷ revenue. The DCF subtracts ${possessive(arm.arm)} EBITDA at ${percent(arm.ebitdaShare)} of revenue from its own operating assumptions. Revenue is the consolidated company's, ${possessive(arm.arm)} included, so this is not the industrial business's own margin.`
         : "EBITDA ÷ revenue.", "ratio"),
       row("da", "Less: depreciation and amortization", (y) => y.da, "millions", arm
         ? `Revenue × D&A as a share of revenue, less ${possessive(arm.arm)} own D&A at ${percent(arm.daShare)} of revenue each year, never below zero.`
@@ -519,15 +519,20 @@ export function sensitivityRows(
 /** The average of a projection's yearly figures. */
 const meanOf = (values: number[]): number | null => (values.length > 0 ? values.reduce((x, y) => x + y, 0) / values.length : null);
 
+/** For a consolidated captive's reverse DCF: what its margins are measured on. Empty for any other company. */
+const armMargin = (arm: string | null): string =>
+  arm ? ` As in the DCF, ${possessive(arm)} EBITDA is taken out and the margin is measured against consolidated revenue.` : "";
+
 /**
  * What the market price implies beside what the DCF assumes: revenue growth with the DCF's margins held, the EBITDA
  * margin with its growth held, and terminal growth with both held. Each implied figure moves one assumption alone
- * until the DCF's value equals the price.
+ * until the DCF's value equals the price. `arm`, a consolidated captive's finance arm, names the margins' basis.
  */
 export function reverseRows(
   output: DCFOutput,
   terminalGrowth: number,
   quote: { price: number; source: string; asOf: string; manual?: boolean } | null,
+  arm: string | null = null,
 ): { columns: SheetColumn[]; rows: SheetRow[] } {
   const years = output.projectedFinancials;
   const growth = meanOf(years.map((year) => year.revenueGrowthRate));
@@ -554,10 +559,10 @@ export function reverseRows(
       },
       {
         key: "impliedMargin",
-        label: "EBITDA margin",
+        label: arm ? "EBITDA margin without finance arm" : "EBITDA margin",
         cells: [
-          model(margin, "percent", "The average of the projected years' EBITDA margin."),
-          model(implied.impliedEbitdaMargin ?? null, "percent", "The single EBITDA margin, in every projected year with the DCF's growth and other assumptions held, at which the DCF value equals the price."),
+          model(margin, "percent", `The average of the projected years' EBITDA margin.${armMargin(arm)}`),
+          model(implied.impliedEbitdaMargin ?? null, "percent", `The single EBITDA margin, in every projected year with the DCF's growth and other assumptions held, at which the DCF value equals the price.${armMargin(arm)}`),
         ],
       },
       {
@@ -579,19 +584,21 @@ export function reverseRows(
 }
 
 /** "a" or "an" before a percentage as it is read aloud: an 8.0%, an 11%, an 18%, a 12%. */
-const articleFor = (text: string): string => (/^(8|11|18)(?![0-9])|^8/.test(text) ? "an" : "a");
+export const articleFor = (text: string): string => (/^(8|11|18)(?![0-9])|^8/.test(text) ? "an" : "a");
 
 /** The takeaway for the market-implied view, or null without a price. */
-export function impliedTitle(output: DCFOutput, quote: { price: number; manual?: boolean } | null): string | null {
+export function impliedTitle(output: DCFOutput, quote: { price: number; manual?: boolean } | null, arm: string | null = null): string | null {
   if (!quote) return null;
+  // A consolidated captive's DCF margins are without its finance arm's EBITDA: the title says so where it gives one.
+  const basis = arm ? " without finance arm" : "";
   const years = output.projectedFinancials;
   const growth = meanOf(years.map((year) => year.revenueGrowthRate));
   const margin = meanOf(years.map((year) => year.ebitdaMargin));
   const { impliedRevenueCAGR: g, impliedEbitdaMargin: m } = output.reverseDCF;
   const at = `At ${perShare(quote.price)} the ${quote.manual ? "price entered" : "market"}`;
   const assumed = growth !== null && margin !== null ? `. The DCF averages ${percent(growth)} and ${percent(margin)}` : "";
-  if (g !== null && m !== null && m !== undefined) return `${at} implies ${percent(g)} revenue growth a year, or ${articleFor(percent(m))} ${percent(m)} EBITDA margin${assumed}`;
+  if (g !== null && m !== null && m !== undefined) return `${at} implies ${percent(g)} revenue growth a year, or ${articleFor(percent(m))} ${percent(m)} EBITDA margin${basis}${assumed}`;
   if (g !== null) return `${at} implies ${percent(g)} revenue growth a year at the DCF's margins${growth !== null ? `, against ${percent(growth)} in the DCF` : ""}`;
-  if (m !== null && m !== undefined) return `${at} implies ${articleFor(percent(m))} ${percent(m)} EBITDA margin at the DCF's growth${margin !== null ? `, against ${percent(margin)} in the DCF` : ""}`;
+  if (m !== null && m !== undefined) return `${at} implies ${articleFor(percent(m))} ${percent(m)} EBITDA margin${basis} at the DCF's growth${margin !== null ? `, against ${percent(margin)} in the DCF` : ""}`;
   return `${at} is beyond what any one growth rate or margin explains on the DCF's other assumptions`;
 }

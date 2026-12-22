@@ -59,7 +59,9 @@ export function peerFigures(financials: HistoricalFinancials, name: string, peri
   const stockCompensation = finite(cashFlow?.stockBasedCompensation);
 
   // Cash and short- and long-term investments are netted against debt, as for the company being valued. A captive
-  // finance arm's receivables come off its consolidated debt, as in the DCF's bridge, so the multiples tie to it.
+  // finance arm's receivables come off its consolidated debt: the comparables value the consolidated company, whose
+  // arm's borrowing funds its lending. The DCF's bridge differs: it takes the industrial business's own debt and cash
+  // and adds the arm at its price to book (netDebtAsValued, captiveMarketClaims).
   const filedDebt = finite(sheet?.totalDebt);
   const debt = filedDebt === null ? null : industrialDebt(financials, filedDebt).debt;
   // Long-term investments that back insurance reserves (a managed-care insurer's, GE's run-off reinsurance) are not
