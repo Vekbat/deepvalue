@@ -1,12 +1,13 @@
 // =============================================================================
 // MEMO EVIDENCE: INSPECT ONE COMPANY, OFFLINE
-// Prints a company's memo atoms, the statements its notes become, the relations between the atoms and its tests for
+// Prints a company's memo atoms, the statements its notes become, the relations between the atoms and its watch items for
 // the next filing (src/workspace/memoAtoms.ts, memoRelations.ts), from the saved data. No key, no network, no write.
 //
 //   npm run memos:inspect -- CAT            plain text
+//   npm run memos:inspect -- CAT --prompt   compact writer view
 //   npm run memos:inspect -- CAT --json     the evidence as JSON
 //   npm run memos:inspect -- --fixture <file> CAT CIEN ... [--unheld DE ...]
-//       writes a frozen fixture for tests/workspace/memoRelations.fixture.test.ts: each company's atoms and the DCF
+//       writes a frozen fixture for tests/workspace/memoRelations.fixture.test.ts: each company's raw operating workspace and the DCF
 //       engine's own inputs, so tests re-run the engine on them whatever later weeks' data says. --unheld lifts a
 //       company's filing hold, for a basis check only; the fixture marks it.
 // Run on saved data: DATA_MODE=demo, after npm run prebuild.
@@ -20,16 +21,15 @@ import { toDcfHistoricals } from "../../src/engines/dcf/fromFinancials";
 import { calculateDCF } from "../../src/engines/dcf/engine";
 import { adjustedFinancials } from "../../src/workspace/adjustments";
 import { loadCompany } from "../../src/workspace/load";
-import { fillSlots, memoAtoms, memoInputFor, type Atom } from "../../src/workspace/memoAtoms";
-import { memoEvidence, SIZE_RULE, type MemoEvidence } from "../../src/workspace/memoRelations";
+import { fillSlots, memoInputFor, type Atom } from "../../src/workspace/memoAtoms";
+import { workspaceEvidence, memoPrompt, SIZE_RULE, type MemoEvidence } from "../../src/workspace/memoRelations";
 import { entryFigures, entryOptions } from "../../src/workspace/model";
 
 async function evidenceFor(ticker: string, holds = true) {
   const sources = resolveDataSources({ DATA_MODE: "demo" });
   const loaded = await loadCompany(ticker, sources, { holds });
   if (!loaded.ok) throw new Error(`${ticker} did not load: ${loaded.failure.kind}`);
-  const input = loaded.kind === "operating" ? memoInputFor(loaded.data) : null;
-  return { loaded, input, evidence: memoEvidence(loaded.kind, input) };
+  return { loaded, evidence: workspaceEvidence(loaded.kind, loaded.kind === "operating" ? loaded.data : null) };
 }
 
 function show(ticker: string, evidence: MemoEvidence): string {
@@ -39,6 +39,7 @@ function show(ticker: string, evidence: MemoEvidence): string {
   const width = Math.max(...evidence.atoms.map((atom) => atom.key.length));
   for (const atom of evidence.atoms) {
     lines.push(`  ${atom.key.padEnd(width)}  ${atom.text.padEnd(16)}  ${atom.basis.padEnd(26)}  ${atom.measure} · ${atom.period} · ${atom.source.kind}${atom.note ? " · from " + atom.note : ""}`);
+    if (atom.sample) lines.push(`      n=${atom.sample.count}`);
     if (atom.assumes) lines.push(`  ${"".padEnd(width)}  assumes: ${atom.assumes}`);
   }
   lines.push("", `RANGES (${evidence.ranges.length})`);
@@ -47,12 +48,12 @@ function show(ticker: string, evidence: MemoEvidence): string {
   for (const statement of evidence.statements) lines.push(`  ${statement.key}: ${fill(statement.text)}`);
   const plain = evidence.relations.filter((relation) => relation.kind !== "group");
   lines.push("", `RELATIONS (${plain.length})`);
-  for (const relation of plain) lines.push(`  [${relation.direction}${relation.size ? ", " + relation.size : ""}] ${fill(relation.text)}`, `      ${relation.key}`);
+  for (const relation of plain) lines.push(`  [${relation.direction}${relation.size ? ", " + relation.size : ""}] ${fill(relation.text)}`, `      ${relation.key} ${relation.explains ? "[gap sensitivity]" : ""} ${relation.requiredCaveats.join(", ")}`);
   const groups = evidence.relations.filter((relation) => relation.kind === "group");
   lines.push("", `GROUP CLAIMS (${groups.length})`);
-  for (const relation of groups) lines.push(`  [${relation.direction} ${relation.group!.count}/${relation.group!.of}] ${fill(relation.text)}`);
-  lines.push("", `FILING TESTS (${evidence.filingTests.length})`);
-  for (const test of evidence.filingTests) lines.push(`  ${test.key}: ${fill(test.text)}`);
+  for (const relation of groups) lines.push(`  [${relation.direction} ${relation.group!.count}/${relation.group!.of}] ${fill(relation.text)} ${relation.requiredCaveats.join(", ")}`);
+  lines.push("", `WATCH ITEMS (${evidence.watchItems.length})`);
+  for (const test of evidence.watchItems) lines.push(`  ${test.key}: ${fill(test.text)}`);
   lines.push("", `REFUSED ACROSS BASES (${evidence.refused.length})`);
   for (const refused of evidence.refused) lines.push(`  ${refused.key}: ${refused.reason}`);
   lines.push("", `ABSENT (${evidence.absent.length + evidence.unrelated.length})`);
@@ -116,15 +117,15 @@ async function main() {
     }
     const companies: Record<string, unknown> = {};
     for (const ticker of [...tickers, ...unheld].sort()) {
-      const { loaded, input } = await evidenceFor(ticker, !unheld.has(ticker));
-      // The atoms alone, as memoAtoms gives them: the relations, and what they add, are what the tests compute.
-      const atoms = memoAtoms(loaded.ok ? loaded.kind : "unloaded", input);
-      if (!atoms.ok) throw new Error(`${ticker} is refused: ${atoms.refused.reason}`);
-      companies[ticker] = { ...(unheld.has(ticker) ? { holdsLifted: true } : {}), atoms: { ...atoms, context: [] }, engine: engineInputs(ticker, loaded) };
+      const { loaded } = await evidenceFor(ticker, !unheld.has(ticker));
+      if (!loaded.ok || loaded.kind !== "operating") throw new Error(ticker + " is not operating.");
+      const { company, quote, defaults, peerSeed, notes, lens } = loaded.data;
+      companies[ticker] = { ...(unheld.has(ticker) ? { holdsLifted: true } : {}),
+        workspace: { company, quote, defaults, peerSeed, notes, lens }, engine: engineInputs(ticker, loaded) };
     }
     const revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     writeFileSync(file, lines({
-      note: "Frozen memo atoms and DCF engine inputs from the saved data (DATA_MODE=demo). Context notes are left out. Capture with npm run memos:inspect -- --fixture.",
+      note: "Frozen operating inputs and DCF reference outputs from saved data (DATA_MODE=demo). Capture with npm run memos:inspect -- --fixture.",
       dataRevision: revision, companies,
     }) + "\n");
     console.log(`Wrote ${Object.keys(companies).length} companies to ${file}.`);
@@ -134,8 +135,15 @@ async function main() {
   const tickers = args.filter((arg) => !arg.startsWith("--"));
   if (!tickers.length) throw new Error("Name a company: npm run memos:inspect -- CAT");
   for (const ticker of tickers) {
-    const { evidence } = await evidenceFor(ticker.toUpperCase());
-    if (json) console.log(JSON.stringify(evidence, null, 1));
+    let evidence;
+    try {
+      ({ evidence } = await evidenceFor(ticker.toUpperCase()));
+    } catch {
+      console.error(ticker + ": failed to load or evaluate.");
+      continue;
+    }
+    if (args.includes("--prompt") && evidence.ok) console.log(memoPrompt(evidence));
+    else if (json) console.log(JSON.stringify(evidence, null, 1));
     else console.log(evidence.ok ? show(ticker.toUpperCase(), evidence) : `${ticker.toUpperCase()}: refused (${evidence.refused.code}). ${evidence.refused.reason}`);
     if (!json && tickers.length > 1) console.log("\n" + "=".repeat(100) + "\n");
   }

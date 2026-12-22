@@ -3,19 +3,19 @@
 // Comparisons between the memo's atoms (memoAtoms.ts), computed by code so the memo drafter cites them instead of
 // working them out: the share price against each value and range, the margin and growth the price implies against the
 // forecast's and the history's, how much of the gap a one-point change in WACC closes, how much of the DCF is terminal
-// value, and group claims over them (all, none, all but one). Each names the atoms it uses, a direction, a size word
-// and a plain sentence whose figures are slots. Then one or two tests for the next filing. Pure.
+// value, and group claims over them (all or all but one). Each names the atoms it uses, a direction, a size word
+// and a plain sentence whose figures are slots. Optional descriptive watch items. Pure.
 //
 // Two figures are compared only when they measure the same thing on the same basis: `relate` refuses anything else.
 // Nothing here feeds the published briefs or the site; the paid memo lane does not read it yet (plan step 3 will).
 // =============================================================================
 
 import {
-  inWords, memoAtoms, scaleOf, slotsIn,
+  inWords, memoAtoms, memoInputFor, type MemoWorkspace, scaleOf, slotsIn,
   type Absent, type Atom, type AtomRange, type Basis, type MemoAtoms, type NumberAtom, type Refusal,
 } from "./memoAtoms";
 import type { MemoFactsInput } from "./memoFacts";
-import { percent } from "./format";
+
 
 // ── Size words ──────────────────────────────────────────────────────────────
 
@@ -25,19 +25,23 @@ export type SizeWord = "close" | "clear" | "wide";
 export const CLOSE_PERCENT = 3;
 export const WIDE_PERCENT = 25;
 
-/**
- * The size words, fixed. The gap is |subject − reference| on the figures as shown, as a share of the reference (the
- * second figure named). Exactly 3% and exactly 25% are clear. Figures equal as shown are level, and close. A reference
- * of zero or below has no share to take, so the relation has a direction and no size word, and says why. A figure
- * that is missing gives no relation at all: it is listed as absent, never compared as zero.
- */
 export const SIZE_RULE: Record<SizeWord, string> = {
-  close: `The gap is under ${CLOSE_PERCENT}% of the reference figure, or there is none.`,
-  clear: `The gap is from ${CLOSE_PERCENT}% to ${WIDE_PERCENT}% of the reference figure, both ends included.`,
-  wide: `The gap is over ${WIDE_PERCENT}% of the reference figure.`,
+  close: "Under 3% of the reference, or under half a percentage point for rates.",
+  clear: "3% to 25%, or half to five percentage points for rates, inclusive.",
+  wide: "Over 25%, or over five percentage points for rates.",
 };
 
-const SIZE_PHRASE: Record<SizeWord, string> = { close: "by a close margin", clear: "by a clear margin", wide: "by a wide margin" };
+function sizeOf(a: NumberAtom, b: NumberAtom) {
+  const gap = Math.abs(a.value - b.value);
+  // Allow only machine rounding at the boundaries, not the printed precision.
+  if (a.unit === "percent") return gap < 0.005 - Number.EPSILON ? "close" : gap > 0.05 + Number.EPSILON ? "wide" : "clear";
+  return sizeWord(gap, b.value);
+}
+
+function wording(direction: string, size: SizeWord | null) {
+  if (direction === "level") return "level with";
+  return (size === "close" ? "just " : size === "wide" ? "well " : "") + direction;
+}
 
 /** The figures as shown, as integers in the finer of their two steps: comparisons and ties are exact on them. */
 function shownIntegers(a: NumberAtom, b: NumberAtom): [number, number] {
@@ -49,8 +53,9 @@ function shownIntegers(a: NumberAtom, b: NumberAtom): [number, number] {
 export function sizeWord(gap: number, reference: number): SizeWord | null {
   if (!(reference > 0)) return null;
   const g = Math.abs(gap);
-  if (g * 100 < CLOSE_PERCENT * reference) return "close";
-  if (g * 100 > WIDE_PERCENT * reference) return "wide";
+  const tolerance = 100 * Number.EPSILON * reference;
+  if (g * 100 < CLOSE_PERCENT * reference - tolerance) return "close";
+  if (g * 100 > WIDE_PERCENT * reference + tolerance) return "wide";
   return "clear";
 }
 
@@ -66,11 +71,14 @@ export interface Relation {
   kind: RelationKind;
   /** Every atom the sentence names. */
   atoms: string[];
-  /**
-   * compare: above, below or level. range: above, inside or below (ends inside). wacc-gap: closes-all, closes-part or
-   * does-not-close. terminal-share: negative, under-half, half-to-three-quarters, over-three-quarters or over-all.
-   * group: all, all-but-one, none or some.
-   */
+  subject: string;
+  reference: string[];
+  measure: string;
+  subjectPeriod: string;
+  referencePeriods: string[];
+  adjustment: string[];
+  requiredCaveats: string[];
+  explains: boolean;
   direction: string;
   size: SizeWord | null;
   /** Why there is no size word, when there is none. */
@@ -89,14 +97,23 @@ export interface RefusedRelation {
   reason: string;
 }
 
-export class BasisError extends Error {
+function sides(subject: Atom, ...references: Atom[]) {
+  return {
+    subject: subject.key, reference: references.map((r) => r.key), measure: subject.measure,
+    subjectPeriod: subject.period, referencePeriods: references.map((r) => r.period),
+    adjustment: [subject, ...references].map((a) => String(a.basis)),
+    requiredCaveats: [] as string[], explains: false,
+  };
+}
+
+class BasisError extends Error {
   constructor(a: Atom, b: Atom) {
     super(`${a.key} (${a.basis}) and ${b.key} (${b.basis}) are on different bases, so they are not compared.`);
     this.name = "BasisError";
   }
 }
 
-export class MeasureError extends Error {
+class MeasureError extends Error {
   constructor(a: Atom, b: Atom) {
     super(`${a.key} (${a.measure}, ${a.unit}) and ${b.key} (${b.measure}, ${b.unit}) measure different things, so they are not compared.`);
     this.name = "MeasureError";
@@ -104,7 +121,10 @@ export class MeasureError extends Error {
 }
 
 /** Throws unless the figures can be compared: same basis, same measure, same unit, both numbers. */
-export function assertComparable(a: Atom, b: Atom): asserts a is NumberAtom {
+function assertComparable(a: Atom, b: Atom): asserts a is NumberAtom {
+  if ([a, b].some((atom) => atom.key.startsWith("deals.premium.value") ||
+      (atom.key === "market.price" && (atom.unit !== "per-share" || !(atom.value > 0 && atom.shown > 0))) ||
+      (atom.unit !== "date" && (!Number.isFinite(atom.value) || !Number.isFinite(atom.shown))))) throw new MeasureError(a, b);
   if (a.basis !== b.basis) throw new BasisError(a, b);
   if (a.measure !== b.measure || a.unit !== b.unit || a.unit === "date") throw new MeasureError(a, b);
 }
@@ -117,7 +137,7 @@ const atomsOf = (text: string): string[] => [...new Set(slotsIn(text))].sort();
  * Compares a subject with a reference on the figures as shown: above, below or level, with a size word. Refuses, by
  * throwing, two figures on different bases or of different measures.
  */
-export function relate(subject: Atom, reference: Atom): Relation {
+function comparePair(subject: Atom, reference: Atom): Relation {
   assertComparable(subject, reference);
   assertComparable(reference, subject);
   const a = subject as NumberAtom;
@@ -126,16 +146,16 @@ export function relate(subject: Atom, reference: Atom): Relation {
   const key = `compare:${a.key}:${b.key}`;
   if (x === y) {
     const text = `${cap(a.phrase)}, ${slot(a)}, is level with ${b.phrase}, ${slot(b)}, as shown.`;
-    return { key, kind: "compare", atoms: atomsOf(text), direction: "level", size: "close", basis: a.basis, text };
+    return { ...sides(a, b), key, kind: "compare", atoms: atomsOf(text), direction: "level", size: "close", basis: a.basis, text };
   }
   const direction = x > y ? "above" : "below";
-  const size = sizeWord(x - y, y);
-  const text = `${cap(a.phrase)}, ${slot(a)}, is ${direction} ${b.phrase}, ${slot(b)}${size ? ", " + SIZE_PHRASE[size] : ""}.`;
-  return { key, kind: "compare", atoms: atomsOf(text), direction, size, ...(size ? {} : { unsized: NO_SHARE }), basis: a.basis, text };
+  const size = sizeOf(a, b);
+  const text = `${cap(a.phrase)}, ${slot(a)}, is ${wording(direction, size)} ${b.phrase}, ${slot(b)}.`;
+  return { ...sides(a, b), key, kind: "compare", atoms: atomsOf(text), direction, size, ...(size ? {} : { unsized: NO_SHARE }), basis: a.basis, text };
 }
 
 /** A subject against a range, ends included: below it, inside it or above it, sized against the nearer end. */
-export function relateToRange(subject: Atom, range: AtomRange, atoms: ReadonlyMap<string, Atom>): Relation {
+function compareRange(subject: Atom, range: AtomRange, atoms: ReadonlyMap<string, Atom>): Relation {
   const low = atoms.get(range.low);
   const high = atoms.get(range.high);
   if (!low || !high) throw new Error(`The range ${range.key} has an end missing.`);
@@ -143,20 +163,39 @@ export function relateToRange(subject: Atom, range: AtomRange, atoms: ReadonlyMa
   assertComparable(subject, high);
   assertComparable(low, high);
   const a = subject as NumberAtom;
-  const [x, l] = shownIntegers(a, low as NumberAtom);
-  const [, h] = shownIntegers(a, high as NumberAtom);
+  const scale = Math.max(scaleOf(a), scaleOf(low), scaleOf(high as NumberAtom));
+  const x = Math.round(a.shown * scale);
+  const l = Math.round(low.shown * scale);
+  const h = Math.round((high as NumberAtom).shown * scale);
   const key = `range:${a.key}:${range.key}`;
   const where = `the range of ${range.phrase}, ${slot(low)} to ${slot(high)}`;
   if (l > h) throw new Error(`The range ${range.key} runs from a higher figure to a lower one.`);
   if (x >= l && x <= h) {
     const text = `${cap(a.phrase)}, ${slot(a)}, is inside ${where}.`;
-    return { key, kind: "range", atoms: atomsOf(text), direction: "inside", size: null, unsized: "A figure inside a range has no gap to it.", basis: a.basis, text };
+    return { ...sides(a, low, high), key, kind: "range", atoms: atomsOf(text), direction: "inside", size: null, unsized: "A figure inside a range has no gap to it.", basis: a.basis, text };
   }
   const direction = x > h ? "above" : "below";
-  const end = x > h ? h : l;
-  const size = sizeWord(x - end, end);
-  const text = `${cap(a.phrase)}, ${slot(a)}, is ${direction} ${where}${size ? ", " + SIZE_PHRASE[size] : ""}.`;
-  return { key, kind: "range", atoms: atomsOf(text), direction, size, ...(size ? {} : { unsized: NO_SHARE }), basis: a.basis, text };
+  const size = sizeOf(a, (x > h ? high : low) as NumberAtom);
+  const text = `${cap(a.phrase)}, ${slot(a)}, is ${wording(direction, size)} ${where}.`;
+  return { ...sides(a, low, high), key, kind: "range", atoms: atomsOf(text), direction, size, ...(size ? {} : { unsized: NO_SHARE }), basis: a.basis, text };
+}
+
+// Standalone checks are deliberately non-throwing. The company builder uses the
+// checked implementations directly to retain the specific refusal reason.
+export function relate(subject: Atom, reference: Atom): Relation | null {
+  try {
+    return comparePair(subject, reference);
+  } catch {
+    return null;
+  }
+}
+
+export function relateToRange(subject: Atom, range: AtomRange, atoms: ReadonlyMap<string, Atom>): Relation | null {
+  try {
+    return compareRange(subject, range, atoms);
+  } catch {
+    return null;
+  }
 }
 
 // ── The families compared with the share price ──────────────────────────────
@@ -165,7 +204,7 @@ const DCF_CASES = ["dcf.value.downside", "dcf.value.base", "dcf.value.upside"];
 const DCF_WACC = ["dcf.value.waccHigher", "dcf.value.base", "dcf.value.waccLower"];
 const SPONSOR = ["lbo.sponsorPrice.demanding", "lbo.sponsorPrice.minimum"];
 const MULTIPLES = ["evRevenue", "evEbitda", "evEbit", "priceEarnings"];
-const DEALS = ["evRevenue", "evEbitda", "premium"];
+const DEALS = ["evRevenue", "evEbitda"];
 const PEER_MEDIANS = MULTIPLES.map((kind) => `peers.${kind}.value.median`);
 const PEER_RANGES = MULTIPLES.map((kind) => `peers.${kind}.value`);
 const DEAL_RANGES = DEALS.map((kind) => `deals.${kind}.value`);
@@ -185,7 +224,7 @@ const FAMILIES: Family[] = [
   { key: "sponsor-prices", noun: "prices per share a sponsor could pay", subject: "market.price", members: (s) => SPONSOR.map((k) => `compare:${s}:${k}`) },
   { key: "central-values", noun: "central values per share (the base-case DCF and each peer median multiple)", subject: "market.price", members: (s) => ["dcf.value.base", ...PEER_MEDIANS].map((k) => `compare:${s}:${k}`) },
   { key: "peer-ranges", noun: "ranges of value per share on the peers' quartile multiples", subject: "market.price", members: (s) => PEER_RANGES.map((k) => `range:${s}:${k}`) },
-  { key: "deal-ranges", noun: "ranges of value per share on the deals' quartile multiples and premiums", subject: "market.price", members: (s) => DEAL_RANGES.map((k) => `range:${s}:${k}`) },
+  { key: "deal-ranges", noun: "ranges of value per share on the deals' quartile multiples", subject: "market.price", members: (s) => DEAL_RANGES.map((k) => `range:${s}:${k}`) },
   { key: "all-ranges", noun: "ranges of value per share (the DCF's cases, the peers' quartiles and the deals' quartiles)", subject: "market.price", members: (s) => ["dcf.cases", ...PEER_RANGES, ...DEAL_RANGES].map((k) => `range:${s}:${k}`) },
   { key: "implied-margin-levels", noun: "EBITDA margins it is compared with on its basis", subject: "dcf.implied.margin", members: (s) => IMPLIED_MARGIN_LEVELS.map((k) => `compare:${s}:${k}`) },
   { key: "implied-growth-levels", noun: "revenue growth rates it is compared with", subject: "dcf.implied.growth", members: (s) => IMPLIED_GROWTH_LEVELS.map((k) => `compare:${s}:${k}`) },
@@ -196,22 +235,24 @@ const IMPLIED_MARGIN_LEVELS = ["dcf.margin.first", "dcf.margin.final", "dcf.marg
 /** Levels the implied growth is compared with: the forecast's and, where the starting assumptions state it, the history's. */
 const IMPLIED_GROWTH_LEVELS = ["dcf.growth.first", "dcf.growth.final", "dcf.growth.compound", "history.growth"];
 
-const QUANTIFIER = (count: number, of: number): "all" | "none" | "all-but-one" | "some" =>
-  count === of ? "all" : count === 0 ? "none" : of >= 3 && count === of - 1 ? "all-but-one" : "some";
-
-function groupClaim(family: Family, side: "above" | "below", members: Relation[], atoms: ReadonlyMap<string, Atom>): Relation {
+function groupClaim(family: Family, side: "above" | "below", members: Relation[], atoms: ReadonlyMap<string, Atom>, ranges: Map<string, AtomRange>): Relation | null {
   const subject = atoms.get(family.subject)!;
   const on = members.filter((relation) => relation.direction === side);
   const off = members.filter((relation) => relation.direction !== side);
-  const quantifier = QUANTIFIER(on.length, members.length);
-  const n = inWords(members.length);
-  const claim = quantifier === "all" ? `${side} every one of the ${n}`
-    : quantifier === "none" ? `${side} none of the ${n}`
-    : quantifier === "all-but-one" ? `${side} all but one of the ${n}`
-    : `${side} ${inWords(on.length)} of the ${n}`;
-  const not = quantifier === "all-but-one" ? `: not ${referenceOf(off[0]!, atoms)}` : "";
-  const text = `${cap(subject.phrase)}, ${slot(subject)}, is ${claim} ${family.noun}${not}.`;
+  if (off.length > 1 || (off.length && members.length < 3)) return null;
+  const quantifier = off.length ? "all-but-one" : "all";
+  const claim = `${side} ${off.length ? "all but one of the " + inWords(members.length) : members.length === 2 ? "both" : "all " + inWords(members.length)}`;
+  const exception = off[0];
+  const range = exception && ranges.get(exception.key.split(":")[2]!);
+  const other = exception && atoms.get(exception.reference[0]!)!;
+  const name = range ? `the range of ${range.phrase}, {${range.low}} to {${range.high}}` : other ? `${other.phrase}, ${slot(other)}` : "";
+  const categories = new Set(members.map((m) => m.reference[0]!.split(".")[0]));
+  const noun = family.key === "all-ranges"
+    ? "valuation ranges (" + [categories.has("dcf") && "DCF cases", categories.has("peers") && "peer quartiles", categories.has("deals") && "deal multiples"].filter(Boolean).join(", ") + ")"
+    : family.noun;
+  const text = `${cap(subject.phrase)}, ${slot(subject)}, is ${claim} ${noun}.` + (name ? ` The exception is ${name}.` : "");
   return {
+    ...sides(subject, ...members.flatMap((member) => member.reference.map((key) => atoms.get(key)!))),
     key: `group:${family.key}:${side}`, kind: "group",
     atoms: [...new Set([...atomsOf(text), ...members.flatMap((member) => member.atoms)])].sort(),
     direction: quantifier, size: null, unsized: "A group claim counts its members; each member has its own size word.",
@@ -220,43 +261,19 @@ function groupClaim(family: Family, side: "above" | "below", members: Relation[]
   };
 }
 
-/** The reference a member relation compares its subject with, in words and slots. */
-function referenceOf(relation: Relation, atoms: ReadonlyMap<string, Atom>): string {
-  const [, , key] = relation.key.split(":");
-  const atom = atoms.get(key!);
-  if (atom) return `${atom.phrase}, ${slot(atom)}`;
-  const ends = relation.atoms.filter((k) => k.startsWith(key! + ".")).sort();
-  const low = ends.find((k) => k.endsWith(".low"));
-  const high = ends.find((k) => k.endsWith(".high"));
-  return low && high ? `the range ${slot(atoms.get(low)!)} to ${slot(atoms.get(high)!)}` : "one of them";
-}
-
-// ── The evidence ────────────────────────────────────────────────────────────
-
-/**
- * A test for the company's next filing: which measure, over which period, and which way would strengthen or weaken the
- * case. "The case" is the base-case DCF value per share against the share price; a test is no forecast of either.
- */
-export interface FilingTest {
-  key: "filing.margin" | "filing.growth";
-  /** What to read in the filing. */
+export interface WatchItem {
+  key: string;
   measure: string;
-  /** The period it covers, in words with slots. */
-  period: string;
   basis: Basis;
-  /** Where the measure stands now, when the memo has it. */
-  now?: string;
-  /** The threshold at which a reading strengthens the case, and on which side of it. */
-  strengthens: { atom: string; side: "at-or-above" | "at-or-below" };
-  weakens: { atom: string; side: "at-or-above" | "at-or-below" };
-  /** Every atom the sentence names. */
+  now: string;
+  forecast: string;
   atoms: string[];
   text: string;
 }
 
 export interface MemoEvidence extends MemoAtoms {
   relations: Relation[];
-  filingTests: FilingTest[];
+  watchItems: WatchItem[];
   /** Comparisons refused because their figures are on different bases. */
   refused: RefusedRelation[];
   /** Comparisons and tests not made, and why: a missing figure is never compared as zero. */
@@ -265,17 +282,30 @@ export interface MemoEvidence extends MemoAtoms {
 
 export type MemoEvidenceResult = MemoEvidence | { ok: false; refused: Refusal };
 
-/** A company's atoms, relations and filing tests, or why it gets none. */
+/** A company's atoms, relations and watch items, or why it gets none. */
+export function workspaceEvidence(kind: string, workspace: MemoWorkspace | null): MemoEvidenceResult {
+  try {
+    return memoEvidence(kind, workspace && kind === "operating" ? memoInputFor(workspace) : null);
+  } catch {
+    return { ok: false, refused: { code: "invalid-input", reason: "Could not evaluate this company." } };
+  }
+}
+
 export function memoEvidence(kind: string, input: MemoFactsInput | null): MemoEvidenceResult {
   const atoms = memoAtoms(kind, input);
-  return atoms.ok ? memoRelations(atoms) : atoms;
+  if (!atoms.ok) return atoms;
+  try {
+    return memoRelations(atoms);
+  } catch {
+    return { ok: false, refused: { code: "invalid-input", reason: "Could not verify this company's comparisons." } };
+  }
 }
 
 /** What memoRelations adds to the atoms: dropped from its input, so running it on its own output changes nothing. */
 const DERIVED_ATOMS = new Set(["dcf.waccGap.closed"]);
 const DERIVED_RANGES = new Set(["dcf.cases", "dcf.waccRange"]);
 
-/** The relations and filing tests over a company's atoms. Pure in the atoms alone. */
+/** The relations and watch items over a company's atoms. Pure in the atoms alone. */
 export function memoRelations(given: MemoAtoms): MemoEvidence {
   const atoms = new Map<string, Atom>(given.atoms.filter((atom) => !DERIVED_ATOMS.has(atom.key)).map((atom) => [atom.key, atom]));
   const ranges = given.ranges.filter((range) => !DERIVED_RANGES.has(range.key));
@@ -292,7 +322,7 @@ export function memoRelations(given: MemoAtoms): MemoEvidence {
       return;
     }
     try {
-      relations.set(key, relate(a, b));
+      relations.set(key, comparePair(a, b));
     } catch (error) {
       if (!(error instanceof BasisError || error instanceof MeasureError)) throw error;
       refused.push({ key, atoms: [a.key, b.key], reason: error.message });
@@ -306,7 +336,7 @@ export function memoRelations(given: MemoAtoms): MemoEvidence {
       return;
     }
     try {
-      relations.set(key, relateToRange(a, range, atoms));
+      relations.set(key, compareRange(a, range, atoms));
     } catch (error) {
       if (error instanceof BasisError || error instanceof MeasureError) refused.push({ key, atoms: [a.key, range.key], reason: error.message });
       else unrelated.push({ key, reason: (error as Error).message });
@@ -337,8 +367,18 @@ export function memoRelations(given: MemoAtoms): MemoEvidence {
   for (const key of ["dcf.cases", "dcf.waccRange", ...PEER_RANGES, ...DEAL_RANGES]) compareToRange("market.price", rangeByKey.get(key), key);
 
   // The margin and growth the price implies against the forecast's, the trailing and the history's levels, on one basis.
-  for (const level of IMPLIED_MARGIN_LEVELS) compare("dcf.implied.margin", level);
-  for (const level of IMPLIED_GROWTH_LEVELS) compare("dcf.implied.growth", level);
+  for (const [kind, levels] of [["margin", IMPLIED_MARGIN_LEVELS], ["growth", IMPLIED_GROWTH_LEVELS]] as const) {
+    const first = atoms.get(`dcf.${kind}.first`);
+    const flat = first && given.flatPaths?.includes(kind);
+    for (const level of levels) {
+      if (flat && level.startsWith("dcf.") && level !== first!.key) continue;
+      compare(`dcf.implied.${kind}`, level);
+    }
+  }
+  for (const kind of ["margin", "growth", "ufcf"]) compare(`dcf.${kind}.final`, `dcf.${kind}.first`);
+  compare("dcf.margin.final", "company.ebitdaMargin");
+  for (const peer of PEER_MEDIANS) compare("dcf.value.base", peer);
+  for (const target of ["minimum", "demanding"]) compare("lbo.irr.base", "lbo.targetReturn." + target);
 
   waccGap(atoms, relations, unrelated);
   terminalShare(atoms, relations, unrelated);
@@ -351,22 +391,31 @@ export function memoRelations(given: MemoAtoms): MemoEvidence {
       continue;
     }
     for (const side of ["above", "below"] as const) {
-      const claim = groupClaim(family, side, members, atoms);
+      if (["dcf-cases", "dcf-wacc"].includes(family.key) && members.length !== 3) continue;
+      if (family.key === "central-values" && !members.some((m) => m.reference.includes("dcf.value.base"))) continue;
+      const claim = groupClaim(family, side, members, atoms, rangeByKey);
+      if (!claim) continue;
       relations.set(claim.key, claim);
     }
   }
 
-  const filingTests = filingTestsFor(atoms, relations, refused, unrelated);
+  for (const relation of relations.values()) {
+    const keys = [relation.subject, ...relation.reference];
+    relation.adjustment = keys.map((key) => adjustment(atoms.get(key)!, given));
+    relation.requiredCaveats = given.statements.filter(({ kind }) =>
+      (keys.some((k) => k.startsWith("lbo.")) && ["buyout-too-large", "returnConstraint"].includes(kind)) ||
+      (keys.some((k) => k.startsWith("peers.")) && kind === "olderPeer") ||
+      (keys.some((k) => k.startsWith("dcf.")) && ["reliability", "finance-arm", "mixedPeriods", "oneOff", "commodity", "chipCycle", "release", "debtEstimate"].includes(kind))
+    ).map((s) => s.key);
+  }
+  const watchItems = watches(given, atoms);
   const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   return {
-    ok: true,
-    statements: given.statements,
-    context: given.context,
-    absent: given.absent,
+    ...given,
     atoms: [...atoms.values()].sort(byKey),
     ranges: ranges.sort(byKey),
     relations: [...relations.values()].sort(byKey),
-    filingTests,
+    watchItems,
     refused: refused.sort(byKey),
     unrelated: unrelated.sort(byKey),
   };
@@ -385,7 +434,10 @@ function waccGap(atoms: Map<string, Atom>, relations: Map<string, Relation>, unr
     unrelated.push({ key, reason: `${!price ? "market.price" : "dcf.value.base"} is absent.` });
     return;
   }
-  assertComparable(price, base);
+  if (price.unit !== "per-share" || base.unit !== "per-share" || !relations.has("compare:market.price:dcf.value.base")) {
+    unrelated.push({ key, reason: "The price and DCF are not comparable." });
+    return;
+  }
   const [p, v] = shownIntegers(price as NumberAtom, base as NumberAtom);
   if (p === v) {
     unrelated.push({ key, reason: "The share price equals the base-case DCF value as shown: there is no gap to close." });
@@ -398,31 +450,38 @@ function waccGap(atoms: Map<string, Atom>, relations: Map<string, Relation>, unr
     unrelated.push({ key, reason: `${movedKey} is absent.` });
     return;
   }
-  assertComparable(moved, base);
-  const scale = Math.max(scaleOf(price as NumberAtom), scaleOf(base as NumberAtom), scaleOf(moved as NumberAtom));
-  const [P, V, M] = [price, base, moved].map((atom) => Math.round((atom as NumberAtom).shown * scale));
-  const closed = (M! - V!) / (P! - V!);
-  const change = lower ? "lower" : "higher";
-  const verb = lower ? "raises" : "lowers";
-  if (!(closed > 0)) {
-    const text = `A WACC one percentage point ${change} does not move the base-case DCF value per share, ${slot(base)}, toward the share price, ${slot(price)}: it gives ${slot(moved)}.`;
-    relations.set(key, { key, kind: "wacc-gap", atoms: atomsOf(text), direction: "does-not-close", size: null, unsized: "Nothing of the gap is closed.", basis: price.basis, text });
+  if (moved.unit !== "per-share" || !relations.has("compare:market.price:" + movedKey)) {
+    unrelated.push({ key, reason: "The stressed DCF is not comparable." });
     return;
   }
-  const share: NumberAtom = {
-    key: "dcf.waccGap.closed", label: `Share of the gap between the share price and the base-case DCF value that a WACC one percentage point ${change} closes`,
-    phrase: `the share of the gap to the share price that a WACC one percentage point ${change} closes`, text: percent(closed, 0), unit: "percent",
-    measure: "gap-closed", period: price.period, basis: price.basis,
-    source: { kind: "derived", formula: `(DCF value per share with WACC one percentage point ${change} − base-case DCF value per share) ÷ (share price − base-case DCF value per share), on the values as shown.` },
-    value: closed, shown: Number((Math.round(closed * 100) / 100).toFixed(2)), decimals: 0,
-  };
-  atoms.set(share.key, share);
-  const text = closed >= 1
-    ? `A WACC one percentage point ${change} ${verb} the base-case DCF value per share from ${slot(base)} to ${slot(moved)}, which closes the whole gap to the share price, ${slot(price)}.`
-    : `A WACC one percentage point ${change} ${verb} the base-case DCF value per share from ${slot(base)} to ${slot(moved)}, closing ${slot(share)} of the gap to the share price, ${slot(price)}.`;
+  const cents = (atom: NumberAtom) => Math.round(atom.shown * 100);
+  const gap = Math.abs(cents(price) - cents(base));
+  const delta = (cents(moved) - cents(base)) * (lower ? 1 : -1);
+  if (!gap || !Number.isSafeInteger(gap * 200) || !Number.isSafeInteger(delta * 200)) {
+    unrelated.push({ key, reason: "Cannot measure this gap in whole cents." });
+    return;
+  }
+  const change = lower ? "lower" : "higher";
+  const direction = delta < 0 ? "away" : delta === 0 ? "unchanged" : delta > gap ? "crosses" : delta === gap ? "reaches" : "closes-part";
+  const start = `A WACC one percentage point ${change} takes the base DCF from ${slot(base)} to ${slot(moved)}`;
+  let text = start + (direction === "crosses" ? ", crossing" : direction === "reaches" ? ", reaching"
+    : direction === "away" ? ", farther from" : ", unchanged relative to") + ` the share price of ${slot(price)}.`;
+  if (direction === "closes-part") {
+    const rounded = Math.round(100 * delta / gap);
+    const edge = 100 * delta < gap ? "under 1%" : 100 * delta > 99 * gap ? "over 99%" : null;
+    const share: NumberAtom = {
+      key: "dcf.waccGap.closed", label: "Share of the gap closed by a one-point WACC change",
+      phrase: "the share of the gap closed", text: edge ?? rounded + "%", unit: "percent",
+      measure: "gap-closed", period: price.period, basis: price.basis,
+      source: { kind: "derived", formula: "DCF price movement in cents divided by original gap in cents." },
+      value: delta / gap, shown: (edge ? (delta * 100 < gap ? 1 : 99) : rounded) / 100, decimals: 0,
+    };
+    atoms.set(share.key, share);
+    text = start + `, closing ${slot(share)} of the gap to the share price of ${slot(price)}.`;
+  }
   relations.set(key, {
-    key, kind: "wacc-gap", atoms: atomsOf(text), direction: closed >= 1 ? "closes-all" : "closes-part", size: null,
-    unsized: "The share of the gap closed is stated as a figure.", basis: price.basis, text,
+    ...sides(base, moved, price), explains: true, key, kind: "wacc-gap", atoms: atomsOf(text), direction, size: null,
+    unsized: "Sensitivity on the displayed cents.", basis: price.basis, text,
   });
 }
 
@@ -433,6 +492,11 @@ function terminalShare(atoms: Map<string, Atom>, relations: Map<string, Relation
   const ev = atoms.get("dcf.enterpriseValue");
   if (!share || share.unit === "date" || !ev || ev.unit === "date") {
     unrelated.push({ key, reason: `${!share ? "dcf.terminalShare" : "dcf.enterpriseValue"} is absent.` });
+    return;
+  }
+  if (!Number.isFinite(ev.value) || !Number.isFinite(share.value) || ev.basis !== share.basis || ev.measure !== "enterprise-value" || share.measure !== "terminal-share" ||
+      share.unit !== "percent" || ev.unit !== "millions" || !Number.isFinite(share.shown) || !Number.isFinite(ev.shown)) {
+    unrelated.push({ key, reason: "Terminal share and enterprise value require the same DCF basis." });
     return;
   }
   if (!(ev.shown > 0)) {
@@ -446,90 +510,64 @@ function terminalShare(atoms: Map<string, Atom>, relations: Map<string, Relation
     : t <= 100 ? ["over-three-quarters", "more than three quarters of it"]
     : ["over-all", "more than the whole of it, so the forecast years' cash flows are below zero in present value"];
   const text = `Terminal value is ${slot(share)} of the base-case DCF enterprise value, ${slot(ev)}: ${words}.`;
-  relations.set(key, { key, kind: "terminal-share", atoms: atomsOf(text), direction, size: null, unsized: "A share of a whole is placed in fixed bands, not sized.", basis: share.basis, text });
+  relations.set(key, { ...sides(share, ev), key, kind: "terminal-share", atoms: atomsOf(text), direction, size: null, unsized: "A share of a whole is placed in fixed bands, not sized.", basis: share.basis, text });
 }
 
-/**
- * One or two tests for the next filing, from the company's own figures: the reported EBITDA margin and revenue growth,
- * each against the base case's first-year level and the level the share price implies. A threshold only from atoms,
- * on the measured figure's basis. Never a price forecast: each says what a reading would do to the case, the base-case
- * DCF value per share against the share price.
- */
-function filingTestsFor(atoms: Map<string, Atom>, relations: Map<string, Relation>, refused: RefusedRelation[], unrelated: Absent[]): FilingTest[] {
-  const price = atoms.get("market.price");
+function adjustment(atom: Atom, given: MemoAtoms): string {
+  const key = atom.key;
+  if (key.startsWith("deals.")) return key.includes(".evEbitda.") ? "control EV / EBITDA before stock compensation" : "control EV / revenue";
+  if (key.startsWith("peers.")) return key.includes(".evEbitda.") ? "trading EBITDA " + (given.beforeStockComp ? "before" : "after") + " stock compensation"
+    : key.includes(".priceEarnings.") ? "trading P/E on diluted ownership including exchangeable units" : "trading multiple";
+  if (key.startsWith("lbo.")) return "sponsor financing assumptions";
+  if (atom.measure === "revenue-growth") return "consolidated revenue";
+  if (key.startsWith("dcf.") && given.statements.some((s) => s.kind === "finance-arm")) return "finance arm valued separately, consolidated revenue";
+  if (atom.measure === "ebitda-margin" || key.startsWith("dcf.")) return "model EBITDA after operating adjustments";
+  if (key === "market.price") return atom.source.kind === "market" ? "unadjusted closing price" : "analyst price";
+  return atom.basis;
+}
+
+function watches(given: MemoAtoms, atoms: Map<string, Atom>): WatchItem[] {
   const base = atoms.get("dcf.value.base");
-  const period = atoms.get("company.period");
-  const pair = relations.get("compare:market.price:dcf.value.base");
-  if (!price || !base || !period || !pair || pair.direction === "level") {
-    unrelated.push({ key: "filing", reason: !pair ? "There is no base-case DCF value against the share price, so no case to test." : pair.direction === "level" ? "The share price equals the base-case DCF value as shown, so a reading cannot move the case either way." : "company.period is absent." });
-    return [];
+  if (given.lead !== "dcf" || base?.unit !== "per-share" || !(base.shown > 0) || !atoms.has("company.period")) return [];
+  const items: WatchItem[] = [];
+  for (const kind of ["growth", "margin"]) {
+    const key = "watch." + kind;
+    if (given.absent.some((a) => a.key === key)) continue;
+    const growth = kind === "growth";
+    const now = atoms.get(growth ? "company.revenueGrowth" : "company.ebitdaMargin");
+    const forecast = atoms.get("dcf." + kind + ".first");
+    if (!now || !forecast || now.basis !== "consolidated" || forecast.basis !== now.basis ||
+        now.measure !== forecast.measure || now.unit !== "percent" || forecast.unit !== "percent") continue;
+    const metric = growth ? "year-over-year revenue growth" : "EBITDA margin (operating income plus D&A divided by revenue)";
+    const text = `Watch ${metric}. It was ${slot(now)} for {company.period}. The base DCF assumes ${slot(forecast)} for its first forecast year, a different period from the next filing's trailing twelve months.`;
+    items.push({ key, measure: now.measure, now: now.key, forecast: forecast.key, basis: now.basis, text, atoms: atomsOf(text) });
   }
-  // The price above the value: the price implies more than the base case, so a reading at or below the base case's level
-  // strengthens the case and one at or above the price's weakens it. The price below the value: the other way round.
-  const priceAbove = pair.direction === "above";
-  const lower = priceAbove ? "lower" : "higher";
-  const specs = [
-    {
-      key: "filing.margin" as const, measured: "company.ebitdaMargin", forecast: "dcf.margin.first", whole: "dcf.margin.average", implied: "dcf.implied.margin",
-      measure: "EBITDA margin, with EBITDA adjusted as here", what: "margin", basis: "consolidated" as Basis,
-    },
-    {
-      key: "filing.growth" as const, measured: null, forecast: "dcf.growth.first", whole: "dcf.growth.compound", implied: "dcf.implied.growth",
-      measure: "revenue growth against the same twelve months a year earlier", what: "growth", basis: "consolidated" as Basis,
-    },
-  ];
-  const tests: { test: FilingTest; gap: number }[] = [];
-  for (const spec of specs) {
-    const forecast = atoms.get(spec.forecast);
-    const whole = atoms.get(spec.whole);
-    const implied = atoms.get(spec.implied);
-    if (!forecast || !whole || !implied || forecast.unit === "date" || whole.unit === "date" || implied.unit === "date") {
-      unrelated.push({ key: spec.key, reason: `${!forecast ? spec.forecast : !whole ? spec.whole : spec.implied} is absent, so there is no threshold.` });
-      continue;
-    }
-    // The filing reports the measure on the company's consolidated basis: a threshold on another basis does not apply.
-    const off = [forecast, whole, implied].find((atom) => atom.basis !== spec.basis);
-    if (off) {
-      refused.push({ key: spec.key, atoms: [spec.forecast, spec.implied], reason: `The filing reports the ${spec.what} consolidated; ${off.key} is on the ${off.basis} basis, so it is no threshold for it.` });
-      continue;
-    }
-    const [f, i] = shownIntegers(forecast, implied);
-    if (f === i) {
-      unrelated.push({ key: spec.key, reason: "The base case's first-year level and the level the share price implies are the same as shown, so a reading cannot separate them." });
-      continue;
-    }
-    // The price implies one level in every year; the base case's path moves. A year's reading separates the two only
-    // when the first year sits on the same side of the implied level as the whole forecast does (its average margin or
-    // compound growth): a path that starts above the implied level and ends below it cannot be read from one year.
-    const [w, i2] = shownIntegers(whole, implied);
-    if (w === i2 || (i2 > w) !== (i > f)) {
-      unrelated.push({
-        key: spec.key,
-        reason: w === i2
-          ? `The ${spec.what} the share price implies equals the forecast's ${spec.whole === "dcf.margin.average" ? "average" : "compound"} ${spec.what} as shown, so a reading cannot separate them.`
-          : `The base case's first-year ${spec.what} is on the other side of the ${spec.what} the share price implies from the forecast as a whole, so one year's reading cannot separate them.`,
-      });
-      continue;
-    }
-    // A reading at or beyond the base case's level, away from the price's, supports the base case; one at or beyond the
-    // price's supports the price. Which way that moves the value is the DCF's own: the words follow the levels.
-    const strengthenSide = i > f ? "at-or-below" : "at-or-above";
-    const weakenSide = i > f ? "at-or-above" : "at-or-below";
-    const words = (side: string) => side.replace(/-/g, " ");
-    const now = spec.measured && atoms.has(spec.measured) ? spec.measured : undefined;
-    const periodText = `the twelve months to the first quarter or year the company reports after ${slot(period)}`;
-    const text = `Next filing: the ${spec.measure}, for ${periodText}. ${now ? `It is ${slot(atoms.get(now)!)} over ${slot(period)}. ` : ""}`
-      + `A reading ${words(strengthenSide)} ${slot(forecast)}, the base case's first-year ${spec.what}, would strengthen the base case's ${lower} value, ${slot(base)}, against the share price, ${slot(price)}; `
-      + `a reading ${words(weakenSide)} ${slot(implied)}, the ${spec.what} the share price implies, would weaken it. A reading between the two settles neither.`;
-    tests.push({
-      gap: Math.abs(i - f) / Math.max(Math.abs(f), 1),
-      test: {
-        key: spec.key, measure: spec.measure, period: periodText, basis: spec.basis, ...(now ? { now } : {}),
-        strengthens: { atom: forecast.key, side: strengthenSide }, weakens: { atom: implied.key, side: weakenSide },
-        atoms: atomsOf(text), text,
-      },
-    });
-  }
-  // The wider gap first: the reading that separates the two levels most plainly.
-  return tests.sort((a, b) => b.gap - a.gap || (a.test.key < b.test.key ? -1 : 1)).map(({ test }) => test);
+  return items;
+}
+
+/** Positional aliases are local to this view. The checker resolves them by the
+ * same ordered arrays and validates stable keys and metadata on MemoEvidence. */
+export function memoPrompt(e: MemoEvidence): string {
+  const facts = new Map(e.atoms.map((a, i) => [a.key, "F" + (i + 1)]));
+  const statements = new Map(e.statements.map((s, i) => [s.key, "S" + (i + 1)]));
+  const slots = (text: string) => text.replace(/\{([^}]+)\}/g, (_, key) => "{" + facts.get(key) + "}");
+  const ids = (keys: string[]) => keys.map((k) => facts.get(k)).join(",");
+  return [
+    "Facts in USD. DCF and company EBITDA use model adjustments. Deal EBITDA excludes stock compensation. Peer EBITDA " +
+      (e.beforeStockComp ? "excludes" : "includes") + " stock compensation. Implied rates hold every year, all other assumptions fixed.",
+    ...e.atoms.map((a) => `${facts.get(a.key)} ${slots(a.phrase)} = ${a.text}` +
+      (a.basis === "dcf-ex-finance-arm" ? (a.measure === "ebitda-margin" ? " (ex finance arm, consolidated revenue)" : " (ex finance arm)") : "") +
+      (a.sample ? " n={" + facts.get(a.sample.countKey) + "}" : "") + (a.key.startsWith("deals.premium.value") ? " (own price plus premium)" : "")),
+    "Statements",
+    ...e.statements.map((s) => statements.get(s.key) + " " + slots(s.text)),
+    "Relations. Only * can explain a price gap. Require listed S caveats.",
+    ...e.relations.map((r, i) => {
+      const claim = r.kind === "compare" || r.kind === "range"
+        ? `${facts.get(r.subject)} ${wording(r.direction, r.size)} ${r.kind === "range" ? "range " : ""}${ids(r.reference)}`
+        : slots(r.text);
+      return `R${i + 1}${r.explains ? "*" : ""} ${claim} ${r.requiredCaveats.map((k) => statements.get(k)).join(",")}`.trim();
+    }),
+    "Watch items",
+    ...e.watchItems.map((w, i) => "W" + (i + 1) + " " + slots(w.text)),
+  ].join("\n");
 }
