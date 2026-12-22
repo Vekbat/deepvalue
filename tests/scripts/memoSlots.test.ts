@@ -469,8 +469,15 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
     ["a caveat, which code prints", { id: "c1", action: "delete" }],
     ["the whole headline", { id: "headline", action: "delete" }],
     ["a headline with a figure of its own", { id: "headline", action: "replace", text: "The price is $400" }],
-    ["a heading turned into a question", { id: "s1.h", action: "replace", text: "Is the price right?" }],
+    ["a headline turned into a question", { id: "headline", action: "replace", text: "Is the price right?" }],
   ])("refuses %s", (_, one) => expect(edit(one).ok).toBe(false));
+
+  it.each<SlotEdit>([{ id: "s1.h", action: "replace", text: "Is the price right?" }, { id: "s1.h", action: "delete" }])("writes a section's topic where its heading cannot stand: $action", (one) => {
+    const r = edit(one);
+    expect(r.problems).toEqual([]);
+    expect(r.automatic).toMatchObject([{ id: "s1.h", now: r.memo!.sections[0]!.heading }]);
+    expect(wrongEdit(original, r)).toBe("deleted");
+  });
 
   it("one edit for each sentence, and no more edits than a memo has sentences", () => {
     expect(rules(edit({ id: "s2.p2.1", action: "keep" }, { id: "s2.p2.1", action: "delete" }))).toEqual(["edit"]);

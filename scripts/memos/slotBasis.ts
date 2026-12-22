@@ -39,6 +39,8 @@ const CONTRAST = /\b(?:compared|comparison|contrast\w*|against|versus|vs|relativ
 const AFTERWARDS = /^,?\s+(?:(?:or|which is|that is|a|an|far|much|well|nearly|almost|about|roughly|some|over|more than|two|three|several)\s+)*(?:more|less|higher|lower|faster|slower|quicker|greater|twice|double|triple|times|half|above (?:it|that)|below (?:it|that))\b/i;
 /** Two figures joined under one comparison: "above the base case's ‹11.0%› and trailing growth of ‹6.5%›". */
 const JOINED = /^[^‹.;:]{0,20}?,?\s?(?:and|or|as well as)\b(?:(?!\b(?:is|was|are|were|stands?|stood|runs?|ran)\b)[^‹;:,]){0,45}$/i;
+/** The rate given first, and trailing growth pointed back to: "The price implies growth of ‹18.1%›, which is higher than that." */
+const THAN_THAT = new RegExp(String.raw`^[^;:]{0,40}?(?:\b${COMPARED}|\b(?:twice|double|triple|half|times))\s+(?:that|it|this)\b(?!\s+\w+\s+\w+\s+(?:is|was))`, "i");
 const lastPart = (text: string) => text.split(",").at(-1)!;
 
 /**
@@ -61,7 +63,7 @@ export function trailing(s: Reading, earlier: Reading | null, book: Book): Found
       const between = s.text.slice(one.end, two.at);
       if (BESIDE.test(between)) return found(other);
       const third = all[i - 2];
-      if (CONTRAST.test(lastPart(between)) || AFTERWARDS.test(s.text.slice(two.end))) loose = found(other, "flag");
+      if (CONTRAST.test(lastPart(between)) || /\b(?:compared|comparison|contrast\w*|relative)\b[^‹]*\b(?:with|to)\b/i.test(between) || AFTERWARDS.test(s.text.slice(two.end))) loose = found(other, "flag");
       else if (two === x && third && growth(third.atom) && JOINED.test(between) && CONTRAST.test(lastPart(s.text.slice(third.end, one.at)))) loose = found(third.atom, "flag");
     }
     const before = earlier ? slotsOf(earlier, book).map((y) => y.atom) : [];
@@ -70,6 +72,16 @@ export function trailing(s: Reading, earlier: Reading | null, book: Book): Found
       if (THAT_IS.test(opening)) return found(before[0]);
       if (/^(?:that|this|it|which|the (?:first|former|implied))\b/i.test(opening) && CONTRAST.test(opening)) loose = found(before[0], "flag");
     }
+  }
+  // The other way round: trailing growth in the sentence before, and a rate here that is set against "that".
+  const only = earlier ? slotsOf(earlier, book) : [];
+  const here = all.filter((x) => growth(x.atom));
+  if (only.length === 1 && only[0]!.atom?.key === TRAILING && here.length && !all.some((x) => x.atom?.key === TRAILING)) {
+    const [first] = here;
+    if (all[0] === first && THAT_IS.test(s.text.slice(0, first!.at))) return found(first!.atom!);
+    if (/^(?:that|this|it|which)\b/i.test(s.text) && CONTRAST.test(s.text.slice(0, first!.at))) return found(first!.atom!, "flag");
+    const compared = here.find((x) => THAN_THAT.test(s.text.slice(x.end)));
+    if (compared) return found(compared.atom!, "flag");
   }
   return loose;
 }
@@ -101,8 +113,12 @@ const PAYS_PRICE = /\b(?:pay(?:s|ing)?|paid|buy(?:s|ing)?|bought|enter(?:s|ing)?
 
 /** Between the verb and the price, words that leave no doubt the price is what is paid. */
 const PAID = /^\s*(?:(?:at|for|exactly|only|just|the|its|this|company|business|shares?|stock|it|them|whole|of|in|equal|to|price|set|[A-Z][\w&.'’-]*)\s+)*$/;
-/** What follows makes it another price: "the share price plus a premium of ‹30.0%›". */
-const ON_TOP = /^\s*,?\s*(?:(?:plus|less)\b|(?:and|with|at|marked up|raised|increased|adjusted|lifted)\b[^,.;:‹]{0,25}(?:‹\d+›[^,.;:‹]{0,12})?\b(?:premium|discount|more)\b|(?:marked up|raised|increased|adjusted|lifted)\b)/i;
+/** What follows makes it another price: "the share price plus a premium of ‹30.0%›", "including the modelled premium". */
+const ON_TOP = /^\s*,?\s*(?:(?:and|plus|with|at|together with|along with|including|inclusive of|marked up|raised|increased|adjusted|lifted)\b[^,.;:‹]{0,25}(?:‹\d+›[^,.;:‹]{0,12})?\b(?:premium|more)\b|plus ‹\d+›|(?:marked up|raised|increased|adjusted|lifted)\b)/i;
+/** What follows takes the premium away again: "plus no premium". That is the share price, and nothing else. */
+const NO_PREMIUM = /^\s*,?\s*(?:(?:and|plus|with|at|but|for)\s+)?(?:without|no|zero|not|excluding|before|less|minus)\b[^,.;:‹]{0,25}\bpremium\b/i;
+/** A price below the share price. The modelled entry is above it. */
+const DISCOUNTED = /\bdiscount/i;
 /** "At the current share price, a sponsor earns ...": what is paid is left to the reader. */
 const AT_PRICE = /\b(?:at|from|on)\s+(?:(?:(?:today['’]s|the|this|its|current|quoted|closing|present|market)\s+)(?:(?:current|share|stock|market|quoted|closing|present)\s+)*(?:price|quote)\b|market\b(?! (?:share |stock )?(?:price|value|quote))|‹(\d+)›)/gi;
 /** "Would earn more than ‹(30.1%)›": less than the modelled price does earn more. */
@@ -120,10 +136,13 @@ export function entryPrice(s: Reading, book: Book): Found[] {
   for (const hit of [...s.text.matchAll(PAYS_PRICE), ...s.text.matchAll(AT_PRICE)]) {
     if (hit[1] && s.slots[Number(hit[1])] !== "market.price") continue;
     const after = s.text.slice(hit.index + hit[0].length);
-    if (DENIED.test(s.text.slice(0, hit.index)) || /\b(?:above|below|premium|discount|over|under|more than|less than|not|plus|and)\b/i.test(hit[0]) || ON_TOP.test(after)) continue;
+    if (DENIED.test(s.text.slice(0, hit.index))) continue;
+    const bare = NO_PREMIUM.test(after);
+    if (DISCOUNTED.test(hit[0]) || (!bare && DISCOUNTED.test(after.split(/[‹,;:]/)[0]!))) { loose = found("flag"); continue; }
+    if (/\b(?:above|below|premium|over|under|more than|less than|not|plus|and)\b/i.test(hit[0]) || (!bare && ON_TOP.test(after))) continue;
     const verb = /^(?:pay|buy|bought|enter|acquir|purchas|entry)\w*/i.exec(hit[0]);
     const gap = verb && hit[0].slice(verb[0].length).replace(/(?:today['’]s|the|this|its|current|quoted|closing|present|market)\s+(?:(?:current|share|stock|market|quoted|closing|present)\s+)*(?:price|quote)$|‹\d+›$/i, "");
-    if (gap !== null && PAID.test(gap) && !MORE.test(after.split("‹")[0]!)) return found("block");
+    if (gap !== null && PAID.test(gap) && (bare || !MORE.test(after.split("‹")[0]!))) return found("block");
     loose = found("flag");
   }
   return loose;
@@ -136,16 +155,22 @@ const BUYOUT = /\b(?:sponsors?|sponsorPrice|buyouts?|buyers?|LBO|entry|IRR|MOIC|
 const DCF_SIDE = String.raw`(?:DCF|terminalValue|cash flows?|valuation|enterpriseValue|base case)`;
 /** The words that give the DCF an exit multiple, in one clause and with no word between that takes it away again. */
 const DCF_USES = new RegExp(String.raw`\b${DCF_SIDE}\b[^,;:]{0,50}?\b(?:uses?|using|rel(?:y|ies) on|runs? on|rests? on|assumes?|appl(?:y|ies)|takes|corresponds? to|based on|built on|depends? on|implies|equals?|comes? from|set by|embeds?)\b[^,;:]{0,30}\bexit(?:[- ]\w+)? multiples?\b`
-  + String.raw`|\bexit(?:[- ]\w+)? multiples?\b(?! (?:belongs?|is) )[^,;:]{0,25}\b(?:embedded|used|built|assumed|applied|behind|in|sets?|drives?|supports?|gives?)\b[^,;:]{0,20}\b${DCF_SIDE}\b`, "i");
+  + String.raw`|\bexit(?:[- ]\w+)? multiples?\b(?! (?:belongs?|is) )[^,;:]{0,25}\b(?:embedded|used|built|assumed|applied|behind|in|sets?|drives?|supports?|gives?)\b[^,;:]{0,20}\b${DCF_SIDE}\b`
+  + String.raw`|\bexit(?:[- ]\w+)? multiples?\s+(?:is|are|was|were)\s+(?:also |still )?(?:used|applied|built|assumed|embedded)\s+(?:in|into|by|for|to|behind)\b[^,;:]{0,20}\b${DCF_SIDE}\b`, "i");
+const CLAUSE = /[,;:]|\b(?:but|while|whereas|although|though)\b/gi;
+const CLAUSE_END = new RegExp(CLAUSE.source, "i");
 /** Said of the multiple itself: "not an exit multiple", "in place of an exit multiple". "But the buyout does not" is said of something else. */
 const WITHOUT = /(?:\b(?:not|no|never|nor|neither|without|rather than|instead of|in place of|unlike|as opposed to|excludes?|excluding|omits?|ignores?|avoids?|drops?|replaces?)\b|n['’]t\b)[^,;:‹]{0,40}$/i;
 
 /** An exit multiple belongs to the buyout alone where the DCF's terminal value runs on perpetuity growth. */
 export function exitMultiple(s: Reading, book: Book): Found[] {
-  const hit = /\bexit(?:[- ]\w+)? multiples?\b/i.exec(s.text);
   const method = book.e.statements.find((x) => x.kind === "terminal-method");
-  if (!hit || !method || /exit multiple/i.test(method.text) || WITHOUT.test(s.text.slice(0, hit.index))) return [];
-  const uses = DCF_USES.test(s.text);
+  if (!method || /exit multiple/i.test(method.text)) return [];
+  // Each mention in its own clause: "the buyout does not use an exit multiple, but the DCF uses an exit multiple".
+  const hits = [...s.text.matchAll(/\bexit(?:[- ]\w+)? multiples?\b/gi)].filter((hit) => !WITHOUT.test(s.text.slice(0, hit.index)));
+  if (!hits.length) return [];
+  const clause = (at: number) => { const from = Math.max(...[...s.text.slice(0, at).matchAll(CLAUSE)].map((m) => m.index + m[0].length), 0); const to = s.text.slice(at).search(CLAUSE_END); return s.text.slice(from, to < 0 ? undefined : at + to); };
+  const uses = hits.some((hit) => DCF_USES.test(clause(hit.index)));
   const buyout = BUYOUT.test(s.text);
   if (buyout && !uses) return [];
   const own = slotsOf(s, book).map((x) => x.atom).find((a) => a?.key === "lbo.exitMultiple");
@@ -153,7 +178,8 @@ export function exitMultiple(s: Reading, book: Book): Found[] {
   if (!own && !said) return [];
   // A sentence that also names perpetuity growth, the buyout or a contrast may be telling the two apart. And evidence from
   // before Dec 22 offered the unused multiple as a fact: there the reader settles it.
-  const plainly = uses && !buyout && !/\bperpetuityGrowth\b|\b(?:not|no|never|unlike|whereas|while|but)\b|n['’]t\b/i.test(s.text) && !book.atoms.has("dcf.exitMultiple");
+  const instead = /\bexit(?:[- ]\w+)? multiples?\b[^,;:]{0,20}\b(?:instead of|rather than|in place of|not)\b[^,;:]{0,15}\bperpetuityGrowth\b/i.test(s.text);
+  const plainly = uses && !buyout && (instead || !/\bperpetuityGrowth\b|\b(?:not|no|never|unlike|whereas|while|but)\b|n['’]t\b/i.test(s.text)) && !book.atoms.has("dcf.exitMultiple");
   return [{ level: plainly ? "block" : "flag", rule: "exit-multiple", keys: [method.key, ...(own ? [own.key] : [])],
     reason: `The DCF uses no exit multiple: its terminal value uses perpetuity growth.${own ? ` This one is the buyout's: ${is(own)}.` : ""}` }];
 }
@@ -162,7 +188,7 @@ export function exitMultiple(s: Reading, book: Book): Found[] {
 
 const METHODS = ["evRevenue", "evEbitda", "evEbit", "priceEarnings"];
 /** "Fall short of bracketing the price", "fail to bracket it". */
-const MISSES = /\b(?:(?:falls?|stops?|comes?) short of|fail(?:s|ed)? to|unable to|hardly|barely|scarcely|rarely|almost|nearly|nowhere near)\s+(?:\w+\s+)?$/i;
+const MISSES = /\b(?:(?:falls?|stops?|comes?) short of|fail(?:s|ed)? to|unable to|(?:insufficient|inadequate|not enough) to|too [\w-]+(?: (?:and|or) [\w-]+)? to|hardly|barely|scarcely|rarely|almost|nearly|nowhere near)\s+(?:\w+\s+)?$/i;
 /** "The share price is bracketed by the peers' range." */
 const AROUND_BY = /\b(?:bracketed|straddled|surrounded) (?:by|between)\b/i;
 const AROUND = /\b(?:brackets?|straddles?|surrounds?|bracketing|straddling|surrounding)\s+/i;

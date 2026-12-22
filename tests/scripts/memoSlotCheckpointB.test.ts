@@ -141,7 +141,8 @@ describe("13. what a figure stands for: no block on a true sentence, no silence 
     ["", "A sponsor earns {lbo.irr.base} at the market price plus the modelled premium."],
     ["", "The sponsor pays the share price plus a premium of {lbo.entryPremium} and earns {lbo.irr.base}."],
     ["", "The sponsor pays the share price plus the modelled premium and earns {lbo.irr.base}."],
-    ["", "The return of {lbo.irr.base} assumes an entry at a discount to the share price."],
+    // The modelled entry is above the share price, so a reader looks at one said to be below it.
+    ["flag", "The return of {lbo.irr.base} assumes an entry at a discount to the share price."],
     ["flag", "A sponsor paying today's price would earn more than {lbo.irr.base}."],
     ["flag", "At the current share price, a sponsor earns {lbo.irr.base}."],
     ["flag", "A sponsor earns {lbo.irr.base} at today's share price."],

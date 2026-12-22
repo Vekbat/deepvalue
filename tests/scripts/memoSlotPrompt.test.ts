@@ -228,8 +228,12 @@ describe("the reviewer's answer", () => {
       expect(settled, JSON.stringify(edit)).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.p1.1", sentence: reviewed.sentences.find((s) => s.id === "s1.p1.1")!.rendered }] });
       expect("result" in settled && wrongEdit(reviewed, { ...settled.result, automatic: settled.automatic })).toBe("deleted");
     }
+    // A heading's question never stands either: code writes the section's topic there.
+    const asked = settle(reviewed, edits({ id: "s1.h", action: "replace", text: "Is the price right?" }));
+    expect(asked).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.h", now: expect.any(String) }] });
+    expect("result" in asked && wrongEdit(reviewed, { ...asked.result, automatic: asked.automatic })).toBe("deleted");
     for (const edit of [
-      { id: "headline", action: "replace", text: "The share price is $400" }, { id: "s1.h", action: "replace", text: "Is the price right?" },
+      { id: "headline", action: "replace", text: "The share price is $400" }, { id: "headline", action: "replace", text: "Is the price right?" },
       { id: "headline", action: "delete", text: null }, { id: "c1", action: "delete", text: null }, { id: "s9.p1.1", action: "delete", text: null },
     ] as const) expect(settle(reviewed, edits(edit)), JSON.stringify(edit)).toMatchObject({ outcome: "failed" });
   });
