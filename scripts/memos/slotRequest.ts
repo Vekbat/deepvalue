@@ -92,6 +92,7 @@ export async function slotCommand([mode, ...rest]: string[]): Promise<number> {
   if (mode === "check") {
     const result = checkAnswer(subject, answer);
     console.log(`${ticker}: ${result.ok ? "passes" : `${result.problems.length} problem(s)`}, ${result.flags.length} flag(s), ${result.words ?? 0} words of its own`);
+    for (const x of result.narrowed ?? []) console.log(`  code took out "${x.words}" @ ${x.where}: "${x.sentence}"`);
     for (const p of result.problems) console.log(`  BLOCK ${p.rule} @ ${p.where}: ${p.detail}${p.sentence ? `\n        "${p.sentence}"` : ""}`);
     for (const f of result.flags) console.log(`  flag  ${f.id}: "${f.sentence}"\n        ${f.reasons.map((r) => `${r.rule}: ${r.reason}`).join("\n        ")}`);
     put(ticker, "draft.json", result);
@@ -109,6 +110,7 @@ export async function slotCommand([mode, ...rest]: string[]): Promise<number> {
   console.log(`${ticker}: ${settled.outcome}`);
   if (settled.outcome === "failed") for (const reason of settled.reasons) console.log(`  ${reason}`);
   else for (const reason of settled.verdict.reasons) console.log(`  ${reason}`);
+  if (settled.outcome !== "rejected") for (const d of settled.automatic) console.log(`  code deleted ${d.id}: "${d.sentence}"\n        ${d.why}`);
   if (!("result" in settled)) return REFUSED;
   put(ticker, "memo.json", settled.result.memo);
   return 0;

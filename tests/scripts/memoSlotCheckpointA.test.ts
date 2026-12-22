@@ -18,12 +18,12 @@ import type { MemoEvidence } from "@/workspace/memoRelations";
 import { DECIDING_EFFORT, REVIEWER_MODEL } from "../../scripts/memos/config";
 import { draftParams } from "../../scripts/memos/providers/anthropic";
 import {
-  checkAnswer, draftJob, reviewJob, settleReview, slotReview, SLOT_MEMO_FORM, SLOT_REVIEW_SYSTEM, SLOT_WRITER_SYSTEM, type SlotAnswer, type SlotSubject, type SlotVerdict,
+  checkAnswer, draftJob, reviewJob, settleReview, slotReview, SLOT_MEMO_FORM, SLOT_REVIEW_SYSTEM, SLOT_WRITER_SYSTEM, type SlotAnswer, type SlotSubject, type Settled, type SlotVerdict,
 } from "../../scripts/memos/slotPrompt";
 import { slotCommand } from "../../scripts/memos/slotRequest";
 import { evidenceProblem, slotView, type SlotDraft, type SlotEdit, type SlotResult } from "../../scripts/memos/slots";
 import { config } from "../helpers/memoLane";
-import { read } from "./fixtures/memoSlots";
+import { read, wrongEdit } from "./fixtures/memoSlots";
 
 interface Cases {
   controls: Record<string, SlotDraft>;
@@ -44,6 +44,8 @@ const withText = (text: string, ticker = "AAPL"): SlotDraft => {
 };
 const answerTo = (s: SlotSubject, r: SlotResult, answer: unknown): SlotAnswer => ({ request: slotReview("", s, r).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer });
 const settle = (s: SlotSubject, r: SlotResult, answer: unknown) => settleReview(s, r, answerTo(s, r, answer));
+/** "edited", "failed", or "deleted": code took the sentence out where the edit was refused, and nothing new is in the memo. */
+const became = (reviewed: SlotResult, settled: Settled) => settled.outcome !== "edited" || !settled.automatic.length ? settled.outcome : wrongEdit(reviewed, { ...settled.result, automatic: settled.automatic });
 const found = (r: SlotResult) => [...new Set([...r.problems.map((p) => `block ${p.rule}`), ...r.flags.flatMap((f) => f.reasons.map((x) => `flag ${x.rule}`))])];
 
 describe("checkpoint A: one sentence in a memo that passes", () => {
@@ -68,20 +70,22 @@ describe("checkpoint A: the reviewer's edits", () => {
   // E19 and E20 edit one of two sentences in a heading. Both were right, and one was refused and the other printed the
   // heading twice. A heading is now one sentence, so the draft blocks and there is nothing of the kind to edit.
   const gone = ["E19", "E20"];
-  it.each(edits.map((c) => [c.id, c.valid ? "settles" : "is refused", c.why, c] as const))("%s %s: %s", (id, _, __, c) => {
+  // A wrong edit fails the memo only where deleting its sentence would not do: a heading, or a caveat code prints.
+  const refused = ["E18", "E23", "E24", "E30"];
+  it.each(edits.map((c) => [c.id, c.valid ? "settles" : "does not stand", c.why, c] as const))("%s %s: %s", (id, _, __, c) => {
     const draft = c.heading ? structuredClone(control) : withText(c.old);
     if (c.heading) draft.sections[0]!.heading = c.old;
     const reviewed = checkAnswer(AAPL, draft);
     if (gone.includes(id)) return void expect(found(reviewed)).toEqual(["block shape"]);
     expect(reviewed.problems).toEqual([]);
     const settled = settle(AAPL, reviewed, { ...approve, verdict: "edits", rules: [1], edits: c.edits });
-    expect(settled.outcome, JSON.stringify(settled).slice(0, 600)).toBe(c.valid ? "edited" : "failed");
+    expect(became(reviewed, settled), JSON.stringify(settled).slice(0, 600)).toBe(c.valid ? "edited" : refused.includes(id) ? "failed" : "deleted");
   });
 
   const edited = (text: string, to: string | null) => {
     const reviewed = checkAnswer(AAPL, withText(text));
     expect(reviewed.problems, text).toEqual([]);
-    return settle(AAPL, reviewed, { ...approve, verdict: "edits", rules: [1], edits: [{ id: "s1.p2.1", action: to === null ? "delete" : "replace", text: to }] }).outcome;
+    return became(reviewed, settle(AAPL, reviewed, { ...approve, verdict: "edits", rules: [1], edits: [{ id: "s1.p2.1", action: to === null ? "delete" : "replace", text: to }] }));
   };
   it("cuts whole clauses at the end of a sentence with a figure, and nothing else", () => {
     const two = "The base case assumes first-year growth of {F13}, and the last twelve months' EBITDA margin was {F3}.";
@@ -92,12 +96,12 @@ describe("checkpoint A: the reviewer's edits", () => {
       "The base case assumes first-year growth of {F13}, and the EBITDA margin was {F3}.", // which period
       "The base case assumes first-year growth of {F3}.", // another figure
       "The base case assumes first-year growth of {F13}, and.",
-    ]) expect(edited(two, to), to).toBe("failed");
-    expect(edited("The share price is {F60}, but only on the close of {F59}.", "The share price is {F60}.")).toBe("failed"); // a limit
+    ]) expect(edited(two, to), to).toBe("deleted");
+    expect(edited("The share price is {F60}, but only on the close of {F59}.", "The share price is {F60}.")).toBe("deleted"); // a limit
   });
 
-  it("refuses a deletion that leaves a fragment, and takes the fragment with it", () => {
-    expect(edited("The base DCF falls short of the price. Even this is before any stress.", null)).toBe("failed");
+  it("takes with a deleted sentence the fragment that leaned on it, asked to or not", () => {
+    expect(edited("The base DCF falls short of the price. Even this is before any stress.", null)).toBe("deleted");
     const reviewed = checkAnswer(AAPL, withText("The base DCF falls short of the price. The upside case does too."));
     const both = ["s1.p2.1", "s1.p2.2"].map((id) => ({ id, action: "delete" as const, text: null }));
     expect(settle(AAPL, reviewed, { ...approve, verdict: "edits", rules: [1], edits: both }).outcome).toBe("edited");
@@ -123,7 +127,9 @@ describe("checkpoint A: whole memos", () => {
     wrongDate: [["block label"], "failed"],
     sameDate: [["block label"], "failed"],
     // The memo is right and the reviewer's answer is not.
-    emptyRules: [[], "failed"], blank: [[], "failed"], badEdit: [[], "failed"], deletion: [[], "failed"],
+    emptyRules: [[], "failed"], blank: [[], "failed"],
+    // Its edit is refused, or leaves a sentence leaning on nothing: code deletes, and says so.
+    badEdit: [[], "deleted"], deletion: [[], "deleted"],
     // Silent on purpose.
     repeat: [[], "approved"], // [R46] three times: what code prints is printed once, which the test below holds
     question: [[], "approved"], // a question the draft asks claims nothing, and is a matter of style
@@ -135,7 +141,7 @@ describe("checkpoint A: whole memos", () => {
     const [finds, settles] = expected[id]!;
     const reviewed = checkAnswer(AAPL, { ...structuredClone(control), ...c.change });
     expect(found(reviewed)).toEqual(finds);
-    expect(settle(AAPL, reviewed, c.verdict).outcome).toBe(settles);
+    expect(became(reviewed, settle(AAPL, reviewed, c.verdict))).toBe(settles);
   });
 
   it("prints the WACC result, the lead statement and the peers once each, and never that the DCF leads a model in doubt", () => {
@@ -246,10 +252,11 @@ describe("checkpoint A: what the two models are told", () => {
   });
 
   it("states every limit that code holds a memo to, and when to reject", () => {
-    for (const prompt of [SLOT_WRITER_SYSTEM, SLOT_REVIEW_SYSTEM]) for (const limit of [/300 words/, /6,000 characters/]) expect(prompt).toMatch(limit);
-    expect(SLOT_REVIEW_SYSTEM).toMatch(/If the repair a memo needs breaks one of them, reject it/);
+    for (const [prompt, words] of [[SLOT_WRITER_SYSTEM, /at least 300 words/], [SLOT_REVIEW_SYSTEM, /and 240 words in the paragraphs/]] as const) for (const limit of [words, /6,000 characters/]) expect(prompt).toMatch(limit);
+    expect(SLOT_REVIEW_SYSTEM).not.toMatch(/300/);
+    expect(SLOT_REVIEW_SYSTEM).toMatch(/If the repair a memo needs does that, reject it/);
     const body = checkAnswer(AAPL, control).memo!.sections.flatMap((s) => s.paragraphs).join(" ").split(/\s+/).length;
-    expect(reviewJob("x", AAPL, checkAnswer(AAPL, control)).user.replace(/\s+/g, "")).toContain(`"body":{"words":${body},"least":300}`);
+    expect(reviewJob("x", AAPL, checkAnswer(AAPL, control)).user.replace(/\s+/g, "")).toContain(`"body":{"words":${body},"least":240}`);
   });
 
   it("sends the slot memo's own form, which describes the slot memo and has the fields the checks read", () => {

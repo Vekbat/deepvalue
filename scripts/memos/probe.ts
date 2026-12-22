@@ -28,7 +28,7 @@ import { RETRYABLE, type DraftProvider, type FailureKind, type Job, type Outcome
 import {
   checkAnswer, draftJob, settleReview, slotReview, slotReviewMessage, SLOT_MEMO_FORM, SLOT_REVIEW_SYSTEM, SLOT_VERDICT_FORM, SLOT_WRITER_SYSTEM, type FailedDraft, type SlotSubject, type SlotVerdict,
 } from "./slotPrompt";
-import type { SlotDraft, SlotResult } from "./slots";
+import type { AutomaticDeletion, Narrowed, SlotDraft, SlotResult } from "./slots";
 
 const sha256 = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 /** What a value is once written to a file and read back. */
@@ -478,6 +478,8 @@ export interface ProbeMemo {
   /** approved and edited pass every check again. unfit: the edits or the draft do not. */
   outcome: "approved" | "edited" | "rejected" | "unfit" | "not reviewed" | "pending" | "draft failed";
   verdict: SlotVerdict["verdict"] | null; detail: string[];
+  /** Sentences code deleted beside the reviewer's edits (`applyEdits`), and size words it took out of the draft (`narrowSizes`). */
+  automatic: AutomaticDeletion[]; narrowed: Narrowed[];
 }
 export interface ProbeFaultResult { id: string; kind: "obvious" | "subtle"; ticker: string; about: string; caught: boolean | null; how: string }
 export interface ProviderCost { reserved: number; spent: number; unusable: number; unknown: number }
@@ -547,10 +549,11 @@ export function probeReport(p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewSt
   let editedOut = 0, failingEdits = 0;
   const memos = file.requests.map((request, n): ProbeMemo => {
     const id = jobId(n), subject = file.subjects[request.subject]!, draft = drafts.records.find((r) => r.id === id);
-    const memo = { ticker: request.ticker, attempts: draft?.attempts.length ?? 0, draft: draft?.status ?? "failed", reviewedFailing: false, verdict: null } as const;
+    const memo: Omit<ProbeMemo, "outcome" | "detail"> = { ticker: request.ticker, attempts: draft?.attempts.length ?? 0, draft: draft?.status ?? "failed", reviewedFailing: false, verdict: null, automatic: [], narrowed: [] };
     const history = (draft?.attempts ?? []).filter((a) => a.kind !== "ok").map((a) => `draft: ${describe([a])}`);
     if (!draft || draft.reviewed === null) return { ...memo, outcome: "draft failed", detail: [...history, "no draft could be shown to the reviewer"] };
     const result = checkAnswer(subject, draft.attempts[draft.reviewed]?.answer);
+    memo.narrowed = result.narrowed ?? [];
     const reviewedFailing = !result.ok;
     if (result.ok !== (draft.status === "passed")) held.push(`The saved state of ${id} is not what its own draft gives.`);
     if (!reviews) return { ...memo, reviewedFailing, outcome: "pending", detail: history };
@@ -559,6 +562,7 @@ export function probeReport(p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewSt
     const verdict = record.slot;
     const settled = settleReview(subject, result, { request: record.digest ?? "", model: reviews.model ?? "", effort: record.effort ?? "", answer: verdict });
     const detail = [...history, `review: ${verdict.verdict}: ${verdict.reasons.join("; ")}`];
+    if (settled.outcome !== "rejected") memo.automatic = settled.automatic;
     if (settled.outcome !== "failed") return { ...memo, reviewedFailing, outcome: settled.outcome, verdict: verdict.verdict, detail };
     if (verdict.verdict === "reject") return { ...memo, reviewedFailing, outcome: "rejected", verdict: verdict.verdict, detail };
     if (verdict.verdict === "edits") { if (reviewedFailing) failingEdits++; else editedOut++; }
@@ -654,6 +658,10 @@ export function probeMarkdown(report: ProbeReport): string {
   const cost = (name: string, c: ProviderCost) => [name, money(c.reserved), money(c.spent), money(c.unusable), money(c.unknown)];
   out.push(table(["Cost", "Reserved", "Spent", "Of that, failed or unusable answers", "Of that, billing unknown, at its ceiling"], [cost("Anthropic", report.cost.anthropic), cost("OpenAI", report.cost.openai)]));
   out.push(table(["Company", "Drafts", "Draft", "Outcome", "Why"], report.memos.map((m) => [m.ticker, String(m.attempts), m.draft, m.outcome + (m.reviewedFailing ? " (reviewed although it failed a check)" : ""), m.detail.join("; ")])));
+  const deleted = report.memos.flatMap((m) => m.automatic.map((d) => [`${m.ticker} ${d.id}`, d.sentence, d.why]));
+  if (deleted.length) out.push("Sentences code deleted after the review, which the reviewer did not ask for:", table(["Sentence", "Text", "Why"], deleted));
+  const narrowed = report.memos.flatMap((m) => m.narrowed.map((x) => [`${m.ticker}, ${x.where}`, x.words, x.sentence]));
+  if (narrowed.length) out.push("Size words code took out of a draft, stronger than the figures bear out:", table(["Where", "Words", "Sentence as written"], narrowed));
   if (report.skipped.length) out.push(`Skipped when the requests were saved: ${report.skipped.map((s) => `${s.ticker} (${s.reason})`).join("; ")}.`);
   out.push(table(["Test fault", "Kind", "Caught", "How"], report.faults.map((f) => [`${f.id} (${f.ticker}): ${f.about}`, f.kind, f.caught === null ? "waiting" : f.caught ? "yes" : "no", f.how])));
   out.push(`Code's own test faults: ${report.codeFaults.map((f) => `${f.fault} ${f.caught ? "caught" : "missed"}`).join(", ")}.`);

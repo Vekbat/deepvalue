@@ -290,6 +290,21 @@ describe("a verdict counts for its own request only", () => {
     expect(probeReport(p, drafts, reviews)).toMatchObject({ verdict: "go", held: [] });
   });
 
+  it("reports what code changed without being asked: a deletion for a refused replacement, a size word taken from a draft", async () => {
+    const strong = "The base-case final-year EBITDA margin of {F17} is well below the LTM EBITDA margin of {F3} [R7].";
+    const p = planned(), { drafts } = await draftAll(p, (t) => (t === "XXB" ? withSentence(strong) : null));
+    const good = goodReviewer(p.file!);
+    const { reviews } = await reviewAll(p, drafts, (id) => (id === "m001" ? editing({ id: "s4.p1.1", action: "replace", text: "Is revenue growth the figure to watch?" }) : good(id)));
+    const a = memo(p, drafts, reviews, "XXA"), b = memo(p, drafts, reviews, "XXB");
+    expect(a).toMatchObject({ outcome: "edited", narrowed: [], automatic: [{ id: "s4.p1.1", why: expect.stringContaining("Its replacement was refused") }] });
+    expect(b).toMatchObject({ outcome: "approved", attempts: 1, automatic: [], narrowed: [{ where: "section 3 paragraph 2", words: "well" }] });
+    const report = probeReport(p, drafts, reviews), text = probeMarkdown(report);
+    expect(text).toContain("Sentences code deleted after the review, which the reviewer did not ask for:");
+    expect(text).toContain("| XXA s4.p1.1 | The figure to watch is reported revenue growth in the next annual report. |");
+    expect(text).toContain("| XXB, section 3 paragraph 2 | well |");
+    expect(probeMarkdown(probeReport(p, (await draftAll(p)).drafts, null))).not.toContain("Sentences code deleted");
+  });
+
   it("fails only the memo whose answer is missing, doubled, cut off, another model's or at another effort", async () => {
     const p = planned(), { drafts } = await draftAll(p);
     const { reviews } = await reviewAll(p, drafts, undefined, (rows) => {

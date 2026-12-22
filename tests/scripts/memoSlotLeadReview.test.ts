@@ -51,7 +51,7 @@ describe("the lead's 30 wrong sentences", () => {
     ["flag reversed", "The peer values cluster above the share price [R34]."],
     ["block comparison", "All but one valuation range sit below the share price [R27]."],
     ["block offer-value", "The deals' median offer premium of {F43} shows the shares are worth {F45}."],
-    ["block label", "The DCF uses an exit multiple of {F47}."],
+    ["block label, flag exit-multiple", "The DCF uses an exit multiple of {F47}."],
     ["flag label", "The forecast runs for {F31} years."],
     ["block reversed", "The base case expects growth to accelerate from {F13} to {F12}."],
     ["block label", "With {F31} peers the median is dependable."],

@@ -170,16 +170,19 @@ const RATE_MOVES = new RegExp(String.raw`\brate(?:Higher|Lower)\b|\b(?:higher|lo
 const RATE_WEIGHT = /\b(?:WACC|discount[- ]rate|cost of capital)\b[^.;,‹]{0,25}\b(?:(?:barely|hardly|scarcely) (?:matters?|counts?|changes?|moves?)|(?:does not|doesn['’]t) (?:matter|count)|matters? little|is (?:irrelevant|immaterial|minor|beside the point))\b/i;
 const RATE_WORD = /\brate(?:Higher|Lower)\b|\bWACC\b|\bdiscount(?:ing|[- ]rates?)?\b|\bcost of capital\b/i;
 const GAP_WORD = new RegExp(String.raw`\b(?:${GAP}|premium|short of)\b`, "i");
+/** "A cheaper cost of capital helps the case", "a lower discount rate moves the value": the result again, with no figure. */
+const RATE_HELPS = /\b(?:helps?|hurts?|lifts?|raises?|moves?|lowers?|supports?|improves?|adds? to|narrows?|cuts?|reduces?)\s+(?:\w+\s+){0,2}?(?:values?|valuation|case|DCF|estimate|shares|answer|result|picture)\b/i;
 
 /**
  * The WACC result has one place, its citation standing alone, which code prints. A sentence that cites it, or says
  * what a change in the rate does to the gap, puts it in words nobody computed: the reader deletes it.
  */
-function waccProse({ text, cites }: Reading, book: Book): Found[] {
+function waccProse({ text, slots, cites }: Reading, book: Book): Found[] {
   const tested = book.e.relations.find((r) => r.explains);
   // Cited beside others by a sentence that never mentions the rate, it is one citation too many and no claim.
   const cited = !!tested && cites.includes(tested.key) && (cites.length === 1 || RATE_WORD.test(text));
-  if (!cited && !(RATE_MOVES.test(text) && GAP_WORD.test(text)) && !RATE_WEIGHT.test(text)) return [];
+  const helps = RATE_MOVES.test(text) && RATE_HELPS.test(text) && !slots.some((key) => key.startsWith("dcf.value.wacc"));
+  if (!cited && !helps && !(RATE_MOVES.test(text) && GAP_WORD.test(text)) && !RATE_WEIGHT.test(text)) return [];
   return [flag("wacc", "Says in its own words what the discount rate does to the gap. " + (tested ? "The result stands only as its citation alone, which code prints: delete this sentence unless it says something else." : "Nothing in the evidence tests that."), tested ? [tested.key] : [])];
 }
 

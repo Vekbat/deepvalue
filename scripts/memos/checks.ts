@@ -493,18 +493,18 @@ interface Unsupported { figure: string; spelled: boolean; problem: Problem }
 
 /**
  * What is wrong with a memo's shape as it would publish. The slot checks (slots.ts) hold a rendered memo to this same
- * function, so a memo they pass, an edited one included, cannot fail here for its shape or length.
+ * function. A slot memo its reviewer has edited may be shorter (`least`): it lost only what the review took out.
  */
-export function shapeProblems(memo: Memo): string[] {
+export function shapeProblems(memo: Memo, least: { paragraphs: number; words: number } = { paragraphs: PARAGRAPHS, words: MIN_WORDS }): string[] {
   const problems: string[] = [];
   const all = parts(memo);
   if (all.some((text) => !text.trim())) problems.push("An empty headline, heading, paragraph or caveat");
   if (memo.sections.length !== SECTIONS) problems.push(`${memo.sections.length} sections, not ${SECTIONS}`);
-  if (memo.sections.some((s) => s.paragraphs.length !== PARAGRAPHS)) problems.push(`A section without exactly ${PARAGRAPHS} paragraphs`);
+  if (memo.sections.some((s) => s.paragraphs.length < least.paragraphs || s.paragraphs.length > PARAGRAPHS)) problems.push(least.paragraphs === PARAGRAPHS ? `A section without exactly ${PARAGRAPHS} paragraphs` : `A section without ${least.paragraphs} to ${PARAGRAPHS} paragraphs`);
   if (!memo.caveats.length) problems.push("No caveats");
   if (memo.caveats.length > MAX_CAVEATS) problems.push(`${memo.caveats.length} caveats, over ${MAX_CAVEATS}`);
   const body = memo.sections.flatMap((s) => s.paragraphs).join(" ").trim().split(/\s+/).length;
-  if (body < MIN_WORDS) problems.push(`${body} words in the sections, under ${MIN_WORDS}`);
+  if (body < least.words) problems.push(`${body} words in the sections, under ${least.words}`);
   const words = memoText(memo).trim().split(/\s+/).length;
   if (words > MAX_WORDS) problems.push(`${words} words, over ${MAX_WORDS}`);
   const length = all.join("\n").length;

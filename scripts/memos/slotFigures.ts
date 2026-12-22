@@ -26,6 +26,8 @@ export interface Finding<R extends string = string> {
   reason: string;
   /** Facts, relations and statements a reader needs beside the sentence. */
   keys?: string[];
+  /** A size word stronger than the relation's between two slots, where dropping it leaves the claim true: "well below". */
+  narrow?: { words: string; at: number };
 }
 
 /** One sentence as the checks read it: citations removed, slot i written ‹i›. */
@@ -107,6 +109,7 @@ const FIXED: Record<string, Traits> = {
   "dcf.enterpriseValue": { measure: ["enterprise"], source: ["dcf"], case: ["base"] },
   "dcf.terminalGrowth": { measure: ["perpetuity", "growth"], source: ["dcf"], time: ["every"] }, "dcf.terminalShare": { measure: ["terminal", "enterprise", "value"], source: ["dcf"], case: ["base"] },
   "dcf.wacc": { measure: ["wacc"], source: ["dcf"], time: ["every"] }, "dcf.taxRate": { measure: ["tax"], time: ["every"] }, "dcf.exitMultiple": { measure: ["exit"], source: ["dcf"], stat: [] },
+  "lbo.entryPremium": { measure: ["entry", "price"], source: ["lbo"], method: ["premium"], stat: [] },
   "dcf.industrialDebt": { measure: ["debt"] }, "dcf.industrialCash": { measure: ["cash"] }, "dcf.financeArm.ebitdaShare": { measure: ["ebitda", "revenue"], time: ["every"] },
   "lbo.entryMultiple": { measure: ["entry"], source: ["lbo"], stat: [] }, "lbo.exitMultiple": { measure: ["exit"], source: ["lbo"], stat: [] }, "lbo.moic": { measure: ["moic", "return"], source: ["lbo"], stat: [] },
   "lbo.enterpriseValue": { measure: ["enterprise"], source: ["lbo", "deals"] }, "lbo.largestDone": { measure: ["enterprise"], source: ["lbo", "deals"] },
@@ -455,7 +458,10 @@ function place(a: NumberAtom, b: NumberAtom, c: NumberAtom | undefined, dir: Dir
   const relation = relate(a, b);
   if (!relation) return "loose";
   const gap = relation.direction === "level" ? "close" : relation.size;
-  const sized = (want: "close" | "wide"): Verdict => (gap === want ? "yes" : gap === "clear" || gap === null ? "loose" : "no");
+  // A gap's size is its share of the reference, and the evidence may make the comparison from the other side: "the DCF
+  // is well below the price" is as true as "the price is well above the DCF", whichever of the two is over a quarter.
+  const back = relate(b, a)?.size;
+  const sized = (want: "close" | "wide"): Verdict => (gap === want || (gap === "clear" && back === want) ? "yes" : gap === "clear" || gap === null ? "loose" : "no");
   if (dir === "level") return relation.direction === "level" ? "yes" : gap === "close" ? "loose" : "no";
   if (dir === "near") return sized("close");
   if (dir === "far") return sized("wide");
@@ -470,7 +476,7 @@ const worst = (all: Verdict[]): Verdict => (all.includes("no") ? "no" : all.incl
 export function comparisons(s: Reading, earlier: Reading | null, book: Book, used: Set<string>): Finding<FigureRule>[] {
   if (/\?\s*$/.test(s.text)) return [];
   const found: Finding<FigureRule>[] = [];
-  const add = (level: Level, rule: FigureRule, reason: string, keys: string[] = []) => { found.push({ level, rule, reason, keys: [...new Set(keys)].slice(0, 6) }); };
+  const add = (level: Level, rule: FigureRule, reason: string, keys: string[] = [], narrow?: Finding["narrow"]) => { found.push({ level, rule, reason, keys: [...new Set(keys)].slice(0, 6), ...(narrow ? { narrow } : {}) }); };
   const atomAt = (i: string): NumberAtom | null => { const a = book.atoms.get(s.slots[Number(i)]!); return isFigure(a) ? a : null; };
   const price = numberAtoms(book).find((a) => a.key === "market.price");
   // An aside, in brackets or ", with a range of ‹1› to ‹2›,", is read on its own, and the sentence as if it were not there.
@@ -684,7 +690,12 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     // A name that fits several facts settles nothing unless they agree.
     const open = [left, right].some((side) => !side.slotted && !side.range && !side.sure && side.atoms.length > 1) && new Set(each).size > 1;
     const verdict = open ? "loose" : !negated ? worst(each) : size && worst(each) === "yes" ? "loose" : flip(worst(each));
-    if (verdict === "loose") return loose();
+    if (verdict === "loose") {
+      // Only the size word goes too far: without it the figures bear the sentence out.
+      const word = size && !negated && !open && left.slotted && right.slotted && (CLOSE_BEFORE.exec(near) ?? WIDE_BEFORE.exec(near));
+      const plainly = word && left.atoms.every((x) => members(right!).every(([y, z]) => place(x, y, z, p.dir, null) === "yes"));
+      return loose(plainly ? { words: word[0].trim(), at: at - lead.length + word.index } : undefined);
+    }
     if (verdict === "no") {
       const turned = ["above", "below"].includes(p.dir) && left.atoms.some((x) => members(right).some(([y, z]) => place(x, y, z, p.dir, null) === "no"));
       // "Comes near": how near is a matter of judgement.
@@ -706,7 +717,7 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
       const own = concerns(cited[0]!, book);
       return cited[0]!.subject === one.atoms[0]!.key && others.atoms.every((x) => own.has(x.key)) && (one.sure || isIssuer(words));
     }
-    function loose() { add("flag", "comparison", `${claim} is not settled by the figures, or not sized as the evidence sizes it: ${all.slice(0, 5).map((x) => `${x.phrase} is ${x.text}`).join("; ")}.`, keys); }
+    function loose(narrow?: Finding["narrow"]) { add("flag", "comparison", `${claim} is not settled by the figures, or not sized as the evidence sizes it: ${all.slice(0, 5).map((x) => `${x.phrase} is ${x.text}`).join("; ")}.`, keys, narrow); }
     /** Whether a relation cited with the comparison is about its two sides. */
     function beside(one: NumberAtom, others: NumberAtom[]) {
       const cited = sure ? s.cites.map((k) => book.relations.get(k)).filter((r): r is Relation => !!r) : [];
@@ -773,6 +784,33 @@ const TITLE_NAMES: [("price" | "dcf" | "peers" | "deals" | "lbo" | "other"), Reg
 type TitleSide = { is: "price" | "other"; sure: boolean } | { is: "set"; sure: boolean; most: boolean; members: [NumberAtom, NumberAtom?][] };
 
 /**
+ * The relations that bear on what a headline names, the closest first: it cites none, so its reader is given them. On a
+ * margin or growth it names, those between the sides it names; else those that place the share price.
+ */
+export function bearing(text: string, book: Book, most = 5): string[] {
+  const names = named(text);
+  const has = (pattern: RegExp) => pattern.test(text);
+  const sides: [boolean, RegExp][] = [
+    [has(/\b(?:price|quote|market|shares|stock)\b|\bimpliedBy\b/i), /^(?:market\.|dcf\.implied\.)/],
+    [has(/\b(?:base|forecasts?|DCF|cash[- ]flows?|model\w*|assum\w+|upside|downside)\b/i), /^dcf\.(?:margin|growth|value)\./],
+    [has(/\b(?:latest|current|today['’]s|trailing|recent|last twelve months|LTM|now)\b/i), /^company\./],
+    [has(/\b(?:history|historical|record|average|past)\b/i), /^history\./],
+    ...(["peers", "deals", "lbo"] as const).map((area): [boolean, RegExp] => [!!names.source?.includes(area) || (area === "peers" && !!names.method && !names.source), new RegExp(`^${area}\\.`)]),
+  ];
+  const about: string[] = names.measure?.filter((m) => m === "margin" || m === "growth") ?? [];
+  const ranked = book.e.relations.filter((r) => r.kind === "compare" || r.kind === "range").flatMap((r) => {
+    const ends = [r.subject, r.reference[0]!];
+    const own = about.includes(traitsOf(r.subject).measure?.[0] ?? "");
+    const placed = r.subject === "market.price" && (!about.length || ends[1] === "dcf.value.base");
+    const hits = ends.filter((key) => sides.some(([said, area]) => said && area.test(key))).length;
+    if (!(own ? hits : placed && hits === 2)) return [];
+    const method = names.method && ends[1]!.startsWith("peers.") ? (names.method.some((m) => ends[1]!.includes(`.${m}.`)) ? 1 : -1) : 0;
+    return [{ key: r.key, rank: hits * 2 + (own ? 2 : 0) + method + (ends.some((key) => /\.(?:base|final|median)$/.test(key)) ? 1 : 0) }];
+  });
+  return ranked.sort((x, y) => y.rank - x.rank).slice(0, most).map((x) => x.key);
+}
+
+/**
  * A headline or heading has no slot and no citation, so `comparisons` has little to hold on to: this reads which side of
  * the DCF, the peers or the buyout prices it puts the share price on. "The DCF" is the base case and "peers" their
  * medians. What the figures contradict blocks, for only the writer can turn a headline round. In a headline
@@ -824,7 +862,7 @@ export function titleComparisons({ text: whole }: Reading, book: Book, issuer: {
       const reason = `"${way.words}": a headline cites nothing, and code cannot confirm this comparison. Check it against the relations.`;
       // "Growth near its opening pace" gives no side to be wrong about.
       const vague = way.dir === "far" ? left?.is !== "price" && !/^reach/i.test(way.words) : !["above", "below"].includes(way.dir) && ![left, ...parts].some((x) => x?.is === "price");
-      if (strict && !vague && !found.some((f) => f.reason === reason)) found.push({ level: "flag", rule: "comparison", reason, keys: price ? [price.key] : [] });
+      if (strict && !vague && !found.some((f) => f.reason === reason)) found.push({ level: "flag", rule: "comparison", reason, keys: [...(price ? [price.key] : []), ...bearing(text, book)] });
     };
     if (/^between$/i.test(way.words)) {
       const [one, two] = parts;
