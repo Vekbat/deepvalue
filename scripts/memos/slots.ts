@@ -334,8 +334,8 @@ interface Sentence extends SlotSentence {
   alone: string[];
 }
 
-/** A full stop here ends no sentence: "A. O. Smith", "U.S.", "Inc.". */
-const ABBREVIATED = /(?:\b[A-Z]|\b(?:Inc|Corp|Co|Ltd|vs|No|St|Mr|Ms|Dr|approx|incl|e\.g|i\.e))\.$/;
+/** A full stop here ends no sentence: "A. O. Smith", "U.S.", "Inc.". The one after "P / E" does. */
+const ABBREVIATED = /(?:(?<!\/ ?)\b[A-Z]|\b(?:Inc|Corp|Co|Ltd|vs|No|St|Mr|Ms|Dr|approx|incl|e\.g|i\.e))\.$/;
 
 /** A stop inside a name, while the text is split: characters no draft may hold (`ALLOWED`). */
 const MASKS: Record<string, string> = { "!": "\uE000", "?": "\uE001", ".": "\uE002" };

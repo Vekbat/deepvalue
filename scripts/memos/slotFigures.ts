@@ -372,7 +372,13 @@ interface Side {
   slotted?: boolean;
 }
 /** "Every", "both", "all but one", "three of": whether so many of the set on the claimed side bears it out. */
-interface Count { label: string; holds: (on: number) => boolean; exception?: string }
+interface Count {
+  label: string;
+  holds: (on: number, of: number) => boolean;
+  exception?: string;
+  /** Where the words do not say whose set it is, the sets they could mean instead. */
+  readings?: [string, string?][][];
+}
 
 /** Figures a sentence can compare: not a year count, a sample size or the cap above which a multiple is left out. */
 export const isFigure = (a: Atom | null | undefined): a is NumberAtom => !!a && !["date", "years", "count"].includes(a.unit) && !a.key.endsWith("meaningfulCap");
@@ -413,7 +419,7 @@ const SET = /^\s*(?:(?:the|its|their|these|those|of|per|two|three|four|five|peer
 const SET_NOUN = /\b(?:peers|comparables|cases?|scenarios?|values?|valuations?|medians?|share|(?:quartile)?ranges?|bands?|multiples?|benchmarks?|sponsorPrices?)['’]?[\s,]*(?:(?:and|or)\b[\s,]*)?$/i;
 
 /** The set a quantifier counts over: atoms, or pairs of range ends. */
-function family(words: string, book: Book): { label: string; members: [string, string?][] } | null {
+function family(words: string, book: Book): { label: string; members: [string, string?][]; readings?: [string, string?][][] } | null {
   const has = (key: string) => book.atoms.has(key);
   const ranges = (area: string) => VALUES.map((m): [string, string] => [`${area}.${m}.value.low`, `${area}.${m}.value.high`]).filter(([a, b]) => has(a) && has(b));
   const medians = VALUES.map((m): [string] => [`peers.${m}.value.median`]).filter(([k]) => has(k));
@@ -423,7 +429,10 @@ function family(words: string, book: Book): { label: string; members: [string, s
   if (/\b(?:ranges?|bands?|quartileRange)\b/i.test(words)) {
     const of = (source: string) => !names.source || names.source.includes(source);
     const dcf: [string, string][] = of("dcf") && cases.length ? [["dcf.value.downside", "dcf.value.upside"]] : [];
-    return { label: names.source ? `${names.source.join(" and ")} ranges` : "ranges", members: [...dcf, ...(of("peers") ? ranges("peers") : []), ...(of("deals") ? ranges("deals") : [])] };
+    return {
+      label: names.source ? `${names.source.join(" and ")} ranges` : "ranges", members: [...dcf, ...(of("peers") ? ranges("peers") : []), ...(of("deals") ? ranges("deals") : [])],
+      ...(names.source ? {} : { readings: [ranges("peers"), ranges("deals")].filter((set) => set.length > 1) }),
+    };
   }
   if (/\bcentral\b|\bbenchmarks?\b/i.test(words)) return { label: "central values", members: [["dcf.value.base"], ...medians] };
   if (names.source && names.source.length > 1) return null;
@@ -557,7 +566,7 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     const after = text.slice(q[0].length).split("‹")[0]!;
     const phrase = SET.exec(after)![0];
     const over = after.slice(phrase.length);
-    let set = SET_NOUN.test(phrase) && !(whole ? /\w/ : /^(?:except|excluding|other than|apart from|save|bar)\b/i).test(over) ? family(phrase, book) : null;
+    let set: ReturnType<typeof family> = SET_NOUN.test(phrase) && !(whole ? /\w/ : /^(?:except|excluding|other than|apart from|save|bar)\b/i).test(over) ? family(phrase, book) : null;
     if (set && said && said !== set.members.length) {
       // "Both quartile ranges: ‹1› to ‹2› on ... and ‹3› to ‹4› on ...": the ranges it goes on to give.
       const given = [...rest.matchAll(/‹(\d+)› to ‹(\d+)›/g)].map((m): [string, string] => [s.slots[Number(m[1])]!, s.slots[Number(m[2])]!]);
@@ -565,9 +574,8 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     }
     const atoms = set?.members.flat().map((k) => book.atoms.get(k!)).filter(isFigure) ?? [];
     if (!set || !atoms.length) return null;
-    const n = set.members.length;
-    const holds = butOne ? (on: number) => on === n - 1 : none ? (on: number) => on === 0 : most ? (on: number) => on > n / 2 : some ? (on: number) => on === (COUNTS[some.toLowerCase()] ?? 1) : (on: number) => on === n;
-    return { atoms, range: set.members[0]!.length === 2, sure: true, count: { label: set.label, holds, ...(butOne ? { exception: rest } : {}) } };
+    const holds: Count["holds"] = butOne ? (on, n) => on === n - 1 : none ? (on) => on === 0 : most ? (on, n) => on > n / 2 : some ? (on) => on === (COUNTS[some.toLowerCase()] ?? 1) : (on, n) => on === n;
+    return { atoms, range: set.members[0]!.length === 2, sure: true, count: { label: set.label, holds, ...(set.readings ? { readings: set.readings } : {}), ...(butOne ? { exception: rest } : {}) } };
   }
 
   /** The figure or figures just after the phrase. */
@@ -655,12 +663,17 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
       const dir = right.count ? p.dir : p.dir === "above" ? "below" : p.dir === "below" ? "above" : p.dir;
       const each = against.map(([x, y]) => place(one, x, y, dir, size));
       const off = against.filter((_, i) => each[i] === "no").map(([x]) => x);
-      let holds = counted.holds(against.length - off.length);
+      let holds = counted.holds(against.length - off.length, against.length);
       if (holds && counted.exception && off.length === 1) {
         const named_ = [...counted.exception.matchAll(SLOT_MARK)].map((m) => atomAt(m[1]!)?.key);
         holds = named_.length ? named_.includes(off[0]!.key) : !clashes(named(counted.exception.replace(/^[^,—:(]*/, "")), traitsOf(off[0]!.key), ["case", "method"]).length;
       }
-      if (holds === negated) return add(sure ? "block" : "flag", "comparison", `The figures do not bear out this count: of the ${against.length} ${counted.label}, ${phrase(one)} is ${dir} ${against.length - off.length}${off.length ? `, and not ${off.map(phrase).join(" or ")}` : ""}.`, [one.key, ...off.map((x) => x.key)]);
+      // "Every quartile range", after a sentence about the peers: true of the peers' ranges, so a reader settles whose.
+      const reads = (counted.readings ?? []).some((set) => {
+        const pairs = set.map((keys) => keys.map((k) => book.atoms.get(k!)).filter(isFigure));
+        return !negated && counted.holds(pairs.filter(([x, y]) => place(one, x!, y, dir, size) === "yes").length, pairs.length);
+      });
+      if (holds === negated) return add(sure && !reads ? "block" : "flag", "comparison", `The figures do not bear out this count: of the ${against.length} ${counted.label}, ${phrase(one)} is ${dir} ${against.length - off.length}${off.length ? `, and not ${off.map(phrase).join(" or ")}` : ""}.`, [one.key, ...off.map((x) => x.key)]);
       if (each.includes("loose") || (size && negated)) return loose();
       beside(one, against.flat().filter(isFigure));
       return remember();

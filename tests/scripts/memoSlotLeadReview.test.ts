@@ -11,10 +11,11 @@ vi.mock("server-only", () => ({}));
 import type { MemoEvidence } from "@/workspace/memoRelations";
 import { checkAnswer, SLOT_WRITER_SYSTEM, type SlotSubject } from "../../scripts/memos/slotPrompt";
 import { applyEdits, checkSlotDraft, SLOT_SHAPE, type SlotDraft, type SlotResult } from "../../scripts/memos/slots";
-import { read } from "./fixtures/memoSlots";
+import { AMAT, CAT, read, says } from "./fixtures/memoSlots";
 
 const control = read<{ controls: Record<string, SlotDraft> }>("checkpoint-a.json").controls.AAPL!;
-const AAPL: SlotSubject = { ...read<{ companies: Record<string, { company: string; evidence: MemoEvidence }> }>("evidence-checkpoint-a.json").companies.AAPL!, ticker: "AAPL" };
+const issuers = read<{ companies: Record<string, { company: string; evidence: MemoEvidence }> }>("evidence-checkpoint-a.json").companies;
+const AAPL: SlotSubject = { ...issuers.AAPL!, ticker: "AAPL" };
 
 /** Apple's passing memo with this text at the front of section 1, paragraph 2. */
 const withText = (text: string): SlotDraft => {
@@ -221,6 +222,33 @@ describe("an offer-premium value, used as what the shares are worth", () => {
     ["", "At the deals' lower quartile offer premium the value per share is {F45}."],
     ["", "No offer premium in these deals shows the shares are worth {F45}."],
   ]);
+});
+
+describe("a sentence that ends in P / E", () => {
+  // The reviewer edits sentence by sentence, so two joined sentences could only be cut together.
+  it("ends there, while a full stop inside a name ends nothing", () => {
+    const { list } = added("The widest gap is on P / E. The U.S. peers include A. O. Smith and Crocs, Inc. among others. Growth slows.");
+    expect(list.map((s) => s.rendered)).toEqual([
+      "The widest gap is on P / E.", "The U.S. peers include A. O. Smith and Crocs, Inc. among others.", "Growth slows.",
+    ]);
+  });
+});
+
+describe("a count over ranges whose owner the sentence does not name", () => {
+  // Applied Materials' price is above both deal ranges and inside two of its peers' ranges. Occidental's is below both
+  // deal ranges and inside one of its peers'. Caterpillar's is inside ranges of both kinds.
+  const OXY = issuers.OXY!.evidence;
+  it("goes to the reviewer when one set of ranges bears it out", () => {
+    expect(says("The share price is above every quartile range.", AMAT)).toEqual(["flag comparison"]);
+    expect(says("Against them, the share price is above every quartile range of value per share.", AMAT)).toEqual(["flag comparison"]);
+    expect(says("The share price is below every quartile range.", OXY)).toEqual(["flag comparison"]);
+  });
+  it("still blocks when it is wrong on every reading, or names the set it is wrong about", () => {
+    expect(says("The share price is below every quartile range.", AMAT)).toEqual(["block comparison"]);
+    expect(says("The share price is above every quartile range.", OXY)).toEqual(["block comparison"]);
+    for (const way of ["above", "below"]) expect(says(`The share price is ${way} every quartile range.`, CAT)).toEqual(["block comparison"]);
+    expect(says("The share price is above every peer quartile range.", AMAT)).toEqual(["block comparison"]);
+  });
 });
 
 describe("what the writer is told", () => {
