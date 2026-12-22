@@ -252,7 +252,7 @@ export interface Spend { spent: number; usage: TokenUsage; unknown: { requests: 
 /** `factIds`: the drafts were asked for with fact ids and checked with them (checkMarkedDraft); absent before that. */
 export interface DraftState extends Spend { schema: 1; factIds?: true; records: DraftRecord[]; note?: string }
 
-const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
+export const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
   inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens,
   cachedInputTokens: a.cachedInputTokens + b.cachedInputTokens, cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
   ...(a.reasoningTokens !== undefined || b.reasoningTokens !== undefined ? { reasoningTokens: (a.reasoningTokens ?? 0) + (b.reasoningTokens ?? 0) } : {}),
@@ -310,7 +310,8 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
       const unknown = outcome.usage === null ? ["billing unknown, counted at its ceiling"] : [];
       if (!outcome.ok) {
         record.attempts.push({ kind: outcome.kind, detail: [outcome.message, ...unknown] });
-        if (RETRYABLE.has(outcome.kind)) retry.push({ job });
+        // The same request again, but never while the first may still run and be billed.
+        if (RETRYABLE.has(outcome.kind) && outcome.usage !== null) retry.push({ job });
         continue;
       }
       // The draft with its fact ids; every check but the ids' own reads it without them.

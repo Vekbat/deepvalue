@@ -367,7 +367,7 @@ describe("memo lane: drafting, review and the gates with mock providers", () => 
   it("classifies a batch that cannot be sent as one failure for every memo", async () => {
     const drafter = { batches: [] as unknown[], provider: { draft: async () => { throw new Error("socket hang up"); } } };
     const lane = await runLane(TICKERS.slice(0, 2), drafter as unknown as ReturnType<typeof mockDrafter>);
-    expect(lane.drafts.records.every((r) => r.status === "failed" && r.attempts.map((a) => a.kind).join() === "errored,errored")).toBe(true);
+    expect(lane.drafts.records.every((r) => r.status === "failed" && r.attempts.map((a) => a.kind).join() === "errored")).toBe(true);
     expect(lane.result.decision).toBe("none");
   });
 });
@@ -430,9 +430,9 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
       sum + draftCeiling(lane.cfg.drafter, MEMO_SYSTEM, draftRequest(lane.stale.rewrite[job.ticker]!)), 0);
     const timeout = { batches: [] as unknown[], provider: { draft: async () => { throw new (await import("@anthropic-ai/sdk")).default.APIConnectionTimeoutError(); } } };
     const lost = await runLane(tickers, timeout as unknown as ReturnType<typeof mockDrafter>);
-    // The first batch may be running: its three requests count at their ceilings. The redraft batch fails the same way.
-    expect(lost.drafts.unknown.requests).toBe(6);
-    expect(lost.drafts.spent).toBeGreaterThan(ceilings(lost));
+    // The first batch may be running: its three requests count at their ceilings. None is asked for again while it may.
+    expect(lost.drafts.unknown.requests).toBe(3);
+    expect(lost.drafts.spent).toBeCloseTo(ceilings(lost), 9);
     expect(lost.result.spend.total).toBeLessThanOrEqual(lost.p.allowance!.dollars);
     const refused = { batches: [] as unknown[], provider: { draft: async () => {
       const Anthropic = (await import("@anthropic-ai/sdk")).default;
@@ -443,8 +443,9 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
   });
 
   it("counts a request with no result at its ceiling, and sends no redraft batch too close to the deadline", async () => {
-    const { p, stale, cfg } = planFor(TICKERS.slice(0, 2));
-    const drafter = mockDrafter((job, attempt, ticker) => ticker === "A" ? { id: job.id, ok: false, kind: "timeout", message: "The batch had not ended", usage: null } : "memo");
+    const { p, stale, cfg } = planFor(TICKERS.slice(0, 3));
+    const [first, second] = TICKERS;
+    const drafter = mockDrafter((job, attempt, ticker) => ticker === first ? { id: job.id, ok: false, kind: "timeout", message: "The batch had not ended", usage: null } : ticker === second ? fail(job.id, "expired", NO_USAGE) : "memo");
     let clock = Date.parse("2026-12-19T12:00:00Z");
     const deadline = new Date(clock + 150 * 60_000);
     // The first batch takes until 15 minutes before the deadline.
@@ -452,10 +453,9 @@ describe("memo lane: a request whose billing cannot be confirmed keeps its whole
     const drafts = await draft(p, stale.rewrite, cfg, timed.provider, { deadline, classify: batchFailure, now: () => new Date(clock) });
     expect(drafter.batches).toHaveLength(1);
     const a = drafts.records.find((r) => r.ticker === "A")!;
-    expect(a.attempts).toEqual([
-      { kind: "timeout", detail: ["The batch had not ended", "billing unknown, counted at its ceiling"] },
-      { kind: "timeout", detail: ["No redraft: too little time before the drafting deadline"] },
-    ]);
+    // Its bill is unknown, so it is not asked for again whatever the time; the one the batch never ran is, given time.
+    expect(a.attempts).toEqual([{ kind: "timeout", detail: ["The batch had not ended", "billing unknown, counted at its ceiling"] }]);
+    expect(drafts.records.find((r) => r.ticker === second)!.attempts.at(-1)).toEqual({ kind: "timeout", detail: ["No redraft: too little time before the drafting deadline"] });
     const ceilingA = draftCeiling(cfg.drafter, MEMO_SYSTEM, draftRequest(stale.rewrite.A!));
     expect(drafts.unknown).toEqual({ requests: 1, dollars: ceilingA });
     expect(drafts.spent).toBeCloseTo(ceilingA + actualCost({ input: 2, output: 10 }, usage(5000, 3000), 0.5), 9);

@@ -103,9 +103,9 @@ export function readResponse(id: string, body: ResponseBody): Outcome {
   const fail = (kind: FailureKind, message: string): Outcome => ({ id, ok: false, kind, message, usage });
   if (body.status === "incomplete") {
     const reason = body.incomplete_details?.reason;
-    return reason === "content_filter" ? fail("refused", "The reviewer declined") : fail("truncated", `The review was incomplete (${reason ?? "no reason given"})`);
+    return reason === "content_filter" ? fail("refused", "The reviewer declined") : fail("truncated", `The review was incomplete (${known(reason, "no reason given")})`);
   }
-  if (body.status !== "completed") return fail("errored", `The review ended with status ${body.status ?? "none"}`);
+  if (body.status !== "completed") return fail("errored", `The review ended with status ${known(body.status, "none")}`);
   // Each message says how it ended too: one that was not completed is a cut-off answer, whatever its text parses to.
   if (Array.isArray(body.output) && body.output.some((item) => isObject(item) && item.type === "message" && typeof item.status === "string" && item.status !== "completed")) {
     return fail("truncated", "The review was incomplete (a message was not finished)");
@@ -136,6 +136,18 @@ export function responsesBody(reviewer: Reviewer, job: Job) {
     text: { format: { type: "json_schema", name: job.form?.name ?? "memo_review", strict: true, schema: job.form?.schema ?? VERDICT_JSON_SCHEMA } },
   };
 }
+
+/**
+ * The words the API uses for an error, a status or an unfinished answer (its reference, ResponseErrorCode, Response and
+ * Batch, and the Batch guide's two codes). Only these are ever repeated: anything else it sends is text from outside,
+ * and is recorded as "other".
+ */
+const KNOWN = new Set(["server_error", "rate_limit_exceeded", "invalid_prompt", "data_residency_mismatch", "bio_policy", "misalignment_policy_violation", "vector_store_timeout", "invalid_image",
+  "invalid_image_format", "invalid_base64_image", "invalid_image_url", "image_too_large", "image_too_small", "image_parse_error", "image_content_policy_violation", "invalid_image_mode",
+  "image_file_too_large", "unsupported_image_media_type", "empty_image_file", "failed_to_download_image", "image_file_not_found", "batch_expired", "batch_cancelled",
+  "completed", "failed", "in_progress", "cancelled", "queued", "incomplete", "validating", "finalizing", "expired", "cancelling",
+  "max_output_tokens", "max_messages", "content_filter", "steered"]);
+const known = (word: unknown, none: string) => (word === undefined || word === null || word === "" ? none : typeof word === "string" && KNOWN.has(word) ? word : "other");
 
 const statusKind = (status: number): FailureKind => status === 401 || status === 403 ? "auth"
   : status === 400 || status === 404 || status === 422 ? "invalid-request" : "errored";
@@ -276,7 +288,7 @@ export function fetchBatches(apiKey: string, fetchImpl: Fetch = fetch, timeoutMs
   const json = async (path: string, init?: RequestInit): Promise<OpenAIBatch> => {
     const body = (await (await call(path, init)).json().catch(() => null)) as OpenAIBatch | null;
     if (!body || typeof body.id !== "string" || typeof body.status !== "string") throw new OpenAIError(0);
-    return body;
+    return { ...body, status: known(body.status, "other") };
   };
   return {
     async upload(jsonl) {
@@ -342,6 +354,8 @@ export function readBatchRows(files: readonly string[], sent: ReadonlyMap<string
 /** One result line as an outcome: a response must come from the model, at the effort its request was sent at. */
 function readRow(id: string, row: BatchRow, model: string, effort: Effort): Outcome {
   const response = row.response;
+  // Nothing, for a request known not to have run. A usage record that is there and cannot be read says that it did.
+  const unbilled = isObject(response) && isObject(response.body) && response.body.usage !== undefined && response.body.usage !== null ? null : NO_USAGE;
   if (isObject(response) && typeof response.status_code === "number") {
     const body = (isObject(response.body) ? response.body : {}) as ResponseBody;
     if (response.status_code === 200) {
@@ -349,15 +363,15 @@ function readRow(id: string, row: BatchRow, model: string, effort: Effort): Outc
       if (!atEffort(body, effort)) return unknown(id, "mismatch", `The review did not run at ${effort} effort`);
       return readResponse(id, body);
     }
-    // A request the API refused (HTTP 4xx) was not billed unless it reports usage; any other answer may have run.
+    // A request the API refused (HTTP 4xx) was not billed unless it reports usage, readable or not; any other answer may have run.
     const refused = response.status_code >= 400 && response.status_code < 500;
-    return { id, ok: false, kind: statusKind(response.status_code), message: `The reviewer returned HTTP ${response.status_code}`, usage: usageOf(body) ?? (refused ? NO_USAGE : null) };
+    return { id, ok: false, kind: statusKind(response.status_code), message: `The reviewer returned HTTP ${response.status_code}`, usage: usageOf(body) ?? (refused ? unbilled : null) };
   }
   const code = isObject(row.error) && typeof row.error.code === "string" ? row.error.code : "";
   // Only an expired or cancelled request is known not to have run; any other error, or none given, is unknown.
-  if (code === "batch_expired") return { id, ok: false, kind: "expired", message: "The batch expired before this review ran", usage: NO_USAGE };
-  if (code === "batch_cancelled") return { id, ok: false, kind: "canceled", message: "The batch was cancelled before this review ran", usage: NO_USAGE };
-  return unknown(id, "errored", `The review was not run (${code || "no response and no error code given"})`);
+  if (code === "batch_expired") return { id, ok: false, kind: "expired", message: "The batch expired before this review ran", usage: unbilled };
+  if (code === "batch_cancelled") return { id, ok: false, kind: "canceled", message: "The batch was cancelled before this review ran", usage: unbilled };
+  return unknown(id, "errored", `The review was not run (${known(code, "no response and no error code given")})`);
 }
 
 /**

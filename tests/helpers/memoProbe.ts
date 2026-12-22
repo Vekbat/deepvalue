@@ -39,7 +39,7 @@ export function probeFile(): ProbeFile {
   return JSON.parse(made) as ProbeFile;
 }
 export const planned = (over: Partial<ProbePlanInput> = {}): ProbePlan =>
-  planProbe({ config: probeSettings(), file: { value: probeFile() }, keys: KEYS, byHand: true, monthToDate: 0, ranBefore: null, live: RELEASE, month: MONTH, ...over });
+  planProbe({ config: probeSettings(), file: { value: probeFile() }, keys: KEYS, byHand: true, monthToDate: 0, attempt: 1, live: RELEASE, month: MONTH, ...over });
 
 /** The company a writer's request is for. */
 export const companyOf = (job: Job) => /Write the valuation memo for .+ \((XX[A-Z])\)/.exec(job.user)![1]!;

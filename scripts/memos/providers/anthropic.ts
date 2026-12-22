@@ -62,6 +62,14 @@ export function usageOf(message: Anthropic.Messages.Message | undefined): Usage 
 }
 
 /**
+ * The words the API uses for an error or for why it stopped (the SDK's ErrorType and StopReason). Only these are ever
+ * repeated: anything else it sends is text from outside, and is recorded as "other".
+ */
+const KNOWN = new Set(["invalid_request_error", "authentication_error", "billing_error", "permission_error", "not_found_error", "rate_limit_error", "timeout_error", "api_error", "overloaded_error",
+  "end_turn", "max_tokens", "stop_sequence", "tool_use", "pause_turn", "refusal", "model_context_window_exceeded"]);
+const known = (word: unknown) => (word === undefined || word === null ? "no reason given" : typeof word === "string" && KNOWN.has(word) ? word : "other");
+
+/**
  * One batch result as an outcome. A succeeded result is billed, so its usage is kept even when the answer is unusable;
  * an errored, canceled or expired one is not billed (the Batches documentation says so for each). An answer is used
  * only if it came from the model asked for and the model finished it: any stop reason but "end_turn" is an answer
@@ -82,7 +90,7 @@ export function readResult(row: Anthropic.Messages.MessageBatchIndividualRespons
       if (message.stop_reason === "model_context_window_exceeded") return fail("truncated", "The draft was cut off at the model's context window", usage);
       // Sonnet 5.6 can stop because its answer never matched the schema (the SDK's types do not list this reason yet).
       if ((message.stop_reason as string) === "schema_enforcement_failed") return fail("invalid", "The draft did not match the form asked for", usage);
-      if (message.stop_reason !== "end_turn") return fail("invalid", `The draft was not finished (${String(message.stop_reason).slice(0, 40)})`, usage);
+      if (message.stop_reason !== "end_turn") return fail("invalid", `The draft was not finished (${known(message.stop_reason)})`, usage);
       const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
       try {
         return { id, ok: true, value: JSON.parse(text), usage };
@@ -92,7 +100,7 @@ export function readResult(row: Anthropic.Messages.MessageBatchIndividualRespons
     }
     case "errored": {
       const type = result.error?.error?.type;
-      return type === "invalid_request_error" ? fail("invalid-request", "The request was refused as invalid") : fail("errored", `The API returned an error (${type ?? "unknown"})`);
+      return type === "invalid_request_error" ? fail("invalid-request", "The request was refused as invalid") : fail("errored", `The API returned an error (${known(type)})`);
     }
     case "canceled": return fail(timedOut ? "timeout" : "canceled", timedOut ? "Not finished by the deadline" : "Canceled");
     case "expired": return fail("expired", "The batch expired before this request ran");

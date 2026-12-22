@@ -198,7 +198,7 @@ describe("the reserve", () => {
   });
 
   it("is refused whole when the caps leave less, and by an unread ledger or an earlier attempt", () => {
-    for (const over of [{ monthToDate: 110 }, { config: probeSettings({ DEEPVALUE_MEMO_RUN_CAP_USD: "15" }) }, { monthToDate: null }, { ranBefore: 1 }, { byHand: false }, { keys: { anthropic: true, openai: false } }]) {
+    for (const over of [{ monthToDate: 110 }, { config: probeSettings({ DEEPVALUE_MEMO_RUN_CAP_USD: "15" }) }, { monthToDate: null }, { attempt: 2 }, { byHand: false }, { keys: { anthropic: true, openai: false } }]) {
       expect(planned(over)).toMatchObject({ decision: "stop", allowance: null, file: null });
     }
   });
@@ -259,15 +259,15 @@ describe("two attempts a draft", () => {
     const { reviews } = await reviewAll(p, drafts);
     const report = probeReport(p, drafts, reviews);
     expect(report.cost.anthropic.unusable).toBeCloseTo(2 * truncated + ceiling + actualCost(price, usage(6000, 10), 0.5), 12);
-    expect(report.cost.anthropic.spent).toBe(drafts.spent);
-    expect(report.measures[2]).toMatchObject({ value: "3 (2 cut off, 1 wrong model, 0 wrong effort)", band: "probe again" });
+    expect(report.cost.anthropic.spent).toBeCloseTo(drafts.spent, 12);
+    expect(report.measures[3]).toMatchObject({ value: "3 (2 cut off, 1 wrong model, 0 wrong effort)", band: "probe again" });
   });
 
   it("counts a missing or doubled answer at its ceiling, and sends nothing in another month or too late", async () => {
     const p = planned();
     const odd = await draftProbe(p, cfg, { draft: async (jobs) => jobs.flatMap((job): Outcome[] => job.id.startsWith("m001") ? [] : Array(job.id.startsWith("m002") ? 2 : 1).fill({ id: job.id, ok: true, value: host, usage: usage(6000, 1750) })) }, draftOptions());
-    expect(odd.records.slice(0, 3).map((r) => r.attempts.map((a) => a.kind))).toEqual([["timeout", "timeout"], ["mismatch"], ["ok"]]);
-    expect(odd.unknown.requests).toBe(3);
+    expect(odd.records.slice(0, 3).map((r) => r.attempts.map((a) => a.kind))).toEqual([["timeout"], ["mismatch"], ["ok"]]);
+    expect(odd.unknown.requests).toBe(2);
     const later = await draftAll(p, undefined, { now: () => new Date("2027-01-01T00:00:01Z") });
     expect(later.batches).toEqual([]);
     expect(later.drafts).toMatchObject({ spent: 0 });
@@ -323,7 +323,7 @@ describe("a verdict counts for its own request only", () => {
     const report = probeReport(p, drafts, reviews);
     expect(report.held).toEqual([]);
     expect(report.memos.slice(0, 7).map((m) => m.outcome)).toEqual([...Array(6).fill("not reviewed"), "approved"]);
-    expect(report.measures[2]).toMatchObject({ value: "4 (2 cut off, 1 wrong model, 1 wrong effort)", band: "probe again" });
+    expect(report.measures[3]).toMatchObject({ value: "4 (2 cut off, 1 wrong model, 1 wrong effort)", band: "probe again" });
     // Each still counts: at its usage where the answer gave one, else at its ceiling.
     const failed = reviews.records.filter((r) => r.status !== "reviewed"), known = actualCost(cfg.reviewer.price!, usage(9000, 1500));
     expect(failed.filter((r) => r.cost === known).map((r) => r.id)).toEqual(["m003", "m006"]);

@@ -10,7 +10,7 @@
 
 import { z } from "zod";
 import { DECIDING_EFFORT } from "./config";
-import { settlements, type LedgerRun } from "./ledger";
+import { recordsOf, settlements, type LedgerRun } from "./ledger";
 
 /** `memo-result-<run>-<attempt>`: a lane run's plan and result, for the status report. */
 export const resultArtifact = (run: string | number, attempt: string | number) => `memo-result-${run}-${attempt}`;
@@ -38,7 +38,8 @@ export function latestResult(runs: readonly ListedRun[]): { run: number; attempt
 export interface PendingRef { run: number; attempt: number; artifact: string; created: string }
 
 /**
- * Every review batch a run on main left running and no run on main has settled, oldest first. An attempt is settled
+ * Every review batch a run on main left running and no run on main has settled, oldest first, by the record it left to
+ * collect it with or by its ledger record. An attempt is settled
  * once any run on main (another attempt of its own included, never itself) wrote a settle naming it, whichever run is
  * older.
  */
@@ -48,8 +49,9 @@ export function pendingBatches(runs: readonly ListedRun[]): PendingRef[] {
   for (const run of onMain(runs)) {
     for (let attempt = 1; attempt <= run.attempts; attempt++) {
       const artifact = pendingArtifact(run.id, attempt);
-      // Listed, even if expired: a batch whose record expired is still unsettled, and the collect step settles it.
-      if (run.artifacts.includes(artifact) && !settled.has(`${run.id}/${attempt}`)) {
+      // Listed, even if expired: a batch whose record expired is still unsettled, and the collect step settles it. So
+      // is one the ledger alone names: its run stopped between the two uploads, or the record was deleted.
+      if ((run.artifacts.includes(artifact) || recordsOf(run, attempt).pending !== undefined) && !settled.has(`${run.id}/${attempt}`)) {
         const created = run.lane.find(j => j.attempt === attempt)?.started ?? run.created;
         out.push({ run: run.id, attempt, artifact, created });
       }
