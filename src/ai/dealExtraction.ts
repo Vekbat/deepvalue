@@ -119,13 +119,46 @@ const LABELS: Record<FigureField, string> = {
   ebitdaMillions: "(?:adjusted )?ebitda",
 };
 
-function labelled(field: FigureField, left: string, right: string) {
+/** What a wording needs besides the quote: the companies, and what the announcement says around the passage. */
+interface DealContext { target: string; acquirer: string; before: string; after: string }
+
+const DEBT_ASIDE = "(?:including|inclusive of) (?:the )?(?:assumption of |assumed )?(?:net )?debt";
+/** "enterprise value, including net debt, of the transaction is": the aside must be followed by a verb, so the "$410 million" of "including net debt of $410 million" is never the enterprise value. */
+const ENTERPRISE_VALUE_IS = new RegExp(`\\benterprise value(?:,? ${DEBT_ASIDE},?| of the (?:transaction|deal|merger|acquisition),?)+ (?:is|was|totals|totaled)(?: approximately| about| nearly| around| roughly)?$`);
+const INCLUDES_DEBT = /\b(?:including|includes|inclusive of)\b(?:[^.;]|\.\d)*\bdebt\b|\benterprise value\b/;
+/** The word a company is called by: "hess" for "Hess Corporation". Empty when the name does not give a usable one. */
+const calledBy = (name: string) => normalise(name).replace(/^the /, "").match(/^[a-z][a-z0-9&'-]{2,}/)?.[0] ?? "";
+
+/** The price of all the shares, in the wordings that say so without the words "equity value". */
+function statesEquityValue(left: string, right: string, context: DealContext | null): boolean {
+  if (INCLUDES_DEBT.test((context?.before ?? "") + " " + left + " $ " + right)) return false;
+  // "a transaction valued at $53 billion, or $171 per share": an amount restated per share is the value of the shares.
+  if (/\b(?:transaction|deal|merger|acquisition) valued at(?: approximately| about)?$/.test(left) && /^,? or (?:approximately |about )?\$\d[\d,.]* per share\b/.test(right))
+    return !INCLUDES_DEBT.test(right + (context?.after ?? "").split(/[;!?]|\.(?!\d)/)[0]!);
+  // "values VMware at $61 billion. In addition, Broadcom will assume $8 billion of net debt": the debt is on top.
+  const target = calledBy(context?.target ?? "");
+  const values = left.match(/\bvalues ([a-z][a-z0-9&'-]+) at(?: approximately| about)?$/)?.[1];
+  const after = right + (context?.after ?? "");
+  return Boolean(target) && values === target && !INCLUDES_DEBT.test(after.split(/[;!?]|\.(?!\d)/)[0]!)
+    && /^[^.]*(?:\.\d[^.]*)*\. in addition,[^.;]*\bassume\b[^.;]*(?:\.\d[^.;]*)*\bdebt\b/.test(after);
+}
+
+/** "$229 per Seagen share": the target's share, never the buyer's. */
+function perTargetShare(right: string, context: DealContext | null): boolean {
+  const target = calledBy(context?.target ?? "");
+  const named = right.match(/^(?: in cash)? (?:per|for each) ([a-z][a-z0-9&'-]+) (?:common )?share\b/)?.[1];
+  return Boolean(target) && named === target && named !== calledBy(context?.acquirer ?? "");
+}
+
+function labelled(field: FigureField, left: string, right: string, context: DealContext | null) {
   const label = "(?:" + LABELS[field] + ")";
   const before = new RegExp("\\b" + label + "\\b(?: (?:of|is|was|at|totaled|totalled|equal to|amounted to|approximately|about|nearly|around|roughly|estimated at|paid|valued at))*[:= ]*$");
   const after = new RegExp("^\\s*(?:in |of |total |acquisition |purchase |offer |cash )*" + label + "\\b");
   if (before.test(left) || after.test(right)) return true;
+  if (field === "equityValueMillions") return statesEquityValue(left, right, context);
+  if (field === "enterpriseValueMillions" && ENTERPRISE_VALUE_IS.test(left)) return true;
   if (field === "offerPricePerShare")
-    return /^(?: in cash)? (?:a|per|for each) (?:common |outstanding )?share\b/.test(right)
+    return (/^(?: in cash)? (?:a|per|for each) (?:common |outstanding )?share\b/.test(right) || perTargetShare(right, context))
       && !/\b(?:closing|unaffected|market|reference|prior|last) (?:stock |share )?price(?: of| was| is)?$/.test(left);
   // A deal value without an explicit debt bridge is ambiguous. Require the
   // inclusion to modify this amount, rather than another amount in the quote.
@@ -140,7 +173,7 @@ const TOKEN = /(?<![\w.,])([-(]?)(us\s*\$|usd\s*\$?|\$)?\s*(-?)(\d+(?:,\d{3})*(?
 const sameAmount = (a: number, b: number) => Number.isFinite(a) && Number.isFinite(b)
   && Math.abs(a - b) <= 8 * Number.EPSILON * Math.max(1, Math.abs(a), Math.abs(b));
 
-function supports(field: FigureField, value: number, quote: string, requireLabel: boolean) {
+function supports(field: FigureField, value: number, quote: string, requireLabel: boolean, context: DealContext | null = null) {
   const text = normalise(quote);
   if (text.length > 300 || /[£¥€₹]|\b(?:cad|aud|nzd|eur|gbp|hkd|jpy|canadian|australian|singapore|hong kong|euros?|pounds?|yen|yuan|francs?|rupees?|pesos?|sterling)\b|\b(?:hk|a|c|s)\$/.test(text)) return false;
   if ((field === "revenueMillions" || field === "ebitdaMillions") &&
@@ -170,7 +203,7 @@ function supports(field: FigureField, value: number, quote: string, requireLabel
       else continue;
     }
     if (!sameAmount(scaled, value)) continue;
-    if (labelled(field, left, right)) return true;
+    if (labelled(field, left, right, context)) return true;
     // The standalone unit parser historically accepts an isolated dollar
     // amount. The extraction gate below always requires the field name.
     if (!requireLabel && !left && !right && currency && field.endsWith("Millions")) return true;
@@ -186,10 +219,12 @@ export function quoteStates(field: FigureField, value: number, quote: string): b
 function passageSupports(field: FigureField, extraction: DealExtraction, source: string): boolean {
   const figure = extraction[field];
   const passage = normalise(figure.quote!);
-  if (!supports(field, figure.value!, passage, true)) return false;
+  const start = source.indexOf(passage);
+  const context = { target: extraction.target ?? "", acquirer: extraction.acquirer ?? "",
+    before: source.slice(Math.max(0, start - 80), start).split(/[;!?]|\.(?!\d)/).at(-1)!, after: source.slice(start + passage.length, start + passage.length + 300) };
+  if (!supports(field, figure.value!, passage, true, context)) return false;
   // Reject clipped tokens (e.g. the quote drops CAD, a sign or a scale)
   // and reported metrics copied from an explicitly projected passage.
-  const start = source.indexOf(passage);
   const lead = source.slice(Math.max(0, start - 80), start).split(/[.;!?]/).at(-1)!;
   const tail = source.slice(start + passage.length, start + passage.length + 60).split(/[;!?]|\.(?!\d)/)[0]!;
   if (/\b(?:cad|eur|gbp|aud|hkd|jpy|canadian|australian)\s*$/i.test(lead)) return false;
