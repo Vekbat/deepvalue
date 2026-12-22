@@ -20,7 +20,8 @@ import type { Statistics } from "@/engines/shared/statistics";
 import { longDate, millions, type FigureKind, moneyMillions } from "@/workspace/format";
 import type { WorkspaceInputs } from "@/workspace/model";
 import { marketValue, tradingMetrics, type PeerFigures } from "@/workspace/peers";
-import type { PeerSourceField } from "@/workspace/peerSources";
+import { UNITS_INCOME_LABEL, unitsIncomeSource, unitsIncomeWords, type PeerSourceField } from "@/workspace/peerSources";
+import type { ExhibitNote } from "@/workspace/caveats";
 import { CHART_MULTIPLES, peerPrice, type CompsFigures, type CompsView, type PeerData } from "@/workspace/relative";
 import { setPeerPrice, updateDeal } from "@/workspace/store";
 
@@ -29,6 +30,8 @@ type Edit = (change: (inputs: WorkspaceInputs) => WorkspaceInputs) => void;
 interface Table {
   columns: SheetColumn[];
   rows: SheetRow[];
+  /** The notes the rows' marks point to, printed at the foot of the exhibit. */
+  notes?: ExhibitNote[];
 }
 
 const MILLION = 1_000_000;
@@ -58,6 +61,8 @@ const MULTIPLE_FORMULA: Record<MultipleKind, string> = {
   evEbit: "Enterprise value ÷ last-twelve-months operating income.",
   priceEarnings: "Equity market value ÷ last-twelve-months net income.",
 };
+/** An Up-C's P / E (peers.ts unitsIncome): its net income is on the basis of its share count, the units included. */
+const UNITS_PE_FORMULA = "Equity market value ÷ last-twelve-months net income including the exchangeable units' share, as the diluted shares include the units.";
 const NO_MULTIPLE = "No multiple: it needs a share price, and a positive figure to divide by.";
 
 const STATISTIC_ROWS: { key: keyof Statistics; label: string; meaning: string }[] = [
@@ -94,7 +99,8 @@ export function peerTable(
         figures === subject && claims
           ? `Equity market value plus net debt and other claims. ${claims.formula}`
           : "Equity market value + net debt + noncontrolling interests + preferred stock.", needsPrice),
-      ...MULTIPLE_KINDS.map((kind) => figure(multiples[kind], "multiple", MULTIPLE_FORMULA[kind], NO_MULTIPLE)),
+      ...MULTIPLE_KINDS.map((kind) => figure(multiples[kind], "multiple",
+        kind === "priceEarnings" && figures.unitsIncome ? UNITS_PE_FORMULA : MULTIPLE_FORMULA[kind], NO_MULTIPLE)),
     ];
   };
 
@@ -175,6 +181,7 @@ export function peerFiguresTable(view: CompsView, subject: CompsFigures, claims?
     { key: "claims", label: "Net debt and other claims" },
     { key: "shares", label: "Diluted shares (m)" },
   ];
+  const notes: ExhibitNote[] = [];
   // Each figure carries the filing it was read from, or how it was derived, exactly as on the company's own pages.
   const row = (figures: CompsFigures): SheetRow => {
     const from = `From ${figures.ticker}'s SEC filings, ${figures.period}.`;
@@ -206,11 +213,21 @@ export function peerFiguresTable(view: CompsView, subject: CompsFigures, claims?
               term(basis, inMillions(Math.abs(delta)), "millions", "derived", delta > 0 ? "+" : "−"),
             ) } };
       }
-      return { value: value / MILLION, kind, source: known && known.kind !== "missing" ? known : { kind: "derived", formula: from } };
+      // An Up-C's net income includes the exchangeable units' share: a figure saved without its sources still says so.
+      const fallback: SheetCell["source"] = field === "netIncome" && figures.unitsIncome ? unitsIncomeSource(figures.unitsIncome) : { kind: "derived", formula: from };
+      return { value: value / MILLION, kind, source: known && known.kind !== "missing" ? known : fallback };
     };
+    // Its row is marked, and the note at the foot says what the figure is and how it comes from the filing.
+    const units = figures.unitsIncome && figures.netIncome !== null ? figures.unitsIncome : null;
+    let mark: string | undefined;
+    if (units) {
+      mark = "abcdefghijklmnopqrstuvwxyz"[notes.length % 26]!;
+      notes.push({ mark, text: `${figures.ticker}: net income including the exchangeable units' share, used for the P / E: ${unitsIncomeWords(units)}.` });
+    }
     return {
       key: `figures-${figures.ticker}`,
       label: `${figures.name} (${figures.ticker})`,
+      ...(mark ? { marks: [mark] } : {}),
       // The company itself may be an uploaded report under a made-up ticker: only a peer, which is always a listed company, carries a logo.
       ...(figures.ticker !== subject.ticker ? { logo: { ticker: figures.ticker, name: figures.name } } : {}),
       cells: [
@@ -223,10 +240,8 @@ export function peerFiguresTable(view: CompsView, subject: CompsFigures, claims?
       ],
     };
   };
-  return {
-    columns,
-    rows: [...view.peers.map(row), { key: "section-subject", label: "For comparison" }, { ...row(subject), key: "figures-subject" }],
-  };
+  const rows = [...view.peers.map(row), { key: "section-subject", label: "For comparison" }, { ...row(subject), key: "figures-subject" }];
+  return { columns, rows, ...(notes.length ? { notes } : {}) };
 }
 
 const QUARTILE_COLUMNS: SheetColumn[] = [
@@ -242,8 +257,12 @@ export function compsImpliedTable(result: CompsResult, subject?: CompsFigures, c
     const label = MULTIPLE_LABEL[range.kind];
     const ends = [range.low, range.mid, range.high];
     const onEquity = range.kind === "priceEarnings";
+    // An Up-C's P / E is applied to its net income including the exchangeable units' share, derived from the filed figure.
+    const units = onEquity ? subject?.unitsIncome : undefined;
     // With the company's figures at hand each result carries its sum: the company's figure × the multiple, less the claims, ÷ the shares.
-    const metric = subject ? term(METRIC[range.kind].label, inMillions(METRIC[range.kind].pick(subject)), "millions", "reported") : null;
+    const metric = !subject ? null : units
+      ? term(`${UNITS_INCOME_LABEL}, ${moneyMillions()}`, inMillions(subject.netIncome), "millions", "derived")
+      : term(METRIC[range.kind].label, inMillions(METRIC[range.kind].pick(subject)), "millions", "reported");
     const addBack = range.kind === "evEbitda" && subject ? ebitdaTerms(subject) : undefined;
     const formula = addBack && subject ? ebitdaBasis(subject) + ` Multiply the resulting EBITDA of ${millions(inMillions(subject.ebitda))} million by the peer multiple.` : "The company's own figure × the peer multiple.";
     const applied = (multipleValue: number | null) => term("Peer multiple", multipleValue, "multiple", "model", "×", 7);
@@ -268,7 +287,7 @@ export function compsImpliedTable(result: CompsResult, subject?: CompsFigures, c
           figure(
             end.equityValue / MILLION,
             "millions",
-            onEquity ? "The company's net income × the peer multiple."
+            onEquity ? units ? `The company's net income including the exchangeable units' share (${unitsIncomeWords(units)}) × the peer multiple.` : "The company's net income × the peer multiple."
               : claims ? `Enterprise value less net debt and other claims. ${claims.formula}`
               : "Enterprise value − net debt − noncontrolling interests − preferred stock.",
             "",

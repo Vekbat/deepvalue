@@ -1,5 +1,6 @@
 import { useWorkspace, useWorkspaceState } from "@/components/workspace/WorkspaceProvider";
 import { displayCurrency, percent, perShare, plain, signedPercent } from "@/workspace/format";
+import { UNITS_INCOME_LABEL } from "@/workspace/peerSources";
 import { CASE_LABEL } from "@/workspace/tables/dcf";
 import { useValuationLead, valuationCell } from "./useFootballField";
 
@@ -145,7 +146,7 @@ export function ValuationAnalysis({ onOpen, compact = false }: { onOpen: (id: st
                 {line("+ Stock-based compensation", subject.stockCompensation == null ? "Unavailable" : mm(Math.max(subject.stockCompensation, 0)))}
               </>
             )}
-            {line(earnings ? "LTM net income" : "LTM adjusted EBITDA", mm(earnings ? subject.netIncome : subject.ebitda))}
+            {line(earnings ? (subject.unitsIncome ? `LTM ${UNITS_INCOME_LABEL.toLowerCase()}` : "LTM net income") : "LTM adjusted EBITDA", mm(earnings ? subject.netIncome : subject.ebitda))}
             {line(earnings ? "× Peer median P/E" : "× Peer median EV / EBITDA", plain(peer.multiple, 3) + "×")}
             {!earnings && (
               <>

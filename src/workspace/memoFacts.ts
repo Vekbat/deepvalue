@@ -15,6 +15,7 @@ import { VALUATION_CASES } from "@/engines/shared/defaults";
 import { industryName, longDate, millions, multiple, percent, perShare, withSign } from "./format";
 import { SPONSOR_RETURN_BAND, type WorkspaceInputs, type WorkspaceResults } from "./model";
 import type { PeerFigures } from "./peers";
+import { UNITS_INCOME_LABEL, unitsIncomeSource } from "./peerSources";
 import type { CompsView } from "./relative";
 import type { FigureSource } from "./store";
 import { caseValuationNotice } from "./valuationNotice";
@@ -90,7 +91,9 @@ export function memoFacts({ company, subject, quote, inputs, results, comps, pre
   add("Revenue, " + subject.period, dollars(subject.revenue), filed?.revenue ?? derivedFrom("From the company's filings."));
   add("EBITDA, " + subject.period, dollars(subject.ebitda), filed?.ebitda ?? derivedFrom("Operating income + depreciation and amortisation."));
   if (subject.revenue && subject.ebitda !== null) add("EBITDA margin, " + subject.period, percent(subject.ebitda / subject.revenue), derivedFrom("EBITDA ÷ revenue."));
-  add("Net income, " + subject.period, dollars(subject.netIncome), filed?.netIncome ?? derivedFrom("From the company's filings."));
+  // An Up-C's net income includes the exchangeable units' share, as its P / E reads it: labelled so, its source the sum.
+  if (subject.unitsIncome) add(UNITS_INCOME_LABEL + ", " + subject.period, dollars(subject.netIncome), filed?.netIncome ?? unitsIncomeSource(subject.unitsIncome));
+  else add("Net income, " + subject.period, dollars(subject.netIncome), filed?.netIncome ?? derivedFrom("From the company's filings."));
   add(
     "Net debt plus noncontrolling interests and preferred stock, latest balance sheet",
     dollars(subject.netDebtAndOtherClaims),

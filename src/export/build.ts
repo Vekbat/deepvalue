@@ -878,7 +878,7 @@ function buildComps(input: WorkbookInput, headline: Headline, withheld?: string)
     stats.forEach((key, i) => formula(col + peerRow("stat-" + key), `IF(${count}>0,${expressions[i]},"N/M")`, multiple));
   }
 
-  if (withheld) return sourceInputs(sheet, row, comps, firstPeer);
+  if (withheld) return sourceInputs(sheet, row, comps, firstPeer, figures.notes);
   section(sheet, ++row, "Reconciliation with the app at export", 4);
   ["Per share at the median", "App at export", "Current", "Difference"].forEach((name, i) =>
     setValue(sheet, address(i + 1, row + 1), name, { role: "header", align: i ? "right" : "left" }));
@@ -913,11 +913,14 @@ function buildComps(input: WorkbookInput, headline: Headline, withheld?: string)
     label(sheet, 3, "Headline per share at the peer median", { bold: true });
     formula("B3", "C" + valueRow(headline.multiple + "-perShare"), FORMAT.perShare());
   }
-  return sourceInputs(sheet, row, comps, firstPeer);
+  return sourceInputs(sheet, row, comps, firstPeer, figures.notes);
 }
 
-/** The original peer prices beside the editable ones, and how to read the sheet. */
-function sourceInputs(sheet: SheetModel, row: number, comps: WorkbookInput["comps"], firstPeer: number): SheetModel {
+/**
+ * The original peer prices beside the editable ones, and how to read the sheet. The notes the financial inputs' marks
+ * point to come last, below every formula, so a marked row moves no cell any formula reads.
+ */
+function sourceInputs(sheet: SheetModel, row: number, comps: WorkbookInput["comps"], firstPeer: number, notes: ExhibitNote[] = []): SheetModel {
   section(sheet, ++row, "Source inputs at export", 5);
   row++;
   ["Peer", "Period", "Original price", "Quote date", "Source"].forEach((name, i) =>
@@ -934,6 +937,7 @@ function sourceInputs(sheet: SheetModel, row: number, comps: WorkbookInput["comp
   setValue(sheet, `A${row + 1}`, "Peer inputs use the saved or loaded comparables for each stated period. Differences below 0.00000001 per share display as zero.", { role: "note" });
   setValue(sheet, `A${row + 2}`, "Prices drive equity market value. Shares and net claims stay at their exported levels unless edited directly.", { role: "note" });
   setValue(sheet, `A${row + 3}`, "N/M indicates missing inputs, a nonpositive multiple component or too few observations. Valuation methods are fixed at export.", { role: "note" });
+  notes.forEach((note, i) => setValue(sheet, `A${row + 4 + i}`, `[${note.mark}] ${String(note.text)}`, { role: "note" }));
   return sheet;
 }
 
