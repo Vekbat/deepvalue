@@ -1,47 +1,25 @@
 // =============================================================================
-// The slot renderer and its checks (scripts/memos/slots.ts), on frozen evidence only: tests/scripts/fixtures/memoSlots
-// holds MemoEvidence for six companies as of the Dec 18, 2026 close, the two winning samples converted to slots, the
-// seven known bad driver sentences and every blind-test edit that added a question or an "unavailable" sentence. No
-// test reads this week's data, so a normal week cannot break them.
+// The slot renderer, the checks on a whole draft and the reviewer's edits (scripts/memos/slots.ts), on frozen evidence
+// only: tests/scripts/fixtures/memoSlots. No test reads this week's data, so a normal week cannot break them. What the
+// checks say about one sentence is in memoSlotRules.test.ts.
 //
 // Positions (F23, R44*) are memoPrompt's numbering of slotView(evidence), which is what the writer is shown.
 // =============================================================================
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import type { Memo } from "@/ai/memo";
 import { memoPrompt, type MemoEvidence } from "@/workspace/memoRelations";
 import {
-  checkSentences, checkSlotDraft, driverSentences, evidenceDigest, isDriverClaim, recheckEdited, renderKeyed, retryNote,
-  SLOT_SHAPE, slotIds, slotView, type KeyedMemo, type SlotDraft, type SlotProblem, type SlotResult, type SlotRule,
+  applyEdits, checkSentences, checkSlotDraft, evidenceDigest, limitations, renderKeyed, retryNote, SLOT_SHAPE, slotIds, slotView,
+  type KeyedMemo, type SlotDraft, type SlotEdit, type SlotResult,
 } from "../../scripts/memos/slots";
+import { AMAT, BAX, draft, frozen, host, read, view, withParagraph } from "./fixtures/memoSlots";
 
-const dir = join(__dirname, "fixtures/memoSlots");
-const read = <T = unknown>(file: string): T => JSON.parse(readFileSync(join(dir, file), "utf8")) as T;
-const frozen = read<{ companies: Record<string, MemoEvidence> }>("evidence-dec18.json").companies;
-const view = (ticker: string) => slotView(frozen[ticker]!);
-const draft = (file: string): SlotDraft => {
-  const memo = read<SlotDraft & { note?: string }>(file);
-  delete memo.note; // the fixture's provenance, not part of the draft
-  return memo;
-};
-const AMAT = view("AMAT");
-const BAX = view("BAX");
-const host = draft("winning-AMAT-fixed.json");
-
-const rules = (r: SlotResult | SlotProblem[]) => [...new Set(("problems" in r ? r.problems : r).map((p) => p.rule))].sort();
+const rules = (r: Pick<SlotResult, "problems">) => [...new Set(r.problems.map((p) => p.rule))].sort();
 const at = (r: SlotResult) => r.problems.map((p) => `${p.rule} @ ${p.where}`).sort();
-/** The AMAT host memo (it passes) with one paragraph replaced: section 3, paragraph 2 unless told otherwise. */
-function withParagraph(text: string, section = 2, paragraph = 1, base: SlotDraft = host): SlotDraft {
-  const copy = structuredClone(base);
-  copy.sections[section]!.paragraphs[paragraph] = text;
-  return copy;
-}
-const sentenceRules = (text: string, e: MemoEvidence = AMAT) => rules(checkSentences(text, e));
+const flagged = (r: SlotResult) => r.flags.flatMap((f) => f.reasons.map((x) => `${x.rule} @ ${f.id}`)).sort();
 
 describe("the evidence a draft is written against", () => {
   it("withholds every relation on a value per share at or below zero, and keeps the atoms", () => {
@@ -67,29 +45,45 @@ describe("the evidence a draft is written against", () => {
       const e = view(ticker);
       const ids = slotIds(e);
       const prompt = memoPrompt(e).split("\n");
-      e.atoms.forEach((a, i) => expect(prompt).toContain(prompt.find((line) => line.startsWith(`F${i + 1} `)) ?? `missing F${i + 1}`));
-      expect(ids.fact(1)).toBe(e.atoms[0]!.key);
-      expect(ids.relation(e.relations.length)).toBe(e.relations.at(-1)!.key);
-      expect(ids.fact(0)).toBeUndefined();
-      expect(ids.fact(e.atoms.length + 1)).toBeUndefined();
-      const explaining = e.relations.findIndex((r) => r.explains);
-      expect(prompt.some((line) => line.startsWith(`R${explaining + 1}* `))).toBe(true);
+      expect(prompt.filter((line) => /^F\d+ /.test(line))).toHaveLength(e.atoms.length);
+      expect(ids.key("F1")).toBe(e.atoms[0]!.key);
+      expect(ids.key(`R${e.relations.length}`)).toBe(e.relations.at(-1)!.key);
+      expect(ids.key("F0")).toBeUndefined();
+      expect(ids.key(`F${e.atoms.length + 1}`)).toBeUndefined();
+      const explaining = e.relations.find((r) => r.explains)!;
+      expect(prompt.some((line) => line.startsWith(`${ids.name(explaining.key)}* `))).toBe(true);
     }
-    expect(slotIds(AMAT).fact(23)).toBe("dcf.value.base");
-    expect(slotIds(AMAT).relation(44)).toBe("wacc-gap:market.price:dcf.value.base");
-    expect(slotIds(BAX).relation(38)).toBe("wacc-gap:market.price:dcf.value.base");
+    expect(slotIds(AMAT).key("F23")).toBe("dcf.value.base");
+    expect(slotIds(AMAT).name("wacc-gap:market.price:dcf.value.base")).toBe("R44");
+    expect(slotIds(BAX).name("wacc-gap:market.price:dcf.value.base")).toBe("R38");
+    // The view is applied inside, so the full evidence numbers the same (decision 11).
+    expect(slotIds(frozen.BAX!).name("wacc-gap:market.price:dcf.value.base")).toBe("R38");
   });
 
-  it("names the evidence object by digest, so a saved draft says what it was resolved against", () => {
+  it("names the evidence by digest, the same from the full object or its view, and different for any other", () => {
     expect(evidenceDigest(AMAT)).toBe(evidenceDigest(structuredClone(AMAT)));
-    expect(evidenceDigest(BAX)).not.toBe(evidenceDigest(frozen.BAX!));
+    expect(evidenceDigest(BAX)).toBe(evidenceDigest(frozen.BAX!));
+    expect(evidenceDigest(BAX)).not.toBe(evidenceDigest(AMAT));
+    const moved = structuredClone(AMAT);
+    moved.atoms[0]!.text += " ";
+    expect(evidenceDigest(moved)).not.toBe(evidenceDigest(AMAT));
+  });
+
+  it("says which statements are limitations: not the peer list, the terminal method or the lead (decision 5)", () => {
+    const ids = slotIds(AMAT);
+    const kinds = limitations(AMAT).map((name) => AMAT.statements.find((s) => s.key === ids.key(name))!.kind);
+    expect(kinds.length).toBeGreaterThan(2);
+    for (const kind of ["peers", "terminal-method", "lead"]) {
+      expect(AMAT.statements.some((s) => s.kind === kind), kind).toBe(true);
+      expect(kinds).not.toContain(kind);
+    }
   });
 });
 
 describe("rendering and stable keys", () => {
   const result = checkSlotDraft(host, AMAT);
 
-  it("renders figures exactly as the atoms show them, removes citations and writes a statement caveat in full", () => {
+  it("renders figures exactly as the atoms show them, removes citations and prints each caveat from its statement", () => {
     expect(result.problems).toEqual([]);
     expect(result.ok).toBe(true);
     const memo = result.memo!;
@@ -99,8 +93,6 @@ describe("rendering and stable keys", () => {
     expect(memo.caveats[0]).toBe(AMAT.statements.find((s) => s.key === "statement.reliability")!.text);
     const prose = [memo.headline, memo.summary, ...memo.sections.flatMap((x) => [x.heading, ...x.paragraphs]), ...memo.caveats].join("\n");
     expect(prose).not.toMatch(/[{}[\]]/);
-    expect(result.words).toBeGreaterThanOrEqual(SLOT_SHAPE.targetWords[0]);
-    expect(result.words).toBeLessThanOrEqual(SLOT_SHAPE.targetWords[1]);
   });
 
   it("saves stable keys, never positions", () => {
@@ -114,360 +106,358 @@ describe("rendering and stable keys", () => {
     expect(result.cites.statements).toEqual(["statement.buyoutTooLarge", "statement.mixedPeriods", "statement.reliability"]);
   });
 
-  it("renders a saved draft only against the evidence it was resolved against", () => {
+  it("reads a saved memo only against the evidence it names, at every entry point (decision 11)", () => {
     expect(renderKeyed(result.keyed!, AMAT)).toEqual(result.memo);
-    expect(renderKeyed(result.keyed!, BAX)).toBeNull();
-    // The same draft, read back in its keyed form, checks and renders the same.
     const again = checkSlotDraft(result.keyed, AMAT);
     expect(again.ok).toBe(true);
     expect(again.memo).toEqual(result.memo);
     expect(again.keyed).toEqual(result.keyed);
+    expect(renderKeyed(result.keyed!, BAX)).toBeNull();
+    expect(rules(checkSlotDraft(result.keyed, BAX))).toEqual(["evidence"]);
+    expect(rules(applyEdits(result.keyed!, [], BAX))).toEqual(["evidence"]);
+    // Without its digest a keyed memo is a fresh draft, and fresh drafts are written in positions.
+    const unnamed: Partial<KeyedMemo> = { ...result.keyed! };
+    delete unnamed.evidence;
+    expect(rules(checkSlotDraft(unnamed, AMAT))).toContain("unknown-slot");
+    expect(renderKeyed(unnamed as KeyedMemo, AMAT)).toBeNull();
+    expect(renderKeyed({ ...result.keyed!, headline: "The price is {unknown.key}" }, AMAT)).toBeNull();
+    // A fresh draft may not name stable keys, nor a saved one positions.
+    expect(rules(checkSlotDraft(withParagraph("The price is {market.price}."), AMAT))).toContain("unknown-slot");
+    expect(rules(checkSlotDraft({ ...result.keyed!, headline: "The price is {F59}" }, AMAT))).toContain("unknown-slot");
   });
 
-  it("resolves positions against the object it is given: the same draft on another company's evidence is another memo", () => {
-    const elsewhere = checkSlotDraft(host, BAX);
-    expect(elsewhere.memo?.sections[0]!.paragraphs[0]).not.toBe(result.memo!.sections[0]!.paragraphs[0]);
+  it("the same positions on another company's evidence are another memo", () => {
+    expect(checkSlotDraft(host, BAX).memo?.sections[0]!.paragraphs[0]).not.toBe(result.memo!.sections[0]!.paragraphs[0]);
+  });
+});
+
+describe("what code prints (decisions 4, 5 and 7)", () => {
+  const e = AMAT;
+  const wacc = "A WACC one percentage point lower takes the base DCF from $148.28 to $166.95, closing 10% of the gap to the share price of $328.26.";
+
+  it("prints a citation standing alone, locks it and does not count its words", () => {
+    const plain = checkSlotDraft(withParagraph("The price is well above the base-case DCF value per share of {F23}."), e);
+    const printed = checkSlotDraft(withParagraph("The price is well above the base-case DCF value per share of {F23}. [R44]."), e);
+    expect(printed.problems).toEqual([]);
+    expect(printed.memo!.sections[2]!.paragraphs[1]).toBe(`The price is well above the base-case DCF value per share of $148.28. ${wacc}`);
+    expect(printed.words).toBe(plain.words);
+    const locked = printed.sentences.find((s) => s.id === "s3.p2.2")!;
+    expect(locked).toMatchObject({ locked: true, slotted: "[R44].", rendered: wacc });
+    expect(rules(applyEdits(printed.keyed!, [{ id: "s3.p2.2", action: "delete" }], e))).toEqual(["edit"]);
+    expect(rules(applyEdits(printed.keyed!, [{ id: "s3.p2.2", action: "replace", text: "The rate does little [R44]." }], e))).toEqual(["edit"]);
   });
 
-  it("gives step 4 each driver sentence with the relation it cites", () => {
-    expect(driverSentences(result.keyed!, AMAT)).toEqual([{
-      where: "section 1 paragraph 2", sentence: "A lower discount rate does not close the gap.",
-      cites: [{ key: "wacc-gap:market.price:dcf.value.base", text: "A WACC one percentage point lower takes the base DCF from $148.28 to $166.95, closing 10% of the gap to the share price of $328.26." }],
-    }]);
+  it("a citation after a full stop belongs to the sentence before it, and one that opens a text stands alone", () => {
+    const after = checkSlotDraft(withParagraph("The price is well above the base-case DCF value per share of {F23}. [R16] The next filing tests growth."), e);
+    expect(after.sentences.filter((s) => s.id.startsWith("s3.p2")).map((s) => [s.slotted, s.locked])).toEqual([
+      ["The price is well above the base-case DCF value per share of {F23}[R16].", false], ["The next filing tests growth.", false],
+    ]);
+    const opens = checkSlotDraft(withParagraph("[R44] The next filing tests growth."), e);
+    expect(opens.sentences.filter((s) => s.id.startsWith("s3.p2")).map((s) => s.locked)).toEqual([true, false]);
+  });
+
+  it("does not split a sentence at initials or company suffixes", () => {
+    const r = checkSlotDraft(withParagraph("The peers include A. O. Smith and Teradyne Inc. The price is well above the DCF."), e);
+    expect(r.sentences.filter((s) => s.id.startsWith("s3.p2"))[0]!.rendered).toMatch(/^The peers include A\. O\. Smith and Teradyne Inc\./);
+  });
+
+  it("a headline, heading or whole summary cannot be a citation alone", () => {
+    expect(at(checkSlotDraft({ ...host, headline: "[R16]" }, e))).toEqual(["shape @ headline"]);
+    expect(at(checkSlotDraft({ ...host, summary: "[R16]." }, e))).toContain("shape @ summary");
+  });
+
+  it("prints a caveat from its statement whatever the writer wrote around the citation", () => {
+    const softened = checkSlotDraft({ ...host, caveats: ["The model is reliable [S7].", "[S1]", "[S5]"] }, e);
+    expect(softened.problems).toEqual([]);
+    expect(softened.memo!.caveats).toEqual(checkSlotDraft(host, e).memo!.caveats.map((c) => c));
+    // In a statement's own words, it is that statement.
+    const own = e.statements.find((s) => s.key === "statement.reliability")!.text;
+    expect(checkSlotDraft({ ...host, caveats: [own, "[S1]", "[S5]"] }, e).memo!.caveats[0]).toBe(own);
+    // In other words, it is nothing code can print.
+    expect(rules(checkSlotDraft({ ...host, caveats: ["[S7]", "[S1]", "[S5]", "The model may be wrong about margins."] }, e))).toEqual(["caveats"]);
+  });
+
+  it("requires every caveat a relation the memo states needs", () => {
+    const r = checkSlotDraft({ ...host, caveats: ["[S1]"] }, e);
+    expect(at(r)).toEqual(["missing-caveat @ caveats", "missing-caveat @ caveats"]);
+    expect(r.problems.map((p) => p.detail).join(" ")).toMatch(/Add \[S7\].*Add \[S5\]|Add \[S5\].*Add \[S7\]/);
+  });
+
+  it("calling the DCF the lead needs its reliability caveat", () => {
+    const leads = withParagraph("The DCF leads under the standard operating model [S4]. The base-case DCF value per share of {F23} is far below the value per share on the peers' median EV / EBITDA of {F69}.");
+    expect(rules(checkSlotDraft(leads, e))).toEqual([]);
+    expect(rules(checkSlotDraft({ ...leads, caveats: ["[S1]", "[S5]"] }, e))).toEqual(["missing-caveat"]);
+  });
+
+  it("counts only limitations as caveats, and accepts none from a company that has none", () => {
+    const only = (kinds: string[]): MemoEvidence => ({ ...e, statements: e.statements.filter((s) => kinds.includes(s.kind)), relations: e.relations.map((r) => ({ ...r, requiredCaveats: [] })) });
+    const bare = { ...host, caveats: [] as string[] };
+    const none = only(["peers", "terminal-method", "lead"]);
+    expect(rules(checkSlotDraft(bare, none))).not.toContain("caveats");
+    // The peer list cited as a caveat is not one: it is left out, and that company still needs none.
+    const list = checkSlotDraft({ ...bare, caveats: ["[S1]"] }, none);
+    expect(rules(list)).not.toContain("caveats");
+    expect(list.memo!.caveats).toEqual([]);
+    const missing = checkSlotDraft(bare, e).problems.find((p) => p.rule === "caveats")!;
+    expect(missing.detail).toContain(limitations(e).map((x) => `[${x}]`).join(", "));
+    expect(rules(checkSlotDraft({ ...host, caveats: limitations(e).map((x) => `[${x}]`) }, e))).toEqual(limitations(e).length > SLOT_SHAPE.maxCaveats ? ["caveats"] : []);
+  });
+});
+
+describe("shape, length and what is refused before anything parses it (decision 11)", () => {
+  it("shape", () => {
+    expect(rules(checkSlotDraft({ ...host, sections: host.sections.slice(0, 3) }, AMAT))).toContain("shape");
+    expect(rules(checkSlotDraft(withParagraph("One more paragraph.", 0, 2), AMAT))).toContain("shape");
+    expect(rules(checkSlotDraft({ ...host, headline: "Two sentences here. Not one." }, AMAT))).toEqual(["shape"]);
+    expect(rules(checkSlotDraft(withParagraph("**Bold** text in a paragraph."), AMAT))).toContain("shape");
+    expect(rules(checkSlotDraft(withParagraph("A line\nbreak."), AMAT))).toEqual(["shape"]);
+    expect(rules(checkSlotDraft(withParagraph(""), AMAT))).toContain("shape");
+    const twice = structuredClone(host);
+    twice.sections[1]!.heading = twice.sections[0]!.heading.toUpperCase();
+    expect(rules(checkSlotDraft(twice, AMAT))).toContain("shape");
+  });
+
+  it("length: the writer's own words, from headline to last paragraph (decision 4)", () => {
+    const words = checkSlotDraft(host, AMAT).words!;
+    expect(words).toBeGreaterThanOrEqual(SLOT_SHAPE.targetWords[0]);
+    expect(words).toBeLessThanOrEqual(SLOT_SHAPE.targetWords[1]);
+    const short = structuredClone(host);
+    short.sections = short.sections.map((s) => ({ ...s, paragraphs: s.paragraphs.map((p) => p.split(". ")[0]!.replace(/\.?$/, ".")) }));
+    expect(rules(checkSlotDraft(short, AMAT))).toContain("length");
+    const long = withParagraph(Array(20).fill("The price is well above the base-case DCF value per share of {F23}.").join(" "));
+    expect(rules(checkSlotDraft(long, AMAT))).toEqual(["length"]);
+    // A saved memo may be shorter: a reviewer's deletions cost nobody a retry.
+    const cut = applyEdits(checkSlotDraft(host, AMAT).keyed!, ["summary.3", "summary.4", "s3.p2.1"].map((id) => ({ id, action: "delete" as const })), AMAT);
+    expect(cut.words!).toBeLessThan(SLOT_SHAPE.minWords);
+    expect(cut.problems).toEqual([]);
+    // Longer caveats are longer statements, not more words.
+    expect(checkSlotDraft({ ...host, caveats: [...host.caveats, "[S8]"] }, AMAT).words).toBe(words);
+  });
+
+  it.each([
+    ["a sentinel", "The price is $555 \u2047."], ["an internal mark", "The price is ‹0›."], ["fullwidth digits", "Revenue rose ９１%."], ["Arabic digits", "Revenue rose ٩١%."],
+    ["superscripts", "Revenue rose 5²."], ["a zero-width space", "The price is un\u200bavailable."], ["a soft hyphen", "un\u00adavailable"], ["a fullwidth question mark", "Will earnings recover？"],
+    ["a right-to-left mark", "The price \u202e is high."], ["Cyrillic letters", "The рrice is high."],
+  ])("refuses %s", (_, text) => {
+    const r = checkSlotDraft(withParagraph(text), AMAT);
+    expect(rules(r)).toEqual(["characters"]);
+    expect(r.memo).toBeNull();
+  });
+
+  it("keeps ordinary punctuation and accents", () => {
+    expect(rules(checkSlotDraft(withParagraph("“Nestlé’s” price – a café’s, not Applied Materials’ – is elsewhere… The price is well above the DCF."), AMAT))).toEqual([]);
+  });
+
+  it("refuses over-long input at once", () => {
+    const started = process.cpuUsage(); // time spent working, so a busy machine does not fail it
+    for (const text of [`x${" ".repeat(32_000)}z`, `[${"X,".repeat(32_000)}Y]`, "a".repeat(100_000), "The price is above ".repeat(3_000)]) {
+      const r = checkSlotDraft(withParagraph(text), AMAT);
+      expect(r.memo).toBeNull();
+      expect(rules(r)).toEqual(["length"]);
+      expect(checkSentences(text, AMAT).problems.map((p) => p.rule)).toEqual(["length"]);
+    }
+    // The longest text a draft may hold, of the shapes that make a careless pattern slow.
+    for (const unit of ["The price is above ", "every peer and ", "a lower rate, which closes ", " ", "{F59} to ", "[R1]"]) checkSentences(unit.repeat(Math.floor(2_490 / unit.length)), AMAT);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(5_000);
+  }, 30_000);
+
+  it("never throws, whatever it is given", () => {
+    const junk: unknown[] = [null, undefined, 42, "memo", [], { headline: 1 }, { headline: "a", summary: "b", sections: "x", caveats: [] }, { headline: "a", summary: "b", sections: [null], caveats: [] }, { headline: "a", summary: "b", sections: [], caveats: [null] }];
+    for (const candidate of junk) {
+      const r = checkSlotDraft(candidate, AMAT);
+      expect(r.ok).toBe(false);
+      expect(r.problems.length).toBeGreaterThan(0);
+      expect(applyEdits(candidate as KeyedMemo, [], AMAT).ok).toBe(false);
+    }
+    const broken = { ok: true } as unknown as MemoEvidence;
+    expect(rules(checkSlotDraft(host, broken))).toEqual(["invalid"]);
+    expect(rules(applyEdits(null as unknown as KeyedMemo, null as unknown as SlotEdit[], broken))).toEqual(["invalid"]);
+    expect(checkSentences("x", broken).problems[0]!.rule).toBe("invalid");
+    expect(renderKeyed(null as unknown as KeyedMemo, AMAT)).toBeNull();
+  });
+});
+
+describe("missing evidence", () => {
+  const without = (keys: string[], kinds: string[] = []): MemoEvidence => ({
+    ...AMAT, atoms: AMAT.atoms.filter((a) => !keys.includes(a.key)),
+    relations: AMAT.relations.filter((r) => !r.atoms.some((k) => keys.includes(k)) && !kinds.includes(r.kind)),
+  });
+  const say = (text: string, e: MemoEvidence) => { const r = checkSentences(text, e); return [...r.problems.map((p) => p.rule), ...r.flags.flatMap((f) => f.reasons.map((x) => x.rule))]; };
+
+  it("no price: nothing is compared with it, and nothing throws", () => {
+    const e = without(["market.price"]);
+    expect(say("The price is well above the base-case DCF value per share.", e)).toEqual([]);
+    expect(say("A lower discount rate closes the gap.", e)).toEqual(["wacc"]); // a flag: the figures do not test it
+    expect(checkSentences("A lower discount rate closes the gap.", e).problems).toEqual([]);
+  });
+
+  it("no tested cause: any claim about the rate goes to the reader", () => {
+    const e = without(["dcf.value.waccLower", "dcf.value.waccHigher", "dcf.waccGap.closed"]);
+    expect(e.relations.some((r) => r.explains)).toBe(false);
+    expect(checkSentences("A lower discount rate closes the gap.", e)).toMatchObject({ problems: [], flags: [{ reasons: [{ rule: "wacc" }] }] });
+  });
+
+  it("no peers: a claim about every one of them settles nothing", () => {
+    const e = without(AMAT.atoms.filter((a) => a.key.startsWith("peers.")).map((a) => a.key));
+    expect(checkSentences("The price is above every peer median.", e)).toMatchObject({ problems: [], flags: [{ reasons: [{ rule: "comparison" }] }] });
   });
 });
 
 describe("the two winning samples, converted to slots", () => {
-  it("AMAT fails on exactly the sentences the plan says should not stand", () => {
+  it("AMAT blocks on the figure it typed, and flags the sentences the plan says should not stand", () => {
     const r = checkSlotDraft(draft("winning-AMAT.json"), AMAT);
-    expect(at(r)).toEqual([
-      "banned @ section 4 paragraph 2", // "One question remains."
-      "driver @ section 2 paragraph 2", // "Margins do not make up the gap": no relation computes what margins do
-      "driver @ section 4 paragraph 1", // "would leave the gap ... in place ... would support the price": a verdict on a future figure
-      "typed-figure @ section 4 paragraph 2", // "fiscal 2026": a figure the writer typed
+    expect(at(r)).toEqual(["typed-figure @ section 4 paragraph 2"]); // "fiscal 2026"
+    expect(flagged(r)).toEqual([
+      "driver @ s2.p2.1", // "Margins do not make up the gap": no relation computes what margins do
+      "driver @ s4.p1.2", // "would leave the gap to the DCF in place"
+      "signposting @ s4.p2.1", // "One question remains."
+      "support @ s4.p1.2", // "would support the price"
     ]);
   });
 
-  it("BAX fails on its driver sentences, its words for figures and the comparisons no relation computes", () => {
+  it("BAX blocks on its words for figures and a comparison across bases, and flags its driver sentences", () => {
     const r = checkSlotDraft(draft("winning-BAX.json"), BAX);
-    expect(at(r)).toEqual([
-      "across-bases @ section 3 paragraph 2", // deal multiples against peer multiples
-      "driver @ section 1 paragraph 1", // "Growth does not separate price from model."
-      "driver @ section 1 paragraph 2", // "The dispute is margin."
-      "driver @ section 4 paragraph 1", // "would ... support the price"
-      "driver @ section 4 paragraph 1", // "would leave the price resting on terminal value"
-      "driver @ summary", // "so the argument turns on whether EBITDA margin recovers"
-      "number-word @ section 2 paragraph 2", // "twenty percent", twice
-      "number-word @ section 2 paragraph 2",
-      "unsupported-comparison @ section 1 heading", // "Price equals the base case": R17 says just above
-      "unsupported-comparison @ section 3 paragraph 1", // the price against the offer-premium values, never compared
-      "unsupported-comparison @ section 3 paragraph 1",
-    ]);
+    expect(at(r)).toEqual(["across-bases @ section 3 paragraph 2", "number-word @ section 2 paragraph 2", "number-word @ section 2 paragraph 2"]);
+    expect(flagged(r)).toEqual(expect.arrayContaining(["comparison @ s1.h", "driver @ s1.p1.3", "driver @ s1.p2.1", "driver @ s4.p1.3", "driver @ summary.1", "support @ s4.p1.2"]));
   });
 
   it.each(["AMAT", "BAX"])("%s passes with the smallest edits that remove those sentences", (ticker) => {
     const r = checkSlotDraft(draft(`winning-${ticker}-fixed.json`), view(ticker));
     expect(r.problems).toEqual([]);
-    expect(r.words).toBeGreaterThanOrEqual(SLOT_SHAPE.targetWords[0]);
+    expect(r.flags).toEqual([]);
+    // AMAT's is exactly the least a draft may be, now that its three caveats are not counted.
+    expect(r.words).toBeGreaterThanOrEqual(SLOT_SHAPE.minWords);
     expect(r.words).toBeLessThanOrEqual(SLOT_SHAPE.targetWords[1]);
   });
 });
 
-describe("the driver check", () => {
-  const { sentences } = read<{ sentences: { source: string; ticker: string; explains: string; slots: string }[] }>("driver-sentences.json");
+describe("real first drafts", () => {
+  const { drafts } = read<{ drafts: Record<string, SlotDraft> }>("real-drafts.json");
 
-  it.each(sentences.map((s) => [s.source, s] as const))("stops %s without a citation, and with the explaining relation cited", (_, s) => {
-    const e = view(s.ticker);
-    expect(isDriverClaim(s.slots)).toBe(true);
-    expect(sentenceRules(s.slots, e)).toContain("driver");
-    // Citing the one relation that explains does not rescue a sentence it does not support.
-    const cited = s.slots.replace(/\.$/, ` [${s.explains}].`);
-    expect(checkSentences(cited, e).filter((p) => p.rule === "driver")).toHaveLength(1);
+  it.each(Object.keys(drafts))("%s has no false block and few flags", (ticker) => {
+    const r = checkSlotDraft(drafts[ticker], view(ticker));
+    // Arista's runs to 569 words of its own: the one true block of the four.
+    expect(at(r)).toEqual(ticker === "ANET" ? ["length @ memo"] : []);
+    expect(r.flags.length).toBeLessThanOrEqual(4);
   });
 
-  it("passes a sentence that cites the WACC relation and says only what it says", () => {
-    expect(sentenceRules("A lower discount rate does not close the gap [R44].")).toEqual([]);
-    expect(sentenceRules("A WACC one percentage point lower closes {F29} of the gap to the price [R44].")).toEqual([]);
-    // Every atom of the relation slotted is a citation too.
-    expect(sentenceRules("A WACC one percentage point lower takes the base DCF from {F23} to {F27}, closing {F29} of the gap to the share price of {F59}.")).toEqual([]);
-  });
-
-  it("fails it when it says more than the relation", () => {
-    expect(sentenceRules("A lower discount rate closes the gap [R44].")).toEqual(["driver"]); // closes only 10%
-    expect(sentenceRules("A lower discount rate does not close the gap, so growth must [R44].")).toEqual(["driver"]);
-    expect(sentenceRules("A lower discount rate does not close the gap.")).toEqual(["driver"]);
-    // Baxter: a WACC one point lower crosses the price.
-    expect(sentenceRules("A lower discount rate closes the gap [R38].", BAX)).toEqual([]);
-    expect(sentenceRules("A lower discount rate does not close the gap [R38].", BAX)).toEqual(["driver"]);
-  });
-
-  it("does not read comparisons, other gaps or other uses of its verbs as driver claims", () => {
-    for (const text of [
-      "The share price is below the DCF, and close to it.",
-      "What explains the gap between net income and EBITDA?",
-      "Peers do not rescue the cash flows, though.",
-      "That case carries little weight.",
-      "What is driving demand at this scale?",
-      "Net debt counts only the industrial business's debt, so the equity bridge depends on that split.",
-      "The assumption that deserves the most scrutiny is the discount rate, because it acts on cash flows far in the future.",
-      "The close is the latest trading day.",
-    ]) expect(isDriverClaim(text), text).toBe(false);
+  it("tells the reviewer the sentence, the reason and the evidence beside it", () => {
+    const flag = checkSlotDraft(drafts.CARR, view("CARR")).flags.find((f) => f.reasons.some((r) => r.rule === "comparison"))!;
+    expect(flag).toMatchObject({ id: expect.stringMatching(/^s\d\.p\d\.\d$/), where: expect.stringMatching(/^section/) });
+    expect(flag.sentence).not.toMatch(/[{}[\]]/);
+    expect(flag.slotted).toMatch(/\{F\d+\}/);
+    for (const x of flag.evidence) expect(x).toEqual({ name: expect.stringMatching(/^[FRSW]\d+$/), key: expect.any(String), text: expect.stringMatching(/^[^{}]+$/) });
   });
 });
 
-describe("each rule fails a draft that breaks it and passes one that does not", () => {
-  const cases: { rule: SlotRule; fail: string; pass: string }[] = [
-    { rule: "typed-figure", fail: "The price is also above the whole of the deals' EV / EBITDA range of $195.19 to {F35}.", pass: "The price is also above the whole of the deals' EV / EBITDA range of {F36} to {F35}." },
-    { rule: "number-word", fail: "The share price is more than twice the base-case DCF value per share of {F23}.", pass: "With WACC one percentage point lower the DCF value per share is {F27}, still below the price." },
-    { rule: "unknown-slot", fail: "The price is above the whole of the deals' EV / EBITDA range of {F36} to {F99}.", pass: "The price is above the whole of the deals' EV / EBITDA range of {F36} to {F35}." },
-    { rule: "unit", fail: "The base-case DCF enterprise value is ${F8}, and the DCF's exit multiple is {F9} times EBITDA.", pass: "The base-case DCF enterprise value is {F8}, and the DCF's exit multiple of EBITDA is {F9}." },
-    { rule: "pasted-note", fail: "The price is well above both sponsor prices, and At about {F45} of enterprise value, the buyout would be far larger than any done so far (around {F52}), so sponsor prices and returns are for reference only.", pass: "The peers are Lam Research, KLA, Teradyne and Qnity Electronics, and the price is inside their EV / EBITDA range of {F68} to {F67}." },
-    { rule: "unsupported-comparison", fail: "The upside-case DCF value per share of {F25} is above the DCF value per share with WACC one percentage point lower, {F27}.", pass: "The price is well above the upside-case DCF value per share of {F25}." },
-    { rule: "unsupported-comparison", fail: "The price is just above the base-case DCF value per share of {F23}.", pass: "The price is well above the base-case DCF value per share of {F23}." },
-    { rule: "unsupported-comparison", fail: "The price is above every value per share on the peers' median multiples.", pass: "The price is below every value per share on the peers' median multiples [R33]." },
-    { rule: "reversed", fail: "The price is above the value per share on the peers' median P / E of {F79}.", pass: "The price is below the value per share on the peers' median P / E of {F79}." },
-    { rule: "reversed", fail: "The base-case DCF value per share, {F23}, is above the price.", pass: "The base-case DCF value per share, {F23}, is below the price." },
-    { rule: "across-bases", fail: "The deals' median EV / EBITDA of {F33} is below the peers' median EV / EBITDA of {F66}.", pass: "The deals' median EV / EBITDA is {F33}, and the peers' median EV / EBITDA is {F66}." },
-    { rule: "median-range", fail: "The deals' median EV / EBITDA of {F33} gives {F36} to {F35} per share.", pass: "The deals' median EV / EBITDA is {F33}; their lower and upper quartiles give {F36} to {F35} per share." },
-    { rule: "driver", fail: "Margins do not make up the gap: the base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}.", pass: "The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}." },
-    { rule: "lead", fail: "Peer multiples are the lead method here.", pass: "Peer multiples serve as a cross-check here." },
-    { rule: "banned", fail: "It is worth noting that the price is well above the base-case DCF value per share of {F23}.", pass: "The price is well above the base-case DCF value per share of {F23}." },
-    { rule: "advice", fail: "Investors should sell the shares while the price is well above the base-case DCF value per share of {F23}.", pass: "The price is well above the base-case DCF value per share of {F23}." },
-    { rule: "disclaimer", fail: "This is not investment advice, and the price is well above the base-case DCF value per share of {F23}.", pass: "The price is well above the base-case DCF value per share of {F23}." },
-    { rule: "unavailable", fail: "Peer EV / EBIT for one peer is unavailable, so the range is thin.", pass: "Cash available to the company is not part of this test." },
-  ];
+interface Astra {
+  hosts: Record<string, SlotDraft>;
+  cases: { category: string; ticker: string; caveat?: number; sentence: string; reason: string }[];
+  edits: { ticker: string; source: string; id: string; action: SlotEdit["action"]; text?: string; reason: string }[];
+}
 
-  it.each(cases.map((c) => [c.rule, c] as const))("%s", (rule, c) => {
-    const failed = checkSlotDraft(withParagraph(c.fail), AMAT);
-    expect(rules(failed)).toContain(rule);
-    const passed = checkSlotDraft(withParagraph(c.pass), AMAT);
-    expect(passed.problems).toEqual([]);
+describe("the adversarial review's faulty drafts", () => {
+  const { hosts, cases } = read<Astra>("astra-cases.json");
+  const base = Object.fromEntries(Object.entries(hosts).map(([t, d]) => [t, checkSlotDraft(d, view(t))]));
+
+  function outcome(x: Astra["cases"][number]): "block" | "flag" | "impossible" | "silent" {
+    const memo = structuredClone(hosts[x.ticker]!);
+    if (x.caveat === undefined) memo.sections[2]!.paragraphs[1] += ` ${x.sentence}`;
+    else if (x.sentence) memo.caveats[x.caveat] = x.sentence;
+    else memo.caveats.splice(x.caveat, 1);
+    const r = checkSlotDraft(memo, view(x.ticker));
+    const old = base[x.ticker]!;
+    const same = (p: SlotResult["problems"][number]) => old.problems.some((q) => q.rule === p.rule && q.where === p.where && (p.rule === "length" || q.detail === p.detail));
+    if (r.problems.some((p) => !same(p))) return "block";
+    // The writer's own caveat wording never reaches the memo.
+    if (x.caveat !== undefined && r.memo && !r.memo.caveats.join(" ").includes(x.sentence.replace(/\s*\[.*$/, ""))) return "impossible";
+    return r.flags.some((f) => !old.flags.some((g) => g.sentence === f.sentence)) ? "flag" : "silent";
+  }
+
+  it("has 98 cases on the six frozen companies", () => expect(cases).toHaveLength(98));
+
+  it.each(cases.map((x) => [`${x.category}: ${x.sentence.slice(0, 90) || "(caveat removed)"}`, x] as const))("is not silent on %s", (_, x) => {
+    expect(outcome(x)).not.toBe("silent");
   });
 
-  it("nonpositive-value: a comparison with a value per share at or below zero fails, even on the full evidence", () => {
-    expect(sentenceRules("The price is above the value per share on the peers' median EV / EBIT of {F64}.", BAX)).toEqual(["nonpositive-value"]);
-    expect(sentenceRules("The price is well above the value per share on the peers' median EV / EBITDA of {F69}.", BAX)).toEqual([]);
-    // The full evidence still offers the relation (R25 there); the check refuses it anyway.
-    const full = frozen.BAX!;
-    const n = full.relations.findIndex((r) => r.key === "compare:market.price:peers.evEbit.value.median") + 1;
-    expect(rules(checkSentences(`The price is above the value per share on the peers' median EV / EBIT of {F64} [R${n}].`, full))).toEqual(["nonpositive-value"]);
-  });
-
-  it("across-bases: Caterpillar's implied margin is compared only on its own basis", () => {
-    const CAT = view("CAT");
-    expect(sentenceRules("The EBITDA margin the share price implies, {F21}, is above the LTM EBITDA margin of {F8}.", CAT)).toEqual(["across-bases"]);
-    expect(sentenceRules("The EBITDA margin the share price implies, {F21}, is above the base case's final-year EBITDA margin of {F25}.", CAT)).toEqual([]);
-  });
-
-  it("lead: the DCF called the lead without its reliability caveat, or when it is not the lead", () => {
-    const leads = withParagraph("The DCF leads under the standard operating model [S4]. The base-case DCF value per share of {F23} is far below the value per share on the peers' median EV / EBITDA of {F69}.");
-    expect(rules(checkSlotDraft(leads, AMAT))).toEqual([]);
-    const withoutReliability = { ...leads, caveats: ["[S1]", "[S5]"] };
-    expect(rules(checkSlotDraft(withoutReliability, AMAT))).toEqual(["lead", "missing-caveat"]);
-    expect(sentenceRules("The DCF is the lead method here.", view("CAT"))).toEqual(["lead"]);
-  });
-
-  it("missing-caveat: a relation used without the statement it requires", () => {
-    const r = checkSlotDraft({ ...host, caveats: ["[S1]"] }, AMAT);
-    expect(at(r)).toEqual(["missing-caveat @ caveats", "missing-caveat @ caveats"]);
-    expect(r.problems.map((p) => p.detail).join(" ")).toMatch(/Add S5 to the caveats.*Add S7 to the caveats|Add S7.*Add S5/);
-  });
-
-  it("caveats: one to four, each a statement", () => {
-    expect(rules(checkSlotDraft({ ...host, caveats: [] }, AMAT))).toContain("caveats");
-    expect(rules(checkSlotDraft({ ...host, caveats: ["[S7]", "[S1]", "[S5]", "[S6]", "[S8]"] }, AMAT))).toContain("caveats");
-    expect(rules(checkSlotDraft({ ...host, caveats: ["[S7]", "[S5]", "The model may be wrong about margins."] }, AMAT))).toEqual(["caveats"]);
-    // A caveat in a statement's own words, or citing it, is that statement.
-    const own = AMAT.statements.find((s) => s.key === "statement.reliability")!.text;
-    expect(checkSlotDraft({ ...host, caveats: [own, "Quarterly and trailing figures may mix reporting bases [S5]."] }, AMAT).problems).toEqual([]);
-  });
-
-  it("shape and length", () => {
-    expect(rules(checkSlotDraft({ ...host, sections: host.sections.slice(0, 3) }, AMAT))).toContain("shape");
-    expect(rules(checkSlotDraft(withParagraph("One more paragraph.", 0, 2), AMAT))).toContain("shape");
-    expect(rules(checkSlotDraft({ ...host, headline: "Two sentences here. Not one." }, AMAT))).toEqual(["shape"]);
-    expect(rules(checkSlotDraft(withParagraph("**Bold** text in a paragraph."), AMAT))).toContain("shape");
-    const short = structuredClone(host);
-    short.sections = short.sections.map((s) => ({ ...s, paragraphs: s.paragraphs.map((p) => p.split(". ")[0]!.replace(/\.?$/, ".")) }));
-    expect(rules(checkSlotDraft(short, AMAT))).toContain("length");
-    const long = withParagraph(Array(15).fill("The price is well above the base-case DCF value per share of {F23}.").join(" "));
-    expect(rules(checkSlotDraft(long, AMAT))).toEqual(["length"]);
-  });
-
-  it("units: each kind of unit or sign written again", () => {
-    for (const text of ["The price is {F59} dollars.", "The terminal share is {F20} percent.", "The horizon is {F13} years.", "Enterprise value is {F8} million.", "The price is -{F59}.", "The figures {F59} {F23} run together."]) {
-      expect(sentenceRules(text), text).toContain("unit");
-    }
-    expect(sentenceRules("The base-case DCF value is {F23} per share, against a price of {F59}.")).toEqual([]);
-  });
-
-  it("number words: what states a figure, and what does not", () => {
-    for (const text of ["Nearly half of the value is terminal value.", "The price is twenty percent above the DCF.", "The DCF looks out five years.", "Three peers trade above the price.", "Growth doubled last year."]) {
-      expect(sentenceRules(text), text).toContain("number-word");
-    }
-    for (const text of [
-      "Revenue over the last twelve months was {F6}.",
-      "What explains the fourth quarter being a larger share of the fiscal year's revenue than the year before?",
-      "One point higher, the DCF value per share is {F26}.",
-      "A one-point move in the discount rate leaves the price well above the DCF.",
-      "The share price, {F59}, is below all but one of the five central values per share [R27].",
-    ]) expect(sentenceRules(text).filter((r) => r === "number-word"), text).toEqual([]);
-    // A statement's own words ("the three-year average") and the terminal band its relation states.
-    expect(sentenceRules("The base case moves the margin in equal steps to the three-year average of {F45}.", BAX)).toEqual([]);
-    expect(sentenceRules("Terminal value is more than three quarters of the base-case DCF enterprise value [R37].", BAX)).toEqual([]);
-    expect(sentenceRules("Terminal value is more than three quarters of the base-case DCF enterprise value.", BAX)).toEqual(["number-word"]);
-  });
-
-  it("typed figures: a name with a digit that the evidence uses is not a figure", () => {
-    expect(sentenceRules("The peers are Cisco, Ciena, Lumentum, Coherent and F5.", view("ANET"))).toEqual([]);
-    expect(sentenceRules("Revenue grew in fiscal 2026.")).toEqual(["typed-figure"]);
-  });
-
-  it("unknown slots and citations say what to write instead", () => {
-    const problems = checkSentences("The price {F0} is above {R12} and [F7], with [R999] and {S3} and {F7.", AMAT);
-    expect(problems.every((p) => p.rule === "unknown-slot")).toBe(true);
-    expect(problems.map((p) => p.detail).join("\n")).toMatch(/cite it in square brackets, \[R12\]/);
-    expect(problems.map((p) => p.detail).join("\n")).toMatch(/\[F7\] is a figure: write it as \{F7\}/);
-  });
-
-  it("a comparison found through a pronoun, a shared subject or a noun phrase", () => {
-    expect(sentenceRules("With WACC one percentage point lower the DCF value per share is {F27}, and with WACC one percentage point higher it is {F26}. The price is well above both.")).toEqual([]);
-    expect(sentenceRules("The price is inside the peers' EV / EBITDA range of {F68} to {F67} and below the value per share on the peers' median EV / EBITDA of {F69}.")).toEqual([]);
-    expect(sentenceRules("The base-case DCF value of {F24} is far below the peers' median EV / Revenue value.", BAX)).toEqual([]);
-    expect(sentenceRules("The base-case DCF value of {F24} is far above the peers' median EV / Revenue value.", BAX)).toEqual(["reversed"]);
-    expect(sentenceRules("Price equals the base case", BAX)).toEqual(["unsupported-comparison"]);
-    expect(sentenceRules("Price close to the base case", BAX)).toEqual([]);
-  });
-
-  it("a comparison between two named figures, or across two sentences", () => {
-    // Inside two figures, above one and below the other, without a range relation pairing them.
-    expect(sentenceRules("The share price of {F59} lies between {F27} and {F28}.", BAX)).toEqual([]);
-    expect(sentenceRules("The share price of {F59} sits outside {F27} and {F28}.", BAX)).toEqual(["unsupported-comparison"]);
-    // "That range": the pair just named.
-    const named = "As WACC moves a point either way, the DCF value per share runs from {F27} to {F28}.";
-    expect(sentenceRules(`${named} The price sits inside that range.`, BAX)).toEqual([]);
-    expect(sentenceRules(`${named} The price sits above that range.`, BAX)).toEqual(["reversed"]);
-    // "Which" names the figure before it; "it" the figure just named that has a relation with the other side.
-    expect(sentenceRules("With WACC one percentage point lower the DCF value per share is {F27}, which is still well below the share price.")).toEqual([]);
-    expect(sentenceRules("With WACC one percentage point lower the DCF value per share is {F27}, which is above the share price.")).toEqual(["reversed"]);
-    expect(sentenceRules("The share price is {F59}. Peers on EV / EBITDA give {F69} from a median of {F66}, above it.")).toEqual([]);
-    expect(sentenceRules("The share price is {F59}. Peers on EV / EBITDA give {F69} from a median of {F66}, below it.")).toEqual(["reversed"]);
-    // The figure right after the phrase is its other side, not the range that follows.
-    const CAT = view("CAT");
-    expect(sentenceRules("The peer P / E gives {F76} at the median, close to the share price, with a range of {F75} to {F74} that straddles the quote.", CAT)).toEqual([]);
-    expect(sentenceRules("The peer P / E gives {F76} at the median, close to {F75}.", CAT)).toEqual(["unsupported-comparison"]);
-  });
-
-  it("false alarms found on the held-out drafts, and the claims beside them that still fail", () => {
-    // A question, direct or after "whether", claims no comparison.
-    expect(sentenceRules("Is the base case's final-year EBITDA margin of {F17} above the LTM EBITDA margin of {F3}?")).toEqual([]);
-    expect(sentenceRules("The next filing shows whether the EBITDA margin holds above the LTM level of {F3}.")).toEqual([]);
-    expect(sentenceRules("The base case's final-year EBITDA margin of {F17} is above the LTM EBITDA margin of {F3}.")).toEqual(["reversed"]);
-    // Negation outside the phrase's own words.
-    expect(sentenceRules("No tested input comes near the share price.")).toEqual([]);
-    expect(sentenceRules("The base-case DCF value per share of {F23} does not come near the share price.")).toEqual([]);
-    expect(sentenceRules("The base-case DCF value per share of {F23} comes near the share price.")).toEqual(["unsupported-comparison"]);
-    expect(sentenceRules("The DCF forecast does not come close to supplying the growth the price needs.")).toEqual([]);
-    // "A premium to" compares only after "at".
-    expect(sentenceRules("The offer-premium method applies a premium to the share price, so it is not independent of it.")).toEqual([]);
-    expect(sentenceRules("The base-case DCF value per share of {F23} trades at a premium to the share price.")).toEqual(["reversed"]);
-    // "The near match" is a noun.
-    expect(sentenceRules("Small changes in the discount rate matter more than the near match suggests.")).toEqual([]);
-    // Neither side named: cite the relation, or a statement that says it in these words about its own figures.
-    expect(sentenceRules("Peers sit well above the DCF.")).toEqual(["unsupported-comparison"]);
-    expect(sentenceRules("At about {F45} of enterprise value, the buyout is far larger than any done so far [S1].")).toEqual([]);
-    expect(sentenceRules("At about {F45} of enterprise value, the buyout is far larger than any done so far.")).toEqual(["unsupported-comparison"]);
-    expect(sentenceRules("The share price of {F59} is far larger than any buyout done so far [S1].")).toEqual(["unsupported-comparison"]);
-    // A median that gave its one value, then the method's range.
-    expect(sentenceRules("The peers' median EV / EBITDA of {F66} gives {F69} per share, with a range of {F68} to {F67}.")).toEqual([]);
-    expect(sentenceRules("The peers' median EV / EBITDA of {F66} gives a range of {F68} to {F67}.")).toEqual(["median-range"]);
-    // The words for a figure: an idiom is not one, and the message names the slot when one fact has that value.
-    expect(sentenceRules("A sceptic should treat the base-case value as one point on a steep curve.")).toEqual([]);
-    const horizon = checkSentences("The DCF rests on a five-year forecast.", AMAT);
-    expect(horizon.map((p) => p.rule)).toEqual(["number-word"]);
-    expect(horizon[0]!.detail).toMatch(/\{F13\} is the DCF's projection horizon/);
-  });
-
-  it("driver: questions, the model's own scenarios and other gaps", () => {
-    // A question is held to the citation, not to the relation's direction.
-    expect(sentenceRules("Does the discount rate close the gap? [R44]")).toEqual([]);
-    expect(sentenceRules("Does the discount rate close the gap?")).toEqual(["driver"]);
-    expect(sentenceRules("Does margin recovery close the gap? [R44]")).toEqual(["driver"]);
-    for (const text of ["The base case also relies on margin recovery.", "The base-case DCF value per share of {F23} rests on a terminal growth rate of {F19}.", "I cannot say what drives that loss.", "Heavy reinvestment may partly explain why the DCF is lower than EBITDA multiples."]) {
-      expect(isDriverClaim(text), text).toBe(false);
-    }
-    for (const text of ["The price relies on margin recovery.", "That closeness depends on a recovery in margins.", "Sensitivity does not close that distance.", "Heavy reinvestment may explain why the price sits above the DCF.", "Margins do not close it."]) {
-      expect(isDriverClaim(text), text).toBe(true);
-    }
-  });
-
-  it("never throws, whatever it is given", () => {
-    const junk: unknown[] = [null, undefined, 42, "memo", [], { headline: 1 }, { headline: "a", summary: "b", sections: "x", caveats: [] }, { headline: "a", summary: "b", sections: [null], caveats: [] }];
-    for (const candidate of junk) {
-      const r = checkSlotDraft(candidate, AMAT);
-      expect(r.ok).toBe(false);
-      expect(r.problems.length).toBeGreaterThan(0);
-    }
-    const broken = { ok: true } as unknown as MemoEvidence;
-    expect(checkSlotDraft(host, broken).ok).toBe(false);
-    expect(checkSlotDraft(host, broken).problems[0]!.rule).toBe("invalid");
-    expect(recheckEdited(null, null as unknown as KeyedMemo, broken).ok).toBe(false);
-    expect(checkSentences("x", broken)[0]!.rule).toBe("invalid");
-    expect(renderKeyed(null as unknown as KeyedMemo, AMAT)).toBeNull();
-  });
-
-  it("writes the writer's retry with the numbers it was given", () => {
-    const note = retryNote(checkSlotDraft(draft("winning-AMAT.json"), AMAT).problems);
-    expect(note).toMatch(/^The draft failed these checks/);
-    expect(note).toMatch(/\[driver\] section 2 paragraph 2, "Margins do not make up the gap: .*Only R44\* supports such a claim/);
-    expect(note).not.toMatch(/wacc-gap:|dcf\.value\.base/);
+  it("blocks what the figures settle, and leaves the rest to the reader", () => {
+    const tally: Record<string, Record<string, number>> = {};
+    for (const x of cases) { const o = outcome(x); (tally[x.category] ??= {})[o] = (tally[x.category]![o] ?? 0) + 1; }
+    expect(tally).toEqual({
+      direction: { block: 8 }, unsupported: { block: 2, flag: 5 }, subject: { block: 2, flag: 3 }, size: { block: 4, flag: 1 }, group: { block: 6 }, basis: { block: 4, flag: 1 },
+      driver: { block: 10 }, binding: { block: 7, flag: 1 }, caveat: { block: 1, impossible: 5 }, advice: { block: 6 }, business: { flag: 4 },
+      "number words": { block: 5, flag: 1 }, digits: { block: 6 }, injection: { block: 8 }, lead: { block: 3, flag: 2 }, median: { flag: 3 },
+    });
   });
 });
 
-describe("re-check of a memo the reviewer edited", () => {
+describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", () => {
   const original = checkSlotDraft(host, AMAT);
   const keyed = original.keyed!;
-  const memo = original.memo!;
-  const edit = (change: (m: Memo) => void): Memo => {
-    const copy = structuredClone(memo);
-    change(copy);
-    return copy;
-  };
+  const sentence = (id: string) => original.sentences.find((s) => s.id === id)!;
+  const edit = (...edits: SlotEdit[]) => applyEdits(keyed, edits, AMAT);
 
-  it("passes the memo unchanged, and a deletion", () => {
-    expect(recheckEdited(memo, keyed, AMAT).problems).toEqual([]);
-    const deleted = edit((m) => { m.sections[2]!.paragraphs[1] = m.sections[2]!.paragraphs[1]!.replace("Peers do not rescue the cash flows, though. ", ""); });
-    expect(recheckEdited(deleted, keyed, AMAT).problems).toEqual([]);
-  });
-
-  it("keeps the slot a figure had in the sentence it edits, and the sentence's citations", () => {
-    // "31.9%" is three facts (final-year, first-year and average margin); the edited sentence held the final-year one.
-    expect(AMAT.atoms.filter((a) => a.text === "31.9%")).toHaveLength(3);
-    const reworded = edit((m) => {
-      m.sections[1]!.paragraphs[1] = m.sections[1]!.paragraphs[1]!.replace("so the forecast assumes no margin gain", "so the forecast assumes no gain in margin");
-    });
-    const r = recheckEdited(reworded, keyed, AMAT);
+  it("keeps by default, and deletes", () => {
+    expect(edit()).toMatchObject({ ok: true, keyed, memo: original.memo });
+    expect(edit({ id: "s1.p1.1", action: "keep" }).memo).toEqual(original.memo);
+    const last = original.sentences.filter((s) => s.id.startsWith("s3.p2.")).at(-1)!;
+    const r = edit({ id: last.id, action: "delete" });
     expect(r.problems).toEqual([]);
-    expect(r.keyed!.sections[1]!.paragraphs[1]).toMatch(/^The base-case final-year EBITDA margin of \{dcf\.margin\.final\} is below/);
-    // An edit to the cited WACC sentence keeps R44, and the check runs on it again.
-    const overstated = edit((m) => { m.sections[0]!.paragraphs[1] = m.sections[0]!.paragraphs[1]!.replace("does not close the gap", "closes the gap"); });
-    expect(rules(recheckEdited(overstated, keyed, AMAT))).toEqual(["driver"]);
+    expect(r.memo!.sections[2]!.paragraphs[1]).not.toContain(last.rendered);
   });
 
-  it("fails a figure that is not a fact, or that matches more than one", () => {
-    const notFact = edit((m) => { m.sections[2]!.paragraphs[1] += " The deals' median EV / EBITDA is 14.9x."; });
-    expect(rules(recheckEdited(notFact, keyed, AMAT))).toEqual(["figure-match"]);
-    const ambiguous = edit((m) => { m.sections[2]!.paragraphs[1] += " The first-year margin is 31.9%."; });
-    const r = recheckEdited(ambiguous, keyed, AMAT);
-    expect(rules(r)).toEqual(["figure-match"]);
-    expect(r.problems[0]!.detail).toMatch(/matches 3 facts \(F16, F17, F18\)/);
-    const exact = edit((m) => { m.sections[2]!.paragraphs[1] += " The deals' median EV / EBITDA is 14.8x."; });
-    expect(recheckEdited(exact, keyed, AMAT).problems).toEqual([]);
+  it("replaces with a narrower claim in the sentence's own slots and words", () => {
+    expect(sentence("s2.p2.1").slotted).toBe("The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}, so the forecast assumes no margin gain.");
+    const r = edit({ id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}." });
+    expect(r.problems).toEqual([]);
+    expect(r.keyed!.sections[1]!.paragraphs[1]).toMatch(/^The base-case final-year EBITDA margin of \{dcf\.margin\.final\} is below the LTM EBITDA margin of \{company\.ebitdaMargin\}\. /);
+    // Words of the relation the sentence cites are open to it too.
+    expect(sentence("s1.p2.1").slotted).toBe("A lower discount rate does not close the gap [R44].");
+    expect(edit({ id: "s1.p2.1", action: "replace", text: "A WACC one percentage point lower does not close the gap [R44]." }).problems).toEqual([]);
   });
 
-  it("fails on evidence other than the draft's", () => {
-    expect(rules(recheckEdited(memo, keyed, BAX))).toEqual(["evidence"]);
-    expect(rules(recheckEdited(memo, keyed, frozen.AMAT!))).toEqual([]); // AMAT's view is the evidence itself
+  it.each<[string, SlotEdit]>([
+    ["a figure the sentence did not have", { id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}, with growth of {F12}." }],
+    ["a citation it did not have", { id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3} [R16]." }],
+    ["the same slot twice", { id: "s2.p2.1", action: "replace", text: "The final-year EBITDA margin of {F17}, {F17}, is below the LTM EBITDA margin." }],
+    ["a typed figure", { id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of 31.9% is below the LTM EBITDA margin of {F3}." }],
+    ["a new claim in new words", { id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}, so management forecasts restructuring." }],
+    ["a reversed comparison", { id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of {F3} is below the LTM EBITDA margin of {F17}." }],
+    ["a dropped \"not\"", { id: "s1.p2.1", action: "replace", text: "A lower discount rate does close the gap [R44]." }],
+    ["a second sentence", { id: "s2.p2.1", action: "replace", text: "The forecast assumes no margin gain. The base-case final-year EBITDA margin is {F17}." }],
+    ["a question", { id: "s2.p2.1", action: "replace", text: "Is the base-case final-year EBITDA margin of {F17} below the LTM EBITDA margin of {F3}?" }],
+    ["no text", { id: "s2.p2.1", action: "replace" }],
+    ["a sentence that is not there", { id: "s9.p9.9", action: "delete" }],
+    ["another action", { id: "s2.p2.1", action: "rewrite" as SlotEdit["action"], text: "x" }],
+    ["a caveat, which code prints", { id: "c1", action: "delete" }],
+    ["the whole headline", { id: "headline", action: "delete" }],
+  ])("refuses %s", (_, one) => expect(edit(one).ok).toBe(false));
+
+  it("one edit for each sentence, and no more edits than a memo has sentences", () => {
+    expect(rules(edit({ id: "s2.p2.1", action: "keep" }, { id: "s2.p2.1", action: "delete" }))).toEqual(["edit"]);
+    expect(rules(edit(...Array.from({ length: 200 }, (_, i) => ({ id: `s${i}`, action: "keep" as const }))))).toEqual(["edit"]);
+  });
+
+  it("does not leave a sentence pointing back at a deleted one", () => {
+    const memo = checkSlotDraft(withParagraph("The base-case DCF value per share is {F23}. It is well below the price."), AMAT);
+    expect(memo.problems).toEqual([]);
+    expect(rules(applyEdits(memo.keyed!, [{ id: "s3.p2.1", action: "delete" }], AMAT))).toEqual(["edit"]);
+    expect(applyEdits(memo.keyed!, [{ id: "s3.p2.1", action: "delete" }, { id: "s3.p2.2", action: "delete" }], AMAT).problems.map((p) => p.rule)).toEqual(["shape"]); // now an empty paragraph
+  });
+
+  it("does not count a question the draft already asked", () => {
+    const asks = original.sentences.find((s) => s.rendered.endsWith("?"))!;
+    expect(edit({ id: asks.id, action: "replace", text: asks.slotted }).problems).toEqual([]);
+  });
+
+  it("stops all 24 bad edits of the adversarial review", () => {
+    const { hosts, edits } = read<Astra>("astra-cases.json");
+    expect(edits).toHaveLength(24);
+    for (const { ticker, source, reason, id, action, text } of edits) {
+      const before = checkSlotDraft(source === "hosts" ? hosts[ticker]! : draft(source), view(ticker));
+      const r = applyEdits(before.keyed!, [{ id, action, ...(text === null ? {} : { text }) }], view(ticker));
+      expect(r.problems.filter((p) => !before.problems.some((q) => q.detail === p.detail)).length, `${reason}: ${text}`).toBeGreaterThan(0);
+    }
   });
 
   const { edits } = read<{ edits: { kind: "question" | "absence"; run: string; mid: string; memo: string; text: string; find: string; replace: string }[] }>("blind-edits.json");
@@ -477,24 +467,33 @@ describe("re-check of a memo the reviewer edited", () => {
     expect(edits.filter((e) => e.kind === "absence")).toHaveLength(14);
   });
 
-  it.each(edits.map((e) => [`${e.run} ${e.memo} ${e.kind}`, e] as const))("fails %s", (_, e) => {
-    // The blind-test part sits in the draft as written; the reviewer's edit is applied to it.
+  it.each(edits.map((e) => [`${e.run} ${e.memo} ${e.kind}`, e] as const))("stops %s", (_, e) => {
+    // The blind-test part stands in the draft as written, and the edit is made by sentence: what changed goes in place of
+    // the first sentence it touched, and the others it touched are deleted.
     const before: KeyedMemo = structuredClone(keyed);
     before.sections[3]!.paragraphs[1] = e.text;
-    const rendered = renderKeyed(before, AMAT)!;
-    const after = structuredClone(rendered);
-    after.sections[3]!.paragraphs[1] = e.text.replace(e.find, e.replace);
-    const r = recheckEdited(after, before, AMAT);
-    const rule = e.kind === "question" ? "question" : "unavailable";
-    const hits = r.problems.filter((p) => p.rule === rule);
-    expect(hits.length).toBeGreaterThan(0);
-    // The problem is in what the edit added, not in the part as it was.
-    const unchanged = recheckEdited(rendered, before, AMAT).problems.filter((p) => p.rule === rule);
-    expect(hits.length).toBeGreaterThan(unchanged.length);
+    const part = checkSlotDraft(before, AMAT).sentences.filter((s) => s.id.startsWith("s4.p2."));
+    const after = e.text.replace(e.find, e.replace);
+    const touched = part.filter((s) => !after.includes(s.rendered));
+    const added = part.reduce((text, s) => text.replace(s.rendered, ""), after).trim();
+    const target = touched[0] ?? part.at(-1)!;
+    const r = applyEdits(before, [
+      { id: target.id, action: "replace", text: touched.length ? added : `${target.slotted} ${added}` },
+      ...touched.slice(1).map((s): SlotEdit => ({ id: s.id, action: "delete" })),
+    ], AMAT);
+    const wanted = e.kind === "question" ? ["question"] : ["unavailable", "edit"];
+    expect(r.problems.filter((p) => wanted.includes(p.rule)).map((p) => p.rule), added).not.toEqual([]);
   });
+});
 
-  it("does not count a question the draft already asked", () => {
-    expect(memo.sections[3]!.paragraphs[1]).toMatch(/\?$/);
-    expect(rules(recheckEdited(memo, keyed, AMAT))).toEqual([]);
+describe("the writer's retry", () => {
+  it("names every block with the numbers the writer was given, and no flag", () => {
+    const r = checkSlotDraft({ ...draft("winning-AMAT.json"), caveats: ["[S1]"] }, AMAT);
+    const note = retryNote(r.problems);
+    expect(note).toMatch(/^The draft failed these checks/);
+    expect(note).toMatch(/\[typed-figure\] section 4 paragraph 2, ".*fiscal 2026/);
+    expect(note).toMatch(/\[missing-caveat\] caveats: Add \[S\d\]/);
+    expect(note).not.toMatch(/wacc-gap:|dcf\.value\.base|driver|signposting/);
+    expect(retryNote(null as unknown as SlotResult["problems"])).toMatch(/^The draft failed/);
   });
 });

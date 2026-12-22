@@ -1,0 +1,344 @@
+// =============================================================================
+// MEMO LANE: WHAT A SENTENCE CLAIMS IN WORDS (plan step 3)
+// Phrase rules for one sentence of a slot draft: what closes the gap to the price, which method leads, what is
+// unavailable, advice, amounts written in words, notes pasted in, and business facts with nothing behind them.
+//
+// BLOCK is kept for a claim that is wrong as written, or that no evidence here could ever bear out: a named cause said
+// to explain the gap, the WACC result with the wrong sign, a typed amount, an order to trade. Softer wording ("rests
+// on", "leans on", "supports") is a FLAG: the words do not settle it, so a reader does.
+//
+// Pure: no network, no AI, no files.
+// =============================================================================
+
+import type { NumberAtom } from "../../src/workspace/memoAtoms";
+import { adviceIn } from "./checks";
+import { support, type Book, type Finding, type Reading } from "./slotFigures";
+
+export type ClaimRule =
+  | "driver" | "wacc" | "lead" | "number-word" | "unavailable" | "advice" | "pasted-note" | "disclaimer" | "signposting"
+  | "support" | "certainty" | "business-fact";
+type Found = Finding<ClaimRule>;
+
+export interface ClaimBook extends Book {
+  issuer?: { ticker: string; company: string };
+  /** Every word the evidence uses, lower case: a name outside it came from the writer. */
+  vocabulary: Set<string>;
+  /** Statements and context notes as they render. */
+  notes: { key: string; text: string; context: boolean }[];
+}
+
+const block = (rule: ClaimRule, reason: string, keys?: string[]): Found => ({ level: "block", rule, reason, keys });
+const flag = (rule: ClaimRule, reason: string, keys?: string[]): Found => ({ level: "flag", rule, reason, keys });
+
+// ── What closes or explains the gap to the price ────────────────────────────
+
+const CAUSE = /\b(?:growth|margins?|profitability|multiples?|terminalValue|peers?|deals?|precedents?|cash flows?|revenue|sales|earnings|capital spending|capex|tax(?:es)?|leverage|buybacks?|sentiment|recovery|recovering|expansion|priceEarnings|ev(?:Ebitda|Ebit|Revenue)|working capital|momentum|acquisitions?)\b/gi;
+const RATE = /\brate(?:Higher|Lower)\b|\b(?:WACC|discount[- ]rate|cost of capital|required return|stress(?:es)?|sensitivit(?:y|ies))\b/gi;
+const NAMES_RATE = /\brate(?:Higher|Lower)\b|\b(?:WACC|discount[- ]rate|cost of capital|required return)\b/i;
+const GAP = String.raw`(?:gap|shortfall|difference|distance|disconnect|divergence|mismatch)`;
+const VERB = String.raw`(?:explain|account for|drive|cause|close|bridge|erase|eliminate|fill|make up|narrow|shrink|widen|remove|cross|reach)`;
+const FORMS = VERB.slice(3, -1).split("|").flatMap((v) => (v === "account for" ? ["accounts? for", "accounted for", "accounting for"] : v === "make up" ? ["makes? up", "made up", "making up"]
+  : [`${v}(?:e?s|d|ed)?`, `${v.replace(/e$/, "")}ing`])).join("|");
+const CLOSES = new RegExp(String.raw`\b(${FORMS})\s+(?!to\b)((?:(?!\b(?:is|are|was|and|which|that|than)\b)[^\s.;:]+\s+){0,6}?)(?:valuation |remaining |whole |entire )?(?:${GAP}\b(?!s)|(?:share )?(?:price|quote)\b|(it|this|that)(?=\s*(?:[.,;:!?]|$|(?:alone|entirely|fully|completely|on its own|by itself)\b)))`, "gi");
+const PASSIVE = new RegExp(String.raw`\b${GAP}\b[^.;,]{0,50}?\b(?:(?:is|are|was) (?:\w+ )?(?:explained by|driven by|caused by|due to|down to|because of)|(?:comes?|stems?|arises?|results?|derives?) (?:\w+ )?from|reflects?)\b([^.;,]{0,40})`, "gi");
+const TO_PEERS = new RegExp(String.raw`\b${GAP}\s+(?:to|with|from|against)\s+(?:the |its |their )?(?:peers?|peer \w+|multiples?|comparables)\b(?![^.;]{0,40}\b(?:price|quote)\b)`, "i");
+/** "The gap between net income and EBITDA" is not the gap to the price. */
+const OTHER_GAP = new RegExp(String.raw`\b${GAP}\s+(?:between|in|within|among)\s+(?![^.;]{0,60}\b(?:price|quote|dcf|value|valuation|model|market)\b)|\b(?:income|earnings|ebitda|margin|cash|growth|tax|funding|coverage)\s+gap\b`, "i");
+const NOT = /\b(?:not|cannot|never|no|nor|neither|fails? to|without|short of)\b|n['’]t\b/i;
+const CLAUSE = /[;:—]|,\s(?:which|so|and|but|while|whereas|although|though|yet)\b|\b(?:while|whereas|but|because|although)\b/gi;
+
+/** "Growth, not the discount rate, explains": the cause named is growth. */
+const withoutContrast = (text: string) => text.replace(/,?\s(?:not|rather than|instead of)\s(?:the |a |an )?[^,.;]{2,30}(?=,)/gi, " ");
+const lastMatch = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].at(-1);
+
+type Outcome = "part" | "reaches" | "crosses" | "away" | "unchanged";
+
+/** What a WACC one point higher or lower does to the gap between the base DCF and the price, on the figures shown. */
+export function waccOutcome(book: Book, side: "higher" | "lower"): { outcome: Outcome; share: number } | null {
+  const [base, moved, price] = ["dcf.value.base", side === "higher" ? "dcf.value.waccHigher" : "dcf.value.waccLower", "market.price"].map((k) => book.atoms.get(k)) as (NumberAtom | undefined)[];
+  if (!base || !moved || !price) return null;
+  const cents = (a: NumberAtom) => Math.round(a.shown * 100);
+  const gap = cents(price) - cents(base);
+  if (!gap) return null;
+  const share = (cents(moved) - cents(base)) / gap;
+  return { share, outcome: share < 0 ? "away" : share === 0 ? "unchanged" : share < 1 ? "part" : share === 1 ? "reaches" : "crosses" };
+}
+
+function drivers({ text: whole, slots }: Reading, book: Book): Found[] {
+  const text = withoutContrast(whole);
+  const asks = /\?\s*$|^\s*(?:does|do|is|are|can|could|what|why|how|which|will|would)\b[^.]*$/i.test(text);
+  const found: Found[] = [];
+  const tested = book.e.relations.find((r) => r.explains);
+  const keys = tested ? [tested.key] : [];
+  const only = tested ? "The only tested cause is a one-point change in WACC" : "No cause is tested here";
+  const near = (m: RegExpMatchArray) => text.slice(Math.max(0, m.index! - 20), m.index! + m[0].length + 60).split(/[.;]/)[0]!;
+  // "The difference" with no price in the sentence may be another one.
+  const sure = (m: RegExpMatchArray) => /\b(?:gap|shortfall)\b/i.test(m[0]) || /\b(?:price|quote)\b/i.test(text);
+  for (const m of text.matchAll(CLOSES)) {
+    if (OTHER_GAP.test(near(m))) continue;
+    const verb = m[1]!.toLowerCase();
+    const toPrice = /\b(?:price|quote)$/i.test(m[0]);
+    if (toPrice && !/^(?:cross|reach)/.test(verb)) continue;
+    const from = lastMatch(text.slice(0, m.index), CLAUSE);
+    const own = text.slice(from ? from.index + from[0].length : 0, m.index);
+    let before = own;
+    // "... to ‹1›, closing ‹2› of the gap" and "But a rate rise ..., crossing the price" keep the sentence's subject.
+    const all = text.slice(0, m.index);
+    if (!lastMatch(before, CAUSE) && !lastMatch(before, RATE) && (/ing$/.test(verb.split(" ")[0]!) || (lastMatch(all, RATE) && !lastMatch(all, CAUSE)))) before = all;
+    const cause = lastMatch(before, CAUSE);
+    const rate = lastMatch(before, RATE);
+    if (rate && (!cause || rate.index > cause.index || /^(?:cross|reach)/.test(verb))) {
+      if (!asks) found.push(...wacc(verb, m[2]!, before, own, { text, slots, cites: [] }, book, keys));
+    } else if (toPrice || (m[3] && /^(?:cross|reach)/.test(verb))) continue; // "the cash flows can reach it"
+    else if (cause && !m[3]) {
+      // "Capital spending does not explain the gap" may be fair: nothing here tests it either way.
+      const denied = NOT.test(before.slice(cause.index)) || /\b(?:no|neither|nor)\s+(?:(?!but\b)\w+\s+){0,2}$/i.test(before.slice(0, cause.index));
+      if (TO_PEERS.test(near(m))) found.push(flag("driver", `Says what "${cause[0]}" does to the gap to the peers, which nothing here tests.`, keys));
+      else found.push(asks || denied ? flag("driver", `Asks or denies that "${cause[0]}" closes the gap to the price. ${only}.`, keys)
+        : (sure(m) ? block : flag)("driver", `Says what "${cause[0]}" does to the gap to the price. ${only}: say what the figures are, not what causes the gap.`, keys));
+    } else if (cause || !m[3]) {
+      found.push(flag("driver", `Says what explains or closes the gap to the price without naming a tested cause. ${only}.`, keys));
+    }
+  }
+  for (const m of text.matchAll(PASSIVE)) {
+    if (OTHER_GAP.test(near(m))) continue;
+    const cause = lastMatch(m[1]!, CAUSE);
+    const rate = lastMatch(m[1]!, RATE);
+    // "Somewhere other than growth" denies it.
+    const denied = /\b(?:other than|rather than|not)\b/i.test(m[1]!.slice(0, cause?.index));
+    if (cause) found.push((sure(m) && !denied ? block : flag)("driver", `Says the gap to the price comes from "${cause[0]}". ${only}.`, keys));
+    else if (rate) found.push(flag("driver", `Says the gap to the price comes from the discount rate. ${only}.`, keys));
+  }
+  if (found.length) return found;
+  for (const [pattern, needs] of SOFT) {
+    const m = pattern.exec(text);
+    const after = m ? text.slice(m.index, m.index + m[0].length + 60).split(/[.;]/)[0]! : "";
+    if (m && (!needs || new RegExp(`${CAUSE.source}|${RATE.source}|\\bwhether\\b`, "i").test(after))) {
+      return [flag("driver", `"${m[0].trim()}" says what the price or the case for it depends on. ${only}.`, keys)];
+    }
+  }
+  return [];
+}
+
+const SOFT: [RegExp, boolean][] = [
+  [/\b(?:rest(?:s|ed|ing)?|depend(?:s|ed|ing)?|hing(?:e|es|ed|ing)|turn(?:s|ed|ing)?|rel(?:y|ies|ied|ying)|lean(?:s|ed|ing)?)\s+(?:\w+\s+){0,2}?(?:on|upon)\b/i, true],
+  [/\bneeds?\s+(?:both|either)\b/i, true],
+  [new RegExp(String.raw`\bexplains? (?:why|how)\b[^.;]*\b(?:price|quote|${GAP}|premium|discount)\b`, "i"), false],
+  [/\b(?:growth|margins?|multiples?|cash flows?|earnings)\s+(?:must|has to|have to|will have to|does|do)\s*(?=[.,;]|$)/i, false],
+  [new RegExp(String.raw`\b(?:is|lies) where (?:the|that|this) ${GAP}\b|\bleav(?:e|es|ing)\s+(?:\w+\s+){0,2}?${GAP}\b|\breasons? (?:for|behind) (?:the |that |this )?(?:${GAP}|premium|discount)\b`, "i"), false],
+  [/\b(?:dispute|crux|debate|disagreement)\s+(?:is|comes down to|centres on|centers on)\b/i, true],
+  [/\bseparat(?:e|es|ed|ing)\s+(?:the\s+)?(?:share\s+)?price\s+from\b|\bsupport\s+for\s+(?:assuming|(?:a|the)\s+recovery)\b/i, false],
+];
+
+/** The WACC result in the writer's own words, held to the four figures behind it. Code prints the result itself. */
+function wacc(verb: string, what: string, before: string, own: string, { text, slots }: Reading, book: Book, keys: string[]): Found[] {
+  const token = lastMatch(before, /\brate(Higher|Lower)\b/g)?.[1] ?? /\b(higher|lower)\b/i.exec(before)?.[1] ?? (/\b(?:reduc|cut|decreas|fall)\w*\b/i.test(before) ? "lower" : /\b(?:increas|rais|rise|lift)\w*\b/i.test(before) ? "higher" : undefined);
+  const tested = book.e.relations.find((r) => r.explains)?.atoms.includes("dcf.value.waccHigher") ? "higher" : "lower";
+  const side = (token?.toLowerCase() ?? tested) as "higher" | "lower";
+  const result = waccOutcome(book, side);
+  if (!result) return [flag("wacc", "Says what a change in the discount rate does to the gap; the figures do not test it.", keys)];
+  const { outcome, share } = result;
+  const shown = { part: `closes ${Math.round(share * 100)}% of the gap`, reaches: "just reaches the price", crosses: "takes the value past the price", away: "moves the value away from the price", unchanged: "leaves the value unchanged" }[outcome];
+  const wrong = `On the figures, a WACC one point ${side} ${shown}. Write the tested result as its citation alone, and code prints it.`;
+  // "The rate would have to be far higher to reach the price" says what it would take, not what the test shows.
+  if (/\b(?:(?:would|must|will) (?:have|need) to|must|needs? to|has to|have to)\b/i.test(own)) return [flag("wacc", wrong, keys)];
+  const slot = /‹(\d+)›/.exec(what);
+  // "A WACC one point lower reaches ‹the DCF value›": a figure beside a figure, not a share of the gap.
+  if (slot && /^(?:cross|reach)/.test(verb)) return [];
+  if (slot) {
+    const right = slots[Number(slot[1])] === "dcf.waccGap.closed" && side === tested;
+    return right ? [] : [block("wacc", `The share of the gap closed is not this figure. ${wrong}`, keys)];
+  }
+  const partly = /\b(?:part|some|much|most|half|more than|little|only|fraction|bit)\b/i.exec(what)?.[0].toLowerCase();
+  const past = outcome === "crosses" || outcome === "reaches";
+  let holds: boolean | null;
+  if (/^widen/.test(verb)) holds = outcome === "away";
+  else if (/^cross/.test(verb)) holds = outcome === "crosses";
+  else if (/^reach/.test(verb)) holds = past;
+  else if (/^(?:narrow|shrink)/.test(verb)) holds = outcome === "part" ? true : past ? null : false;
+  else if (partly) holds = outcome !== "part" ? (past ? null : false) : /most|much|more|half/.test(partly) ? share > 0.5 : /little|fraction|bit/.test(partly) ? (share < 0.25 ? true : null) : true;
+  else holds = past;
+  if (/\b(?:nearly|almost|all but)\s*$/i.test(own)) holds = outcome === "part" && share > 0.9 ? true : null;
+  if (holds !== null && NOT.test(own)) holds = !holds;
+  // Two causes in one sentence: the relation tests one.
+  if (holds) return new RegExp(String.raw`,\s*so\b[^.;]*(?:${CAUSE.source})`, "i").test(text) ? [flag("driver", "Adds a second cause to the WACC result; only the WACC change is tested.", keys)] : [];
+  // "The stress", "no sensitivity": which test is meant is not said.
+  return [holds === false && NAMES_RATE.test(before) ? block("wacc", wrong, keys) : flag("wacc", wrong, keys)];
+}
+
+// ── Whether a method "supports" the price ───────────────────────────────────
+
+function supports({ text }: Reading, book: Book): Found[] {
+  const m = /\b(?:supports?|supported|backs?|underpins?|justif(?:y|ies)|vindicates?)\s+(?:the |its |this |today's )?(?:current |share |market )*(?:price|quote|valuation)\b/i.exec(text);
+  if (!m || /\?\s*$/.test(text)) return [];
+  const before = text.slice(0, m.index);
+  const side = /\b(?:would|could|might|may|can|whether|if)\b/i.test(before) ? null : support(before.split(/[;:]|,\s/).at(-1)!, book);
+  if (side === (NOT.test(before) ? "none" : "all")) return [];
+  const price = book.atoms.has("market.price") ? ["market.price"] : [];
+  return [flag("support", `"${m[0]}": ${side === "mixed" ? "some of those values are above the price and some below" : side ? `${side === "all" ? "every" : "no"} such value is at or above the price` : "check which values reach the price"}.`, price)];
+}
+
+// ── The lead method ─────────────────────────────────────────────────────────
+
+const LEADS = String.raw`(?:leads\b(?! to\b)|(?:is|are|as|remains?) (?:the|its|our|their) (?:lead\b|(?:leading|primary|main|principal) (?:valuation|method|measure|approach|anchor|model|guide|lens|basis|yardstick|benchmark)\b))`;
+const METHOD_IS = String.raw`\b(?:lead|leading|primary|main|principal)\s+(?:valuation\s+)?(?:method|measure|approach|anchor|model)\s+(?:here\s+)?is\s+(?:the\s+)?`;
+const DCF_NAME = String.raw`(?:DCF|discounted cash flows?|cash flow model)`;
+const COMPS_NAME = String.raw`(?:peers?|peer multiples|multiples?|comparables|comps|priceEarnings|evEbitda)`;
+const DCF_LEADS = new RegExp(String.raw`\b${DCF_NAME}\b[^.;,]{0,30}?\b${LEADS}|${METHOD_IS}${DCF_NAME}\b`, "i");
+const COMPS_LEAD = new RegExp(String.raw`\b${COMPS_NAME}\b[^.;,]{0,30}?\b(?:lead\b(?! to\b)|${LEADS})|${METHOD_IS}${COMPS_NAME}\b`, "i");
+const FIRST = String.raw`\b(?:most weight|more weight|greatest weight|prioriti[sz]es?|priority|takes? precedence|anchors?)\b`;
+const WEIGHT = new RegExp(String.raw`${FIRST}[^.;,]{0,25}\b${DCF_NAME}\b|\b${DCF_NAME}\b[^.;,]{0,40}${FIRST}`, "i");
+
+/** Which method the sentence calls the lead, if any. */
+export function leadNamed(text: string): "dcf" | "comps" | null {
+  if (NOT.test(text) || /\bcross-?checks?\b/i.test(text) && !DCF_LEADS.test(text)) return null;
+  return DCF_LEADS.test(text) ? "dcf" : COMPS_LEAD.test(text) ? "comps" : null;
+}
+
+function lead({ text }: Reading, book: Book): Found[] {
+  const says = leadNamed(text);
+  const is = book.e.lead;
+  const statement = book.e.statements.filter((s) => s.kind === "lead").map((s) => s.key);
+  if (says === "dcf" && is !== "dcf") return [block("lead", "The DCF is not this model's lead method.", statement)];
+  if (says === "comps" && is === "dcf") return [block("lead", "The DCF is this model's lead method; peer multiples are its cross-check.", statement)];
+  if (is !== "dcf" && WEIGHT.test(text) && !NOT.test(text)) return [flag("lead", "Gives the DCF first weight, and the DCF is not this model's lead method.", statement)];
+  return [];
+}
+
+// ── Amounts in words ────────────────────────────────────────────────────────
+
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const NUMBER = `(?:${[...ONES, ...TENS, "hundred", "thousand", "dozen"].join("|")})`;
+const NUMBERS = `${NUMBER}(?:[- ](?:and )?${NUMBER})*`;
+const FRACTION = String.raw`(?:half|(?:a|one|two)[- ](?:third|quarter|fifth|tenth)s?|(?:two|three)[- ](?:thirds|quarters|fifths|tenths))`;
+const AMOUNTS = new RegExp(String.raw`\b${NUMBERS}[- ](?:percent|per cent|percentage points?|points?|basis points|bps|times|fold|dollars|cents|billion|million|trillion)\b|\bfactor of ${NUMBERS}\b|\b(?:by|nearly|about|almost|roughly|over|than|under|only) ${FRACTION}\b|\b${FRACTION}(?:,)? (?:of|the|its|as)\b|\btwice\b(?! as (?:often|likely))|\b(?:doubl|tripl|trebl|quadrupl|halv)(?:e|es|ed|ing)\b(?![- ]?(?:count|check|digit))|\b\w+fold\b`, "gi");
+const COUNTED = new RegExp(String.raw`\b(${NUMBERS})[- ](?:\w+ )?(years?|peers?|companies|deals?|transactions|announcements|multiples|methods)\b|\b(peer|deal) (?:count|number) is (${NUMBERS})\b`, "gi");
+const value = (words: string) => words.toLowerCase().split(/[- ]/).reduce((sum, w) => sum + (ONES.includes(w) ? ONES.indexOf(w) : TENS.includes(w) ? 20 + 10 * TENS.indexOf(w) : 0), 0);
+
+function numberWords(r: Reading, book: ClaimBook): Found[] {
+  const found: Found[] = [];
+  // Words the sentence may use because the evidence it slots or cites uses them, and the WACC test's own step.
+  const own = [...r.slots.map((k) => book.atoms.get(k)?.phrase), ...r.cites.flatMap((k) => [book.relations.get(k)?.text, book.notes.find((n) => n.key === k)?.text, book.e.watchItems.find((w) => w.key === k)?.text])].join(" ").toLowerCase();
+  const text = r.text.replace(/\b(?:first|second|latter|back|front|earlier|later|upper|lower|top|bottom) half\b|\bhalf[- ]year\b|\bat one point\b|\bone point (?:on|in|along|of) (?:a|an|the)\b|\b(?:no|on the) one[- ]hand\b/gi, " ");
+  const share = book.atoms.get("dcf.terminalShare");
+  for (const m of text.matchAll(AMOUNTS)) {
+    const words = m[0].toLowerCase();
+    if (/^(?:one|a)[- ](?:percentage )?points?$/.test(words) && (RATE_ONCE.test(text) || /\b(?:higher|lower) rate\b/i.test(text) || /^\s+(?:rate|(?:\w+ )?(?:move|shift|change|step|rise|cut|increase|range|swing|band))\b/i.test(text.slice(m.index + words.length)) || r.slots.some((k) => /wacc/i.test(k)))) continue;
+    if (/\bterminalValue\b/.test(text) && share && share.unit === "percent" && !/percent|point/.test(words)) {
+      const holds = fraction(text.slice(Math.max(0, m.index - 24)), share.shown);
+      if (holds !== null) { if (!holds) found.push(block("number-word", `"${m[0]}": terminal value is ${share.text} of the enterprise value.`, [share.key])); continue; }
+    }
+    if (words.replace(/^(?:by|nearly|about|almost|roughly|over|than|under|only) |,? (?:of|the|its|as)$/g, "").split(/[- ]/).every((w) => new RegExp(`\\b${w}\\b`).test(own))) continue;
+    found.push(block("number-word", `"${m[0]}" is an amount in words: use the fact's slot, or drop it.`));
+  }
+  for (const m of text.matchAll(COUNTED)) {
+    const n = value(m[1] ?? m[4]!);
+    if (n < 2) continue;
+    const noun = (m[2] ?? m[3]!).toLowerCase();
+    const kind = /year/.test(noun) ? "years" : "count";
+    const area = /peer|compan/.test(noun) ? "peers." : /deal|transact/.test(noun) ? "deals." : /announce/.test(noun) ? "announcements." : "";
+    const known = /multiple|method/.test(noun) || own.includes(m[0].toLowerCase()) || book.notes.some((x) => !x.context && x.text.toLowerCase().includes(m[0].toLowerCase()))
+      || book.e.atoms.some((a) => (a.unit === kind && "value" in a && a.value === n && (kind === "years" || a.key.startsWith(area))) || a.phrase.toLowerCase().includes(m[0].toLowerCase()));
+    if (!known) found.push(flag("number-word", `"${m[0]}" is a count no fact gives.`));
+  }
+  const digits = /\b(?:single|double|triple)[- ]digit\b/i.exec(text);
+  if (digits) found.push(flag("number-word", `"${digits[0]}": check it against the figures.`));
+  return found;
+}
+const RATE_ONCE = new RegExp(RATE.source, "i");
+
+/** "More than three quarters" against the terminal share, or null when the words set no bound. */
+function fraction(text: string, share: number): boolean | null {
+  const parts: Record<string, number> = { half: 0.5, "two thirds": 2 / 3, "a third": 1 / 3, "one third": 1 / 3, "a quarter": 0.25, "one quarter": 0.25, "three quarters": 0.75 };
+  const m = /\b(more than|over|above|at least|less than|under|below|from|between)?\s*(half|two[- ]thirds|(?:a|one)[- ]third|(?:a|one)[- ]quarter|three[- ]quarters)(?:\s+(?:to|and)\s+(two[- ]thirds|three[- ]quarters))?/i.exec(text);
+  if (!m) return null;
+  const at = parts[m[2]!.toLowerCase().replace("-", " ")]!;
+  if (m[3]) return share >= at && share <= parts[m[3].toLowerCase().replace("-", " ")]!;
+  if (!m[1] || /from|between/i.test(m[1])) return Math.abs(share - at) <= 0.05 ? true : null;
+  return /more|over|above|least/i.test(m[1]) ? share > at : share < at;
+}
+
+// ── Sentences about what is missing, filler and disclaimers ─────────────────
+
+const NOTHING = String.raw`(?:unavailable|not available|not (?:supplied|provided|given|disclosed|reported|computed|calculated))`;
+const PHRASES: [RegExp, "block" | "flag", ClaimRule, string][] = [
+  [new RegExp(String.raw`\b(?:is|are|was|were|remains?)\s+(?:currently\s+|still\s+)?${NOTHING}\b|\bunavailable\b`, "i"), "block", "unavailable", "leave out what the facts do not give; never write that a figure is unavailable"],
+  [/\bno\s+(?:[\w/'’-]+\s+){0,3}?(?:figures?|values?|multiples?|rates?|estimates?|data|numbers?|ranges?|medians?|returns?|results?|forecasts?|ratios?|margins?|growth|detail|information)\s+(?:is|are|was|were)\s+(?:supplied|provided|given|available|disclosed|reported|computed)\b/i, "block", "unavailable", "leave out what the facts do not give"],
+  [/\bthe (?:facts|data|evidence) (?:do|does) not (?:give|include|provide|contain|report|disclose)\b|\bthe model does not (?:give|provide|report|disclose)\b|\bn\/a\b|\b(?:cannot|can't|could not) be (?:determined|computed|calculated)\b/i, "block", "unavailable", "leave out what the facts do not give"],
+  [/\b(?:is|are|was|were)\s+(?:missing|absent)\b|\b(?:filings?|company|management|model|data|facts)\b[^.;,]{0,20}\b(?:omits?|leaves? out|(?:do|does) not (?:say|show|tell|explain|include|contain))\b|\bno\s+(?:[\w/'’-]+\s+){0,4}?(?:is|are)\s+(?:supplied|provided|given|available|disclosed|reported|computed)\b|\b(?:prevents?|precludes?) \w+ (?:cycle )?test/i, "flag", "unavailable", "says something is missing: check that it is, and that it matters"],
+  [/\bit is (?:worth|important) (?:noting|to note)\b|\bit should be noted\b|^\s*note that\b|\bin (?:summary|conclusion|short|sum)\b|\bto (?:summari[sz]e|conclude|sum up)\b|\bthis (?:memo|note|section|analysis|paragraph) (?:will|looks|considers|examines|argues|sets out|covers|shows|explains|focuses)\b|\bas (?:noted|discussed|mentioned|described) (?:above|earlier|below|before)\b|\b(?:one|a|the|another) (?:key |open |final |further |last )?question (?:remains|is left|stands)\b/i, "flag", "signposting", "filler: the point itself is enough"],
+  [/\bnot (?:investment|financial) advice\b|\bnot (?:a|an) (?:recommendation|offer|solicitation)\b|\b(?:informational|educational|illustrative) purposes\b|\bdoes not constitute\b|\bpast performance\b|\bdo your own research\b|\bconsult (?:a|an|your) (?:financial )?(?:adviser|advisor|professional)\b|\bno (?:guarantee|assurance)\b|\bshould not be relied (?:on|upon)\b|\bthis (?:memo|note|analysis) (?:is not|does not|cannot|should not)\b|\bas instructed\b/i, "flag", "disclaimer", "the site adds its own disclaimers"],
+];
+
+// ── Advice ──────────────────────────────────────────────────────────────────
+
+/** An order the shared check does not know: "Exit the position", "Trim your stake", "Add this stock to your portfolio". */
+const ORDER = /^\s*["“(]?(?:exit|trim|add|accumulate|avoid|reduce|cut|close|open|build|start|take|dump|short|hold|own|keep|load up on)\b[^.;,]{0,30}\b(?:position|stake|shares?|stock|holdings?|portfolio|exposure|profits)\b|\byour (?:portfolio|stake|position|holdings?|shares)\b/i;
+const WATCHES = /\b(?:investors|holders|shareholders|readers)\s+should\s+(?:\w+ly\s+)?(?:watch|read|track|look|focus|weigh|note|ask|treat|consider|expect|check|test|compare|follow|keep|remember|see)\b/i;
+/** "The case for someone to hold the shares" describes; "hold the shares" orders. */
+const DESCRIBES = /\b(?:to|who|for|by|reason|case|willing|that)\s+(?:\w+\s+)?(?:buy|sell|hold|accumulate|trim|avoid|short|own)(?:s|ing)?\s+(?:the\s+|these\s+|its\s+)?(?:shares|stock|equity|position)\b/i;
+
+function advice(rendered: string, issuer: ClaimBook["issuer"]): Found[] {
+  const kinds = adviceIn(rendered, issuer).map((line) => line.split(":")[0]!);
+  if (ORDER.test(rendered) && !kinds.length) kinds.push("a trading instruction");
+  return kinds.map((kind) => (kind === "advice to investors" && WATCHES.test(rendered) && kinds.length === 1 || kind === "a trading instruction" && DESCRIBES.test(rendered) && !/\bshould\b/i.test(rendered)
+    ? flag("advice", `Reads as ${kind}: check that it describes and does not advise.`)
+    : block("advice", `Reads as ${kind}: describe what the figures show, never what to do with the shares.`)));
+}
+
+// ── Notes pasted in, certainty, and business facts ──────────────────────────
+
+export const norm = (text: string) => text.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9$%.]+/g, " ").replace(/\s+/g, " ").trim();
+
+function pasted(rendered: string, book: ClaimBook): Found[] {
+  const body = norm(rendered);
+  for (const note of book.notes) {
+    for (const piece of note.text.split(/(?<=[.!?])\s+(?=[A-Z])/).map(norm)) {
+      const at = piece.split(" ").length < 8 ? -1 : body.indexOf(piece.replace(/\.$/, ""));
+      if (at < 0) continue;
+      if (note.context) return [block("pasted-note", "Repeats a context note, which is for the reviewer and not the memo.", [note.key])];
+      if (at > 0) return [flag("pasted-note", "A whole statement is pasted inside this sentence.", [note.key])];
+    }
+  }
+  return [];
+}
+
+function certainty(text: string, book: ClaimBook): Found[] {
+  if (NOT.test(text) || !/\b(?:reliabl[ey]|dependabl[ey]|verified|confirmed|certain|proven|precise(?:ly)?|exact(?:ly)?|accurate(?:ly)?)\b/i.test(text)) return [];
+  const doubt = book.e.statements.filter((s) => (s.kind === "reliability" && /\bDCF\b|\bcash flow|\bmodel\b|\bvaluation\b/i.test(text)) || (s.kind === "debtEstimate" && /\bdebt\b/i.test(text)));
+  return doubt.length ? [flag("certainty", "Claims more certainty than the model's own caveat allows.", doubt.map((s) => s.key))] : [];
+}
+
+const ACTOR = String.raw`\b(?:management|the (?:company|board|business|group|firm|regulators?|chief executive|CEO|CFO)|customers|regulators|shareholders|executives|it|they)`;
+const OUTLOOK = String.raw`\b(?:management|the (?:company|board|business|group|firm)|customers|regulators|shareholders|revenue|earnings|sales|margins?|growth)`;
+const DONE = String.raw`(?:\w{3,}ed|lost|won|cut|sold|bought|begun|built|made|taken|paid|raised|left|hit|set)`;
+const EVENT = new RegExp(String.raw`${ACTOR}\s+(?:has|have|had|was|were)\s+(?:\w+ly\s+)?(?:been\s+)?${DONE}\b|${OUTLOOK}\s+will\s+(?:\w+ly\s+)?(?!be\b|show\b|tell\b|need\b|not\b)\w{3,}\b|${ACTOR}\s+(?:\w+ly\s+)?(?:launched|acquired|announced|signed|approved|suspended|raised|lost|won|sold|filed|settled|expanded|appointed|resigned|closed|opened|cancell?ed|recalled|hired|invested|agreed|completed|delayed)\b`, "i");
+
+/** A sentence with no slot and no citation that names an event, a product, a person or an action. */
+function businessFact(r: Reading, book: ClaimBook): Found[] {
+  if (r.slots.length || r.cites.length || /\?\s*$/.test(r.text)) return [];
+  // A heading in title case capitalises every word.
+  const words = r.text.split(/\s+/).filter((w) => w.length > 3);
+  const titled = words.filter((w) => /^[A-Z]/.test(w)).length > words.length / 2;
+  const names = titled ? [] : [...r.text.matchAll(/(?<![.!?:]\s|^|[-’'])\b[A-Z][A-Za-z'’&-]*[a-z][A-Za-z'’&-]*\b/g)].map((m) => m[0].replace(/['’]s?$/, "")).filter((w) => !book.vocabulary.has(w.toLowerCase()) && !book.vocabulary.has(w.toLowerCase().split("-")[0]!) && !/^(?:ev[A-Z]|priceEarnings)/.test(w));
+  if (names.length) return [flag("business-fact", `Names ${[...new Set(names)].join(", ")}, which the evidence does not mention, with no figure or citation.`)];
+  const acts = EVENT.exec(r.text);
+  return acts ? [flag("business-fact", `States an event or action ("${acts[0]}") with no figure or citation behind it.`)] : [];
+}
+
+/** Every phrase rule on one sentence. `r.text` is plain() text with slots marked; `rendered` is as published. */
+export function claims(r: Reading, rendered: string, book: ClaimBook): Found[] {
+  const found = [
+    ...drivers(r, book), ...supports(r, book), ...lead(r, book), ...numberWords(r, book), ...advice(rendered, book.issuer),
+    ...pasted(rendered, book), ...certainty(r.text, book), ...businessFact(r, book),
+  ];
+  const seen = new Set<string>();
+  for (const [pattern, level, rule, why] of PHRASES) {
+    const m = pattern.exec(rendered);
+    if (!m || seen.has(rule)) continue;
+    seen.add(rule);
+    found.push({ level, rule, reason: `"${m[0].trim()}": ${why}.` });
+  }
+  return found;
+}
