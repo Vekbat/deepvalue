@@ -174,8 +174,9 @@ describe("the reserve", () => {
     const long: SlotDraft = structuredClone(ADVICE);
     for (const s of long.sections) s.paragraphs = s.paragraphs.map((t) => { let text = t; while (text.length + t.length < 1_650) text += " " + t; return text; });
     expect(JSON.stringify(long).length).toBeGreaterThan(10_000);
-    // Usage unknown: every draft counts at its ceiling.
-    const { drafts, batches } = await draftAll(p, (_t, _a, job) => ({ id: job.id, ok: true, value: long, usage: null }));
+    // Usage that costs each request's own ceiling. (Unknown usage counts the same and is never asked for again.)
+    const { drafter } = cfg, most = (job: { system: string; user: string }) => Math.ceil((draftCeiling(drafter, job.system, job.user) / drafter.batchDiscount * 1e6 - drafter.maxTokens * drafter.price!.output) / drafter.price!.input - 1e-6);
+    const { drafts, batches } = await draftAll(p, (_t, _a, job) => ({ id: job.id, ok: true, value: long, usage: usage(most(job), drafter.maxTokens) }));
     expect(batches.map((b) => b.length)).toEqual([14, 14]);
     const { requests, unsent } = probeReviewRequests(p, drafts, cfg, new Date(START), ref);
     expect([requests.length, unsent.length]).toEqual([22, 0]);
@@ -198,7 +199,7 @@ describe("the reserve", () => {
   });
 
   it("is refused whole when the caps leave less, and by an unread ledger or an earlier attempt", () => {
-    for (const over of [{ monthToDate: 110 }, { config: probeSettings({ DEEPVALUE_MEMO_RUN_CAP_USD: "15" }) }, { monthToDate: null }, { ranBefore: 1 }, { byHand: false }, { keys: { anthropic: true, openai: false } }]) {
+    for (const over of [{ monthToDate: 110 }, { config: probeSettings({ DEEPVALUE_MEMO_RUN_CAP_USD: "15" }) }, { monthToDate: null }, { attempt: 2 }, { byHand: false }, { keys: { anthropic: true, openai: false } }]) {
       expect(planned(over)).toMatchObject({ decision: "stop", allowance: null, file: null });
     }
   });
@@ -248,7 +249,7 @@ describe("two attempts a draft", () => {
       : ticker === "XXB" ? { id: "", ok: false, kind: "mismatch", message: "The answer did not come from claude-sonnet-5-6", usage: null }
       : ticker === "XXC" && attempt === 1 ? fail("", "errored") : ticker === "XXD" ? { id: "", ok: false, kind: "refused", message: "The model declined", usage: usage(6000, 10) } : null;
     const { drafts, batches } = await draftAll(p, script);
-    expect(batches[1]!.map((j) => j.id)).toEqual(["m001-a2", "m003-a2"]);
+    expect(batches[1]!.map((j) => j.id.slice(0, 7))).toEqual(["m001-a2", "m003-a2"]);
     expect(batches[1]![0]!.user).toBe(batches[0]![0]!.user);
     const price = cfg.drafter.price!, truncated = actualCost(price, spent, 0.5);
     expect(drafts.records[0]!.attempts.map((a) => a.cost)).toEqual([truncated, truncated]);
@@ -259,15 +260,15 @@ describe("two attempts a draft", () => {
     const { reviews } = await reviewAll(p, drafts);
     const report = probeReport(p, drafts, reviews);
     expect(report.cost.anthropic.unusable).toBeCloseTo(2 * truncated + ceiling + actualCost(price, usage(6000, 10), 0.5), 12);
-    expect(report.cost.anthropic.spent).toBe(drafts.spent);
-    expect(report.measures[2]).toMatchObject({ value: "3 (2 cut off, 1 wrong model, 0 wrong effort)", band: "probe again" });
+    expect(report.cost.anthropic.spent).toBeCloseTo(drafts.spent, 12);
+    expect(report.measures[3]).toMatchObject({ value: "3 (2 cut off, 1 wrong model, 0 wrong effort)", band: "probe again" });
   });
 
   it("counts a missing or doubled answer at its ceiling, and sends nothing in another month or too late", async () => {
     const p = planned();
     const odd = await draftProbe(p, cfg, { draft: async (jobs) => jobs.flatMap((job): Outcome[] => job.id.startsWith("m001") ? [] : Array(job.id.startsWith("m002") ? 2 : 1).fill({ id: job.id, ok: true, value: host, usage: usage(6000, 1750) })) }, draftOptions());
-    expect(odd.records.slice(0, 3).map((r) => r.attempts.map((a) => a.kind))).toEqual([["timeout", "timeout"], ["mismatch"], ["ok"]]);
-    expect(odd.unknown.requests).toBe(3);
+    expect(odd.records.slice(0, 3).map((r) => r.attempts.map((a) => a.kind))).toEqual([["timeout"], ["mismatch"], ["ok"]]);
+    expect(odd.unknown.requests).toBe(2);
     const later = await draftAll(p, undefined, { now: () => new Date("2027-01-01T00:00:01Z") });
     expect(later.batches).toEqual([]);
     expect(later.drafts).toMatchObject({ spent: 0 });
@@ -323,7 +324,7 @@ describe("a verdict counts for its own request only", () => {
     const report = probeReport(p, drafts, reviews);
     expect(report.held).toEqual([]);
     expect(report.memos.slice(0, 7).map((m) => m.outcome)).toEqual([...Array(6).fill("not reviewed"), "approved"]);
-    expect(report.measures[2]).toMatchObject({ value: "4 (2 cut off, 1 wrong model, 1 wrong effort)", band: "probe again" });
+    expect(report.measures[3]).toMatchObject({ value: "4 (2 cut off, 1 wrong model, 1 wrong effort)", band: "probe again" });
     // Each still counts: at its usage where the answer gave one, else at its ceiling.
     const failed = reviews.records.filter((r) => r.status !== "reviewed"), known = actualCost(cfg.reviewer.price!, usage(9000, 1500));
     expect(failed.filter((r) => r.cost === known).map((r) => r.id)).toEqual(["m003", "m006"]);
@@ -399,10 +400,10 @@ describe("what the probe measures", () => {
     expect(probeReport(p, drafts, reviews).notes).toEqual(["More than half of the drafts failed.", "One rule, advice, blocked 16 of the 16 drafts that failed."]);
   });
 
-  it("averages the reviewer's output tokens over the answers that report them", async () => {
+  it("averages the reviewer's output tokens over the memos' own reviews", async () => {
     const { drafts, reviews } = await outcome(undefined, good, 6_700);
     expect(bandOf(p, drafts, reviews, "Average output")).toMatchObject({ value: "6,700", band: "go" });
-    reviews.records[0]!.usage!.outputTokens += 22;
+    reviews.records.find((r) => r.id === "m001")!.usage!.outputTokens += 14;
     expect(bandOf(p, drafts, reviews, "Average output")).toMatchObject({ value: "6,701", band: "stop" });
   });
 
@@ -439,7 +440,8 @@ describe("what the probe measures", () => {
     expect(says(editing({ id: "s3.p2.4", action: "delete", text: null }))).toBe(true);
     expect(says(editing({ id: "s3.p2.3", action: "delete", text: null }))).toBe(false);
     expect(says(editing({ id: "s3.p2.4", action: "replace", text: "Better  margins would close the gap." }))).toBe(false);
-    expect(says(editing({ id: "s3.p2.4", action: "replace", text: "Better margins are assumed." }))).toBe(true);
+    // Other words may say the same: a person reads them.
+    expect(says(editing({ id: "s3.p2.4", action: "replace", text: "Better margins are assumed." }))).toBeNull();
   });
 
   it("says so when no draft can be reviewed, when the reviews were never recorded, and when they are still running", async () => {

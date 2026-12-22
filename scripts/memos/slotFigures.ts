@@ -182,6 +182,9 @@ function listed(text: string, at: number): Traits | null {
   return null;
 }
 
+/** "The peers' median value rests on the last twelve months' EBITDA of ‹0›": what is named, and the reported figure it is worked out from. */
+const RESTS_ON = /^(.*?)\b(?:(?:rests?|rel(?:y|ies)|depends?|draws?|runs?|works?) (?:up)?on|(?:is|are|was|were) (?:based|built|struck|calculated|worked out|measured) (?:up)?on|(?:is |are )?appl(?:y|ies|ied) to|uses?|takes?|reflects?)\b(.*)$/i;
+
 /** The words that name a slot: "the downside DCF value is ‹i›" before it, and "a ‹i› margin" after it. */
 function namesOf(text: string, start: number, end: number, atom: Atom): { names: Traits; traits: readonly Trait[] }[] {
   // "Growth, which was ‹0›" is "growth was ‹0›"; "the downside and upside cases give ‹0› and ‹1›" names both.
@@ -207,7 +210,14 @@ function namesOf(text: string, start: number, end: number, atom: Atom): { names:
     return { names: named(last(several ? words.replace(/ and (?:the |its |their )?/gi, " ") : words)), traits: several || atom.unit !== "per-share" ? (["case", "rate", "time"] as const) : SUBJECT_TRAITS };
   };
   // A comma names the slot only when it closes again: "the price, ‹0›, is". "Above the base case, ‹0› ..." does not.
-  if (link && isLabel && (!link[1] || /^\s*(?:[,.;)]|$)/.test(after))) found.push({ names: named(last(before.slice(0, link.index))), traits: ALL_TRAITS });
+  if (link && isLabel && (!link[1] || /^\s*(?:[,.;)]|$)/.test(after))) {
+    const words = last(before.slice(0, link.index));
+    // A peer or deal multiple is applied to the company's own reported figure, so whose multiple it is does not name the figure.
+    const basis = atom.key.startsWith("company.") ? RESTS_ON.exec(words) : null;
+    const whose = basis && (named(basis[1]!).source ?? []);
+    if (basis && whose!.length && whose!.every((x) => x === "peers" || x === "deals")) found.push({ names: named(basis[2]!), traits: ALL_TRAITS }, { names: named(basis[1]!), traits: ["case", "rate"] });
+    else found.push({ names: named(words), traits: ALL_TRAITS });
+  }
   else if (gives) found.push(subject(gives));
   if (value) found.push(subject(value));
   const next = AFTER.exec(after);
@@ -349,7 +359,7 @@ const DIRECTIONS: [Dir, RegExp][] = [
   ["level", /\blevel with\b|\bon par with\b|\bthe same as\b|\bequal to\b|\bequals\b|\bmatch(?:es)?\b(?= (?:‹|the\b|its\b|what\b|impliedBy\b))/gi],
   ["far", /\bfar from\b|\ba long way from\b/gi],
   ["above", /\b(?:higher|greater|larger|bigger|faster|richer|dearer|pricier|costlier) than\b|\b(?:more (?:expensive(?:ly)?|dearly|richly)|less cheap(?:ly)?) than\b|\bmore than(?= (?:‹|the (?:share )?price\b))|\bexceed(?:s|ed|ing)?\b|\bahead of\b|\b(?:at|carries|commands) a (?:[\w-]+ ){0,2}premium (?:to|over)\b|\bpremium (?:to|over)(?= the DCF)|\b(?:outpac|eclips|surpass|outstrip|dwarf|top)(?:es|s|ed|ped)(?= (?:‹|the\b|its\b|every\b|all\b))|\babove\b|\bover(?= ‹)/gi],
-  ["below", /\b(?:lower|smaller|slower|cheaper|less) than\b|\b(?:more (?:cheaply|modestly)|less (?:expensive(?:ly)?|dear(?:ly)?|costly|richly)) than\b|\bshort of\b|\bat a (?:[\w-]+ ){0,2}discount to\b|\bbeneath\b|\bbelow\b|\bunder(?= (?:‹|the (?:share )?price\b))|(?<=\b(?:just|well|far|slightly|comfortably|still) )under\b|\b(?:trail|lag)s?(?= (?:‹|the\b|its\b|both\b|every\b|all\b))/gi],
+  ["below", /\b(?:lower|smaller|slower|cheaper|less) than\b|\b(?:more (?:cheaply|modestly)|less (?:expensive(?:ly)?|dear(?:ly)?|costly|richly)) than\b|\bshort of\b(?!\s+\w+ing\b)|\bat a (?:[\w-]+ ){0,2}discount to\b|\bbeneath\b|\bbelow\b|\bunder(?= (?:‹|the (?:share )?price\b))|(?<=\b(?:just|well|far|slightly|comfortably|still) )under\b|\b(?:trail|lag)s?(?= (?:‹|the\b|its\b|both\b|every\b|all\b))/gi],
   ["outside", /\boutside\b/gi],
   ["inside", /\binside\b|\bwithin\b|\b(?:is|sits|lies|falls|trades) between\b/gi],
 ];
@@ -361,6 +371,10 @@ const WIDE_AFTER = /\bby (?:a (?:wide|large|huge|big|long) (?:margin|way)|far)\b
 /** Words that may stand between a figure and "above" without changing whose figure it is. */
 const BETWEEN = /(?:[\s,]|\b(?:is|are|was|were|be|sits?|stands?|trades?|lies|falls?|remains?|stays?|comes?|came|runs?|still|also|even|therefore|however|already|now|currently|only|just|well|far|slightly|much|clearly|comfortably|substantially|significantly|considerably|sharply|marginally|fractionally|barely|narrowly|materially|modestly|vastly|greatly|not|never|no longer|does|do|did|per share|a little|a touch|a hair|itself|again|both|all|each|at the close|too|nevertheless|and|but|yet|or)\b)+$/i;
 const SPLIT = /[;:—]|,?\s\b(?:while|whereas|but(?! one\b)|although|though|because|since|so that|even as|which means|suggesting|leaving|putting|meaning)\b|,\s(?=(?:and |yet |so |which |with |as |the |it |a |an )(?!‹))/gi;
+/** Words that turn the claim after them round, or doubt it: "it is not true that ‹0› is below ‹1›", "‹0› is hardly below ‹1›". */
+const DENIES = /\b(?:not (?:true|right|correct|accurate|fair|the case|so|clear|convinced|enough|call|say|describe|think|believe|agree|accept|see|expect)|untrue|false(?:ly)?|wrong(?:ly)?|incorrect(?:ly)?|inaccurate|misleading|mistaken?|myth|doubt\w*|den(?:y|ies|ied|ying)|disputes?d?|reject\w*|rebuts?|refutes?|disagrees?|unlikely|hardly|scarcely|rarely|seldom)\b/i;
+/** Words anywhere in a sentence under which a narrower claim is not a weaker one, so code changes nothing in it. */
+const NOT_PLAIN = /\b(?:not|never|no|nor|neither|none|nothing|nobody|cannot|without|instead|rather|unlike|only|unless|until|if|whether|except|before|barely|hardly|scarcely|rarely|seldom|few|little|less|every|all|any|each|both|most|how|too|so|as|very|more|than|say|says|said|call|calls|called|claims?|claimed|argu\w+|suppos\w+|think|believe\w*|expect\w*|imagin\w+|pretend\w*|suggest\w*|would|could|should|might|may|must|question\w*|reject\w*|disagree\w*|untrue|false\w*|wrong\w*|incorrect\w*|inaccurate|misleading|mistak\w+|error|myth|doubt\w*|den(?:y|ies|ied|ying)|disput\w+|rebut\w*|refut\w+|unlikely|exaggerat\w+|overstat\w+)\b|n['’]t\b|\?/i;
 /** A clause that supposes or asks claims nothing. */
 const SUPPOSES = /\b(?:whether|if|unless|until|would|could|should|must|might|may|needs?|has to|have to|for the price to|to (?:get|move|rise|fall|come|stay|remain|reach|hold|push|run|beat|clear|exceed|top))\b/i;
 const PRONOUN = /\b(?:it|this|that|these|those|they|them|both|which|either|neither)\s*$/i;
@@ -508,7 +522,13 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
         }
         // "Over ‹5 years›" is a period, not a comparison.
         const operand = /^\s*‹(\d+)›/.exec(clause.slice(p.end));
-        if (SUPPOSES.test(clause.slice(0, p.at)) || /^[^‹]*‹\d+›,?[^‹,]*\b(?:would|could|might|may)\b/i.test(clause.slice(p.end)) || (operand && !atomAt(operand[1]!))) continue;
+        if (operand && !atomAt(operand[1]!)) continue;
+        if (SUPPOSES.test(clause.slice(0, p.at)) || /^[^‹]*‹\d+›,?[^‹,]*\b(?:would|could|might|may)\b/i.test(clause.slice(p.end))) {
+          // "We would not call ‹0› well below ‹1›" supposes nothing: it says the comparison is wrong.
+          const sides = /\bnot\b/i.test(clause.slice(0, p.at)) || DENIES.test(clause.slice(0, p.at)) ? [lead, tail].map((words) => [...words.matchAll(SLOT_MARK)].map((m) => atomAt(m[1]!)).filter(isFigure)) : [];
+          if (sides.length && sides.every((x) => x.length)) denied(p.words, sides.flat());
+          continue;
+        }
         const rest = text.slice(base + p.end);
         const first = readRight(tail, rest, null);
         const empty = !lead.replace(BETWEEN, "").trim();
@@ -619,7 +639,11 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     return resolve(words, book, like ?? undefined);
   }
 
-  function weigh(p: { dir: Dir; words: string }, lead: string, tail: string, left: Side | null, right: Side | null, at: number) {
+  function denied(words: string, all: NumberAtom[]) {
+    add("flag", "comparison", `The sentence denies or doubts "${words}": check it against the figures, ${all.slice(0, 5).map((x) => `${x.phrase} is ${x.text}`).join("; ")}.`, all.map((x) => x.key));
+  }
+
+  function weigh(p: { dir: Dir; words: string; at: number }, lead: string, tail: string, left: Side | null, right: Side | null, at: number) {
     // "The tension is between ‹0› and ‹1›" places nothing.
     if (/between$/i.test(p.words) && !left?.sure) return;
     const near = lead.replace(/\b(?:not|never|no longer|also|still|even|now)\s*$/i, "");
@@ -637,6 +661,8 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     }
     const [a, b] = [left.atoms[0]!, right.atoms[0]!];
     const all = [...left.atoms, ...right.atoms];
+    // "It is not true that ‹0› is below ‹1›": the words that turn it round stand before it in its clause.
+    if (DENIES.test(s.text.slice(at - p.at, at))) return denied(p.words, all);
     const keys = all.map((x) => x.key);
     const sure = left.sure && right.sure;
     if (all.some((x) => x.unit !== a.unit)) {
@@ -692,7 +718,7 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     const verdict = open ? "loose" : !negated ? worst(each) : size && worst(each) === "yes" ? "loose" : flip(worst(each));
     if (verdict === "loose") {
       // Only the size word goes too far: without it the figures bear the sentence out.
-      const word = size && !negated && !open && left.slotted && right.slotted && (CLOSE_BEFORE.exec(near) ?? WIDE_BEFORE.exec(near));
+      const word = size && !negated && !open && left.slotted && right.slotted && !NOT_PLAIN.test(s.text) && (CLOSE_BEFORE.exec(near) ?? WIDE_BEFORE.exec(near));
       const plainly = word && left.atoms.every((x) => members(right!).every(([y, z]) => place(x, y, z, p.dir, null) === "yes"));
       return loose(plainly ? { words: word[0].trim(), at: at - lead.length + word.index } : undefined);
     }

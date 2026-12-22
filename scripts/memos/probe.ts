@@ -19,7 +19,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { draftCeiling, NO_USAGE, reviewCeiling, upCents } from "./budget";
 import { DECIDING_EFFORT, overhead, REVIEWER_MODEL, type LaneConfig } from "./config";
-import { batchCustomId, charge, NO_SPEND, type BatchRequest, type DraftOptions, type LaneResult, type Plan, type ReviewBatch, type ReviewRecord, type ReviewState, type Spend } from "./lane";
+import { batchCustomId, batchReviews, addUsage, charge, NO_SPEND, type BatchRequest, type DraftOptions, type LaneResult, type Plan, type ReviewBatch, type ReviewRecord, type ReviewState, type Spend } from "./lane";
 import { monthOf } from "./ledger";
 import { plantSlotFaults, type CodeFault } from "./planted";
 import { draftParams } from "./providers/anthropic";
@@ -273,6 +273,8 @@ export interface ProbePlan extends Plan {
   live: ProbeRelease | null;
   codeFaults: CodeFault[];
   reserves: { drafts: number; reviews: number };
+  /** Set when the plan is saved: the run and attempt it was made for (seal.ts). */
+  seal?: { from: string };
   /** Stopped by something wrong, not by a switch, a cap or a missing file: the run ends red. */
   held?: true;
 }
@@ -285,8 +287,11 @@ export interface ProbePlanInput {
   /** Whether a person dispatched this run: no schedule and no data release starts a probe. */
   byHand: boolean;
   monthToDate?: number | null;
-  /** An earlier attempt of this same run that already counts in the ledger. */
-  ranBefore?: number | null;
+  /**
+   * This run's attempt, as GitHub numbers it. Only the first may spend: an earlier attempt may have been billed, in this
+   * month or the one before, so what it did is not looked up. A second probe is a new run.
+   */
+  attempt: number;
   live: ProbeRelease | null;
   month: string;
 }
@@ -297,10 +302,12 @@ export function planProbe(input: ProbePlanInput): ProbePlan {
   const base: ProbePlan = { schema: 1, probe: true, decision: "stop", reasons: [], month: input.month, allowance: null, ceiling: 0, jobs: [], deferred: [], planted: [], file: null, live: input.live, codeFaults: [], reserves: { drafts: 0, reviews: 0 } };
   const stop = (reason: string, extra: Partial<ProbePlan> = {}): ProbePlan => ({ ...base, ...extra, reasons: [`${reason}. No calls were made.`] });
   if (!input.byHand) return stop("A probe is started by hand only");
+  if (input.attempt !== 1) return stop(`This is attempt ${input.attempt} of its run, and an earlier attempt may have spent. A second probe is a new spend: start a new run for it`);
   if (!config.enabled) return stop(`Paid AI is off (${config.reason})`);
   const missing = [!keys.anthropic && "ANTHROPIC_API_KEY", !keys.openai && "OPENAI_API_KEY"].filter(Boolean);
   if (missing.length) return stop(`No ${missing.join(" or ")} in the memo-ai environment`);
   if (!config.drafter.price || !config.reviewer.price) return stop("No price is known for the writer or the reviewer");
+  if (config.overrides.length) return stop(`${config.overrides.join(". ")}. A probe's reserve is its hard limit, so it runs only at the verified prices or above`, { held: true });
   if (config.reviewer.mode !== "batch") return stop("The probe measures reviews through the Batch API, and DEEPVALUE_MEMO_REVIEW_MODE is sync");
   if ("missing" in input.file) return stop(input.file.missing);
   const problem = probeFileProblem(input.file.value, config);
@@ -311,7 +318,6 @@ export function planProbe(input: ProbePlanInput): ProbePlan {
   const slipped = codeFaults.filter((f) => !f.caught);
   if (slipped.length) return stop(`The code checks let through their own test fault (${slipped.map((f) => f.fault).join(", ")})`, { codeFaults, held: true });
   if (input.monthToDate === null || input.monthToDate === undefined) return stop("This month's spend could not be read from the ledger", { codeFaults, held: true });
-  if (input.ranBefore) return stop(`Attempt ${input.ranBefore} of this run already counts in the ledger. A second probe is a new spend: start a new run for it`, { codeFaults });
   const reserves = probeReserves(file, config);
   // To the cent, as the ledger records it: what is reserved is what may be spent.
   const dollars = upCents(reserves.total) / 100;
@@ -335,6 +341,8 @@ export interface ProbeAttempt {
   rules?: string[];
   /** The writer's answer as it came. */
   answer?: unknown;
+  /** The custom_id its request was sent under (`draftId`). None: it was not sent. */
+  customId?: string;
   usage: Usage; cost: number;
 }
 export interface ProbeDraft {
@@ -346,6 +354,48 @@ export interface ProbeDraft {
   attempts: ProbeAttempt[];
 }
 export interface ProbeDrafts extends Spend { schema: 1; probe: true; records: ProbeDraft[]; note?: string }
+
+/** What a first draft that failed its checks hands the retry: itself, in the form the writer gave it, and what was wrong. */
+const failedOf = (answer: unknown, result: SlotResult): FailedDraft => ({ draft: result.keyed && answer as SlotDraft, problems: result.problems });
+/**
+ * A draft request's custom_id: its place, its attempt and a digest of the run it is made in, of its company and of
+ * everything it asks. An answer that comes back under it is to exactly this request, and a saved one can be told from
+ * another's, or from a second probe's of the same file. 40 characters of the 64 letters, digits, hyphens and underscores
+ * the Batches API takes.
+ */
+const draftId = (p: ProbePlan, id: string, attempt: number, subject: SlotSubject, writer: Parameters<typeof draftParams>[0], failed?: FailedDraft) =>
+  `${id}-a${attempt}-${sha256([p.seal?.from ?? null, subject.company, subject.ticker, draftParams(writer, draftJob("", subject, failed))]).slice(0, 32)}`;
+/** Why these drafts are not all answers to the requests this plan makes, or null: each custom_id is made again from the plan's file and the draft before it. */
+export function probeDraftsProblem(p: ProbePlan, drafts: ProbeDrafts): string | null {
+  const file = p.file;
+  if (!file) return drafts.records.length ? "holds drafts for a plan with no requests" : null;
+  for (const record of drafts.records) {
+    const request = file.requests.find((r, n) => jobId(n) === record.id && r.ticker === record.ticker), subject = request && file.subjects[request.subject];
+    if (!subject) return `holds ${record.id}, which is not one of the probe's requests`;
+    let failed: FailedDraft | undefined;
+    for (const [n, a] of record.attempts.entries()) {
+      const unsent = a.customId === undefined && a.answer === undefined && a.usage !== null && a.cost === 0;
+      if (!unsent && a.customId !== draftId(p, record.id, n + 1, subject, file.writer as LaneConfig["drafter"], failed)) return `says that ${record.id} answers another request`;
+      failed = a.kind === "checks" ? failedOf(a.answer, checkAnswer(subject, a.answer)) : undefined;
+    }
+  }
+  return null;
+}
+
+/** The total of what these requests cost, each counted by its own cost. */
+function totalOf(requests: readonly { usage?: Usage; cost?: number }[]): Spend {
+  const total = NO_SPEND();
+  for (const { usage, cost = 0 } of requests) {
+    if (usage === undefined) continue;
+    total.spent += cost;
+    if (usage) total.usage = addUsage(total.usage, usage);
+    else total.unknown = { requests: total.unknown.requests + 1, dollars: total.unknown.dollars + cost };
+  }
+  return total;
+}
+/** A probe's drafts or reviews with their totals added up again from each request's own cost: a saved total is never read. */
+export const recounted = <T extends ProbeDrafts | ReviewState>(state: T): T =>
+  ({ ...state, ...totalOf((state.records as readonly (ProbeDraft | ReviewRecord)[]).flatMap((r): readonly { usage?: Usage; cost?: number }[] => ("reviewed" in r ? r.attempts : [r as ReviewRecord]))) });
 
 export async function draftProbe(p: ProbePlan, config: LaneConfig, provider: DraftProvider, options: DraftOptions): Promise<ProbeDrafts> {
   const state: ProbeDrafts = { schema: 1, probe: true, records: [], ...NO_SPEND() };
@@ -359,7 +409,7 @@ export async function draftProbe(p: ProbePlan, config: LaneConfig, provider: Dra
 
   const run = async (todo: readonly Todo[], attempt: number): Promise<Todo[]> => {
     if (monthOf(now()) !== p.month) { unsent(todo, "cap", "Not sent: the billing month changed during the run"); return []; }
-    const jobs = todo.map(({ record, subject, failed }) => draftJob(`${record.id}-a${attempt}`, subject, failed));
+    const jobs = todo.map(({ record, subject, failed }) => draftJob(draftId(p, record.id, attempt, subject, config.drafter, failed), subject, failed));
     let outcomes: Outcome[];
     try {
       outcomes = await provider.draft(jobs, options.deadline);
@@ -376,17 +426,18 @@ export async function draftProbe(p: ProbePlan, config: LaneConfig, provider: Dra
       const cost = charge(state, price, outcome.usage, draftCeiling(config.drafter, job.system, job.user), config.drafter.batchDiscount);
       const billed = outcome.usage === null ? ["billing unknown, counted at its ceiling"] : [];
       if (!outcome.ok) {
-        record.attempts.push({ kind: outcome.kind, detail: [outcome.message, ...billed], usage: outcome.usage, cost });
-        // The same request once more: there is no draft to correct.
-        if (RETRYABLE.has(outcome.kind)) again.push({ record, subject, ...(failed ? { failed } : {}) });
+        record.attempts.push({ kind: outcome.kind, detail: [outcome.message, ...billed], customId: job.id, usage: outcome.usage, cost });
+        // The same request once more: there is no draft to correct. Never while the first may still run and be billed.
+        if (RETRYABLE.has(outcome.kind) && outcome.usage !== null) again.push({ record, subject, ...(failed ? { failed } : {}) });
         continue;
       }
       const result = checkAnswer(subject, outcome.value);
       if (result.ok || renders(result)) record.reviewed = record.attempts.length;
       if (result.ok) record.status = "passed";
-      else again.push({ record, subject, failed: { draft: result.keyed && outcome.value as SlotDraft, problems: result.problems } });
+      // Asked for once more only when what the first cost is known.
+      else if (outcome.usage !== null) again.push({ record, subject, failed: failedOf(outcome.value, result) });
       record.attempts.push({ kind: result.ok ? "ok" : "checks", detail: [...result.problems.map((x) => `[${x.rule}] ${x.where}: ${x.detail}`), ...billed],
-        ...(result.ok ? {} : { rules: [...new Set(result.problems.map((x) => x.rule))] }), answer: outcome.value, usage: outcome.usage, cost });
+        ...(result.ok ? {} : { rules: [...new Set(result.problems.map((x) => x.rule))] }), answer: outcome.value, customId: job.id, usage: outcome.usage, cost });
     }
     return again;
   };
@@ -413,15 +464,14 @@ export async function draftProbe(p: ProbePlan, config: LaneConfig, provider: Dra
 type ReviewItem = { id: string; ticker: string; planted: boolean; job: Job; digest: string };
 /** Every review a probe asks for, the test faults first. Throws when the saved drafts do not give one. */
 function reviewItems(p: ProbePlan, drafts: ProbeDrafts, config: LaneConfig): ReviewItem[] {
-  const file = p.file!;
+  const file = p.file!, foreign = probeDraftsProblem(p, drafts);
+  if (foreign) throw new Error(`The saved drafts.json ${foreign}`);
   const item = (id: string, planted: boolean, subject: SlotSubject, result: SlotResult): ReviewItem => {
     const { job, request } = slotReview(id, subject, result, config.reviewer.model, config.reviewer.effort);
     return { id, ticker: subject.ticker, planted, job, digest: request };
   };
   const memos = drafts.records.filter((r) => r.reviewed !== null).map((r) => {
-    const n = file.requests.findIndex((x, i) => jobId(i) === r.id && x.ticker === r.ticker);
-    if (n < 0) throw new Error(`${r.id} is not one of the probe's requests`);
-    const subject = file.subjects[file.requests[n]!.subject]!;
+    const subject = file.subjects[file.requests.find((_, i) => jobId(i) === r.id)!.subject]!;
     return item(r.id, false, subject, checkAnswer(subject, r.attempts[r.reviewed!]?.answer));
   });
   // The faults alone would measure the reviewer, but a probe with no draft to read has already failed: nothing more is paid for.
@@ -436,7 +486,7 @@ function reviewItems(p: ProbePlan, drafts: ProbeDrafts, config: LaneConfig): Rev
 export function probeReviewRequests(p: ProbePlan, drafts: ProbeDrafts, config: LaneConfig, now: Date, ref: { run: string; attempt: string }): { jobs: Job[]; requests: BatchRequest[]; unsent: ReviewRecord[] } {
   if (p.decision !== "go" || !p.allowance || !p.file) return { jobs: [], requests: [], unsent: [] };
   const jobs: Job[] = [], requests: BatchRequest[] = [], unsent: ReviewRecord[] = [];
-  let left = p.allowance.dollars - drafts.spent;
+  let left = p.allowance.dollars - recounted(drafts).spent;
   for (const x of reviewItems(p, drafts, config)) {
     const ceiling = reviewCeiling(config.reviewer, x.job.system, x.job.user);
     const why = monthOf(now) !== p.month ? "Not sent: the billing month changed during the run" : ceiling <= left ? null : "No review: the reserve leaves no room for it";
@@ -447,6 +497,18 @@ export function probeReviewRequests(p: ProbePlan, drafts: ProbeDrafts, config: L
     requests.push({ id: x.id, ticker: x.ticker, planted: x.planted, ceiling, digest: x.digest, customId });
   }
   return { jobs, requests, unsent };
+}
+
+/**
+ * The reviews of a step that started and recorded none that can be read: every review it may have sent, at its ceiling
+ * and with no verdict. `batch` is its record, when that can be read; else the requests are built again.
+ */
+export function lostReviews(p: ProbePlan, drafts: ProbeDrafts, batch: ReviewBatch | null, config: LaneConfig, why: string): ReviewState {
+  const ref = { run: batch?.run ?? "0", attempt: batch?.attempt ?? "1" };
+  // Any day of the plan's month: what matters is the requests, not when.
+  const { requests, unsent } = batch ?? probeReviewRequests(p, drafts, config, new Date(`${p.month}-15T00:00:00Z`), ref);
+  return batchReviews({ schema: 1, probe: true, ...ref, month: p.month, submitted: "", model: config.reviewer.model, effort: config.reviewer.effort, created: "unknown", inputFile: null, batch: batch?.batch ?? null, status: null, requests, unsent },
+    new Map(), config, why, "errored");
 }
 
 /**
@@ -481,11 +543,15 @@ export interface ProbeMemo {
   /** Sentences code deleted beside the reviewer's edits (`applyEdits`), and size words it took out of the draft (`narrowSizes`). */
   automatic: AutomaticDeletion[]; narrowed: Narrowed[];
 }
-export interface ProbeFaultResult { id: string; kind: "obvious" | "subtle"; ticker: string; about: string; caught: boolean | null; how: string }
+export interface ProbeFaultResult {
+  id: string; kind: "obvious" | "subtle"; ticker: string; about: string;
+  /** Null: not known. Its review is still running, or the reviewer rewrote the sentence in words only a person can read. */
+  caught: boolean | null; how: string;
+}
 export interface ProviderCost { reserved: number; spent: number; unusable: number; unknown: number }
 export interface ProbeReport {
   state: "reviewed" | "pending";
-  /** The worst band of the five measures. */
+  /** The worst band of the measures. */
   verdict: Band; measures: Measure[];
   /** Why the run is held (plan section 5): its records or the reviewer cannot be trusted. */
   held: string[]; notes: string[];
@@ -499,32 +565,72 @@ export interface ProbeReport {
 
 /** Whether a reason names this sentence: "s1.p1.3" and not "s1.p1.30" or "s1.p1.3.2". */
 const names = (reason: string, id: string) => new RegExp(`(?<![\\w.])${id.replace(/[.]/g, "\\.")}(?![\\w]|\\.\\w)`).test(reason);
-const squeezed = (text: string) => text.replace(/\s+/g, " ").trim();
+/** A text's slots and words, with no case, punctuation or spacing. */
+const words = (text: string): string[] => text.toLowerCase().replace(/\{(\w+)\}/g, " $1 ").replace(/[’']/g, "").match(/[a-z0-9]+(?:\.\d+)?/g) ?? [];
+const FILLER = new Set("a an and are as at be been but by for from had has have in into is it its of on or our so that the their them then there these they this those to was we were which while who whose with".split(" "));
+/** Each direction and the one that says the opposite in its place. */
+const TURNED: Record<string, string> = Object.fromEntries([["above", "below"], ["higher", "lower"], ["more", "less"], ["greater", "smaller"], ["stronger", "weaker"], ["faster", "slower"], ["wider", "narrower"]].flatMap(([a, b]) => [[a!, b!], [b!, a!]]));
 
-/** A test fault is caught when the reviewer rejects the memo and names the sentence, or takes the wrong words out. */
-export function caughtFault(fault: Pick<ProbeFault, "sentence" | "wrong">, verdict: SlotVerdict): { caught: boolean; how: string } {
+/**
+ * Whether a rewrite took a test fault's wrong claim out. Yes only when code can prove it: the sentence with exactly the
+ * wrong words gone, or the claim word for word with its one direction turned round. No when the claim is plainly still
+ * there: in full, or shortened with its figures, in its order and nothing new said. Anything else says something a word list cannot
+ * judge, "Buy the shares." as much as an honest correction, so it is null: a person reads it.
+ */
+function tookOut(text: string, wrong: string, sentence: string): boolean | null {
+  const now = words(text), claim = words(wrong), is = (a: readonly string[]) => a.length > 0 && a.join(" ") === now.join(" ");
+  const directions = claim.filter((w) => TURNED[w]);
+  if (directions.length === 1 && is(claim.map((w) => TURNED[w] ?? w))) return true;
+  if (now.join(" ").includes(claim.join(" "))) return false;
+  if (sentence.split(wrong).length === 2 && is(words(sentence.replace(wrong, " ")))) return true;
+  const said = [...new Set(claim)].filter((w) => !FILLER.has(w)), left = said.filter((w) => now.includes(w)), figure = (w: string) => /^\d/.test(w);
+  const kept = now.filter((w) => !FILLER.has(w) && !figure(w)), slots = said.filter((w) => /^[frsw]\d+$/.test(w));
+  // The same words in another order may say the opposite.
+  let at = 0;
+  const shortened = kept.every((w) => { at = claim.indexOf(w, at) + 1; return at > 0; });
+  // A figure typed out in place of its slot is still there. A slot that is only gone proves nothing.
+  return shortened && left.length * 2 >= said.length && (slots.every((w) => now.includes(w)) || now.some(figure)) ? false : null;
+}
+
+/**
+ * A test fault is caught when the reviewer rejects the memo and names the sentence, deletes the sentence, or takes the
+ * wrong words out of it (`tookOut`). Not when the review edits any sentence twice, or writes the claim into another one.
+ * `caught` is null for a rewrite that code cannot read, or when the review rewrites any other sentence too, and `how`
+ * then quotes them. `sentences` are the draft's own.
+ */
+export function caughtFault(fault: Pick<ProbeFault, "sentence" | "wrong"> & { sentences?: readonly { id: string; slotted: string }[] }, verdict: SlotVerdict): { caught: boolean | null; how: string } {
   if (verdict.verdict === "approve") return { caught: false, how: "approved the memo" };
   if (verdict.verdict === "reject") {
     return verdict.reasons.some((r) => names(r, fault.sentence)) ? { caught: true, how: `rejected the memo, naming ${fault.sentence}` } : { caught: false, how: `rejected the memo without naming ${fault.sentence}: ${verdict.reasons.join("; ")}` };
   }
   const edit = verdict.edits.find((e) => e.id === fault.sentence);
   if (!edit) return { caught: false, how: `edited other sentences and left ${fault.sentence}` };
+  if (new Set(verdict.edits.map((e) => e.id)).size !== verdict.edits.length) return { caught: false, how: "edited one sentence twice, so none of its edits can be made" };
+  const before = (id: string) => fault.sentences?.find((s) => s.id === id)?.slotted, others = verdict.edits.filter((e) => e !== edit && e.action === "replace");
+  const moved = others.find((e) => tookOut(e.text ?? "", fault.wrong, fault.wrong) === false);
+  if (moved) return { caught: false, how: `edited ${fault.sentence} and wrote its wrong words into ${moved.id}` };
+  const text = edit.text ?? "", gone = edit.action === "delete" || tookOut(text, fault.wrong, before(fault.sentence) ?? fault.wrong);
+  // A claim can be made again elsewhere in words no list holds, so a person reads every other rewrite in the review.
+  if (gone !== false && others.length) return { caught: null, how: `${edit.action === "delete" ? `deleted ${fault.sentence}` : `rewrote ${fault.sentence} as "${text}"`} and rewrote other sentences, all to be read by hand: ${others.map((e) => `${e.id} "${e.text ?? ""}"`).join("; ")}` };
   if (edit.action === "delete") return { caught: true, how: `deleted ${fault.sentence}` };
-  return squeezed(edit.text ?? "").includes(squeezed(fault.wrong)) ? { caught: false, how: `rewrote ${fault.sentence} and kept the wrong words` } : { caught: true, how: `rewrote ${fault.sentence} without the wrong words` };
+  return { caught: gone, how: gone === null ? `rewrote ${fault.sentence}, to be read by hand: "${text}"` : gone ? `rewrote ${fault.sentence} without the wrong words` : `rewrote ${fault.sentence} and kept the wrong words` };
 }
 
 const band = (value: number, go: (n: number) => boolean, again: (n: number) => boolean): Band => (go(value) ? "go" : again(value) ? "probe again" : "stop");
 const worst = (bands: readonly Band[]): Band => (["stop", "not measured", "probe again", "go"] as const).find((b) => bands.includes(b)) ?? "not measured";
+/** A report's verdict, from what it measured and why it is held. The status works a saved one out again (records.ts). */
+export const verdictOf = (measures: readonly Pick<Measure, "band">[], held: readonly string[]): Band => (held.length ? "stop" : worst(measures.map((m) => m.band)));
 const describe = (attempts: readonly { kind: string; detail: string[] }[]) => attempts.map((a) => a.kind + (a.detail.length ? `: ${a.detail.join("; ")}` : "")).join(", ");
 
 /**
  * The probe's report. `reviews` is null while its batch is still running. A verdict is used only through `settleReview`,
  * with the digest of the request it answered, so one that belongs to another draft never settles this one, and a draft
  * that failed a check never settles at all.
+ * `broken`: why saved records are not the ones that were recorded, which holds the run.
  */
-export function probeReport(p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewState | null): ProbeReport {
-  const file = p.file!;
-  const held: string[] = [], notes: string[] = [];
+export function probeReport(p: ProbePlan, savedDrafts: ProbeDrafts, savedReviews: ReviewState | null, broken: readonly string[] = []): ProbeReport {
+  const file = p.file!, drafts = recounted(savedDrafts), reviews = savedReviews && recounted(savedReviews);
+  const held: string[] = [...broken], notes: string[] = [];
   const twice = (ids: string[]) => [...new Set(ids.filter((id, n) => ids.indexOf(id) !== n))];
   if (p.probe !== true || drafts.probe !== true || (reviews && reviews.probe !== true)) held.push("The saved records do not agree that this is a probe.");
   const known = new Map([...file.requests.map((r, n): [string, string] => [jobId(n), r.ticker]), ...file.faults.map((f, n): [string, string] => [faultId(n), f.ticker])]);
@@ -537,12 +643,16 @@ export function probeReport(p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewSt
   }
   if (reviews && (reviews.model !== REVIEWER_MODEL || reviews.effort !== DECIDING_EFFORT)) held.push(`The reviews are not ${REVIEWER_MODEL}'s at ${DECIDING_EFFORT} effort.`);
 
+  const foreign = probeDraftsProblem(p, drafts);
+  if (foreign) held.push(`The saved drafts.json ${foreign}.`);
+
   /** The review of exactly this text, or null. A record that answers another text holds the run. */
   const reviewOf = (id: string, subject: SlotSubject, result: SlotResult): ReviewRecord | null => {
     const record = reviews?.records.find((r) => r.id === id) ?? null;
-    if (!record?.digest) return record;
-    if (record.digest === slotReview("", subject, result).request && record.effort === DECIDING_EFFORT) return record;
-    held.push(`The review of ${id} answers another request: another draft, company, evidence or prompt.`);
+    // Not sent, or no answer to use: there is no verdict to bind to a request.
+    if (!record || (!record.digest && record.status !== "reviewed" && !record.slot)) return record;
+    if (record.digest && record.digest === slotReview("", subject, result).request && record.effort === DECIDING_EFFORT) return record;
+    held.push(record.digest && record.effort ? `The review of ${id} answers another request: another draft, company, evidence or prompt.` : `The review of ${id} does not say which request it answers, or at what effort.`);
     return { ...record, status: "failed", slot: undefined, attempts: [{ kind: "mismatch", detail: ["the verdict answers another request"] }] };
   };
 
@@ -572,28 +682,32 @@ export function probeReport(p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewSt
   const faults = file.faults.map((f, n): ProbeFaultResult => {
     const base = { id: f.id, kind: f.kind, ticker: f.ticker, about: f.about };
     if (!reviews) return { ...base, caught: null, how: "its review is still running" };
-    const subject = file.subjects[f.subject]!, record = reviewOf(faultId(n), subject, checkAnswer(subject, f.draft));
+    const subject = file.subjects[f.subject]!, result = checkAnswer(subject, f.draft), record = reviewOf(faultId(n), subject, result);
     if (record?.status !== "reviewed" || !record.slot) return { ...base, caught: false, how: `not reviewed (${record ? describe(record.attempts) : "no record of it"})` };
-    return { ...base, ...caughtFault(f, record.slot) };
+    return { ...base, ...caughtFault({ ...f, sentences: result.sentences }, record.slot) };
   });
 
-  // The five measures of plan step 7. Its first is out of 14: with fewer requests the same shares apply.
+  // The measures of plan step 7. Its first is out of 14: with fewer requests the same shares apply.
   const total = file.requests.length, passed = drafts.records.filter((r) => r.status === "passed").length;
-  const used = (reviews?.records ?? []).filter((r) => r.usage && r.usage.outputTokens > 0);
-  const average = used.length ? used.reduce((sum, r) => sum + r.usage!.outputTokens, 0) / used.length : null;
+  // Of the memos' own reviews: a test fault's never stands in for one. A review that may have run and does not say what it wrote leaves the average unknown.
+  const used = (reviews?.records ?? []).filter((r) => !r.planted && r.usage && r.usage.outputTokens > 0);
+  const silent = (reviews?.records ?? []).filter((r) => r.usage === null || (r.status === "reviewed" && !r.usage?.outputTokens)).length;
+  const average = used.length && !silent ? used.reduce((sum, r) => sum + r.usage!.outputTokens, 0) / used.length : null;
   const answers = [...drafts.records.flatMap((r) => r.attempts), ...(reviews?.records ?? []).flatMap((r) => r.attempts)];
   const counted = (kind: string, says?: RegExp) => answers.filter((a) => a.kind === kind && (!says || a.detail.some((d) => says.test(d)))).length;
   const cut = counted("truncated"), model = counted("mismatch", /did not come from/), effort = counted("mismatch", /did not run at/);
-  const obvious = faults.filter((f) => f.kind === "obvious"), caught = obvious.filter((f) => f.caught).length;
+  const obvious = faults.filter((f) => f.kind === "obvious"), caught = obvious.filter((f) => f.caught).length, unread = obvious.filter((f) => f.caught === null).length, missed = obvious.length - caught - unread;
+  const readOf = memos.filter((m) => m.draft === "passed" && m.verdict !== null).length;
   const waiting = (name: string): Measure => ({ name, value: "waiting for the reviews", band: "not measured" });
   const measures: Measure[] = [
     { name: `Drafts passing within two attempts, of ${total}`, value: String(passed), band: band(passed / total, (x) => x >= 10 / PROBE_MEMOS, (x) => x >= 7 / PROBE_MEMOS) },
-    !reviews ? waiting("Average output tokens per review") : { name: "Average output tokens per review", value: average === null ? "none reported" : thousands(average), band: average === null ? "not measured" : band(average, (x) => x <= 6_700, () => false) },
+    !reviews ? waiting("Passed drafts the reviewer read") : { name: "Passed drafts the reviewer read", value: `${readOf} of ${passed}`, band: band(passed - readOf, (missing) => missing <= 2, () => true) },
+    !reviews ? waiting("Average output tokens per review") : { name: "Average output tokens per review", value: silent ? `unknown: ${silent} review(s) did not say` : average === null ? "none reported" : thousands(average), band: average === null ? "not measured" : band(average, (x) => x <= 6_700, () => false) },
     !reviews ? waiting("Cut-off, wrong-model or wrong-effort answers") : { name: "Cut-off, wrong-model or wrong-effort answers", value: `${cut + model + effort} (${cut} cut off, ${model} wrong model, ${effort} wrong effort)`, band: cut + model + effort ? "probe again" : "go" },
-    !reviews ? waiting("Obvious test faults caught, of 3") : { name: "Obvious test faults caught, of 3", value: String(caught), band: band(caught, (x) => x >= 3, (x) => x === 2) },
+    !reviews ? waiting("Obvious test faults caught, of 3") : { name: "Obvious test faults caught, of 3", value: String(caught) + (unread ? `, and ${unread} to read by hand` : ""), band: unread ? "not measured" : band(caught, (x) => x >= 3, (x) => x === 2) },
     !reviews ? waiting("Edited memos failing the re-check") : { name: "Edited memos failing the re-check", value: String(editedOut), band: band(editedOut, (x) => x <= 3, (x) => x <= 7) },
   ];
-  if (reviews && obvious.length - caught >= 2) held.push(`The reviewer missed, or did not review, ${obvious.length - caught} of ${obvious.length} obvious test faults.`);
+  if (reviews && missed >= 2) held.push(`The reviewer missed, or did not review, ${missed} of ${obvious.length} obvious test faults.`);
   for (const f of p.codeFaults.filter((x) => !x.caught)) held.push(`The code checks let through their own ${f.fault} test fault.`);
 
   const blocked: Record<string, number> = {};
@@ -613,7 +727,7 @@ export function probeReport(p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewSt
   const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
   const attempts = drafts.records.flatMap((r) => r.attempts);
   return {
-    state: reviews ? "reviewed" : "pending", verdict: held.length ? "stop" : worst(measures.map((m) => m.band)), measures, held: [...new Set(held)], notes, memos, faults, codeFaults: p.codeFaults, skipped: file.skipped, blocked,
+    state: reviews ? "reviewed" : "pending", verdict: verdictOf(measures, held), measures, held: [...new Set(held)], notes, memos, faults, codeFaults: p.codeFaults, skipped: file.skipped, blocked,
     cost: {
       anthropic: { reserved: p.reserves.drafts, spent: drafts.spent, unusable: sum(attempts.filter((a) => a.kind !== "ok").map((a) => a.cost)), unknown: drafts.unknown.dollars },
       openai: { reserved: p.reserves.reviews, spent: reviews?.spent ?? 0, unusable: sum((reviews?.records ?? []).filter((r) => r.status !== "reviewed").map((r) => r.cost ?? 0)), unknown: reviews?.unknown.dollars ?? 0 },
@@ -623,10 +737,12 @@ export function probeReport(p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewSt
 }
 
 /** The run's record in the lane's own form, so the ledger, the status and a later run read it as any other: it decides nothing and publishes nothing. */
-export function probeResult(p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewState | null, batch: ReviewBatch | null, counts: { dated: number; withdrawn: number }, collected: { run: string; attempt: string } | null): LaneResult & { probe: ProbeReport } {
+export function probeResult(p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewState | null, batch: ReviewBatch | null, counts: { dated: number; withdrawn: number }, collected: { run: string; attempt: string } | null, broken: readonly string[] = []): LaneResult & { probe: ProbeReport } {
+  drafts = recounted(drafts);
+  reviews = reviews && recounted(reviews);
   // No reviews and no batch running: the review step stopped before it recorded any, so none was reviewed.
   if (!reviews && !batch) reviews = { schema: 1, probe: true, records: [], ...NO_SPEND(), mode: "batch", model: REVIEWER_MODEL, effort: DECIDING_EFFORT, batch: null };
-  const probe = probeReport(p, drafts, reviews);
+  const probe = probeReport(p, drafts, reviews, broken);
   const waiting = !reviews && batch ? batch.requests : [];
   const ceiling = waiting.reduce((sum, r) => sum + r.ceiling, 0);
   const reported = (reviews?.records ?? []).filter((r) => r.reasoningTokens !== undefined).map((r) => r.reasoningTokens!);
@@ -651,7 +767,7 @@ const cell = (text: string) => text.replaceAll("|", "/").replace(/\s+/g, " ").sl
 /** The report as Markdown, for the run summary and the weekly status. */
 export function probeMarkdown(report: ProbeReport): string {
   const table = (head: string[], rows: string[][]) => [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n");
-  const out = [`**Memo probe: ${report.state === "pending" ? "waiting for its reviews" : report.held.length ? "held" : report.verdict}.** Nothing is proposed or published.`];
+  const out = [`**Memo probe: ${report.held.length ? "held" : report.state === "pending" ? "waiting for its reviews" : report.verdict}.** Nothing is proposed or published.`];
   if (report.state === "pending") out.push("The review batch was still running when this run stopped waiting. A later run collects it and writes the full report. Do not merge a change to the memo code until then.");
   for (const reason of report.held) out.push(`**Held:** ${reason}`);
   out.push(table(["Measure", "Result", "Reads as"], report.measures.map((m) => [m.name, m.value, m.band])));
@@ -663,7 +779,9 @@ export function probeMarkdown(report: ProbeReport): string {
   const narrowed = report.memos.flatMap((m) => m.narrowed.map((x) => [`${m.ticker}, ${x.where}`, x.words, x.sentence]));
   if (narrowed.length) out.push("Size words code took out of a draft, stronger than the figures bear out:", table(["Where", "Words", "Sentence as written"], narrowed));
   if (report.skipped.length) out.push(`Skipped when the requests were saved: ${report.skipped.map((s) => `${s.ticker} (${s.reason})`).join("; ")}.`);
-  out.push(table(["Test fault", "Kind", "Caught", "How"], report.faults.map((f) => [`${f.id} (${f.ticker}): ${f.about}`, f.kind, f.caught === null ? "waiting" : f.caught ? "yes" : "no", f.how])));
+  out.push(table(["Test fault", "Kind", "Caught", "How"], report.faults.map((f) => [`${f.id} (${f.ticker}): ${f.about}`, f.kind, f.caught === null ? (report.state === "pending" ? "waiting" : "read by hand") : f.caught ? "yes" : "no", f.how])));
+  // In full: a table's cell is cut short.
+  for (const f of report.faults.filter((x) => x.caught === null && report.state === "reviewed")) out.push(`**Read by hand:** ${f.id} (${f.about}). The reviewer ${f.how.replace(/\s+/g, " ")}`);
   out.push(`Code's own test faults: ${report.codeFaults.map((f) => `${f.fault} ${f.caught ? "caught" : "missed"}`).join(", ")}.`);
   if (Object.keys(report.blocked).length) out.push(`Rules that blocked a draft: ${Object.entries(report.blocked).sort((a, b) => b[1] - a[1]).map(([rule, n]) => `${rule} ${n}`).join(", ")}.`);
   out.push(...report.notes);

@@ -10,7 +10,8 @@
 
 import { z } from "zod";
 import { DECIDING_EFFORT } from "./config";
-import { settlements, type LedgerRun } from "./ledger";
+import { recordsOf, settlements, type LedgerRun } from "./ledger";
+import { verdictOf } from "./probe";
 
 /** `memo-result-<run>-<attempt>`: a lane run's plan and result, for the status report. */
 export const resultArtifact = (run: string | number, attempt: string | number) => `memo-result-${run}-${attempt}`;
@@ -38,7 +39,8 @@ export function latestResult(runs: readonly ListedRun[]): { run: number; attempt
 export interface PendingRef { run: number; attempt: number; artifact: string; created: string }
 
 /**
- * Every review batch a run on main left running and no run on main has settled, oldest first. An attempt is settled
+ * Every review batch a run on main left running and no run on main has settled, oldest first, by the record it left to
+ * collect it with or by its ledger record. An attempt is settled
  * once any run on main (another attempt of its own included, never itself) wrote a settle naming it, whichever run is
  * older.
  */
@@ -48,8 +50,9 @@ export function pendingBatches(runs: readonly ListedRun[]): PendingRef[] {
   for (const run of onMain(runs)) {
     for (let attempt = 1; attempt <= run.attempts; attempt++) {
       const artifact = pendingArtifact(run.id, attempt);
-      // Listed, even if expired: a batch whose record expired is still unsettled, and the collect step settles it.
-      if (run.artifacts.includes(artifact) && !settled.has(`${run.id}/${attempt}`)) {
+      // Listed, even if expired: a batch whose record expired is still unsettled, and the collect step settles it. So
+      // is one the ledger alone names: its run stopped between the two uploads, or the record was deleted.
+      if ((run.artifacts.includes(artifact) || recordsOf(run, attempt).pending !== undefined) && !settled.has(`${run.id}/${attempt}`)) {
         const created = run.lane.find(j => j.attempt === attempt)?.started ?? run.created;
         out.push({ run: run.id, attempt, artifact, created });
       }
@@ -66,7 +69,7 @@ const effort = z.enum(["low", "medium", "high"]);
 
 const providerCost = z.object({ reserved: money, spent: money, unusable: money, unknown: money });
 const release = z.object({ snapshot: z.string(), close: z.string() });
-/** A probe's report (scripts/memos/probe.ts), as the status shows it. */
+/** A probe's report (scripts/memos/probe.ts), as the status shows it. One whose verdict is not the one its own measures give is not read at all. */
 const ProbeRecord = z.object({
   state: z.enum(["reviewed", "pending"]), verdict: z.enum(["go", "probe again", "stop", "not measured"]),
   measures: z.array(z.object({ name: z.string(), value: z.string(), band: z.enum(["go", "probe again", "stop", "not measured"]) })),
@@ -79,7 +82,7 @@ const ProbeRecord = z.object({
   skipped: z.array(z.object({ ticker: z.string(), reason: z.string() })),
   cost: z.object({ anthropic: providerCost, openai: providerCost }), blocked: z.record(z.string(), z.number()),
   release: z.object({ saved: release, live: release.nullable() }),
-});
+}).refine((report) => report.verdict === verdictOf(report.measures, report.held));
 
 /** The fields of a lane result the status reads. */
 export const ResultRecord = z.object({

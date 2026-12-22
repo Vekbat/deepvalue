@@ -2,10 +2,9 @@
 // faked (tests/helpers/fakeModels.mjs): no key, no network, no spend. What has to hold: a probe records what it
 // reserved and spent and proposes nothing, even when a later daily job collects its reviews.
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
@@ -13,59 +12,12 @@ import { BRIEFS, REWRITTEN_MEMOS } from "../../scripts/memos/allowed.mjs";
 import { ledgerName, readLedger, type LedgerRun } from "../../scripts/memos/ledger";
 import type { ProbeFile } from "../../scripts/memos/probe";
 import { pendingArtifact, ResultRecord } from "../../scripts/memos/records";
-import { staleList } from "../helpers/memoLane";
-import { approved, goodReviewer, probeFile, withSentence } from "../helpers/memoProbe";
-import { CLOCK_NOW, fakeGitHub, MONTH, runStep } from "../helpers/memoRun";
-import { host } from "./fixtures/memoSlots";
+import { probeFile } from "../helpers/memoProbe";
+import { answers, BY_HAND, created, probeRun, workflow } from "../helpers/memoProbeRun";
+import { CLOCK_NOW, MONTH } from "../helpers/memoRun";
 
-const HELPER = join(process.cwd(), "tests/helpers/fakeModels.mjs");
-const scratch = mkdtempSync(join(tmpdir(), "memo-probe-"));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 const sha = (path: string) => (existsSync(path) ? createHash("sha256").update(readFileSync(path)).digest("hex") : "absent");
 const published = () => [REWRITTEN_MEMOS, BRIEFS].map(sha);
-
-type Models = { drafts: Record<string, unknown>; verdicts: Record<string, unknown>; batch: "completed" | "in_progress" };
-/** A run of the workflow: its folder, its fake GitHub and its steps, each with only the key the workflow gives it. */
-function workflow(id: string, env: Record<string, string>, models: (file: ProbeFile) => Models, file: ProbeFile | string = probeFile(), log?: string) {
-  const root = mkdtempSync(join(scratch, "run-"));
-  const gh = fakeGitHub(root);
-  const at = (name: string) => join(root, name);
-  writeFileSync(at("requests.json"), typeof file === "string" ? file : JSON.stringify(file));
-  writeFileSync(at("stale.json"), JSON.stringify(staleList(["AAPL"])));
-  writeFileSync(at("models.json"), JSON.stringify({ ...models(typeof file === "string" ? probeFile() : file), log: log ?? at("calls") }));
-  const step = (args: string[], own: Record<string, string> = {}) => {
-    rmSync(at("output"), { force: true });
-    rmSync(at("summary"), { force: true });
-    return runStep(root, gh.bin, args, { STALE_FILE: at("stale.json"), MEMO_PROBE_FILE: at("requests.json"), FAKE_MODELS: at("models.json"), FETCH_MOCK: HELPER, DEEPVALUE_MEMO_AI: "true", DEEPVALUE_MEMO_PILOT: "true",
-      DEEPVALUE_MEMO_MONTH_CAP_USD: "100", GITHUB_RUN_ID: id, GITHUB_SHA: "a".repeat(40), ...env, ...own });
-  };
-  return { root, gh, at, step, calls: () => (existsSync(log ?? at("calls")) ? readFileSync(log ?? at("calls"), "utf8") : "") };
-}
-const BY_HAND = { MEMO_MODE: "probe", GITHUB_EVENT_NAME: "workflow_dispatch", HAS_ANTHROPIC_KEY: "true", HAS_OPENAI_KEY: "true" };
-const created = new Date(CLOCK_NOW - 60_000).toISOString();
-const answers = (batch: Models["batch"]) => (file: ProbeFile): Models => {
-  const review = goodReviewer(file);
-  return { batch, drafts: { default: host, "m002-a1": withSentence("Investors should buy the shares now.") }, verdicts: { default: approved(), ...Object.fromEntries(file.faults.map((_, n) => [`p${n + 1}`, review(`p${n + 1}`)])) } };
-};
-
-/** Plan, reserve, draft and review, as run 400's workflow does. */
-function probeRun(batch: Models["batch"]) {
-  const run = workflow("400", BY_HAND, answers(batch));
-  run.gh.runs([{ id: 400, created, artifacts: [] }]);
-  const plan = run.step(["plan"]);
-  expect(plan.out.status, plan.out.stderr).toBe(0);
-  expect(plan.output).toMatch(/^go=true\nreserve=memo-ledger-2026-12-r400-a1-reserve-\d+\n$/);
-  const reserve = plan.lane("reserve.json") as { name: string; probe: true };
-  run.gh.runs([{ id: 400, created, artifacts: [reserve.name] }]);
-  expect(run.step(["ledger", "confirm"]).output).toBe("confirmed=true\n");
-  // Main has moved and nothing says otherwise: the probe reads only its own saved evidence.
-  expect(run.step(["guard"]).output).toBe("ok=true\n");
-  for (const [step, key] of [["draft", "ANTHROPIC_API_KEY"], ["review", "OPENAI_API_KEY"]] as const) {
-    const out = run.step([step], { [key]: "sk-test" });
-    expect(out.out.status, out.out.stderr).toBe(0);
-  }
-  return { run, plan, reserve };
-}
 
 describe("memo probe: a run of the workflow", () => {
   it("drafts, reviews, reports, records what it reserved and spent, and proposes nothing", () => {
@@ -193,7 +145,7 @@ describe("memo probe: what stops it before any spend", () => {
     run.gh.runs([{ id: 400, created, attempts: 2, artifacts: [ledgerName(MONTH, "400", "1", "actual", 167)] }]);
     const plan = run.step(["plan"]);
     expect(plan.output).toBe("go=false\n");
-    expect(plan.summary).toContain("Attempt 1 of this run already counts in the ledger");
+    expect(plan.summary).toContain("This is attempt 2 of its run, and an earlier attempt may have spent");
   }, 60_000);
 
   it("says so when the site has moved to another data release, and runs on the saved evidence alone", () => {

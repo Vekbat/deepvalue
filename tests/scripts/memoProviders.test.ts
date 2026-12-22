@@ -539,7 +539,7 @@ describe("memo lane: OpenAI Batch API", () => {
     const found = { id: "batch_abc123", status: "completed", input_file_id: "file-in", endpoint: "/v1/responses", metadata: { run: "101", attempt: "1", month: "2026-12" } };
     expect(batchMismatch(found, sent)).toBeNull();
     expect(batchMismatch(found, { ...sent, batch: null })).toBeNull();
-    expect(batchMismatch({ ...found, id: "batch_other" }, sent)).toBe("it is batch_other, not batch_abc123");
+    expect(batchMismatch({ ...found, id: "batch_other" }, sent)).toBe("its id is another batch's");
     expect(batchMismatch({ ...found, id: "../files" }, { ...sent, batch: null })).toBe("its id is not a batch id");
     expect(batchMismatch({ ...found, input_file_id: "file-b" }, sent)).toBe("its input file is not the one this run uploaded");
     expect(batchMismatch({ ...found, input_file_id: undefined }, sent)).toBe("its input file is not the one this run uploaded");

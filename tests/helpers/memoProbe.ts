@@ -39,7 +39,7 @@ export function probeFile(): ProbeFile {
   return JSON.parse(made) as ProbeFile;
 }
 export const planned = (over: Partial<ProbePlanInput> = {}): ProbePlan =>
-  planProbe({ config: probeSettings(), file: { value: probeFile() }, keys: KEYS, byHand: true, monthToDate: 0, ranBefore: null, live: RELEASE, month: MONTH, ...over });
+  planProbe({ config: probeSettings(), file: { value: probeFile() }, keys: KEYS, byHand: true, monthToDate: 0, attempt: 1, live: RELEASE, month: MONTH, ...over });
 
 /** The company a writer's request is for. */
 export const companyOf = (job: Job) => /Write the valuation memo for .+ \((XX[A-Z])\)/.exec(job.user)![1]!;
@@ -49,7 +49,7 @@ export function mockWriter(script: (ticker: string, attempt: number, job: Job) =
   const provider: DraftProvider = { async draft(jobs) {
     batches.push([...jobs]);
     return jobs.map((job): Outcome => {
-      const out = script(companyOf(job), Number(/-a(\d)$/.exec(job.id)![1]), job) ?? host;
+      const out = script(companyOf(job), Number(/-a(\d)(?:-|$)/.exec(job.id)![1]), job) ?? host;
       return "ok" in out ? { ...out, id: job.id } : { id: job.id, ok: true, value: out, usage: usage(6000, 1750) };
     });
   } };

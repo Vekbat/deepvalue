@@ -10,7 +10,10 @@ export type FailureKind =
   /** What came back is not an answer to what was sent: another batch, request, model or a second answer. Never retried. */
   | "mismatch";
 
-/** Worth one more attempt: the request itself was not at fault and the answer was not a refusal. */
+/**
+ * Worth one more attempt: the request itself was not at fault and the answer was not a refusal. A draft whose billing is
+ * unknown is still never asked for again: the first request may be running.
+ */
 export const RETRYABLE: ReadonlySet<FailureKind> = new Set(["truncated", "invalid", "errored", "expired", "canceled", "timeout"]);
 
 export interface Job {

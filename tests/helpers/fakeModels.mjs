@@ -35,7 +35,7 @@ globalThis.fetch = async (url, init = {}) => {
     if (method === "POST" && /\/v1\/messages\/batches(\?|$)/.test(u)) { drafts = JSON.parse(init.body).requests.map((r) => r.custom_id); log(`drafts ${drafts.join(" ")}`); return json(ended); }
     if (/\/results/.test(u)) {
       return new Response(drafts.map((id) => JSON.stringify({ custom_id: id, result: { type: "succeeded", message: { model: "claude-sonnet-5-6", stop_reason: "end_turn",
-        content: [{ type: "text", text: JSON.stringify(spec.drafts[id] ?? spec.drafts.default) }], usage: { input_tokens: 6000, output_tokens: 1750 } } } })).join("\n") + "\n", { status: 200, headers: { "content-type": "application/x-jsonl" } });
+        content: [{ type: "text", text: JSON.stringify(spec.drafts[id.replace(/(-a\d)-[a-f0-9]+$/, "$1")] ?? spec.drafts.default) }], usage: { input_tokens: 6000, output_tokens: 1750 } } } })).join("\n") + "\n", { status: 200, headers: { "content-type": "application/x-jsonl" } });
     }
     return json(ended);
   }

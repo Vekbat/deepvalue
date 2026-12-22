@@ -210,14 +210,7 @@ jobs:
         id: ledger
         if: ${{ always() && steps.plan.outputs.go == 'true' }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts ledger actual
-      - name: Record actual spend in the ledger
-        if: ${{ always() && steps.ledger.outputs.actual != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: ${{ steps.ledger.outputs.actual }}
-          path: ${{ runner.temp }}/memo-lane/actual.json
-          if-no-files-found: error
-          retention-days: 62
+      # Before the ledger says a batch is pending: a run stopped between the two leaves the batch where the next run finds it.
       - name: Keep what a later run needs to collect the review batch
         if: ${{ always() && steps.ledger.outputs.pending == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -229,6 +222,14 @@ jobs:
             ${{ runner.temp }}/memo-lane/review-batch.json
           if-no-files-found: error
           retention-days: 30
+      - name: Record actual spend in the ledger
+        if: ${{ always() && steps.ledger.outputs.actual != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.ledger.outputs.actual }}
+          path: ${{ runner.temp }}/memo-lane/actual.json
+          if-no-files-found: error
+          retention-days: 62
       - name: Upload the proposal
         if: steps.patch.outputs.tree != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

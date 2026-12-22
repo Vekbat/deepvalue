@@ -38,7 +38,7 @@ const ENDPOINT = `${API}/responses`;
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 interface ResponseUsage {
-  input_tokens?: unknown; output_tokens?: unknown;
+  input_tokens?: unknown; output_tokens?: unknown; total_tokens?: unknown;
   input_tokens_details?: { cached_tokens?: unknown; cache_write_tokens?: unknown } | null;
   output_tokens_details?: { reasoning_tokens?: unknown } | null;
 }
@@ -84,6 +84,7 @@ const optional = (n: unknown) => n === null || n === undefined || count(n);
  * The response's usage, or null when it is missing or malformed. OpenAI counts cached input inside `input_tokens`:
  * it is priced at the cached rate and the rest at the input rate. Cache writes, if any are reported, are priced at
  * the write rate on top of their input price (an overcount, never an undercount). Reasoning is inside `output_tokens`.
+ * A total that is not input plus output, or an answer that took no input or no output, is malformed too.
  */
 export function usageOf(body: ResponseBody): Usage {
   const usage = body.usage;
@@ -91,6 +92,9 @@ export function usageOf(body: ResponseBody): Usage {
   const cached = usage.input_tokens_details?.cached_tokens, writes = usage.input_tokens_details?.cache_write_tokens;
   const reasoning = usage.output_tokens_details?.reasoning_tokens;
   if (!optional(cached) || !optional(writes) || !optional(reasoning)) return null;
+  const total = usage.total_tokens;
+  if (total !== undefined && total !== null && total !== usage.input_tokens + usage.output_tokens) return null;
+  if (Array.isArray(body.output) && body.output.length && (!usage.input_tokens || !usage.output_tokens)) return null;
   const read = (cached as number | null | undefined) ?? 0;
   if (read > usage.input_tokens || ((reasoning as number | null | undefined) ?? 0) > usage.output_tokens) return null;
   return { inputTokens: usage.input_tokens - read, outputTokens: usage.output_tokens, cachedInputTokens: read,
@@ -103,9 +107,11 @@ export function readResponse(id: string, body: ResponseBody): Outcome {
   const fail = (kind: FailureKind, message: string): Outcome => ({ id, ok: false, kind, message, usage });
   if (body.status === "incomplete") {
     const reason = body.incomplete_details?.reason;
-    return reason === "content_filter" ? fail("refused", "The reviewer declined") : fail("truncated", `The review was incomplete (${reason ?? "no reason given"})`);
+    return reason === "content_filter" ? fail("refused", "The reviewer declined") : fail("truncated", `The review was incomplete (${known(reason, "no reason given")})`);
   }
-  if (body.status !== "completed") return fail("errored", `The review ended with status ${body.status ?? "none"}`);
+  if (body.status !== "completed") return fail("errored", `The review ended with status ${known(body.status, "none")}`);
+  // A finished answer gives no reason for being incomplete (null). One that does was cut off, whatever its status says.
+  if (body.incomplete_details !== undefined && body.incomplete_details !== null) return fail("truncated", `The review was incomplete (${known(body.incomplete_details.reason, "no reason given")})`);
   // Each message says how it ended too: one that was not completed is a cut-off answer, whatever its text parses to.
   if (Array.isArray(body.output) && body.output.some((item) => isObject(item) && item.type === "message" && typeof item.status === "string" && item.status !== "completed")) {
     return fail("truncated", "The review was incomplete (a message was not finished)");
@@ -136,6 +142,18 @@ export function responsesBody(reviewer: Reviewer, job: Job) {
     text: { format: { type: "json_schema", name: job.form?.name ?? "memo_review", strict: true, schema: job.form?.schema ?? VERDICT_JSON_SCHEMA } },
   };
 }
+
+/**
+ * The words the API uses for an error, a status or an unfinished answer (its reference, ResponseErrorCode, Response and
+ * Batch, and the Batch guide's two codes). Only these are ever repeated: anything else it sends is text from outside,
+ * and is recorded as "other".
+ */
+const KNOWN = new Set(["server_error", "rate_limit_exceeded", "invalid_prompt", "data_residency_mismatch", "bio_policy", "misalignment_policy_violation", "vector_store_timeout", "invalid_image",
+  "invalid_image_format", "invalid_base64_image", "invalid_image_url", "image_too_large", "image_too_small", "image_parse_error", "image_content_policy_violation", "invalid_image_mode",
+  "image_file_too_large", "unsupported_image_media_type", "empty_image_file", "failed_to_download_image", "image_file_not_found", "batch_expired", "batch_cancelled",
+  "completed", "failed", "in_progress", "cancelled", "queued", "incomplete", "validating", "finalizing", "expired", "cancelling",
+  "max_output_tokens", "max_messages", "content_filter", "steered"]);
+const known = (word: unknown, none: string) => (word === undefined || word === null || word === "" ? none : typeof word === "string" && KNOWN.has(word) ? word : "other");
 
 const statusKind = (status: number): FailureKind => status === 401 || status === 403 ? "auth"
   : status === 400 || status === 404 || status === 422 ? "invalid-request" : "errored";
@@ -202,13 +220,17 @@ export interface OpenAIBatch {
   output_file_id?: string | null;
   error_file_id?: string | null;
   request_counts?: { total?: number; completed?: number; failed?: number } | null;
+  /** What the whole batch used. OpenAI fills it in for batches created after Sept 7, 2025, with zeros where nothing ran. */
+  usage?: Record<string, unknown> | null;
 }
 
 /** Statuses after which a batch runs nothing more and its files are final. */
 export const BATCH_ENDED: ReadonlySet<string> = new Set(["completed", "expired", "cancelled", "failed"]);
 
 /** A batch id as OpenAI writes it. */
-export const BATCH_ID = /^batch_[A-Za-z0-9]+$/;
+export const BATCH_ID = /^batch_[A-Za-z0-9]{1,120}$/;
+/** A file id as OpenAI writes it. */
+const FILE_ID = /^file-[A-Za-z0-9_-]{1,120}$/;
 /** The endpoint every review request in a batch goes to. */
 export const BATCH_ENDPOINT = "/v1/responses";
 
@@ -221,7 +243,7 @@ export interface SentBatch { batch: string | null; inputFile: string | null; run
  */
 export function batchMismatch(found: OpenAIBatch, sent: SentBatch): string | null {
   if (!BATCH_ID.test(found.id)) return "its id is not a batch id";
-  if (sent.batch !== null && found.id !== sent.batch) return `it is ${found.id}, not ${sent.batch}`;
+  if (sent.batch !== null && found.id !== sent.batch) return "its id is another batch's";
   if (!sent.inputFile || found.input_file_id !== sent.inputFile) return "its input file is not the one this run uploaded";
   if (found.endpoint !== BATCH_ENDPOINT) return `its endpoint is not ${BATCH_ENDPOINT}`;
   const meta = found.metadata ?? {};
@@ -276,7 +298,7 @@ export function fetchBatches(apiKey: string, fetchImpl: Fetch = fetch, timeoutMs
   const json = async (path: string, init?: RequestInit): Promise<OpenAIBatch> => {
     const body = (await (await call(path, init)).json().catch(() => null)) as OpenAIBatch | null;
     if (!body || typeof body.id !== "string" || typeof body.status !== "string") throw new OpenAIError(0);
-    return body;
+    return { ...body, status: known(body.status, "other") };
   };
   return {
     async upload(jsonl) {
@@ -284,7 +306,8 @@ export function fetchBatches(apiKey: string, fetchImpl: Fetch = fetch, timeoutMs
       form.append("purpose", "batch");
       form.append("file", new Blob([jsonl], { type: "application/jsonl" }), "memo-reviews.jsonl");
       const body = (await (await call("/files", { method: "POST", body: form })).json().catch(() => null)) as { id?: unknown } | null;
-      if (typeof body?.id !== "string") throw new OpenAIError(0);
+      // Saved, and sent on in the next call: only an id in OpenAI's own form.
+      if (typeof body?.id !== "string" || !FILE_ID.test(body.id)) throw new OpenAIError(0);
       return { id: body.id };
     },
     create: (inputFile, metadata) => json("/batches", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -342,6 +365,8 @@ export function readBatchRows(files: readonly string[], sent: ReadonlyMap<string
 /** One result line as an outcome: a response must come from the model, at the effort its request was sent at. */
 function readRow(id: string, row: BatchRow, model: string, effort: Effort): Outcome {
   const response = row.response;
+  // Nothing, for a request known not to have run. A usage record that is there and cannot be read says that it did.
+  const unbilled = isObject(response) && isObject(response.body) && response.body.usage !== undefined && response.body.usage !== null ? null : NO_USAGE;
   if (isObject(response) && typeof response.status_code === "number") {
     const body = (isObject(response.body) ? response.body : {}) as ResponseBody;
     if (response.status_code === 200) {
@@ -349,15 +374,15 @@ function readRow(id: string, row: BatchRow, model: string, effort: Effort): Outc
       if (!atEffort(body, effort)) return unknown(id, "mismatch", `The review did not run at ${effort} effort`);
       return readResponse(id, body);
     }
-    // A request the API refused (HTTP 4xx) was not billed unless it reports usage; any other answer may have run.
+    // A request the API refused (HTTP 4xx) was not billed unless it reports usage, readable or not; any other answer may have run.
     const refused = response.status_code >= 400 && response.status_code < 500;
-    return { id, ok: false, kind: statusKind(response.status_code), message: `The reviewer returned HTTP ${response.status_code}`, usage: usageOf(body) ?? (refused ? NO_USAGE : null) };
+    return { id, ok: false, kind: statusKind(response.status_code), message: `The reviewer returned HTTP ${response.status_code}`, usage: usageOf(body) ?? (refused ? unbilled : null) };
   }
   const code = isObject(row.error) && typeof row.error.code === "string" ? row.error.code : "";
   // Only an expired or cancelled request is known not to have run; any other error, or none given, is unknown.
-  if (code === "batch_expired") return { id, ok: false, kind: "expired", message: "The batch expired before this review ran", usage: NO_USAGE };
-  if (code === "batch_cancelled") return { id, ok: false, kind: "canceled", message: "The batch was cancelled before this review ran", usage: NO_USAGE };
-  return unknown(id, "errored", `The review was not run (${code || "no response and no error code given"})`);
+  if (code === "batch_expired") return { id, ok: false, kind: "expired", message: "The batch expired before this review ran", usage: unbilled };
+  if (code === "batch_cancelled") return { id, ok: false, kind: "canceled", message: "The batch was cancelled before this review ran", usage: unbilled };
+  return unknown(id, "errored", `The review was not run (${known(code, "no response and no error code given")})`);
 }
 
 /**

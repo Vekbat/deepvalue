@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { settleReview, slotReview, SLOT_REVIEW_PREAMBLE, type Settled, type SlotSubject } from "./slotPrompt";
+import { checkAnswer, settleReview, slotReview, SLOT_REVIEW_PREAMBLE, type Settled, type SlotSubject } from "./slotPrompt";
 import { checkSlotDraft } from "./slots";
 import { REVIEWER_MODEL, DECIDING_EFFORT } from "./config";
 import type { SlotResult } from "./slots";
@@ -32,12 +32,17 @@ export function askedAbout(request: string): { id: string; text: string; slotted
   return JSON.parse(body.slice(0, body.indexOf("\n}") + 2)).sentences;
 }
 
-/** The verdict through today's settle step, once the old request is shown to be about the same sentences. */
+/**
+ * The verdict through today's settle step, once the old request is shown to be about the same sentences. The draft is
+ * read as `checkAnswer` reads a writer's answer, size words taken out where the lane would take them out. A review from
+ * before the lane did that was shown the draft as it was written, and is read that way.
+ */
 export function replayReview(subject: SlotSubject, draft: unknown, request: string, verdict: unknown): { settled: Settled; draft: SlotResult } {
-  const result = checkSlotDraft(draft, subject.evidence, { issuer: { ticker: subject.ticker, company: subject.company } });
-  const now = result.sentences.map((s) => [s.id, s.rendered, s.locked ? undefined : s.slotted]);
-  const then = askedAbout(request).map((s) => [s.id, s.text, s.slotted]);
-  if (JSON.stringify(now) !== JSON.stringify(then)) throw new Error("The saved request was about other sentences than today's code reads in this draft");
+  const then = JSON.stringify(askedAbout(request).map((s) => [s.id, s.text, s.slotted]));
+  const asked = (x: SlotResult) => JSON.stringify(x.sentences.map((s) => [s.id, s.rendered, s.locked ? undefined : s.slotted])) === then;
+  const narrowed = checkAnswer(subject, draft);
+  const result = asked(narrowed) ? narrowed : checkSlotDraft(draft, subject.evidence, { issuer: { ticker: subject.ticker, company: subject.company } });
+  if (!asked(result)) throw new Error("The saved request was about other sentences than today's code reads in this draft");
   return { settled: settleReview(subject, result, { request: slotReview("", subject, result).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer: verdict }), draft: result };
 }
 

@@ -20,7 +20,13 @@ const evidence = (ticker: string, change: Change = () => ({})): MemoEvidence => 
 };
 const atom = (e: MemoEvidence, key: string) => e.atoms.find((a) => a.key === key) as NumberAtom | undefined;
 const stated = (e: MemoEvidence) => { const s = e.statements.find((x) => x.kind === "entry-price"); return s && fillSlots(s.text, new Map(e.atoms.map((a) => [a.key, a]))); };
-const deal = (over: Partial<MemoFactsInput["inputs"]["deal"]>): Change => (inputs) => ({ deal: { ...inputs.deal, ...over } });
+/** Another deal, with every output worked out from it: a premium changed beside the old deal's outputs would prove nothing. */
+const withDeal = (ticker: string, over: Partial<MemoFactsInput["inputs"]["deal"]>): MemoEvidence => {
+  const { workspace } = companies[ticker]!;
+  const e = memoEvidence("operating", memoInputFor({ ...workspace, defaults: { ...workspace.defaults, deal: { ...workspace.defaults.deal, ...over } } }));
+  if (!e.ok) throw new Error(e.refused.reason);
+  return e;
+};
 
 describe("the DCF's exit multiple", () => {
   it("is left out of every frozen company's evidence, whose terminal values use perpetuity growth, and the buyout's stays", () => {
@@ -51,12 +57,23 @@ describe("the sponsor's entry price", () => {
     expect(prompt.length).toBeGreaterThan(0);
   });
 
-  it("is worded for a discount and for no premium, and is left out where the entry is a multiple or there is no price", () => {
-    expect(stated(evidence("TKO", deal({ premiumPct: -0.1 })))).toContain("at a price 10.0% below the share price");
-    const none = evidence("TKO", deal({ premiumPct: 0 }));
-    expect(stated(none)).toMatch(/^The sponsor's returns assume buying the company at the share price itself, or [\d.]+x EBITDA\.$/);
-    expect(atom(none, "lbo.entryPremium")).toBeUndefined();
-    const multiple = evidence("TKO", deal({ entryMode: "multiple" }));
+  // TKO's own figures: 24.39x EBITDA at the share price of $212.88. A premium moves the equity bought and not the debt taken on.
+  it.each([
+    [0.3, "at a price 30.0% above the share price, or 31.0x EBITDA, and not at the share price.", 31.0256],
+    [-0.1, "at a price 10.0% below the share price, or 22.2x EBITDA, and not at the share price.", 22.1791],
+    [0, "at the share price itself, or 24.4x EBITDA.", 24.3907],
+    // Too small to print, and still not the share price itself.
+    [0.0004, "at almost exactly the share price, or 24.4x EBITDA.", 24.3996],
+    [-0.0004, "at almost exactly the share price, or 24.4x EBITDA.", 24.3819],
+  ])("is worded for a premium of %d, with the multiple that premium comes to", (premiumPct, words, multiple) => {
+    const e = withDeal("TKO", { premiumPct });
+    expect(stated(e)).toBe(`The sponsor's returns assume buying the company ${words}`);
+    expect(atom(e, "lbo.entryMultiple")!.value).toBeCloseTo(multiple, 3);
+    expect(!!atom(e, "lbo.entryPremium")).toBe(Math.abs(premiumPct) >= 0.001);
+  });
+
+  it("is left out where the entry is a multiple", () => {
+    const multiple = withDeal("TKO", { entryMode: "multiple" });
     expect(stated(multiple)).toBeUndefined();
     expect(memoPrompt(multiple)).not.toContain("from the entry price, not the share price");
   });

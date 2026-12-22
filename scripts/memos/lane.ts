@@ -252,7 +252,7 @@ export interface Spend { spent: number; usage: TokenUsage; unknown: { requests: 
 /** `factIds`: the drafts were asked for with fact ids and checked with them (checkMarkedDraft); absent before that. */
 export interface DraftState extends Spend { schema: 1; factIds?: true; records: DraftRecord[]; note?: string }
 
-const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
+export const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
   inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens,
   cachedInputTokens: a.cachedInputTokens + b.cachedInputTokens, cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
   ...(a.reasoningTokens !== undefined || b.reasoningTokens !== undefined ? { reasoningTokens: (a.reasoningTokens ?? 0) + (b.reasoningTokens ?? 0) } : {}),
@@ -310,7 +310,8 @@ export async function draft(p: Plan, inputs: Record<string, RewriteInput>, confi
       const unknown = outcome.usage === null ? ["billing unknown, counted at its ceiling"] : [];
       if (!outcome.ok) {
         record.attempts.push({ kind: outcome.kind, detail: [outcome.message, ...unknown] });
-        if (RETRYABLE.has(outcome.kind)) retry.push({ job });
+        // The same request again, but never while the first may still run and be billed.
+        if (RETRYABLE.has(outcome.kind) && outcome.usage !== null) retry.push({ job });
         continue;
       }
       // The draft with its fact ids; every check but the ids' own reads it without them.
@@ -598,8 +599,13 @@ async function readEnded(client: ReviewBatchClient, ended: OpenAIBatch, ids: Rea
   }
   const { outcomes, mismatch } = readBatchRows(files, ids, model);
   if (mismatch) return { outcomes: new Map(), mismatch };
-  // A batch that failed validation ran nothing.
-  if (ended.status === "failed") for (const id of ids.keys()) if (!outcomes.has(id)) outcomes.set(id, { id, ok: false, kind: "invalid-request", message: "The batch failed validation; nothing in it ran", usage: NO_USAGE });
+  if (ended.status === "failed") {
+    // A batch that failed validation ran nothing. Where anything says that some of it ran, only a request's own bill is known: the rest are unknown, its expired ones and those with no line included.
+    const free = (u: Usage) => u !== null && !(u.inputTokens || u.outputTokens || u.cachedInputTokens || u.cacheWriteTokens), used = ended.usage;
+    const ran = ended.request_counts?.completed || ended.output_file_id || (used && (used.input_tokens !== 0 || used.output_tokens !== 0)) || [...outcomes.values()].some((o) => !free(o.usage));
+    if (!ran) for (const id of ids.keys()) { if (!outcomes.has(id)) outcomes.set(id, { id, ok: false, kind: "invalid-request", message: "The batch failed validation; nothing in it ran", usage: NO_USAGE }); }
+    else for (const [id, o] of outcomes) if (free(o.usage)) outcomes.set(id, { ...o, usage: null });
+  }
   return { outcomes, mismatch: null };
 }
 
