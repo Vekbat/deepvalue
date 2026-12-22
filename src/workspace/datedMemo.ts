@@ -65,9 +65,9 @@ export interface MemoNow {
   held: boolean;
 }
 
-/** Each reason a dated memo is withdrawn, in the order they are checked. */
+/** Each reason a dated memo is withdrawn, in the order they are checked: a correction (CORRECTIONS) first, then the rules. */
 export const STALE_CODES = [
-  "filing-hold", "new-report", "method", "price-move", "headline-move", "headline-availability",
+  "correction", "filing-hold", "new-report", "method", "price-move", "headline-move", "headline-availability",
   "price-crossed-headline", "price-crossed-range", "transaction-note", "age",
 ] as const;
 export type StaleCode = (typeof STALE_CODES)[number];
@@ -76,6 +76,7 @@ export interface StaleReason { code: StaleCode; detail: string }
 /** For the page: words only. The figures behind a reason are in the refresh report (npm run memos:stale), never on the page. */
 export const STALE_TEXT: Record<StaleCode, string> = {
   // Past tense throughout: a withdrawal outlasts the change that caused it, such as a hold that has since cleared.
+  correction: "a later check found that it described part of the valuation incorrectly",
   // The code predates model holds (plan P4); it covers an issuer withheld for either.
   "filing-hold": "the valuation was withheld pending review",
   "new-report": "a new 10-Q or 10-K reached the statements",
@@ -125,6 +126,27 @@ export interface DatedPin {
   company: string;
   stale?: string[];
   withdrawn?: string;
+}
+
+/**
+ * Reviewed memos a later check found to describe the valuation wrongly, by review checksum: the reviewDigest of
+ * reviewKey(ticker, memo), which a dated pin carries. Only that exact memo is withdrawn: a memo reviewed later in its
+ * place has its own checksum and is not. The detail is for the memo-rewrite lane (npm run memos:stale), never the page.
+ */
+export const CORRECTIONS: Readonly<Record<string, { ticker: string; detail: string }>> = {
+  // GM's memo of the Dec 11, 2026 close (decision 4 of the memo plan, Dec 21, 2026).
+  "110fb85e43fd07411bc16566549aced5bd4eea544a7bad1a9ee87e9ceb105e23": {
+    ticker: "GM",
+    detail: "The memo gives net debt of $10,335 million, worked from consolidated debt less GM Financial's receivables: " +
+      "a calculation the DCF does not use. The DCF takes the industrial business's own debt less its own cash, and adds " +
+      "GM Financial at its price to book below enterprise value",
+  },
+};
+
+/** Why a reviewed memo is withdrawn as a correction (CORRECTIONS), or undefined when it is not one. */
+export function correction(ticker: string, reviewDigest: string | undefined): StaleReason | undefined {
+  const found = reviewDigest !== undefined && Object.hasOwn(CORRECTIONS, reviewDigest) ? CORRECTIONS[reviewDigest]! : undefined;
+  return found?.ticker === ticker ? { code: "correction", detail: found.detail } : undefined;
 }
 
 /** The pin's reasons when every one is a known rule, otherwise undefined: an unknown or empty list explains nothing. */

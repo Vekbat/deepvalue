@@ -62,7 +62,7 @@ export function DcfTab() {
       const o = r.dcf[i.activeCase];
       return {
         summary: dcfSummaryRows(r, marketPrice, i),
-        projection: dcfProjectionRows(o, r.dcfAssumptions[i.activeCase], projectionStart(company)),
+        projection: dcfProjectionRows(o, r.dcfAssumptions[i.activeCase], projectionStart(company), r.financeArm ?? null),
         wacc: waccRows(i, defaults, o, industry, edit),
         terminal: terminalRows(i, defaults, o, edit),
         growthGrid: sensitivityRows(o.sensitivityWACCvsTerminalGrowth, "percent", "Value per share at this WACC and terminal growth rate, with the other assumptions unchanged."),
@@ -247,9 +247,9 @@ export function DcfTab() {
         {results.financeArm && (
           <div className="mb-4 max-w-[78ch]">
             <Notice>
-              The industrial business alone: {results.financeArm.arm}&apos;s EBITDA ({money()}{millions(results.financeArm.ebitda)} million over the last twelve months) and its D&amp;A ({money()}
+              To estimate industrial cash flow, {results.financeArm.arm}&apos;s EBITDA ({money()}{millions(results.financeArm.ebitda)} million over the last twelve months) and its D&amp;A ({money()}
               {millions(results.financeArm.da)} million) are taken out of each year at their share of revenue ({percent(results.financeArm.ebitdaShare, 1)} and {percent(results.financeArm.daShare, 1)}), so
-              EBITDA here is below the operating assumptions above, which are the consolidated company&apos;s. {results.financeArm.arm} is added in the bridge at {results.financeArm.multiple.toFixed(2)}x its book equity.
+              EBITDA here is below the consolidated assumptions above. Capital spending and working capital use consolidated ratios. {results.financeArm.arm} is added in the bridge at {results.financeArm.multiple.toFixed(2)}x its book equity.
             </Notice>
           </div>
         )}

@@ -2599,7 +2599,7 @@
     }
   },
   "CAT": {
-    "digest": "5aa63817b74efae1c3b6592cd7f860cad5d30556db725922935e3b205844447d",
+    "digest": "76fd834c776ca59b780b92d7ed28a56924bb5f822a4201008dab29569a0c18de",
     "savedOn": "2026-12-18",
     "model": null,
     "memo": {
@@ -4568,7 +4568,7 @@
     }
   },
   "DE": {
-    "digest": "9d2611e2b04b8993b44d2eff7f60a084a33287a073e6a8a8c7dbec21eaa4f9e0",
+    "digest": "abb65d5e048258b398b4ec2ad2fd1d1f4a0befdef6be05bae961d66ec9ef37c8",
     "savedOn": "2026-12-11",
     "model": null,
     "memo": {
@@ -7280,7 +7280,7 @@
     }
   },
   "GM": {
-    "digest": "61094bc498ce660cec87a662e9e68aecb44324aef626021d5eb6722e0f5234b9",
+    "digest": "fb34e68b6ce123837579de836baffceec3b9238e23d4f35765e925a54b0bfcf0",
     "savedOn": "2026-12-18",
     "model": null,
     "memo": {
@@ -7313,7 +7313,11 @@
       "reviewDigest": "110fb85e43fd07411bc16566549aced5bd4eea544a7bad1a9ee87e9ceb105e23",
       "asOf": "2026-12-11",
       "cik": "0001467858",
-      "company": "General Motors"
+      "company": "General Motors",
+      "stale": [
+        "correction"
+      ],
+      "withdrawn": "2026-12-18"
     }
   },
   "GNRC": {

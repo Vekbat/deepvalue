@@ -22,7 +22,7 @@ import { carriedFrom, filingHold, latestPeriodic, savedRegisterDate, withheldCar
 import { reviewChanges } from "./universe/briefReview";
 import { readArchive, verifyResearch } from "../src/workspace/research";
 import { createHash } from "node:crypto";
-import { STALE_TEXT, cents, hasWithdrawal, memoAnchor, staleReasons, storedEvidence, withdrawal, type DatedPin, type MemoBasis, type MemoNow, type StaleReason } from "../src/workspace/datedMemo";
+import { STALE_TEXT, cents, correction, hasWithdrawal, memoAnchor, staleReasons, storedEvidence, withdrawal, type DatedPin, type MemoBasis, type MemoNow, type StaleReason } from "../src/workspace/datedMemo";
 import { MEMO_BASIS, readMemoBasis, type MemoBasisFile } from "../src/workspace/memoBasis";
 import { HISTORICAL_MEMOS, readMemoSet, REWRITTEN_MEMOS } from "../src/workspace/memoSet";
 
@@ -160,7 +160,9 @@ async function run() {
     const before = previous[ticker];
     const priorPin = before && "memo" in before ? before.dated : undefined;
     const review = drafts[ticker];
-    const draft = !held && review?.digest === digest && !hasWithdrawal(priorPin, review) ? review : undefined;
+    // A memo a later check found wrong (CORRECTIONS in datedMemo.ts) is never current: it is dated, and withdrawn below.
+    const corrected = review ? correction(ticker, review.reviewDigest) : undefined;
+    const draft = !held && !corrected && review?.digest === digest && !hasWithdrawal(priorPin, review) ? review : undefined;
     if (held) reasons.push("filing hold");
     if (!draft && reasons.length) reviewQueue[ticker] = reasons;
     // Dated research. A memo pinned on this evidence fixes its basis, which must agree with the model it was reviewed
@@ -211,7 +213,7 @@ async function run() {
             memoSegments(text, evidenceOf).some(s => s.kind === "figure" && s.fact === null) || unsupportedDates(text, evidenceOf).length) {
           errors.push([ticker, "Dated memo does not verify against its stored evidence"]);
         } else {
-          const found = staleReasons(fixed, anchor, now);
+          const found = [...(corrected ? [corrected] : []), ...staleReasons(fixed, anchor, now)];
           // A carried issuer's close is its last good release's, earlier than this release: its memo is withdrawn at
           // this release, the register's date, and a later run reads the withdrawal on the same date (datedMemo.ts).
           const withdrawn = withdrawal(priorPin,

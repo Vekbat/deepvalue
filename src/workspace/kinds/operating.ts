@@ -924,7 +924,7 @@ export function captiveDcf(figures: CaptiveFigures, sheet: { cash: number; short
     cash: cash.value,
     netDebt: debt - cash.value,
     netDebtBasis: `Starting value: the industrial business's own debt less its own cash, as the sum of the parts takes them. Debt: ${workedWords(figures.industrialDebt)}. Cash: ${cash.words.replace(/\.$/, "")}. Net debt ${m(debt - cash.value)} million. ${possessive(arm)} debt is left with it: a lender's debt is its raw material, and the arm is added at its price to book below enterprise value.`,
-    ebitdaBasis: `${possessive(arm)} own EBITDA (${items}, ${m(ebitda)} million in the twelve months to ${figures.date}) is taken out of each projected year at its share of those months' revenue, and its D&A (${m(da)} million) with it, so the cash flows are the industrial business's alone.`,
+    ebitdaBasis: `${possessive(arm)} own EBITDA (${items}, ${m(ebitda)} million in the twelve months to ${figures.date}) is taken out of each projected year at its share of those months' revenue, and its D&A (${m(da)} million) with it. This estimates industrial cash flow using consolidated ratios for capital spending and working capital.`,
   };
 }
 
@@ -949,7 +949,7 @@ export function armInBridge(figures: CaptiveFigures, costOfEquity: number, termi
     equity,
     basis: `${arm} at ${used.toFixed(2)}x its book equity of ${m(equity)} million (${whereFrom(figures.equity)}) = ${m(equity * used)} million. ${
       multiple === null ? book.basis : "The multiple of book you set."
-    } The DCF's cash flows are the industrial business's alone, so the arm is valued beside them, as in the sum of the parts.`,
+    } The DCF values the arm separately from estimated industrial cash flow, as in the sum of the parts.`,
   };
 }
 

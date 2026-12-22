@@ -44,7 +44,7 @@ import { pandemicRevenue } from "@/data/reference/pandemic";
 import { peerMultiples, savedMultiples, seededPeers } from "@/data/reference/peerMultiples";
 import { libraryDealsFor } from "@/data/precedents/library";
 import { MINIMUM_DEALS } from "@/engines/precedents/engine";
-import { baseCaseDcf, defaultInputs, netDebtBasisFor } from "./model";
+import { baseCaseDcf, defaultInputs, netDebtNote } from "./model";
 import { adjustedFinancials, type EbitdaAdjustments } from "./adjustments";
 import { CAPTIVE_NOTE, headlineLens, insuranceNote, insurancePortfolio, isConsolidatedCaptive, isManagedCare, isUtility, MANAGED_CARE_NOTE, type CompanyLens } from "./lens";
 import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
@@ -289,10 +289,10 @@ export async function assembleWorkspace(company: CompanyFinancials, quote: Marke
   const captive = isConsolidatedCaptive(ticker);
   if (captive) notes.unshift(CAPTIVE_NOTE);
   // A company saved with one footnoted exception to the accuracy checks says what it is. For a captive finance
-  // company whose finance arm's receivables are now taken off its debt, the net debt's own basis says it instead.
-  const receivablesNote = netDebtBasisFor(financials);
+  // company the net debt the default DCF takes off says it instead, written from the figures the DCF takes.
+  const debtNote = netDebtNote(financials, inputs);
   const coverageNote = entry?.note;
-  if (receivablesNote) notes.unshift(receivablesNote.replace(/^Starting value: /, "Net debt is "));
+  if (debtNote) notes.unshift(debtNote);
   else if (coverageNote) notes.unshift(coverageNote);
   // A company with no saved set of its own (one read from its accounts) starts from the set nearest its industry.
   if (inputs.peers.length === 0) inputs.peers = peers;
