@@ -111,6 +111,61 @@ describe("checking an answer against the text", () => {
   });
 });
 
+// Wordings from the Hess, Pioneer, Seagen and VMware announcements, which the Dec 11 check left out.
+describe("wordings that state a figure without its plain label", () => {
+  type Field = (typeof FIGURE_FIELDS)[number];
+  /** The status of one figure whose quote is the given passage of the text. */
+  const status = (field: Field, value: number, text: string, quote: string, names = { target: "Hess Corporation", acquirer: "Chevron Corporation" }) => {
+    const all = Object.fromEntries(FIGURE_FIELDS.map((f) => [f, none]));
+    const checked = checkExtraction({ ...extraction(), ...all, ...names, [field]: { value, quote, basis: null } } as DealExtraction, text);
+    return checked.figures.find((figure) => figure.field === field)!.status;
+  };
+  const vmware = { target: "VMware, Inc.", acquirer: "Broadcom Inc." };
+  const seagen = { target: "Seagen Inc.", acquirer: "Pfizer Inc." };
+
+  it.each([
+    ["enterpriseValueMillions", 60000, "The total enterprise value, including debt, of the transaction is $60 billion."],
+    ["enterpriseValueMillions", 64500, "The implied total enterprise value of the transaction, including net debt, is approximately $64.5 billion."],
+    ["equityValueMillions", 53000, "an all-stock transaction valued at $53 billion, or $171 per share based on Chevron's closing price"],
+    ["equityValueMillions", 59500, "The merger is an all-stock transaction valued at $59.5 billion, or $253 per share, based on the closing price."],
+  ] as const)("confirms %s %d", (field, value, text) => expect(status(field, value, text, text)).toBe("verified"));
+
+  it("confirms a price per share of the target, and a value of the target with its debt assumed on top", () => {
+    const pfizer = "Pfizer to acquire Seagen for $229 per Seagen share in cash";
+    expect(status("offerPricePerShare", 229, pfizer, pfizer, seagen)).toBe("verified");
+    const quote = "a cash-and-stock transaction that values VMware at approximately $61 billion";
+    const text = `${quote}, based on the closing price of Broadcom common stock on May 25, 2022. In addition, Broadcom will assume $8.5 billion of VMware net debt.`;
+    expect(status("equityValueMillions", 61000, text, quote, vmware)).toBe("verified");
+  });
+
+  it.each([
+    // The debt inside the sentence is not the enterprise value, with either wording.
+    ["enterpriseValueMillions", 410, "The total enterprise value, including net debt of $410 million, is $3.2 billion."],
+    ["enterpriseValueMillions", 410, "The enterprise value of the transaction includes net debt, which is $410 million."],
+    ["enterpriseValueMillions", 53000, "an all-stock transaction valued at $53 billion, or $171 per share"],
+    // An amount that includes debt, or that nothing ties to the shares, is not the equity value.
+    ["equityValueMillions", 60000, "an all-stock transaction valued at $60 billion, or $171 per share, including $7.5 billion of net debt"],
+    ["equityValueMillions", 68700, "an all-cash transaction valued at $68.7 billion, inclusive of net cash"],
+    ["equityValueMillions", 53000, "an all-stock transaction valued at $53 billion"],
+    ["equityValueMillions", 60000, "The total enterprise value, including debt, of the transaction is $60 billion."],
+    ["equityValueMillions", 2000, "a special dividend valued at $2 billion, or $5 per share"],
+    // A share of the buyer, or a market price, is not the offer.
+    ["offerPricePerShare", 160, "issuing stock at $160 per Chevron share"],
+    ["offerPricePerShare", 160, "a closing price of $160 per Hess share"],
+  ] as const)("still leaves out %s %d", (field, value, text) => expect(status(field, value, text, text)).toBe("number-not-in-quote"));
+
+  it("reads past the end of the quote for debt it leaves out", () => {
+    const quote = "an all-stock transaction valued at $60 billion, or $171 per share";
+    expect(status("equityValueMillions", 60000, `${quote}, including the assumption of $7.5 billion of debt.`, quote)).toBe("number-not-in-quote");
+    const values = "a transaction that values VMware at $69 billion";
+    expect(status("equityValueMillions", 69000, `${values}, including $8.5 billion of net debt. In addition, Broadcom will assume a pension debt.`, values, vmware)).toBe("number-not-in-quote");
+    expect(status("equityValueMillions", 69000, `${values}. The deal closes in 2023.`, values, vmware)).toBe("number-not-in-quote");
+    const buyer = "a transaction that values Broadcom at $69 billion";
+    expect(status("equityValueMillions", 69000, `${buyer}. In addition, Broadcom will assume $8 billion of debt.`, buyer, vmware)).toBe("number-not-in-quote");
+    expect(status("equityValueMillions", 69000, `at an enterprise value, ${values}. In addition, Broadcom will assume $8 billion of debt.`, values, vmware)).toBe("number-not-in-quote");
+  });
+});
+
 describe("turning a checked answer into a deal", () => {
   it("keeps verified figures, in the table's units", () => {
     const deal = dealFromExtraction(checkExtraction(extraction(), TEXT), "d1", "Extracted from pasted text");
