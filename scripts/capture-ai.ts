@@ -59,6 +59,7 @@ async function main(): Promise<void> {
       saved.extraction = { text: EXAMPLE_ANNOUNCEMENT, checked: extraction.value.checked, model: AI_LABEL, savedOn: today };
       console.log(`extraction example: ${extraction.value.checked.verified} of ${extraction.value.checked.stated} figures found in the text`);
     } else {
+      if (extraction.spent) spend.add(extraction.spent.model, extraction.spent.usage);
       console.log(`extraction example: no answer (${extraction.kind}): ${extraction.message}`);
       process.exitCode = 1;
     }
@@ -118,6 +119,7 @@ async function main(): Promise<void> {
       const { figures, unsupported } = memo.value.check;
       console.log(`${ticker}: memo saved; ${figures} figures, ${unsupported.length} not in the facts${unsupported.length > 0 ? ` (${unsupported.join(", ")})` : ""}`);
     } else {
+      if (memo.spent) spend.add(memo.spent.model, memo.spent.usage);
       console.log(`${ticker}: no memo (${memo.kind}): ${memo.message}`);
       process.exitCode = 1;
     }

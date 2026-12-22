@@ -11,6 +11,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
+import type { Usage } from "./spend";
 
 /** The model used unless ANTHROPIC_MODEL names another: the one last checked in evals/README.md, so a copy with only a key set uses what was tested. */
 export const DEFAULT_MODEL = "claude-sonnet-5-6";
@@ -27,10 +28,11 @@ export const modelInUse = (env: Environment = process.env): string => env.ANTHRO
 export type AiFailureKind = "not-configured" | "refused" | "truncated" | "invalid" | "auth" | "rate-limited" | "unreachable" | "error";
 
 export type AiResult<T> =
-  | { ok: true; value: T; model: string; usage: { inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteTokens: number } }
-  | { ok: false; kind: AiFailureKind; message: string };
+  | { ok: true; value: T; model: string; usage: Usage }
+  /** `spent`: what an answer that could not be used was billed, when the service returned one. */
+  | { ok: false; kind: AiFailureKind; message: string; spent?: { model: string; usage: Usage } };
 
-const failure = (kind: AiFailureKind, message: string): AiResult<never> => ({ ok: false, kind, message });
+const failure = (kind: AiFailureKind, message: string, spent?: { model: string; usage: Usage }): AiResult<never> => ({ ok: false, kind, message, ...(spent ? { spent } : {}) });
 
 let shared: Anthropic | null = null;
 /** One client for the server's lifetime. It reads its credential from the environment. */
@@ -75,16 +77,26 @@ export async function askStructured<T>(request: StructuredRequest<T>): Promise<A
       }, request.signal ? { signal: request.signal } : undefined)
       .finalMessage();
 
+    const usage: Usage = {
+      inputTokens: message.usage.input_tokens,
+      outputTokens: message.usage.output_tokens,
+      cachedInputTokens: message.usage.cache_read_input_tokens ?? 0,
+      // With caching on, most of the prompt is billed as a cache write, not as input.
+      cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
+    };
+    const spent = { model: message.model, usage };
+
     if (message.stop_reason === "refusal") {
-      return failure("refused", "The AI service declined this request.");
+      return failure("refused", "The AI service declined this request.", spent);
     }
-    if (message.stop_reason === "max_tokens") {
-      return failure("truncated", "The answer was cut off before it was complete. Try again with a shorter text.");
+    // Cut off, even when what arrived happens to parse.
+    if (message.stop_reason === "max_tokens" || (message.stop_reason as string) === "model_context_window_exceeded") {
+      return failure("truncated", "The answer was cut off before it was complete. Try again with a shorter text.", spent);
     }
 
     // Sonnet 5.6 can stop because its answer never matched the schema (the SDK's types do not list this reason yet).
     if ((message.stop_reason as string) === "schema_enforcement_failed") {
-      return failure("invalid", "The answer was not in the form asked for. Try again.");
+      return failure("invalid", "The answer was not in the form asked for. Try again.", spent);
     }
 
     const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
@@ -92,25 +104,14 @@ export async function askStructured<T>(request: StructuredRequest<T>): Promise<A
     try {
       parsed = JSON.parse(text);
     } catch {
-      return failure("invalid", "The answer was not in the form asked for. Try again.");
+      return failure("invalid", "The answer was not in the form asked for. Try again.", spent);
     }
     const checked = request.schema.safeParse(parsed);
     if (!checked.success) {
-      return failure("invalid", "The answer did not match the form asked for. Try again.");
+      return failure("invalid", "The answer did not match the form asked for. Try again.", spent);
     }
 
-    return {
-      ok: true,
-      value: checked.data,
-      model: message.model,
-      usage: {
-        inputTokens: message.usage.input_tokens,
-        outputTokens: message.usage.output_tokens,
-        cachedInputTokens: message.usage.cache_read_input_tokens ?? 0,
-        // With caching on, most of the prompt is billed as a cache write, not as input.
-        cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
-      },
-    };
+    return { ok: true, value: checked.data, model: message.model, usage };
   } catch (error) {
     // Most specific first. The SDK has already retried what retrying can fix.
     if (error instanceof Anthropic.APIUserAbortError || request.signal?.aborted) {

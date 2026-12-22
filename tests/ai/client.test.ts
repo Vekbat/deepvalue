@@ -35,7 +35,18 @@ it("discards an answer that stopped because it did not match the schema, even on
   expect(await ask()).toMatchObject({ ok: false, kind: "invalid" });
 });
 
+it("reports what an unusable answer cost, and calls a full context window a cut-off answer", async () => {
+  const spent = { model: DEFAULT_MODEL, usage: { inputTokens: 10, outputTokens: 5 } };
+  answer("model_context_window_exceeded");
+  expect(await ask()).toMatchObject({ ok: false, kind: "truncated", spent });
+  answer("max_tokens");
+  expect(await ask()).toMatchObject({ ok: false, kind: "truncated", spent });
+  answer("end_turn", '{"name":1}');
+  expect(await ask()).toMatchObject({ ok: false, kind: "invalid", spent });
+});
+
 it("prices the default model and the model its declined requests can fall back to", () => {
   expect(listPrice(DEFAULT_MODEL)).toEqual({ input: 2, output: 10, cachedInput: 0.1, cacheWrite: 2.5 });
   expect(listPrice("claude-sonnet-5-5")).toEqual(listPrice(DEFAULT_MODEL));
+  expect(listPrice("claude-sonnet-5")).toEqual({ input: 2, output: 10, cachedInput: 0.2, cacheWrite: 2.5 });
 });
