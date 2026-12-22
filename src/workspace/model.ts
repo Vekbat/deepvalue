@@ -929,7 +929,7 @@ export function netDebtNote(
   const worked = ties
     ? `the industrial business's own ${debt} less its own ${cash}${counted ? `, and long-term investments of ${wholeMillions(investments * MILLION)} million counted as cash` : ""}`
     : "the industrial business's own debt less its own cash";
-  return `Net debt in the default DCF is ${wholeMillions(value * MILLION)} million${value < 0 ? " (net cash)" : ""}: ${worked}. ${possessive(arm)} debt and cash are taken out: its borrowing funds its lending, and the DCF adds ${arm} at its price to book below enterprise value instead.`;
+  return `Net debt in the default DCF is ${wholeMillions(value * MILLION)} million${Math.round(value) < 0 ? " (net cash)" : ""}: ${worked}. ${possessive(arm)} debt and cash are taken out: its borrowing funds its lending, and the DCF adds ${arm} at its price to book below enterprise value instead.`;
 }
 
 /** For a company whose finance arm's receivables are taken off its debt: how, in words. Null otherwise. */
@@ -1196,17 +1196,15 @@ const lowerFirstWord = (text: string): string => text.replace(/^[A-Z](?=[a-z])/,
  * industrial business's own margin. "Default": an analyst may edit the assumptions in use, and the note stays true of
  * the starting ones. Rewritten in place, in the notes and the field notes alike.
  */
-function captiveMarginNotes(notes: string[], fieldNotes: FieldNote[], dcf: DCFOutput, arm: FinanceArmDcf): void {
+export function captiveMarginNotes(notes: string[], fieldNotes: FieldNote[], dcf: DCFOutput, arm: FinanceArmDcf): void {
   const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
   const years = dcf.projectedFinancials;
   const first = years[0] ? pct(years[0].ebitdaMargin) : null;
   const path = first === null ? null
     : years.every((year) => pct(year.ebitdaMargin) === first) ? `is ${first} in every year`
     : `runs from ${first} in year one to ${pct(years.at(-1)!.ebitdaMargin)} in the final year`;
-  const taken = `takes ${possessive(arm.arm)} own EBITDA out of every projected year, at ${pct(arm.ebitdaShare)} of`;
-  const lead = path
-    ? `The default DCF's EBITDA margin ${path}, a share of consolidated revenue, ${possessive(arm.arm)} included: the DCF ${taken} that revenue, so its cash flows are the industrial business's alone.`
-    : `The default DCF ${taken} consolidated revenue, so its cash flows are the industrial business's alone.`;
+  const margin = path ? `The default DCF's EBITDA margin ${path}, measured against consolidated revenue. ` : "";
+  const lead = `${margin}The default DCF estimates industrial cash flow by removing ${possessive(arm.arm)} EBITDA (${pct(arm.ebitdaShare)} of consolidated revenue) and D&A from each projected year. Capital spending and working capital use consolidated ratios.`;
   const margins = fieldNotes.filter((note) => note.field === "margins");
   if (!margins.length) {
     notes.push(lead);

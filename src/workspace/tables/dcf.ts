@@ -45,7 +45,7 @@ export function dcfSummaryRows(
   // The lines between net debt and equity value, each shown when it has an amount.
   const bridgeLine = (key: string, label: string, amount: number, formula: string): SheetRow[] =>
     Math.abs(amount) > 0.05 ? [{ key, label, cells: each(() => model(amount, "millions", formula)) }] : [];
-  // A consolidated captive's finance arm, at its price to book: the cash flows above are the industrial business's alone.
+  // A consolidated captive's finance arm, at its price to book: the cash flows above estimate industrial cash flow.
   const arm = results.financeArm ?? null;
   const extras: SheetRow[] = settings
     ? [
@@ -172,7 +172,7 @@ export function dcfProjectionRows(
       row("revenue", "Revenue", (y) => y.revenue, "millions", "Prior-year revenue × (1 + growth)."),
       row("growth", "Growth", (y) => y.revenueGrowthRate, "percent", "The revenue growth assumption for the year.", "ratio"),
       row("ebitda", "EBITDA", (y) => y.ebitda, "millions", arm
-        ? `Revenue less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation, less ${possessive(arm.arm)} own EBITDA at ${percent(arm.ebitdaShare)} of revenue each year: taken out so that the cash flows are the industrial business's alone.`
+        ? `Revenue less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation, less ${possessive(arm.arm)} own EBITDA at ${percent(arm.ebitdaShare)} of revenue each year. The DCF also removes the arm's D&A to estimate industrial cash flow. Capital spending and working capital use consolidated ratios.`
         : "Revenue less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation.", "total"),
       row("ebitdaMargin", "EBITDA margin", (y) => y.ebitdaMargin, "percent", arm
         ? `EBITDA ÷ revenue. Revenue is the consolidated company's, ${possessive(arm.arm)} included, so this is not the industrial business's own margin.`

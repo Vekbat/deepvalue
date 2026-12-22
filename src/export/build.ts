@@ -39,7 +39,6 @@ import type { PrecedentsResult } from "@/engines/precedents/engine";
 import type { PeerFigures } from "@/workspace/peers";
 import { headlineOn, type Headline } from "@/workspace/headlineBand";
 import type { CompanyLens } from "@/workspace/lens";
-import { possessive } from "@/workspace/kinds/operating";
 import { carriedAsOf, carriedFrom, carryReasonText, contained, containmentText, day, filingLabel, filingLink, heldFor, heldValuation, holdExpiry, holdNote, holdTitle, modelChecks, releaseNote, statementBasis, type FilingHold } from "@/data/universe/filingHolds";
 import type { CompsFigures, CompsView } from "@/workspace/relative";
 import { dealRows, lboProjectionRows, lboSummaryRows, sourcesAndUsesRows, trancheRows } from "@/workspace/tables/lbo";
@@ -395,8 +394,7 @@ function buildDcf(input: WorkbookInput, years: number, yearLabels: string[], wit
   label(sheet, R.tax, "Tax rate");
   setFormula(sheet, `${C}${R.tax}`, resolved("taxRate", C), { role: "model", numFmt: percent });
   // A consolidated captive's cost lines are the consolidated company's: the arm's EBITDA comes out below, as in the app.
-  const captiveArm = input.results.financeArm ?? null;
-  perYear(R.baseMargin, captiveArm ? `EBITDA margin in the base case, consolidated: before ${possessive(captiveArm.arm)} EBITDA is taken out` : "EBITDA margin in the base case", (column) => `1-${column}${R.cogsBase}-${column}${R.sgaBase}-${column}${R.rndBase}-${column}${R.otherBase}-${column}${R.sbc}`, { numFmt: percent });
+  perYear(R.baseMargin, input.results.financeArm ? "Base EBITDA margin, consolidated" : "EBITDA margin in the base case", (column) => `1-${column}${R.cogsBase}-${column}${R.sgaBase}-${column}${R.rndBase}-${column}${R.otherBase}-${column}${R.sbc}`, { numFmt: percent });
   label(sheet, R.marginStep, "Margin moved by a side case");
   const first = yearColumn(0);
   setFormula(sheet, `${C}${R.marginStep}`, `MIN(${assumptions(`${C}${A.marginStep}`)},ABS(${first}${R.baseMargin})*${assumptions(`${C}${A.marginShare}`)})`, { role: "model", numFmt: FORMAT.percent(2) });
