@@ -282,7 +282,17 @@ npm run memos:probe -- check
 
 It also gives the subtle faults caught, and the cost reserved and spent for each provider, failed and unusable answers included. A fault is caught when the reviewer rejects the memo and names the faulty sentence, or deletes that sentence or its wrong words. The run is held, and ends red, when two or more obvious faults are missed or not reviewed, when a saved record is swapped, doubled or unknown, or when the ledger cannot be verified.
 
-**Cost.** For 14 memos on one frozen company's evidence, `check` gives $1.67 expected, $3.09 at most as an estimate and $19.67 reserved. The reserve is the hard limit: two attempts and one review for each memo and every test fault, each at its output limit and one token a byte. The estimates rest on `ESTIMATE` in `probe.ts`. The writer's tokens were measured on Sonnet 5.5 in the Dec 18 pilots. Those of Sonnet 5.6 and of the reviewer at low effort are not measured yet.
+**Cost.** For 14 real companies (Dec 18 release), `check` gives:
+
+| | Writer tokens | Reviewer tokens | Cost |
+|---|---|---|---|
+| Expected | 110,979 in, 31,850 out | 199,713 in, 33,000 out | $1.73 |
+| At most, as an estimate | 186,287 in, 70,000 out | 213,942 in, 88,000 out | $3.15 |
+| Reserved, the hard limit | | | $19.86 |
+
+Batch prices are $1 in and $5 out per million tokens for Sonnet 5.6, and $4 and $20 for Astra. The reserve counts two attempts and one review for each memo and every test fault, each at its output limit and one token a byte. **The estimated maximum is not a limit.** It assumes 4,000 output tokens a review. At 6,700, the most the table above calls a go, the probe would cost about $4.34.
+
+The estimates rest on `ESTIMATE` in `probe.ts`. The writer's bytes per token were measured on Sonnet 5.5 in the Dec 18 pilots; Anthropic's guide to Sonnet 5.6 lists no change in how tokens are counted. What Sonnet 5.6 writes, and what the reviewer reads and writes at low effort, are not measured yet.
 
 ### Weekly status
 
