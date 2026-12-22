@@ -20,7 +20,7 @@ import {
   buildProbeFile, caughtFault, draftProbe, ESTIMATE, probeEstimate, probeFileProblem, probeMarkdown, probeReport, probeRequestsProblem, probeReserves, probeResult, probeReviewRequests,
   type ProbeDrafts, type ProbeFile, type ProbePlan,
 } from "../../scripts/memos/probe";
-import { probeCommand } from "../../scripts/memos/probeRequest";
+import { probeCommand as probeCommandOf } from "../../scripts/memos/probeRequest";
 import type { OpenAIBatch, ReviewBatchClient } from "../../scripts/memos/providers/openai";
 import type { Outcome } from "../../scripts/memos/providers/types";
 import { slotReview, checkAnswer, settleReview, type SlotVerdict } from "../../scripts/memos/slotPrompt";
@@ -115,13 +115,16 @@ describe("the saved requests", () => {
     const dir = mkdtempSync(join(tmpdir(), "memo-probe-file-"));
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
-      const out = join(dir, "requests.json"), list = join(dir, "faults.json");
+      const out = join(dir, "requests.json"), list = join(dir, "faults.json"), market = join(dir, "market.json");
+      // Its own release: npm run prebuild has not run when CI tests.
+      writeFileSync(market, JSON.stringify({ id: "a".repeat(64), date: "2026-12-18" }));
+      const probeCommand = (args: string[]) => probeCommandOf(args, market);
       writeFileSync(list, JSON.stringify(faults()));
       expect(await probeCommand(["save", "XXA", "XXB", "XXC", "--faults", list, "--out", out])).toBe(0);
       const file = JSON.parse(readFileSync(out, "utf8")) as ProbeFile;
       expect(file.requests.map((r) => r.ticker)).toEqual(["XXA", "XXC"]);
       expect(file.skipped).toEqual([{ ticker: "XXB", reason: "XXB did not load: withheld pending SEC review" }]);
-      expect(file.release.close).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(file.release).toEqual({ snapshot: "a".repeat(64), close: "2026-12-18" });
       expect(await probeCommand(["check", "--out", out])).toBe(0);
       expect(log.mock.calls.flat().join("\n")).toMatch(/XXB: skipped\. .*withheld[\s\S]*Reserved, and the hard limit/);
       const p = planned({ file: { value: file } });

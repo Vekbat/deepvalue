@@ -23,14 +23,15 @@ import { subjectOf } from "./slotRequest";
 const USAGE = "Usage: npm run memos:probe -- save <TICKER...> --faults <file> [--out <file>] | check [--out <file>]";
 const REFUSED = 2;
 
-/** The data release this checkout serves. */
-export function liveRelease(file = ".generated/market.json"): ProbeRelease {
+/** The data release this checkout serves, once npm run prebuild has packaged it. */
+const MARKET = ".generated/market.json";
+export function liveRelease(file = MARKET): ProbeRelease {
   const market = JSON.parse(readFileSync(file, "utf8")) as { id?: unknown; date?: unknown };
   if (typeof market.id !== "string" || typeof market.date !== "string") throw new Error(`${file} names no data release: run npm run prebuild`);
   return { snapshot: market.id, close: market.date };
 }
 
-export async function probeCommand([mode, ...rest]: string[]): Promise<number> {
+export async function probeCommand([mode, ...rest]: string[], market = MARKET): Promise<number> {
   const options = new Map<string, string>();
   const tickers: string[] = [];
   for (let i = 0; i < rest.length; i++) {
@@ -60,7 +61,7 @@ export async function probeCommand([mode, ...rest]: string[]): Promise<number> {
     if (n !== PROBE_FAULTS[kind]) throw new Error(`The probe takes ${PROBE_FAULTS[kind]} ${kind} test faults, and the file has ${n}`);
   }
 
-  const release = liveRelease();
+  const release = liveRelease(market);
   const subjects: SlotSubject[] = [], skipped: { ticker: string; reason: string }[] = [];
   for (const ticker of tickers) {
     try { subjects.push(await subjectOf(ticker)); } catch (error) {
@@ -69,7 +70,7 @@ export async function probeCommand([mode, ...rest]: string[]): Promise<number> {
     }
   }
   if (!subjects.length) { console.log("No company could be drafted, so nothing was written."); return REFUSED; }
-  const after = liveRelease();
+  const after = liveRelease(market);
   if (after.snapshot !== release.snapshot) throw new Error("The data release changed while the requests were being made: run save again");
   const file = buildProbeFile({ subjects, skipped, faults: faults.data as unknown as FaultInput[], release, saved: new Date().toISOString(), config });
   writeFileSync(out, JSON.stringify(file) + "\n");
