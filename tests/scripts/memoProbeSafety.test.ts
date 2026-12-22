@@ -262,7 +262,7 @@ describe("8. a price below the verified one", () => {
 });
 
 describe("9. a go needs the real memos reviewed", () => {
-  it("at least 12 of the drafts that passed", () => {
+  it("all but two at most of the drafts that passed", () => {
     const p = planned();
     const leaving = (n: number) => { const r = structuredClone(reviewed); r.records = r.records.filter((x) => x.planted || Number(x.id.slice(1)) <= n); return probeReport(p, drafted, r); };
     expect(leaving(0)).toMatchObject({ verdict: "probe again", held: [] });
@@ -270,14 +270,18 @@ describe("9. a go needs the real memos reviewed", () => {
     expect(leaving(12).verdict).toBe("go");
     expect(leaving(12).measures.find((m) => m.name === "Passed drafts the reviewer read")).toEqual({ name: "Passed drafts the reviewer read", value: "12 of 14", band: "go" });
   });
-  it("and a review of a draft that failed a check is not one of them", async () => {
+  it("where a draft that failed a check is not counted, and fewer passed drafts need fewer reviews", async () => {
     const p = planned(), advice: SlotDraft = withSentence("Investors should buy the shares now.");
     const drafts = await draftProbe(p, cfg, mockWriter((ticker) => (ticker < "XXD" ? advice : null)).provider, draftOptions());
     const sent = { schema: 1, probe: true, run: "400", attempt: "1", month: MONTH, submitted: "", model: cfg.reviewer.model, effort: cfg.reviewer.effort, created: "yes", inputFile: "f", batch: "batch_1", status: "completed",
       ...probeReviewRequests(p, drafts, cfg, new Date(START), { run: "400", attempt: "1" }) } as ReviewBatch;
     const good = goodReviewer(p.file!);
     const reviews = batchReviews(sent, new Map(sent.requests.map((r) => [r.customId, { id: r.customId, ok: true as const, value: r.planted ? good(r.id) : approved(), usage: { inputTokens: 9000, outputTokens: 1500, cachedInputTokens: 0, cacheWriteTokens: 0 } }])), cfg, "");
-    expect(probeReport(p, drafts, reviews).measures.find((m) => m.name === "Passed drafts the reviewer read")).toMatchObject({ value: "11 of 11", band: "probe again" });
+    expect(probeReport(p, drafts, reviews).measures.find((m) => m.name === "Passed drafts the reviewer read")).toMatchObject({ value: "11 of 11", band: "go" });
+    // Three of the 11 passed drafts lose their review; the failed drafts' reviews do not stand in for them.
+    const lost = drafts.records.filter((r) => r.status === "passed").slice(0, 3).map((r) => r.id);
+    const fewer = { ...reviews, records: reviews.records.filter((r) => !lost.includes(r.id)) };
+    expect(probeReport(p, drafts, fewer).measures.find((m) => m.name === "Passed drafts the reviewer read")).toMatchObject({ value: "8 of 11", band: "probe again" });
   });
 });
 

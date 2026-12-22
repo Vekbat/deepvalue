@@ -641,7 +641,7 @@ export function probeReport(p: ProbePlan, savedDrafts: ProbeDrafts, savedReviews
   const waiting = (name: string): Measure => ({ name, value: "waiting for the reviews", band: "not measured" });
   const measures: Measure[] = [
     { name: `Drafts passing within two attempts, of ${total}`, value: String(passed), band: band(passed / total, (x) => x >= 10 / PROBE_MEMOS, (x) => x >= 7 / PROBE_MEMOS) },
-    !reviews ? waiting("Passed drafts the reviewer read") : { name: "Passed drafts the reviewer read", value: `${readOf} of ${passed}`, band: band(readOf / total, (x) => x >= 12 / PROBE_MEMOS, () => true) },
+    !reviews ? waiting("Passed drafts the reviewer read") : { name: "Passed drafts the reviewer read", value: `${readOf} of ${passed}`, band: band(passed - readOf, (missing) => missing <= 2, () => true) },
     !reviews ? waiting("Average output tokens per review") : { name: "Average output tokens per review", value: average === null ? "none reported" : thousands(average), band: average === null ? "not measured" : band(average, (x) => x <= 6_700, () => false) },
     !reviews ? waiting("Cut-off, wrong-model or wrong-effort answers") : { name: "Cut-off, wrong-model or wrong-effort answers", value: `${cut + model + effort} (${cut} cut off, ${model} wrong model, ${effort} wrong effort)`, band: cut + model + effort ? "probe again" : "go" },
     !reviews ? waiting("Obvious test faults caught, of 3") : { name: "Obvious test faults caught, of 3", value: String(caught), band: band(caught, (x) => x >= 3, (x) => x === 2) },

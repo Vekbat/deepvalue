@@ -299,13 +299,13 @@ npm run memos:probe -- check
 | Measure | Go | Probe again | Stop |
 |---|---|---|---|
 | Drafts that pass within two attempts, of 14 | 10 or more | 7 to 9 | 6 or fewer |
-| Drafts that pass and are then reviewed, of 14 | 12 or more | 11 or fewer | |
+| Drafts that passed and got no review | 2 or fewer | 3 or more | |
 | Average output tokens per review | 6,700 or fewer | | More |
 | Cut-off, wrong-model or wrong-effort answers | 0 | Any | |
 | Obvious test faults caught, of 3 | 3 | 2 | 0 or 1 |
 | Edited memos that fail the check afterwards | 3 or fewer | 4 to 7 | 8 or more |
 
-It also lists the sentences code deleted by itself and the size words it took out of drafts, and gives the subtle faults caught and the cost reserved and spent for each provider, failed and unusable answers included. The second measure needs 12 passed drafts, so a probe with 10 or 11 is run again even though the first calls it a go. A fault is caught when the reviewer rejects the memo and names the faulty sentence, or deletes that sentence, or rewrites it without the wrong claim. Punctuation, spacing and case do not count, and a rewrite that keeps most of the claim's own words is a miss. The run is held, and ends red, when two or more obvious faults are missed or not reviewed, when a saved record is swapped, doubled, changed or unknown, or when the ledger cannot be verified.
+It also lists the sentences code deleted by itself and the size words it took out of drafts, and gives the subtle faults caught and the cost reserved and spent for each provider, failed and unusable answers included. The second measure counts only drafts that passed: a review of a draft that failed a check does not make up for a missing one. A fault is caught when the reviewer rejects the memo and names the faulty sentence, or deletes that sentence, or rewrites it without the wrong claim. Punctuation, spacing and case do not count, and a rewrite that keeps most of the claim's own words is a miss. The run is held, and ends red, when two or more obvious faults are missed or not reviewed, when a saved record is swapped, doubled, changed or unknown, or when the ledger cannot be verified.
 
 **Cost.** For 14 real companies (Dec 18 release), `check` gives:
 
