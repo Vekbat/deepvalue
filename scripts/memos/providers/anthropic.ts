@@ -1,8 +1,7 @@
 // =============================================================================
 // MEMO LANE: DRAFTS THROUGH THE MESSAGE BATCHES API
-// One batch per attempt, at half the list price. Each request is the in-app
-// memo request (src/ai/memo.ts) with the same structured output and effort as
-// the in-app writer (src/ai/writeMemo.ts). The Batches API does not take the
+// One batch per attempt, at half the list price. Each request is a slot memo's
+// (slotPrompt.ts) with its structured output. The Batches API does not take the
 // server-side refusal fallback the in-app client uses, so a refusal here is
 // reported and that memo stays as it is. Results arrive in any order and are
 // matched by custom_id, never by position. An answer from another model, or one
@@ -16,14 +15,9 @@
 // =============================================================================
 
 import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { MemoSchema } from "../../../src/ai/memo";
 import type { Drafter } from "../config";
 import { NO_USAGE } from "../budget";
 import type { Billing, DraftProvider, FailureKind, Job, Outcome, Usage } from "./types";
-
-/** The schema as plain JSON: a batch request carries no parser. */
-const MEMO_FORMAT = { type: "json_schema" as const, schema: zodOutputFormat(MemoSchema).schema };
 
 export interface BatchClient {
   create(body: Anthropic.Messages.BatchCreateParams): Promise<Anthropic.Messages.MessageBatch>;
@@ -134,7 +128,7 @@ export const draftParams = (drafter: Pick<Drafter, "model" | "maxTokens" | "effo
   model: drafter.model,
   max_tokens: drafter.maxTokens,
   system: job.system,
-  output_config: { effort: drafter.effort, format: job.form ? { type: "json_schema" as const, schema: job.form.schema as Record<string, unknown> } : MEMO_FORMAT },
+  output_config: { effort: drafter.effort, format: { type: "json_schema" as const, schema: job.form.schema as Record<string, unknown> } },
   messages: [{ role: "user" as const, content: job.user }],
 });
 

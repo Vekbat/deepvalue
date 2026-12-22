@@ -19,6 +19,12 @@ export const REWRITTEN_MEMOS = "src/ai/saved/memos-rewritten.json";
 export const BRIEFS = "src/data/briefs.json";
 export const ALLOWED_PATHS = Object.freeze([REWRITTEN_MEMOS, BRIEFS]);
 
+/**
+ * A model's words, or a person's from a form, as they may stand in a pull request, an issue or a summary: on one line,
+ * naming nobody, and with nothing in them that GitHub or Markdown acts on (a mention, a link, a tag, a [skip] marker).
+ */
+export const plain = (text) => String(text).replace(/\s+/g, " ").replace(/@/g, "(at)").replace(/\[/g, "(").replace(/\]/g, ")").replace(/[<>]/g, "").replace(/`/g, "'").trim();
+
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 const fail = (message) => { throw new Error("Memo proposal refused: " + message); };
 const format = (value) => JSON.stringify(value, null, 1) + "\n";
@@ -49,7 +55,7 @@ export function checkPaths(nameStatus, summary) {
  * The historical set, the rewritten set before (null while it does not exist) and after. Returns the issuers whose
  * records changed. Each must be one this run rewrote, of an issuer in the historical set, and its record complete: the
  * evidence that hashes to its digest, both attributions, a review digest and a basis bound to the same digest, on
- * other evidence than the memo it replaces. Every other record must be exactly as it was, the issuers in the
+ * other evidence than the memo it replaces, and its text the one its slots give (`checkSlots`). Every other record must be exactly as it was, the issuers in the
  * historical set's order, and the file in its own format.
  */
 export function checkRewritten(historicalText, beforeText, afterText, rewritten) {
@@ -62,17 +68,36 @@ export function checkRewritten(historicalText, beforeText, afterText, rewritten)
   for (const ticker of changed) {
     if (!rewritten.includes(ticker)) fail(`${ticker} was not rewritten in this run`);
     const record = after[ticker];
-    const fields = ["digest", "savedOn", "model", "reviewedBy", "reviewDigest", "evidence", "memo", "basis"];
+    const fields = ["digest", "savedOn", "model", "reviewedBy", "reviewDigest", "evidence", "memo", "basis", "slots"];
     if (!record || typeof record !== "object" || JSON.stringify(Object.keys(record)) !== JSON.stringify(fields)) fail(`${ticker}'s record does not have exactly ${fields.join(", ")}`);
     if (typeof record.evidence !== "string" || sha(record.evidence) !== record.digest) fail(`${ticker}'s evidence does not match its digest`);
     if (!record.model || !record.reviewedBy || !/^[a-f0-9]{64}$/.test(record.reviewDigest ?? "")) fail(`${ticker} lacks its attribution or review digest`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(record.savedOn ?? "")) fail(`${ticker} has no date`);
     if (!record.basis || record.basis.digest !== record.digest) fail(`${ticker}'s basis is not bound to its evidence`);
-    if (record.digest === (before[ticker] ?? historical[ticker]).digest) fail(`${ticker}'s new memo is on the evidence of the memo it replaces`);
+    const old = before[ticker] ?? historical[ticker], evidence = checkSlots(ticker, record);
+    if (record.digest === old.digest && evidence === old.slots?.keyed?.evidence) fail(`${ticker}'s new memo is on the evidence of the memo it replaces`);
   }
   if (!changed.length) fail("no memo changed");
   if (rewritten.some((ticker) => !changed.includes(ticker))) fail("the changed memos are not the rewritten ones");
   return changed;
+}
+
+const MARK = /\{([a-z][A-Za-z0-9.-]*)\}/g;
+const texts = (memo) => [memo.headline, memo.summary, ...memo.sections.flatMap((s) => [s.heading, ...s.paragraphs]), ...memo.caveats];
+/**
+ * A record's slots (src/workspace/slotMemo.ts): its text with each mark written out must be its memo word for word, and
+ * each mark must stand for a figure with a label and a source. Returns the digest of the evidence they were resolved against.
+ */
+function checkSlots(ticker, { memo, slots }) {
+  let same = false;
+  try {
+    const { text, figures, keyed } = slots, plainMemo = texts(memo), marked = texts(text), used = [];
+    const written = marked.map((t) => t.replace(MARK, (_, key) => { used.push(key); const f = own(figures, key) ? figures[key] : null; if (!f?.text || !f.label || !f.source?.kind) throw new Error(key); return f.text; }));
+    same = JSON.stringify(Object.keys(slots).sort()) === '["figures","keyed","text"]' && JSON.stringify(written) === JSON.stringify(plainMemo) && !written.some((t) => /[{}[\]]/.test(t)) &&
+      memo.sections.length === text.sections.length && memo.sections.every((s, n) => s.paragraphs.length === text.sections[n].paragraphs.length) && JSON.stringify([...new Set(used)]) === JSON.stringify(Object.keys(figures)) && /^[a-f0-9]{16}$/.test(keyed.evidence);
+  } catch { same = false; }
+  if (!same) fail(`${ticker}'s figures and sources are not those of its text`);
+  return slots.keyed.evidence;
 }
 
 /**

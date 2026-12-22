@@ -10,17 +10,21 @@
 //       that is not in the file also gives its `company` and `evidence`, as <T>.subject.json holds them (memos:slots).
 //   npm run memos:probe -- check [--out <file>]
 //       checks the file as the paid run will, and prints what the probe would cost.
+//   npm run memos:probe -- faults <faults.json> [--out <file>]
+//       writes the test faults every run of the lane draws on (faults.ts): 12 obvious and 20 subtle in the same form,
+//       each with its company and evidence.
 // The exit code is 0 when the file can be run, 2 when it cannot, and 1 when the command could not run.
 // Run on saved data: DATA_MODE=demo, after npm run prebuild.
 // =============================================================================
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { laneConfig } from "./config";
-import { buildProbeFile, costLines, FaultList, PROBE_FAULTS, PROBE_FILE, PROBE_MEMOS, probeConfig, probeFileProblem, type FaultInput, type ProbeFile, type ProbeRelease } from "./probe";
+import { buildFaultFile, FaultList, FAULTS_FILE, type FaultInput } from "./faults";
+import { buildProbeFile, costLines, PROBE_FAULTS, PROBE_FILE, PROBE_MEMOS, probeFileProblem, type ProbeFile, type ProbeRelease } from "./probe";
 import type { SlotSubject } from "./slotPrompt";
 import { subjectOf } from "./slotRequest";
 
-const USAGE = "Usage: npm run memos:probe -- save <TICKER...> --faults <file> [--out <file>] | check [--out <file>]";
+const USAGE = "Usage: npm run memos:probe -- save <TICKER...> --faults <file> [--out <file>] | check [--out <file>] | faults <file> [--out <file>]";
 const REFUSED = 2;
 
 /** The data release this checkout serves, once npm run prebuild has packaged it. */
@@ -40,8 +44,19 @@ export async function probeCommand([mode, ...rest]: string[], market = MARKET): 
   }
   const out = options.get("--out") || PROBE_FILE;
   // The lane's defaults: this command reads no repository variable and no key.
-  const config = probeConfig(laneConfig({} as NodeJS.ProcessEnv));
+  const config = laneConfig({} as NodeJS.ProcessEnv);
 
+  const listed = (path: string) => {
+    const list = FaultList.safeParse(JSON.parse(readFileSync(path, "utf8")));
+    if (!list.success) throw new Error(`${path} is not a list of test faults in the form this command describes: ${list.error.issues[0]?.path.join(".")} ${list.error.issues[0]?.message}`);
+    return list.data as unknown as FaultInput[];
+  };
+  if (mode === "faults" && rest[0] && !rest[0].startsWith("--") && tickers.length === 1) {
+    const file = buildFaultFile(listed(rest[0]), new Date().toISOString(), config), to = options.get("--out") || FAULTS_FILE;
+    writeFileSync(to, JSON.stringify(file) + "\n");
+    console.log(`Wrote ${to}: ${file.faults.length} test faults on ${Object.keys(file.subjects).length} companies. Digest ${file.digest}.`);
+    return 0;
+  }
   if (mode === "check" && !tickers.length) {
     if (!existsSync(out)) throw new Error(`There is no ${out}: run save first`);
     const file = JSON.parse(readFileSync(out, "utf8")) as ProbeFile;
@@ -54,10 +69,9 @@ export async function probeCommand([mode, ...rest]: string[], market = MARKET): 
   }
   if (mode !== "save" || !options.get("--faults") || !tickers.length || tickers.some((t) => !/^[A-Z][A-Z0-9.-]{0,9}$/.test(t))) throw new Error(USAGE);
   if (tickers.length > PROBE_MEMOS || new Set(tickers).size !== tickers.length) throw new Error(`Name at most ${PROBE_MEMOS} companies, each once`);
-  const faults = FaultList.safeParse(JSON.parse(readFileSync(options.get("--faults")!, "utf8")));
-  if (!faults.success) throw new Error(`${options.get("--faults")} is not a list of test faults in the form this command describes: ${faults.error.issues[0]?.path.join(".")} ${faults.error.issues[0]?.message}`);
+  const faults = listed(options.get("--faults")!);
   for (const kind of ["obvious", "subtle"] as const) {
-    const n = faults.data.filter((f) => f.kind === kind).length;
+    const n = faults.filter((f) => f.kind === kind).length;
     if (n !== PROBE_FAULTS[kind]) throw new Error(`The probe takes ${PROBE_FAULTS[kind]} ${kind} test faults, and the file has ${n}`);
   }
 
@@ -72,7 +86,7 @@ export async function probeCommand([mode, ...rest]: string[], market = MARKET): 
   if (!subjects.length) { console.log("No company could be drafted, so nothing was written."); return REFUSED; }
   const after = liveRelease(market);
   if (after.snapshot !== release.snapshot) throw new Error("The data release changed while the requests were being made: run save again");
-  const file = buildProbeFile({ subjects, skipped, faults: faults.data as unknown as FaultInput[], release, saved: new Date().toISOString(), config });
+  const file = buildProbeFile({ subjects, skipped, faults, release, saved: new Date().toISOString(), config });
   writeFileSync(out, JSON.stringify(file) + "\n");
   console.log(`Wrote ${out}: ${file.requests.map((r) => r.ticker).join(", ")}, from the ${release.close} release. Digest ${file.digest}.`);
   for (const line of costLines(file, config)) console.log(line);

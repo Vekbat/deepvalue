@@ -1,11 +1,13 @@
 // =============================================================================
 // MEMO LANE: WHICH RUN'S RECORDS TO READ
-// The weekly status reads the latest lane run's record, and every lane run
-// first looks for a review batch an earlier run left running. Both read only
-// artifacts of this repository's memo lane runs on main, each listed under the
-// run its name gives, from GitHub's paginated run listing (run.ts), and check
-// what they download before using it: a record another workflow, branch or
-// person uploaded is never read. Pure: run.ts lists and downloads.
+// The weekly status reads the latest lane run's record, a plan reads what that
+// run left it (who waits, the reviewer's score), a run that leaves a memo out
+// reads the run it replaces, and every lane run first looks for a review batch
+// an earlier run left running. All read only artifacts of this repository's
+// memo lane runs on main, each listed under the run its name gives, from
+// GitHub's paginated run listing (run.ts), and check what they download before
+// using it: a record another workflow, branch or person uploaded is never read.
+// Pure: run.ts lists and downloads.
 // =============================================================================
 
 import { z } from "zod";
@@ -25,15 +27,13 @@ export type ListedRun = LedgerRun & { live?: string[] };
 const onMain = (runs: readonly ListedRun[]) => runs.filter((run) => run.main).sort((a, b) => b.created.localeCompare(a.created) || b.id - a.id);
 const has = (run: ListedRun, name: string) => (run.live ?? run.artifacts).includes(name);
 
-/** The newest run on main with a result record listed under it, and its latest attempt that has one. */
-export function latestResult(runs: readonly ListedRun[]): { run: number; attempt: number; artifact: string; created: string } | null {
-  for (const run of onMain(runs)) {
-    for (let attempt = run.attempts; attempt >= 1; attempt--) {
-      const artifact = resultArtifact(run.id, attempt);
-      if (has(run, artifact)) return { run: run.id, attempt, artifact, created: run.created };
-    }
-  }
-  return null;
+export interface ResultRef { run: number; attempt: number; artifact: string; created: string }
+/** The runs on main with a record listed under them, newest first, and each run's latest attempt first. A run that made no calls leaves a record with a plan and no result. */
+export function resultsOf(runs: readonly ListedRun[]): ResultRef[] {
+  return onMain(runs).flatMap((run) => Array.from({ length: run.attempts }, (_, n) => run.attempts - n).flatMap((attempt): ResultRef[] => {
+    const artifact = resultArtifact(run.id, attempt);
+    return has(run, artifact) ? [{ run: run.id, attempt, artifact, created: run.created }] : [];
+  }));
 }
 
 export interface PendingRef { run: number; attempt: number; artifact: string; created: string }
@@ -67,6 +67,10 @@ const money = z.number().finite().nonnegative();
 const tokens = z.object({ inputTokens: z.number(), outputTokens: z.number(), cachedInputTokens: z.number(), cacheWriteTokens: z.number(), reasoningTokens: z.number().optional() });
 const effort = z.enum(["low", "medium", "high"]);
 
+// `reviewed` came after the first probe, whose faults were all reviewed.
+const fault = z.object({ id: z.string(), kind: z.enum(["obvious", "subtle"]), ticker: z.string(), about: z.string(), caught: z.boolean().nullable(), how: z.string(), reviewed: z.boolean().default(true) });
+const codeFault = z.object({ fault: z.enum(["figure", "comparison", "advice"]), ticker: z.string(), slotted: z.string(), caught: z.boolean() });
+
 const providerCost = z.object({ reserved: money, spent: money, unusable: money, unknown: money });
 const release = z.object({ snapshot: z.string(), close: z.string() });
 /** A probe's report (scripts/memos/probe.ts), as the status shows it. One whose verdict is not the one its own measures give is not read at all. */
@@ -76,31 +80,39 @@ const ProbeRecord = z.object({
   held: z.array(z.string()), notes: z.array(z.string()),
   memos: z.array(z.object({ ticker: z.string(), attempts: z.number(), draft: z.enum(["passed", "failed"]), reviewedFailing: z.boolean(),
     outcome: z.enum(["approved", "edited", "rejected", "unfit", "not reviewed", "pending", "draft failed"]), verdict: z.enum(["approve", "edits", "reject"]).nullable(), detail: z.array(z.string()),
-    automatic: z.array(z.object({ id: z.string(), where: z.string(), sentence: z.string(), why: z.string() })), narrowed: z.array(z.object({ where: z.string(), words: z.string(), sentence: z.string() })) })),
-  faults: z.array(z.object({ id: z.string(), kind: z.enum(["obvious", "subtle"]), ticker: z.string(), about: z.string(), caught: z.boolean().nullable(), how: z.string() })),
-  codeFaults: z.array(z.object({ fault: z.enum(["figure", "comparison", "advice"]), ticker: z.string(), slotted: z.string(), caught: z.boolean() })),
+    automatic: z.array(z.object({ id: z.string(), where: z.string(), sentence: z.string(), why: z.string(), now: z.string().optional() })), narrowed: z.array(z.object({ where: z.string(), words: z.string(), sentence: z.string() })) })),
+  faults: z.array(fault), codeFaults: z.array(codeFault),
   skipped: z.array(z.object({ ticker: z.string(), reason: z.string() })),
   cost: z.object({ anthropic: providerCost, openai: providerCost }), blocked: z.record(z.string(), z.number()),
   release: z.object({ saved: release, live: release.nullable() }),
 }).refine((report) => report.verdict === verdictOf(report.measures, report.held));
 
-/** The fields of a lane result the status reads. */
+const count = z.number().int().nonnegative();
+const ref = z.object({ run: z.string().regex(/^\d+$/), attempt: z.string().regex(/^\d+$/) });
+/** What a run leaves the next (lane.ts, `History`). */
+const HistoryRecord = z.object({
+  waiting: z.record(z.string(), z.object({ runs: count.min(1), outcome: z.string(), reasons: z.array(z.string()) })),
+  score: z.object({ answers: z.record(z.string(), z.boolean().nullable()), last: z.object({ caught: count, missed: count, unread: count, of: count, alarm: z.boolean() }).nullable(), alarms: count }),
+});
+
+/** The fields of a lane result the status and a later plan read. The first probe's has none of those with a default. */
 export const ResultRecord = z.object({
   schema: z.literal(1),
   decision: z.enum(["publish", "none"]),
   reasons: z.array(z.string()),
-  memos: z.array(z.object({ ticker: z.string(), outcome: z.enum(["rewritten", "rejected", "failed", "deferred", "pending"]), detail: z.array(z.string()) })),
-  planted: z.array(z.object({ fault: z.enum(["figure", "comparison", "advice"]), ticker: z.string(), code: z.enum(["caught", "missed"]),
-    reviewer: z.enum(["reject", "edits", "approve", "not reviewed"]), reviewerCaught: z.boolean() })),
-  counts: z.object({ attempted: z.number(), rewritten: z.number(), rejected: z.number(), failed: z.number(), deferred: z.number(), pending: z.number(), dated: z.number(), withdrawn: z.number() }),
+  held: z.array(z.string()).default([]), notes: z.array(z.string()).default([]),
+  memos: z.array(z.object({ ticker: z.string(), outcome: z.enum(["rewritten", "rejected", "failed", "deferred", "pending", "excluded"]), detail: z.array(z.string()), changes: z.array(z.string()).optional() })),
+  faults: z.array(fault).default([]), codeFaults: z.array(codeFault).default([]),
+  counts: z.object({ attempted: z.number(), rewritten: z.number(), rejected: z.number(), failed: z.number(), deferred: z.number(), pending: z.number(), excluded: z.number().optional(), dated: z.number(), withdrawn: z.number() }),
   spend: z.object({ drafts: money, reviews: money, total: money, allowance: money.nullable(), usage: z.object({ drafts: tokens, reviews: tokens }),
     unknown: z.object({ requests: z.number(), dollars: money }) }),
   reserved: money,
-  review: z.object({ mode: z.enum(["batch", "sync"]), model: z.string(), effort, batch: z.string().nullable(),
-    collected: z.object({ run: z.string(), attempt: z.string() }).nullable() }),
+  review: z.object({ mode: z.literal("batch"), model: z.string(), effort, batch: z.string().nullable(), collected: ref.nullable() }),
   rates: z.object({ reviewed: z.number(), reject: z.number().nullable(), redraft: z.number().nullable() }),
   reasoning: z.object({ reviews: z.number(), total: z.number(), max: z.number() }).nullable(),
   run: z.string().nullable(),
+  history: HistoryRecord.optional(),
+  reproposed: ref.extend({ planned: ref, excluded: z.record(z.string(), z.string()) }).optional(),
   probe: ProbeRecord.optional(),
 });
 export type ResultRecord = z.infer<typeof ResultRecord>;

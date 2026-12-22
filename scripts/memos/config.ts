@@ -2,16 +2,17 @@
 // MEMO LANE: SETTINGS
 // Which models draft and review a stale memo, how hard they think, what they
 // cost and how much one run and one month may spend. Code holds the models and
-// the defaults; the owner sets the switch, the caps, the pilot, the review
-// mode and the reviewer's price as repository variables (docs/memos.md, "Memo
-// lane"). Pure: no network here.
+// the defaults; the owner sets the switch, the caps, the pilot and the
+// reviewer's price as repository variables (docs/memos.md, "Memo lane"). Pure:
+// no network here.
 // =============================================================================
 
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { MemoSchema } from "../../src/ai/memo";
 import { listPrice } from "../../src/ai/spend";
 import { paidAI } from "../refresh/policy";
-import { VERDICT_JSON_SCHEMA } from "./review";
+import { DECIDING_EFFORT, DRAFTER_MODEL, REVIEWER_MODEL, type Effort } from "./models";
+import { SLOT_MEMO_FORM, SLOT_VERDICT_FORM } from "./slotPrompt";
+
+export { DECIDING_EFFORT, DRAFTER_MODEL, REVIEWER_MODEL, type Effort };
 
 /**
  * Per million tokens, in dollars. Null when not known: the lane then refuses to call the model. `cache` prices cached
@@ -19,12 +20,6 @@ import { VERDICT_JSON_SCHEMA } from "./review";
  * Claude Sonnet 5.6 (5% and 1.25 times, scripts/memos/budget.ts).
  */
 export interface Price { input: number; output: number; cache?: { read: number; write: number } }
-
-export type Effort = "low" | "medium" | "high";
-/** The one effort whose review decides a memo (owner, Dec 21, 2026). No setting changes it. */
-export const DECIDING_EFFORT = "low" satisfies Effort;
-/** batch: OpenAI's Batch API at half price, collected by this run or a later one. sync: one Responses request each. */
-export type ReviewMode = "batch" | "sync";
 
 export interface Drafter {
   /** The API model id. */
@@ -46,16 +41,12 @@ export interface Reviewer {
   label: string;
   /** Recorded with every review, in the ledger and in the status. */
   effort: typeof DECIDING_EFFORT;
-  mode: ReviewMode;
   /** Reasoning counts towards it. The reservation for each review uses it in full. */
   maxOutputTokens: number;
-  /** What the configured mode bills per million tokens. */
+  /** What the Batch API bills per million tokens. */
   price: Price | null;
   /** Input tokens a request carries beyond its prompt: the structured-output schema and the request's framing. */
   overheadTokens: number;
-  /** Synchronous mode: requests at once, and how long one may take before it counts as a timeout. */
-  concurrency: number;
-  timeoutMs: number;
 }
 
 export interface LaneConfig {
@@ -70,44 +61,26 @@ export interface LaneConfig {
   /** Dollars. A run stops before any call that could take it past either cap. */
   runCap: number;
   monthCap: number;
-  /** More than this share of the attempted memos failing publishes none of them. */
-  maxFailureShare: number;
   /** A batch that has not ended by then is cancelled and what it had not finished counts as a timeout. */
   batchDeadlineMinutes: number;
   /** No batch is sent with less time than this before the deadline: a redraft that could not finish is not paid for. */
   minimumBatchMinutes: number;
-  /**
-   * Synchronous mode: no review starts after this, so the step always records what it spent before its own time
-   * limit. Batch mode: how long the step waits for the review batch; one still running is left for a later run.
-   */
+  /** How long the step waits for the review batch; one still running is left for a later run. */
   reviewDeadlineMinutes: number;
   /** The most memos one run attempts, after the cap. */
   maxMemos: number;
 }
 
-/**
- * Owner decisions of Dec 2026: Claude Sonnet 5.6 drafts at medium effort through Batches; Astra 6.3 reviews at low
- * effort (Dec 21, 2026; docs/memos.md, "Reviewer effort") through OpenAI's Batch API at half price. The low review
- * alone decides: no memo is reviewed twice.
- */
-export const DRAFTER_MODEL = "claude-sonnet-5-6";
-export const REVIEWER_MODEL = "gpt-6.3-astra";
-export const DEFAULT_REVIEW_MODE: ReviewMode = "batch";
 /** OpenAI's Batch price for gpt-6.3-astra, per million tokens: half of the standard 8/40. */
 export const DEFAULT_REVIEWER_PRICE = `${REVIEWER_MODEL}:4/20`;
-/** A synchronous request bills twice the Batch price (Batch is half of the standard price). */
-export const SYNC_PRICE_MULTIPLE = 2;
 /** OpenAI lists cached input at 5% of the input price and 30-minute cache writes at 125%. */
 export const OPENAI_CACHE = { read: 0.05, write: 1.25 } as const;
 /**
  * The rates the lane was checked against (Dec 17, 2026; Sonnet 5.6, at the same rate, Dec 22), per million tokens: OpenAI's Batch rate for gpt-6.3-astra and
  * Anthropic's list rate for Claude Sonnet 5.6 (its Batches bill half). A lower price would let a run admit memos it
- * cannot pay for, so it is refused unless DEEPVALUE_MEMO_PRICE_OVERRIDE is true, and then said in every plan. The AI
- * filing reader (scripts/refresh/filingReader.ts) prices its first reads at no less than the drafter's rate, and its
- * second reads at no less than Anthropic's list rate for Claude Opus 5.5 (`secondReaderList`).
+ * cannot pay for, so it is refused unless DEEPVALUE_MEMO_PRICE_OVERRIDE is true, and then said in every plan.
  */
-export const VERIFIED_PRICES = { reviewerBatch: { input: 4, output: 20 }, drafterList: { input: 2, output: 10 },
-  secondReaderList: { input: 4, output: 20 } } as const;
+export const VERIFIED_PRICES = { reviewerBatch: { input: 4, output: 20 }, drafterList: { input: 2, output: 10 } } as const;
 const below = (price: { input: number; output: number }, floor: { input: number; output: number }) => price.input < floor.input || price.output < floor.output;
 
 /**
@@ -122,8 +95,15 @@ export function collectionPrice(recorded: Price | null | undefined): Price {
   return { input: at(recorded?.input, floor.input), output: at(recorded?.output, floor.output),
     cache: { read: at(recorded?.cache?.read, OPENAI_CACHE.read), write: at(recorded?.cache?.write, OPENAI_CACHE.write) } };
 }
-/** OpenAI's advice for reasoning models: leave at least 25,000 output tokens. */
-export const REVIEWER_MAX_OUTPUT = 25_000;
+
+/**
+ * The largest answers of the paid probe of Dec 22, 2026 (run 51165923895), in output tokens with any reasoning: 15
+ * drafts, 1,645 to 3,490, and 22 reviews, 82 to 649. The limits are the plan's: 6,000 for a draft and 4,000 for a
+ * review, or twice the largest seen where that is more. An answer cut off at its limit fails its own memo only.
+ */
+export const LARGEST_SEEN = { draft: 3_490, review: 649 } as const;
+export const DRAFTER_MAX_OUTPUT = Math.max(6_000, 2 * LARGEST_SEEN.draft);
+export const REVIEWER_MAX_OUTPUT = Math.max(4_000, 2 * LARGEST_SEEN.review);
 
 /** One token per byte of the schema, and a thousand for the request's framing (roles, tool and format wrappers). */
 export const overhead = (schema: unknown) => Buffer.byteLength(JSON.stringify(schema), "utf8") + 1000;
@@ -165,14 +145,12 @@ function choice<T extends string>(text: string | undefined, allowed: readonly T[
 export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
   const policy = paidAI(env);
   const drafterPrice = listPrice(DRAFTER_MODEL);
-  const mode = choice(env.DEEPVALUE_MEMO_REVIEW_MODE, ["batch", "sync"] as const, DEFAULT_REVIEW_MODE, "DEEPVALUE_MEMO_REVIEW_MODE");
-  // The setting is read so that a value left in it stops the lane, and is never taken for a change of who decides.
+  // Both settings are read so that a value left in one stops the lane, and is never taken for a change of how memos are reviewed or who decides.
+  choice(env.DEEPVALUE_MEMO_REVIEW_MODE, ["batch"], "batch", "DEEPVALUE_MEMO_REVIEW_MODE");
   const effort = choice(env.DEEPVALUE_MEMO_REVIEWER_EFFORT, [DECIDING_EFFORT], DECIDING_EFFORT, "DEEPVALUE_MEMO_REVIEWER_EFFORT");
   // Like a cap, a malformed pilot switch is never read as off.
   const pilot = choice(env.DEEPVALUE_MEMO_PILOT, ["true", "false"] as const, "false", "DEEPVALUE_MEMO_PILOT") === "true";
   const runCap = dollars(env.DEEPVALUE_MEMO_RUN_CAP_USD, DEFAULT_RUN_CAP, "DEEPVALUE_MEMO_RUN_CAP_USD");
-  // DEEPVALUE_MEMO_REVIEWER_PRICE is always the Batch price, whatever the mode, so switching to synchronous reviews
-  // can never price them at the Batch discount: they reserve and count at twice it.
   const priceText = env.DEEPVALUE_MEMO_REVIEWER_PRICE?.trim() || DEFAULT_REVIEWER_PRICE;
   const batchPrice = reviewerPrice(priceText, REVIEWER_MODEL);
   const override = choice(env.DEEPVALUE_MEMO_PRICE_OVERRIDE, ["true", "false"] as const, "false", "DEEPVALUE_MEMO_PRICE_OVERRIDE") === "true";
@@ -185,29 +163,25 @@ export function laneConfig(env: NodeJS.ProcessEnv): LaneConfig {
   };
   floor(`The reviewer's Batch price ${priceText.split(":")[0]}`, batchPrice, VERIFIED_PRICES.reviewerBatch, "Set DEEPVALUE_MEMO_REVIEWER_PRICE to at least that");
   floor(`The drafter's list price for ${DRAFTER_MODEL}`, drafterPrice, VERIFIED_PRICES.drafterList, "Correct its price in src/ai/spend.ts");
-  const price = batchPrice && mode === "sync"
-    ? { ...batchPrice, input: batchPrice.input * SYNC_PRICE_MULTIPLE, output: batchPrice.output * SYNC_PRICE_MULTIPLE } : batchPrice;
   return {
     enabled: policy.memos,
     reason: policy.reason,
     overrides,
     pilot,
     drafter: {
-      model: DRAFTER_MODEL, label: "Claude Sonnet 5.6", effort: "medium", maxTokens: 16_000,
+      model: DRAFTER_MODEL, label: "Claude Sonnet 5.6", effort: "medium", maxTokens: DRAFTER_MAX_OUTPUT,
       // Cache reads and writes as the app's own list prices give them (src/ai/spend.ts): for Sonnet 5.6, 5% and 1.25 times.
       price: drafterPrice ? { input: drafterPrice.input, output: drafterPrice.output,
         cache: { read: drafterPrice.cachedInput / drafterPrice.input, write: drafterPrice.cacheWrite / drafterPrice.input } } : null,
       batchDiscount: 0.5,
-      overheadTokens: overhead(zodOutputFormat(MemoSchema).schema),
+      overheadTokens: overhead(SLOT_MEMO_FORM.schema),
     },
     reviewer: {
-      provider: "openai", model: REVIEWER_MODEL, label: "Astra 6.3", effort, mode, maxOutputTokens: REVIEWER_MAX_OUTPUT,
-      price, overheadTokens: overhead(VERDICT_JSON_SCHEMA),
-      concurrency: 6, timeoutMs: 10 * 60_000,
+      provider: "openai", model: REVIEWER_MODEL, label: "Astra 6.3", effort, maxOutputTokens: REVIEWER_MAX_OUTPUT,
+      price: batchPrice, overheadTokens: overhead(SLOT_VERDICT_FORM.schema),
     },
     runCap: pilot ? Math.min(runCap, PILOT_RUN_CAP) : runCap,
     monthCap: dollars(env.DEEPVALUE_MEMO_MONTH_CAP_USD, DEFAULT_MONTH_CAP, "DEEPVALUE_MEMO_MONTH_CAP_USD"),
-    maxFailureShare: 0.2,
     batchDeadlineMinutes: 150,
     minimumBatchMinutes: 20,
     reviewDeadlineMinutes: 120,

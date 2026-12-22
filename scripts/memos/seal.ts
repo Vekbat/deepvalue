@@ -1,12 +1,13 @@
 // =============================================================================
-// MEMO PROBE: THE SEAL ON A SAVED RECORD
-// A probe's steps hand each other files: the plan, the drafts, the review batch
-// and the reviews. Each is saved with a seal, a digest over all it holds and
-// over the seal of the record it was made from; the plan's is made from its run
-// and attempt. The step that reads a record checks its seal first. A record
-// that was changed, or that belongs to other drafts, another plan or another
-// run, then stops the step before anything is sent. This finds damage and
-// mix-ups. It is not a signature: whoever can write the files can seal them.
+// MEMO LANE: THE SEAL ON A SAVED RECORD
+// A run's steps hand each other files: the plan, the drafts, the review batch,
+// the reviews and the result. Each is saved with a seal, a digest over all it
+// holds and over the seal of the record it was made from; the plan's and the
+// result's are made from their run and attempt. Whatever reads a record checks
+// its seal first. A record that was changed, or that belongs to other drafts,
+// another plan or another run, then stops the step before anything is sent, and
+// is never published. This finds damage and mix-ups. It is not a signature:
+// whoever can write the files can seal them.
 // =============================================================================
 
 import { createHash } from "node:crypto";

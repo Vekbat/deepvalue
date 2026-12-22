@@ -8,7 +8,7 @@ import type { MemoBasis } from "./datedMemo";
 //
 // The Dec 11, 2026 set is historical. Every memo in it was reviewed on that close, the basis file records what each
 // was written on (memoBasis.ts), and neither file ever changes: both are fixed by checksum, as the Dec 8 research
-// archive is. Tests and the memo lane's planted faults read it as a fixed fixture.
+// archive is. Tests read it as a fixed fixture.
 //
 // The rewritten set is the memo lane's (scripts/memos). It holds one record for each issuer whose withdrawn memo the
 // lane rewrote, in place of that issuer's historical record, and each carries its own basis. A later rewrite replaces

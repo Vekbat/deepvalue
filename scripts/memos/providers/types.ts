@@ -1,5 +1,5 @@
 // What the lane needs from a drafting service and a reviewing service. The lane
-// (scripts/memos/lane.ts) is written against these, so tests drive it with mocks
+// (scripts/memos/paid.ts) is written against these, so tests drive it with mocks
 // and no key, and a provider can change without touching the checks.
 
 import type { TokenUsage } from "../budget";
@@ -18,8 +18,8 @@ export const RETRYABLE: ReadonlySet<FailureKind> = new Set(["truncated", "invali
 
 export interface Job {
   id: string; system: string; user: string;
-  /** The structured output the answer must take, where it is not the lane's own memo (MemoSchema) or verdict (VERDICT_JSON_SCHEMA). */
-  form?: { name: string; schema: object };
+  /** The structured output the answer must take. */
+  form: { name: string; schema: object };
 }
 
 /**
@@ -43,9 +43,4 @@ export interface DraftProvider {
    * per job, in any order. Throws only when the batch could not be created; the lane classifies that error.
    */
   draft(jobs: readonly Job[], deadline: Date): Promise<Outcome[]>;
-}
-
-export interface ReviewProvider {
-  /** Reviews one memo, in exactly one request. Never throws: a failure is an outcome. */
-  review(job: Job): Promise<Outcome>;
 }

@@ -7,15 +7,15 @@ vi.mock("server-only", () => ({}));
 
 import { MemoSchema } from "../../src/ai/memo";
 import { batchClient, batchDrafter, batchFailure, readResult, type BatchClient } from "../../scripts/memos/providers/anthropic";
-import { batchCreateFailure, batchLine, batchMismatch, fetchBatches, OpenAIError, readBatchRows, readResponse, responsesReviewer, usageOf } from "../../scripts/memos/providers/openai";
+import { batchCreateFailure, batchLine, batchMismatch, fetchBatches, OpenAIError, readBatchRows, readResponse, usageOf } from "../../scripts/memos/providers/openai";
 import { actualCost, NO_USAGE } from "../../scripts/memos/budget";
-import { VERDICT_JSON_SCHEMA, VerdictSchema } from "../../scripts/memos/review";
+import { SLOT_MEMO_FORM, SLOT_VERDICT_FORM } from "../../scripts/memos/slotPrompt";
 import type { Effort } from "../../scripts/memos/config";
 import { config, REVIEW_SNAPSHOT, savedMemo } from "../helpers/memoLane";
 
 type Row = Anthropic.Messages.MessageBatchIndividualResponse;
 const cfg = config();
-const jobs = ["m001-a1", "m002-a1", "m003-a1", "m004-a1", "m005-a1", "m006-a1", "m007-a1", "m008-a1"].map((id) => ({ id, system: "S", user: "U " + id }));
+const jobs = ["m001-a1", "m002-a1", "m003-a1", "m004-a1", "m005-a1", "m006-a1", "m007-a1", "m008-a1"].map((id) => ({ id, system: "S", user: "U " + id, form: SLOT_MEMO_FORM }));
 
 const message = (text: string, stop: Anthropic.Messages.StopReason = "end_turn") => ({
   id: "msg", type: "message", role: "assistant", model: "claude-sonnet-5-6", stop_reason: stop, stop_sequence: null,
@@ -62,8 +62,8 @@ describe("memo lane: Anthropic batch drafter", () => {
     await batchDrafter(client, cfg.drafter, noWait).draft(jobs.slice(0, 2), new Date(Date.now() + 60_000));
     const request = calls.create[0]!.requests[0]!;
     expect(request.custom_id).toBe("m001-a1");
-    expect(request.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 16000, system: "S",
-      output_config: { effort: "medium", format: { type: "json_schema" } }, messages: [{ role: "user", content: "U m001-a1" }] });
+    expect(request.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 6_980, system: "S",
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SLOT_MEMO_FORM.schema } }, messages: [{ role: "user", content: "U m001-a1" }] });
     expect(request.params).not.toHaveProperty("fallbacks");
     expect(request.params).not.toHaveProperty("stream");
     expect(JSON.stringify(calls.create)).not.toMatch(/api[_-]?key/i);
@@ -236,23 +236,7 @@ const body = (overrides: object = {}) => ({
 const sentAt = (ids: string[], effort: Effort = "low") => new Map(ids.map((id) => [id, effort]));
 const respond = (status: number, json: unknown) => new Response(typeof json === "string" ? json : JSON.stringify(json), { status, headers: { "content-type": "application/json" } });
 
-describe("memo lane: OpenAI Responses reviewer", () => {
-  const job = { id: "m001", system: "REVIEW", user: "MEMO" };
-
-  it("rejects a missing or foreign synchronous model with unknown billing", async () => {
-    for (const model of [undefined, "other-model"]) {
-      const reviewer = responsesReviewer(cfg.reviewer, "mock", async () => respond(200, body({ model })));
-      expect(await reviewer.review(job)).toMatchObject({ ok: false, kind: "mismatch", usage: null });
-    }
-  });
-
-  it("rejects a synchronous answer at another effort than the one asked for, or none reported, with unknown billing", async () => {
-    for (const reasoning of [{ effort: "medium" }, { effort: "high" }, { effort: null }, {}, null, "low", undefined]) {
-      const reviewer = responsesReviewer(cfg.reviewer, "mock", async () => respond(200, { ...body({ model: REVIEW_SNAPSHOT }), reasoning }));
-      expect(await reviewer.review(job)).toEqual({ id: "m001", ok: false, kind: "mismatch", message: "The review did not run at low effort", usage: null });
-    }
-  });
-
+describe("memo lane: one answer of the Responses API", () => {
   it("reads an output that is not a list of items, or holds an item or part that is not one, as no verdict at its ceiling, never a throw", () => {
     const malformed = [{}, "text", 7, [null], [7], [{ type: "message", content: {} }], [{ type: "message", content: [null] }], [{ type: "message", content: ["x"] }]];
     for (const output of malformed) {
@@ -265,23 +249,6 @@ describe("memo lane: OpenAI Responses reviewer", () => {
       .toMatchObject({ ok: true, value: verdict });
   });
 
-  it("sends the configured model and effort, strict structured output, nothing stored, and the key only as a header", async () => {
-    const seen: { url: string; init: RequestInit }[] = [];
-    const reviewer = responsesReviewer(cfg.reviewer, "sk-test-key", async (url, init) => { seen.push({ url, init }); return respond(200, body({ model: REVIEW_SNAPSHOT })); });
-    const out = await reviewer.review(job);
-    expect(out).toEqual({ id: "m001", ok: true, value: verdict, usage: { inputTokens: 6000, outputTokens: 2000, cachedInputTokens: 0, cacheWriteTokens: 0 } });
-    expect(seen[0]!.url).toBe("https://api.openai.com/v1/responses");
-    const sent = JSON.parse(String(seen[0]!.init.body));
-    expect(sent).toEqual({
-      model: "gpt-6.3-astra", instructions: "REVIEW", input: "MEMO", reasoning: { effort: "low" }, max_output_tokens: 25000, store: false,
-      prompt_cache_options: { mode: "explicit" },
-      text: { format: { type: "json_schema", name: "memo_review", strict: true, schema: VERDICT_JSON_SCHEMA } },
-    });
-    expect(String(seen[0]!.init.body)).not.toContain("sk-test-key");
-    expect((seen[0]!.init.headers as Record<string, string>).Authorization).toBe("Bearer sk-test-key");
-    expect(seen[0]!.init.signal).toBeInstanceOf(AbortSignal);
-  });
-
   it.each([
     ["a refusal part", body({ output: [{ type: "message", content: [{ type: "refusal", refusal: "No" }] }] }), "refused"],
     ["a content filter stop", body({ status: "incomplete", incomplete_details: { reason: "content_filter" } }), "refused"],
@@ -292,18 +259,6 @@ describe("memo lane: OpenAI Responses reviewer", () => {
     expect(readResponse("m001", response)).toMatchObject({ ok: false, kind, usage: { inputTokens: 6000, outputTokens: 2000 } });
   });
 
-  it.each([[401, "auth", NO_USAGE], [403, "auth", NO_USAGE], [400, "invalid-request", NO_USAGE], [404, "invalid-request", NO_USAGE], [422, "invalid-request", NO_USAGE],
-    [429, "errored", NO_USAGE], [500, "errored", null], [503, "errored", null]] as const)(
-    "maps HTTP %i to %s without keeping the body; a refusal was not billed, a server error may have been", async (status, kind, billed) => {
-      const waits: number[] = [];
-      const reviewer = responsesReviewer(cfg.reviewer, "sk-test-key", async () => respond(status, { error: { message: "secret detail sk-test-key" } }),
-        { sleep: async (ms) => { waits.push(ms); } });
-      const out = await reviewer.review(job);
-      expect(out).toEqual({ id: "m001", ok: false, kind, message: `The reviewer returned HTTP ${status}`, usage: billed });
-      // Only a retryable error waits before the lane's retry.
-      expect(waits).toEqual(kind === "errored" ? [10_000] : []);
-    });
-
   it("refuses usage that is missing or malformed: what the review was billed is then unknown", () => {
     expect(readResponse("m001", body({ usage: undefined }))).toMatchObject({ ok: true, value: verdict, usage: null });
     expect(readResponse("m001", body({ usage: null }))).toMatchObject({ ok: true, usage: null });
@@ -313,42 +268,6 @@ describe("memo lane: OpenAI Responses reviewer", () => {
     expect(readResponse("m001", body({ status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, usage: {} }))).toMatchObject({ ok: false, kind: "truncated", usage: null });
   });
 
-  it("makes exactly one request per review, with no retry of its own", async () => {
-    let calls = 0;
-    const reviewer = responsesReviewer(cfg.reviewer, "k", async () => { calls++; throw new DOMException("timed out", "TimeoutError"); });
-    await reviewer.review(job);
-    expect(calls).toBe(1);
-  });
-
-  it("waits as a rate limit asks, at most a minute", async () => {
-    for (const [header, wait] of [["7", 7_000], ["600", 60_000], ["soon", 10_000]] as const) {
-      const waits: number[] = [];
-      const reviewer = responsesReviewer(cfg.reviewer, "k", async () => new Response("{}", { status: 429, headers: { "retry-after": header } }),
-        { sleep: async (ms) => { waits.push(ms); } });
-      expect(await reviewer.review(job)).toMatchObject({ ok: false, kind: "errored" });
-      expect(waits).toEqual([wait]);
-    }
-  });
-
-  it("reports a timeout, an unreachable service and a body that is not JSON, each as billing unknown", async () => {
-    const timeout = responsesReviewer(cfg.reviewer, "k", async () => { throw new DOMException("timed out", "TimeoutError"); });
-    expect(await timeout.review(job)).toMatchObject({ ok: false, kind: "timeout", usage: null });
-    const down = responsesReviewer(cfg.reviewer, "k", async () => { throw new TypeError("fetch failed"); });
-    expect(await down.review(job)).toMatchObject({ ok: false, kind: "errored", message: "The reviewer could not be reached", usage: null });
-    const garbled = responsesReviewer(cfg.reviewer, "k", async () => respond(200, "<html>"));
-    expect(await garbled.review(job)).toMatchObject({ ok: false, kind: "invalid", usage: null });
-    const empty = responsesReviewer(cfg.reviewer, "k", async () => respond(200, "null"));
-    expect(await empty.review(job)).toMatchObject({ ok: false, kind: "invalid", usage: null });
-  });
-
-  it("asks for exactly the verdict schema the lane validates", () => {
-    // Every field the zod schema requires is required in the JSON schema, and nothing else is allowed.
-    expect(VERDICT_JSON_SCHEMA.required).toEqual(Object.keys(VerdictSchema.shape));
-    expect(VERDICT_JSON_SCHEMA.additionalProperties).toBe(false);
-    const edit = VERDICT_JSON_SCHEMA.properties.edits.items;
-    expect(edit.required).toEqual(Object.keys(VerdictSchema.shape.edits.element.shape));
-    expect(edit.additionalProperties).toBe(false);
-  });
 });
 
 describe("memo lane: OpenAI usage, priced as OpenAI bills it", () => {
@@ -374,10 +293,10 @@ describe("memo lane: OpenAI usage, priced as OpenAI bills it", () => {
 
 describe("memo lane: OpenAI Batch API", () => {
   it("writes each review as a Responses request line, matched back by its id", () => {
-    const line = JSON.parse(batchLine(cfg.reviewer, { id: "m007", system: "REVIEW", user: "MEMO" }));
+    const line = JSON.parse(batchLine(cfg.reviewer, { id: "m007", system: "REVIEW", user: "MEMO", form: SLOT_VERDICT_FORM }));
     expect(line).toEqual({ custom_id: "m007", method: "POST", url: "/v1/responses", body: {
-      model: "gpt-6.3-astra", instructions: "REVIEW", input: "MEMO", reasoning: { effort: "low" }, max_output_tokens: 25000, store: false,
-      prompt_cache_options: { mode: "explicit" }, text: { format: { type: "json_schema", name: "memo_review", strict: true, schema: VERDICT_JSON_SCHEMA } } } });
+      model: "gpt-6.3-astra", instructions: "REVIEW", input: "MEMO", reasoning: { effort: "low" }, max_output_tokens: 4000, store: false,
+      prompt_cache_options: { mode: "explicit" }, text: { format: { type: "json_schema", name: "slot_memo_review", strict: true, schema: SLOT_VERDICT_FORM.schema } } } });
   });
 
   it("uploads the file for a batch, creates a 24-hour batch of Responses requests, and sends the key only as a header", async () => {
@@ -477,7 +396,7 @@ describe("memo lane: OpenAI Batch API", () => {
       .toBe("a result line names a request this run did not send");
   });
 
-  it("uses only a finished review from the model asked for, in a batch and synchronously alike", async () => {
+  it("uses only a finished review from the model asked for", () => {
     const said = (status?: string) => [{ type: "message", ...(status ? { status } : {}), content: [{ type: "output_text", text: JSON.stringify(verdict) }] }];
     // Every answer here parses as an approval.
     const cases: [object, string | true, boolean][] = [
@@ -491,12 +410,9 @@ describe("memo lane: OpenAI Batch API", () => {
     for (const [change, want, billed] of cases) {
       const answer = body({ model: REVIEW_SNAPSHOT, ...change });
       const batch = readBatchRows([JSON.stringify({ custom_id: "m001", response: { status_code: 200, body: answer }, error: null })], sentAt(["m001"]), "gpt-6.3-astra").outcomes.get("m001");
-      const single = await responsesReviewer(cfg.reviewer, "mock", async () => respond(200, answer)).review({ id: "m001", system: "S", user: "U" });
-      for (const got of [batch, single]) {
-        expect(got, JSON.stringify(change)).toMatchObject(want === true ? { ok: true } : { ok: false, kind: want });
-        // Refused or not, what it used is kept; another model's prices are unknown, so it counts at its ceiling.
-        expect(got!.usage, JSON.stringify(change)).toEqual(billed ? expect.objectContaining({ outputTokens: 2000 }) : null);
-      }
+      expect(batch, JSON.stringify(change)).toMatchObject(want === true ? { ok: true } : { ok: false, kind: want });
+      // Refused or not, what it used is kept; another model's prices are unknown, so it counts at its ceiling.
+      expect(batch!.usage, JSON.stringify(change)).toEqual(billed ? expect.objectContaining({ outputTokens: 2000 }) : null);
     }
   });
 

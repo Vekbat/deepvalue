@@ -7,9 +7,7 @@
 //
 //   draftJob -> checkSlotDraft -> (draftJob with the problems -> checkSlotDraft) -> reviewJob -> settleReview
 //
-// The lane's stages (lane.ts) still send the older request, whose memos carry typed figures: moving them over comes
-// with the saved requests and the stored slot memo (docs/memos.md, "Slot memos"). The site's own writer (MEMO_SYSTEM,
-// src/ai/memo.ts) is separate and unchanged. Pure: no network here.
+// The site's own writer (MEMO_SYSTEM, src/ai/memo.ts) is separate and unchanged. Pure: no network here.
 // =============================================================================
 
 import { createHash } from "node:crypto";
@@ -17,9 +15,8 @@ import { z } from "zod";
 import { promptText } from "../../src/ai/memo";
 import { memoPrompt, type MemoEvidence } from "../../src/workspace/memoRelations";
 import { SHAPE } from "./checks";
-import { DECIDING_EFFORT, REVIEWER_MODEL } from "./config";
+import { DECIDING_EFFORT, REVIEWER_MODEL } from "./models";
 import type { Job } from "./providers/types";
-import { MAX_EDITS, RULES, verdictProblem } from "./review";
 import { applyEdits, checkSlotDraft, evidenceProblem, limitations, narrowSizes, retryProblems, SLOT_SHAPE, slotIds, slotView, EDITED_SHAPE, type AutomaticDeletion, type SlotDraft, type SlotProblem, type SlotResult } from "./slots";
 
 /** One company, as every request and check here needs it. */
@@ -132,6 +129,11 @@ export const draftJob = (id: string, subject: SlotSubject, failed?: FailedDraft)
 
 // ── The reviewer ────────────────────────────────────────────────────────────
 
+/** The most edits one review may ask for. */
+export const MAX_EDITS = 12;
+/** The rules in SLOT_REVIEW_SYSTEM, numbered as it numbers them. */
+const RULES = [1, 2, 3, 4, 5, 6] as const;
+
 export const SLOT_REVIEW_SYSTEM = `You review a valuation memo before it is published. Another model wrote it from the evidence of a valuation model, and it may use only that evidence. Your answer decides: code applies your edits, checks the memo again and publishes it, and nobody reads it after you.
 
 You receive one JSON object:
@@ -203,7 +205,7 @@ export function slotReviewMessage(subject: SlotSubject, result: Pick<SlotResult,
 
 export const SlotVerdictSchema = z.object({
   verdict: z.enum(["approve", "edits", "reject"]),
-  /** The rules in SLOT_REVIEW_SYSTEM the memo breaks, numbered as REVIEW_SYSTEM numbers its own, so a planted fault is rejected for the same number. */
+  /** The rules in SLOT_REVIEW_SYSTEM the memo breaks. */
   rules: z.array(z.number().int().min(1).max(6)).max(6),
   reasons: z.array(z.string().max(600).refine((text) => !!text.trim())).min(1).max(30),
   edits: z.array(z.object({ id: z.string().min(1).max(20), action: z.enum(["delete", "replace"]), text: z.string().max(2000).nullable() }).strict()).max(MAX_EDITS),
@@ -252,6 +254,17 @@ export interface SlotAnswer { request: string; model: string; effort: string; an
 export function slotReview(id: string, subject: SlotSubject, result: Pick<SlotResult, "sentences" | "flags" | "keyed">, model: string = REVIEWER_MODEL, effort: string = DECIDING_EFFORT): { job: Job; request: string } {
   const job = reviewJob(id, subject, result);
   return { job, request: createHash("sha256").update(JSON.stringify(["slot-review/1", subject.company, subject.ticker, subject.evidence, result.keyed, job.system, job.user, job.form, model, effort])).digest("hex") };
+}
+
+/** Why a verdict contradicts its own edits or rules, or null. */
+function verdictProblem(verdict: { verdict: "approve" | "edits" | "reject"; rules: readonly number[]; edits: readonly unknown[] }): string | null {
+  if (verdict.verdict === "approve" && verdict.edits.length) return "An approval with edits";
+  if (verdict.verdict === "approve" && verdict.rules.length) return "An approval that names a broken rule";
+  if (verdict.verdict === "edits" && !verdict.edits.length) return "An edits verdict with no edits";
+  if (verdict.verdict !== "approve" && !verdict.rules.length) return `${verdict.verdict === "reject" ? "A rejection" : "An edits verdict"} that names no broken rule`;
+  if (verdict.verdict === "reject" && verdict.edits.length) return "A rejection with edits";
+  if (new Set(verdict.rules).size !== verdict.rules.length) return "A rule named twice";
+  return null;
 }
 
 /** The answer checked: JSON in the schema, and a verdict that agrees with its edits. */

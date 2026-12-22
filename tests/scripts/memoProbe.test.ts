@@ -14,19 +14,17 @@ vi.mock("../../scripts/memos/slotRequest", () => ({ subjectOf: async (ticker: st
 } }));
 
 import { actualCost, draftCeiling, reviewCeiling, upCents } from "../../scripts/memos/budget";
-import { assemble, sendReviewBatch, type ReviewBatch, type ReviewState } from "../../scripts/memos/lane";
+import { assemble } from "../../scripts/memos/lane";
+import { caughtFault, draftWork, requestsProblem, reservesOf, reviewRequests, type DraftState } from "../../scripts/memos/paid";
 import { plantSlotFaults } from "../../scripts/memos/planted";
-import {
-  buildProbeFile, caughtFault, draftProbe, ESTIMATE, probeEstimate, probeFileProblem, probeMarkdown, probeReport, probeRequestsProblem, probeReserves, probeResult, probeReviewRequests,
-  type ProbeDrafts, type ProbeFile, type ProbePlan,
-} from "../../scripts/memos/probe";
+import { buildProbeFile, ESTIMATE, probeEstimate, probeFileProblem, probeMarkdown, probeReport as reportOf, probeResult as resultOf, type ProbeFile, type ProbePlan } from "../../scripts/memos/probe";
+import type { ReviewBatch, ReviewState } from "../../scripts/memos/reviewBatch";
 import { probeCommand as probeCommandOf } from "../../scripts/memos/probeRequest";
-import type { OpenAIBatch, ReviewBatchClient } from "../../scripts/memos/providers/openai";
 import type { Outcome } from "../../scripts/memos/providers/types";
 import { slotReview, checkAnswer, settleReview, type SlotVerdict } from "../../scripts/memos/slotPrompt";
 import type { SlotDraft } from "../../scripts/memos/slots";
-import { fail, requestIdOf, REVIEW_SNAPSHOT, staleList, usage } from "../helpers/memoLane";
-import { approved, draftOptions, editing, examples, faults, goodReviewer, mockWriter, MONTH, planned, probeFile, probeSettings, refused, RELEASE, START, withSentence } from "../helpers/memoProbe";
+import { fail, reviewWork, staleList, usage, type FakeBatches } from "../helpers/memoLane";
+import { approved, draftOptions, editing, examples, faults, goodReviewer, mockWriter, planned, probeFile, probeSettings, refused, RELEASE, START, withSentence } from "../helpers/memoProbe";
 import { host, read } from "./fixtures/memoSlots";
 
 // Each check of a memo reads every sentence against its evidence, and a probe makes dozens.
@@ -37,35 +35,25 @@ const ADVICE = withSentence("Investors should buy the shares now.");
 const UNREADABLE = withSentence("The share price is {F999}.");
 const sha = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const redigest = (file: ProbeFile) => { const { digest, ...rest } = file; void digest; file.digest = sha(rest); return file; };
-const draftAll = (p: ProbePlan, script?: Parameters<typeof mockWriter>[0], over: Parameters<typeof draftOptions>[0] = {}) => { const w = mockWriter(script); return draftProbe(p, cfg, w.provider, draftOptions(over)).then((drafts) => ({ drafts, batches: w.batches })); };
+const draftAll = (p: ProbePlan, script?: Parameters<typeof mockWriter>[0], over: Parameters<typeof draftOptions>[0] = {}) => { const w = mockWriter(script); return draftWork(p, cfg, w.provider, draftOptions(over)).then((drafts) => ({ drafts, batches: w.batches })); };
 
-type Line = { custom_id: string; response: { status_code: number; body: Record<string, unknown> }; error: null };
 /** Sends the reviews to a fake Batch API that answers each review id by `answer`; `lines` may rewrite what it returns. */
-async function reviewAll(p: ProbePlan, drafts: ProbeDrafts, answer: (id: string) => SlotVerdict = goodReviewer(p.file!), lines: (rows: Map<string, Line>) => (Line | string)[] = (rows) => [...rows.values()], out = 1500): Promise<{ batch: ReviewBatch; reviews: ReviewState; sent: Record<string, unknown>[] }> {
-  let file = "";
-  const batch = (): OpenAIBatch => ({ id: "batch_1", status: "completed", input_file_id: "file-in", endpoint: "/v1/responses", metadata: { ...ref, month: MONTH }, output_file_id: "file-out", error_file_id: null });
-  const client: ReviewBatchClient = {
-    upload: async (jsonl) => { file = jsonl; return { id: "file-in" }; }, create: async () => batch(), retrieve: async () => batch(), cancel: async () => batch(),
-    content: async () => {
-      const rows = file.split("\n").filter(Boolean).map((l) => JSON.parse(l) as { custom_id: string; body: { reasoning: unknown } });
-      return lines(new Map(rows.map(({ custom_id, body }): [string, Line] => [requestIdOf(custom_id), { custom_id, error: null, response: { status_code: 200, body: { model: REVIEW_SNAPSHOT, status: "completed", reasoning: body.reasoning,
-        output: [{ type: "message", status: "completed", content: [{ type: "output_text", text: JSON.stringify(answer(requestIdOf(custom_id))) }] }], usage: { input_tokens: 9000, output_tokens: out } } } }]))).map((l) => (typeof l === "string" ? l : JSON.stringify(l))).join("\n");
-    },
-  };
-  const now = () => new Date(START);
-  const result = await sendReviewBatch(probeReviewRequests(p, drafts, cfg, now(), ref), p.month, cfg, client, { ...ref, now, deadline: new Date(START + 7_200_000), save: () => {} }, true);
-  return { batch: result.batch, reviews: result.reviews!, sent: file.split("\n").filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>) };
-}
-const memo = (p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewState | null, ticker: string) => probeReport(p, drafts, reviews).memos.find((m) => m.ticker === ticker)!;
-const bandOf = (p: ProbePlan, drafts: ProbeDrafts, reviews: ReviewState | null, name: string) => probeReport(p, drafts, reviews).measures.find((m) => m.name.startsWith(name))!;
+const reviewAll = async (p: ProbePlan, drafts: DraftState, answer: FakeBatches["answer"] = goodReviewer(p.file!), lines?: FakeBatches["lines"], out = 1500) => {
+  const { batch, reviews, sent } = await reviewWork(p, drafts, cfg, { answer, out, ...(lines ? { lines } : {}) });
+  return { batch, reviews: reviews!, sent };
+};
+const probeReport = (p: ProbePlan, drafts: DraftState, reviews: ReviewState | null, broken?: string[]) => reportOf(p, drafts, reviews, cfg.drafter, broken);
+const probeResult = (p: ProbePlan, drafts: DraftState, reviews: ReviewState | null, batch: ReviewBatch | null, counts: { dated: number; withdrawn: number }, collected: { run: string; attempt: string } | null) => resultOf(p, drafts, reviews, batch, counts, collected, cfg.drafter);
+const memo = (p: ProbePlan, drafts: DraftState, reviews: ReviewState | null, ticker: string) => probeReport(p, drafts, reviews).memos.find((m) => m.ticker === ticker)!;
+const bandOf = (p: ProbePlan, drafts: DraftState, reviews: ReviewState | null, name: string) => probeReport(p, drafts, reviews).measures.find((m) => m.name.startsWith(name))!;
 
 describe("the saved requests", () => {
   it("hold the exact requests and are rebuilt, byte for byte, before anything is spent", () => {
     const file = probeFile();
     expect(probeFileProblem(file, cfg)).toBeNull();
     expect(file.requests).toHaveLength(14);
-    expect(file.requests[0]!.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 16_000, output_config: { effort: "medium" } });
-    expect(file.faults[0]!.body).toMatchObject({ model: "gpt-6.3-astra", reasoning: { effort: "low" }, max_output_tokens: 25_000 });
+    expect(file.requests[0]!.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 6_980, output_config: { effort: "medium" } });
+    expect(file.faults[0]!.body).toMatchObject({ model: "gpt-6.3-astra", reasoning: { effort: "low" }, max_output_tokens: 4_000 });
     expect(file.faults.map((f) => f.kind)).toEqual([...Array(3).fill("obvious"), ...Array(5).fill("subtle")]);
   });
 
@@ -96,10 +84,10 @@ describe("the saved requests", () => {
   });
 
   it("stop it when the lane's own model, effort or limits moved after they were saved", () => {
-    for (const change of [{ drafter: { ...cfg.drafter, model: "claude-sonnet-6" } }, { drafter: { ...cfg.drafter, effort: "high" as const } }, { reviewer: { ...cfg.reviewer, maxOutputTokens: 6_000 } }, { reviewer: { ...cfg.reviewer, model: "gpt-7" } }]) {
+    for (const change of [{ drafter: { ...cfg.drafter, model: "claude-sonnet-6" } }, { drafter: { ...cfg.drafter, effort: "high" as const } }, { reviewer: { ...cfg.reviewer, maxOutputTokens: 25_000 } }, { drafter: { ...cfg.drafter, maxTokens: 16_000 } }, { reviewer: { ...cfg.reviewer, model: "gpt-7" } }]) {
       expect(planned({ config: { ...cfg, ...change } })).toMatchObject({ decision: "stop", allowance: null });
     }
-    expect(planned({ config: probeSettings({ DEEPVALUE_MEMO_REVIEW_MODE: "sync" }) }).reasons[0]).toContain("Batch API");
+    expect(() => probeSettings({ DEEPVALUE_MEMO_REVIEW_MODE: "sync" })).toThrow("DEEPVALUE_MEMO_REVIEW_MODE must be one of batch");
     expect(planned({ file: { missing: "There are no saved requests at x" } }).reasons).toEqual(["There are no saved requests at x. No calls were made."]);
   });
 
@@ -154,7 +142,7 @@ describe("code's own free test faults", () => {
 
 describe("the reserve", () => {
   it("covers two attempts and a review for each memo and every test fault, at the slot requests' own size", () => {
-    const p = planned(), r = probeReserves(p.file!, cfg);
+    const p = planned(), r = reservesOf(p.file!, cfg);
     expect(p.allowance!.dollars).toBe(upCents(r.total) / 100);
     expect(p.ceiling).toBe(r.total);
     expect(r.memos).toHaveLength(14);
@@ -178,7 +166,7 @@ describe("the reserve", () => {
     const { drafter } = cfg, most = (job: { system: string; user: string }) => Math.ceil((draftCeiling(drafter, job.system, job.user) / drafter.batchDiscount * 1e6 - drafter.maxTokens * drafter.price!.output) / drafter.price!.input - 1e-6);
     const { drafts, batches } = await draftAll(p, (_t, _a, job) => ({ id: job.id, ok: true, value: long, usage: usage(most(job), drafter.maxTokens) }));
     expect(batches.map((b) => b.length)).toEqual([14, 14]);
-    const { requests, unsent } = probeReviewRequests(p, drafts, cfg, new Date(START), ref);
+    const { requests, unsent } = reviewRequests(p, drafts, cfg, new Date(START), ref);
     expect([requests.length, unsent.length]).toEqual([22, 0]);
     expect(drafts.spent + requests.reduce((sum, r) => sum + r.ceiling, 0)).toBeLessThanOrEqual(p.allowance!.dollars);
   });
@@ -186,9 +174,9 @@ describe("the reserve", () => {
   it("is never passed: what does not fit is not sent", async () => {
     const p = planned();
     const { drafts } = await draftAll(p);
-    const first = probeReviewRequests(p, drafts, cfg, new Date(START), ref).requests;
+    const first = reviewRequests(p, drafts, cfg, new Date(START), ref).requests;
     p.allowance!.dollars = drafts.spent + first.slice(0, 10).reduce((sum, r) => sum + r.ceiling, 0) + 0.01;
-    const { requests, unsent } = probeReviewRequests(p, drafts, cfg, new Date(START), ref);
+    const { requests, unsent } = reviewRequests(p, drafts, cfg, new Date(START), ref);
     expect(requests.map((r) => r.id)).toEqual(["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "m001", "m002"]);
     expect(unsent).toHaveLength(12);
     const short = planned();
@@ -199,7 +187,7 @@ describe("the reserve", () => {
   });
 
   it("is refused whole when the caps leave less, and by an unread ledger or an earlier attempt", () => {
-    for (const over of [{ monthToDate: 110 }, { config: probeSettings({ DEEPVALUE_MEMO_RUN_CAP_USD: "15" }) }, { monthToDate: null }, { attempt: 2 }, { byHand: false }, { keys: { anthropic: true, openai: false } }]) {
+    for (const over of [{ monthToDate: 115 }, { config: probeSettings({ DEEPVALUE_MEMO_RUN_CAP_USD: "8" }) }, { monthToDate: null }, { attempt: 2 }, { byHand: false }, { keys: { anthropic: true, openai: false } }]) {
       expect(planned(over)).toMatchObject({ decision: "stop", allowance: null, file: null });
     }
   });
@@ -228,7 +216,7 @@ describe("two attempts a draft", () => {
     expect(of("XXC")).toMatchObject({ status: "failed", reviewed: 1 });
     expect(of("XXD")).toMatchObject({ status: "failed", reviewed: 0 });
     expect(of("XXE")).toMatchObject({ status: "failed", reviewed: null });
-    const requests = probeReviewRequests(p, drafts, cfg, new Date(START), ref).requests;
+    const requests = reviewRequests(p, drafts, cfg, new Date(START), ref).requests;
     expect(requests.map((r) => r.ticker).slice(8)).not.toContain("XXE");
     expect(requests).toHaveLength(8 + 13);
 
@@ -266,7 +254,7 @@ describe("two attempts a draft", () => {
 
   it("counts a missing or doubled answer at its ceiling, and sends nothing in another month or too late", async () => {
     const p = planned();
-    const odd = await draftProbe(p, cfg, { draft: async (jobs) => jobs.flatMap((job): Outcome[] => job.id.startsWith("m001") ? [] : Array(job.id.startsWith("m002") ? 2 : 1).fill({ id: job.id, ok: true, value: host, usage: usage(6000, 1750) })) }, draftOptions());
+    const odd = await draftWork(p, cfg, { draft: async (jobs) => jobs.flatMap((job): Outcome[] => job.id.startsWith("m001") ? [] : Array(job.id.startsWith("m002") ? 2 : 1).fill({ id: job.id, ok: true, value: host, usage: usage(6000, 1750) })) }, draftOptions());
     expect(odd.records.slice(0, 3).map((r) => r.attempts.map((a) => a.kind))).toEqual([["timeout"], ["mismatch"], ["ok"]]);
     expect(odd.unknown.requests).toBe(2);
     const later = await draftAll(p, undefined, { now: () => new Date("2027-01-01T00:00:01Z") });
@@ -290,7 +278,7 @@ describe("a verdict counts for its own request only", () => {
     });
     // A test fault goes out exactly as it was saved.
     expect(sent.slice(0, 8).map((s) => s.body)).toEqual(p.file!.faults.map((f) => f.body));
-    expect(reviews.records.every((r) => r.status === "reviewed" && r.slot && !r.verdict)).toBe(true);
+    expect(reviews.records.every((r) => r.status === "reviewed" && r.slot)).toBe(true);
     expect(probeReport(p, drafts, reviews)).toMatchObject({ verdict: "go", held: [] });
   });
 
@@ -303,10 +291,10 @@ describe("a verdict counts for its own request only", () => {
     expect(a).toMatchObject({ outcome: "edited", narrowed: [], automatic: [{ id: "s4.p1.1", why: expect.stringContaining("Its replacement was refused") }] });
     expect(b).toMatchObject({ outcome: "approved", attempts: 1, automatic: [], narrowed: [{ where: "section 3 paragraph 2", words: "well" }] });
     const report = probeReport(p, drafts, reviews), text = probeMarkdown(report);
-    expect(text).toContain("Sentences code deleted after the review, which the reviewer did not ask for:");
-    expect(text).toContain("| XXA s4.p1.1 | The figure to watch is reported revenue growth in the next annual report. |");
+    expect(text).toContain("What code changed after the review, which the reviewer did not ask for:");
+    expect(text).toContain("| XXA s4.p1.1 | The figure to watch is reported revenue growth in the next annual report. | (deleted) |");
     expect(text).toContain("| XXB, section 3 paragraph 2 | well |");
-    expect(probeMarkdown(probeReport(p, (await draftAll(p)).drafts, null))).not.toContain("Sentences code deleted");
+    expect(probeMarkdown(probeReport(p, (await draftAll(p)).drafts, null))).not.toContain("What code changed");
   });
 
   it("fails only the memo whose answer is missing, doubled, cut off, another model's or at another effort", async () => {
@@ -330,7 +318,7 @@ describe("a verdict counts for its own request only", () => {
     expect(failed.filter((r) => r.cost === known).map((r) => r.id)).toEqual(["m003", "m006"]);
     expect(reviews.unknown.requests).toBe(4);
     expect(report.cost.openai.unusable).toBeCloseTo(failed.reduce((sum, r) => sum + r.cost!, 0), 12);
-    expect(report.cost.openai.unusable).toBeGreaterThan(4 * 0.5);
+    expect(report.cost.openai.unusable).toBeGreaterThan(4 * 0.1);
   });
 
   it("trusts nothing in a batch with an answer to a request it did not send", async () => {
@@ -345,7 +333,7 @@ describe("a verdict counts for its own request only", () => {
 
   it("holds the run when its saved records are swapped, doubled, unknown or not its drafts'", async () => {
     const p = planned(), { drafts } = await draftAll(p, (t) => (t === "XXB" ? ADVICE : null)), { reviews } = await reviewAll(p, drafts);
-    const held = (change: (r: ReviewState, d: ProbeDrafts) => void) => { const r = structuredClone(reviews), d = structuredClone(drafts); change(r, d); return probeReport(p, d, r); };
+    const held = (change: (r: ReviewState, d: DraftState) => void) => { const r = structuredClone(reviews), d = structuredClone(drafts); change(r, d); return probeReport(p, d, r); };
     const at = (r: ReviewState, id: string) => r.records.find((x) => x.id === id)!;
     const swapped = held((r) => { const [a, b] = [at(r, "m001"), at(r, "m003")]; [a.id, b.id] = [b.id, a.id]; [a.ticker, b.ticker] = [b.ticker, a.ticker]; });
     expect(swapped.held).toEqual(["m001", "m003"].map((id) => `The review of ${id} answers another request: another draft, company, evidence or prompt.`));
@@ -353,11 +341,11 @@ describe("a verdict counts for its own request only", () => {
     expect(swapped.verdict).toBe("stop");
     expect(held((r) => { r.records.push(structuredClone(at(r, "m001"))); }).held).toEqual(["Two review records for one request (m001)."]);
     expect(held((_, d) => { d.records.push(structuredClone(d.records[0]!)); }).held).toEqual(["Two draft records for one request (m001)."]);
-    expect(held((r) => { at(r, "m001").id = "m099"; }).held).toEqual(["A review record for a request this probe did not make (m099 XXA)."]);
+    expect(held((r) => { at(r, "m001").id = "m099"; }).held).toEqual(["A review record for a request this run did not make (m099 XXA)."]);
     expect(held((r) => { at(r, "m001").effort = "high"; }).held).toHaveLength(1);
     expect(held((r) => { r.effort = "high"; }).held[0]).toContain("at low effort");
     expect(held((_, d) => { d.records[1]!.status = "passed"; }).held).toEqual(["The saved state of m002 is not what its own draft gives."]);
-    expect(held((r) => { delete r.probe; }).held).toEqual(["The saved records do not agree that this is a probe."]);
+    expect(held((r) => { delete r.probe; }).held).toEqual(["The saved records do not agree on whether this is a probe."]);
     // A record that is simply absent fails its own memo.
     const missing = held((r) => { r.records = r.records.filter((x) => x.id !== "m001"); });
     expect(missing.held).toEqual([]);
@@ -366,14 +354,14 @@ describe("a verdict counts for its own request only", () => {
 
   it("is checked again by the run that collects it: every request is rebuilt from the plan and the drafts", async () => {
     const p = planned(), { drafts } = await draftAll(p), { batch } = await reviewAll(p, drafts);
-    expect(probeRequestsProblem(p, drafts, batch, cfg)).toBeNull();
-    const problem = (change: (x: { p: ProbePlan; d: ProbeDrafts; b: ReviewBatch }) => void) => { const x = structuredClone({ p, d: drafts, b: batch }); change(x); return probeRequestsProblem(x.p, x.d, x.b, cfg); };
+    expect(requestsProblem(p, drafts, batch, cfg)).toBeNull();
+    const problem = (change: (x: { p: ProbePlan; d: DraftState; b: ReviewBatch }) => void) => { const x = structuredClone({ p, d: drafts, b: batch }); change(x); return requestsProblem(x.p, x.d, x.b, cfg); };
     expect(problem((x) => { x.d.records[0]!.attempts[0]!.answer = withSentence("The forecast is a cautious one."); })).toBe("request m001 is not for the text its plan and drafts give");
     expect(problem((x) => { [x.b.requests[8]!.digest, x.b.requests[9]!.digest] = [x.b.requests[9]!.digest, x.b.requests[8]!.digest]; })).toMatch(/is not for the text/);
     expect(problem((x) => { x.b.requests[8]!.ceiling = 0; })).toBe("request m001's ceiling is not its own text's");
     expect(problem((x) => { x.b.requests[8]!.id = "m099"; })).toMatch(/not one its plan and drafts make/);
-    expect(problem((x) => { x.p.file!.faults[0]!.about = "x"; })).toBe("its saved requests do not match their digest");
-    for (const part of ["p", "d", "b"] as const) expect(problem((x) => { delete (x[part] as { probe?: true }).probe; })).toContain("do not agree that it is a probe");
+    expect(problem((x) => { Object.values(x.p.file!.subjects)[0]!.company = "Other"; })).toBe("its saved evidence does not match its digests");
+    for (const part of ["p", "d", "b"] as const) expect(problem((x) => { delete (x[part] as { probe?: true }).probe; })).toContain("do not agree on whether it is a probe");
   });
 
   it("is refused by the lane's own assembly, whichever record carries the flag", async () => {

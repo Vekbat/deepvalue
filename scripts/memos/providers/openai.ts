@@ -1,19 +1,13 @@
 // =============================================================================
-// MEMO LANE: THE REVIEWER, THROUGH OPENAI (BATCH API OR RESPONSES)
-// One review is one Responses request: the model and its reasoning effort from
-// the lane's settings, the verdict schema in strict structured-output mode,
-// nothing stored on the provider's side, and prompt caching in explicit mode
-// with no breakpoints, so no request pays for a cache write (each prompt is
-// unique to its memo). The same body goes either in a batch (the default, half
-// price) or as one synchronous request (the fallback).
+// MEMO LANE: THE REVIEWER, THROUGH OPENAI'S BATCH API
+// One review is one Responses request in a batch, at half price: the model and
+// its reasoning effort from the lane's settings, the verdict schema in strict
+// structured-output mode, nothing stored on the provider's side, and prompt
+// caching in explicit mode with no breakpoints, so no request pays for a cache
+// write (each prompt is unique to its memo).
 // The key is read once, from the environment of the step that has it, and is
-// never logged or put in an error message. No SDK and no automatic retry: the
-// lane decides about a second attempt and pays for it from the allowance.
-// Billing, synchronous: the usage in a readable response; a refusal with an
-// HTTP 4xx status was not billed; anything else (a timeout, a dropped
-// connection, a server error, a body that cannot be read, usage missing or
-// malformed) is unknown, and the lane counts it at its ceiling.
-// Billing, batch: a request that completed is billed by the usage in its
+// never logged or put in an error message. No SDK and no retry of any kind.
+// Billing: a request that completed is billed by the usage in its
 // result line; an expired or cancelled request, and one the API refused with
 // an HTTP 4xx status, is not billed; any other error, a line with no response
 // or error, a second line for one request, and a request with no result line
@@ -29,11 +23,9 @@
 
 import type { Effort, Reviewer } from "../config";
 import { NO_USAGE } from "../budget";
-import { VERDICT_JSON_SCHEMA } from "../review";
-import type { Billing, FailureKind, Job, Outcome, ReviewProvider, Usage } from "./types";
+import type { Billing, FailureKind, Job, Outcome, Usage } from "./types";
 
 const API = "https://api.openai.com/v1";
-const ENDPOINT = `${API}/responses`;
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -128,7 +120,7 @@ export function readResponse(id: string, body: ResponseBody): Outcome {
   }
 }
 
-/** The Responses request for one review: the same in a batch line and in a synchronous call. */
+/** The Responses request for one review, as its batch line carries it. */
 export function responsesBody(reviewer: Reviewer, job: Job) {
   return {
     model: reviewer.model,
@@ -139,7 +131,7 @@ export function responsesBody(reviewer: Reviewer, job: Job) {
     store: false,
     // Explicit mode with no breakpoints: no prompt caching and no cache writes (each prompt is unique to its memo).
     prompt_cache_options: { mode: "explicit" },
-    text: { format: { type: "json_schema", name: job.form?.name ?? "memo_review", strict: true, schema: job.form?.schema ?? VERDICT_JSON_SCHEMA } },
+    text: { format: { type: "json_schema", name: job.form.name, strict: true, schema: job.form.schema } },
   };
 }
 
@@ -157,56 +149,6 @@ const known = (word: unknown, none: string) => (word === undefined || word === n
 
 const statusKind = (status: number): FailureKind => status === 401 || status === 403 ? "auth"
   : status === 400 || status === 404 || status === 422 ? "invalid-request" : "errored";
-
-// --- Synchronous: one Responses request per review ----------------------------------------------------------------
-
-export interface ReviewerOptions {
-  /** How the adapter waits before handing back a rate limit or server error, so the lane's one retry can succeed. */
-  sleep?: (ms: number) => Promise<void>;
-}
-
-export function responsesReviewer(reviewer: Reviewer, apiKey: string, fetchImpl: Fetch = fetch, options: ReviewerOptions = {}): ReviewProvider {
-  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
-  return {
-    async review(job: Job): Promise<Outcome> {
-      let response: Response;
-      try {
-        response = await fetchImpl(ENDPOINT, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify(responsesBody(reviewer, job)),
-          signal: AbortSignal.timeout(reviewer.timeoutMs),
-        });
-      } catch (error) {
-        // The request may have reached the service and run: what it was billed is unknown.
-        const timeout = error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError");
-        return { id: job.id, ok: false, kind: timeout ? "timeout" : "errored", message: timeout ? "The review timed out" : "The reviewer could not be reached", usage: null };
-      }
-      if (!response.ok) {
-        // Nothing from a failed request's body is kept. A 4xx refusal was not billed; a server error may have run.
-        await response.body?.cancel().catch(() => undefined);
-        const refused = response.status >= 400 && response.status < 500;
-        const kind = statusKind(response.status);
-        if (kind === "errored") {
-          // Rate limited or a server error: wait as asked, at most a minute, before the lane retries.
-          const after = Number(response.headers.get("retry-after"));
-          await sleep(Math.min(Number.isFinite(after) && after > 0 ? after * 1000 : 10_000, 60_000));
-        }
-        return { id: job.id, ok: false, kind, message: `The reviewer returned HTTP ${response.status}`, usage: refused ? NO_USAGE : null };
-      }
-      let body: ResponseBody;
-      try {
-        body = (await response.json()) as ResponseBody;
-        if (!body || typeof body !== "object") throw new Error("not an object");
-      } catch {
-        return { id: job.id, ok: false, kind: "invalid", message: "The reviewer's response was not JSON", usage: null };
-      }
-      if (!fromModel(body, reviewer.model)) return unknown(job.id, "mismatch", `The review did not come from ${reviewer.model}`);
-      if (!atEffort(body, reviewer.effort)) return unknown(job.id, "mismatch", `The review did not run at ${reviewer.effort} effort`);
-      return readResponse(job.id, body);
-    },
-  };
-}
 
 // --- Batch: one file of requests, one batch, results read once it has ended ----------------------------------------
 
@@ -230,7 +172,7 @@ export const BATCH_ENDED: ReadonlySet<string> = new Set(["completed", "expired",
 /** A batch id as OpenAI writes it. */
 export const BATCH_ID = /^batch_[A-Za-z0-9]{1,120}$/;
 /** A file id as OpenAI writes it. */
-const FILE_ID = /^file-[A-Za-z0-9_-]{1,120}$/;
+export const FILE_ID = /^file-[A-Za-z0-9_-]{1,120}$/;
 /** The endpoint every review request in a batch goes to. */
 export const BATCH_ENDPOINT = "/v1/responses";
 
@@ -314,7 +256,10 @@ export function fetchBatches(apiKey: string, fetchImpl: Fetch = fetch, timeoutMs
       body: JSON.stringify({ input_file_id: inputFile, endpoint: BATCH_ENDPOINT, completion_window: "24h", metadata }) }),
     retrieve: (id) => json(`/batches/${encodeURIComponent(id)}`),
     cancel: (id) => json(`/batches/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
-    content: async (fileId) => (await call(`/files/${encodeURIComponent(fileId)}/content`)).text(),
+    async content(fileId) {
+      if (!FILE_ID.test(fileId)) throw new OpenAIError(0);
+      return (await call(`/files/${encodeURIComponent(fileId)}/content`)).text();
+    },
   };
 }
 
