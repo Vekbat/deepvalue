@@ -1,0 +1,344 @@
+// =============================================================================
+// Every margin and every net debt a starting-assumption note gives for the DCF is the DCF's own figure, for every
+// operating company in the saved data (423 of the 500 on the Dec 18, 2026 snapshot; the other 77 are banks, insurers,
+// REITs and sums of the parts, which have no DCF of this kind).
+//
+// Caterpillar, Deere and GM consolidate a captive finance arm. Their DCF takes the arm's EBITDA out of every projected
+// year and nets the industrial business's own debt and cash (withFinanceArm and captiveDcf), so a note written on the
+// consolidated figures does not describe it. Their notes give the default DCF's own figures, say that the arm is taken
+// out, and call the consolidated figures consolidated.
+//
+// The expected values are the DCF engine's output, or worked here from the saved filings: never the note code's.
+// =============================================================================
+
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { WorkspaceData } from "@/components/workspace/WorkspaceProvider";
+import { toHistoricalFinancials } from "@/data/model";
+import { resolveDataSources } from "@/data/sources";
+import { hasSnapshot, UNIVERSE } from "@/data/universe";
+import type { DCFOutput } from "@/engines/dcf";
+import type { FieldNote } from "@/engines/shared/defaults";
+import { latest, type HistoricalFinancials } from "@/engines/shared/financials";
+import { buildWorkbook, DCF_ROW, SHEET } from "@/export/build";
+import { evaluateWorkbook } from "@/export/formulas";
+import { columnLetter, findSheet, shown } from "@/export/model";
+import { adjustedFinancials } from "@/workspace/adjustments";
+import type { CaptiveFigures } from "@/workspace/kinds/operating";
+import { evaluate, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
+import { peerFigures } from "@/workspace/peers";
+import { compsFor, precedentsFor } from "@/workspace/relative";
+import { dcfProjectionRows } from "@/workspace/tables/dcf";
+
+vi.mock("server-only", () => ({}));
+const { loadCompany } = await import("@/workspace/load");
+
+const M = 1_000_000;
+const CAPTIVES = ["CAT", "DE", "GM"] as const;
+
+interface Company {
+  ticker: string;
+  /** The statements the DCF runs on: as filed, with the starting EBITDA adjustments. */
+  financials: HistoricalFinancials;
+  inputs: WorkspaceInputs;
+  notes: string[];
+  fieldNotes: FieldNote[];
+  base: DCFOutput;
+  /** The net debt the base case's equity bridge takes off, in millions. */
+  netDebt: number;
+  hasArm: boolean;
+  /** For the captives only: the whole workspace, to export. */
+  workspace?: { data: WorkspaceData; results: WorkspaceResults };
+}
+
+const companies: Company[] = [];
+
+beforeAll(async () => {
+  const source = resolveDataSources({ DATA_MODE: "demo" });
+  for (const { ticker } of UNIVERSE.entries.filter(hasSnapshot)) {
+    const w = await loadCompany(ticker, source);
+    if (!w.ok) throw new Error(`${ticker} did not load: ${w.failure.kind}`);
+    if (w.kind !== "operating") continue;
+    const { company, quote, defaults: inputs, notes, fieldNotes } = w.data;
+    const financials = adjustedFinancials(toHistoricalFinancials(company), inputs.ebitdaAdjustments);
+    const results = evaluate(financials, quote, inputs);
+    companies.push({
+      ticker, financials, inputs, notes, fieldNotes,
+      base: results.dcf.base,
+      netDebt: results.dcfAssumptions.base.netDebt,
+      hasArm: results.financeArm != null,
+      ...(results.financeArm ? { workspace: { data: w.data, results } } : {}),
+    });
+  }
+}, 600_000);
+
+// ── Reading what a note attributes to the DCF ──────────────────────────────
+
+/** "1,324", "−7,575", "-5.2" as a number. */
+const num = (text: string): number => Number(text.replace(/[−–]/g, "-").replaceAll(",", ""));
+const decimalsOf = (text: string): number => text.split(".")[1]?.length ?? 0;
+const NUMBER = String.raw`[−-]?[\d,]+(?:\.\d+)?`;
+
+type Measure = "ebitdaMargin" | "ebitMargin" | "yearOneEbitda" | "netDebt";
+interface Claim {
+  measure: Measure;
+  /** The projected years it is claimed for. */
+  years: "first" | "last" | "every";
+  /** As printed: a margin in percent, an amount in millions. */
+  value: number;
+  /** The rounding the note printed it with, in the claim's own units. */
+  tolerance: number;
+}
+
+const claim = (measure: Measure, years: Claim["years"], printed: string): Claim => ({
+  measure, years, value: num(printed), tolerance: 0.5 * 10 ** -decimalsOf(printed) + 1e-9,
+});
+
+/**
+ * The margins a note attributes to the DCF's projection, or null when the note is not a shape this test knows: a new
+ * kind of margin note must be taught here before it can pass. A note that gives margins only for the past (a year left
+ * out, the twelve months set aside) or for the consolidated company, beside a DCF that takes a finance arm out, claims
+ * nothing about the DCF.
+ */
+function marginClaims(note: string): Claim[] | null {
+  let m: RegExpExecArray | null;
+  // The default DCF of a consolidated captive, as its note gives it.
+  if ((m = new RegExp(`^The default DCF's EBITDA margin runs from (${NUMBER})% in year one to (${NUMBER})% in the final year`).exec(note))) {
+    return [claim("ebitdaMargin", "first", m[1]!), claim("ebitdaMargin", "last", m[2]!)];
+  }
+  if ((m = new RegExp(`^The default DCF's EBITDA margin is (${NUMBER})% in every year`).exec(note))) return [claim("ebitdaMargin", "every", m[1]!)];
+  // The consolidated company's margins, beside the DCF's: nothing about the DCF itself.
+  if (note.startsWith("For the consolidated company, ")) return [];
+  if ((m = new RegExp(`^Margins start at the last twelve months' \\(EBITDA (${NUMBER})% of revenue\\) and move in equal steps to the \\d+-year average \\((${NUMBER})%\\) by the final year`).exec(note))) {
+    return [claim("ebitdaMargin", "first", m[1]!), claim("ebitdaMargin", "last", m[2]!)];
+  }
+  if ((m = new RegExp(`^Margins are (?:the last twelve months'|the latest year's) \\(EBITDA (${NUMBER})% of revenue\\)`).exec(note))) return [claim("ebitdaMargin", "every", m[1]!)];
+  if ((m = new RegExp(`(?:^M|, and m)argins are the \\d+-year average's \\(operating margin (${NUMBER})%\\)`).exec(note))) return [claim("ebitMargin", "every", m[1]!)];
+  if ((m = new RegExp(`^Year one's EBITDA of about (${NUMBER}) million \\(a (${NUMBER})% margin\\)`).exec(note))) {
+    return [claim("yearOneEbitda", "first", m[1]!), claim("ebitdaMargin", "first", m[2]!)];
+  }
+  if ((m = /^Operating income is not available for any recent year; margins are placeholders \((\d+)% EBITDA\)/.exec(note))) return [claim("ebitdaMargin", "every", m[1]!)];
+  // The past only: which years the margins are taken from, or a period left out of them.
+  if (/^Margins (?:and the cycle tests )?use FY\d{4} to FY\d{4}, leaving out /.test(note)) return [];
+  if (/^FY\d{4} \(EBITDA margin [−-]?\d+\.\d%\) is left out of the margins/.test(note)) return [];
+  if (/^The last twelve months' EBITDA margin of [−-]?\d+\.\d% is left out of the starting margin/.test(note)) return [];
+  return null;
+}
+
+/**
+ * The net debt a note attributes to the DCF's bridge, in millions, or null when it gives none. A note that speaks of
+ * net debt and gives an amount in millions must be a shape this test knows (`unknown`).
+ */
+function netDebtClaims(note: string, financials: HistoricalFinancials): { claims: Claim[]; unknown: boolean } {
+  const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  const cash = ((sheet?.cashAndCashEquivalents ?? 0) + (sheet?.shortTermInvestments ?? 0)) / M;
+  let m: RegExpExecArray | null;
+  if ((m = new RegExp(`^Net debt in the default DCF is (${NUMBER}) million`).exec(note))) return { claims: [claim("netDebt", "every", m[1]!)], unknown: false };
+  // Debt less the finance arm's receivables less cash and short-term investments: the arithmetic it states.
+  if ((m = new RegExp(`^Net debt is consolidated debt of (${NUMBER}) million less the finance arm's receivables of (${NUMBER}) million \\(.*?\\), less cash and short-term investments\\.`).exec(note))) {
+    return { claims: [{ measure: "netDebt", years: "every", value: num(m[1]!) - num(m[2]!) - cash, tolerance: 1 }], unknown: false };
+  }
+  // Long-term investments held against reserves are not cash: debt less cash and short-term investments only.
+  if (/net debt is debt less cash and short-term investments only/.test(note)) {
+    return { claims: [{ measure: "netDebt", years: "every", value: (sheet?.totalDebt ?? 0) / M - cash, tolerance: 0.5 }], unknown: false };
+  }
+  return { claims: [], unknown: /net debt/i.test(note) && new RegExp(`${NUMBER} million`).test(note) };
+}
+
+const pick = (base: DCFOutput, claimed: Claim): { label: string; values: number[] } | null => {
+  const years = base.projectedFinancials;
+  if (!years.length) return null;
+  const chosen = claimed.years === "first" ? [years[0]!] : claimed.years === "last" ? [years.at(-1)!] : years;
+  switch (claimed.measure) {
+    case "ebitdaMargin": return { label: "EBITDA margin, %", values: chosen.map((y) => y.ebitdaMargin * 100) };
+    case "ebitMargin": return { label: "EBIT margin, %", values: chosen.map((y) => y.ebitMargin * 100) };
+    case "yearOneEbitda": return { label: "year one's EBITDA, millions", values: chosen.map((y) => y.ebitda) };
+    case "netDebt": return null;
+  }
+};
+
+/** Each note's claims checked against the company's base-case DCF: the failures, in words. */
+function mismatches(c: Company): string[] {
+  const out: string[] = [];
+  const margins = new Set(c.fieldNotes.filter((n) => n.field === "margins").map((n) => n.message));
+  for (const note of c.notes) {
+    const isMargin = margins.has(note) || /margin/i.test(note);
+    const marginClaimed = isMargin ? marginClaims(note) : [];
+    if (marginClaimed === null) {
+      out.push(`${c.ticker}: margin note of an unknown shape: ${note.slice(0, 90)}`);
+      continue;
+    }
+    const debt = netDebtClaims(note, c.financials);
+    if (debt.unknown) out.push(`${c.ticker}: net debt note of an unknown shape: ${note.slice(0, 90)}`);
+    for (const claimed of [...marginClaimed, ...debt.claims]) {
+      if (!Number.isFinite(claimed.value)) {
+        out.push(`${c.ticker}: a note's ${claimed.measure} could not be read: ${note.slice(0, 90)}`);
+        continue;
+      }
+      if (claimed.measure === "netDebt") {
+        if (Math.abs(claimed.value - c.netDebt) > claimed.tolerance) {
+          out.push(`${c.ticker}: a note gives net debt of ${claimed.value.toFixed(0)} million; the DCF takes off ${c.netDebt.toFixed(0)} million`);
+        }
+        continue;
+      }
+      const actual = pick(c.base, claimed);
+      if (!actual) {
+        out.push(`${c.ticker}: a note gives a margin for a DCF with no projection`);
+        continue;
+      }
+      const off = actual.values.find((value) => Math.abs(value - claimed.value) > claimed.tolerance);
+      if (off !== undefined) {
+        out.push(`${c.ticker}: a note gives ${actual.label} ${claimed.value} (${claimed.years}); the DCF has ${off.toFixed(2)}`);
+      }
+    }
+  }
+  return out;
+}
+
+describe("the starting-assumption notes against the DCF they describe", () => {
+  it("reads every operating company in the saved data", () => {
+    expect(companies).toHaveLength(423);
+    expect(companies.filter((c) => c.hasArm).map((c) => c.ticker).sort()).toEqual([...CAPTIVES].sort());
+  });
+
+  it("gives, for every operating company, only margins and net debt that equal the DCF's own", () => {
+    const failures = companies.flatMap(mismatches);
+    expect(failures).toEqual([]);
+  });
+
+  it("reads a margin note for nearly every company, so the check above is not vacuous", () => {
+    const read = companies.filter((c) => c.notes.some((note) => (marginClaims(note) ?? []).length > 0));
+    expect(read.length).toBeGreaterThan(350);
+  });
+});
+
+// ── The three captives, worked from the saved filings ──────────────────────
+
+const lens = JSON.parse(readFileSync(new URL("../../src/data/reference/lens-figures.json", import.meta.url), "utf8")) as { captives: Record<string, CaptiveFigures> };
+const longDay = (iso: string): string =>
+  new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const millions = (x: number): string => Math.round(x / M).toLocaleString("en-US").replace("-", "−");
+
+describe.each(CAPTIVES)("%s's notes describe the DCF that takes its finance arm out", (ticker) => {
+  const of = () => companies.find((c) => c.ticker === ticker)!;
+  const figures = lens.captives[ticker]!;
+
+  it("gives the default DCF's net debt: the industrial business's own debt less its own cash, as filed", () => {
+    const c = of();
+    const sheet = c.financials.ltm.balanceSheet ?? latest(c.financials.annual.balanceSheets)!;
+    const debt = figures.industrialDebt.value;
+    const cash = figures.industrialCash
+      ? figures.industrialCash.value
+      : (sheet.cashAndCashEquivalents ?? 0) + (sheet.shortTermInvestments ?? 0) - figures.armCash!.value;
+    const notes = c.notes.filter((note) => /^Net debt/.test(note));
+    expect(notes).toHaveLength(1);
+    const note = notes[0]!;
+    expect(note).toMatch(new RegExp(`^Net debt in the default DCF is ${millions(debt - cash)} million`));
+    expect(Math.round((debt - cash) / M)).toBe(Math.round(c.netDebt));
+    expect(note).toContain(`debt of ${millions(debt)} million`);
+    expect(note).toContain(`cash of ${millions(cash)} million`);
+    // Traceable to the filing: each figure's form and filing date.
+    const filed = [...figures.industrialDebt.terms, ...(figures.industrialCash?.terms ?? [])].map((t) => `${t.figure.form} filed ${longDay(t.figure.filed)}`);
+    for (const where of new Set(filed)) expect(note).toContain(where);
+    if (figures.armCash) expect(note).toContain(`${figures.armCash.form} filed ${longDay(figures.armCash.filed)}`);
+    expect(note).toContain(`${figures.arm.short}'`);
+    expect(note).toMatch(/taken out/);
+    // The arithmetic on consolidated debt less the arm's receivables, which the DCF does not use, is gone, and so is
+    // the universe's note on consolidated debt.
+    expect(c.notes.join("\n")).not.toMatch(/receivables|Debt (?:and cash )?(?:is|are) the consolidated figure/);
+  });
+
+  it("gives the default DCF's margins: the consolidated cost assumptions less the arm's own EBITDA, a share of consolidated revenue", () => {
+    const c = of();
+    const revenue = (c.financials.ltm.incomeStatement?.revenue ?? latest(c.financials.annual.incomeStatements)!.revenue!) / M;
+    const armShare = figures.contribution.reduce((sum, line) => sum + line.value, 0) / M / revenue;
+    const s = c.inputs.shared;
+    const consolidated = s.cogsPercent.map((_, i) => 1 - s.cogsPercent[i]! - s.sgaPercent[i]! - s.rndPercent[i]! - s.otherOpexPercent[i]! - s.sbcPercent[i]!);
+    const dcf = consolidated.map((margin) => margin - armShare);
+    // The engine agrees with the arithmetic here.
+    c.base.projectedFinancials.forEach((year, i) => expect(year.ebitdaMargin).toBeCloseTo(dcf[i]!, 9));
+    const pct = (x: number) => (x * 100).toFixed(1);
+    const margins = c.fieldNotes.filter((n) => n.field === "margins").map((n) => n.message);
+    expect(margins.length).toBeGreaterThan(0);
+    const first = margins[0]!;
+    expect(first).toMatch(new RegExp(`^The default DCF's EBITDA margin runs from ${pct(dcf[0]!)}% in year one to ${pct(dcf.at(-1)!)}% in the final year`));
+    expect(first).toContain(`${figures.arm.short}'`);
+    expect(first).toContain(`${pct(armShare)}% of`);
+    expect(first).toMatch(/consolidated revenue/);
+    // The consolidated margins are named as the consolidated company's, and none is called the industrial business's.
+    expect(first).toContain(`For the consolidated company, margins start at the last twelve months' (EBITDA ${pct(consolidated[0]!)}% of revenue)`);
+    for (const note of margins.slice(1)) expect(note).toMatch(/^For the consolidated company, /);
+    expect(c.notes.join("\n")).not.toMatch(/industrial (?:business's )?(?:EBITDA )?margin/i);
+    // The same notes, in the list and beside the margin rows.
+    for (const note of margins) expect(c.notes).toContain(note);
+  });
+
+  it("says in the projection's formulas that the arm's EBITDA and D&A come out of every year", () => {
+    const c = of();
+    const { results } = c.workspace!;
+    const arm = results.financeArm!;
+    const formula = (rows: ReturnType<typeof dcfProjectionRows>["rows"], key: string) =>
+      (rows.find((row) => row.key === key)!.cells![0]!.source as { formula: string }).formula;
+    const { rows } = dcfProjectionRows(c.base, results.dcfAssumptions.base, null, arm);
+    expect(formula(rows, "ebitda")).toContain(`less ${figures.arm.short}'`);
+    expect(formula(rows, "ebitda")).toContain(`at ${(arm.ebitdaShare * 100).toFixed(1)}% of revenue each year`);
+    expect(formula(rows, "ebitdaMargin")).toMatch(/consolidated company's/);
+    expect(formula(rows, "da")).toContain(`at ${(arm.daShare * 100).toFixed(1)}% of revenue each year`);
+    // Without the arm, the formulas are the ordinary company's.
+    const plain = dcfProjectionRows(c.base, results.dcfAssumptions.base).rows;
+    expect(formula(plain, "ebitda")).toBe("Revenue less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation.");
+  });
+
+  it("exports the same notes, and a DCF sheet whose margins and net debt are the app's", () => {
+    const c = of();
+    const { data, results } = c.workspace!;
+    const price = data.quote?.price ?? null;
+    const subject = peerFigures(c.financials, data.company.identity.name, "LTM", price);
+    const build = (lens: WorkspaceData["lens"]) => {
+      const workbook = buildWorkbook({
+        appName: "DeepValue",
+        company: data.company,
+        quote: data.quote,
+        inputs: c.inputs,
+        defaults: c.inputs,
+        results,
+        lens,
+        subject,
+        comps: compsFor(subject, c.inputs, data.peerSeed ?? {}),
+        precedents: precedentsFor(subject, c.inputs.deals, price, c.inputs.investmentsAsCash),
+        notes: data.notes,
+        fieldNotes: data.fieldNotes,
+        referenceNotes: data.referenceNotes,
+        generatedOn: "2026-12-22",
+        savedData: true,
+      });
+      evaluateWorkbook(workbook);
+      return workbook;
+    };
+    const workbook = build(data.lens);
+    // Every note, word for word, in the Notes sheet.
+    const notes = [...findSheet(workbook, SHEET.notes).cells.values()].map((cell) => cell.value);
+    for (const note of c.notes) expect(notes).toContain(note);
+    // And the margin note beside the statements, as on the Financials tab.
+    const statements = [...findSheet(workbook, SHEET.financials).cells.values()].map((cell) => String(cell.value ?? ""));
+    const margin = data.fieldNotes.find((n) => n.field === "margins")!.message;
+    expect(statements.some((value) => value.includes(margin))).toBe(true);
+    // A held issuer's workbook leaves the valuation sheets out (Deere's, on the saved data): its DCF sheet is checked as
+    // it will be exported once the hold ends.
+    const held = data.lens?.filingHold != null;
+    expect(workbook.sheets.some((entry) => entry.name === SHEET.dcf)).toBe(!held);
+    const sheet = findSheet(held ? build({ ...data.lens!, filingHold: undefined }) : workbook, SHEET.dcf);
+    const s = c.inputs.shared;
+    c.base.projectedFinancials.forEach((year, i) => {
+      const column = columnLetter(4 + i);
+      expect(shown(sheet.cells.get(`${column}${DCF_ROW.ebitdaMargin}`)) as number).toBeCloseTo(year.ebitdaMargin, 9);
+      const consolidated = 1 - s.cogsPercent[i]! - s.sgaPercent[i]! - s.rndPercent[i]! - s.otherOpexPercent[i]! - s.sbcPercent[i]!;
+      expect(shown(sheet.cells.get(`${column}${DCF_ROW.baseMargin}`)) as number).toBeCloseTo(consolidated, 9);
+    });
+    expect(sheet.cells.get(`A${DCF_ROW.baseMargin}`)!.value).toMatch(/consolidated: before .+ EBITDA is taken out$/);
+    // The net debt the sheet takes off is the one the note gives.
+    expect(shown(sheet.cells.get(`C${DCF_ROW.netDebt}`)) as number).toBeCloseTo(c.netDebt, 6);
+    const debtNote = c.notes.find((note) => note.startsWith("Net debt in the default DCF is "))!;
+    expect(debtNote).toContain(`is ${Math.round(c.netDebt).toLocaleString("en-US").replace("-", "−")} million`);
+  });
+});

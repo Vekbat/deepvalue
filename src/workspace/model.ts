@@ -55,7 +55,7 @@ import {
 
 import { adjustedFinancials, classificationFinancials, defaultEbitdaAdjustments, type EbitdaAdjustments } from "./adjustments";
 import { industrialDebt, minorityClaim, shareCount, strategicHoldings, type ShareCount } from "./capital";
-import { armContribution, armInBridge, captiveDcf, captiveFiguresFor } from "./kinds/operating";
+import { armContribution, armInBridge, captiveDcf, captiveFiguresFor, possessive, type CaptiveFigures, type LensFiledFigure, type LensWorkedFigure } from "./kinds/operating";
 import { CAPTIVE_LBO_REASON, isCaptiveFinance, isConsolidatedCaptive } from "./lens";
 import { startingPeers } from "./peers";
 import { tape, term, type Term } from "./terms";
@@ -882,6 +882,56 @@ export function netDebtAsValued(
   return { value, formula, ...(terms ? { terms } : {}) };
 }
 
+/** A whole number of millions from dollars, with a true minus sign: "10,650", "−7,575". */
+const wholeMillions = (dollars: number): string => {
+  const shown = Math.round(dollars / MILLION);
+  return (shown < 0 ? "−" : "") + Math.abs(shown).toLocaleString("en-US");
+};
+
+/** Which filing a lens figure is from, for a reader: "10-Q filed Nov 4, 2026", or the arm's own where it files on its own. */
+const filingOf = (figure: LensFiledFigure, figures: CaptiveFigures): string =>
+  `${figure.cik === figures.arm.cik ? `${possessive(figures.arm.short)} ` : ""}${figure.form} filed ${longDay(figure.filed)}`;
+const filingsOf = (figure: LensWorkedFigure, figures: CaptiveFigures): string =>
+  [...new Set(figure.terms.map((t) => filingOf(t.figure, figures)))].join(" and ");
+
+/**
+ * The note on the net debt the default DCF's equity bridge takes off, written from the figures it takes. For a
+ * consolidated captive: the industrial business's own debt less its own cash (captiveDcf, the DcfSettings.netDebt it
+ * starts at), each with its filing, the finance arm's debt and cash taken out. For any other company whose finance
+ * arm's receivables come off its debt, that arithmetic (netDebtBasisFor). Null for every other company. "Default": an
+ * analyst may edit the figure in use, and the note stays true of the starting one.
+ */
+export function netDebtNote(
+  financials: HistoricalFinancials,
+  inputs: Pick<WorkspaceInputs, "investmentsAsCash"> & { dcf: Pick<DcfSettings, "netDebt" | "otherAdjustments" | "financeArm"> },
+): string | null {
+  const figures = inputs.dcf.financeArm ? captiveFiguresFor(inputs.dcf.financeArm.ticker) : null;
+  if (!figures) return netDebtBasisFor(financials)?.replace(/^Starting value: /, "Net debt is ") ?? null;
+  const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
+  const onSheet = { cash: finite(sheet?.cashAndCashEquivalents), shortTermInvestments: sheet?.shortTermInvestments ?? null, date: sheet?.date ?? null };
+  const own = captiveDcf(figures, onSheet);
+  // The DCF's own figure: what its bridge takes off (netDebtAsValued), long-term investments counted as cash with it.
+  const { value } = netDebtAsValued(financials, inputs);
+  const investments = inputs.investmentsAsCash ? inputs.dcf.otherAdjustments : 0;
+  const counted = Math.abs(investments) > 0.05;
+  const ties = Math.abs(own.netDebt / MILLION - investments - value) < 0.5;
+  const arm = figures.arm.short;
+  const debt = `debt of ${wholeMillions(own.debt)} million (${figures.industrialDebt.label}, ${filingsOf(figures.industrialDebt, figures)})`;
+  const sti = finite(onSheet.shortTermInvestments);
+  const cash = figures.industrialCash
+    ? `cash of ${wholeMillions(own.cash)} million (${figures.industrialCash.label}, ${filingsOf(figures.industrialCash, figures)})`
+    : `cash of ${wholeMillions(own.cash)} million (cash of ${wholeMillions(onSheet.cash)} million${sti ? ` and short-term investments of ${wholeMillions(sti)} million` : ""}${
+        onSheet.date ? ` on the ${longDay(onSheet.date)} balance sheet` : ""
+      }, less ${possessive(arm)} own ${wholeMillions(figures.armCash?.value ?? 0)} million${
+        figures.armCash ? ` from ${figures.armCash.cik === figures.arm.cik ? "its" : "the"} ${figures.armCash.form} filed ${longDay(figures.armCash.filed)}` : ""
+      })`;
+  // Worked out only while the figures give the DCF's: at the starting assumptions they always do.
+  const worked = ties
+    ? `the industrial business's own ${debt} less its own ${cash}${counted ? `, and long-term investments of ${wholeMillions(investments * MILLION)} million counted as cash` : ""}`
+    : "the industrial business's own debt less its own cash";
+  return `Net debt in the default DCF is ${wholeMillions(value * MILLION)} million${value < 0 ? " (net cash)" : ""}: ${worked}. ${possessive(arm)} debt and cash are taken out: its borrowing funds its lending, and the DCF adds ${arm} at its price to book below enterprise value instead.`;
+}
+
 /** For a company whose finance arm's receivables are taken off its debt: how, in words. Null otherwise. */
 export function netDebtBasisFor(financials: HistoricalFinancials): string | null {
   const sheet = financials.ltm.balanceSheet ?? latest(financials.annual.balanceSheets);
@@ -1123,7 +1173,52 @@ export function defaultInputs(
     ebitdaBeforeStockComp: false,
   };
   inputs.deal = sizeForForecast(adjusted, inputs);
+  // A consolidated captive's DCF takes its finance arm's EBITDA out of every projected year: the margin notes, written on
+  // the consolidated cost assumptions, are given the margins the default DCF itself projects (captiveMarginNotes).
+  if (dcf.financeArm) {
+    const { historicals } = dcfHistoricalsFor(adjusted, quote, inputs);
+    const assumptions = dcfAssumptionsFor(inputs, historicals, "base");
+    const arm = financeArmDcf(inputs.dcf, historicals, assumptions);
+    if (arm) captiveMarginNotes(notes, fieldNotes, calculateDCF(historicals, assumptions), arm);
+  }
   return { inputs, notes, fieldNotes };
+}
+
+/** "Margins start at" → "margins start at"; a name such as "FY2022" or "EBITDA" keeps its capitals. */
+const lowerFirstWord = (text: string): string => text.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase());
+
+/**
+ * A consolidated captive's margin notes, as its DCF uses them. The operating defaults write them on the consolidated cost
+ * assumptions; the DCF takes the finance arm's EBITDA out of every projected year (withFinanceArm), so the margins it
+ * projects are lower by the arm's share of revenue. The first margin note opens with the default DCF's own margins, read
+ * from its base-case projection, and says the arm is taken out; every margin note then gives its figures as the
+ * consolidated company's. Every one of these margins divides by consolidated revenue, the arm's included, so none is the
+ * industrial business's own margin. "Default": an analyst may edit the assumptions in use, and the note stays true of
+ * the starting ones. Rewritten in place, in the notes and the field notes alike.
+ */
+function captiveMarginNotes(notes: string[], fieldNotes: FieldNote[], dcf: DCFOutput, arm: FinanceArmDcf): void {
+  const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
+  const years = dcf.projectedFinancials;
+  const first = years[0] ? pct(years[0].ebitdaMargin) : null;
+  const path = first === null ? null
+    : years.every((year) => pct(year.ebitdaMargin) === first) ? `is ${first} in every year`
+    : `runs from ${first} in year one to ${pct(years.at(-1)!.ebitdaMargin)} in the final year`;
+  const taken = `takes ${possessive(arm.arm)} own EBITDA out of every projected year, at ${pct(arm.ebitdaShare)} of`;
+  const lead = path
+    ? `The default DCF's EBITDA margin ${path}, a share of consolidated revenue, ${possessive(arm.arm)} included: the DCF ${taken} that revenue, so its cash flows are the industrial business's alone.`
+    : `The default DCF ${taken} consolidated revenue, so its cash flows are the industrial business's alone.`;
+  const margins = fieldNotes.filter((note) => note.field === "margins");
+  if (!margins.length) {
+    notes.push(lead);
+    fieldNotes.push({ field: "margins", message: lead });
+    return;
+  }
+  margins.forEach((note, i) => {
+    const message = `${i === 0 ? `${lead} ` : ""}For the consolidated company, ${lowerFirstWord(note.message)}`;
+    const at = notes.indexOf(note.message);
+    if (at >= 0) notes[at] = message;
+    fieldNotes[fieldNotes.indexOf(note)] = { ...note, message };
+  });
 }
 
 /** Test only the initial base case. Do not resize on edits or refinance a

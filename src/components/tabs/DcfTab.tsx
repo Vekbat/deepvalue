@@ -62,7 +62,7 @@ export function DcfTab() {
       const o = r.dcf[i.activeCase];
       return {
         summary: dcfSummaryRows(r, marketPrice, i),
-        projection: dcfProjectionRows(o, r.dcfAssumptions[i.activeCase], projectionStart(company)),
+        projection: dcfProjectionRows(o, r.dcfAssumptions[i.activeCase], projectionStart(company), r.financeArm ?? null),
         wacc: waccRows(i, defaults, o, industry, edit),
         terminal: terminalRows(i, defaults, o, edit),
         growthGrid: sensitivityRows(o.sensitivityWACCvsTerminalGrowth, "percent", "Value per share at this WACC and terminal growth rate, with the other assumptions unchanged."),

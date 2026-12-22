@@ -9,7 +9,8 @@ import { VALUATION_CASES, type ValuationCase } from "@/engines/shared/defaults";
 import { riskFreeBond } from "@/data/reference/local";
 import { risklessLocalRate } from "@/data/reference";
 import { displayCurrency, longDate, multiple, percent, perShare, projectionYearLabel, type FigureKind, moneyMillions, moneyUnit } from "@/workspace/format";
-import { EBITDA_COVER_FLOOR, LOW_LEVERAGE, NET_CASH_RATING, type DcfSettings, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
+import { EBITDA_COVER_FLOOR, LOW_LEVERAGE, NET_CASH_RATING, type DcfSettings, type FinanceArmDcf, type WorkspaceInputs, type WorkspaceResults } from "@/workspace/model";
+import { possessive } from "@/workspace/kinds/operating";
 import { setDcfSetting } from "@/workspace/store";
 import { tape, term, type Term } from "@/workspace/terms";
 
@@ -143,8 +144,16 @@ export function dcfSummaryRows(
   return { columns: caseColumns, rows };
 }
 
-/** The projection that produces the cash flows, year by year, for one case. */
-export function dcfProjectionRows(output: DCFOutput, assumptions: DCFAssumptions, startsAt: string | null = null): { columns: SheetColumn[]; rows: SheetRow[] } {
+/**
+ * The projection that produces the cash flows, year by year, for one case. For a consolidated captive (`arm`, the
+ * results' financeArm) the formulas say what the DCF takes out of each year: the finance arm's EBITDA and D&A.
+ */
+export function dcfProjectionRows(
+  output: DCFOutput,
+  assumptions: DCFAssumptions,
+  startsAt: string | null = null,
+  arm: FinanceArmDcf | null = null,
+): { columns: SheetColumn[]; rows: SheetRow[] } {
   const years = output.projectedFinancials;
   const columns: SheetColumn[] = years.map((year, i) => ({ key: String(year.year), label: projectionYearLabel(i, year.year - i - 1, startsAt), projected: true }));
   const row = (
@@ -162,9 +171,15 @@ export function dcfProjectionRows(output: DCFOutput, assumptions: DCFAssumptions
     rows: [
       row("revenue", "Revenue", (y) => y.revenue, "millions", "Prior-year revenue × (1 + growth)."),
       row("growth", "Growth", (y) => y.revenueGrowthRate, "percent", "The revenue growth assumption for the year.", "ratio"),
-      row("ebitda", "EBITDA", (y) => y.ebitda, "millions", "Revenue less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation.", "total"),
-      row("ebitdaMargin", "EBITDA margin", (y) => y.ebitdaMargin, "percent", "EBITDA ÷ revenue.", "ratio"),
-      row("da", "Less: depreciation and amortization", (y) => y.da, "millions", "Revenue × D&A as a share of revenue."),
+      row("ebitda", "EBITDA", (y) => y.ebitda, "millions", arm
+        ? `Revenue less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation, less ${possessive(arm.arm)} own EBITDA at ${percent(arm.ebitdaShare)} of revenue each year: taken out so that the cash flows are the industrial business's alone.`
+        : "Revenue less cost of revenue, SG&A, R&D, other operating costs and stock-based compensation.", "total"),
+      row("ebitdaMargin", "EBITDA margin", (y) => y.ebitdaMargin, "percent", arm
+        ? `EBITDA ÷ revenue. Revenue is the consolidated company's, ${possessive(arm.arm)} included, so this is not the industrial business's own margin.`
+        : "EBITDA ÷ revenue.", "ratio"),
+      row("da", "Less: depreciation and amortization", (y) => y.da, "millions", arm
+        ? `Revenue × D&A as a share of revenue, less ${possessive(arm.arm)} own D&A at ${percent(arm.daShare)} of revenue each year, never below zero.`
+        : "Revenue × D&A as a share of revenue."),
       row("ebit", "EBIT", (y) => y.ebit, "millions", "EBITDA − depreciation and amortization.", "total"),
       row("taxes", "Less: taxes on EBIT", (y) => y.ebit - y.nopat, "millions", "Tax on positive EBIT only. No refund or deferred tax benefit is assumed for an operating loss."),
       row("nopat", "Net operating profit after tax", (y) => y.nopat, "millions", "EBIT less modeled operating taxes."),
