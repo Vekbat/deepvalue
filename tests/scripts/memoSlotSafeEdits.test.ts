@@ -89,6 +89,13 @@ describe("a deletion", () => {
   ])("fails where it limits, denies or answers what stays: %s", (gone) => {
     for (const before of ["The price is justified.", FACT]) expect(drop(before, gone).outcome).toBe("failed");
   });
+  it.each([
+    "We treat the result as a sensitivity check.", "The base case gives {dcf.value.base} a share, so we treat it only as a sensitivity check.", "Our side leans on the years beyond the forecast.",
+    "The support for the price depends on which measure is chosen.", "The base case gives {dcf.value.base} a share, a result that leans on distant cash flows.", "The cash flows are a sensitivity check.",
+    "A result built that way should not override the peer multiples.", "A reader can argue that the cash flows are too bleak.", "The strongest objection is the peer group.",
+  ])("fails between figures where it says how far the evidence goes, or whose argument follows: %s", (gone) => {
+    expect(drop(FACT, gone, FACT_TOO).outcome).toBe("failed");
+  });
   it("fails beside a sentence that states no figure, for nothing shows the two do not bear on each other", () => {
     expect(drop("The price is justified.", "The cash flows are thinner.").outcome).toBe("failed");
     expect(settle(withParagraph(`The cash flows are thinner. The price is justified. ${FACT}`), ["s3.p2.1", null]).outcome).toBe("failed");
@@ -99,7 +106,7 @@ describe("a deletion", () => {
   });
   it("by code is held to more: only a statement of figures that limits nothing", () => {
     const swap = (old: string, next: string) => settle(withParagraph(`${FACT} ${old} ${FACT_TOO}`), ["s3.p2.2", next]).outcome;
-    expect(swap("The base case gives {dcf.value.base} a share, which is the value we use.", "The base case gives {dcf.value.base} a share.")).toBe("edited");
+    expect(swap("The base case gives {dcf.value.base} a share, which is the middle case.", "The base case gives {dcf.value.base} a share.")).toBe("edited");
     expect(swap("The forecast describes one scenario for the business.", "The forecast describes the business.")).toBe("failed");
     expect(swap("The base case gives {dcf.value.base} a share, though the range is wide.", "The base case gives {dcf.value.base} a share.")).toBe("failed");
   });

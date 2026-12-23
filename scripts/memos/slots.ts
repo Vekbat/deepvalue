@@ -752,6 +752,17 @@ const POINTS_AT = new RegExp(String.raw`^(?:(?!\b(?:and|but|which|that|if|when|b
 const CONNECTS = /^(?:but|yet|still|however|even|only|except\w*|although|though|while|whereas|nonetheless|nevertheless|instead|conversely|otherwise|unless|if|on the (?:other hand|contrary)|by contrast|in contrast|that said|not|nor|rather|at least)\b|,\s*(?:however|though|nonetheless|nevertheless|instead)\b|\bexceptions?\b/i;
 /** The memo's own view or a claim it made, by name. */
 const NAMES_A_CLAIM = /\b(?:the|our) (?:view|case|claim|conclusion|argument|answer|verdict|reading|judg?ement|finding|thesis|call|point|position|side|picture|disagreement|gap|dispute|difference|support)\b/i;
+/**
+ * How far the evidence goes, for whom and on what: the memo in its own voice ("so we treat it as a sensitivity check"), what
+ * a result hangs on, how much it is worth as evidence, or whose argument follows. Each limits text it need not stand beside,
+ * a figure's included. "Our base case ends at {F1}" is the model's figure and no such voice.
+ */
+const WEIGHS = new RegExp([
+  String.raw`\bwe\b(?!\s+(?:assume|model|forecast)\b)|\b(?:our|us)\b(?!\s+(?:base|upside|downside|dcf|forecast|cash|first|final|other|assumptions?)\b)`,
+  String.raw`\b(?:turns?|depends?|depending|hinges?|rests?|leans?|rel(?:y|ies))\s+(?:\w+ ){0,3}(?:up)?on\b`,
+  String.raw`\b(?:sensitivity|fragile|reliab\w*|trust\w*|weigh\w*|caution\w*|check|guide|proof|reference|evidence|anchor|basis)\b`,
+  String.raw`\b(?:objections?|rebut\w*|counter\w*|critics?|s[ck]eptics?|bulls?|bears?|opponents?|optimists?|opposing|case against|a (?:reader|holder|buyer|investor) (?:who|can|could|may|might))\b`,
+].join("|"), "i");
 const TAKES_SIDE = /\bwe\b(?:\s+[\w'’]+){0,4}?\s+(?:side|prefer|favou?r|weigh|trust|reject|discount|disagree|outweigh|back|stand|keep our)\b|\b(?:less|more|little|no|most) weight\b|\bour (?:view|preference|judg?ement) (?:is|stays|remains|holds)\b/i;
 
 /** The other side's case, put by the memo: "the strongest case against us is ...". Taking it out leaves the memo's own view. */
@@ -792,6 +803,7 @@ function answers(s: Sentence, before: Sentence | null, sameParagraph: boolean): 
 
 /**
  * Why a sentence cannot go, or null. It may go where it says nothing of what stays:
+ * - It says nothing of how far the evidence goes (`WEIGHS`), with or without a figure.
  * - It limits, denies or doubts nothing, but for what hangs on its own "whether" or "which". A plain statement of figures
  *   may ("{F1}, below the median but inside the range"), unless it names the memo's view or refers back.
  * - It does not refer back to the sentence before it, if that one stays, except to add a figure to it.
@@ -802,8 +814,10 @@ function answers(s: Sentence, before: Sentence | null, sameParagraph: boolean): 
 function heldBy(s: Sentence, prior: Sentence | null, beside: (Sentence | null | undefined)[], byCode: boolean): string | null {
   // "This company" and "this price" name what the memo is about, not a sentence in it.
   const text = s.reading.text.replace(/\b(?:this|that) (company|business|price|share price|filing)\b/gi, "the $1");
-  const own = text.replace(/\b(?:whether|which|that|who|because)\b[^,;:]*/gi, " ");
+  // "A result built that way should not count": this "that" opens no clause, and hides no "not".
+  const own = text.replace(/\b(?:whether|which|who|because|that(?= (?:the|a|an|our|its|their|neither|it|they|each|every|no)\b)|(?<=\b(?:is|are|was|were) )that)\b[^,;:]*/gi, " ");
   const figure = s.reading.slots.length > 0;
+  if (WEIGHS.test(text)) return "it says how far the evidence goes, or whose argument it is, and what stays may need that";
   if (CONNECTS.test(own) || (limits(own) && (!figure || NAMES_A_CLAIM.test(own)))) return "it limits or denies something, which may be what stays";
   if (prior && (LEANS_BACK.test(text) || POINTS_AT.test(text) || LEANS_LOOSELY.test(text)) && (!figure || limits(text) || HEDGES.test(text))) return "it speaks of the sentence before it, which stays";
   if (byCode && (!figure || limits(text))) return "the reviewer asked for a narrower sentence, and nothing shows the memo can do without it";
