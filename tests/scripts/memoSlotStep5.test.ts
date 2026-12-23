@@ -162,7 +162,7 @@ describe("a saved verdict replayed through today's settle step", () => {
   const text = withParagraph("The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}. The forecast describes one scenario for the business.");
   const result = checkAnswer(amat, text);
   const old = `Instructions of an earlier version.\n${slotReviewMessage(amat, result)}`;
-  const verdict = { verdict: "edits", rules: [6], reasons: ["Not needed."], edits: [{ id: "s3.p2.2", action: "delete", text: null }] };
+  const verdict = { verdict: "edits", rules: [6], reasons: ["Not needed."], edits: [{ id: "s3.p2.1", action: "delete", text: null }] };
   it("reads the sentences back, and settles as a fresh answer would", () => {
     expect(result.problems).toEqual([]);
     expect(askedAbout(old).map((s) => s.id)).toEqual(result.sentences.map((s) => s.id));

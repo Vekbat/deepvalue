@@ -96,12 +96,12 @@ describe("a deletion", () => {
   ])("fails between figures where it says how far the evidence goes, or whose argument follows: %s", (gone) => {
     expect(drop(FACT, gone, FACT_TOO).outcome).toBe("failed");
   });
-  it("fails beside a sentence that states no figure, for nothing shows the two do not bear on each other", () => {
-    expect(drop("The price is justified.", "The cash flows are thinner.").outcome).toBe("failed");
-    expect(settle(withParagraph(`The cash flows are thinner. The price is justified. ${FACT}`), ["s3.p2.1", null]).outcome).toBe("failed");
+  // No list of words ever holds the last of these: a judgement can limit another in any words, and from any distance.
+  it.each(["The upside on earnings is small.", "The cash flows are thinner.", "One measure out of four says so.", "The forecast describes one scenario for the business."])("fails where it states no figure, whatever stands beside it: %s", (gone) => {
+    for (const before of ["The price is justified.", FACT]) expect(drop(before, gone, FACT_TOO).outcome).toBe("failed");
   });
-  it("passes between figures, and where it only adds one", () => {
-    expect(drop(FACT, "The forecast describes one scenario for the business.", FACT_TOO)).toMatchObject({ outcome: "edited", automatic: [] });
+  it("passes where it only states a figure", () => {
+    expect(drop(FACT, "The downside case gives {dcf.value.downside} a share.", FACT_TOO)).toMatchObject({ outcome: "edited", automatic: [] });
     expect(drop(FACT, "It also sits above the base case's {dcf.value.base}.", FACT_TOO)).toMatchObject({ outcome: "edited", automatic: [] });
   });
   it("by code is held to more: only a statement of figures that limits nothing", () => {
@@ -111,8 +111,8 @@ describe("a deletion", () => {
     expect(swap("The base case gives {dcf.value.base} a share, though the range is wide.", "The base case gives {dcf.value.base} a share.")).toBe("failed");
   });
   it("of a premise takes a sentence that leans on it only where that one could go by itself", () => {
-    const both = (leaning: string) => settle(withParagraph(`${FACT} The forecast assumes margins will recover. ${leaning}`), ["s3.p2.2", null]).outcome;
-    expect(both("It gives {dcf.value.base} a share.")).toBe("edited");
+    const both = (leaning: string) => settle(withParagraph(`${FACT} The downside case gives {dcf.value.downside} a share. ${leaning}`), ["s3.p2.2", null]).outcome;
+    expect(both("It is below the base case's {dcf.value.base}.")).toBe("edited");
     expect(both("It holds only on peer multiples.")).toBe("failed");
   });
 });

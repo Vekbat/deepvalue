@@ -243,7 +243,7 @@ describe("the reviewer's answer", () => {
 describe("one memo from request to publishable text", () => {
   it("drafts, retries once with what blocked, reviews once and checks the edited memo", async () => {
     const first: SlotDraft = { ...host, headline: "The price asks for a different business." };
-    const second = withParagraph(`The fade is a deliberately cautious judgment. ${host.sections[1]!.paragraphs[1]}`, 1, 1);
+    const second = withParagraph(`The base case ends at a deliberately cautious EBITDA margin of {F17}. ${host.sections[1]!.paragraphs[1]}`, 1, 1);
     const api = writer((user) => (user.includes("Your earlier draft did not pass") ? second : first));
     const a1 = checkAnswer(subject, await api.draft(draftJob("m001-a1", subject)));
     expect(a1.problems.map((p) => p.rule)).toEqual(["headline"]);

@@ -113,7 +113,7 @@ describe("12. what a deletion leaves behind", () => {
     expect(settle(withParagraph(`${OTHER} Still, the next filing is the first test of it. The price is above every DCF case.`), ["s3.p2.2", null]).outcome).toBe("failed");
   });
 
-  const premise = "The forecast assumes margins will recover.";
+  const premise = "The forecast assumes margins will recover to {F17}.";
   const open = (second: string) => { const draft = withParagraph(second); draft.sections[2]!.paragraphs[0] += ` ${premise}`; return draft; };
   const last = checkSlotDraft(open(OTHER), AMAT).sentences.filter((s) => s.id.startsWith("s3.p1.")).at(-1)!.id;
   it.each<[string, SlotDraft, Edit, gone: string]>([

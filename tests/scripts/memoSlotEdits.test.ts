@@ -88,7 +88,7 @@ describe("a replacement cannot turn its sentence round", () => {
 });
 
 describe("what an edit leaves behind", () => {
-  const premise = "The forecast assumes margins will recover.";
+  const premise = "The forecast assumes margins will recover to {F17}.";
   const FACT = "The base-case DCF value per share is {F23}.";
   it.each(["The price depends on it.", "The price needs it.", "The price requires that recovery.", "The price rests on that.", "The whole case leans on them too."])("cannot stand without its premise: %s", (leaning) => {
     const after = settle(withParagraph(`${FACT} ${premise} ${leaning} ${OTHER}`), ["s3.p2.2", null]);
@@ -111,7 +111,8 @@ describe("what an edit leaves behind", () => {
       expect(said(after)).not.toContain(rendered(bare));
     });
     it("stays where it names itself, where what is left before it does, or where it is a value a share", () => {
-      for (const kept of [[premise, margin], [premise, margin, bare], [premise, "Our base case gives {dcf.value.base} a share."]]) {
+      const other = "The downside case gives {dcf.value.downside} a share.";
+      for (const kept of [[other, margin], [other, margin, bare], [other, "Our base case gives {dcf.value.base} a share."]]) {
         const after = at(...kept);
         expect(after).toMatchObject({ outcome: "edited", automatic: [] });
       }

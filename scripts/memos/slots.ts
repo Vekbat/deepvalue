@@ -802,26 +802,24 @@ function answers(s: Sentence, before: Sentence | null, sameParagraph: boolean): 
 }
 
 /**
- * Why a sentence cannot go, or null. It may go where it says nothing of what stays:
- * - It says nothing of how far the evidence goes (`WEIGHS`), with or without a figure.
- * - It limits, denies or doubts nothing, but for what hangs on its own "whether" or "which". A plain statement of figures
- *   may ("{F1}, below the median but inside the range"), unless it names the memo's view or refers back.
+ * Why a sentence cannot go, or null. Only a plain statement of figures may:
+ * - It states a figure. A judgement can limit another in any words and from any paragraph ("The upside on earnings is
+ *   small"), and no list of them ends. A figure is checked on its own.
+ * - It says nothing of how far the evidence goes (`WEIGHS`), and names no claim of the memo's to limit or deny it. A
+ *   comparison may hold a "but" of its own ("{F1}, below the median but inside the range").
  * - It does not refer back to the sentence before it, if that one stays, except to add a figure to it.
- * - It states a figure, or its neighbours do. A figure is checked on its own, so nothing beside it can have limited it;
- *   of two judgements side by side nobody can say that. "The shares are far from cheap. The price is justified."
- * Where code takes it out and the reviewer did not ask, it must state a figure and hold no such word at all.
+ * Where code takes it out and the reviewer did not ask, it holds no word that limits at all.
  */
-function heldBy(s: Sentence, prior: Sentence | null, beside: (Sentence | null | undefined)[], byCode: boolean): string | null {
+function heldBy(s: Sentence, prior: Sentence | null, byCode: boolean): string | null {
+  if (!s.reading.slots.length) return "it states no figure, and nothing shows that what stays can do without it";
   // "This company" and "this price" name what the memo is about, not a sentence in it.
   const text = s.reading.text.replace(/\b(?:this|that) (company|business|price|share price|filing)\b/gi, "the $1");
   // "A result built that way should not count": this "that" opens no clause, and hides no "not".
   const own = text.replace(/\b(?:whether|which|who|because|that(?= (?:the|a|an|our|its|their|neither|it|they|each|every|no)\b)|(?<=\b(?:is|are|was|were) )that)\b[^,;:]*/gi, " ");
-  const figure = s.reading.slots.length > 0;
   if (WEIGHS.test(text)) return "it says how far the evidence goes, or whose argument it is, and what stays may need that";
-  if (CONNECTS.test(own) || (limits(own) && (!figure || NAMES_A_CLAIM.test(own)))) return "it limits or denies something, which may be what stays";
-  if (prior && (LEANS_BACK.test(text) || POINTS_AT.test(text) || LEANS_LOOSELY.test(text)) && (!figure || limits(text) || HEDGES.test(text))) return "it speaks of the sentence before it, which stays";
-  if (byCode && (!figure || limits(text))) return "the reviewer asked for a narrower sentence, and nothing shows the memo can do without it";
-  if (!figure && beside.some((x) => x && !x.locked && !x.reading.slots.length)) return "the sentence beside it states no figure either, and one may limit the other";
+  if (CONNECTS.test(own) || (limits(own) && NAMES_A_CLAIM.test(own))) return "it limits or denies something, which may be what stays";
+  if (prior && (LEANS_BACK.test(text) || POINTS_AT.test(text) || LEANS_LOOSELY.test(text)) && (limits(text) || HEDGES.test(text))) return "it speaks of the sentence before it, which stays";
+  if (byCode && limits(text)) return "the reviewer asked for a narrower sentence, and nothing shows the memo can do without it";
   return null;
 }
 
@@ -870,8 +868,8 @@ export type EditedResult = SlotResult & { automatic: AutomaticDeletion[] };
 
 /**
  * Applies the reviewer's edits to a saved memo and checks the result as a draft. Edits are made on the slotted text, by
- * sentence. A replacement is its sentence less a clause at the end (`unsafeCut`); a deletion takes a sentence that says
- * nothing of what stays (`heldBy`). Anything else fails the memo, which comes first in the next run: a claim published
+ * sentence. A replacement is its sentence less a clause at the end (`unsafeCut`); a deletion takes a plain statement of
+ * figures (`heldBy`). Anything else fails the memo, which comes first in the next run: a claim published
  * without its limit is worse than no memo. What code printed is not editable.
  *
  * Two edits that cannot stand as given have a safe answer. A refused replacement of a statement of figures that limits
@@ -934,7 +932,7 @@ export function applyEdits(keyed: KeyedMemo, edits: readonly SlotEdit[], e: Memo
         const here = (x: Sentence | null | undefined) => (x && left(x) && !refused.has(x.id) ? x : null);
         /** The sentence this one may speak of: the one right before it, or what heads it. */
         const prior = i ? here(list[i - 1]) : second ? before : here(parts[n - 1]?.list[0]);
-        const held = (x: Sentence, byCode: boolean) => (answers(s, before, near !== null) ? "it answers what stays before it, or says which side the memo takes" : heldBy(x, prior, [list.slice(0, i).reverse().find(here), list.slice(i + 1).find(here)], byCode));
+        const held = (x: Sentence, byCode: boolean) => (answers(s, before, near !== null) ? "it answers what stays before it, or says which side the memo takes" : heldBy(x, prior, byCode));
         const remove = (why: string, now = s) => {
           const kept = held(now, true);
           if (kept) no(s.id, `${why} Deleting it is not safe either: ${kept}.`);

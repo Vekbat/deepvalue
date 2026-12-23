@@ -234,19 +234,19 @@ describe("shape, length and what is refused before anything parses it (decision 
     expect(rules(checkSlotDraft(long, AMAT))).toEqual(["length"]);
     // A saved memo may be shorter: a reviewer's deletions cost nobody a retry.
     const without = (...ids: string[]) => applyEdits(checkSlotDraft(host, AMAT).keyed!, ids.map((id) => ({ id, action: "delete" as const })), AMAT);
-    const cut = without("s3.p2.3", "s2.p2.1", "s1.p2.3");
+    const cut = without("s3.p2.2", "s2.p2.1");
     expect(cut.words!).toBeLessThan(SLOT_SHAPE.minWords);
     expect(cut.problems).toEqual([]);
     expect(shapeProblems(cut.memo!)).toEqual([]);
     // The two floors: 300 words in a draft's paragraphs, 240 in what a review leaves, and both checkers count them alike.
     expect([SHAPE.minWords, EDITED_SHAPE.words]).toEqual([300, 240]);
     const body = (r: SlotResult) => r.memo!.sections.flatMap((x) => x.paragraphs).join(" ").split(/\s+/).length;
-    const between = without("s1.p2.3", "s2.p2.1", "s3.p2.2");
+    const between = without("s1.p1.2", "s2.p2.1", "s3.p2.2");
     expect(body(between)).toBeLessThan(SHAPE.minWords);
     expect(body(between)).toBeGreaterThanOrEqual(EDITED_SHAPE.words);
     expect(between.problems).toEqual([]);
     expect(shapeProblems(between.memo!)).not.toEqual([]);
-    const under = without("s1.p1.2", "s1.p2.2", "s2.p1.2", "s3.p1.3", "s3.p2.3");
+    const under = without("s1.p1.2", "s2.p1.2", "s2.p2.1", "s3.p1.3", "s3.p2.2", "s3.p2.3");
     expect(body(under)).toBeLessThan(EDITED_SHAPE.words);
     expect(under.problems.map((p) => p.rule)).toEqual(["length"]);
     expect(under.problems[0]!.detail).toBe(`${shapeProblems(under.memo!, EDITED_SHAPE)[0]}.`);
