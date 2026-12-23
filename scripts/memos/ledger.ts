@@ -131,8 +131,8 @@ export function mayHaveSpent(job: LaneJob | undefined, paidSteps: readonly strin
 
 export class LedgerError extends Error {}
 
-/** One settle record: the run and attempt that wrote it, the run, attempt and batch it settles, and the amount in cents. */
-export interface Settle { by: number; byAttempt: number; run: number; attempt: number; batch: string | null; cents: number }
+/** One settle record: its name, the run and attempt that wrote it, the run, attempt and batch it settles, and the amount in cents. */
+export interface Settle { name: string; by: number; byAttempt: number; run: number; attempt: number; batch: string | null; cents: number }
 
 /**
  * The settle records, read only from runs of this repository's workflow on main, each listed under the run that
@@ -150,7 +150,7 @@ export function settlements(runs: readonly LedgerRun[], spec: LedgerSpec = MEMO_
       if (Number(by) !== run.id) throw new LedgerError(`Run ${run.id} lists a ledger record for run ${by}`);
       if (Number(byAttempt) < 1 || Number(byAttempt) > run.attempts) throw new LedgerError(`Run ${run.id} lists a ledger record for attempt ${byAttempt}, which it never had`);
       if (!run.main || (Number(settled) === run.id && Number(settledAttempt) === Number(byAttempt))) continue;
-      settles.push({ by: run.id, byAttempt: Number(byAttempt), run: Number(settled), attempt: Number(settledAttempt), batch: batch === "none" ? null : batch!, cents: Number(amount) });
+      settles.push({ name, by: run.id, byAttempt: Number(byAttempt), run: Number(settled), attempt: Number(settledAttempt), batch: batch === "none" ? null : batch!, cents: Number(amount) });
     }
   }
   return settles;

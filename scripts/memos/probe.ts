@@ -351,7 +351,7 @@ export function probeResult(p: ProbePlan, drafts: DraftState, reviews: ReviewSta
   if (waiting.length) probe.cost.openai = { ...probe.cost.openai, spent: ceiling, unknown: ceiling };
   return {
     schema: 1, decision: "none", reasons: ["A probe: nothing it writes is proposed or published.", ...probe.held],
-    held: probe.held, notes: probe.notes, memos: [], faults: probe.faults, codeFaults: probe.codeFaults, records: {},
+    held: probe.held, notes: probe.notes, memos: [], faults: probe.faults, codeFaults: probe.codeFaults, records: {}, accepted: [],
     counts: { attempted: 0, rewritten: 0, rejected: 0, failed: 0, deferred: 0, pending: 0, ...counts },
     spend: { drafts: drafts.spent, reviews: spentOnReviews, total: drafts.spent + spentOnReviews, allowance: p.allowance?.dollars ?? null, usage: { drafts: drafts.usage, reviews: reviews?.usage ?? NO_USAGE },
       unknown: { requests: drafts.unknown.requests + (reviews?.unknown.requests ?? 0) + waiting.length, dollars: drafts.unknown.dollars + (reviews?.unknown.dollars ?? 0) + ceiling } },

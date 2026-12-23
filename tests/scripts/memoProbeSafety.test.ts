@@ -307,7 +307,7 @@ describe("14. an interruption is never read as nothing sent", () => {
   it("finds a batch that only the ledger names", () => {
     const left = { id: 400, attempts: 1, created: "2026-12-18T14:59:00Z", lane: [], main: true };
     const pending = ledgerName(MONTH, "400", "1", "pending", 1200, "batch_77");
-    expect(pendingBatches([{ ...left, artifacts: [pending] }])).toEqual([{ run: 400, attempt: 1, artifact: pendingArtifact(400, 1), created: left.created }]);
+    expect(pendingBatches([{ ...left, artifacts: [pending] }])).toEqual([{ run: 400, attempt: 1, artifacts: [], created: left.created }]);
     const next = workflow("500", { MEMO_MODE: "", GITHUB_EVENT_NAME: "schedule" }, answers("completed"));
     next.gh.runs([{ id: 400, created: left.created, artifacts: [pending] }, { id: 500, created: left.created, artifacts: [] }]);
     expect(next.step(["collect", "find"]).output).toBe("mode=wait\n");

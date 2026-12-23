@@ -14,6 +14,7 @@ import { z } from "zod";
 import { DECIDING_EFFORT } from "./config";
 import { recordsOf, settlements, type LedgerRun } from "./ledger";
 import { verdictOf } from "./probe";
+import { RESULTS_KEPT_MS } from "./reviewBatch";
 
 /** `memo-result-<run>-<attempt>`: a lane run's plan and result, for the status report. */
 export const resultArtifact = (run: string | number, attempt: string | number) => `memo-result-${run}-${attempt}`;
@@ -36,7 +37,11 @@ export function resultsOf(runs: readonly ListedRun[]): ResultRef[] {
   }));
 }
 
-export interface PendingRef { run: number; attempt: number; artifact: string; created: string }
+/** A batch left running. `artifacts`: where what it is collected with can be downloaded, its own record first, then the run's. Empty: nowhere. */
+export interface PendingRef { run: number; attempt: number; artifacts: string[]; created: string }
+
+/** The day a batch no run could read is settled unread, for a person to act before it. */
+export const lapses = (created: string) => new Date(Date.parse(created) + RESULTS_KEPT_MS).toISOString().slice(0, 10);
 
 /**
  * Every review batch a run on main left running and no run on main has settled, oldest first, by the record it left to
@@ -50,11 +55,11 @@ export function pendingBatches(runs: readonly ListedRun[]): PendingRef[] {
   for (const run of onMain(runs)) {
     for (let attempt = 1; attempt <= run.attempts; attempt++) {
       const artifact = pendingArtifact(run.id, attempt);
-      // Listed, even if expired: a batch whose record expired is still unsettled, and the collect step settles it. So
-      // is one the ledger alone names: its run stopped between the two uploads, or the record was deleted.
+      // Listed, even if expired: a batch whose record expired is still unsettled. So is one the ledger alone names, and
+      // one the ledger does not name yet: its run stopped between the two uploads, or a record was deleted.
       if ((run.artifacts.includes(artifact) || recordsOf(run, attempt).pending !== undefined) && !settled.has(`${run.id}/${attempt}`)) {
         const created = run.lane.find(j => j.attempt === attempt)?.started ?? run.created;
-        out.push({ run: run.id, attempt, artifact, created });
+        out.push({ run: run.id, attempt, artifacts: [artifact, resultArtifact(run.id, attempt)].filter((name) => has(run, name)), created });
       }
     }
   }
@@ -112,10 +117,15 @@ export const ResultRecord = z.object({
   reasoning: z.object({ reviews: z.number(), total: z.number(), max: z.number() }).nullable(),
   run: z.string().nullable(),
   history: HistoryRecord.optional(),
+  // None is accepted by a record that does not say.
+  accepted: z.array(z.string()).default([]),
   reproposed: ref.extend({ planned: ref, excluded: z.record(z.string(), z.string()) }).optional(),
   probe: ProbeRecord.optional(),
 });
 export type ResultRecord = z.infer<typeof ResultRecord>;
+
+/** The part of a settle record the status reads. `unread`: its reviews were lost, and it stands at the most it could have cost. */
+export const SettleRecord = z.object({ note: z.string(), unread: z.boolean().default(false) });
 
 /** The part of a lane run's plan the status reads: which keys it found. */
 export const PlanKeys = z.object({ keys: z.object({ anthropic: z.boolean(), openai: z.boolean() }) });

@@ -123,21 +123,23 @@ const list = (items) => {
 const of = (outcome) => result.memos.filter((m) => m.outcome === outcome);
 const cut = (text, most) => { const t = plain(text); return t.length > most ? t.slice(0, most) + " (cut short: the run's summary has it in full)" : t; };
 const about = (heading, items) => (items.length ? [heading + "\n\n" + list(items)] : []);
-const unread = result.faults.filter((f) => f.caught === null), score = result.history?.score?.last;
+// Every one of them, never cut short: nobody has judged these, so whoever merges has to.
+const unread = result.faults.filter((f) => f.caught === null).sort((a, b) => Number(b.kind === "obvious") - Number(a.kind === "obvious")), score = result.history?.score?.last;
 const again = result.reproposed;
 const body = [
   `Memo lane run ${run}. Memos only: ${REWRITTEN_MEMOS} and ${BRIEFS}; ${HISTORICAL_MEMOS} is unchanged.`,
+  ...(unread.length ? [`**Before merging, read these ${unread.length} reviewer test fault(s) by hand.** Code cannot tell whether the reviewer caught them, so they count as neither. Where it did not, treat it as a miss: two missed obvious ones mean closing this.\n\n` +
+    unread.map((f) => `- ${plain(f.id)} on ${plain(f.ticker)} (${f.kind}: ${cut(f.about, 200)}). The reviewer ${cut(f.how, 900)}`).join("\n")] : []),
   ...(again ? [`These are the memos of run ${Number(again.run)}, proposed again without ${Object.keys(again.excluded).map(plain).join(", ")}. This run made no API call.`] : []),
   `Rewritten from the current evidence, drafted by ${result.records[rewritten[0]].model} and reviewed by ${result.records[rewritten[0]].reviewedBy}: ${rewritten.join(", ")}.`,
   `Reviewer test faults: ${result.faults.filter((f) => f.caught === true).length} of ${result.faults.length} caught, ${result.faults.filter((f) => f.caught === false).length} missed or not reviewed, ${unread.length} to be read by hand.${score ? ` Last full score: ${Number(score.caught)} of ${Number(score.of)} caught, ${Number(score.missed)} missed, ${Number(score.unread)} to be read by hand.` : ""}`,
   ...(score?.alarm ? ["**Reviewer alarm: read every memo here by hand before merging.**"] : []),
   ...about("Missed or not reviewed:", result.faults.filter((f) => f.caught === false).map((f) => `${plain(f.id)} on ${plain(f.ticker)} (${f.kind}: ${cut(f.about, 200)}): ${cut(f.how, 400)}`)),
-  ...about("Read these by hand. Code cannot tell whether the reviewer caught them, so they count as neither:", unread.map((f) => `${plain(f.id)} on ${plain(f.ticker)} (${f.kind}: ${cut(f.about, 200)}). The reviewer ${cut(f.how, 900)}`)),
   ...about("What code itself changed in these memos, which no reviewer asked for:", of("rewritten").flatMap((m) => (m.changes ?? []).map((x) => `${m.ticker}: ${cut(x, 400)}`))),
   ...about("Not rewritten. Each comes first in the next run:", [...of("failed"), ...of("rejected")].map((m) => `${plain(m.ticker)} (${m.outcome}): ${cut(m.detail.join("; "), 400)}`)),
   ...about("Left out by hand:", of("excluded").map((m) => `${plain(m.ticker)}: ${cut(m.detail.at(-1) ?? "", 300)}`)),
   ...about("Notes:", (result.notes ?? []).map((x) => cut(x, 400))),
-  `Not attempted: ${of("deferred").length}. Spend from the APIs' usage${again ? `, all of it run ${Number(again.run)}'s` : ""}: ${money(result.spend.total)} (drafts ${money(result.spend.drafts)}, reviews ${money(result.spend.reviews)}).`,
+  `Not attempted: ${of("deferred").length}. Spend from the APIs' usage${again ? `, all of it run ${Number(again.planned.run)}'s` : ""}: ${money(result.spend.total)} (drafts ${money(result.spend.drafts)}, reviews ${money(result.spend.reviews)}).`,
   `Snapshot ${snapshot}. Tree ${tree}. Patch SHA-256 ${patchSha}.`,
   `Nothing merges automatically. Review the memos and merge once CI passes. To leave one out, close this and run the memo lane with mode "exclude" and run ${env.GITHUB_RUN_ID}: the rest are proposed again with no API call.`,
 ].join("\n\n");

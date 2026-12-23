@@ -310,15 +310,25 @@ describe("memo lane: a review batch collected by a later run", () => {
     expect(result.counts.attempted).toBe(a.p.jobs.length - 1);
   });
 
-  it("cancels a batch still running a day after it was sent and counts what it never answered at its ceiling", async () => {
+  it("cancels a batch still running a day after it was sent, and never takes what it cannot read now as lost", async () => {
     const a = await runA(48 * HOUR);
     a.c.advance(BATCH_WINDOW_MS);
-    // The cancel leaves it cancelling past the grace period: nothing more can be read, so every review is final, at its ceiling.
+    // The cancel leaves it cancelling past the grace period: what it finished can still be read once it has ended.
     a.api.client.cancel = async () => { a.api.calls.cancel++; return a.api.view("cancelling"); };
     const stuck = await collectReviewBatch(a.carried.batch, a.carried.plan.config, a.api.client, { now: a.c.now, sleep: a.c.sleep, graceMs: 10 * MIN });
     expect(a.api.calls.cancel).toBe(1);
-    expect(stuck.reviews!.unknown.requests).toBe(a.sent.batch.requests.length);
-    expect(stuck.reviews!.spent).toBeCloseTo(a.sent.batch.requests.reduce((sum, r) => sum + r.ceiling, 0), 9);
+    expect(stuck.reviews).toBeNull();
+    // Nor is one that has ended and whose results file, or whose own status, cannot be read just now.
+    const b = await runA(6 * HOUR), read = () => collectReviewBatch(b.carried.batch, b.carried.plan.config, b.api.client, { now: b.c.now, sleep: b.c.sleep, graceMs: MIN });
+    b.c.advance(3 * BATCH_WINDOW_MS);
+    const { content, retrieve, cancel } = b.api.client;
+    b.api.client.content = async () => { throw new Error("503"); };
+    expect((await read()).reviews).toBeNull();
+    b.api.client.content = content;
+    b.api.client.retrieve = b.api.client.cancel = async () => { throw new Error("503"); };
+    expect((await read()).reviews).toBeNull();
+    Object.assign(b.api.client, { retrieve, cancel });
+    expect((await read()).reviews!.records.every((r) => r.status === "reviewed")).toBe(true);
   });
 
   it("reads what a batch cancelled after its window had finished: those are billed, the rest are not", async () => {
@@ -480,7 +490,7 @@ describe("memo lane: what the caps admit at the default prices", () => {
     const batch = at();
     expect(DEFAULT_REVIEWER_PRICE).toBe("gpt-6.3-astra:4/20");
     expect(batch.reviewer).toMatchObject({ effort: "low", maxOutputTokens: 4_000, price: { input: 4, output: 20 } });
-    expect(batch).toMatchObject({ runCap: 100, monthCap: 120, pilot: false, maxMemos: 300 });
+    expect(batch).toMatchObject({ runCap: 100, monthCap: 100, pilot: false, maxMemos: 300 });
     expect(reviewCeiling(batch.reviewer, "s".repeat(1000), "u".repeat(9000))).toBeCloseTo(((10_000 + batch.reviewer.overheadTokens) * 4 + 4_000 * 20) / 1e6, 12);
     // A price the owner sets is the Batch price, for exactly this model.
     expect(at({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:5/25" }).reviewer.price).toMatchObject({ input: 5, output: 25 });

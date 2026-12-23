@@ -184,7 +184,9 @@ describe("memo lane: the proposal guard", () => {
     git("add", "src");
     const base = git("rev-parse", "HEAD").trim(), tree = git("write-tree").trim(), patch = git("diff", "--cached", "--binary");
     const long = Array.from({ length: 60 }, (_, n) => ({ ticker: "T" + n, outcome: "failed", detail: ["draft: checks: @someone said [go](https://example.invalid) " + "x".repeat(900)] }));
-    const result = JSON.stringify({ ...caught(), records: JSON.parse(memoSet), spend: { total: 1, reviews: 0.8, drafts: 0.2 }, notes: ["8 of 12 drafts failed."],
+    // Every fault the run asked, subtle ones first, each rewritten at length in words code cannot read.
+    const unread = caught((all) => { all.reverse(); for (const f of all) Object.assign(f, { caught: null, how: "rewrote s1.p1.1 as " + "word ".repeat(300) }); });
+    const result = JSON.stringify({ ...unread, records: JSON.parse(memoSet), spend: { total: 1, reviews: 0.8, drafts: 0.2 }, notes: ["8 of 12 drafts failed."],
       memos: [...TICKERS.map(ticker => ({ ticker, outcome: "rewritten", detail: [], changes: ["section 1: deleted \"It leads.\" (why)"] })), ...long, { ticker: "COP", outcome: "excluded", detail: ["left out by hand: a wrong claim"] }], review: { batch: "batch_77", collected: { run: "200", attempt: "1" } } });
     const settled = { run: 200, attempt: 1, batch: "batch_77" };
     const settle = settleName("2026-12", "400", "1", settled, 100), snapshot = "c".repeat(64);
@@ -204,7 +206,9 @@ describe("memo lane: the proposal guard", () => {
     expect(body).toContain("- AAPL: section 1: deleted \"It leads.\" (why)");
     expect(body).toContain("- T0 (failed): draft: checks: (at)someone said (go)(https://example.invalid) x");
     expect(body).toMatch(/- and \d+ more, in the run's summary\n\nLeft out by hand:\n\n- COP: left out by hand: a wrong claim/);
-    expect(body).toContain("Read these by hand. Code cannot tell whether the reviewer caught them, so they count as neither:\n\n- subtle-2 on KO");
+    // The faults nobody has judged come first: whoever merges has to read them.
+    expect(body.split("\n\n")[1]).toMatch(/^\*\*Before merging, read these 8 reviewer test fault\(s\) by hand\.\*\*/);
+    expect(body.split("\n\n")[2]!.split("\n").map((line) => /^- (\S+) on /.exec(line)![1])).toEqual(["obvious-3", "obvious-2", "obvious-1", "subtle-5", "subtle-4", "subtle-3", "subtle-2", "subtle-1"]);
     expect(body).toContain('run the memo lane with mode "exclude" and run 400');
     expect(body).not.toMatch(/@|\[/);
     expect(body.length).toBeLessThan(25_000);
@@ -276,7 +280,7 @@ describe("memo lane: the spending guard", () => {
     expect(dollars(undefined, 60)).toBe(60);
     expect(dollars(" 75.50 ", 60)).toBe(75.5);
     for (const bad of ["1e9", "60 USD", "$60", "-1", "Infinity"]) expect(() => dollars(bad, 60)).toThrow();
-    expect(config()).toMatchObject({ runCap: 100, monthCap: 120, pilot: false, maxMemos: 300 });
+    expect(config()).toMatchObject({ runCap: 100, monthCap: 100, pilot: false, maxMemos: 300 });
     expect(config({ DEEPVALUE_MEMO_RUN_CAP_USD: "25", DEEPVALUE_MEMO_MONTH_CAP_USD: "80" })).toMatchObject({ runCap: 25, monthCap: 80 });
   });
 
@@ -484,7 +488,7 @@ const last: LaneResult = {
   review: { mode: "batch", model: "gpt-6.3-astra", effort: "low", batch: "batch_abc", collected: null },
   rates: { reviewed: 1, reject: 1, redraft: 0.5 },
   reasoning: { reviews: 4, total: 9000, max: 4000 },
-  records: {},
+  records: {}, accepted: [],
 };
 
 describe("memo lane: status", () => {
@@ -501,7 +505,7 @@ describe("memo lane: status", () => {
     expect(text).toContain("Paid AI: **off** (DEEPVALUE_MEMO_AI is not set to true)");
     expect(text).toContain("Anthropic missing, OpenAI present");
     expect(text).toContain("price $4.00 in / $20.00 out per million tokens");
-    expect(text).toContain("Caps: $100.00 a run, $120.00 a month.");
+    expect(text).toContain("Caps: $100.00 a run, $100.00 a month.");
     expect(text).toContain("Reviews: Astra 6.3 (gpt-6.3-astra), low effort, through OpenAI's Batch API, up to 4,000 output tokens");
     // What the pilot measures, from the last run's record.
     expect(text).toContain("Reviews: OpenAI Batch (batch_abc), gpt-6.3-astra at low effort.");
@@ -524,6 +528,14 @@ describe("memo lane: status", () => {
     expect(text).toContain("| KO | 8-K items 2.02 filed 2026-12-16 (SEC 0000000001-26-000001) |");
   });
 
+  it("never bills a run for another's work: an exclusion and a collection spend nothing of their own", () => {
+    const at = (own: Partial<LaneResult>) => statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] }, ledger: { dollars: 0.35, attempts: 1, entries: [] }, last: { ...last, ...own }, config: config(), keys: null, month: "2026-12" });
+    const planned = { run: "300", attempt: "1" };
+    expect(at({})).toContain("Last run: $0.35 (drafts $0.10, reviews $0.25).");
+    expect(at({ reproposed: { run: "310", attempt: "1", planned, excluded: { ABBV: "thin" } } })).toContain("Last run: nothing of its own. It proposed run 310's memos again; what they cost, $0.35 (drafts $0.10, reviews $0.25), is run 300's bill.");
+    expect(at({ review: { ...last.review, collected: planned } })).toContain("Last run: nothing of its own. It collected run 300's reviews; what they cost, $0.35 (drafts $0.10, reviews $0.25), is run 300's bill.");
+  });
+
   it("says plainly when the ledger cannot be read, the price is missing, or no run is on record", () => {
     const text = statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] },
       ledger: { error: "Run 300 attempt 1 ran a paid step and has no ledger record" }, last: null,
@@ -535,7 +547,7 @@ describe("memo lane: status", () => {
     expect(text).toContain("No memo lane run is on record.");
     const pilot = statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] },
       last: null, config: config({ DEEPVALUE_MEMO_PILOT: "true" }), keys: null, month: "2026-12" });
-    expect(pilot).toContain("Caps: $25.00 a run, $120.00 a month. **Pilot**: at most 25 memos a run.");
+    expect(pilot).toContain("Caps: $25.00 a run, $100.00 a month. **Pilot**: at most 25 memos a run.");
     expect(statusReport({ stale: staleList([]), register: { schema: 1, asOf: "x", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] }, last: null, config: null, keys: null, month: "2026-12" }))
       .toContain("A memo lane repository variable is malformed");
   });

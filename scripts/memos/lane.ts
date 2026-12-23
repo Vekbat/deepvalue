@@ -91,6 +91,8 @@ export interface PlanInput {
   /** What the last run that got as far as a result left (records.ts). */
   history?: History;
   keys: { anthropic: boolean; openai: boolean };
+  /** Which attempt of its workflow run this is. Only the first may pay. */
+  attempt?: number;
   /** Whether a person dispatched this run. Two reviewer alarms in a row stop every other one. */
   byHand?: boolean;
   /** Month-to-date spend from the ledger; null when it could not be read, undefined when not read. */
@@ -121,6 +123,9 @@ export function plan(input: PlanInput): Plan {
   if (!config.enabled) return stop(`Paid AI is off (${config.reason})`);
   const missing = [!input.keys.anthropic && "ANTHROPIC_API_KEY", !input.keys.openai && "OPENAI_API_KEY"].filter(Boolean);
   if (missing.length) return stop(`No ${missing.join(" or ")} in the memo-ai environment`);
+  // An earlier attempt may have spent, and what it sent is not on this runner to see. Collecting a batch it left comes before any plan.
+  const attempt = input.attempt ?? 1;
+  if (attempt > 1) return stop(`This is attempt ${attempt} of its workflow run, and only a run's first attempt may pay: an earlier one may have, and its reserve or bill stays counted. To write memos, start a new run (Actions, Memo lane, Run workflow, mode "rewrite"). If the earlier attempt wrote its memos and only the pull request failed, mode "exclude" proposes them again at no cost, without the companies you name`);
   // First those that have waited most, a failed one before one that was never tried, then the longest withdrawn.
   const waited = (t: string) => history.waiting[t]?.runs ?? 0, untried = (t: string) => Number(!history.waiting[t] || history.waiting[t].outcome === "deferred");
   const candidates = Object.values(stale.rewrite).filter((c) => c.slots).sort((a, b) => waited(b.ticker) - waited(a.ticker) || untried(a.ticker) - untried(b.ticker) ||
@@ -201,6 +206,8 @@ export interface LaneResult {
   /** Reasoning tokens the reviews used, as the API reported them (null: none reported). */
   reasoning: { reviews: number; total: number; max: number } | null;
   records: Record<string, SavedRecord>;
+  /** The companies whose memos passed everything of their own, whether or not the run could publish: the only ones a later run may propose again. */
+  accepted: string[];
   /** What the next run starts from. A probe leaves none. */
   history?: History;
   /** The memos of an earlier run, proposed again without some of them. */
@@ -222,7 +229,8 @@ export interface AssembleInput {
   stale: StaleList; saved: Record<string, SavedRecord>; config: LaneConfig; savedOn: string;
   /** The earlier run that drafted these memos and sent their review batch, when a later run collects it. */
   collected?: { run: string; attempt: string } | null;
-  reproposed?: Reproposed | null;
+  /** An earlier run's memos proposed again, with what that run made of them: no memo it did not accept can be proposed now. */
+  again?: { reproposed: Reproposed; memos: readonly MemoReport[]; accepted: readonly string[] } | null;
   /** Why saved records are not the ones that were recorded. Any of them holds the run. */
   broken?: readonly string[];
 }
@@ -250,6 +258,8 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
   const headlines = new Set(others.map((m) => m.headline)), summaries = new Set(others.map((m) => m.summary));
   /** One memo's outcome, whatever became of the others. */
   const settle = async (job: PlanJob, n: number, m: ReadMemo | undefined): Promise<Omit<MemoReport, "ticker">> => {
+    // Left as that run left it: a person has read what it proposed, and nothing else.
+    if (input.again && !input.again.accepted.includes(job.ticker)) return input.again.memos.find((x) => x.ticker === job.ticker && x.outcome !== "rewritten") ?? { outcome: "failed", detail: ["the run proposed again did not accept it"] };
     if (stopped) return { outcome: "deferred", detail: [stopped] };
     const history = (m?.draft?.attempts ?? []).filter((a) => a.kind !== "ok").map((a) => `draft: ${describe([a])}`);
     // Published only on exactly the evidence and basis it was drafted from (a later run may collect its review).
@@ -266,7 +276,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     if (m.settled.outcome === "rejected") return { outcome: "rejected", detail: [...history, `the reviewer rejected it: ${said}`] };
     if (m.settled.outcome === "failed") return { outcome: "failed", detail: [...history, `the reviewer's ${verdict.verdict === "edits" ? "edits" : "answer"} could not be used (${said}): ${m.settled.reasons.join("; ")}`] };
     const { result, automatic } = m.settled, memo = result.memo!;
-    const out = input.reproposed?.excluded[job.ticker];
+    const out = input.again?.reproposed.excluded[job.ticker];
     if (out !== undefined) return { outcome: "excluded", detail: [...history, `left out by hand: ${out}`] };
     if (headlines.has(memo.headline) || summaries.has(memo.summary)) return { outcome: "failed", detail: [...history, "it repeats another memo's headline or summary"] };
     let record: SavedRecord;
@@ -312,7 +322,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     review: { mode: "batch", model: reviews?.model ?? running?.model ?? REVIEWER_MODEL, effort: reviews?.effort ?? running?.effort ?? DECIDING_EFFORT, batch: reviews?.batch ?? running?.batch ?? null, collected: input.collected ?? null },
     rates: { reviewed: reviewed.length, reject: reviewed.length ? reviewed.filter((m) => m.settled!.outcome === "rejected").length / reviewed.length : null, redraft: drafts.records.length ? drafts.records.filter((r) => r.attempts.length > 1).length / drafts.records.length : null },
     reasoning: reported.length ? { reviews: reported.length, total: reported.reduce((a, b) => a + b, 0), max: Math.max(...reported) } : null,
-    records, ...(input.reproposed ? { reproposed: input.reproposed } : {}),
+    records, accepted: Object.keys(records).sort(), ...(input.again ? { reproposed: input.again.reproposed } : {}),
   };
   return publish ? counted(result, p) : unpublished(result, p);
 }

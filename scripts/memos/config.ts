@@ -109,7 +109,8 @@ export const REVIEWER_MAX_OUTPUT = Math.max(4_000, 2 * LARGEST_SEEN.review);
 export const overhead = (schema: unknown) => Buffer.byteLength(JSON.stringify(schema), "utf8") + 1000;
 
 export const DEFAULT_RUN_CAP = 100;
-export const DEFAULT_MONTH_CAP = 120;
+/** The plan's, and the owner's limit at each provider. */
+export const DEFAULT_MONTH_CAP = 100;
 export const PILOT_RUN_CAP = 25;
 export const PILOT_MEMOS = 25;
 export const MAX_MEMOS = 300;

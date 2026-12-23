@@ -17,6 +17,7 @@ import type { Ledger } from "./ledger";
 import { describe, readAnswers, type DraftState, type PaidPlan, type ReadFault } from "./paid";
 import { probeMarkdown } from "./probe";
 import type { draftParams } from "./providers/anthropic";
+import { lapses } from "./records";
 import type { ReviewState } from "./reviewBatch";
 
 const money = (dollars: number) => "$" + dollars.toFixed(2);
@@ -52,7 +53,7 @@ export function resultSummary(result: LaneResult): string {
   if (result.probe) return [probeMarkdown(result.probe), measuresLine(result)].join("\n\n");
   const again = result.reproposed;
   const lines = [`**Memo lane: ${result.decision === "publish" ? `proposing ${result.counts.rewritten} rewritten memo(s)` : result.held.length ? "held, nothing published" : "nothing published"}.**`,
-    ...(again ? [`These are run ${again.run}'s memos, proposed again without ${Object.entries(again.excluded).map(([t, why]) => `${t} (${plain(why)})`).join(", ")}. This run called nothing: the spend below is that run's.`] : []), ...result.reasons.map(plain)];
+    ...(again ? [`These are run ${again.run}'s memos, proposed again without ${Object.entries(again.excluded).map(([t, why]) => `${t} (${plain(why)})`).join(", ")}. This run called nothing: the spend below is run ${again.planned.run}'s.`] : []), ...result.reasons.map(plain)];
   const c = result.counts;
   lines.push(`Attempted ${c.attempted}: rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}${c.pending ? `, awaiting review ${c.pending}` : ""}${c.excluded ? `, left out by hand ${c.excluded}` : ""}. Deferred ${c.deferred}. Dated and still shown ${c.dated}; withdrawn ${c.withdrawn}.`);
   lines.push(...result.notes.map(plain), ...faultLines(result.faults, result.codeFaults));
@@ -96,8 +97,10 @@ export interface StatusInput {
   month: string;
   /** Why the latest lane record is not shown, when it could not be read or verified. */
   lastNote?: string | null;
-  /** Review batches runs on main left running and no run has settled. */
-  pending?: { run: number; created: string }[];
+  /** Review batches runs on main left running and no run has settled. `late`: they have waited longer than any batch takes. */
+  pending?: { run: number; created: string; late: boolean }[];
+  /** Review batches settled with their reviews never read, and what each stays counted at. */
+  unread?: { run: number; by: number; cents: number; note: string }[];
 }
 
 const filing = (e: FilingCitation) => `${e.form}${e.items.length ? " items " + e.items.join(", ") : ""} filed ${e.filed} (SEC ${e.accession})`;
@@ -125,11 +128,14 @@ export function statusReport(input: StatusInput): string {
     out.push(`${money(spent.dollars)} this month across ${spent.attempts} run attempt(s), from the ledger (actual spend from the APIs' usage, with any request of unknown billing at its ceiling; an attempt that never recorded its spend counts its full allowance).`);
   }
   if (input.last) {
-    out.push(`Last run: ${money(input.last.spend.total)} (drafts ${money(input.last.spend.drafts)}, reviews ${money(input.last.spend.reviews)}).`);
+    // A run that finishes another's work spends nothing: the bill in its record is that run's.
+    const { spend, reproposed, review } = input.last, of = reproposed?.planned.run ?? review.collected?.run, bill = `${money(spend.total)} (drafts ${money(spend.drafts)}, reviews ${money(spend.reviews)})`;
+    out.push(of ? `Last run: nothing of its own. It ${reproposed ? `proposed run ${reproposed.run}'s memos again` : `collected run ${of}'s reviews`}; what they cost, ${bill}, is run ${of}'s bill.` : `Last run: ${bill}.`);
     out.push(measuresLine(input.last));
   }
   if (input.lastNote) out.push(input.lastNote);
-  if (input.pending?.length) out.push(`Review batches left running and not yet collected: ${input.pending.map((p) => `run ${p.run} (${p.created})`).join(", ")}. Each counts at its ceiling until a run collects it; no new memo is planned until then.`);
+  if (input.pending?.length) out.push(`${input.pending.some((p) => p.late) ? "**A paid review batch is waiting and needs a person.** " : ""}Review batches left running and not yet collected: ${input.pending.map((p) => `run ${p.run} (since ${p.created}${p.late ? ", longer than a batch takes" : ""}; settled unread on ${lapses(p.created)} if no run can read it before)`).join(", ")}. Each counts at its ceiling until a run collects it; no new memo is planned until then.${config?.enabled ? "" : " Paid AI is off, so no run collects them."}`);
+  if (input.unread?.length) out.push(`**Paid reviews never read:** ${input.unread.map((u) => `run ${u.run}'s, settled by run ${u.by} at ${money(u.cents / 100)} (${plain(u.note)})`).join("; ")}.`);
 
   out.push("### Memos");
   const withdrawn = Object.entries(stale.stale).sort(([a], [b]) => a.localeCompare(b));

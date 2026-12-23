@@ -317,7 +317,10 @@ describe("memo lane: what holds the whole run", () => {
 describe("memo lane: leaving a memo out by hand", () => {
   it("proposes the rest of an earlier run's memos from its own records, and keeps the one left out for the next run", async () => {
     const run = await lane(COMPANIES.slice(0, 5)), planned = { run: "400", attempt: "1" };
-    const result = await run.settle({ reproposed: { run: "400", attempt: "1", planned, excluded: { ABBV: "its headline is thin" } } });
+    const { memos, accepted } = run.result, again = { memos, accepted, reproposed: { run: "400", attempt: "1", planned, excluded: { ABBV: "its headline is thin" } } };
+    expect(accepted).toEqual(["A", "AAPL", "ABBV", "ABNB", "ABT"]);
+    const result = await run.settle({ again });
+    expect(result.accepted).toEqual(["A", "AAPL", "ABNB", "ABT"]);
     expect(outcomes(result)).toEqual({ A: "rewritten", AAPL: "rewritten", ABBV: "excluded", ABNB: "rewritten", ABT: "rewritten" });
     expect(result).toMatchObject({ decision: "publish", counts: { rewritten: 4, excluded: 1, failed: 0 }, reproposed: { run: "400", planned } });
     // The others are the very memos the first run would have published.
@@ -325,11 +328,11 @@ describe("memo lane: leaving a memo out by hand", () => {
     expect(ABBV).toBeDefined();
     expect(result.records).toEqual(rest);
     expect(result.history!.waiting).toEqual({ ABBV: { runs: 1, outcome: "excluded", reasons: ["left out by hand: its headline is thin"] } });
-    expect(resultSummary(result)).toContain("These are run 400's memos, proposed again without ABBV (its headline is thin). This run called nothing: the spend below is that run's.");
+    expect(resultSummary(result)).toContain("These are run 400's memos, proposed again without ABBV (its headline is thin). This run called nothing: the spend below is run 400's.");
     // Every test fault and record is judged again: excluding a memo gets no held run past its own hold.
     const reviews = structuredClone(run.reviews);
     for (const id of ["p1", "p2"]) reviews.records.find((r) => r.id === id)!.slot = approved();
-    expect((await run.settle({ reviews, reproposed: { run: "400", attempt: "1", planned, excluded: { ABBV: "x" } } })).decision).toBe("none");
+    expect((await run.settle({ reviews, again })).decision).toBe("none");
   });
 });
 

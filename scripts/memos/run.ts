@@ -36,16 +36,16 @@ import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, che
 import { upCents } from "./budget";
 import { laneConfig, type LaneConfig } from "./config";
 import { FAULTS_FILE, TICKER } from "./faults";
-import { assemble, holdResult, NO_HISTORY, plan, writeRewritten, type History, type LaneResult, type Plan, type Reproposed, type StaleList } from "./lane";
-import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, recordsOf, settleName, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
+import { assemble, type AssembleInput, holdResult, NO_HISTORY, plan, writeRewritten, type History, type LaneResult, type Plan, type StaleList } from "./lane";
+import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, recordsOf, settleName, settlements, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
 import { draftsProblem, draftWork, lostReviews, recounted, requestsProblem, reviewRequests, type DraftState, type PaidPlan } from "./paid";
 import { costLines, isProbe, planProbe, PROBE_FILE, probeResult, type ProbePlan, type ProbeRelease } from "./probe";
 import { batchDrafter, batchFailure, sdkBatches } from "./providers/anthropic";
 import { fetchBatches } from "./providers/openai";
-import { PendingBatchRecord, pendingBatches, PlanKeys, resultArtifact, ResultRecord, resultsOf, type ListedRun, type ResultRef } from "./records";
-import { BATCH_WINDOW_MS, batchRecordProblem, collectReviewBatch, sendReviewBatch, type ReviewBatch, type ReviewState } from "./reviewBatch";
+import { PendingBatchRecord, lapses, pendingBatches, type PendingRef, PlanKeys, resultArtifact, ResultRecord, resultsOf, SettleRecord, type ListedRun, type ResultRef } from "./records";
+import { BATCH_WINDOW_MS, batchRecordProblem, collectReviewBatch, sendReviewBatch, type ReviewBatch, type ReviewState, RESULTS_KEPT_MS } from "./reviewBatch";
 import { planRoot, sealProblem, withSeal, type Seal } from "./seal";
-import { replaySummary, resultSummary, statusReport } from "./status";
+import { replaySummary, resultSummary, statusReport, type StatusInput } from "./status";
 
 const env = process.env;
 /** The one clock every step reads: months, deadlines, windows and dates all come from it. */
@@ -193,8 +193,8 @@ type SealedName = keyof typeof MADE_FROM;
 interface Fetched { run: string; attempt: string; by?: { run: number; attempt: number } }
 /** The batch this run collected, and the pending ledger record it was found by. */
 interface Collected extends Fetched { batch: string; entry?: string }
-/** The earlier memos this run proposes again: the run that planned them, and what the result says of it (lane.ts, `Reproposed`). */
-interface Again extends Fetched { reproposed: Reproposed }
+/** The earlier memos this run proposes again: the run that planned them, what the result says of it (lane.ts, `Reproposed`), and what the last run made of them. */
+interface Again extends Fetched, NonNullable<AssembleInput["again"]> {}
 /**
  * What this run fetched of another's, or null. Throws when another run fetched it, or when this run made a reserve of
  * its own: a run either pays for its own work or finishes another's.
@@ -238,39 +238,56 @@ const spentOn = (drafts: DraftState) => recounted(drafts).spent;
 /** What a plan reserves, by the name the ledger lists it under. */
 const reserveOf = (p: PaidPlan) => ledgerName(p.month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", "reserve", upCents(p.allowance!.dollars));
 
+/** What one saved copy of a run's batch comes to: what to collect it with; `again`, not as things stand now; `never`, it is not what that run saved, whenever it is read. */
+type Left = { state: { plan: SavedPlan; drafts: SavedDrafts; batch: ReviewBatch } } | { again: string } | { never: string };
 /**
- * The plan and drafts a run left with its batch, or null when they cannot be read or do not agree with each other and
- * with the ledger: the batch record must be in the form the lane writes, for that run and attempt, with each request's
- * custom_id its own; each record must carry its own seal, made from the one before it and from that run and attempt
- * (seal.ts); the plan's reviewer, effort and month must be the batch's; every request must be exactly one the plan and
- * drafts make, its digest and its own ceiling worked out again from the text it reviewed (`requestsProblem`); and the
- * drafts' spend and the requests' ceilings must add up to what the run counted in the ledger for that batch. A probe's
- * plan, drafts and batch must all say so, so one that lost its flag is never read as the lane's own.
+ * The plan and drafts a run left with its batch, where they agree with each other and with the ledger: the batch record
+ * must be in the form the lane writes, for that run and attempt, with each request's custom_id its own; each record must
+ * carry its own seal, made from the one before it and from that run and attempt (seal.ts); the plan's reviewer, effort and
+ * month must be the batch's; every request must be exactly one the plan and drafts make, its digest and its own ceiling
+ * worked out again from the text it reviewed (`requestsProblem`); and the drafts' spend and the requests' ceilings must
+ * add up to what the run counted in the ledger for that batch. A run stopped before it counted the batch has only its
+ * reserve there: they must fit in it, and it is what stays counted. A probe's plan, drafts and batch must all say so, so
+ * one that lost its flag is never read as the lane's own.
+ * Requests that cannot be made again may only mean that the prompts or checks changed since: that alone is never final.
  * Not a full schema of the plan and drafts: assemble checks each memo again, down to the digest each verdict was given for.
  */
-function pendingState(folder: string, ref: { run: number; attempt: number }, counted: { pending?: number; batch?: string }): { plan: SavedPlan; drafts: SavedDrafts; batch: ReviewBatch } | null {
+function pendingState(folder: string, ref: { run: number; attempt: number }, counted: ReturnType<typeof recordsOf>): Left {
   const checked = readChecked(folder, "review-batch.json", PendingBatchRecord) as ReviewBatch | null;
-  if (!checked || checked.run !== String(ref.run) || checked.attempt !== String(ref.attempt) || batchRecordProblem(checked)) return null;
+  if (!checked) return { never: "its record holds no review batch in the form the lane writes" };
+  if (checked.run !== String(ref.run) || checked.attempt !== String(ref.attempt) || batchRecordProblem(checked)) return { never: "its record is of another run, or its requests are not its own" };
   try {
     const saved = <T>(name: string) => JSON.parse(readFileSync(join(folder, name), "utf8")) as T;
     // The batch as it was saved, whole: the seal is over every field.
     const plan = saved<SavedPlan>("plan.json"), drafts = saved<SavedDrafts>("drafts.json"), batch = saved<ReviewBatch>("review-batch.json");
-    if (leftProblem(ref, plan, drafts, batch)) return null;
-    const held = batch.requests.reduce((sum, r) => sum + r.ceiling, 0), reviewer = plan.config?.reviewer;
+    const broken = leftProblem(ref, plan, drafts, batch);
+    if (broken) return { never: broken };
+    const reviewer = plan.config?.reviewer, total = upCents(spentOn(drafts) + batch.requests.reduce((sum, r) => sum + r.ceiling, 0));
+    const adds = counted.pending !== undefined ? total === counted.pending && counted.batch === batch.batch
+      : counted.actual === undefined && counted.unknown === undefined && counted.reserve !== undefined && total <= counted.reserve;
     const ok = plan.decision === "go" && plan.month === batch.month && reviewer?.price && reviewer.model === batch.model && reviewer.effort === batch.effort &&
-      Array.isArray(drafts.records) && spentOn(drafts) >= 0 &&
-      counted.pending !== undefined && upCents(spentOn(drafts) + held) === counted.pending && counted.batch === batch.batch &&
-      requestsProblem(plan, drafts, batch, plan.config) === null;
-    return ok ? { plan, drafts, batch } : null;
+      Array.isArray(drafts.records) && spentOn(drafts) >= 0 && adds;
+    if (!ok) return { never: "its records do not agree with each other, or with what the ledger counts for it" };
+    const changed = requestsProblem(plan, drafts, batch, plan.config);
+    return changed ? { again: `it does not match the prompts and checks as they are now (${changed})` } : { state: { plan, drafts, batch } };
   } catch {
-    return null;
+    return { never: "its record is not whole" };
   }
 }
 
-/** What the find step hands the read step: the batch to read, the pending ledger record that named it and what its run left with it. */
-interface Collecting { month: string; by: { run: number; attempt: number }; entry: string; target: { run: number; attempt: number }; plan: SavedPlan; drafts: SavedDrafts; batch: ReviewBatch }
+/** What a run left its batch with, from whichever of its copies can be used. One that cannot be downloaded says nothing of what it holds. */
+function leftWith(target: PendingRef, counted: ReturnType<typeof recordsOf>): Left {
+  const copies = target.artifacts.map((name): Left => {
+    const folder = download(target.run, name);
+    return folder ? pendingState(folder, target, counted) : { again: "its record could not be downloaded" };
+  });
+  return copies.find((x) => "state" in x) ?? copies.find((x) => "again" in x) ?? copies[0] ?? { again: "its record is no longer listed" };
+}
 
-/** The ledger record a run left for a batch it left running, from what it saved with it: `pendingState` found the ledger to say the same. */
+/** What the find step hands the read step: the batch to read, the pending ledger record that named it and what its run left with it. */
+interface Collecting { month: string; by: { run: number; attempt: number }; entry: string; target: { run: number; attempt: number; created: string }; plan: SavedPlan; drafts: SavedDrafts; batch: ReviewBatch }
+
+/** The ledger record of a batch left running, from what its run saved with it: `pendingState` found the ledger to say the same, or to have only the run's reserve. */
 const pendingEntry = (p: PaidPlan, drafts: DraftState, batch: ReviewBatch) =>
   ledgerName(p.month, batch.run, batch.attempt, "pending", upCents(spentOn(drafts) + batch.requests.reduce((sum, r) => sum + r.ceiling, 0)), batch.batch);
 
@@ -280,12 +297,23 @@ function halted(): string | null {
   return policy.memos ? null : `Paid AI is off (${policy.reason}): no review batch is read or settled, and a batch left running stays counted at its ceiling until the lane is back on`;
 }
 
+/** How long a batch has waited to be collected. `late`: longer than any batch takes, so a run that still cannot collect it ends red. `lapsed`: its results are gone. */
+const waited = (created: string) => { const ms = clock().getTime() - Date.parse(created); return { late: ms >= BATCH_WINDOW_MS, lapsed: ms >= RESULTS_KEPT_MS }; };
+/** This run calls nothing and a later one tries again. In red when that needs a person to look: it has gone on too long, or the history cannot be trusted. */
+function wait(why: string, red: boolean) {
+  summary(`**Memo lane: no calls.** ${why}.`);
+  output("mode", "wait");
+  if (red) process.exitCode = 1;
+}
+
 /**
  * First in every lane run, with the GitHub token and no key: a review batch an earlier run on main left running and
  * no run has settled. Found and readable: `collecting.json` for the read step (mode=read). Nothing pending:
- * mode=plan. A batch whose record cannot be read a day after it was sent is settled at what the earlier run already
- * counted for it (mode=plan); before that, this run waits (mode=wait). With paid AI off or stopped, nothing is
- * listed, read or settled (mode=plan: the plan then says why it calls nothing). No paid call is made here.
+ * mode=plan. One that cannot be read now waits for a later run (mode=wait), in red from a day after it was sent, and so
+ * does any batch while the month's ledger cannot be verified. It is settled unread, at what the earlier run already
+ * counted for it, only once its reviews cannot be had any more: OpenAI has deleted them, or what the run saved with
+ * it is not what it wrote (mode=plan). With paid AI off or stopped, nothing is listed, read or settled (mode=plan: the
+ * plan then says why it calls nothing). No paid call is made here.
  */
 async function collectFindStep() {
   const month = monthOf(clock());
@@ -297,66 +325,56 @@ async function collectFindStep() {
     output("mode", "plan");
     return;
   }
-  let runs: ListedRun[];
+  let runs: ListedRun[], pending: PendingRef[];
   try {
     runs = ledgerRuns(month);
-  } catch {
-    summary("**Memo lane: no calls.** This workflow's runs could not be read, so a review batch left running may be unsettled.");
-    output("mode", "wait");
-    return;
-  }
-  let pending;
-  try { pending = pendingBatches(runs); } catch (error) {
-    summary(`**Memo lane: no calls.** ${error instanceof LedgerError ? error.message : "The ledger could not be read"}.`);
-    output("mode", "wait");
-    return;
+    pending = pendingBatches(runs);
+  } catch (error) {
+    return wait(`${error instanceof LedgerError ? error.message : "This workflow's runs could not be read"}, so a review batch left running may be unsettled`, true);
   }
   const target = pending[0];
   if (!target) {
     output("mode", "plan");
     return;
   }
-  const earlier = runs.find((run) => run.id === target.run);
-  const own = earlier ? recordsOf(earlier, target.attempt) : {};
-  const folder = download(target.run, target.artifact);
-  const state = folder ? pendingState(folder, target, own) : null;
-  if (state && probeAsked() && !isProbe(state.plan)) {
+  const { run, attempt, created } = target, { late, lapsed } = waited(created), day = lapses(created);
+  // The whole ledger, as the plan and the status verify it: while it cannot be, nothing is proposed or settled, and the batch stays where it is.
+  const verified = ledger(month, self(), () => runs);
+  if ("error" in verified) return wait(`Run ${run} left a review batch running, and the month's ledger cannot be verified (${verified.error}). Nothing is read, proposed or settled until it can be. The batch can still be collected then, up to ${day}`, true);
+  const earlier = runs.find((x) => x.id === run), own = earlier ? recordsOf(earlier, attempt) : {};
+  const left: Left = lapsed ? { never: "OpenAI no longer keeps its results" } : leftWith(target, own);
+  if ("state" in left) {
+    const { state } = left;
     // Collecting it would propose its memos, which a probe's run never does.
-    summary(`**Memo probe: not started.** Run ${target.run} left a review batch of the lane's own running. A lane run has to collect it first (the daily one does); then start the probe again.`);
-    output("mode", "wait");
-    return;
-  }
-  if (state) {
-    write("collecting.json", { month, by: self(), entry: pendingEntry(state.plan, state.drafts, state.batch), target: { run: target.run, attempt: target.attempt }, ...state } satisfies Collecting);
+    if (probeAsked() && !isProbe(state.plan)) {
+      summary(`**Memo probe: not started.** Run ${run} left a review batch of the lane's own running. A lane run has to collect it first (the daily one does); then start the probe again.`);
+      output("mode", "wait");
+      return;
+    }
+    write("collecting.json", { month, by: self(), entry: pendingEntry(state.plan, state.drafts, state.batch), target: { run, attempt, created }, ...state } satisfies Collecting);
     output("mode", "read");
     return;
   }
-  if (clock().getTime() - Date.parse(target.created) < BATCH_WINDOW_MS) {
-    summary(`**Memo lane: no calls.** The review batch run ${target.run} left running could not be read or verified yet; the next run tries again.`);
-    output("mode", "wait");
-    return;
+  if ("again" in left || !late) {
+    return wait(`The review batch run ${run} left running could not be read or verified yet: ${"again" in left ? left.again : left.never}. The next run tries again${late ? `. This needs a person: OpenAI keeps the reviews only so long, and on ${day} the batch is settled unread` : ""}`, late);
   }
-  // Its reviews are lost; what the earlier run counted for it stands, and its memos stay withdrawn.
-  const cents = own.actual ?? own.pending ?? own.reserve;
-  if (cents === undefined) {
-    summary(`**Memo lane: no calls.** Run ${target.run} left a review batch with no ledger record; the ledger cannot settle it.`);
-    output("mode", "wait");
-    return;
-  }
-  summary(`**Memo lane:** the review batch run ${target.run} left running could not be read or verified a day after it was sent. It is settled at the ${money(cents / 100)} that run counted for it; its memos stay withdrawn for the next run.`);
-  settle(month, { ...target, batch: own.batch ?? null }, cents, "unreadable or unverifiable a day after it was sent: settled at what the run counted", "plan");
+  // What the ledger counts for it now, and goes on counting. Its memos stay withdrawn.
+  const cents = own.actual ?? own.unknown ?? own.pending ?? own.reserve;
+  if (cents === undefined) return wait(`Run ${run} left a review batch with no ledger record; the ledger cannot settle it`, true);
+  summary(`**Memo lane: a paid review batch is settled unread.** Run ${run} left it running, and its reviews cannot be recovered: ${left.never}. It stays counted at ${money(cents / 100)}, the most it could have cost, and its memos stay withdrawn for the next run.`);
+  settle(month, { run, attempt, batch: own.batch ?? null }, cents, `settled unread at what the run counted: ${left.never}`, "plan", true);
 }
 
 /**
  * The settle record that replaces an earlier run's count for its review batch (`settle.json`, named in the `settle`
- * output), and what this run does next. The find step's settle is uploaded at once: it settles at what the run
+ * output), and what this run does next. The find step's settle is uploaded at once: it settles, unread, at what the run
  * already counted. A collected batch's settle is uploaded only once its outcome is safe: by the propose job once the
  * pull request with its memos exists, or, when those memos publish nothing, once this run's record of why is uploaded.
  * A run that fails between the two leaves the batch unsettled, and the next run collects it again.
  */
-function settle(month: string, target: { run: number; attempt: number; batch: string | null }, cents: number, note: string, mode: "plan" | "assemble") {
+function settle(month: string, target: { run: number; attempt: number; batch: string | null }, cents: number, note: string, mode: "plan" | "assemble", unread = false) {
   const name = settleName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", target, cents);
-  write("settle.json", { name, settled: { run: target.run, attempt: target.attempt, batch: target.batch }, cents, note });
+  write("settle.json", { name, settled: { run: target.run, attempt: target.attempt, batch: target.batch }, cents, note, ...(unread ? { unread } : {}) });
   output("settle", name);
   output("mode", mode);
 }
@@ -374,23 +392,15 @@ async function collectReadStep() {
     output("mode", "wait");
     return;
   }
-  const found = read<Collecting>("collecting.json");
+  const found = read<Collecting>("collecting.json"), { late } = waited(found.target.created), until = late ? `. This needs a person: on ${lapses(found.target.created)} the batch is settled unread` : "";
   const key = env.OPENAI_API_KEY?.trim();
-  if (!key) {
-    summary(`**Memo lane: no calls.** Run ${found.target.run} left review batch ${found.batch.batch} running, and this run has no OPENAI_API_KEY to read it.`);
-    output("mode", "wait");
-    return;
-  }
+  if (!key) return wait(`Run ${found.target.run} left review batch ${found.batch.batch} running, and this run has no OPENAI_API_KEY to read it${until}`, late);
   const probe = isProbe(found.plan);
   ownReserve();
   const changed = leftProblem(found.target, found.plan, found.drafts, found.batch);
   if (changed) throw new Error(`The batch run ${found.target.run} left cannot be collected: ${changed}`);
   const { batch, reviews } = await collectReviewBatch(found.batch, found.plan.config, fetchBatches(key), { now: clock });
-  if (!reviews) {
-    summary(`**Memo lane: no calls.** Review batch ${batch.batch} from run ${found.target.run}, sent ${batch.submitted}, is ${batch.status ?? "not readable now"}; a later run collects it. Nothing new is planned until then.`);
-    output("mode", "wait");
-    return;
-  }
+  if (!reviews) return wait(`Review batch ${batch.batch} from run ${found.target.run}, sent ${batch.submitted}, has not been read: its last known status is ${batch.status ?? "none"}. A later run collects it, and nothing new is planned until then${until}`, late);
   // This run assembles the earlier run's memos against today's data (stale.json from this run).
   const stale = JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")) as StaleList;
   // First: the plan is sealed for the run that made it, and only the run that collected it may report or propose it.
@@ -402,7 +412,7 @@ async function collectReadStep() {
   write("stale.json", stale);
   const drafted = spentOn(found.drafts), total = drafted + reviews.spent;
   summary(`**Memo lane: collected review batch ${batch.batch}** from run ${found.target.run} (sent ${batch.submitted}, ${batch.status}). That run cost ${money(total)}: drafts ${money(drafted)}, reviews ${money(reviews.spent)}${unknownNote(reviews.unknown)}.${batch.mismatch ? " " + batch.mismatch + "." : ""} ${probe ? `It was a probe: this run reports it, settles its cost and proposes nothing.${probeAsked() ? " The probe asked for now was not started: start it again once this run has ended." : ""}` : "Its ledger count is settled at that once its memos are proposed, or found to publish nothing and this run's record is saved."}`);
-  settle(found.month, { ...found.target, batch: found.batch.batch }, upCents(total), "collected", "assemble");
+  settle(found.month, { ...found.target, batch: found.batch.batch }, upCents(total), "collected", "assemble", Boolean(batch.mismatch));
 }
 
 /** A run's result as its record on main holds it, checked. `sealed`: it carries this run's own seal. The first probe's has none. */
@@ -458,7 +468,7 @@ async function planStep() {
   if (probeAsked()) return planProbeStep(config, keys, stale);
   const month = monthOf(clock());
   // The ledger, the last run, the open proposals, main and the refresh are read only when the lane could otherwise spend.
-  const ready = config.enabled && keys.anthropic && keys.openai && Object.values(stale.rewrite).some((c) => c.slots) && config.reviewer.price !== null;
+  const { attempt } = self(), ready = attempt === 1 && config.enabled && keys.anthropic && keys.openai && Object.values(stale.rewrite).some((c) => c.slots) && config.reviewer.price !== null;
   const notes: string[] = [];
   let spent: number | null | undefined, open: string | null = null, moved: string | null = null, history = NO_HISTORY;
   if (ready) {
@@ -470,7 +480,7 @@ async function planStep() {
     try { open = openProposal(); } catch { open = "the list of open pull requests could not be read"; }
     moved = unsettled();
   }
-  const result = plan({ config, stale, faults: savedFile(env.MEMO_FAULTS_FILE || FAULTS_FILE, "test faults"), history, keys, byHand: env.GITHUB_EVENT_NAME === "workflow_dispatch", monthToDate: spent, openProposal: open, unsettled: moved, month });
+  const result = plan({ config, stale, faults: savedFile(env.MEMO_FAULTS_FILE || FAULTS_FILE, "test faults"), history, keys, attempt, byHand: env.GITHUB_EVENT_NAME === "workflow_dispatch", monthToDate: spent, openProposal: open, unsettled: moved, month });
   result.reasons.push(...notes);
   record("plan.json", { ...result, config, keys });
   write("stale.json", stale);
@@ -513,8 +523,12 @@ async function excludeStep() {
   if (!/^\d{1,20}$/.test(run) || !tickers.length || tickers.some((t) => !TICKER.safeParse(t).success) || !reason) return refuse("Give the run's number, the companies to leave out and why");
   const off = halted();
   if (off) return refuse(off);
-  let runs: ListedRun[], open: string | null;
-  try { runs = ledgerRuns(monthOf(clock())); open = openProposal(); } catch { return refuse("This workflow's runs or the open pull requests could not be read"); }
+  const month = monthOf(clock());
+  let runs: ListedRun[], left: PendingRef | undefined, open: string | null;
+  try { runs = ledgerRuns(month); left = pendingBatches(runs)[0]; open = openProposal(); } catch { return refuse("This workflow's runs or the open pull requests could not be read"); }
+  // As for a plan: while the month's history cannot be verified, nothing is proposed.
+  const verified = ledger(month, self(), () => runs);
+  if ("error" in verified) return refuse(`The month's ledger cannot be verified (${verified.error})`);
   const { found, note } = newestResult(runs, true);
   if (note) return refuse(note.replace(/\.$/, ""));
   if (!found || String(found.ref.run) !== run) return refuse(`Run ${run} is not the last run that wrote memos${found ? `: that is run ${found.ref.run}` : ""}`);
@@ -523,15 +537,19 @@ async function excludeStep() {
   if (moved) return refuse(moved);
   const { result, folder, ref } = found, from = { run: String(ref.run), attempt: String(ref.attempt) }, planned = result.reproposed?.planned ?? result.review.collected ?? from;
   if (!found.sealed || result.counts.pending) return refuse(result.counts.pending ? `Run ${run}'s reviews are still running: a later run collects them` : `Run ${run}'s record has no seal`);
+  // It would be collected again, and with it the memos left out here.
+  if (left) return refuse(`Run ${left.run}'s review batch is not settled yet: the next run collects it and proposes its memos. Leave the company out of that proposal instead`);
   const saved = (name: SealedName) => { try { return JSON.parse(readFileSync(join(folder, name), "utf8")) as object & { seal?: Seal }; } catch { return {}; } };
   const [p, drafts, reviews] = [saved("plan.json") as unknown as SavedPlan & Plan, saved("drafts.json"), saved("reviews.json")];
   const broken = sealProblem(p, planRoot(planned)) ?? sealProblem(drafts, p.seal?.digest) ?? sealProblem(reviews, drafts.seal?.digest);
   if (broken) return refuse(`What run ${run} saved ${broken}`);
-  const foreign = tickers.filter((t) => !p.jobs.some((j) => j.ticker === t));
-  if (foreign.length) return refuse(`${foreign.join(", ")} ${foreign.length > 1 ? "are" : "is"} not among run ${run}'s memos (${p.jobs.map((j) => j.ticker).join(", ")})`);
+  // Only what that run accepted: one it failed, rejected or left out was never proposed to the person who is asking.
+  const accepted = result.accepted.filter((t) => p.jobs.some((j) => j.ticker === t)), foreign = tickers.filter((t) => !accepted.includes(t));
+  if (foreign.length) return refuse(`${foreign.join(", ")} ${foreign.length > 1 ? "are" : "is"} not among the memos run ${run} accepted (${accepted.join(", ") || "none"})`);
+  if (accepted.every((t) => tickers.includes(t))) return refuse(`That leaves none of the memos run ${run} accepted (${accepted.join(", ")})`);
   const excluded = { ...result.reproposed?.excluded, ...Object.fromEntries(tickers.map((t) => [t, reason])) };
   // First: the plan is sealed for the run that made it, and only the run that fetched it may propose it.
-  write("again.json", { ...planned, by: self(), reproposed: { ...from, planned, excluded } } satisfies Again);
+  write("again.json", { ...planned, by: self(), reproposed: { ...from, planned, excluded }, memos: result.memos, accepted } satisfies Again);
   record("plan.json", p);
   record("drafts.json", drafts);
   record("reviews.json", reviews);
@@ -586,6 +604,7 @@ function loadPlan(): SavedPlan {
 function paidPlan(doing: string): SavedPlan {
   const p = loadPlan();
   if (p.decision !== "go") throw new Error(`The plan made no calls; ${doing} is not allowed`);
+  if (self().attempt > 1) throw new Error(`Only a run's first attempt may pay; ${doing} is not allowed`);
   if (probeAsked() !== isProbe(p)) throw new Error(`The plan is ${isProbe(p) ? "a probe's and this run is not one" : "not a probe's and this run is one"}; ${doing} is not allowed`);
   const made = stateOf<{ name?: string; plan?: string }>("reserve.json");
   if (!made || made.name !== reserveOf(p) || made.plan !== p.seal?.digest) throw new Error(`The plan is not the one this run reserved; ${doing} is not allowed`);
@@ -719,7 +738,7 @@ async function assembleStep() {
     return;
   }
   const set = readMemoSet();
-  const result = await assemble({ ...found, plan: p, stale, saved: set.memos, config: p.config, savedOn: clock().toISOString().slice(0, 10), collected: by, reproposed: again?.reproposed ?? null });
+  const result = await assemble({ ...found, plan: p, stale, saved: set.memos, config: p.config, savedOn: clock().toISOString().slice(0, 10), collected: by, again });
   // Only the rewritten set is written; the historical set never changes.
   if (result.decision === "publish") writeFileSync(REWRITTEN_MEMOS, writeRewritten(set.historical, set.rewritten, result.records));
   conclude(result, collected, !broken.length);
@@ -855,15 +874,23 @@ async function statusStep() {
   // The keys are the newest run's, whether or not it went on to call anything.
   const newest = runs ? resultsOf(runs)[0] : undefined, folder = newest && (newest.artifact === (found && resultArtifact(found.ref.run, found.ref.attempt)) ? found!.folder : download(newest.run, newest.artifact));
   const keys = folder ? readChecked(folder, "plan.json", PlanKeys)?.keys ?? null : null;
-  let pending: { run: number; created: string }[] = [];
-  try { pending = runs ? pendingBatches(runs).map((p) => ({ run: p.run, created: p.created })) : []; } catch { pending = []; }
+  let pending: StatusInput["pending"] = [], unread: StatusInput["unread"] = [];
+  try {
+    pending = pendingBatches(runs ?? []).map(({ run, created }) => ({ run, created, late: waited(created).late }));
+    // Each settle's own record says whether its reviews were read. Where it cannot be downloaded, one at the very amount its run counted is named too.
+    unread = settlements(runs ?? []).flatMap((s) => {
+      const into = download(s.by, s.name), saved = into ? readChecked(into, "settle.json", SettleRecord) : null, own = recordsOf(runs!.find((x) => x.id === s.run) ?? { id: 0, attempts: 0, created: "", lane: [], artifacts: [] }, s.attempt);
+      const lost = saved ? saved.unread : s.cents === (own.pending ?? own.reserve);
+      return lost ? [{ run: s.run, by: s.by, cents: s.cents, note: saved?.note ?? "its settle record cannot be read, and it is at the most the batch could have cost" }] : [];
+    });
+  } catch { /* The ledger's own error above says why. */ }
   let config: LaneConfig | null = null;
   try { config = laneConfig(env); } catch { config = null; }
   const register = JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")) as FilingRegister;
   const briefs = JSON.parse(readFileSync(BRIEFS, "utf8")) as Record<string, { reviewDigest?: string; dated?: unknown }>;
   const current = Object.values(briefs).filter((b) => b.reviewDigest && !b.dated).length;
   const text = statusReport({ stale, register, ledger: spend, last: last as LaneResult | null, history: (lane?.sealed && lane.result.history) || null, config, current, month, keys,
-    lastNote: note ?? (found && !found.sealed ? `Run ${found.ref.run}'s record was saved before records carried a seal.` : null), pending });
+    lastNote: note ?? (found && !found.sealed ? `Run ${found.ref.run}'s record was saved before records carried a seal.` : null), pending, unread });
   writeFileSync(file("status.md"), text);
   summary(text);
 }

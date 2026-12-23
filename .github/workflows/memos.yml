@@ -136,7 +136,8 @@ jobs:
           STALE_FILE: ${{ runner.temp }}/stale.json
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts collect read
-      # A batch whose record cannot be read a day after it was sent is settled at once, at what its run counted.
+      # Only a batch whose reviews cannot be had any more: OpenAI has deleted them (32 days), or what its run saved with it
+      # is not what it wrote. A failed download or listing is tried again by the next run, in red from the second day.
       - name: Settle an unreadable batch at what its run counted
         if: steps.find.outputs.settle != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -243,7 +244,8 @@ jobs:
           DRAFT_STEP: ${{ steps.draft.outcome }}
           REVIEW_STEP: ${{ steps.review.outcome }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts ledger actual
-      # Before the ledger says a batch is pending: a run stopped between the two leaves the batch where the next run finds it.
+      # Before the ledger says a batch is pending: a run stopped between the two leaves the batch where the next run finds
+      # it, and its reserve is then what stays counted. Kept longer than OpenAI keeps the results.
       - name: Keep what a later run needs to collect the review batch
         if: ${{ always() && steps.ledger.outputs.pending == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -254,7 +256,7 @@ jobs:
             ${{ runner.temp }}/memo-lane/drafts.json
             ${{ runner.temp }}/memo-lane/review-batch.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 62
       - name: Record actual spend in the ledger
         if: ${{ always() && steps.ledger.outputs.actual != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -273,7 +275,8 @@ jobs:
             ${{ runner.temp }}/memo-lane/result.json
           if-no-files-found: error
           retention-days: 14
-      # What the run was given and what became of it: the status, the next plan and the exclude mode read it.
+      # What the run was given and what became of it: the status, the next plan and the exclude mode read it. With its review
+      # batch, so that a later run can still collect one whose own record above was not uploaded.
       - name: Upload the lane's record for the status report
         id: record
         if: ${{ always() && (steps.plan.outcome != 'skipped' || steps.collect.outputs.mode == 'assemble' || steps.exclude.outputs.ready == 'true') }}
@@ -284,6 +287,7 @@ jobs:
             ${{ runner.temp }}/memo-lane/plan.json
             ${{ runner.temp }}/memo-lane/result.json
             ${{ runner.temp }}/memo-lane/drafts.json
+            ${{ runner.temp }}/memo-lane/review-batch.json
             ${{ runner.temp }}/memo-lane/reviews.json
             ${{ runner.temp }}/memo-lane/actual.json
           if-no-files-found: ignore

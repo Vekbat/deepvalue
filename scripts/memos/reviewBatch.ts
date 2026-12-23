@@ -98,6 +98,12 @@ export interface ReviewBatch {
 
 /** How long after it was sent a batch can still be running: the API's 24-hour window and an hour's margin. */
 export const BATCH_WINDOW_MS = 25 * 3600_000;
+/**
+ * When a batch's results can no longer be read, from the start of the lane job that sent it. OpenAI deletes a batch's
+ * output and error files 30 days after it writes them, and writes them within 31 hours of that start: the job sends
+ * the batch within six, and the batch ends or is cancelled a day after. Until then a batch is never settled unread.
+ */
+export const RESULTS_KEPT_MS = 32 * 86_400_000;
 
 /**
  * The reviews of a batch from its result lines: each request charged its reported usage, or its ceiling when it has
@@ -273,8 +279,9 @@ function mismatched(batch: ReviewBatch, config: LaneConfig, why: string, save?: 
 
 /**
  * A later run's read of a batch an earlier run left running: the reviews once it has ended, else null to try again
- * later. A batch still running past its window (`BATCH_WINDOW_MS`) is cancelled, and whatever has no result line by
- * the end of the grace period counts at its ceiling: the reviews are then final either way.
+ * later. A batch still running past its window (`BATCH_WINDOW_MS`) is cancelled, and once it has ended, whatever has no
+ * result line counts at its ceiling. What cannot be read now is never taken as lost: a later run tries again, until its
+ * results are gone (`RESULTS_KEPT_MS`).
  */
 export async function collectReviewBatch(batch: ReviewBatch, recorded: LaneConfig, client: ReviewBatchClient, options: BatchTiming = {}):
   Promise<{ batch: ReviewBatch; reviews: ReviewState | null }> {
@@ -308,7 +315,7 @@ export async function collectReviewBatch(batch: ReviewBatch, recorded: LaneConfi
         await sleep(Math.min(options.pollMs ?? 15_000, Math.max(0, giveUp - now().getTime())));
         current = (await verified(() => client.retrieve(id))) ?? current;
       }
-      if (!current || !BATCH_ENDED.has(current.status)) return final(new Map(), "The batch had not ended a day after it was sent");
+      if (!current || !BATCH_ENDED.has(current.status)) return { batch, reviews: null };
     }
   } catch (error) {
     if (error instanceof Mismatch) return mismatched(batch, config, error.message);
@@ -316,6 +323,5 @@ export async function collectReviewBatch(batch: ReviewBatch, recorded: LaneConfi
   }
   const read = await readEnded(client, current, effortsOf(batch), batch.model);
   if (read?.mismatch) return mismatched(batch, config, `The batch's results are not this run's: ${read.mismatch}`);
-  if (read) return final(read.outcomes, "No result line was read for this review");
-  return overdue ? final(new Map(), "The batch's results could not be read a day after it was sent") : { batch, reviews: null };
+  return read ? final(read.outcomes, "No result line was read for this review") : { batch, reviews: null };
 }

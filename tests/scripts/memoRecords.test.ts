@@ -13,10 +13,10 @@ import { assemble, type Plan } from "../../scripts/memos/lane";
 import { ledgerName, LedgerError, readLedger, settleName, type LedgerRun } from "../../scripts/memos/ledger";
 import { draftWork } from "../../scripts/memos/paid";
 import { pendingArtifact, pendingBatches, ResultRecord, resultArtifact, resultsOf } from "../../scripts/memos/records";
-import type { ReviewBatch } from "../../scripts/memos/reviewBatch";
+import { RESULTS_KEPT_MS } from "../../scripts/memos/reviewBatch";
 import { planRoot, withSeal } from "../../scripts/memos/seal";
-import type { SlotVerdict } from "../../scripts/memos/slotPrompt";
-import { config, draftOptions, faultFile, goodReviewer, KEYS, laneplan, mockWriter, requestIdOf, REVIEW_SNAPSHOT, reviewWork, SAVED, staleList } from "../helpers/memoLane";
+import { config, draftOptions, faultFile, KEYS, laneplan, mockWriter, reviewWork, SAVED, staleList } from "../helpers/memoLane";
+import { collect, fetchMock, leftFiles, ON, pendingCents as countedFor, pendingRun, sealed } from "../helpers/memoPending";
 import { CLOCK_NOW as NOW, fakeGitHub, MONTH, REPO, runStep } from "../helpers/memoRun";
 
 // Every step here, in this process and in run.ts, reads one fixed clock (tests/helpers/fixedClock.mjs), whatever the real date.
@@ -195,67 +195,15 @@ describe("memo lane: the weekly status reads only a verified record of a run on 
 });
 
 describe("memo lane: the collect step", () => {
-  /** What identifies run 200's batch to OpenAI: the file it uploaded, the endpoint, and the run, attempt and month. */
-  const IDENTITY = { input_file_id: "file-in", endpoint: "/v1/responses", metadata: { run: "200", attempt: "1", month: MONTH } };
-  /** The records run 200 seals and leaves with its batch, each made from the one before. */
-  const sealed = <P extends object, D extends object, B extends object>({ p, drafts, batch }: { p: P; drafts: D; batch: B }) => {
-    const plan = withSeal(p, planRoot({ run: 200, attempt: 1 })), made = withSeal(drafts, plan.seal.digest);
-    return { p: plan, drafts: made, batch: withSeal(batch, made.seal.digest) };
-  };
-  /** Run 200's pending record, from a real plan, drafts and batch submission against a fake Batch API. */
-  async function pendingRun(endsAt: "running" | "completed", answer?: (id: string) => SlotVerdict) {
-    const tickers = ["AAPL", "ABBV"], stale = staleList(tickers), cfg = config();
-    const p: Plan = { ...laneplan(tickers, { config: cfg, stale }), seal: { from: "r200-a1" } };
-    const drafts = await draftWork(p, cfg, mockWriter().provider, draftOptions());
-    const { batch: left, sent } = await reviewWork(p, drafts, cfg, { ended: false, ref: { run: "200", attempt: "1" } });
-    const batch: ReviewBatch = { ...left, batch: "batch_77" }, says = answer ?? goodReviewer(p.file!);
-    // What the fake OpenAI answers when the next run reads the batch.
-    const rows = (sent as { custom_id: string; body: { reasoning: unknown } }[]).map(({ custom_id: id, body }) => JSON.stringify({ custom_id: id,
-      response: { status_code: 200, body: { model: REVIEW_SNAPSHOT, status: "completed", reasoning: body.reasoning, output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(says(requestIdOf(id))) }] }],
-        usage: { input_tokens: 5000, output_tokens: 2000, output_tokens_details: { reasoning_tokens: 1500 } } } }, error: null })).join("\n");
-    return { ...sealed({ p: { ...p, config: cfg, keys: KEYS }, drafts, batch }), stale, rows, status: endsAt === "running" ? "in_progress" : "completed" };
-  }
-
-  function fetchMock(root: string, status: string, rows: string): string {
-    const path = join(root, "fetch-mock.mjs");
-    writeFileSync(path, `globalThis.fetch = async (url) => {
-  const u = String(url);
-  if (u.endsWith("/batches/batch_77")) return new Response(JSON.stringify({ id: "batch_77", status: ${JSON.stringify(status)}, ...${JSON.stringify(IDENTITY)}, output_file_id: "file-out", error_file_id: null }), { status: 200 });
-  if (u.endsWith("/files/file-out/content")) return new Response(${JSON.stringify(rows)}, { status: 200 });
-  return new Response("{}", { status: 404 });
-};
-`);
-    return path;
-  }
-
-  /** The lane on: the switches the workflow passes to the collect steps. */
-  const ON = { DEEPVALUE_MEMO_AI: "true" };
-
-  /** The find part with the fake GitHub and no key, then the read part with the fake OpenAI and a `gh` that only records being called. */
-  function collect(root: string, bin: string, env: Record<string, string>) {
-    env = { ...ON, ...env };
-    const find = runStep(root, bin, ["collect", "find"], { STALE_FILE: env.STALE_FILE!, DEEPVALUE_MEMO_AI: env.DEEPVALUE_MEMO_AI ?? "", DEEPVALUE_STOP: env.DEEPVALUE_STOP ?? "", MEMO_MODE: env.MEMO_MODE ?? "" });
-    expect(find.out.status, find.out.stderr).toBe(0);
-    if (find.output !== "mode=read\n") return { find, read: null };
-    rmSync(join(root, "output"));
-    const trap = join(root, "trap");
-    mkdirSync(trap, { recursive: true });
-    writeFileSync(join(trap, "gh"), `#!/bin/sh\ntouch "${root}/gh-called"\nexit 1\n`, { mode: 0o700 });
-    const read = runStep(root, trap, ["collect", "read"], env);
-    expect(read.out.status, read.out.stderr).toBe(0);
-    expect(existsSync(join(root, "gh-called")), "the read part never calls GitHub").toBe(false);
-    return { find, read };
-  }
-
   it("reads a finished batch a run on main left running, writes its reviews and a settle record, and hands the run to assembly", async () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
     const gh = fakeGitHub(root);
     const left = await pendingRun("completed");
-    const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
+    const pendingCents = countedFor(left);
     gh.runs([{ id: 200, created: `${MONTH}-02T10:00:00Z`, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] },
       // A branch run's pending record is never collected.
       { id: 201, created: `${MONTH}-01T10:00:00Z`, branch: "feature", artifacts: [pendingArtifact(201, 1)] }]);
-    gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
+    gh.artifact(200, pendingArtifact(200, 1), leftFiles(left));
     writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
     const { find, read } = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) });
     expect(find.lane("collecting.json")).toMatchObject({ month: MONTH, target: { run: 200, attempt: 1 }, batch: { batch: "batch_77" } });
@@ -278,9 +226,9 @@ describe("memo lane: the collect step", () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
     const gh = fakeGitHub(root);
     const left = await pendingRun("completed");
-    const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
+    const pendingCents = countedFor(left);
     gh.runs([{ id: 200, created: `${MONTH}-02T10:00:00Z`, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
-    gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
+    gh.artifact(200, pendingArtifact(200, 1), leftFiles(left));
     writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
     const { find, read } = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), MEMO_MODE: "probe" });
     expect(read).toBeNull();
@@ -291,17 +239,17 @@ describe("memo lane: the collect step", () => {
 
   it("never trusts a pending record that was changed after its run: lowered spend, a lowered price, ceilings moved between requests and an edited draft all wait", async () => {
     const left = await pendingRun("completed");
-    const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
+    const pendingCents = countedFor(left);
     const scratch = mkdtempSync(join(tmpdir(), "memo-collect-"));
     try {
       type Carried = Pick<typeof left, "p" | "drafts" | "batch">;
-      const collectWith = (carried: Carried, created = new Date(NOW - 3_600_000).toISOString()) => {
+      const collectWith = (carried: Carried, created = new Date(NOW - 3_600_000).toISOString(), red = false) => {
         const root = mkdtempSync(join(scratch, "case-"));
         const gh = fakeGitHub(root);
         gh.runs([{ id: 200, created, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
-        gh.artifact(200, pendingArtifact(200, 1), { "plan.json": carried.p, "drafts.json": carried.drafts, "review-batch.json": carried.batch });
+        gh.artifact(200, pendingArtifact(200, 1), leftFiles(carried));
         writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
-        return collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) });
+        return collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) }, red);
       };
       const honest = collectWith(left).read!;
       const honestCents = (honest.lane("settle.json") as { cents: number }).cents;
@@ -343,9 +291,14 @@ describe("memo lane: the collect step", () => {
         const waits = collectWith(changed);
         expect(waits.read).toBeNull();
         expect(waits.find.output).toBe("mode=wait\n");
-        // Nothing is read, so nothing publishes; a day after it was sent, it is settled at the whole amount run 200 counted.
-        expect(collectWith(changed, `${MONTH}-02T10:00:00Z`).find.lane("settle.json")).toMatchObject({ cents: pendingCents, settled: { run: 200, attempt: 1, batch: "batch_77" } });
+        // A request that cannot be made again may only mean the prompts or checks changed since: nothing is read, and
+        // it is never settled for that alone. From a day after it was sent it waits in red, for a person.
+        const red = collectWith(changed, `${MONTH}-02T10:00:00Z`, true).find;
+        expect(red.output).toBe("mode=wait\n");
+        expect(red.summary).toContain("it does not match the prompts and checks as they are now");
       }
+      // Once OpenAI has deleted its results it is settled at the whole amount run 200 counted.
+      expect(collectWith(sealed(edited), new Date(NOW - RESULTS_KEPT_MS).toISOString()).find.lane("settle.json")).toMatchObject({ cents: pendingCents, unread: true, settled: { run: 200, attempt: 1, batch: "batch_77" } });
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
@@ -355,9 +308,9 @@ describe("memo lane: the collect step", () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
     const gh = fakeGitHub(root);
     const left = await pendingRun("running");
-    const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
+    const pendingCents = countedFor(left);
     gh.runs([{ id: 200, created: new Date(NOW - 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
-    gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
+    gh.artifact(200, pendingArtifact(200, 1), leftFiles(left));
     writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
     const waiting = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, "in_progress", "") }).read!;
     expect(waiting.output).toBe("mode=wait\n");
@@ -374,7 +327,7 @@ describe("memo lane: the collect step", () => {
 
   it("with the stop switch on or paid AI off, reads no run, no batch and no provider, and settles nothing", async () => {
     const left = await pendingRun("completed");
-    const pendingCents = upCents(left.drafts.spent + left.batch.requests.reduce((s, r) => s + r.ceiling, 0));
+    const pendingCents = countedFor(left);
     for (const switches of [{ DEEPVALUE_MEMO_AI: "true", DEEPVALUE_STOP: "true" }, { DEEPVALUE_MEMO_AI: "false" }] as Record<string, string>[]) {
       const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
       // A finished batch is waiting, and a day-old unreadable one: either would be read or settled with the lane on.
@@ -403,7 +356,7 @@ describe("memo lane: the collect step", () => {
     const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
     const gh = fakeGitHub(root);
     gh.runs([{ id: 200, created: `${MONTH}-02T10:00:00Z`, artifacts: [ledgerName(MONTH, "200", "1", "pending", pendingCents, "batch_77"), pendingArtifact(200, 1)] }]);
-    gh.artifact(200, pendingArtifact(200, 1), { "plan.json": left.p, "drafts.json": left.drafts, "review-batch.json": left.batch });
+    gh.artifact(200, pendingArtifact(200, 1), leftFiles(left));
     writeFileSync(join(root, "stale.json"), JSON.stringify(left.stale));
     expect(collect(root, gh.bin, { STALE_FILE: join(root, "stale.json"), OPENAI_API_KEY: "sk-test", FETCH_MOCK: fetchMock(root, left.status, left.rows) }).read!.output).toMatch(/mode=assemble\n$/);
   }, 240_000);
@@ -427,13 +380,20 @@ describe("memo lane: the collect step", () => {
     }
   }, 30_000);
 
-  it("settles a batch whose record cannot be read a day after it was sent at what its run counted, and plans", () => {
-    const root = mkdtempSync(join(tmpdir(), "memo-collect-"));
-    const gh = fakeGitHub(root);
-    gh.runs([{ id: 200, created: new Date(NOW - 30 * 3_600_000).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", 4321, "batch_77"), pendingArtifact(200, 1)] }]);
-    // The artifact is listed but cannot be downloaded (deleted, expired, or not in the form the lane writes).
-    writeFileSync(join(root, "stale.json"), JSON.stringify(staleList([])));
-    const step = collect(root, gh.bin, { STALE_FILE: join(root, "stale.json") }).find;
+  it("tries again while a batch's record cannot be downloaded, and settles it at what its run counted once its results are gone", () => {
+    // The artifact is listed but cannot be downloaded.
+    const find = (age: number, red: boolean) => {
+      const root = mkdtempSync(join(tmpdir(), "memo-collect-")), gh = fakeGitHub(root);
+      gh.runs([{ id: 200, created: new Date(NOW - age).toISOString(), artifacts: [ledgerName(MONTH, "200", "1", "pending", 4321, "batch_77"), pendingArtifact(200, 1)] }]);
+      writeFileSync(join(root, "stale.json"), JSON.stringify(staleList([])));
+      return collect(root, gh.bin, { STALE_FILE: join(root, "stale.json") }, red).find;
+    };
+    for (const age of [30 * 3_600_000, RESULTS_KEPT_MS - 60_000]) {
+      const late = find(age, true);
+      expect(late.output).toBe("mode=wait\n");
+      expect(late.summary).toContain("This needs a person");
+    }
+    const step = find(RESULTS_KEPT_MS, false);
     expect(step.lane("settle.json")).toMatchObject({ cents: 4321, settled: { run: 200, attempt: 1, batch: "batch_77" } });
     expect(step.output).toBe(`settle=${settleName(MONTH, "400", "1", { run: 200, attempt: 1, batch: "batch_77" }, 4321)}\nmode=plan\n`);
   }, 120_000);
