@@ -845,24 +845,8 @@ function rateOfWhat(s: Reading, before: Reading | null, atoms: Context["atoms"])
   return !names.measure && !names.method && s.slots.some((key) => /%\)?$/.test(atoms.get(key)?.text ?? "") && !(traitsOf(key).measure ?? []).some((m) => had.includes(m)));
 }
 
-/** A sentence code deleted after the review, or wrote anew (`now`): which, and why. Nobody chose it, so it is always on record. */
-export interface AutomaticDeletion { id: string; where: string; sentence: string; why: string; now?: string }
-
-/** Headings code can write: a topic, no claim. A section that gives what the price implies is about that; any other is about what most of its figures are. */
-const TOPICS: [figures: RegExp, heading: string][] = [
-  [/^dcf\.implied\.margin/, "The margin the price implies"], [/^dcf\.implied\.growth/, "The growth the price implies"], [/^peers\./, "The peer comparison"], [/^(?:deals|announcements)\./, "The deal comparison"], [/^lbo\./, "The buyout test"],
-  [/^dcf\.(?:value|enterpriseValue|exitMultiple|terminal|wacc)/, "The cash flow valuation"], [/^dcf\./, "The base-case forecast"], [/^(?:company|history)\./, "The recent record"],
-];
-const PLAIN_HEADINGS = [...TOPICS.map(([, heading]) => heading), "Further evidence", "What remains", "Other points"];
-
-/** The heading code gives a section whose own cannot stand: its topic, and one no other section has. */
-function plainHeading(left: string[], taken: string[]): string {
-  const slots = left.flatMap((text) => [...text.matchAll(SLOTS)].map((m) => m[1]!));
-  const count = ([figures]: (typeof TOPICS)[number]) => slots.filter((key) => figures.test(key)).length * (/implied/.test(figures.source) ? 100 : 1);
-  const free = (heading: string) => !taken.some((x) => x.trim().toLowerCase() === heading.toLowerCase());
-  const topics = TOPICS.map((t) => ({ heading: t[1], n: count(t) })).filter((t) => t.n && free(t.heading)).sort((a, b) => b.n - a.n);
-  return topics[0]?.heading ?? PLAIN_HEADINGS.slice(TOPICS.length).find(free)!;
-}
+/** A sentence code deleted after the review: which, and why. Nobody chose it, so it is always on record. */
+export interface AutomaticDeletion { id: string; where: string; sentence: string; why: string }
 
 export type EditedResult = SlotResult & { automatic: AutomaticDeletion[] };
 
@@ -874,11 +858,8 @@ export type EditedResult = SlotResult & { automatic: AutomaticDeletion[] };
  *
  * Two edits that cannot stand as given have a safe answer. A refused replacement of a statement of figures that limits
  * nothing: the reviewer found it wrong, so it goes. A sentence that refers back to one now gone, or now shorter: it goes
- * too, where it could go by itself. A headline is never deleted. A paragraph left empty is dropped while its section
- * keeps another.
- *
- * A section's heading can be deleted or refused with no harm to what it heads: code writes the section's topic there,
- * which claims nothing (`plainHeading`).
+ * too, where it could go by itself. A headline or a heading never goes: it may hold the only limit on what stands under
+ * it ("harsh but provisional"). A paragraph left empty is dropped while its section keeps another.
  */
 export function applyEdits(keyed: KeyedMemo, edits: readonly SlotEdit[], e: MemoEvidence, options: SlotOptions = {}): EditedResult {
   const automatic: AutomaticDeletion[] = [];
@@ -907,12 +888,12 @@ export function applyEdits(keyed: KeyedMemo, edits: readonly SlotEdit[], e: Memo
       if (target.locked) { no(edit.id, "This sentence is printed by code from the evidence and cannot be edited or deleted."); continue; }
       const { list, kind } = parts.find((p) => p.list.some((s) => s.id === edit.id))!;
       const at = list.findIndex((s) => s.id === edit.id);
-      if (edit.action === "delete") { if (kind === "heading") refused.set(edit.id, "The reviewer deleted this heading."); else texts.set(edit.id, ""); continue; }
+      const title = kind === "headline" || kind === "heading";
+      if (edit.action === "delete") { if (title) no(edit.id, `A ${kind} is never deleted.`); else texts.set(edit.id, ""); continue; }
       const next = replacement(edit.text, list[at]!, list[at - 1] ?? null, c);
       if (!("problems" in next)) texts.set(edit.id, next.keyed);
-      else if (kind !== "headline") {
-        refused.set(edit.id, `Its replacement was refused: ${next.problems.map((p) => `[${p.rule}] ${p.detail}`).join(" ")}`);
-      } else for (const p of next.problems) problems.push({ rule: p.rule, where: target.where, detail: p.detail, sentence: String(edit.text).slice(0, 400) });
+      else if (!title) refused.set(edit.id, `Its replacement was refused: ${next.problems.map((p) => `[${p.rule}] ${p.detail}`).join(" ")}`);
+      else for (const p of next.problems) problems.push({ rule: p.rule, where: target.where, detail: p.detail, sentence: String(edit.text).slice(0, 400) });
     }
 
     const left = (s: Sentence) => texts.get(s.id) ?? s.keyed;
@@ -957,16 +938,9 @@ export function applyEdits(keyed: KeyedMemo, edits: readonly SlotEdit[], e: Memo
         said += ` ${text}`;
       }
     }
-    const sections = draft.sections.map((_, i) => ({ heading: parts.find((p) => p.id === `s${i + 1}.h`)!.list, body: parts.filter((p) => p.id.startsWith(`s${i + 1}.p`)).flatMap((p) => p.list) }));
-    for (const { body } of sections) {
-      const open = unanswered(body, stays);
+    for (const [i] of draft.sections.entries()) {
+      const open = unanswered(parts.filter((p) => p.id.startsWith(`s${i + 1}.p`)).flatMap((p) => p.list), stays);
       if (open && !problems.some((p) => p.sentence === open.answer.rendered)) no(open.answer.id, `Without it nothing answers "${open.objection.rendered.slice(0, 160)}", which would read as the memo's view. Reject the memo instead.`);
-    }
-    for (const { heading: [heading], body } of sections) {
-      if (!heading || !refused.has(heading.id)) continue;
-      const now = plainHeading(body.filter(stays).map(left), sections.flatMap((x) => (x.heading[0] && x.heading[0] !== heading ? [left(x.heading[0])] : [])));
-      texts.set(heading.id, now);
-      automatic.push({ id: heading.id, where: heading.where, sentence: heading.rendered, why: refused.get(heading.id)!, now });
     }
     const joined = new Map(parts.map((p) => [p.id, p.list.map(left).filter(Boolean).join(" ")]));
     const next = assemble(joined, draft, draft.caveats);

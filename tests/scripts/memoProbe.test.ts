@@ -291,10 +291,10 @@ describe("a verdict counts for its own request only", () => {
     expect(a).toMatchObject({ outcome: "edited", narrowed: [], automatic: [{ id: "s2.p2.2", why: expect.stringContaining("Its replacement was refused") }] });
     expect(b).toMatchObject({ outcome: "approved", attempts: 1, automatic: [], narrowed: [{ where: "section 3 paragraph 2", words: "well" }] });
     const report = probeReport(p, drafts, reviews), text = probeMarkdown(report);
-    expect(text).toContain("What code changed after the review, which the reviewer did not ask for:");
-    expect(text).toMatch(/\| XXA s2\.p2\.2 \| The terminal value share of base-case DCF enterprise value is [\d.]+%\. \| \(deleted\) \|/);
+    expect(text).toContain("What code deleted after the review, which the reviewer did not ask for:");
+    expect(text).toMatch(/\| XXA s2\.p2\.2 \| The terminal value share of base-case DCF enterprise value is [\d.]+%\. \| Its replacement was refused/);
     expect(text).toContain("| XXB, section 3 paragraph 2 | well |");
-    expect(probeMarkdown(probeReport(p, (await draftAll(p)).drafts, null))).not.toContain("What code changed");
+    expect(probeMarkdown(probeReport(p, (await draftAll(p)).drafts, null))).not.toContain("What code deleted");
   });
 
   it("fails only the memo whose answer is missing, doubled, cut off, another model's or at another effort", async () => {

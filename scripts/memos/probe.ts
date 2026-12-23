@@ -375,8 +375,8 @@ export function probeMarkdown(report: ProbeReport): string {
   const cost = (name: string, c: ProviderCost) => [name, money(c.reserved), money(c.spent), money(c.unusable), money(c.unknown)];
   out.push(table(["Cost", "Reserved", "Spent", "Of that, failed or unusable answers", "Of that, billing unknown, at its ceiling"], [cost("Anthropic", report.cost.anthropic), cost("OpenAI", report.cost.openai)]));
   out.push(table(["Company", "Drafts", "Draft", "Outcome", "Why"], report.memos.map((m) => [m.ticker, String(m.attempts), m.draft, m.outcome + (m.reviewedFailing ? " (reviewed although it failed a check)" : ""), m.detail.join("; ")])));
-  const deleted = report.memos.flatMap((m) => m.automatic.map((d) => [`${m.ticker} ${d.id}`, d.sentence, d.now === undefined ? "(deleted)" : d.now, d.why]));
-  if (deleted.length) out.push("What code changed after the review, which the reviewer did not ask for:", table(["Sentence", "Text", "Now", "Why"], deleted));
+  const deleted = report.memos.flatMap((m) => m.automatic.map((d) => [`${m.ticker} ${d.id}`, d.sentence, d.why]));
+  if (deleted.length) out.push("What code deleted after the review, which the reviewer did not ask for:", table(["Sentence", "Text", "Why"], deleted));
   const narrowed = report.memos.flatMap((m) => m.narrowed.map((x) => [`${m.ticker}, ${x.where}`, x.words, x.sentence]));
   if (narrowed.length) out.push("Size words code took out of a draft, stronger than the figures bear out:", table(["Where", "Words", "Sentence as written"], narrowed));
   if (report.skipped.length) out.push(`Skipped when the requests were saved: ${report.skipped.map((s) => `${s.ticker} (${s.reason})`).join("; ")}.`);

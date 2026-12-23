@@ -12,7 +12,7 @@ import type { MemoEvidence } from "@/workspace/memoRelations";
 import { DECIDING_EFFORT, REVIEWER_MODEL } from "../../scripts/memos/config";
 import { checkAnswer, settleReview, slotReview, type Settled, type SlotSubject } from "../../scripts/memos/slotPrompt";
 import { checkSentences, checkSlotDraft, narrowSizes, slotIds, type SlotDraft } from "../../scripts/memos/slots";
-import { AMAT, host, read, withParagraph } from "./fixtures/memoSlots";
+import { AMAT, read, withParagraph } from "./fixtures/memoSlots";
 
 const step5 = read<{ companies: Record<string, { company: string; evidence: MemoEvidence }> }>("evidence-step5.json").companies;
 const amat: SlotSubject = { company: "Applied Materials", ticker: "AMAT", evidence: AMAT };
@@ -137,29 +137,6 @@ describe("what an edit leaves behind", () => {
 });
 
 describe("edits that failed a memo and need not", () => {
-  const heading = (text: string) => settle(host, ["s1.h", text]);
-  const old = host.sections[0]!.heading;
-  it("writes the topic where a heading's replacement is refused, or is a name without its verb", () => {
-    const draft = structuredClone(host);
-    draft.sections[0]!.heading = "The price requires margins it hasn't shown";
-    const after = settle(draft, ["s1.h", "The price"]);
-    expect(after).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.h", sentence: draft.sections[0]!.heading, why: expect.stringContaining("Its replacement was refused"), now: expect.any(String) }] });
-    const now = "automatic" in after ? after.automatic[0]!.now! : "";
-    expect(said(after)).toContain(now);
-    expect(said(after)).not.toContain("The price");
-    for (const stub of ["Growth", "The next filing"]) expect(heading(stub)).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.h", sentence: old, now }] });
-  });
-  it("gives no two sections one heading", () => {
-    const after = settle(host, ["s1.h", "Growth"], ["s2.h", "Growth"], ["s3.h", "Growth"], ["s4.h", "Growth"]);
-    expect(after.outcome).toBe("edited");
-    const now = "automatic" in after ? after.automatic.map((x) => x.now) : [];
-    expect(new Set(now).size).toBe(4);
-  });
-  it("takes a deleted heading the same way, and never writes a headline", () => {
-    const after = settleReview(amat, checkAnswer(amat, host), { request: slotReview("", amat, checkAnswer(amat, host)).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer: { verdict: "edits", rules: [1], reasons: ["Not supported"], edits: [{ id: "s1.h", action: "delete", text: null }] } });
-    expect(after).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.h", why: "The reviewer deleted this heading." }] });
-    expect(settle(host, ["headline", "Applied Materials"]).outcome).toBe("failed");
-  });
   it("lets a sentence drop the reason it gives for itself, and keeps the side it takes", () => {
     const to = (reason: string) => settle(withParagraph(`${OTHER} We still side with the peers, because ${reason}.`), ["s3.p2.2", "We still side with the peers."]);
     const after = to("a peer multiple uses what buyers of similar companies pay today");

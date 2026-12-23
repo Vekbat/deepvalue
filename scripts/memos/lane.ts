@@ -287,7 +287,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     summaries.add(memo.summary);
     records[job.ticker] = record;
     const changes = [...(m.result.narrowed ?? []).map((x) => `${x.where}: took "${x.words}" out of "${x.sentence}"`),
-      ...automatic.map((d) => (d.now === undefined ? `${d.where}: deleted "${d.sentence}" (${d.why})` : `${d.where}: wrote "${d.now}" for "${d.sentence}" (${d.why})`))];
+      ...automatic.map((d) => `${d.where}: deleted "${d.sentence}" (${d.why})`)];
     return { outcome: "rewritten", detail: [...history, m.settled.outcome === "edited" ? `reviewer edits applied (${verdict.edits.length})` : "reviewer approved"], ...(changes.length ? { changes } : {}) };
   };
   for (const [n, job] of p.jobs.entries()) memos.push({ ticker: job.ticker, ...(await settle(job, n, read.memos.find((m) => m.id === jobId(n)))) });

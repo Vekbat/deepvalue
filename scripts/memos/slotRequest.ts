@@ -110,7 +110,7 @@ export async function slotCommand([mode, ...rest]: string[]): Promise<number> {
   console.log(`${ticker}: ${settled.outcome}`);
   if (settled.outcome === "failed") for (const reason of settled.reasons) console.log(`  ${reason}`);
   else for (const reason of settled.verdict.reasons) console.log(`  ${reason}`);
-  if (settled.outcome !== "rejected") for (const d of settled.automatic) console.log(`  code ${d.now === undefined ? "deleted" : "rewrote"} ${d.id}: "${d.sentence}"${d.now === undefined ? "" : ` as "${d.now}"`}\n        ${d.why}`);
+  if (settled.outcome !== "rejected") for (const d of settled.automatic) console.log(`  code deleted ${d.id}: "${d.sentence}"\n        ${d.why}`);
   if (!("result" in settled)) return REFUSED;
   put(ticker, "memo.json", settled.result.memo);
   return 0;

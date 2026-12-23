@@ -118,14 +118,16 @@ describe("a deletion", () => {
 });
 
 describe("a headline and the headings", () => {
-  it("fails the memo for a headline that is not a safe cut, and writes a topic over a heading", () => {
-    const draft = structuredClone(host);
-    draft.headline = "Applied Materials is far from cheap on cash flow";
-    expect(settle(draft, ["headline", "Applied Materials is cheap on cash flow"]).outcome).toBe("failed");
-    draft.headline = host.headline;
-    draft.sections[0]!.heading = "The shares are far from cheap";
-    const after = settle(draft, ["s1.h", "The shares are cheap"]);
-    expect(after).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.h", now: expect.any(String) }] });
-    expect(said(after)).not.toContain("The shares are cheap");
+  const under = (id: string, text: string) => { const draft = structuredClone(host); if (id === "headline") draft.headline = text; else draft.sections[0]!.heading = text; return draft; };
+  it.each(["headline", "s1.h"])("fail the memo for a replacement that is not a safe cut: %s", (id) => {
+    expect(settle(under(id, "The shares are far from cheap"), [id, "The shares are cheap"]).outcome).toBe("failed");
+  });
+  it.each<[string, string | null]>([
+    ["The cash flow check is harsh but provisional", "The cash flow check is harsh"],
+    ["The cash flow check is harsh but provisional", null],
+    ["Only the upside case reaches the price", "The cash flow valuation"],
+    ["The peer comparison is a loose guide", "The peer comparison"],
+  ])("fail it where a heading that may hold the only limit on its section goes: %s to %s", (heading, to) => {
+    expect(settle(under("s1.h", heading), ["s1.h", to]).outcome).toBe("failed");
   });
 });

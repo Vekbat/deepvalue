@@ -39,11 +39,10 @@ export function says(text: string, e: MemoEvidence = AMAT, issuer?: { ticker: st
 
 /**
  * What became of an edit that says something wrong: "refused", the memo fails; "deleted", code took the sentence out
- * instead and recorded it, or wrote a section's topic in place of its heading, and every other sentence left is one the
- * reviewed draft had; "kept", the edit stands.
+ * instead and recorded it, and every sentence left is one the reviewed draft had; "kept", the edit stands.
  */
 export function wrongEdit(reviewed: Pick<SlotResult, "sentences">, after: Pick<EditedResult, "ok" | "sentences" | "automatic">): "refused" | "deleted" | "kept" {
   if (!after.ok) return "refused";
-  const had = new Set([...reviewed.sentences.map((s) => s.rendered), ...after.automatic.flatMap((x) => (x.now ? [x.now] : []))]);
+  const had = new Set(reviewed.sentences.map((s) => s.rendered));
   return after.automatic.length > 0 && after.sentences.every((s) => had.has(s.rendered)) ? "deleted" : "kept";
 }

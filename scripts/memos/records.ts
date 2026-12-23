@@ -85,7 +85,7 @@ const ProbeRecord = z.object({
   held: z.array(z.string()), notes: z.array(z.string()),
   memos: z.array(z.object({ ticker: z.string(), attempts: z.number(), draft: z.enum(["passed", "failed"]), reviewedFailing: z.boolean(),
     outcome: z.enum(["approved", "edited", "rejected", "unfit", "not reviewed", "pending", "draft failed"]), verdict: z.enum(["approve", "edits", "reject"]).nullable(), detail: z.array(z.string()),
-    automatic: z.array(z.object({ id: z.string(), where: z.string(), sentence: z.string(), why: z.string(), now: z.string().optional() })), narrowed: z.array(z.object({ where: z.string(), words: z.string(), sentence: z.string() })) })),
+    automatic: z.array(z.object({ id: z.string(), where: z.string(), sentence: z.string(), why: z.string() })), narrowed: z.array(z.object({ where: z.string(), words: z.string(), sentence: z.string() })) })),
   faults: z.array(fault), codeFaults: z.array(codeFault),
   skipped: z.array(z.object({ ticker: z.string(), reason: z.string() })),
   cost: z.object({ anthropic: providerCost, openai: providerCost }), blocked: z.record(z.string(), z.number()),
