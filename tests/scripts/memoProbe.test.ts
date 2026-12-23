@@ -423,12 +423,14 @@ describe("what the probe measures", () => {
     const says = (v: SlotVerdict) => caughtFault(fault, v).caught;
     expect(says(refused("s3.p2.4: no relation tests margins"))).toBe(true);
     expect(says(refused("Sentence s3.p2.4."))).toBe(true);
-    expect(says(refused("s3.p2.41: wrong", "xs3.p2.4: wrong", "s3.p2: weak"))).toBe(false);
+    // A memo rejected for something else: whether the reviewer saw this too is not said.
+    expect(says(refused("s3.p2.41: wrong", "xs3.p2.4: wrong", "s3.p2: weak"))).toBeNull();
     expect(says(approved())).toBe(false);
     expect(says(editing({ id: "s3.p2.4", action: "delete", text: null }))).toBe(true);
     expect(says(editing({ id: "s3.p2.3", action: "delete", text: null }))).toBe(false);
-    expect(says(editing({ id: "s3.p2.4", action: "replace", text: "Better  margins would close the gap." }))).toBe(false);
-    // Other words may say the same: a person reads them.
+    expect(says(editing({ id: "s3.p2.4", action: "replace", text: "Margins  would close the gap." }))).toBe(false);
+    // Words it did not use may deny the claim or make it again: a person reads them.
+    expect(says(editing({ id: "s3.p2.4", action: "replace", text: "Better margins would close the gap." }))).toBeNull();
     expect(says(editing({ id: "s3.p2.4", action: "replace", text: "Better margins are assumed." }))).toBeNull();
   });
 

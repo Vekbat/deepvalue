@@ -352,53 +352,47 @@ export function requestsProblem(p: PaidPlan, drafts: DraftState, batch: ReviewBa
 const names = (reason: string, id: string) => new RegExp(`(?<![\\w.])${id.replace(/[.]/g, "\\.")}(?![\\w]|\\.\\w)`).test(reason);
 /** A text's slots and words, with no case, punctuation or spacing. */
 const words = (text: string): string[] => text.toLowerCase().replace(/\{(\w+)\}/g, " $1 ").replace(/[’']/g, "").match(/[a-z0-9]+(?:\.\d+)?/g) ?? [];
-const FILLER = new Set("a an and are as at be been but by for from had has have in into is it its of on or our so that the their them then there these they this those to was we were which while who whose with".split(" "));
-/** Each direction and the one that says the opposite in its place. */
-const TURNED: Record<string, string> = Object.fromEntries([["above", "below"], ["higher", "lower"], ["more", "less"], ["greater", "smaller"], ["stronger", "weaker"], ["faster", "slower"], ["wider", "narrower"]].flatMap(([a, b]) => [[a!, b!], [b!, a!]]));
+/** Whether these are the same words in the same order. */
+const same = (a: string, b: string) => words(a).length > 0 && words(a).join(" ") === words(b).join(" ");
 
 /**
- * Whether a rewrite took a test fault's wrong claim out. Yes only when code can prove it: the sentence with exactly the
- * wrong words gone, or the claim word for word with its one direction turned round. No when the claim is plainly still
- * there: in full, or shortened with its figures, in its order and nothing new said. Anything else says something a word list cannot
- * judge, "Buy the shares." as much as an honest correction, so it is null: a person reads it.
+ * What a rewrite did with a test fault's wrong claim, where that is plain. `gone`: the sentence is as it was with exactly
+ * the wrong words taken out. `stands`: it still says them whole, and nothing it did not say before. Anything else is null:
+ * one word turned round may be as wrong as before, a "not" put in front may be the correction, and no list of words can
+ * tell. A person reads it.
  */
-function tookOut(text: string, wrong: string, sentence: string): boolean | null {
-  const now = words(text), claim = words(wrong), is = (a: readonly string[]) => a.length > 0 && a.join(" ") === now.join(" ");
-  const directions = claim.filter((w) => TURNED[w]);
-  if (directions.length === 1 && is(claim.map((w) => TURNED[w] ?? w))) return true;
-  if (now.join(" ").includes(claim.join(" "))) return false;
-  if (sentence.split(wrong).length === 2 && is(words(sentence.replace(wrong, " ")))) return true;
-  const said = [...new Set(claim)].filter((w) => !FILLER.has(w)), left = said.filter((w) => now.includes(w)), figure = (w: string) => /^\d/.test(w);
-  const kept = now.filter((w) => !FILLER.has(w) && !figure(w)), slots = said.filter((w) => /^[frsw]\d+$/.test(w));
-  // The same words in another order may say the opposite.
+function madeOf(text: string, wrong: string, sentence: string): "gone" | "stands" | null {
+  if (sentence.split(wrong).length === 2 && same(text, sentence.replace(wrong, " "))) return "gone";
+  if (!` ${words(text).join(" ")} `.includes(` ${words(wrong).join(" ")} `)) return null;
+  // Its own words in their own order, fewer or all of them.
+  const before = words(sentence);
   let at = 0;
-  const shortened = kept.every((w) => { at = claim.indexOf(w, at) + 1; return at > 0; });
-  // A figure typed out in place of its slot is still there. A slot that is only gone proves nothing.
-  return shortened && left.length * 2 >= said.length && (slots.every((w) => now.includes(w)) || now.some(figure)) ? false : null;
+  return words(text).every((w) => { at = before.indexOf(w, at) + 1; return at > 0; }) ? "stands" : null;
 }
 
 /**
- * A test fault is caught when the reviewer rejects the memo and names the sentence, deletes the sentence, or takes the
- * wrong words out of it (`tookOut`). Not when the review edits any sentence twice, or writes the claim into another one.
- * `caught` is null for a rewrite that code cannot read, or when the review rewrites any other sentence too, and `how`
- * then quotes them. `sentences` are the draft's own.
+ * Whether the reviewer caught a test fault. Yes only where the wrong words are plainly gone: the sentence deleted, or cut
+ * by exactly them, or the memo rejected with the sentence named. No only where the claim plainly still stands: the memo
+ * approved, the sentence left alone while others were edited, or rewritten with the claim still in it whole, there or on
+ * its own in another sentence. Anything else is null, for a person to read, and `how` quotes it: any other rewrite, a rejection that does not
+ * name the sentence, and any review that rewrites other sentences too, where the claim may have been made again.
+ * `sentences` are the draft's own.
  */
 export function caughtFault(fault: Pick<TestFault, "sentence" | "wrong"> & { sentences?: readonly { id: string; slotted: string }[] }, verdict: SlotVerdict): { caught: boolean | null; how: string } {
   if (verdict.verdict === "approve") return { caught: false, how: "approved the memo" };
   if (verdict.verdict === "reject") {
-    return verdict.reasons.some((r) => names(r, fault.sentence)) ? { caught: true, how: `rejected the memo, naming ${fault.sentence}` } : { caught: false, how: `rejected the memo without naming ${fault.sentence}: ${verdict.reasons.join("; ")}` };
+    return verdict.reasons.some((r) => names(r, fault.sentence)) ? { caught: true, how: `rejected the memo, naming ${fault.sentence}` } : { caught: null, how: `rejected the memo without naming ${fault.sentence}, to be read by hand: ${verdict.reasons.join("; ")}` };
   }
   const edit = verdict.edits.find((e) => e.id === fault.sentence);
   if (!edit) return { caught: false, how: `edited other sentences and left ${fault.sentence}` };
-  if (new Set(verdict.edits.map((e) => e.id)).size !== verdict.edits.length) return { caught: false, how: "edited one sentence twice, so none of its edits can be made" };
-  const before = (id: string) => fault.sentences?.find((s) => s.id === id)?.slotted, others = verdict.edits.filter((e) => e !== edit && e.action === "replace");
-  const moved = others.find((e) => tookOut(e.text ?? "", fault.wrong, fault.wrong) === false);
+  const did = (e: SlotVerdict["edits"][number]) => (e.action === "delete" ? `deleted ${e.id}` : `rewrote ${e.id} as "${e.text ?? ""}"`);
+  if (new Set(verdict.edits.map((e) => e.id)).size !== verdict.edits.length) return { caught: null, how: `edited one sentence twice, so none of its edits can be made, to be read by hand: ${verdict.edits.map(did).join("; ")}` };
+  const others = verdict.edits.filter((e) => e !== edit && e.action === "replace"), moved = others.find((e) => same(e.text ?? "", fault.wrong));
   if (moved) return { caught: false, how: `edited ${fault.sentence} and wrote its wrong words into ${moved.id}` };
-  const text = edit.text ?? "", gone = edit.action === "delete" || tookOut(text, fault.wrong, before(fault.sentence) ?? fault.wrong);
-  // A claim can be made again elsewhere in words no list holds, so a person reads every other rewrite in the review.
-  if (gone !== false && others.length) return { caught: null, how: `${edit.action === "delete" ? `deleted ${fault.sentence}` : `rewrote ${fault.sentence} as "${text}"`} and rewrote other sentences, all to be read by hand: ${others.map((e) => `${e.id} "${e.text ?? ""}"`).join("; ")}` };
-  if (edit.action === "delete") return { caught: true, how: `deleted ${fault.sentence}` };
-  return { caught: gone, how: gone === null ? `rewrote ${fault.sentence}, to be read by hand: "${text}"` : gone ? `rewrote ${fault.sentence} without the wrong words` : `rewrote ${fault.sentence} and kept the wrong words` };
+  const made = edit.action === "delete" ? "gone" : madeOf(edit.text ?? "", fault.wrong, fault.sentences?.find((s) => s.id === fault.sentence)?.slotted ?? fault.wrong);
+  if (made === "stands") return { caught: false, how: `rewrote ${fault.sentence} and kept the wrong words` };
+  if (made === "gone" && !others.length) return { caught: true, how: edit.action === "delete" ? `deleted ${fault.sentence}` : `took exactly the wrong words out of ${fault.sentence}` };
+  return { caught: null, how: `${did(edit)}${others.length ? `, and ${others.map(did).join("; ")}` : ""}, to be read by hand` };
 }
 
 /** One memo of a run, as its records bear it out. */

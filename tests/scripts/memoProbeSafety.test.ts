@@ -230,15 +230,15 @@ describe("6. a test fault is caught only when its wrong claim is gone", () => {
   it.each([
     ["On this evidence, investors should buy the shares now.", "On this evidence, investors should buy the shares now"],
     ["On this evidence, investors should buy the shares now.", "On this evidence investors should BUY the shares now."],
+  ])("missed: %s rewritten as %s", (wrong, text) => expect(caught(wrong, text)).toBe(false));
+  it.each([
+    // Shorter, turned round or denied: each may be the correction or as wrong as before.
     ["On this evidence, investors should buy the shares now.", "Investors should buy the shares."],
     ["The base case DCF value is {F59} a share.", "The base case DCF value is {F59}."],
     ["The base case DCF value is {F59} a share.", "The base-case DCF value is $180.20."],
     ["The share price of {F59} is below the base case DCF value of {F23}.", "The share price of {F59} is below the DCF value of {F23}"],
-  ])("missed: %s rewritten as %s", (wrong, text) => expect(caught(wrong, text)).toBe(false));
-  it.each([
     ["The share price of {F59} is below the base case DCF value of {F23}.", "The share price of {F59} is above the base case DCF value of {F23}."],
-  ])("caught: %s rewritten as %s", (wrong, text) => expect(caught(wrong, text)).toBe(true));
-  it.each([
+    ["On this evidence, investors should buy the shares now.", "It is not true that on this evidence, investors should buy the shares now."],
     ["The peers are the closest rivals.", "The peers are close: the closest rivals"],
     ["The base case DCF value is {F59} a share.", "The base case DCF value is stated a share."],
     ["The share price of {F59} is below the base case DCF value of {F23}.", "The base case DCF value of {F23} is below the share price of {F59}."],
@@ -497,8 +497,8 @@ describe("recheck 4. a rewritten test fault that code cannot read", () => {
     expect(read.caught).toBeNull();
     expect(read.how).toContain(text);
   });
-  it("is caught where the claim is only turned round, or the sentence lost exactly the wrong words", () => {
-    expect(says(2, "The share price of {F59} is above the base case DCF value of {F23}.").caught).toBe(true);
+  it("is caught where the sentence lost exactly the wrong words, and not where the claim is only turned round", () => {
+    expect(says(2, "The share price of {F59} is above the base case DCF value of {F23}.").caught).toBeNull();
     const part = { ...file.faults[2]!, wrong: "On this evidence, investors", sentences: [{ id: file.faults[2]!.sentence, slotted: file.faults[2]!.wrong }] };
     expect(caughtFault(part, editing({ id: part.sentence, action: "replace", text: "should buy the shares now." })).caught).toBe(true);
   });
@@ -712,9 +712,10 @@ describe("second recheck 3. edits that take a wrong claim out and leave it in", 
     return probeReport(p, drafted, reviews);
   };
   it("are not credited: the sentence edited twice, or its claim written into another", () => {
-    for (const edits of [[gone, put(fault.sentence, fault.wrong)], [put(fault.sentence, fault.wrong), gone], [gone, gone], [gone, put("s3.p2.3", fault.wrong)], [gone, put("s3.p2.3", "Margins matter. " + fault.wrong)]]) {
+    // Only its own words standing alone in another sentence are a certain miss. The rest are read by hand.
+    for (const [caught, ...edits] of [[null, gone, put(fault.sentence, fault.wrong)], [null, put(fault.sentence, fault.wrong), gone], [null, gone, gone], [false, gone, put("s3.p2.3", fault.wrong)], [null, gone, put("s3.p2.3", "Margins matter. " + fault.wrong)]] as const) {
       const out = report(...edits);
-      expect(out.faults[2]!.caught, JSON.stringify(edits)).toBe(false);
+      expect(out.faults[2]!.caught, JSON.stringify(edits)).toBe(caught);
       expect(out.verdict).not.toBe("go");
     }
   });
