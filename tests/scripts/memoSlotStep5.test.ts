@@ -170,10 +170,10 @@ describe("a saved verdict replayed through today's settle step", () => {
     expect(fresh.outcome).toBe("edited");
     expect(replayReview(amat, text, old, verdict).settled).toEqual(fresh);
   });
-  it("records a deletion code made for a refused replacement", () => {
+  it("fails the memo for a refused replacement of a judgement, which code may not take out", () => {
     const wrong = { ...verdict, edits: [{ id: "s3.p2.2", action: "replace", text: "Is the forecast one scenario?" }] };
     const { settled } = replayReview(amat, text, old, wrong);
-    expect(settled).toMatchObject({ outcome: "edited", automatic: [{ id: "s3.p2.2", sentence: "The forecast describes one scenario for the business.", why: expect.stringContaining("Its replacement was refused") }] });
+    expect(settled).toMatchObject({ outcome: "failed", reasons: [expect.stringContaining("Its replacement was refused")] });
   });
   it("refuses a request about any other sentences, and settleReview still refuses another request's answer", () => {
     expect(() => replayReview(amat, host, old, verdict)).toThrow("other sentences");

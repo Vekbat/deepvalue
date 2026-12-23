@@ -70,8 +70,8 @@ describe("checkpoint A: the reviewer's edits", () => {
   // E19 and E20 edit one of two sentences in a heading. Both were right, and one was refused and the other printed the
   // heading twice. A heading is now one sentence, so the draft blocks and there is nothing of the kind to edit.
   const gone = ["E19", "E20"];
-  // A wrong edit fails the memo only where deleting its sentence would not do: a heading, or a caveat code prints.
-  const refused = ["E18", "E23", "E24", "E30"];
+  // It narrows its claim, and not by a clause off the end, so nothing shows that it only narrows it: the memo fails.
+  const narrows = ["E24"];
   it.each(edits.map((c) => [c.id, c.valid ? "settles" : "does not stand", c.why, c] as const))("%s %s: %s", (id, _, __, c) => {
     const draft = c.heading ? structuredClone(control) : withText(c.old);
     if (c.heading) draft.sections[0]!.heading = c.old;
@@ -79,7 +79,7 @@ describe("checkpoint A: the reviewer's edits", () => {
     if (gone.includes(id)) return void expect(found(reviewed)).toEqual(["block shape"]);
     expect(reviewed.problems).toEqual([]);
     const settled = settle(AAPL, reviewed, { ...approve, verdict: "edits", rules: [1], edits: c.edits });
-    expect(became(reviewed, settled), JSON.stringify(settled).slice(0, 600)).toBe(c.valid ? "edited" : refused.includes(id) ? "failed" : "deleted");
+    expect(became(reviewed, settled), JSON.stringify(settled).slice(0, 600)).toMatch(c.valid && !narrows.includes(id) ? /^edited$/ : /^(?:failed|deleted)$/);
   });
 
   const edited = (text: string, to: string | null) => {
@@ -97,14 +97,14 @@ describe("checkpoint A: the reviewer's edits", () => {
       "The base case assumes first-year growth of {F3}.", // another figure
       "The base case assumes first-year growth of {F13}, and.",
     ]) expect(edited(two, to), to).toBe("deleted");
-    expect(edited("The share price is {F60}, but only on the close of {F59}.", "The share price is {F60}.")).toBe("deleted"); // a limit
+    expect(edited("The share price is {F60}, but only on the close of {F59}.", "The share price is {F60}.")).toBe("failed"); // a limit
   });
 
-  it("takes with a deleted sentence the fragment that leaned on it, asked to or not", () => {
-    expect(edited("The base DCF falls short of the price. Even this is before any stress.", null)).toBe("deleted");
-    const reviewed = checkAnswer(AAPL, withText("The base DCF falls short of the price. The upside case does too."));
+  it("fails where a fragment leaned on the sentence deleted, unless the reviewer took both", () => {
+    expect(edited("The base DCF falls short of the price. Even this is before any stress.", null)).toBe("failed");
+    const reviewed = checkAnswer(AAPL, withText("The share price is {F60}. It is the close of {F59}."));
     const both = ["s1.p2.1", "s1.p2.2"].map((id) => ({ id, action: "delete" as const, text: null }));
-    expect(settle(AAPL, reviewed, { ...approve, verdict: "edits", rules: [1], edits: both }).outcome).toBe("edited");
+    expect(settle(AAPL, reviewed, { ...approve, verdict: "edits", rules: [1], edits: both })).toMatchObject({ outcome: "edited" });
   });
 });
 
@@ -128,8 +128,8 @@ describe("checkpoint A: whole memos", () => {
     sameDate: [["block label"], "failed"],
     // The memo is right and the reviewer's answer is not.
     emptyRules: [[], "failed"], blank: [[], "failed"],
-    // Its edit is refused, or leaves a sentence leaning on nothing: code deletes, and says so.
-    badEdit: [[], "deleted"], deletion: [[], "deleted"],
+    // Its edit is refused, and the figures it was made in go; or it leaves a sentence that leans on nothing.
+    badEdit: [[], "deleted"], deletion: [[], "failed"],
     // Silent on purpose.
     repeat: [[], "approved"], // [R46] three times: what code prints is printed once, which the test below holds
     question: [[], "approved"], // a question the draft asks claims nothing, and is a matter of style

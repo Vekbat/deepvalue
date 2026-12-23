@@ -76,33 +76,27 @@ describe("a replacement cannot turn its sentence round", () => {
     ["We doubt the forecast is right, and the peers support the price.", "The peers support the price."],
   ])("%s -> %s", (old, next) => {
     const after = to(old!, next!);
-    expect(after).toMatchObject({ outcome: "edited", automatic: [{ id: "s3.p2.1", why: expect.stringContaining("Its replacement was refused") }] });
-    expect(said(after)).not.toContain(next);
+    expect(after).toMatchObject({ outcome: "failed", reasons: [expect.stringContaining("Its replacement was refused")] });
   });
+  // Each of these is harmless, and no rule on the shape of the edit can tell it from the ones above.
   it.each([
     ["The price is demanding, so the forecast has little room.", "The price is demanding."],
     ["The price is demanding, so the forecast needs a recovery.", "The forecast needs a recovery."],
     ["Peers and buyouts point below the price.", "Buyouts point below the price."],
     ["The forecast is cautious, because the company could not say what comes next.", "The forecast is cautious."],
-  ])("but may still lose a clause, a subject or its reason: %s -> %s", (old, next) => {
-    const after = to(old, next);
-    // "Little" is in the clause that goes, and it limits nothing that stays: still refused, for the rule cannot tell.
-    if (/little/.test(old)) return expect(said(after)).not.toContain(next);
-    expect(after).toMatchObject({ outcome: "edited", automatic: [] });
-    expect(said(after)).toContain(next);
-  });
+  ])("nor lose a front, a subject or a clause that limits: %s -> %s", (old, next) => expect(to(old, next).outcome).toBe("failed"));
 });
 
 describe("what an edit leaves behind", () => {
   const premise = "The forecast assumes margins will recover.";
-  it.each(["The price depends on it.", "The price needs it.", "The price requires that recovery.", "The price rests on that.", "The whole case leans on them too."])("goes with its premise: %s", (leaning) => {
-    const after = settle(withParagraph(`${premise} ${leaning} ${OTHER}`), ["s3.p2.1", null]);
-    expect(after).toMatchObject({ outcome: "edited", automatic: [{ id: "s3.p2.2", why: "It refers back to a sentence that is gone or cut." }] });
-    expect(said(after)).not.toContain(leaning);
+  const FACT = "The base-case DCF value per share is {F23}.";
+  it.each(["The price depends on it.", "The price needs it.", "The price requires that recovery.", "The price rests on that.", "The whole case leans on them too."])("cannot stand without its premise: %s", (leaning) => {
+    const after = settle(withParagraph(`${FACT} ${premise} ${leaning} ${OTHER}`), ["s3.p2.2", null]);
+    expect(after).toMatchObject({ outcome: "failed", reasons: expect.arrayContaining([expect.stringContaining("It refers back to a sentence that is gone or cut.")]) });
   });
   it("leaves a sentence whose own words say what it means", () => {
-    for (const own of ["The company says it will spend more.", "The price requires that margins hold for years.", "The filing gives a range and the forecast sits inside it."]) {
-      expect(settle(withParagraph(`${premise} ${own} ${OTHER}`), ["s3.p2.1", null])).toMatchObject({ outcome: "edited", automatic: [] });
+    for (const own of ["The company reports an LTM EBITDA margin of {F3}.", "The price requires that margins hold at {F17} for years.", "The filing gives a range and the forecast EBITDA margin of {F17} sits inside it."]) {
+      expect(settle(withParagraph(`${FACT} ${premise} ${own} ${OTHER}`), ["s3.p2.2", null]), own).toMatchObject({ outcome: "edited", automatic: [] });
     }
   });
 
@@ -129,12 +123,12 @@ describe("what an edit leaves behind", () => {
     const draft = across(objection, `${answer} ${OTHER}`);
     // Deleted by the reviewer, or by code when the replacement is refused: the same hole either way.
     for (const edit of [null, "Do we reject the price?"]) expect(settle(draft, ["s3.p2.1", edit]).outcome).toBe("failed");
-    // The host's own objection opens the section, so it has to go as well.
-    expect(settle(draft, ["s3.p1.1", null], [lastOf(draft), null], ["s3.p2.1", null]).outcome).toBe("edited");
+    // Nor with its objection: nobody can say what else in the memo it answered.
+    expect(settle(draft, ["s3.p1.1", null], [lastOf(draft), null], ["s3.p2.1", null]).outcome).toBe("failed");
   });
   it("in one paragraph too, and one answer of two is enough", () => {
     expect(settle(withParagraph(`${objection} The DCF tells a different story. ${OTHER}`), ["s3.p2.2", null]).outcome).toBe("failed");
-    expect(settle(across(objection, `The DCF tells a different story. We side with the DCF. ${OTHER}`), ["s3.p2.1", null]).outcome).toBe("edited");
+    expect(settle(across(objection, `The DCF tells a different story at {F23} a share. We side with the DCF. ${OTHER}`), ["s3.p2.1", null]).outcome).toBe("edited");
   });
   it("keeps the exception to what the paragraph before it says", () => {
     expect(settle(across("The price is above the peers.", `The exception is one multiple. ${OTHER}`), ["s3.p2.1", "Is the exception one multiple?"]).outcome).toBe("failed");
@@ -166,20 +160,20 @@ describe("edits that failed a memo and need not", () => {
     expect(settle(host, ["headline", "Applied Materials"]).outcome).toBe("failed");
   });
   it("lets a sentence drop the reason it gives for itself, and keeps the side it takes", () => {
-    const view = "We still side with the peers, because a peer multiple imports whatever the market assumes about other companies and cannot test it.";
-    const after = settle(withParagraph(`${OTHER} ${view}`), ["s3.p2.2", "We still side with the peers."]);
+    const to = (reason: string) => settle(withParagraph(`${OTHER} We still side with the peers, because ${reason}.`), ["s3.p2.2", "We still side with the peers."]);
+    const after = to("a peer multiple uses what buyers of similar companies pay today");
     expect(after).toMatchObject({ outcome: "edited", automatic: [] });
     expect(said(after)).toContain("We still side with the peers.");
+    // A reason that says what the claim cannot do is its limit.
+    expect(to("a peer multiple imports whatever the market assumes about other companies and cannot test it").outcome).toBe("failed");
     // Without the comma, "not ... because" may deny the reason and not the claim.
-    expect(said(settle(withParagraph(`The price is not low because the forecast is cautious. ${OTHER}`), ["s3.p2.1", "The price is not low."]))).not.toContain("The price is not low.");
+    expect(settle(withParagraph(`The price is not low because the forecast is cautious. ${OTHER}`), ["s3.p2.1", "The price is not low."]).outcome).toBe("failed");
   });
-  it("keeps the conclusion both texts end on when the reviewer's own words for the rest are refused", () => {
+  it("writes no sentence of its own out of a replacement it refuses", () => {
     const both = "They assume the market quote is right and cannot test it, so we give them no weight against our view.";
-    const after = settle(withParagraph(`${OTHER} ${both}`), ["s3.p2.2", "They cannot test it, so we give them no weight against our view."]);
-    expect(after).toMatchObject({ outcome: "edited", automatic: [{ id: "s3.p2.2", sentence: both, now: "We give them no weight against our view." }] });
-    expect(said(after)).toContain("We give them no weight against our view.");
-    // A conclusion the reviewer changed is not one both of them kept.
-    expect(settle(withParagraph(`${OTHER} ${both}`), ["s3.p2.2", "They cannot test it, so we give them little weight."]).outcome).toBe("failed");
+    for (const next of ["They cannot test it, so we give them no weight against our view.", "They cannot test it, so we give them little weight.", "We give them no weight against our view."]) {
+      expect(settle(withParagraph(`${OTHER} ${both}`), ["s3.p2.2", next]).outcome).toBe("failed");
+    }
   });
 });
 

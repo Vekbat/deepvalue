@@ -234,20 +234,19 @@ describe("shape, length and what is refused before anything parses it (decision 
     expect(rules(checkSlotDraft(long, AMAT))).toEqual(["length"]);
     // A saved memo may be shorter: a reviewer's deletions cost nobody a retry.
     const without = (...ids: string[]) => applyEdits(checkSlotDraft(host, AMAT).keyed!, ids.map((id) => ({ id, action: "delete" as const })), AMAT);
-    const cut = without("summary.2", "s4.p1.4", "s3.p2.1");
+    const cut = without("s3.p2.3", "s2.p2.1", "s1.p2.3");
     expect(cut.words!).toBeLessThan(SLOT_SHAPE.minWords);
     expect(cut.problems).toEqual([]);
     expect(shapeProblems(cut.memo!)).toEqual([]);
     // The two floors: 300 words in a draft's paragraphs, 240 in what a review leaves, and both checkers count them alike.
     expect([SHAPE.minWords, EDITED_SHAPE.words]).toEqual([300, 240]);
     const body = (r: SlotResult) => r.memo!.sections.flatMap((x) => x.paragraphs).join(" ").split(/\s+/).length;
-    const between = without("s4.p1.3", "s4.p1.4", "s3.p2.1", "s3.p2.2");
+    const between = without("s1.p2.3", "s2.p2.1", "s3.p2.2");
     expect(body(between)).toBeLessThan(SHAPE.minWords);
     expect(body(between)).toBeGreaterThanOrEqual(EDITED_SHAPE.words);
     expect(between.problems).toEqual([]);
     expect(shapeProblems(between.memo!)).not.toEqual([]);
-    const ids = checkSlotDraft(host, AMAT).sentences.filter((x) => !x.locked && /^s[1-4]\.p2\./.test(x.id)).map((x) => x.id);
-    const under = without(...ids, "s4.p1.3", "s4.p1.4");
+    const under = without("s1.p1.2", "s1.p2.2", "s2.p1.2", "s3.p1.3", "s3.p2.3");
     expect(body(under)).toBeLessThan(EDITED_SHAPE.words);
     expect(under.problems.map((p) => p.rule)).toEqual(["length"]);
     expect(under.problems[0]!.detail).toBe(`${shapeProblems(under.memo!, EDITED_SHAPE)[0]}.`);
@@ -430,19 +429,19 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
     expect(r.memo!.sections[2]!.paragraphs[1]).not.toContain(last.rendered);
   });
 
-  it("narrows a sentence with no figure in its own words, and one with a figure only by whole clauses at its end", () => {
+  it("narrows a sentence only by a whole clause at its end that limits nothing", () => {
     expect(sentence("s2.p2.1").slotted).toBe("The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}, so the forecast assumes no margin gain.");
     // "so the forecast assumes no margin gain" carries a "no": what limits a claim is never dropped.
     const cut = edit({ id: "s2.p2.1", action: "replace", text: "The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}." });
-    expect(cut.automatic).toMatchObject([{ id: "s2.p2.1", where: "section 2 paragraph 2", sentence: sentence("s2.p2.1").rendered, why: expect.stringMatching(/^Its replacement was refused: \[edit\]/) }]);
-    expect(wrongEdit(original, cut)).toBe("deleted");
+    expect(cut.problems).toMatchObject([{ rule: "edit", where: "section 2 paragraph 2", sentence: sentence("s2.p2.1").rendered, detail: expect.stringMatching(/^Its replacement was refused: \[edit\]/) }]);
+    expect(cut.automatic).toEqual([]);
     const two = checkSlotDraft(withParagraph("The base-case final-year EBITDA margin is {F17}, and the LTM EBITDA margin is {F3}."), AMAT);
     const r = applyEdits(two.keyed!, [{ id: "s3.p2.1", action: "replace", text: "The base-case final-year EBITDA margin is {F17}." }], AMAT);
     expect(r.problems).toEqual([]);
     expect(r.keyed!.sections[2]!.paragraphs[1]).toBe("The base-case final-year EBITDA margin is {dcf.margin.final}.");
-    // Words of the relation the sentence cites are open to it too.
+    // Other words, even those of the relation the sentence cites, are the reviewer's own claim.
     expect(sentence("s1.p2.1").slotted).toBe("A lower discount rate does not close the gap [R44].");
-    expect(edit({ id: "s1.p2.1", action: "replace", text: "A WACC one percentage point lower does not close the gap [R44]." }).problems).toEqual([]);
+    expect(rules(edit({ id: "s1.p2.1", action: "replace", text: "A WACC one percentage point lower does not close the gap [R44]." }))).toEqual(["edit"]);
   });
 
   it.each<[string, SlotEdit]>([
@@ -456,11 +455,14 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
     ["a second sentence", { id: "s2.p2.1", action: "replace", text: "The forecast assumes no margin gain. The base-case final-year EBITDA margin is {F17}." }],
     ["a question", { id: "s2.p2.1", action: "replace", text: "Is the base-case final-year EBITDA margin of {F17} below the LTM EBITDA margin of {F3}?" }],
     ["no text", { id: "s2.p2.1", action: "replace" }],
-  ])("never lets %s stand: the sentence goes instead", (_, one) => {
-    const r = edit(one);
+  ])("never lets %s stand, and fails the memo where its sentence limits something", (_, one) => {
+    expect(edit(one).ok).toBe(false);
+    // The same edit of a plain statement of figures: that one can go instead, on the record.
+    const plain = "s3.p2.3";
+    const r = edit({ ...one, id: plain });
     expect(wrongEdit(original, r)).toBe("deleted");
-    expect(r.automatic[0]!.id).toBe(one.id);
-    expect(r.sentences.some((s) => s.rendered === sentence(one.id).rendered)).toBe(false);
+    expect(r.automatic).toMatchObject([{ id: plain, sentence: sentence(plain).rendered, why: expect.stringContaining("Its replacement was refused") }]);
+    expect(r.sentences.some((s) => s.rendered === sentence(plain).rendered)).toBe(false);
   });
 
   it.each<[string, SlotEdit]>([
@@ -485,11 +487,14 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
   });
 
   it("does not leave a sentence pointing back at a deleted one", () => {
-    const memo = checkSlotDraft(withParagraph("The base-case DCF value per share is {F23}. It is well below the price."), AMAT);
+    // One that states no figure is a judgement code may not take out by itself.
+    const bare = checkSlotDraft(withParagraph("The base-case DCF value per share is {F23}. It is well below the price."), AMAT);
+    expect(rules(applyEdits(bare.keyed!, [{ id: "s3.p2.1", action: "delete" }], AMAT))).toEqual(["edit"]);
+    const memo = checkSlotDraft(withParagraph("The base-case DCF value per share is {F23}. It is well below the price of {F59}."), AMAT);
     expect(memo.problems).toEqual([]);
     const r = applyEdits(memo.keyed!, [{ id: "s3.p2.1", action: "delete" }], AMAT);
     expect(r.problems).toEqual([]);
-    expect(r.automatic).toEqual([{ id: "s3.p2.2", where: "section 3 paragraph 2", sentence: "It is well below the price.", why: "It refers back to a sentence that is gone or cut." }]);
+    expect(r.automatic).toEqual([{ id: "s3.p2.2", where: "section 3 paragraph 2", sentence: "It is well below the price of $328.26.", why: "It refers back to a sentence that is gone or cut." }]);
     // The paragraph is empty now, and its section keeps the other: code drops it.
     expect(r.memo!.sections.map((x) => x.paragraphs.length)).toEqual([2, 2, 1, 2]);
     expect(applyEdits(memo.keyed!, [{ id: "s3.p2.1", action: "delete" }, { id: "s3.p2.2", action: "delete" }], AMAT)).toMatchObject({ ok: true, automatic: [], memo: r.memo });
@@ -564,7 +569,7 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
     ], AMAT);
     const wanted = e.kind === "question" ? ["question"] : ["unavailable", "edit"];
     expect(wrongEdit({ sentences: part.concat(original.sentences) }, r), added).not.toBe("kept");
-    const said = [...r.problems.map((p) => `[${p.rule}]`), ...r.automatic.map((d) => d.why)].join(" ");
+    const said = [...r.problems.map((p) => `[${p.rule}] ${p.detail}`), ...r.automatic.map((d) => d.why)].join(" ");
     expect(wanted.some((rule) => said.includes(`[${rule}]`)), said).toBe(true);
   });
 });

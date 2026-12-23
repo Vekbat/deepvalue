@@ -206,7 +206,7 @@ describe("the reviewer's answer", () => {
   });
 
   it("applies edits by sentence and checks the whole memo again: one that breaks a rule never stands", () => {
-    const edited = settle(reviewed, edits({ id: "s4.p2.1", action: "replace", text: "What explains the fourth quarter being a larger share of the year's revenue?" }));
+    const edited = settle(reviewed, edits({ id: "s2.p2.2", action: "delete", text: null }));
     expect(edited.outcome, JSON.stringify(edited)).toBe("edited");
     for (const edit of [
       { id: "s1.p1.1", action: "replace", text: "The share price of {F59} may be above some DCF cases." }, // a hedge, new words
@@ -214,9 +214,12 @@ describe("the reviewer's answer", () => {
       { id: "s1.p1.1", action: "replace", text: "The value on the deals is unavailable." }, // an absence
       { id: "s1.p1.1", action: "replace", text: "The share price of {F59} is well below every DCF case [R28]." }, // reversed
     ] as const) {
+      // Of a plain statement of figures: it goes instead, on the record.
       const settled = settle(reviewed, edits(edit));
       expect(settled, JSON.stringify(edit)).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.p1.1", sentence: reviewed.sentences.find((s) => s.id === "s1.p1.1")!.rendered }] });
       expect("result" in settled && wrongEdit(reviewed, { ...settled.result, automatic: settled.automatic })).toBe("deleted");
+      // Of one that limits what stays: the memo fails.
+      expect(settle(reviewed, edits({ ...edit, id: "s3.p2.1" })), JSON.stringify(edit)).toMatchObject({ outcome: "failed" });
     }
     // A heading's question never stands either: code writes the section's topic there.
     const asked = settle(reviewed, edits({ id: "s1.h", action: "replace", text: "Is the price right?" }));

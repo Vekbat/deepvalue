@@ -91,11 +91,10 @@ describe("11. a replacement that turns the claim round, or is no sentence", () =
     ["The forecast is cautious.", "The forecast is."],
   ])("%s -> %s", (old, next) => {
     const after = to(old, next);
-    expect(after).toMatchObject({ outcome: "edited", automatic: [{ id: "s3.p2.1", why: expect.stringContaining("Its replacement was refused") }] });
-    expect(sentences(after).filter((s) => s.startsWith(next.replace(/\.$/, "")))).toEqual([]);
+    expect(after).toMatchObject({ outcome: "failed", reasons: [expect.stringContaining("Its replacement was refused")] });
   });
   it("still takes a clause off the end of a sentence", () => {
-    const after = to("The forecast is cautious, and the price assumes growth.", "The forecast is cautious.");
+    const after = to("The forecast is cautious, so the price assumes growth.", "The forecast is cautious.");
     expect(after).toMatchObject({ outcome: "edited", automatic: [] });
     expect(sentences(after)).toContain("The forecast is cautious.");
   });
@@ -108,9 +107,10 @@ describe("12. what a deletion leaves behind", () => {
     expect(settle(withParagraph(`${objection} ${answer}`), ["s3.p2.2", null]).outcome).toBe("failed");
     expect(settle(withParagraph(`${objection} But the DCF does not. ${OTHER}`), ["s3.p2.2", null]).outcome).toBe("failed");
   });
-  it("lets both go, and an aside that answers nothing", () => {
-    expect(settle(withParagraph(`${objection} ${answer} ${OTHER}`), ["s3.p2.1", null], ["s3.p2.2", null]).outcome).toBe("edited");
-    expect(settle(withParagraph(`${OTHER} Still, the next filing is the first test of it. The price is above every DCF case.`), ["s3.p2.2", null]).outcome).toBe("edited");
+  // An answer limits something by its own words, and nothing shows that what it limited went with it.
+  it("fails with both gone too, and for an aside that opens like an answer", () => {
+    expect(settle(withParagraph(`${objection} ${answer} ${OTHER}`), ["s3.p2.1", null], ["s3.p2.2", null]).outcome).toBe("failed");
+    expect(settle(withParagraph(`${OTHER} Still, the next filing is the first test of it. The price is above every DCF case.`), ["s3.p2.2", null]).outcome).toBe("failed");
   });
 
   const premise = "The forecast assumes margins will recover.";
@@ -122,16 +122,15 @@ describe("12. what a deletion leaves behind", () => {
     ["further in than its first word", withParagraph(`${premise} The price depends on that recovery. ${OTHER}`), ["s3.p2.1", null], "that recovery"],
     ["by its name alone", withParagraph(`${premise} The recovery is central to the case. ${OTHER}`), ["s3.p2.1", "Will margins recover?"], "The recovery"],
     ["behind a citation that prints nothing", withParagraph(`${premise} [S7]. That recovery is central to the case. ${OTHER}`), ["s3.p2.1", "Will margins recover?"], "That recovery"],
-  ])("takes out what leaned on it %s", (_, draft, edit, gone) => {
+  ])("fails where a sentence leans on it %s", (_, draft, edit, gone) => {
     const after = settle(draft, edit);
-    expect(after).toMatchObject({ outcome: "edited", automatic: expect.arrayContaining([expect.objectContaining({ sentence: expect.stringContaining(gone) })]) });
+    expect(after.outcome).toBe("failed");
     expect(sentences(after).join(" ")).not.toContain(gone);
-    expect(sentences(after)).toContain(OTHER);
   });
   it("leaves a name the memo gave before", () => {
-    const after = settle(withParagraph(`A recovery is what the price needs. ${premise} The recovery is central to the case. ${OTHER}`), ["s3.p2.2", null]);
+    const after = settle(withParagraph(`The recovery ends at an EBITDA margin of {F17}. ${premise} The recovery is central to a margin of {F17}. ${OTHER}`), ["s3.p2.2", null]);
     expect(after).toMatchObject({ outcome: "edited", automatic: [] });
-    expect(sentences(after)).toContain("The recovery is central to the case.");
+    expect(sentences(after).join(" ")).toContain("The recovery is central to a margin of");
   });
 });
 

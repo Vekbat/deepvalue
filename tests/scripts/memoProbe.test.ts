@@ -286,13 +286,13 @@ describe("a verdict counts for its own request only", () => {
     const strong = "The base-case final-year EBITDA margin of {F17} is well below the LTM EBITDA margin of {F3} [R7].";
     const p = planned(), { drafts } = await draftAll(p, (t) => (t === "XXB" ? withSentence(strong) : null));
     const good = goodReviewer(p.file!);
-    const { reviews } = await reviewAll(p, drafts, (id) => (id === "m001" ? editing({ id: "s4.p1.1", action: "replace", text: "Is revenue growth the figure to watch?" }) : good(id)));
+    const { reviews } = await reviewAll(p, drafts, (id) => (id === "m001" ? editing({ id: "s2.p2.2", action: "replace", text: "Is the terminal value most of the total?" }) : good(id)));
     const a = memo(p, drafts, reviews, "XXA"), b = memo(p, drafts, reviews, "XXB");
-    expect(a).toMatchObject({ outcome: "edited", narrowed: [], automatic: [{ id: "s4.p1.1", why: expect.stringContaining("Its replacement was refused") }] });
+    expect(a).toMatchObject({ outcome: "edited", narrowed: [], automatic: [{ id: "s2.p2.2", why: expect.stringContaining("Its replacement was refused") }] });
     expect(b).toMatchObject({ outcome: "approved", attempts: 1, automatic: [], narrowed: [{ where: "section 3 paragraph 2", words: "well" }] });
     const report = probeReport(p, drafts, reviews), text = probeMarkdown(report);
     expect(text).toContain("What code changed after the review, which the reviewer did not ask for:");
-    expect(text).toContain("| XXA s4.p1.1 | The figure to watch is reported revenue growth in the next annual report. | (deleted) |");
+    expect(text).toMatch(/\| XXA s2\.p2\.2 \| The terminal value share of base-case DCF enterprise value is [\d.]+%\. \| \(deleted\) \|/);
     expect(text).toContain("| XXB, section 3 paragraph 2 | well |");
     expect(probeMarkdown(probeReport(p, (await draftAll(p)).drafts, null))).not.toContain("What code changed");
   });
@@ -407,7 +407,7 @@ describe("what the probe measures", () => {
 
   it("counts edited memos that fail the re-check, and keeps drafts that had already failed apart", async () => {
     const broken = editing({ id: "headline", action: "delete", text: null });
-    const fine = editing({ id: "s4.p2.1", action: "replace", text: "What explains the fourth quarter being a larger share of the year's revenue?" });
+    const fine = editing({ id: "s2.p2.2", action: "delete", text: null });
     const answer = (n: number) => (id: string) => (id.startsWith("p") ? good(id) : id === "m014" ? fine : Number(id.slice(1)) <= n + 1 ? broken : approved());
     const { drafts } = await draftAll(p, failing(1));
     for (const [n, band] of [[3, "go"], [4, "probe again"], [8, "stop"]] as const) {

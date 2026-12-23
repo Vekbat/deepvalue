@@ -1,0 +1,124 @@
+// =============================================================================
+// What a reviewer's edit may do to a memo nobody reads again (checkpoint C, finding 3). A replacement is refused unless
+// it is the sentence less whole clauses at its end, whatever words it drops, and a deletion fails the memo where the
+// sentence limits, contrasts with or is referred to by what stays. On frozen evidence, with no key and no spend.
+// =============================================================================
+
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { DECIDING_EFFORT, REVIEWER_MODEL } from "../../scripts/memos/config";
+import { checkAnswer, settleReview, slotReview, type Settled, type SlotSubject } from "../../scripts/memos/slotPrompt";
+import { slotIds, type SlotDraft } from "../../scripts/memos/slots";
+import { AMAT, host, withParagraph as withText } from "./fixtures/memoSlots";
+
+const amat: SlotSubject = { company: "Applied Materials", ticker: "AMAT", evidence: AMAT };
+/** Facts by key, as the writer numbers them. */
+const slotted = (text: string) => text.replace(/\{([a-z][\w.]+)\}/gi, (_, key: string) => `{${slotIds(AMAT).name(key)}}`);
+const withParagraph = (text: string) => withText(slotted(text));
+type Edit = [id: string, text: string | null];
+const settle = (draft: SlotDraft, ...edits: Edit[]): Settled => {
+  const result = checkAnswer(amat, draft);
+  expect(result.problems).toEqual([]);
+  return settleReview(amat, result, {
+    request: slotReview("", amat, result).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT,
+    answer: { verdict: "edits", rules: [1], reasons: ["Not supported"], edits: edits.map(([id, text]) => ({ id, action: text === null ? "delete" : "replace", text: text && slotted(text) })) },
+  });
+};
+const said = (x: Settled) => ("result" in x && x.result ? x.result.sentences.map((s) => s.rendered) : []);
+/** Two sentences that state figures, which code has checked on their own: nothing deleted beside them can have limited them. */
+const FACT = "The share price is {market.price}.", FACT_TOO = "The upside case gives {dcf.value.upside} a share.";
+
+describe("the memo Astra turned round at checkpoint C", () => {
+  const first = "The shares are far from cheap on a cash flow basis.", claim = "The price is justified.", limit = "This holds only on peer multiples.";
+  const draft = withParagraph(`${first} ${claim} ${limit}`);
+  it("fails where the edits drop \"far from\" and \"only\"", () => {
+    expect(settle(draft, ["s3.p2.1", "The shares are cheap on a cash flow basis."], ["s3.p2.3", "This holds on peer multiples."]).outcome).toBe("failed");
+  });
+  it("fails on either edit alone", () => {
+    expect(settle(draft, ["s3.p2.1", "The shares are cheap on a cash flow basis."]).outcome).toBe("failed");
+    expect(settle(draft, ["s3.p2.3", "This holds on peer multiples."]).outcome).toBe("failed");
+  });
+  it("fails where the reviewer deletes the limit, or the claim it limits is beside it", () => {
+    expect(settle(draft, ["s3.p2.3", null]).outcome).toBe("failed");
+    expect(settle(draft, ["s3.p2.1", null]).outcome).toBe("failed");
+  });
+});
+
+describe("a replacement that is not its sentence less a clause at the end", () => {
+  const to = (old: string, next: string) => settle(withParagraph(`${old} ${FACT}`), ["s3.p2.1", next]);
+  // None of these hangs on a word a list would hold.
+  it.each([
+    ["The shares are far from cheap.", "The shares are cheap."],
+    ["The shares are anything but cheap.", "The shares are cheap."],
+    ["The shares are a long way from cheap.", "The shares are cheap."],
+    ["The shares stop short of cheap.", "The shares are cheap."],
+    ["The shares are cheap in name.", "The shares are cheap."],
+    ["The shares are cheap on peer multiples.", "The shares are cheap."],
+    ["The shares are cheap, on peer multiples.", "The shares are cheap."],
+    ["The shares are cheap, assuming margins recover.", "The shares are cheap."],
+    ["The shares are cheap, or so the market has it.", "The shares are cheap."],
+    ["The shares are cheap, so long as the margin is wide.", "The shares are cheap."],
+    ["The shares are cheap, and the evidence points elsewhere.", "The shares are cheap."],
+    ["The shares are cheap, so that is where the claim stops.", "The shares are cheap."],
+    ["The shares are not cheap, because the forecast is cautious.", "The shares are not cheap."],
+    ["The shares are cheap if margins hold, and the base case gives {dcf.value.base} a share.", "The shares are cheap if margins hold."],
+    ["Peers and buyouts disagree on the price.", "Buyouts disagree on the price."],
+    ["The price is well above the peers.", "The price is above the peers."],
+  ])("%s -> %s", (old, next) => {
+    const after = to(old, next);
+    expect(after.outcome).toBe("failed");
+    expect(said(after)).not.toContain(next);
+  });
+  it.each([
+    ["The price is demanding, so the forecast has to recover.", "The price is demanding."],
+    ["The forecast is cautious, because the company is waiting for orders.", "The forecast is cautious."],
+  ])("may still lose a conclusion or a reason: %s", (old, next) => {
+    const after = to(old, next);
+    expect(after).toMatchObject({ outcome: "edited", automatic: [] });
+    expect(said(after)).toContain(next);
+  });
+});
+
+describe("a deletion", () => {
+  const drop = (before: string, gone: string, after = "") => settle(withParagraph(`${before} ${gone} ${after}`.trim()), ["s3.p2.2", null]);
+  it.each([
+    "This holds only on peer multiples.", "That holds on peer multiples.", "The case holds only on peer multiples.", "Only the peer multiples say so.", "The cash flows say the opposite.",
+    "But the cash flows are thin.", "On cash flows the answer is different.", "The support fails on cash flows.", "The cash flows do not agree.", "Its margin has to recover for that.",
+  ])("fails where it limits, denies or answers what stays: %s", (gone) => {
+    for (const before of ["The price is justified.", FACT]) expect(drop(before, gone).outcome).toBe("failed");
+  });
+  it("fails beside a sentence that states no figure, for nothing shows the two do not bear on each other", () => {
+    expect(drop("The price is justified.", "The cash flows are thinner.").outcome).toBe("failed");
+    expect(settle(withParagraph(`The cash flows are thinner. The price is justified. ${FACT}`), ["s3.p2.1", null]).outcome).toBe("failed");
+  });
+  it("passes between figures, and where it only adds one", () => {
+    expect(drop(FACT, "The forecast describes one scenario for the business.", FACT_TOO)).toMatchObject({ outcome: "edited", automatic: [] });
+    expect(drop(FACT, "It also sits above the base case's {dcf.value.base}.", FACT_TOO)).toMatchObject({ outcome: "edited", automatic: [] });
+  });
+  it("by code is held to more: only a statement of figures that limits nothing", () => {
+    const swap = (old: string, next: string) => settle(withParagraph(`${FACT} ${old} ${FACT_TOO}`), ["s3.p2.2", next]).outcome;
+    expect(swap("The base case gives {dcf.value.base} a share, which is the value we use.", "The base case gives {dcf.value.base} a share.")).toBe("edited");
+    expect(swap("The forecast describes one scenario for the business.", "The forecast describes the business.")).toBe("failed");
+    expect(swap("The base case gives {dcf.value.base} a share, though the range is wide.", "The base case gives {dcf.value.base} a share.")).toBe("failed");
+  });
+  it("of a premise takes a sentence that leans on it only where that one could go by itself", () => {
+    const both = (leaning: string) => settle(withParagraph(`${FACT} The forecast assumes margins will recover. ${leaning}`), ["s3.p2.2", null]).outcome;
+    expect(both("It gives {dcf.value.base} a share.")).toBe("edited");
+    expect(both("It holds only on peer multiples.")).toBe("failed");
+  });
+});
+
+describe("a headline and the headings", () => {
+  it("fails the memo for a headline that is not a safe cut, and writes a topic over a heading", () => {
+    const draft = structuredClone(host);
+    draft.headline = "Applied Materials is far from cheap on cash flow";
+    expect(settle(draft, ["headline", "Applied Materials is cheap on cash flow"]).outcome).toBe("failed");
+    draft.headline = host.headline;
+    draft.sections[0]!.heading = "The shares are far from cheap";
+    const after = settle(draft, ["s1.h", "The shares are cheap"]);
+    expect(after).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.h", now: expect.any(String) }] });
+    expect(said(after)).not.toContain("The shares are cheap");
+  });
+});
