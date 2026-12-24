@@ -10,7 +10,7 @@ vi.mock("server-only", () => ({}));
 
 import { memoDigest, unread } from "../../scripts/memos/allowed.mjs";
 import { DECIDING_EFFORT, REVIEWER_MODEL } from "../../scripts/memos/config";
-import { readingOf } from "../../scripts/memos/reading";
+import { readingOf, text } from "../../scripts/memos/reading";
 import { checkAnswer, settleReview, slotReview, type Settled, type SlotSubject, type SlotVerdict } from "../../scripts/memos/slotPrompt";
 import { slotIds, slotRecord, type SlotDraft } from "../../scripts/memos/slots";
 import { AMAT, host, withParagraph as withText } from "./fixtures/memoSlots";
@@ -75,7 +75,14 @@ describe("no edited memo is accepted by code", () => {
     expect(report({ verdict: { ...settled.verdict, reasons: ["the DCF < the price"] } })).toContain("- the DCF &lt; the price");
     expect(report()).toContain("deleted by Astra");
     const memo = settled.result.memo!;
-    for (const mark of ["<", ">", "@", "`", "["]) expect(() => report({ result: { ...settled.result, memo: { ...memo, summary: `${memo.summary} The DCF ${mark} the price.` } } }), mark).toThrow(/would not be shown/);
+    const summed = (words: string) => report({ result: { ...settled.result, memo: { ...memo, summary: words } } });
+    for (const mark of ["<", ">", "@", "`", "["]) expect(() => summed(`The DCF ${mark} the price.`), mark).toThrow(/would not be shown/);
+    // GitHub makes a formula of these, escaped or not.
+    for (const words of ["The quote is $328.26 (in US$).", "It is $5 ($/share).", "In $$ terms $$ here."]) expect(() => summed(words), words).toThrow(/would not be shown/);
+    expect(summed("From $5-$10 to $(3), a gap of -$5.2 billion ($5.1).")).toContain("\\$5-\\$10 to \\$(3), a gap of -\\$5.2 billion (\\$5.1).");
+    // Nothing else is taken for a mark. Each of these was read back as written from GitHub's own renderer on Dec 24, 2026.
+    expect(["S&P &lt; &mdash; 5", "+ The DCF", "23) The DCF", "23. The DCF", "---", "===", "*a* _b_ ~c~ a|b # d \\ e"].map(text)).toEqual(
+      ["S\\&P \\&lt; \\&mdash; 5", "\\+ The DCF", "23\\) The DCF", "23\\. The DCF", "\\---", "\\=\\=\\=", "\\*a\\* \\_b\\_ \\~c\\~ a\\|b \\# d \\\\ e"]);
     // Words left as they were are not called shorter.
     const same = settled.changes[0]!;
     expect(report({ changes: [{ ...same, after: same.before }] })).toContain("its words are unchanged");

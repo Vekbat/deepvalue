@@ -43,7 +43,7 @@ const sha = (text) => createHash("sha256").update(text).digest("hex");
 /** One digest over a finished memo: its words, and the figures and citations behind them. */
 export const memoDigest = (memo, keyed) => sha(JSON.stringify([memo, keyed]));
 /** A clearing is a person's login (a bot's holds brackets), a time, a run and the digest of what they read, and nothing else. */
-const isClearing = (c) => Object.keys(c).sort().join() === "at,by,memo,run" && LOGIN.test(c.by) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(c.at) && /^\d+$/.test(c.run);
+const isClearing = (c) => Object.keys(c).sort().join() === "at,by,memo,run" && Object.values(c).every((x) => typeof x === "string") && LOGIN.test(c.by) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(c.at) && /^\d+$/.test(c.run);
 /**
  * Why a memo may not be published, or null. It is word for word what its writer's checked draft said, or a person has
  * read and cleared exactly the text it is now. No rule about its edits stands in for either.

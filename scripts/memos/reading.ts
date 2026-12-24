@@ -19,15 +19,20 @@ import type { Narrowed } from "./slots";
 /** One held memo: the digest of its finished text, and what a person reads to judge it. */
 export interface Reading { ticker: string; memo: string; report: string }
 
-/** Someone's words as text: a "<" is shown and starts no tag. Each line of a report is one `plain` leaves as it is, so the proposal can clean it again. */
-const text = (words: string) => plain(words.replace(/</g, "&lt;").replace(/>/g, "&gt;")).replace(/[\\*_~|#]/g, "\\$&");
+/**
+ * Someone's words as GitHub shows them, character for character: no mark in them starts a tag, an entity ("&lt;"), a list,
+ * a rule or emphasis. Each line of a report is one `plain` leaves as it is, so the proposal can clean it again.
+ */
+export const text = (words: string) => plain(words.replace(/[\\*_~|#$&+=]/g, "\\$&").replace(/</g, "&lt;").replace(/>/g, "&gt;")).replace(/^(\d+)(?=[.)])/, "$1\\").replace(/^-/, "\\-");
+/** GitHub sets "$5 (in US$)" as a formula, and no escape stops it: a "$" that ends a word, with another before it. */
+const FORMULA = /\$.*\S\$(?!\d)/;
 const sentence = (words: string) => text(words).replace(/([^.!?])$/, "$1.");
 
 /** The report on one held memo. `narrowed`: what code took out of the draft before the reviewer read it. Throws where the memo's own words cannot be shown exactly as they would be published. */
 export function readingOf(subject: Pick<SlotSubject, "company" | "ticker">, { verdict, changes, result }: Pick<Extract<Settled, { outcome: "held" }>, "verdict" | "changes" | "result">, narrowed: readonly Narrowed[] = []): Reading {
   const memo = result.memo!, about = (id: string) => verdict.reasons.filter((r) => names(r, id)), other = verdict.reasons.filter((r) => !changes.some((c) => names(r, c.id)));
   const words = [memo.headline, memo.summary, ...memo.sections.flatMap((s) => [s.heading, ...s.paragraphs]), ...memo.caveats];
-  if (words.some((w) => plain(w) !== w.replace(/\s+/g, " ").trim())) throw new Error("it holds a character that a person reading it would not be shown");
+  if ([...words, ...changes.map((c) => c.before)].some((w) => FORMULA.test(w) || plain(w) !== w.replace(/\s+/g, " ").trim())) throw new Error("it holds a character that a person reading it would not be shown as it is");
   const edits = changes.map((c, n) => {
     const said = about(c.id).map(sentence).join(" ") || "It gave no reason that names this sentence.";
     const did = c.after === c.before ? "its words are unchanged" : !c.code ? (c.after === null ? "deleted by Astra" : "shortened by Astra") : c.after === null ? "DELETED BY CODE, NOT BY ASTRA" : "HEADING WRITTEN BY CODE, NOT BY ASTRA";
