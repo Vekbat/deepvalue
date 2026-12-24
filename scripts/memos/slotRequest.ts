@@ -106,11 +106,12 @@ export async function slotCommand([mode, ...rest]: string[]): Promise<number> {
     put(ticker, "review.md", readable(job, reviewer.model, reviewer.effort, `\nSave the answer for \`settle\` as ${JSON.stringify(form)}, with the model and effort that gave it.\n`));
     return 0;
   }
-  const settled = settleReview(subject, json<SlotResult>(path(ticker, "draft.json")), answer as SlotAnswer);
+  // A person ran this and reads what it says, as in a pilot.
+  const settled = settleReview(subject, json<SlotResult>(path(ticker, "draft.json")), answer as SlotAnswer, true);
   console.log(`${ticker}: ${settled.outcome}`);
   if (settled.outcome === "failed") for (const reason of settled.reasons) console.log(`  ${reason}`);
   else for (const reason of settled.verdict.reasons) console.log(`  ${reason}`);
-  if (settled.outcome !== "rejected") for (const d of settled.automatic) console.log(`  code deleted ${d.id}: "${d.sentence}"\n        ${d.why}`);
+  if (settled.outcome === "held") for (const c of settled.changes) console.log(`  ${c.id}: "${c.before}"\n        now: ${c.after === null ? "deleted" : `"${c.after}"`}${c.code ? `. ${c.code}` : ""}`);
   if (!("result" in settled)) return REFUSED;
   put(ticker, "memo.json", settled.result.memo);
   return 0;

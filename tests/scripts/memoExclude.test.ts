@@ -41,18 +41,18 @@ function dispatch(own: { me?: number; files?: Record; also?: string[]; runs?: [n
   gh.runs([...records.map(([id], n) => ({ id, created: `${MONTH}-1${n + 1}T10:00:00Z`, artifacts: [resultArtifact(id, 1), ...(id === 300 ? own.also ?? [] : [])] })), { id: own.me ?? 400, created: new Date(CLOCK_NOW - 60_000).toISOString(), artifacts: [] }]);
   for (const [id, files] of records) gh.artifact(id, resultArtifact(id, 1), files);
   writeFileSync(join(root, "stale.json"), JSON.stringify(stale));
-  const env = { STALE_FILE: join(root, "stale.json"), GITHUB_SHA: MAIN, GITHUB_EVENT_NAME: "workflow_dispatch", MEMO_MODE: "exclude", DEEPVALUE_MEMO_AI: "true", EXCLUDE_RUN: "300", EXCLUDE_TICKERS: "ABBV", EXCLUDE_REASON: "its headline is thin", GITHUB_RUN_ID: String(own.me ?? 400), ...own.env };
+  const env = { STALE_FILE: join(root, "stale.json"), GITHUB_SHA: MAIN, GITHUB_EVENT_NAME: "workflow_dispatch", MEMO_MODE: "exclude", DEEPVALUE_MEMO_AI: "true", AGAIN_RUN: "300", AGAIN_TICKERS: "ABBV", AGAIN_REASON: "its headline is thin", GITHUB_RUN_ID: String(own.me ?? 400), ...own.env };
   return { root, gh, step: (args: string[], more = {}) => { rmSync(join(root, "output"), { force: true }); return runStep(root, gh.bin, args, { ...env, ...more }); } };
 }
 
 describe("memo lane: leaving a memo out by hand", () => {
   it("takes the last run's records as they were sealed, and spends, reserves and calls nothing", () => {
-    const run = dispatch({ env: { EXCLUDE_TICKERS: " abbv,abbv " } }), ready = run.step(["exclude"]);
+    const run = dispatch({ env: { AGAIN_TICKERS: " abbv,abbv " } }), ready = run.step(["exclude"]);
     expect(ready.out.status, ready.summary + ready.out.stderr).toBe(0);
     expect(ready.output).toBe("ready=true\n");
     expect(ready.summary).toContain("**Memo lane: proposing run 300's memos again without ABBV.** No calls are made");
     for (const name of ["plan.json", "drafts.json", "reviews.json"]) expect(ready.lane(name)).toEqual(record[name]);
-    expect(ready.lane("again.json")).toEqual({ run: "300", attempt: "1", by: { run: 400, attempt: 1 }, reproposed: { run: "300", attempt: "1", planned: { run: "300", attempt: "1" }, excluded: { ABBV: "its headline is thin" } }, memos: result.memos, accepted: ["AAPL", "ABBV", "ABT"] });
+    expect(ready.lane("again.json")).toEqual({ run: "300", attempt: "1", by: { run: 400, attempt: 1 }, reproposed: { run: "300", attempt: "1", planned: { run: "300", attempt: "1" }, excluded: { ABBV: "its headline is thin" }, cleared: {} }, memos: result.memos, accepted: ["AAPL", "ABBV", "ABT"] });
     // Whatever step is reached with these records, none pays: there is no reserve of this run's own.
     for (const [step, key] of [["draft", "ANTHROPIC_API_KEY"], ["review", "OPENAI_API_KEY"]] as const) {
       const paid = run.step([step], { [key]: "sk-test" });
@@ -93,12 +93,12 @@ describe("memo lane: leaving a memo out by hand", () => {
     const second = await settle(400, dispatch({ files }));
     expect(outcomes(second)).toEqual({ AAPL: "rewritten", ABBV: "excluded", ABT: "failed", ACN: "deferred", ADBE: "rejected", ADI: "rewritten" });
     expect(Object.keys(second.records).sort()).toEqual(["AAPL", "ADI"]);
-    const third = await settle(500, dispatch({ files, me: 500, runs: [[400, { ...files, "result.json": second }]], env: { EXCLUDE_RUN: "400", EXCLUDE_TICKERS: "AAPL" } }));
+    const third = await settle(500, dispatch({ files, me: 500, runs: [[400, { ...files, "result.json": second }]], env: { AGAIN_RUN: "400", AGAIN_TICKERS: "AAPL" } }));
     expect(outcomes(third)).toEqual({ AAPL: "excluded", ABBV: "excluded", ABT: "failed", ACN: "deferred", ADBE: "rejected", ADI: "rewritten" });
     expect(Object.keys(third.records)).toEqual(["ADI"]);
     // Nor can one of them be named, and one exclusion too many leaves nothing to propose.
     for (const [ticker, why] of [["ABT", /ABT is not among the memos run 500 accepted \(ADI\)/], ["ADI", /That leaves none of the memos run 500 accepted \(ADI\)/]] as const) {
-      const none = dispatch({ files, me: 600, runs: [[400, { ...files, "result.json": second }], [500, { ...files, "result.json": third }]], env: { EXCLUDE_RUN: "500", EXCLUDE_TICKERS: ticker } }).step(["exclude"]);
+      const none = dispatch({ files, me: 600, runs: [[400, { ...files, "result.json": second }], [500, { ...files, "result.json": third }]], env: { AGAIN_RUN: "500", AGAIN_TICKERS: ticker } }).step(["exclude"]);
       expect(none.output).toBe("ready=false\n");
       expect(none.summary).toMatch(why);
     }
@@ -122,11 +122,11 @@ describe("memo lane: leaving a memo out by hand", () => {
   it("refuses, in red and with the reason, whatever it cannot answer for", () => {
     const with_ = (name: string, edit: (x: { [key: string]: unknown }) => void) => { const files = structuredClone(record); edit(files[name] as { [key: string]: unknown }); return files; };
     const cases: [string, Parameters<typeof dispatch>[0], RegExp][] = [
-      ["no reason", { env: { EXCLUDE_REASON: " " } }, /Give the run's number, the companies to leave out and why/],
-      ["no company", { env: { EXCLUDE_TICKERS: "" } }, /Give the run's number/],
-      ["something that is not a ticker", { env: { EXCLUDE_TICKERS: "ABBV; rm" } }, /Give the run's number/],
+      ["no reason", { env: { AGAIN_REASON: " " } }, /Give the run's number, the companies to leave out and why/],
+      ["no company", { env: { AGAIN_TICKERS: "" } }, /Give the run's number/],
+      ["something that is not a ticker", { env: { AGAIN_TICKERS: "ABBV; rm" } }, /Give the run's number/],
       ["paid AI off", { env: { DEEPVALUE_MEMO_AI: "false" } }, /Paid AI is off/],
-      ["a company the run did not write for", { env: { EXCLUDE_TICKERS: "ABBV, MSFT" } }, /MSFT is not among the memos run 300 accepted \(AAPL, ABBV, ABT\)/],
+      ["a company the run did not write for", { env: { AGAIN_TICKERS: "ABBV, MSFT" } }, /MSFT is not among the memos run 300 accepted \(AAPL, ABBV, ABT\)/],
       ["a run that is not the last", { runs: [[310, { "result.json": sealedResult(result, 310) }]] }, /Run 300 is not the last run that wrote memos: that is run 310/],
       ["its proposal still open", { open: "https://example.invalid/pr" }, /Its proposal is still open \(https:\/\/example\.invalid\/pr\)\. Close it first/],
       ["main moved", { main: "b".repeat(40) }, /Main has moved/],

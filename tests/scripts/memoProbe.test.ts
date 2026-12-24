@@ -288,13 +288,13 @@ describe("a verdict counts for its own request only", () => {
     const good = goodReviewer(p.file!);
     const { reviews } = await reviewAll(p, drafts, (id) => (id === "m001" ? editing({ id: "s2.p2.2", action: "replace", text: "Is the terminal value most of the total?" }) : good(id)));
     const a = memo(p, drafts, reviews, "XXA"), b = memo(p, drafts, reviews, "XXB");
-    expect(a).toMatchObject({ outcome: "edited", narrowed: [], automatic: [{ id: "s2.p2.2", why: expect.stringContaining("Its replacement was refused") }] });
+    expect(a).toMatchObject({ outcome: "held", narrowed: [], automatic: [{ id: "s2.p2.2", why: "Its replacement is not the sentence's own words less a clause at the end" }] });
     expect(b).toMatchObject({ outcome: "approved", attempts: 1, automatic: [], narrowed: [{ where: "section 3 paragraph 2", words: "well" }] });
     const report = probeReport(p, drafts, reviews), text = probeMarkdown(report);
-    expect(text).toContain("What code deleted after the review, which the reviewer did not ask for:");
-    expect(text).toMatch(/\| XXA s2\.p2\.2 \| The terminal value share of base-case DCF enterprise value is [\d.]+%\. \| Its replacement was refused/);
+    expect(text).toContain("What code did after the review that the reviewer did not ask for:");
+    expect(text).toMatch(/\| XXA s2\.p2\.2 \| The terminal value share of base-case DCF enterprise value is [\d.]+%\. \| Its replacement is not the sentence/);
     expect(text).toContain("| XXB, section 3 paragraph 2 | well |");
-    expect(probeMarkdown(probeReport(p, (await draftAll(p)).drafts, null))).not.toContain("What code deleted");
+    expect(probeMarkdown(probeReport(p, (await draftAll(p)).drafts, null))).not.toContain("What code did after");
   });
 
   it("fails only the memo whose answer is missing, doubled, cut off, another model's or at another effort", async () => {
@@ -413,7 +413,7 @@ describe("what the probe measures", () => {
     for (const [n, band] of [[3, "go"], [4, "probe again"], [8, "stop"]] as const) {
       const { reviews } = await reviewAll(p, drafts, answer(n));
       expect(bandOf(p, drafts, reviews, "Edited memos"), String(n)).toMatchObject({ value: String(n), band });
-      expect(memo(p, drafts, reviews, "XXN").outcome).toBe("edited");
+      expect(memo(p, drafts, reviews, "XXN").outcome).toBe("held");
       expect(memo(p, drafts, reviews, "XXA")).toMatchObject({ outcome: "unfit", reviewedFailing: true });
     }
   });

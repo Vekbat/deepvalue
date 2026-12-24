@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { memoGuard, pullRequestCi } from "../refresh/publishControls.mjs";
-import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "./allowed.mjs";
+import { againWords, BRIEFS, clearedBy, clearedIn, closeCall, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "./allowed.mjs";
 
 const env = process.env;
 const repo = "Vekbat/deepvalue";
@@ -97,6 +97,11 @@ const has = (rev, path) => { try { execFileSync("git", ["cat-file", "-e", rev + 
 const rewrittenSet = at(tree, REWRITTEN_MEMOS);
 checkRewritten(at(base, HISTORICAL_MEMOS), has(base, REWRITTEN_MEMOS) ? at(base, REWRITTEN_MEMOS) : null, rewrittenSet, rewritten);
 checkBriefs(at(base, BRIEFS), at(tree, BRIEFS), rewrittenSet, rewritten);
+// A memo held for a person to read is never in the patch, and one a person has cleared is the very text they read:
+// `checkRewritten` binds that text to the clearing in the record, and this binds the record to the clearing in the result.
+const reading = result.reading ?? [], cleared = result.reproposed ? clearedIn(result.reproposed).filter(([t]) => rewritten.includes(t)) : [];
+for (const { ticker } of reading) assert(!rewritten.includes(ticker), `${ticker} is held for a person to read, and is in the patch`);
+for (const ticker of rewritten) assert.deepEqual(JSON.parse(rewrittenSet)[ticker].slots.cleared, Object.fromEntries(cleared)[ticker], `${ticker}'s record and the run's result do not agree on who cleared it`);
 const savedOn = [...new Set(rewritten.map((t) => JSON.parse(rewrittenSet)[t].savedOn))];
 assert.equal(savedOn.length, 1, "The rewritten memos carry more than one date");
 
@@ -126,23 +131,32 @@ const about = (heading, items) => (items.length ? [heading + "\n\n" + list(items
 // Every one of them, never cut short: nobody has judged these, so whoever merges has to.
 const unread = result.faults.filter((f) => f.caught === null).sort((a, b) => Number(b.kind === "obvious") - Number(a.kind === "obvious")), score = result.history?.score?.last;
 const again = result.reproposed;
-const body = [
-  `Memo lane run ${run}. Memos only: ${REWRITTEN_MEMOS} and ${BRIEFS}; ${HISTORICAL_MEMOS} is unchanged.`,
+/** A held memo's report, each line of it as harmless as the rest of this text. */
+const reports = reading.map((r) => r.report.split("\n").map(plain).join("\n"));
+/** With each held memo in full, or, where that is too long, with where to read them. */
+const say = (whole) => [
+  `**Accepted ${rewritten.length}, held for reading ${reading.length}, failed ${of("failed").length}, rejected ${of("rejected").length}.** Memo lane run ${run}. Memos only: ${REWRITTEN_MEMOS} and ${BRIEFS}; ${HISTORICAL_MEMOS} is unchanged.`,
   ...(unread.length ? [`**Before merging, read these ${unread.length} reviewer test fault(s) by hand.** Code cannot tell whether the reviewer caught them, so they count as neither. Where it did not, treat it as a miss: two missed obvious ones mean closing this.\n\n` +
     unread.map((f) => `- ${plain(f.id)} on ${plain(f.ticker)} (${f.kind}: ${cut(f.about, 200)}). The reviewer ${cut(f.how, 900)}`).join("\n")] : []),
-  ...(again ? [`These are the memos of run ${Number(again.run)}, proposed again without ${Object.keys(again.excluded).map(plain).join(", ")}. This run made no API call.`] : []),
+  ...(again ? [`These are the memos of run ${Number(again.run)}, proposed again ${againWords(Object.keys(again.excluded).map(plain), cleared.map(([t]) => t))}. This run made no API call.`] : []),
+  ...(reading.length ? [`**Held for a person to read, and not in this pull request: ${reading.map((r) => plain(r.ticker)).join(", ")}.** Each was changed after it was written. They passed every check, but no check can tell whether a change turned a claim round, so a person decides. ` +
+    (whole ? "Each one's edits and whole text are at the end of this. " : `Each one's edits and whole text are too long for this page: read them at ${run}, or in held-memos.md in that run's artifact memo-result-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}. `) +
+    `To publish those you accept, merge or close this, then run the memo lane with mode "clear", run ${env.GITHUB_RUN_ID} and their tickers: no API call. The others stay as they are and come first in the next run.`] : []),
   `Rewritten from the current evidence, drafted by ${result.records[rewritten[0]].model} and reviewed by ${result.records[rewritten[0]].reviewedBy}: ${rewritten.join(", ")}.`,
-  `Reviewer test faults: ${result.faults.filter((f) => f.caught === true).length} of ${result.faults.length} caught, ${result.faults.filter((f) => f.caught === false).length} missed or not reviewed, ${unread.length} to be read by hand.${score ? ` Last full score: ${Number(score.caught)} of ${Number(score.of)} caught, ${Number(score.missed)} missed, ${Number(score.unread)} to be read by hand.` : ""}`,
+  `Reviewer test faults: ${result.faults.filter((f) => f.caught === true).length} of ${result.faults.length} caught, ${result.faults.filter((f) => f.caught === false).length} missed or not reviewed, ${unread.length} to be read by hand.${score ? ` Last full score: ${Number(score.caught)} of ${Number(score.of)} caught, ${Number(score.missed)} missed, ${Number(score.unread)} to be read by hand. ${closeCall(score)}`.trimEnd() : ""}`,
   ...(score?.alarm ? ["**Reviewer alarm: read every memo here by hand before merging.**"] : []),
   ...about("Missed or not reviewed:", result.faults.filter((f) => f.caught === false).map((f) => `${plain(f.id)} on ${plain(f.ticker)} (${f.kind}: ${cut(f.about, 200)}): ${cut(f.how, 400)}`)),
   ...about("What code itself changed in these memos, which no reviewer asked for:", of("rewritten").flatMap((m) => (m.changes ?? []).map((x) => `${m.ticker}: ${cut(x, 400)}`))),
   ...about("Not rewritten. Each comes first in the next run:", [...of("failed"), ...of("rejected")].map((m) => `${plain(m.ticker)} (${m.outcome}): ${cut(m.detail.join("; "), 400)}`)),
+  ...about("Held before, and in this pull request because a person read them:", cleared.map(([t, c]) => `${t}: ${clearedBy(c)}`)),
   ...about("Left out by hand:", of("excluded").map((m) => `${plain(m.ticker)}: ${cut(m.detail.at(-1) ?? "", 300)}`)),
   ...about("Notes:", (result.notes ?? []).map((x) => cut(x, 400))),
   `Not attempted: ${of("deferred").length}. Spend from the APIs' usage${again ? `, all of it run ${Number(again.planned.run)}'s` : ""}: ${money(result.spend.total)} (drafts ${money(result.spend.drafts)}, reviews ${money(result.spend.reviews)}).`,
   `Snapshot ${snapshot}. Tree ${tree}. Patch SHA-256 ${patchSha}.`,
   `Nothing merges automatically. Review the memos and merge once CI passes. To leave one out, close this and run the memo lane with mode "exclude" and run ${env.GITHUB_RUN_ID}: the rest are proposed again with no API call.`,
+  ...(whole ? reports : []),
 ].join("\n\n");
+const body = say(say(true).length < 60_000);
 assert(body.length < 65_000, "The pull request's text is too long");
 
 // 6. The bot's commit of the exact tree on the base, pushed to a fresh branch. No credentials persist.

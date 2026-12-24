@@ -51,7 +51,7 @@ describe("memo probe: a run of the workflow", () => {
     expect(status.out.status, status.out.stderr).toBe(0);
     expect(status.summary).toContain("The last run was a probe, so it changed no memo.");
     // Its saved answers come to the same offline.
-    expect(run.step(["replay", join(run.root, "lane")]).out.stdout).toContain("14 memo(s): 14 pass.");
+    expect(run.step(["replay", join(run.root, "lane")]).out.stdout).toContain("14 memo(s): 14 pass, 0 are held for reading.");
   }, 240_000);
 
   it("proposes nothing when a later daily job collects its reviews, and settles what it cost", () => {

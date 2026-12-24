@@ -28,6 +28,7 @@ import { HISTORICAL_MEMOS, readMemoSet, REWRITTEN_MEMOS } from "../src/workspace
 import { workspaceEvidence, type MemoEvidence } from "../src/workspace/memoRelations";
 import type { MemoWorkspace } from "../src/workspace/memoAtoms";
 import { marksIn, SLOT, slotFigures, slotMemoProblem, type SlotRecord } from "../src/workspace/slotMemo";
+import { unread } from "./memos/allowed.mjs";
 import { evidenceDigest, renderKeyed, slotView } from "./memos/slots";
 
 // Reviewed memos (the Dec 8 drafts stay with the historical research). Each binds the exact evidence key it was written
@@ -74,6 +75,9 @@ async function run() {
     if (typeof draft.evidence !== "string" || createHash("sha256").update(draft.evidence).digest("hex") !== draft.digest) {
       errors.push([ticker, "Saved memo evidence does not match its digest"]);
     }
+    // A slot memo is its writer's own text, or a person has read and cleared exactly the text it is.
+    const problem = draft.slots ? unread({ memo: draft.memo, slots: draft.slots }) : null;
+    if (problem) errors.push([ticker, `Saved memo cannot be published: ${problem}`]);
   }
   const published = new Set(UNIVERSE.entries.filter(hasSnapshot).map(e => e.ticker));
   for (const ticker of Object.keys(drafts)) if (!published.has(ticker)) errors.push([ticker, "Saved memo for an unpublished issuer"]);

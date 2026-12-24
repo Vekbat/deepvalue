@@ -30,7 +30,8 @@ const verdict = (v: Partial<SlotVerdict> = {}): SlotVerdict => ({ verdict: "appr
 const edits = (...list: SlotVerdict["edits"]) => verdict({ verdict: "edits", rules: [3], reasons: ["Unsupported"], edits: list });
 /** The answer to exactly this review, as the reviewer that decides gives it. */
 const answerTo = (reviewed: SlotResult, answer: unknown, s: SlotSubject = subject): SlotAnswer => ({ request: slotReview("", s, reviewed).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer });
-const settle = (reviewed: SlotResult, answer: unknown, s: SlotSubject = subject) => settleReview(s, reviewed, answerTo(reviewed, answer, s));
+/** As a pilot settles it, where a person reads every edited memo. */
+const settle = (reviewed: SlotResult, answer: unknown, s: SlotSubject = subject) => settleReview(s, reviewed, answerTo(reviewed, answer, s), true);
 type Payload = { company: string; ticker: string; evidence: string[]; notes: string[]; sentences: { id: string; where: string; text: string; slotted?: string; printed?: true; cites?: string[]; flags?: { questions: string[]; evidence?: string[] } }[] };
 const payload = (job: Job) => JSON.parse(job.user.slice(SLOT_REVIEW_PREAMBLE.length)) as Payload;
 
@@ -207,23 +208,21 @@ describe("the reviewer's answer", () => {
 
   it("applies edits by sentence and checks the whole memo again: one that breaks a rule never stands", () => {
     const edited = settle(reviewed, edits({ id: "s2.p2.2", action: "delete", text: null }));
-    expect(edited.outcome, JSON.stringify(edited)).toBe("edited");
+    expect(edited.outcome, JSON.stringify(edited)).toBe("held");
     for (const edit of [
       { id: "s1.p1.1", action: "replace", text: "The share price of {F59} may be above some DCF cases." }, // a hedge, new words
       { id: "s1.p1.1", action: "replace", text: "Is the share price of {F59} well above every DCF case?" }, // a question
       { id: "s1.p1.1", action: "replace", text: "The value on the deals is unavailable." }, // an absence
       { id: "s1.p1.1", action: "replace", text: "The share price of {F59} is well below every DCF case [R28]." }, // reversed
     ] as const) {
-      // Of a plain statement of figures: it goes instead, on the record.
+      // It goes instead, and the person who reads the memo is told that code took it out.
       const settled = settle(reviewed, edits(edit));
-      expect(settled, JSON.stringify(edit)).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.p1.1", sentence: reviewed.sentences.find((s) => s.id === "s1.p1.1")!.rendered }] });
-      expect("result" in settled && wrongEdit(reviewed, { ...settled.result, automatic: settled.automatic })).toBe("deleted");
-      // Of one that limits what stays: the memo fails.
-      expect(settle(reviewed, edits({ ...edit, id: "s3.p2.1" })), JSON.stringify(edit)).toMatchObject({ outcome: "failed" });
+      expect(settled, JSON.stringify(edit)).toMatchObject({ outcome: "held", changes: [{ id: "s1.p1.1", before: reviewed.sentences.find((s) => s.id === "s1.p1.1")!.rendered, after: null, code: expect.any(String) }] });
+      expect(settled.outcome === "held" && wrongEdit(reviewed, { ...settled.result, changes: settled.changes })).toBe("deleted");
     }
     for (const edit of [
       { id: "headline", action: "replace", text: "The share price is $400" }, { id: "headline", action: "replace", text: "Is the price right?" },
-      { id: "headline", action: "delete", text: null }, { id: "s1.h", action: "delete", text: null }, { id: "s1.h", action: "replace", text: "Is the price right?" }, { id: "c1", action: "delete", text: null }, { id: "s9.p1.1", action: "delete", text: null },
+      { id: "headline", action: "delete", text: null }, { id: "c1", action: "delete", text: null }, { id: "s9.p1.1", action: "delete", text: null },
     ] as const) expect(settle(reviewed, edits(edit)), JSON.stringify(edit)).toMatchObject({ outcome: "failed" });
   });
 
@@ -252,9 +251,9 @@ describe("one memo from request to publishable text", () => {
     const wrong = (JSON.parse(sent.input.slice(SLOT_REVIEW_PREAMBLE.length)) as Payload).sentences.find((s) => s.flags?.questions.some((q) => q.includes("deliberately")))!;
     const outcome = readBatchRows([JSON.stringify({ custom_id: job.id, response: { status_code: 200, body: answered(edits({ id: wrong.id, action: "delete", text: null }), sent.reasoning) }, error: null })], new Map([[job.id, cfg.reviewer.effort]]), cfg.reviewer.model).outcomes.get(job.id)!;
     const settled = settle(a2, outcome.ok ? outcome.value : null);
-    // Reviewed once, at low. The edited memo is checked by code alone.
+    // Reviewed once, at low. The edited memo is checked by code, and in a pilot a person reads it.
     expect(sent.reasoning.effort).toBe("low");
-    expect(settled.outcome, JSON.stringify(settled)).toBe("edited");
+    expect(settled.outcome, JSON.stringify(settled)).toBe("held");
     if (!("result" in settled)) return;
     expect(JSON.stringify(settled.result.memo)).not.toContain("deliberately");
     expect(settled.result.memo!.sections[1]!.paragraphs[1]).toBe(checkAnswer(subject, host).memo!.sections[1]!.paragraphs[1]);

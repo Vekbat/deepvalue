@@ -3,7 +3,8 @@
 // The writer gets one company's evidence as memoPrompt numbers it and answers in slots and citations. Code checks the
 // draft (slots.ts): what blocks goes back to the writer once, with the draft; what is flagged goes to the reviewer
 // beside the sentence and the evidence it cites. The reviewer approves, rejects, or edits sentences by id. Code applies
-// the edits and checks the memo again, and nobody reads it after that: no memo is reviewed twice.
+// the edits and checks the memo again. No memo is reviewed twice, so an edited one is never accepted here: a person reads
+// it, or it fails.
 //
 //   draftJob -> checkSlotDraft -> (draftJob with the problems -> checkSlotDraft) -> reviewJob -> settleReview
 //
@@ -17,7 +18,7 @@ import { memoPrompt, type MemoEvidence } from "../../src/workspace/memoRelations
 import { SHAPE } from "./checks";
 import { DECIDING_EFFORT, REVIEWER_MODEL } from "./models";
 import type { Job } from "./providers/types";
-import { applyEdits, checkSlotDraft, evidenceProblem, limitations, narrowSizes, retryProblems, SLOT_SHAPE, slotIds, slotView, EDITED_SHAPE, type AutomaticDeletion, type SlotDraft, type SlotProblem, type SlotResult } from "./slots";
+import { applyEdits, checkSlotDraft, evidenceProblem, limitations, narrowSizes, retryProblems, SLOT_SHAPE, slotIds, slotView, EDITED_SHAPE, type EditChange, type SlotDraft, type SlotProblem, type SlotResult } from "./slots";
 
 /** One company, as every request and check here needs it. */
 export interface SlotSubject { company: string; ticker: string; evidence: MemoEvidence }
@@ -277,48 +278,45 @@ export function readSlotVerdict(raw: unknown): { ok: true; verdict: SlotVerdict 
 }
 
 export type Settled =
-  /**
-   * Publishable: approved as it was, or with the reviewer's edits, and past every check again. `automatic` is what code
-   * deleted beside those edits, which no reviewer asked for (`applyEdits`): it is always reported.
-   */
-  | { outcome: "approved" | "edited"; result: SlotResult; verdict: SlotVerdict; automatic: AutomaticDeletion[] }
+  /** Publishable: approved, and word for word the draft the reviewer read. */
+  | { outcome: "approved"; result: SlotResult; verdict: SlotVerdict }
+  /** Not that draft any more, or not approved as it is: past every check again, and published only once a person has read it. `changes` is every sentence that differs. */
+  | { outcome: "held"; result: SlotResult; verdict: SlotVerdict; changes: EditChange[] }
   | { outcome: "rejected"; verdict: SlotVerdict }
   /** The answer could not be used, or the memo it left does not pass. Nothing publishes. */
-  | { outcome: "failed"; reasons: string[]; automatic: AutomaticDeletion[] };
+  | { outcome: "failed"; reasons: string[] };
 
 /**
  * The memo after its one review. The answer must be to exactly this request (`slotReview`, recomputed here from the
  * keyed draft, whose sentences must be the ones the reviewer read) and must come from the reviewer at the deciding
- * effort. The edits are applied to the draft that was reviewed and the whole memo is checked
- * again. Nobody reads it after this, so a sentence the reviewer left alone may not gain a new flag from an edit beside
- * it (`applyEdits` holds a replaced sentence to the same).
+ * effort.
+ *
+ * An approved draft is publishable as it stands. A memo with edits never is, whatever they are: no rule can prove that it
+ * still says what it said. In a pilot (`hold`) it is held for a person, if the whole of it passes every check again and no
+ * sentence has a question open that it did not have when it was reviewed. In any other run nobody reads it, so it fails.
  */
-export function settleReview(subject: SlotSubject, reviewed: SlotResult, given: SlotAnswer): Settled {
-  let automatic: AutomaticDeletion[] = [];
-  const failed = (...reasons: string[]): Settled => ({ outcome: "failed", reasons, automatic });
+export function settleReview(subject: SlotSubject, reviewed: SlotResult, given: SlotAnswer, hold = false): Settled {
+  const failed = (...reasons: string[]): Settled => ({ outcome: "failed", reasons });
   if (!reviewed?.ok || !reviewed.keyed) return failed("The draft that was reviewed does not pass the checks");
   const options = { issuer: issuerOf(subject) };
   const now = checkSlotDraft(reviewed.keyed, subject.evidence, options);
   if (!now.ok) return failed("The draft that was reviewed does not pass the checks");
-  if (JSON.stringify([now.sentences, now.flags]) !== JSON.stringify([reviewed.sentences, reviewed.flags])) return failed("The sentences that were reviewed are not this draft's");
+  const read = (r: SlotResult) => JSON.stringify([r.sentences, r.flags, r.memo, r.keyed]);
+  if (read(now) !== read(reviewed)) return failed("The sentences that were reviewed are not this draft's");
   if (given?.model !== REVIEWER_MODEL || given.effort !== DECIDING_EFFORT) return failed(`Only ${REVIEWER_MODEL} at ${DECIDING_EFFORT} effort decides`);
   if (given.request !== slotReview("", subject, now).request) return failed("The verdict answers another request: another draft, company, evidence or prompt");
-  const read = readSlotVerdict(given.answer);
-  if (!read.ok) return failed(read.reason);
-  const { verdict } = read;
+  const answer = readSlotVerdict(given.answer);
+  if (!answer.ok) return failed(answer.reason);
+  const { verdict } = answer;
   if (verdict.verdict === "reject") return { outcome: "rejected", verdict };
-  let result = now;
-  if (verdict.verdict === "edits") {
-    const { automatic: deleted, ...after } = applyEdits(reviewed.keyed, verdict.edits.map((e) => ({ id: e.id, action: e.action, ...(e.text === null ? {} : { text: e.text }) })), subject.evidence, options);
-    result = after;
-    automatic = deleted;
-  }
+  if (verdict.verdict === "approve") return { outcome: "approved", result: now, verdict };
+  const { changes, ...result } = applyEdits(reviewed.keyed, verdict.edits.map((e) => ({ id: e.id, action: e.action, ...(e.text === null ? {} : { text: e.text }) })), subject.evidence, options);
   if (!result.ok) return failed(...result.problems.map((p) => `[${p.rule}] ${p.where}: ${p.detail}`));
-  const kept = new Set(reviewed.sentences.map((s) => s.rendered));
-  const seen = new Set(reviewed.flags.flatMap((f) => f.reasons.map((r) => `${r.rule} ${f.sentence}`)));
-  const fresh = result.flags.filter((f) => kept.has(f.sentence) && f.reasons.some((r) => !seen.has(`${r.rule} ${f.sentence}`)));
-  if (fresh.length) return failed(...fresh.map((f) => `[${f.reasons[0]!.rule}] ${f.where}: the edits leave "${f.sentence.slice(0, 120)}" open to a question nobody will read`));
-  return { outcome: verdict.verdict === "approve" ? "approved" : "edited", result, verdict, automatic };
+  const asked = (rule: string, sentence: string) => reviewed.flags.some((f) => f.sentence.startsWith(sentence.replace(/[.!]$/, "")) && f.reasons.some((r) => r.rule === rule));
+  const fresh = result.flags.filter((f) => f.reasons.some((r) => !asked(r.rule, f.sentence)));
+  if (fresh.length) return failed(...fresh.map((f) => `[${f.reasons[0]!.rule}] ${f.where}: the edits leave "${f.sentence.slice(0, 120)}" open to a question the reviewer was not asked`));
+  if (!hold) return failed(`it passes the checks with its ${changes.length} edit(s), and no edited memo is published unless a person has read it, which only a pilot asks for`);
+  return { outcome: "held", result, verdict, changes };
 }
 
 /** Checks a writer's answer for one company, less the size words its relations do not bear out (`narrowSizes`). */

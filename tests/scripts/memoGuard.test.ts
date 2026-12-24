@@ -9,13 +9,15 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { ALLOWED_PATHS, BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "../../scripts/memos/allowed.mjs";
+import { ALLOWED_PATHS, BRIEFS, HISTORICAL_MEMOS, memoDigest, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "../../scripts/memos/allowed.mjs";
 import * as SET from "../../src/workspace/memoSet";
 import { actualCost, affordable, allowance, draftCeiling, reviewCeiling, upCents } from "../../scripts/memos/budget";
 import { LedgerError, ledgerName, mayHaveSpent, PAID_STEPS, readLedger, settleName, windowStart, type LaneJob, type LedgerRun } from "../../scripts/memos/ledger";
 import { dollars, DRAFTER_MODEL, reviewerPrice, VERIFIED_PRICES } from "../../scripts/memos/config";
 import { resultSummary, statusReport } from "../../scripts/memos/status";
 import type { LaneResult } from "../../scripts/memos/lane";
+import type { Memo } from "../../src/ai/memo";
+import type { Cleared } from "../../src/workspace/slotMemo";
 import { controls, MEMO_AI_SWITCH, paidAI } from "../../scripts/refresh/policy";
 import { listPrice } from "../../src/ai/spend";
 import { SLOT_MEMO_FORM, SLOT_VERDICT_FORM } from "../../scripts/memos/slotPrompt";
@@ -40,11 +42,12 @@ function record(ticker: string, close = "Dec 18, 2026", savedOn = "2026-12-19"):
   const evidence = SAVED[ticker]!.evidence.replace("Dec 11, 2026", close);
   const digest = sha(evidence);
   const headline = (figure: string) => `${ticker} trades at ${figure} a share.`;
+  const memo = { ...SAVED[ticker]!.memo, headline: headline("$190.20") }, keyed = { evidence: sha("slots " + digest).slice(0, 16) };
   return { digest, savedOn, model: "Claude Sonnet 5.6", reviewedBy: "Astra 6.3", reviewDigest: sha("review " + ticker + close),
-    evidence, memo: { ...SAVED[ticker]!.memo, headline: headline("$190.20") }, basis: { digest, company: ticker },
-    slots: { keyed: { evidence: sha("slots " + digest).slice(0, 16) }, text: { ...SAVED[ticker]!.memo, headline: headline("{price}") }, figures: { price: { text: "$190.20", label: "Share price", source: { kind: "quote", date: close } } } } };
+    evidence, memo, basis: { digest, company: ticker },
+    slots: { keyed, text: { ...SAVED[ticker]!.memo, headline: headline("{price}") }, figures: { price: { text: "$190.20", label: "Share price", source: { kind: "quote", date: close } } }, written: memoDigest(memo as Memo, keyed) } };
 }
-type Slotted = { memo: { headline: string }; slots: { keyed: { evidence: string }; text: { headline: string }; figures: Record<string, { text: string; label: string; source?: object }> } };
+type Slotted = { memo: { headline: string }; slots: { written: string; cleared?: Cleared; keyed: { evidence: string }; text: { headline: string }; figures: Record<string, { text: string; label: string; source?: object }> } };
 /** The rewritten set after this run rewrote TICKERS, on top of `earlier`, and the index re-pinned. */
 function rewritten(edit: (records: Records) => void = () => undefined, earlier: Records = {}) {
   const next: Records = {};
@@ -91,7 +94,7 @@ describe("memo lane: the proposal guard", () => {
     const again = (slots: (s: Slotted["slots"]) => void) => rewritten((r) => { r.AAPL = { ...structuredClone(earlier.AAPL!), savedOn: "2026-12-19", reviewDigest: sha("again") }; slots((r.AAPL as unknown as Slotted).slots); }, earlier).memoSet;
     expect(() => checkRewritten(historical, format(earlier), again(() => {}), TICKERS)).toThrow(/AAPL's new memo is on the evidence of the memo it replaces/);
     // The same facts with other figures or sources behind the slots are other evidence.
-    expect(checkRewritten(historical, format(earlier), again((x) => { x.keyed.evidence = sha("other slots").slice(0, 16); }), TICKERS)).toEqual(TICKERS);
+    expect(checkRewritten(historical, format(earlier), again((x) => { x.keyed.evidence = sha("other slots").slice(0, 16); x.written = memoDigest(earlier.AAPL!.memo as Memo, x.keyed); }), TICKERS)).toEqual(TICKERS);
     // An earlier rewrite this run did not redo stays exactly as it was, and stays in the set.
     expect(() => checkRewritten(historical, format(earlier), rewritten((r) => { r.ABT!.savedOn = "2026-12-19"; }, earlier).memoSet, TICKERS))
       .toThrow(/ABT was not rewritten/);
@@ -153,7 +156,7 @@ describe("memo lane: the proposal guard", () => {
     expect(() => checkPaths("", "")).toThrow(/changes nothing/);
   });
 
-  function scratchProposal() {
+  function scratchProposal(edit?: (records: Records) => void) {
     const repo = mkdtempSync(join(tmpdir(), "memo-guard-"));
     onTestFinished(() => rmSync(repo, { recursive: true, force: true }));
     const git = (...args: string[]) => {
@@ -169,7 +172,7 @@ describe("memo lane: the proposal guard", () => {
     }
     git("add", "-A");
     git("commit", "-qm", "base");
-    const { memoSet, briefs } = rewritten();
+    const { memoSet, briefs } = rewritten(edit);
     writeFileSync(join(repo, REWRITTEN_MEMOS), memoSet);
     writeFileSync(join(repo, BRIEFS), briefs);
     return { repo, git, memoSet };
@@ -229,6 +232,70 @@ describe("memo lane: the proposal guard", () => {
     expect(json("run.json")).toMatchObject({ head_sha: head, head_branch: branch });
     expect(done.stdout).toContain("Approved CI run https://example.invalid/runs/77 for " + head + " in https://example.invalid/pr.");
   }, 30_000);
+
+  /** AAPL's memo with its headline cut after it was written, and, if given, a person's clearing of that text. */
+  const cut = (cleared?: (digest: string) => Partial<Cleared>) => (records: Records) => {
+    const { memo, slots } = records.AAPL as unknown as Slotted, headline = "Even so, " + memo.headline;
+    memo.headline = headline;
+    slots.text.headline = "Even so, " + slots.text.headline;
+    if (cleared) slots.cleared = { by: "a-person", at: "2026-12-19T09:30:00.000Z", run: "400", ...cleared(memoDigest(memo as unknown as Memo, slots.keyed as never)) } as Cleared;
+  };
+  it("refuses a memo that is not as it was written, unless a person cleared exactly that text", () => {
+    const check = (edit: (r: Records) => void) => () => checkRewritten(historical, null, rewritten(edit).memoSet, TICKERS);
+    expect(check(cut((memo) => ({ memo })))()).toEqual(TICKERS);
+    expect(check(cut())).toThrow(/AAPL: it is not the text its writer wrote, and nobody has read and cleared it/);
+    for (const other of [{ memo: "0".repeat(64) }, { by: "" }, { at: undefined }, { run: "" }]) expect(check(cut((memo) => ({ memo, ...other }))), JSON.stringify(other)).toThrow(/AAPL: it is not the text that was read and cleared/);
+    // Nor one changed again after it was cleared, nor one that no longer says what it was written as.
+    expect(check((r) => { cut((memo) => ({ memo }))(r); const { memo, slots } = r.AAPL as unknown as Slotted; memo.headline += " Buy."; slots.text.headline += " Buy."; })).toThrow(/not the text that was read and cleared/);
+    expect(check((r) => { delete (r.AAPL as unknown as { slots: { written?: string } }).slots.written; })).toThrow(/figures and sources/);
+  });
+
+  it("proposes a cleared memo by name and says in full what is still held, in the pull request or, if it is too long, where to read it", () => {
+    const run = (edit: (r: Records) => void, over: object) => {
+      const { repo, git, memoSet } = scratchProposal(edit), at = (path: string) => join(repo, path);
+      git("init", "-q", "--bare", "remote.git");
+      git("remote", "add", "origin", at("remote.git"));
+      git("add", "src");
+      const base = git("rev-parse", "HEAD").trim(), tree = git("write-tree").trim(), patch = git("diff", "--cached", "--binary");
+      const result = { ...caught((all) => { for (const f of all) f.caught = true; }), records: JSON.parse(memoSet), spend: { total: 1, reviews: 0.8, drafts: 0.2 }, review: { batch: "batch_1", collected: null },
+        memos: [...TICKERS.map((ticker) => ({ ticker, outcome: "rewritten", detail: [] })), { ticker: "ABT", outcome: "held", detail: ["held for a person to read"] }, { ticker: "KO", outcome: "failed", detail: ["draft: checks"] }], ...over };
+      const done = proposer(repo, { base, tree, snapshot: "c".repeat(64), patch, result: JSON.stringify(result) })();
+      return { done, body: existsSync(at("pull.json")) ? (JSON.parse(readFileSync(at("pull.json"), "utf8")) as { body: string }).body : null };
+    };
+    const right = cut((memo) => ({ memo })), clearing = ((rewritten(right).memoSet && JSON.parse(rewritten(right).memoSet)) as Record<string, Slotted>).AAPL!.slots.cleared!;
+    const reproposed = { run: "300", attempt: "1", planned: { run: "300", attempt: "1" }, excluded: {}, cleared: { AAPL: clearing } };
+    const reading = (words: string) => [{ ticker: "ABT", memo: "d".repeat(64), report: `### ABT: Abbott\n\n- Before: ${words}\n- After: nothing, the sentence is gone.` }];
+    const score = { answers: {}, last: { caught: 9, missed: 2, unread: 9, of: 20, alarm: false }, alarms: 0 };
+    const good = run(right, { reproposed, reading: reading("The @price holds."), history: { waiting: {}, score } });
+    expect(good.done.status, good.done.stderr).toBe(0);
+    expect(good.body).toMatch(/^\*\*Accepted 2, held for reading 1, failed 1, rejected 0\.\*\* Memo lane run /);
+    expect(good.body).toContain("These are the memos of run 300, proposed again with AAPL, which a person has read. This run made no API call.");
+    expect(good.body).toContain("Held before, and in this pull request because a person read them:\n\n- AAPL: read and cleared by a-person on 2026-12-19 09:30 UTC, run 400");
+    expect(good.body).toContain("**Held for a person to read, and not in this pull request: ABT.**");
+    expect(good.body).toContain('merge or close this, then run the memo lane with mode "clear", run 400 and their tickers');
+    expect(good.body!.endsWith("### ABT: Abbott\n\n- Before: The (at)price holds.\n- After: nothing, the sentence is gone.")).toBe(true);
+    // No alarm, and too few caught to do without reading the unread ones: the owner is asked to, as in the run's summary.
+    expect(good.body).toContain("Read those 9 by hand: unless at least 3 of them were caught, read every memo proposed this month by hand.");
+    // Too long for a pull request: said, counted, and never cut short.
+    const long = run(right, { reproposed, reading: reading("Word ".repeat(13_000)) });
+    expect(long.body).toMatch(/^\*\*Accepted 2, held for reading 1/);
+    expect(long.body).toContain("Each one's edits and whole text are too long for this page: read them at https://github.com/Vekbat/deepvalue/actions/runs/400, or in held-memos.md in that run's artifact memo-result-400-1.");
+    expect(long.body).not.toContain("Word Word");
+    // The patch, its records and the run's result must tell one story, or nothing is pushed.
+    const cases: [string, (r: Records) => void, object, RegExp][] = [
+      ["a held memo in the patch", right, { reproposed, reading: [{ ...reading("x")[0]!, ticker: "ABBV" }] }, /ABBV is held for a person to read, and is in the patch/],
+      ["a clearing the run does not know of", right, {}, /AAPL's record and the run's result do not agree on who cleared it/],
+      ["a clearing by someone else", right, { reproposed: { ...reproposed, cleared: { AAPL: { ...clearing, by: "someone" } } } }, /do not agree on who cleared it/],
+      ["a memo that needed none", () => undefined, { reproposed }, /do not agree on who cleared it/],
+      ["an edited memo nobody cleared", cut(), {}, /AAPL: it is not the text its writer wrote, and nobody has read and cleared it/],
+    ];
+    for (const [name, edit, over, reason] of cases) {
+      const { done, body } = run(edit, over);
+      expect(done.status, name).toBe(1);
+      expect(done.stderr, name).toMatch(reason);
+      expect(body, name).toBeNull();
+    }
+  }, 60_000);
 
   it("refuses, through git, a real patch that also touches the historical set or a workflow", () => {
     const { repo, git } = scratchProposal();
@@ -661,29 +728,33 @@ describe("memo lane: the workflow", () => {
     expect(workflow).toMatch(/workflow_run:\n {4}workflows: \["Refresh S&P 500 data"\]\n {4}types: \[completed\]\n {4}branches: \[main\]/);
     expect(readFileSync(".github/workflows/refresh.yml", "utf8")).toMatch(/^name: Refresh S&P 500 data$/m);
     expect(workflow).toMatch(/\npermissions: \{\}\n/);
-    expect(workflow).toContain("options: [status, rewrite, exclude, probe]");
+    expect(workflow).toContain("options: [status, rewrite, exclude, clear, probe]");
   });
 
   it("starts a probe by hand only, and never proposes from one", () => {
     // The lane job runs on a schedule without a mode; `inputs.mode` is set by a dispatch alone, and run.ts checks the event too.
-    expect(job("lane")).toContain("(github.event_name == 'workflow_dispatch' && (inputs.mode == 'rewrite' || inputs.mode == 'exclude' || inputs.mode == 'probe'))");
+    expect(job("lane")).toContain("(github.event_name == 'workflow_dispatch' && (inputs.mode == 'rewrite' || inputs.mode == 'exclude' || inputs.mode == 'clear' || inputs.mode == 'probe'))");
     expect(job("lane")).toContain("MEMO_MODE: ${{ inputs.mode }}");
     expect(job("propose")).toContain("inputs.mode != 'probe' && needs.lane.outputs.publish == 'true'");
     expect(readFileSync("scripts/memos/run.ts", "utf8")).toContain('byHand: env.GITHUB_EVENT_NAME === "workflow_dispatch"');
     expect(workflow.match(/== 'probe'/g)).toHaveLength(1);
   });
 
-  it("proposes a run's memos again without some of them by hand only, with no key, reserve or paid step", () => {
-    const lane = job("lane"), read = step(lane, "Read the memos to propose again without some of them");
-    expect(read).toContain("if: steps.release.outputs.released == 'true' && inputs.mode == 'exclude'");
+  it("proposes a run's memos again, without some or with some a person has read, by hand only and with no key, reserve or paid step", () => {
+    const lane = job("lane"), read = step(lane, "Read the memos to propose again, without some or with some a person has read");
+    // `inputs.mode` is set by a dispatch alone, and run.ts checks for a clearing that a person made it.
+    expect(read).toContain("if: steps.release.outputs.released == 'true' && (inputs.mode == 'exclude' || inputs.mode == 'clear')");
+    expect(read).toContain('run.ts "$MEMO_MODE"');
     expect(read).not.toContain("secrets.");
     // What a person typed reaches the step as text in its environment, never as part of a command.
     expect(workflow.match(/\$\{\{ inputs\.(run|tickers|reason) \}\}/g)).toHaveLength(3);
-    for (const [name, input] of [["EXCLUDE_RUN", "run"], ["EXCLUDE_TICKERS", "tickers"], ["EXCLUDE_REASON", "reason"]]) expect(read).toContain(`${name}: \${{ inputs.${input} }}`);
-    // Every paid step follows the plan, and the plan follows the search for a batch, which this mode skips.
-    expect(step(lane, "Find a review batch an earlier run left running")).toContain("inputs.mode != 'exclude'");
+    for (const [name, input] of [["AGAIN_RUN", "run"], ["AGAIN_TICKERS", "tickers"], ["AGAIN_REASON", "reason"]]) expect(read).toContain(`${name}: \${{ inputs.${input} }}`);
+    // Every paid step follows the plan, and the plan follows the search for a batch, which these modes skip.
+    expect(step(lane, "Find a review batch an earlier run left running")).toContain("inputs.mode != 'exclude' && inputs.mode != 'clear'");
     expect(step(lane, "Plan, and stop unless every switch, key, price and cap allows it")).toContain("if: steps.find.outputs.mode == 'plan'");
-    expect(step(lane, "Apply edits, re-check and decide")).toContain("steps.exclude.outputs.ready == 'true'");
+    expect(step(lane, "Apply edits, re-check and decide")).toContain("steps.again.outputs.ready == 'true'");
+    // What a person reads to judge a held memo is kept with the run's record.
+    expect(step(lane, "Upload the lane's record for the status report")).toContain("memo-lane/held-memos.md");
   });
 
   it("holds the whole run when the finished set does not check or build, and tells assemble and the ledger which paid steps ran", () => {
@@ -747,7 +818,7 @@ describe("memo lane: the workflow", () => {
       'import assert from "node:assert/strict";', 'import { execFileSync } from "node:child_process";', 'import { createHash } from "node:crypto";',
       'import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";', 'import { tmpdir } from "node:os";', 'import { join } from "node:path";',
       'import { setTimeout as sleep } from "node:timers/promises";', 'import { memoGuard, pullRequestCi } from "../refresh/publishControls.mjs";',
-      'import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "./allowed.mjs";',
+      'import { againWords, BRIEFS, clearedBy, clearedIn, closeCall, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "./allowed.mjs";',
     ]);
     // The shared approval of the pull request's own CI is plain Node too.
     expect(readFileSync("scripts/refresh/publishControls.mjs", "utf8").match(/^import .*$/gm)).toEqual(['import assert from "node:assert/strict";']);

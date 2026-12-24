@@ -9,7 +9,7 @@
 // =============================================================================
 
 import type { FilingCitation, FilingRegister } from "../../src/data/universe/filingHolds";
-import { plain } from "./allowed.mjs";
+import { againWords, clearedBy, clearedIn, plain } from "./allowed.mjs";
 import type { LaneConfig } from "./config";
 import { scoreLine } from "./faults";
 import { MOST_RUNS_WAITED, type History, type LaneResult, type StaleList } from "./lane";
@@ -53,9 +53,9 @@ export function resultSummary(result: LaneResult): string {
   if (result.probe) return [probeMarkdown(result.probe), measuresLine(result)].join("\n\n");
   const again = result.reproposed;
   const lines = [`**Memo lane: ${result.decision === "publish" ? `proposing ${result.counts.rewritten} rewritten memo(s)` : result.held.length ? "held, nothing published" : "nothing published"}.**`,
-    ...(again ? [`These are run ${again.run}'s memos, proposed again without ${Object.entries(again.excluded).map(([t, why]) => `${t} (${plain(why)})`).join(", ")}. This run called nothing: the spend below is run ${again.planned.run}'s.`] : []), ...result.reasons.map(plain)];
+    ...(again ? [`These are run ${again.run}'s memos, proposed again ${againWords(Object.entries(again.excluded).map(([t, why]) => `${t} (${plain(why)})`), clearedIn(again).map(([t, c]) => `${t} (${clearedBy(c)})`))}. This run called nothing: the spend below is run ${again.planned.run}'s.`] : []), ...result.reasons.map(plain)];
   const c = result.counts;
-  lines.push(`Attempted ${c.attempted}: rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}${c.pending ? `, awaiting review ${c.pending}` : ""}${c.excluded ? `, left out by hand ${c.excluded}` : ""}. Deferred ${c.deferred}. Dated and still shown ${c.dated}; withdrawn ${c.withdrawn}.`);
+  lines.push(`Attempted ${c.attempted}: rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}${c.held ? `, held for reading ${c.held}` : ""}${c.pending ? `, awaiting review ${c.pending}` : ""}${c.excluded ? `, left out by hand ${c.excluded}` : ""}. Deferred ${c.deferred}. Dated and still shown ${c.dated}; withdrawn ${c.withdrawn}.`);
   lines.push(...result.notes.map(plain), ...faultLines(result.faults, result.codeFaults));
   if (result.history) lines.push(scoreLine(result.history.score));
   const unknown = result.spend.unknown;
@@ -70,10 +70,10 @@ export function resultSummary(result: LaneResult): string {
 }
 
 /** What a run's saved answers come to, memo by memo (run.ts, `replay`). */
-export function replaySummary(p: PaidPlan, drafts: DraftState, reviews: ReviewState | null, writer: Parameters<typeof draftParams>[0]): string {
-  const { held, memos, faults } = readAnswers(p, drafts, reviews, writer);
+export function replaySummary(p: PaidPlan, drafts: DraftState, reviews: ReviewState | null, writer: Parameters<typeof draftParams>[0], hold = false): string {
+  const { held, memos, faults } = readAnswers(p, drafts, reviews, writer, hold);
   const outcome = (m: (typeof memos)[number]) => (!m.result ? "no draft to review" : !m.settled ? (reviews ? "not reviewed" : "waiting for its review") : m.settled.outcome === "failed" ? `failed: ${m.settled.reasons.join("; ")}` : m.settled.outcome);
-  return [`${memos.length} memo(s): ${memos.filter((m) => m.result?.ok && (m.settled?.outcome === "approved" || m.settled?.outcome === "edited")).length} pass.`,
+  return [`${memos.length} memo(s): ${memos.filter((m) => m.result?.ok && m.settled?.outcome === "approved").length} pass${hold ? `, ${memos.filter((m) => m.settled?.outcome === "held").length} are held for reading` : ""}.`,
     ...memos.map((m) => `${m.ticker}: ${outcome(m)}${m.draft?.status === "failed" ? ` (draft: ${describe(m.draft.attempts)})` : ""}`),
     ...faults.map((f) => `Test fault ${f.id} on ${f.ticker} (${f.kind}): ${f.caught === null ? "to be read by hand" : f.caught ? "caught" : "missed"}: ${f.how}`), ...held.map((h) => `HELD: ${h}`)].join("\n");
 }
@@ -143,7 +143,7 @@ export function statusReport(input: StatusInput): string {
   if (input.last?.probe) out.push("The last run was a probe, so it changed no memo.", probeMarkdown(input.last.probe));
   else if (input.last) {
     const c = input.last.counts, last = input.last;
-    out.push(`Last run: attempted ${c.attempted}, rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}, deferred ${c.deferred}${c.excluded ? `, left out by hand ${c.excluded}` : ""}.${last.reasons.length ? " " + last.reasons.map(plain).join(" ") : ""}`);
+    out.push(`Last run: attempted ${c.attempted}, rewritten ${c.rewritten}, rejected ${c.rejected}, failed ${c.failed}, deferred ${c.deferred}${c.held ? `, held for reading ${c.held}` : ""}${c.excluded ? `, left out by hand ${c.excluded}` : ""}.${last.reasons.length ? " " + last.reasons.map(plain).join(" ") : ""}`);
     out.push(...last.notes.map(plain), ...faultLines(last.faults, last.codeFaults));
   } else out.push("No memo lane run is on record.");
   if (input.history) {

@@ -27,7 +27,7 @@ import { draftParams } from "./providers/anthropic";
 import { responsesBody } from "./providers/openai";
 import { NO_SPEND, type ReviewBatch, type ReviewState } from "./reviewBatch";
 import { draftJob, slotReviewMessage, SLOT_REVIEW_SYSTEM, SLOT_WRITER_SYSTEM, type SlotSubject, type SlotVerdict } from "./slotPrompt";
-import type { AutomaticDeletion, Narrowed } from "./slots";
+import type { Narrowed } from "./slots";
 
 /** What a value is once written to a file and read back. */
 const stored = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -251,11 +251,11 @@ export interface ProbeMemo {
   ticker: string; attempts: number; draft: "passed" | "failed";
   /** The reviewer read a draft that had failed a check. It is measured and can never be used. */
   reviewedFailing: boolean;
-  /** approved and edited pass every check again. unfit: the edits or the draft do not. */
-  outcome: "approved" | "edited" | "rejected" | "unfit" | "not reviewed" | "pending" | "draft failed";
+  /** held: with the reviewer's edits it passes every check again, and a person would have to read it. unfit: the edits or the draft do not. "edited" is what a saved report calls one that code then accepted. */
+  outcome: "approved" | "held" | "edited" | "rejected" | "unfit" | "not reviewed" | "pending" | "draft failed";
   verdict: SlotVerdict["verdict"] | null; detail: string[];
-  /** Sentences code deleted beside the reviewer's edits (`applyEdits`), and size words it took out of the draft (`narrowSizes`). */
-  automatic: AutomaticDeletion[]; narrowed: Narrowed[];
+  /** Sentences where code did something else than the reviewer asked (`applyEdits`), and size words it took out of the draft (`narrowSizes`). */
+  automatic: { id: string; where: string; sentence: string; why: string }[]; narrowed: Narrowed[];
 }
 export interface ProviderCost { reserved: number; spent: number; unusable: number; unknown: number }
 export interface ProbeReport {
@@ -283,12 +283,12 @@ export const verdictOf = (measures: readonly Pick<Measure, "band">[], held: read
  */
 export function probeReport(p: ProbePlan, savedDrafts: DraftState, savedReviews: ReviewState | null, writer: LaneConfig["drafter"], broken: readonly string[] = []): ProbeReport {
   const file = p.file!, drafts = recounted(savedDrafts), reviews = savedReviews && recounted(savedReviews);
-  const read = readAnswers(p, drafts, reviews, writer), { faults } = read, held: string[] = [...broken, ...read.held];
+  const read = readAnswers(p, drafts, reviews, writer, true), { faults } = read, held: string[] = [...broken, ...read.held];
   const shared = draftNotes(drafts, read.memos), { blocked, editedOut } = shared, notes: string[] = [...shared.notes];
   const memos = read.memos.map(({ ticker, draft, result, review, settled }): ProbeMemo => {
     const history = (draft?.attempts ?? []).filter((a) => a.kind !== "ok").map((a) => `draft: ${describe([a])}`), verdict = settled ? review!.slot! : null;
     const memo: Omit<ProbeMemo, "outcome" | "detail"> = { ticker, attempts: draft?.attempts.length ?? 0, draft: draft?.status ?? "failed", reviewedFailing: !!result && !result.ok, verdict: verdict?.verdict ?? null,
-      automatic: settled && settled.outcome !== "rejected" ? settled.automatic : [], narrowed: result?.narrowed ?? [] };
+      automatic: settled?.outcome === "held" ? settled.changes.filter((x) => x.code).map((x) => ({ id: x.id, where: x.where, sentence: x.before, why: x.code! })) : [], narrowed: result?.narrowed ?? [] };
     if (!result) return { ...memo, outcome: "draft failed", detail: [...history, "no draft could be shown to the reviewer"] };
     if (!reviews) return { ...memo, outcome: "pending", detail: history };
     if (!settled || !verdict) return { ...memo, outcome: "not reviewed", detail: [...history, `review: ${review ? describe(review.attempts) : "no record of it"}`] };
@@ -376,7 +376,7 @@ export function probeMarkdown(report: ProbeReport): string {
   out.push(table(["Cost", "Reserved", "Spent", "Of that, failed or unusable answers", "Of that, billing unknown, at its ceiling"], [cost("Anthropic", report.cost.anthropic), cost("OpenAI", report.cost.openai)]));
   out.push(table(["Company", "Drafts", "Draft", "Outcome", "Why"], report.memos.map((m) => [m.ticker, String(m.attempts), m.draft, m.outcome + (m.reviewedFailing ? " (reviewed although it failed a check)" : ""), m.detail.join("; ")])));
   const deleted = report.memos.flatMap((m) => m.automatic.map((d) => [`${m.ticker} ${d.id}`, d.sentence, d.why]));
-  if (deleted.length) out.push("What code deleted after the review, which the reviewer did not ask for:", table(["Sentence", "Text", "Why"], deleted));
+  if (deleted.length) out.push("What code did after the review that the reviewer did not ask for:", table(["Sentence", "Text", "Why"], deleted));
   const narrowed = report.memos.flatMap((m) => m.narrowed.map((x) => [`${m.ticker}, ${x.where}`, x.words, x.sentence]));
   if (narrowed.length) out.push("Size words code took out of a draft, stronger than the figures bear out:", table(["Where", "Words", "Sentence as written"], narrowed));
   if (report.skipped.length) out.push(`Skipped when the requests were saved: ${report.skipped.map((s) => `${s.ticker} (${s.reason})`).join("; ")}.`);

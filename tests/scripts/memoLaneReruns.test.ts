@@ -139,6 +139,17 @@ describe("a review batch whose upload or download failed", () => {
     }
   }, 180_000);
 
+  it("starts nothing new once one is settled unread while another still waits to be collected", () => {
+    // Run 199's record is not whole after a day; run 200's is, and its reviews are still to be read.
+    const run = world({ age: 3 * HOUR, artifacts: [MARKER(), pendingArtifact(200, 1)] }), other = ledgerName(MONTH, "199", "1", "pending", 500, "batch_19");
+    run.gh.runs([{ id: 199, created: ago(26 * HOUR), artifacts: [other, pendingArtifact(199, 1)] }, { id: 200, created: ago(3 * HOUR), artifacts: [MARKER(), pendingArtifact(200, 1)] }, { id: 400, created: ago(60_000), artifacts: [] }]);
+    run.gh.artifact(199, pendingArtifact(199, 1), { "review-batch.json": { broken: true } });
+    const { find } = run.both();
+    expect(find.lane("settle.json")).toMatchObject({ cents: 500, unread: true, settled: { run: 199, attempt: 1 } });
+    expect(find.output).toMatch(/^settle=memo-ledger-2026-12-r400-a1-settle\S+\nmode=wait\n$/);
+    expect(find.summary).toContain("Nothing new starts here: run 200's review batch still has to be collected.");
+  }, 60_000);
+
   it("is named in the weekly status while it waits, and after it was settled unread", () => {
     const waits = world({ age: 26 * HOUR, artifacts: [MARKER(), pendingArtifact(200, 1)], files: {} }).step(["status"]).summary;
     expect(waits).toContain("**A paid review batch is waiting and needs a person.**");

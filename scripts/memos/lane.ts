@@ -21,15 +21,18 @@ import { digestOf, reviewKey, type SavedBrief } from "../../src/workspace/brief"
 import type { MemoBasis } from "../../src/workspace/datedMemo";
 import type { MemoEvidence } from "../../src/workspace/memoRelations";
 import type { SavedRecord } from "../../src/workspace/memoSet";
+import type { Cleared } from "../../src/workspace/slotMemo";
+import { clearedBy } from "./allowed.mjs";
 import { affordable, NO_USAGE, reviewCeiling, upCents, type TokenUsage } from "./budget";
 import { DECIDING_EFFORT, REVIEWER_MODEL, type Effort, type LaneConfig } from "./config";
 import { ALARMS_THAT_PAUSE, faultFileProblem, faultsFor, NO_SCORE, scored, type FaultFile, type Score } from "./faults";
 import { describe, draftNotes, faultReview, faultsThatHold, jobId, memoReserve, readAnswers, recounted, reservesOf, sha256, subjectDigest, type DraftState, type PaidPlan, type ReadFault, type ReadMemo, type Work } from "./paid";
 import { plantSlotFaults, type CodeFault } from "./planted";
 import type { ProbeReport } from "./probe";
+import { readingOf, type Reading } from "./reading";
 import { NO_SPEND, type ReviewBatch, type ReviewState } from "./reviewBatch";
 import type { SlotSubject } from "./slotPrompt";
-import { slotRecord } from "./slots";
+import { slotRecord, slotTemplate, type SlotResult } from "./slots";
 
 // --- Inputs -------------------------------------------------------------------------------------------------------
 
@@ -126,8 +129,8 @@ export function plan(input: PlanInput): Plan {
   // An earlier attempt may have spent, and what it sent is not on this runner to see. Collecting a batch it left comes before any plan.
   const attempt = input.attempt ?? 1;
   if (attempt > 1) return stop(`This is attempt ${attempt} of its workflow run, and only a run's first attempt may pay: an earlier one may have, and its reserve or bill stays counted. To write memos, start a new run (Actions, Memo lane, Run workflow, mode "rewrite"). If the earlier attempt wrote its memos and only the pull request failed, mode "exclude" proposes them again at no cost, without the companies you name`);
-  // First those that have waited most, a failed one before one that was never tried, then the longest withdrawn.
-  const waited = (t: string) => history.waiting[t]?.runs ?? 0, untried = (t: string) => Number(!history.waiting[t] || history.waiting[t].outcome === "deferred");
+  // First those that have waited most: one held for reading, then one that failed, then one that was never tried. Then the longest withdrawn.
+  const waited = (t: string) => history.waiting[t]?.runs ?? 0, untried = (t: string) => { const last = history.waiting[t]?.outcome ?? "deferred"; return last === "held" ? 0 : last === "deferred" ? 2 : 1; };
   const candidates = Object.values(stale.rewrite).filter((c) => c.slots).sort((a, b) => waited(b.ticker) - waited(a.ticker) || untried(a.ticker) - untried(b.ticker) ||
     stale.stale[a.ticker]!.since.localeCompare(stale.stale[b.ticker]!.since) || a.ticker.localeCompare(b.ticker));
   if (!candidates.length) return stop("No withdrawn memo to rewrite");
@@ -174,8 +177,10 @@ export function plan(input: PlanInput): Plan {
 /**
  * pending: drafted, with its review in a batch still running. deferred: not attempted, or its data changed since.
  * excluded: it passed, and the owner left it out by hand (docs/memos.md, "Leaving a memo out").
+ * held: a pilot's memo that passed every check but one: code cannot prove what its edits left unchanged. It is published
+ * only once a person has read it and named it (docs/memos.md, "Reading a held memo").
  */
-export type MemoOutcome = "rewritten" | "rejected" | "failed" | "deferred" | "pending" | "excluded";
+export type MemoOutcome = "rewritten" | "rejected" | "failed" | "deferred" | "pending" | "excluded" | "held";
 export interface MemoReport {
   ticker: string; outcome: MemoOutcome; detail: string[];
   /** What code itself changed in a memo it publishes, which no reviewer asked for. */
@@ -193,7 +198,7 @@ export interface LaneResult {
   memos: MemoReport[];
   /** The reviewer's test faults, and code's own three. */
   faults: ReadFault[]; codeFaults: CodeFault[];
-  counts: { attempted: number; rewritten: number; rejected: number; failed: number; deferred: number; pending: number; excluded?: number; dated: number; withdrawn: number };
+  counts: { attempted: number; rewritten: number; rejected: number; failed: number; deferred: number; pending: number; excluded?: number; held?: number; dated: number; withdrawn: number };
   /** Spend includes, at its ceiling, every request whose billing is unknown (`unknown`). */
   spend: { drafts: number; reviews: number; total: number; allowance: number | null; usage: { drafts: TokenUsage; reviews: TokenUsage };
     unknown: { requests: number; dollars: number } };
@@ -208,15 +213,21 @@ export interface LaneResult {
   records: Record<string, SavedRecord>;
   /** The companies whose memos passed everything of their own, whether or not the run could publish: the only ones a later run may propose again. */
   accepted: string[];
+  /** The memos held for reading, each with all a person needs to judge it: the only ones a later run may clear. */
+  reading?: Reading[];
   /** What the next run starts from. A probe leaves none. */
   history?: History;
-  /** The memos of an earlier run, proposed again without some of them. */
+  /** The memos of an earlier run, proposed again without some of them, or with some a person has read. */
   reproposed?: Reproposed;
   /** The run was a probe (scripts/memos/probe.ts): what it measured. Such a result never publishes. */
   probe?: ProbeReport;
 }
-/** The run whose memos are proposed again, the one that planned them (the same, unless it collected or proposed them again itself), and why each was left out. */
-export interface Reproposed { run: string; attempt: string; planned: { run: string; attempt: string }; excluded: Record<string, string> }
+/**
+ * The run whose memos are proposed again, the one that planned them (the same, unless it collected or proposed them again
+ * itself), why each was left out and who cleared each held one. Both lists carry over from run to run, and leaving a memo
+ * out wins: one that is in both is left out.
+ */
+export interface Reproposed { run: string; attempt: string; planned: { run: string; attempt: string }; excluded: Record<string, string>; cleared?: Record<string, Cleared> }
 
 export interface AssembleInput {
   plan: Plan;
@@ -229,7 +240,7 @@ export interface AssembleInput {
   stale: StaleList; saved: Record<string, SavedRecord>; config: LaneConfig; savedOn: string;
   /** The earlier run that drafted these memos and sent their review batch, when a later run collects it. */
   collected?: { run: string; attempt: string } | null;
-  /** An earlier run's memos proposed again, with what that run made of them: no memo it did not accept can be proposed now. */
+  /** An earlier run's memos proposed again, with what that run made of them: no memo it did not accept can be proposed now, but one it held and a person has cleared. */
   again?: { reproposed: Reproposed; memos: readonly MemoReport[]; accepted: readonly string[] } | null;
   /** Why saved records are not the ones that were recorded. Any of them holds the run. */
   broken?: readonly string[];
@@ -249,21 +260,23 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
   const held = [...(input.broken ?? [])], reasons = [...p.reasons], memos: MemoReport[] = [], records: Record<string, SavedRecord> = {};
   const { stopped } = input, lost = !input.drafts && !stopped && p.decision === "go", drafts: DraftState = input.drafts ? recounted(input.drafts) : { schema: 1, records: [], ...NO_SPEND() }, reviews = input.reviews && recounted(input.reviews);
   if (lost) held.push("The draft step ran and its record cannot be read, so its memos are lost and its whole reserve stays counted.");
-  const read = p.file && !lost && !stopped ? readAnswers(p, drafts, reviews, config.drafter) : { held: [], memos: [], faults: [] as ReadFault[] };
+  const read = p.file && !lost && !stopped ? readAnswers(p, drafts, reviews, config.drafter, config.pilot) : { held: [], memos: [], faults: [] as ReadFault[] };
   held.push(...read.held);
   if (p.decision === "go" && p.jobs.length !== p.file?.requests.length) held.push("The plan's companies are not the ones its requests are for.");
 
   // Headlines and summaries already in the set, other than the memos being replaced (memos:check refuses duplicates).
   const replaced = new Set(p.jobs.map((j) => j.ticker)), others = Object.entries(input.saved).filter(([t, r]) => !replaced.has(t) && r.model).map(([, r]) => r.memo);
-  const headlines = new Set(others.map((m) => m.headline)), summaries = new Set(others.map((m) => m.summary));
+  const headlines = new Set(others.map((m) => m.headline)), summaries = new Set(others.map((m) => m.summary)), reading: Reading[] = [];
   /** One memo's outcome, whatever became of the others. */
   const settle = async (job: PlanJob, n: number, m: ReadMemo | undefined): Promise<Omit<MemoReport, "ticker">> => {
-    // Left as that run left it: a person has read what it proposed, and nothing else.
-    if (input.again && !input.again.accepted.includes(job.ticker)) return input.again.memos.find((x) => x.ticker === job.ticker && x.outcome !== "rewritten") ?? { outcome: "failed", detail: ["the run proposed again did not accept it"] };
+    // Left as that run left it: a person has read what it proposed or held, and nothing else.
+    const { again } = input, accepted = again?.accepted.includes(job.ticker), cleared = again?.reproposed.cleared?.[job.ticker], left = again?.memos.find((x) => x.ticker === job.ticker && x.outcome !== "rewritten");
+    if (again && !accepted && left?.outcome !== "held") return left ?? { outcome: "failed", detail: ["the run proposed again did not accept it"] };
     if (stopped) return { outcome: "deferred", detail: [stopped] };
     const history = (m?.draft?.attempts ?? []).filter((a) => a.kind !== "ok").map((a) => `draft: ${describe([a])}`);
     // Published only on exactly the evidence and basis it was drafted from (a later run may collect its review).
     const source = stale.rewrite[job.ticker], subject = source && subjectOf(source);
+    if (again && !stale.stale[job.ticker]) return { outcome: "deferred", detail: [...history, "it is no longer withdrawn: its new memo is already on main"] };
     if (!subject || source.digest !== job.digest || basisKey(source) !== job.basis || subjectDigest(subject) !== p.file?.requests[n]?.subject) return { outcome: "deferred", detail: [...history, "the data changed after it was drafted"] };
     if (!m) return { outcome: "failed", detail: ["the draft step's record cannot be read"] };
     if (!m.result?.ok) return { outcome: "failed", detail: history.length ? history : ["no draft passed the code checks"] };
@@ -275,22 +288,33 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     const verdict = m.review!.slot!, said = verdict.reasons.join("; ");
     if (m.settled.outcome === "rejected") return { outcome: "rejected", detail: [...history, `the reviewer rejected it: ${said}`] };
     if (m.settled.outcome === "failed") return { outcome: "failed", detail: [...history, `the reviewer's ${verdict.verdict === "edits" ? "edits" : "answer"} could not be used (${said}): ${m.settled.reasons.join("; ")}`] };
-    const { result, automatic } = m.settled, memo = result.memo!;
-    const out = input.again?.reproposed.excluded[job.ticker];
+    const { result } = m.settled, memo = result.memo!, made = m.settled.outcome === "held" ? m.settled.changes : [];
+    const out = again?.reproposed.excluded[job.ticker];
     if (out !== undefined) return { outcome: "excluded", detail: [...history, `left out by hand: ${out}`] };
     if (headlines.has(memo.headline) || summaries.has(memo.summary)) return { outcome: "failed", detail: [...history, "it repeats another memo's headline or summary"] };
-    let record: SavedRecord;
-    try { record = await sealed(job.ticker, source, subject, m.settled.result, config, savedOn); } catch (error) { return { outcome: "failed", detail: [...history, error instanceof Error ? error.message : "it could not be saved"] }; }
+    // Only a person clears a held memo. One that run held is not published because today's code would have accepted it.
+    const hold = !cleared && (m.settled.outcome === "held" || (!!again && !accepted));
+    let record: SavedRecord | null = null;
+    try {
+      if (hold) slotTemplate(result, subject.evidence);
+      else record = await sealed(job.ticker, source, subject, result, m.result, cleared, config, savedOn);
+    } catch (error) { return { outcome: "failed", detail: [...history, error instanceof Error ? error.message : "it could not be saved"] }; }
     const before = input.saved[job.ticker];
-    if (before && before.digest === record.digest && before.slots?.keyed.evidence === record.slots?.keyed.evidence) return { outcome: "failed", detail: [...history, "its evidence is that of the memo it would replace"] };
+    if (before && before.digest === source.digest && before.slots?.keyed.evidence === result.keyed!.evidence) return { outcome: "failed", detail: [...history, "its evidence is that of the memo it would replace"] };
     headlines.add(memo.headline);
     summaries.add(memo.summary);
+    if (!record) {
+      reading.push(readingOf(subject, { verdict, changes: made, result }));
+      return { outcome: "held", detail: [...history, `held for a person to read: ${made.length} edit(s) (${made.map((x) => x.id).join(", ")}), and code cannot prove what they leave unchanged`] };
+    }
     records[job.ticker] = record;
     const changes = [...(m.result.narrowed ?? []).map((x) => `${x.where}: took "${x.words}" out of "${x.sentence}"`),
-      ...automatic.map((d) => `${d.where}: deleted "${d.sentence}" (${d.why})`)];
-    return { outcome: "rewritten", detail: [...history, m.settled.outcome === "edited" ? `reviewer edits applied (${verdict.edits.length})` : "reviewer approved"], ...(changes.length ? { changes } : {}) };
+      ...made.filter((x) => x.code).map((x) => `${x.where}: ${x.after === null ? "deleted" : `wrote "${x.after}" for`} "${x.before}" (${x.code})`)];
+    return { outcome: "rewritten", detail: [...history, m.settled.outcome === "approved" ? "reviewer approved" : `reviewer edits applied (${verdict.edits.length})`, ...(cleared ? [clearedBy(cleared)] : [])], ...(changes.length ? { changes } : {}) };
   };
-  for (const [n, job] of p.jobs.entries()) memos.push({ ticker: job.ticker, ...(await settle(job, n, read.memos.find((m) => m.id === jobId(n)))) });
+  // Those held for reading last: one never takes a headline from a memo that needs no reading, now or once it is cleared.
+  const answered = p.jobs.map((job, n) => { const m = read.memos.find((x) => x.id === jobId(n)); return { job, n, m, last: Number(m?.settled?.outcome === "held" || (!!input.again && !input.again.accepted.includes(job.ticker))) }; });
+  for (const { job, n, m } of answered.toSorted((a, b) => a.last - b.last)) memos[n] = { ticker: job.ticker, ...(await settle(job, n, m)) };
 
   // With no draft that passed, no review is asked for: the reviewer missed nothing, and each test fault is asked again.
   const unsent = input.unsent ?? (p.decision === "go" && !stopped && !lost && !drafts.records.some((r) => r.reviewed !== null) ? "no draft passed the code checks" : null);
@@ -301,11 +325,14 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     const missed = faults.filter((f) => f.kind === "obvious" && f.caught === false);
     if (reviews && !unsent && missed.length === 1) notes.push(`The reviewer missed, or did not review, one obvious test fault: ${missed[0]!.id} (${missed[0]!.about}).`);
   }
+  // Nothing that was accepted or cleared goes missing without a word: most often its data has changed, or it is on main already.
+  const named = [...(input.again?.accepted ?? []), ...Object.keys(input.again?.reproposed.cleared ?? {})], gone = memos.filter((m) => named.includes(m.ticker) && !["rewritten", "excluded"].includes(m.outcome));
+  for (const why of new Set(gone.map((m) => m.detail.at(-1)!))) notes.push(`Accepted or cleared before, and not proposed here: ${gone.filter((m) => m.detail.at(-1) === why).map((m) => m.ticker).join(", ")}. Why: ${why}.`);
   const passed = Object.keys(records).length;
   reasons.push(...new Set(held));
   if (running) reasons.push(`The reviews are in OpenAI batch ${running.batch}, sent ${running.submitted}, which had not ended when this run stopped waiting. A later run collects them; nothing publishes until then, and each review counts at its ceiling until it is read.`);
   else if (stopped) reasons.push(`${stopped}. No calls were made.`);
-  else if (p.decision === "go" && !passed && !reasons.length) reasons.push(input.unsent ? `Drafted, and not reviewed. ${input.unsent}.` : memos.every((m) => m.outcome === "deferred") ? "The data changed for every memo after it was drafted." : "No memo passed review and the checks.");
+  else if (p.decision === "go" && !passed && !reasons.length) reasons.push(input.unsent ? `Drafted, and not reviewed. ${input.unsent}.` : memos.every((m) => m.outcome === "deferred") ? "The data changed for every memo after it was drafted." : reading.length ? `No memo passed without being read. Held for a person to read: ${reading.length}. Each is proposed only once it is named (docs/memos.md, "Reading a held memo").` : "No memo passed review and the checks.");
   const publish = p.decision === "go" && passed > 0 && !held.length && !running;
   for (const deferred of p.deferred) memos.push({ ticker: deferred.ticker, outcome: "deferred", detail: [deferred.reason] });
 
@@ -322,7 +349,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     review: { mode: "batch", model: reviews?.model ?? running?.model ?? REVIEWER_MODEL, effort: reviews?.effort ?? running?.effort ?? DECIDING_EFFORT, batch: reviews?.batch ?? running?.batch ?? null, collected: input.collected ?? null },
     rates: { reviewed: reviewed.length, reject: reviewed.length ? reviewed.filter((m) => m.settled!.outcome === "rejected").length / reviewed.length : null, redraft: drafts.records.length ? drafts.records.filter((r) => r.attempts.length > 1).length / drafts.records.length : null },
     reasoning: reported.length ? { reviews: reported.length, total: reported.reduce((a, b) => a + b, 0), max: Math.max(...reported) } : null,
-    records, accepted: Object.keys(records).sort(), ...(input.again ? { reproposed: input.again.reproposed } : {}),
+    records, accepted: Object.keys(records).sort(), ...(reading.length ? { reading } : {}), ...(input.again ? { reproposed: input.again.reproposed } : {}),
   };
   return publish ? counted(result, p) : unpublished(result, p);
 }
@@ -330,7 +357,7 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
 /** The result with its counts and what it leaves the next run, once its memos' outcomes are final. */
 const counted = (r: LaneResult, p: Plan): LaneResult => ({ ...r, history: historyOf(p, r.memos, r.faults),
   counts: { ...r.counts, attempted: p.jobs.length - p.jobs.filter((j) => r.memos.find((m) => m.ticker === j.ticker)?.outcome === "deferred").length,
-    rewritten: count(r.memos, "rewritten"), rejected: count(r.memos, "rejected"), failed: count(r.memos, "failed"), deferred: count(r.memos, "deferred"), pending: count(r.memos, "pending"), ...(r.reproposed ? { excluded: count(r.memos, "excluded") } : {}) } });
+    rewritten: count(r.memos, "rewritten"), rejected: count(r.memos, "rejected"), failed: count(r.memos, "failed"), deferred: count(r.memos, "deferred"), pending: count(r.memos, "pending"), ...(r.reproposed ? { excluded: count(r.memos, "excluded") } : {}), ...(count(r.memos, "held") ? { held: count(r.memos, "held") } : {}) } });
 
 /** The same result when the run as a whole publishes nothing: a memo that passed was not rewritten, and its company waits. */
 const unpublished = (r: LaneResult, p: Plan): LaneResult => counted({ ...r, decision: "none", records: {},
@@ -339,9 +366,12 @@ const unpublished = (r: LaneResult, p: Plan): LaneResult => counted({ ...r, deci
 /** A result whose finished set failed memos:check, the site build or the proposal's own checks: the whole run is held. */
 export const holdResult = (r: LaneResult, p: Plan, reason: string): LaneResult => unpublished({ ...r, held: [...r.held, reason], reasons: [...r.reasons, reason] }, p);
 
-/** A new reviewed memo as the memo set stores it: drafting and review attribution, its basis, each figure's source, and the review digest over all of them. */
-async function sealed(ticker: string, input: RewriteInput, subject: SlotSubject, result: Parameters<typeof slotRecord>[0], config: LaneConfig, savedOn: string): Promise<SavedRecord> {
-  const slots = slotRecord(result, subject.evidence), memo = result.memo!;
+/**
+ * A new reviewed memo as the memo set stores it: drafting and review attribution, its basis, each figure's source, and
+ * the review digest over all of them. Throws unless it is `written`, the draft the reviewer read, or was `cleared`.
+ */
+async function sealed(ticker: string, input: RewriteInput, subject: SlotSubject, result: SlotResult, written: SlotResult, cleared: Cleared | undefined, config: LaneConfig, savedOn: string): Promise<SavedRecord> {
+  const slots = slotRecord(result, subject.evidence, written, cleared), memo = result.memo!;
   const brief: SavedBrief & { basis: MemoBasis } = { digest: input.digest, savedOn, model: config.drafter.label, reviewedBy: config.reviewer.label, memo, basis: input.basis, slots };
   return { digest: brief.digest, savedOn, model: brief.model, reviewedBy: brief.reviewedBy, reviewDigest: await digestOf(reviewKey(ticker, brief)), evidence: input.evidence, memo, basis: input.basis, slots };
 }

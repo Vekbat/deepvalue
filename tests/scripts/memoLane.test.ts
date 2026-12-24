@@ -185,7 +185,7 @@ describe("memo lane: one company's problem never holds up the others", () => {
     expect(outcomes(result)).toEqual({ A: "rejected", AAPL: "failed", ABBV: "rewritten", ABNB: "rewritten", ABT: "rewritten", ACN: "rewritten" });
     expect(why(result, "A")).toBe("the reviewer rejected it: s1.p1.1: the claim is backwards");
     expect(why(result, "AAPL")).toMatch(/^the reviewer's edits could not be used \(Unsupported\): /);
-    expect(result).toMatchObject({ decision: "publish", notes: ["1 of 1 edited memos failed the re-check."] });
+    expect(result).toMatchObject({ decision: "publish", notes: ["1 of 1 edited memos failed."] });
     expect(result.rates).toEqual({ reviewed: 6, reject: 1 / 6, redraft: 0 });
   });
 

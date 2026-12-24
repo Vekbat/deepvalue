@@ -8,9 +8,10 @@
 // sentence the reviewer meant. Only then is the answer given today's digest. What today's prompts or evidence would have
 // made the reviewer say is not known, and this does not pretend to know it.
 //
-//   node --conditions=react-server --import tsx scripts/memos/slotReplay.ts <cases.json>
+//   node --conditions=react-server --import tsx scripts/memos/slotReplay.ts <cases.json> [--pilot]
 //
 // `cases.json`: [{ "id", "subject", "draft", "request", "verdict" }], each a path. Prints one JSON line for each.
+// `--pilot`: an edited memo that passes every check is held for a person to read, not failed.
 // =============================================================================
 
 import { readFileSync } from "node:fs";
@@ -35,22 +36,22 @@ export function askedAbout(request: string): { id: string; text: string; slotted
 /**
  * The verdict through today's settle step, once the old request is shown to be about the same sentences. The draft is
  * read as `checkAnswer` reads a writer's answer, size words taken out where the lane would take them out. A review from
- * before the lane did that was shown the draft as it was written, and is read that way.
+ * before the lane did that was shown the draft as it was written, and is read that way. `hold`: as a pilot settles it.
  */
-export function replayReview(subject: SlotSubject, draft: unknown, request: string, verdict: unknown): { settled: Settled; draft: SlotResult } {
+export function replayReview(subject: SlotSubject, draft: unknown, request: string, verdict: unknown, hold = false): { settled: Settled; draft: SlotResult } {
   const then = JSON.stringify(askedAbout(request).map((s) => [s.id, s.text, s.slotted]));
   const asked = (x: SlotResult) => JSON.stringify(x.sentences.map((s) => [s.id, s.rendered, s.locked ? undefined : s.slotted])) === then;
   const narrowed = checkAnswer(subject, draft);
   const result = asked(narrowed) ? narrowed : checkSlotDraft(draft, subject.evidence, { issuer: { ticker: subject.ticker, company: subject.company } });
   if (!asked(result)) throw new Error("The saved request was about other sentences than today's code reads in this draft");
-  return { settled: settleReview(subject, result, { request: slotReview("", subject, result).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer: verdict }), draft: result };
+  return { settled: settleReview(subject, result, { request: slotReview("", subject, result).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer: verdict }, hold), draft: result };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const file = resolve(process.argv[2] ?? "");
   const read = (path: string) => readFileSync(resolve(dirname(file), path), "utf8");
   for (const x of JSON.parse(readFileSync(file, "utf8")) as ReplayCase[]) {
-    const { settled, draft } = replayReview(JSON.parse(read(x.subject)), JSON.parse(read(x.draft)), read(x.request), JSON.parse(read(x.verdict)));
+    const { settled, draft } = replayReview(JSON.parse(read(x.subject)), JSON.parse(read(x.draft)), read(x.request), JSON.parse(read(x.verdict)), process.argv[3] === "--pilot");
     // A draft today's checks block goes back to its writer, so no reviewer would see it: its old verdict settles nothing.
     console.log(JSON.stringify({ id: x.id, ...(draft.ok ? settled : { outcome: "blocked", reasons: draft.problems.map((p) => `[${p.rule}] ${p.where}: ${p.detail}`) }) }));
   }

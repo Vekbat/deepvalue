@@ -1,6 +1,6 @@
 // =============================================================================
 // What stood between the memo rules and publishing (Dec 23, 2026): sentences an independent reviewer got past them after
-// the first paid probe, and the edits of that probe's reviews that failed a memo for no reason a reader would care about.
+// the first paid probe, and what an edit may leave of them for a person to read (memoSlotSafeEdits.test.ts has the rule).
 // On frozen evidence, with no key and no spend.
 // =============================================================================
 
@@ -11,7 +11,7 @@ vi.mock("server-only", () => ({}));
 import type { MemoEvidence } from "@/workspace/memoRelations";
 import { DECIDING_EFFORT, REVIEWER_MODEL } from "../../scripts/memos/config";
 import { checkAnswer, settleReview, slotReview, type Settled, type SlotSubject } from "../../scripts/memos/slotPrompt";
-import { checkSentences, checkSlotDraft, narrowSizes, slotIds, type SlotDraft } from "../../scripts/memos/slots";
+import { checkSentences, narrowSizes, slotIds, type SlotDraft } from "../../scripts/memos/slots";
 import { AMAT, read, withParagraph } from "./fixtures/memoSlots";
 
 const step5 = read<{ companies: Record<string, { company: string; evidence: MemoEvidence }> }>("evidence-step5.json").companies;
@@ -31,18 +31,20 @@ const rule = (name: string, ticker: string, rows: [want: string, text: string][]
 
 const OTHER = "The forecast describes one scenario for the business.";
 type Edit = [id: string, text: string | null];
+/** As a pilot settles it: held for a person, or failed on a rule that is clear. A weekly run fails every one of them. */
 const settle = (draft: SlotDraft, ...edits: Edit[]): Settled => {
   const result = checkAnswer(amat, draft);
   expect(result.problems).toEqual([]);
-  return settleReview(amat, result, {
+  const by = (pilot: boolean) => settleReview(amat, result, {
     request: slotReview("", amat, result).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT,
     answer: { verdict: "edits", rules: [1], reasons: ["Not supported"], edits: edits.map(([id, text]) => ({ id, action: text === null ? "delete" : "replace", text })) },
-  });
+  }, pilot);
+  expect(by(false).outcome).toBe("failed");
+  return by(true);
 };
 const said = (x: Settled) => ("result" in x && x.result ? x.result.sentences.map((s) => s.rendered) : []);
 /** A draft whose third section opens on these sentences after its own, and goes on with `second` in its next paragraph. */
 const across = (end: string, second: string): SlotDraft => { const draft = withParagraph(second); draft.sections[2]!.paragraphs[0] += ` ${end}`; return draft; };
-const lastOf = (draft: SlotDraft) => checkSlotDraft(draft, AMAT).sentences.filter((s) => s.id.startsWith("s3.p1.")).at(-1)!.id;
 
 const DENIALS = [
   "It is a misconception that", "It is implausible that", "It is impossible that", "It is absurd to conclude that", "It is a stretch to conclude that", "We are unconvinced that", "We are skeptical that",
@@ -76,82 +78,25 @@ describe("a replacement cannot turn its sentence round", () => {
     ["We doubt the forecast is right, and the peers support the price.", "The peers support the price."],
   ])("%s -> %s", (old, next) => {
     const after = to(old!, next!);
-    expect(after).toMatchObject({ outcome: "failed", reasons: [expect.stringContaining("Its replacement was refused")] });
+    // No reader is shown the reviewer's own wording: the sentence goes, and the memo fails where it clearly cannot.
+    expect(said(after)).not.toContain(next);
+    expect(after.outcome === "held" ? after.changes : [{ after: null, asked: next, code: "failed" }]).toMatchObject([{ after: null, asked: next, code: expect.any(String) }]);
   });
-  // Each of these is harmless, and no rule on the shape of the edit can tell it from the ones above.
-  it.each([
-    ["The price is demanding, so the forecast has little room.", "The price is demanding."],
-    ["The price is demanding, so the forecast needs a recovery.", "The forecast needs a recovery."],
-    ["Peers and buyouts point below the price.", "Buyouts point below the price."],
-    ["The forecast is cautious, because the company could not say what comes next.", "The forecast is cautious."],
-  ])("nor lose a front, a subject or a clause that limits: %s -> %s", (old, next) => expect(to(old, next).outcome).toBe("failed"));
 });
 
 describe("what an edit leaves behind", () => {
-  const premise = "The forecast assumes margins will recover to {F17}.";
-  const FACT = "The base-case DCF value per share is {F23}.";
-  it.each(["The price depends on it.", "The price needs it.", "The price requires that recovery.", "The price rests on that.", "The whole case leans on them too."])("cannot stand without its premise: %s", (leaning) => {
-    const after = settle(withParagraph(`${FACT} ${premise} ${leaning} ${OTHER}`), ["s3.p2.2", null]);
-    expect(after).toMatchObject({ outcome: "failed", reasons: expect.arrayContaining([expect.stringContaining("It refers back to a sentence that is gone or cut.")]) });
-  });
-  it("leaves a sentence whose own words say what it means", () => {
-    for (const own of ["The company reports an LTM EBITDA margin of {F3}.", "The price requires that margins hold at {F17} for years.", "The filing gives a range and the forecast EBITDA margin of {F17} sits inside it."]) {
-      expect(settle(withParagraph(`${FACT} ${premise} ${own} ${OTHER}`), ["s3.p2.2", null]), own).toMatchObject({ outcome: "edited", automatic: [] });
-    }
-  });
-
-  // The probe's EME memo: the reviewer took out the paragraph that named the margin, and "averages 10.2%" was left of nothing.
-  describe("a rate that only the sentence now gone gave a name", () => {
-    const margin = "The base case ends with an EBITDA margin of {dcf.margin.final}.", bare = "Our base case ends at {dcf.margin.final}.";
-    const at = (...sentences: string[]) => settle(withParagraph(slotted([...sentences, OTHER].join(" "), AMAT)), ["s3.p2.1", null]);
-    const rendered = (text: string) => text.replace("{dcf.margin.final}", AMAT.atoms.find((a) => a.key === "dcf.margin.final")!.text);
-    it("goes too", () => {
-      const after = at(margin, bare);
-      expect(after).toMatchObject({ outcome: "edited", automatic: [{ id: "s3.p2.2", why: "It refers back to a sentence that is gone or cut." }] });
-      expect(said(after)).not.toContain(rendered(bare));
-    });
-    it("stays where it names itself, where what is left before it does, or where it is a value a share", () => {
-      const other = "The downside case gives {dcf.value.downside} a share.";
-      for (const kept of [[other, margin], [other, margin, bare], [other, "Our base case gives {dcf.value.base} a share."]]) {
-        const after = at(...kept);
-        expect(after).toMatchObject({ outcome: "edited", automatic: [] });
-      }
-    });
-  });
-
   const objection = "The peer valuations support the share price.";
   it.each(["The DCF tells a different story.", "But we side with the DCF against the share price.", "Our view is that the DCF is right.", "We reject that conclusion."])("keeps an objection from standing alone: %s", (answer) => {
     const draft = across(objection, `${answer} ${OTHER}`);
     // Deleted by the reviewer, or by code when the replacement is refused: the same hole either way.
-    for (const edit of [null, "Do we reject the price?"]) expect(settle(draft, ["s3.p2.1", edit]).outcome).toBe("failed");
-    // Nor with its objection: nobody can say what else in the memo it answered.
-    expect(settle(draft, ["s3.p1.1", null], [lastOf(draft), null], ["s3.p2.1", null]).outcome).toBe("failed");
+    for (const edit of [null, "Do we reject the price?"]) expect(settle(draft, ["s3.p2.1", edit])).toMatchObject({ outcome: "failed", reasons: expect.arrayContaining([expect.stringMatching(/nothing answers|cannot go/)]) });
   });
   it("in one paragraph too, and one answer of two is enough", () => {
     expect(settle(withParagraph(`${objection} The DCF tells a different story. ${OTHER}`), ["s3.p2.2", null]).outcome).toBe("failed");
-    expect(settle(across(objection, `The DCF tells a different story at {F23} a share. We side with the DCF. ${OTHER}`), ["s3.p2.1", null]).outcome).toBe("edited");
+    expect(settle(across(objection, `The DCF tells a different story at {F23} a share. We side with the DCF. ${OTHER}`), ["s3.p2.1", null]).outcome).toBe("held");
   });
   it("keeps the exception to what the paragraph before it says", () => {
     expect(settle(across("The price is above the peers.", `The exception is one multiple. ${OTHER}`), ["s3.p2.1", "Is the exception one multiple?"]).outcome).toBe("failed");
-  });
-});
-
-describe("edits that failed a memo and need not", () => {
-  it("lets a sentence drop the reason it gives for itself, and keeps the side it takes", () => {
-    const to = (reason: string) => settle(withParagraph(`${OTHER} We still side with the peers, because ${reason}.`), ["s3.p2.2", "We still side with the peers."]);
-    const after = to("a peer multiple uses what buyers of similar companies pay today");
-    expect(after).toMatchObject({ outcome: "edited", automatic: [] });
-    expect(said(after)).toContain("We still side with the peers.");
-    // A reason that says what the claim cannot do is its limit.
-    expect(to("a peer multiple imports whatever the market assumes about other companies and cannot test it").outcome).toBe("failed");
-    // Without the comma, "not ... because" may deny the reason and not the claim.
-    expect(settle(withParagraph(`The price is not low because the forecast is cautious. ${OTHER}`), ["s3.p2.1", "The price is not low."]).outcome).toBe("failed");
-  });
-  it("writes no sentence of its own out of a replacement it refuses", () => {
-    const both = "They assume the market quote is right and cannot test it, so we give them no weight against our view.";
-    for (const next of ["They cannot test it, so we give them no weight against our view.", "They cannot test it, so we give them little weight.", "We give them no weight against our view."]) {
-      expect(settle(withParagraph(`${OTHER} ${both}`), ["s3.p2.2", next]).outcome).toBe("failed");
-    }
   });
 });
 

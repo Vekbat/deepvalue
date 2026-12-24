@@ -36,9 +36,18 @@ export interface SlotText {
   figures: Record<string, SlotFigure>;
 }
 
-/** A slot memo as saved: also the memo as it was reviewed, in marks and citations, and the digest of the evidence it was resolved against. */
+/** Who read a memo that is not as its writer wrote it and named it for publication, when, in which run, and the digest of the text they read. */
+export interface Cleared { by: string; at: string; run: string; memo: string }
+
+/**
+ * A slot memo as saved: also the memo in marks and citations, and the digest of the evidence it was resolved against.
+ * `written` is the digest of the draft its writer wrote and the reviewer read (scripts/memos/allowed.mjs `memoDigest`).
+ * Where this memo is another text, `cleared` says who read it: without that it is refused (`unread`).
+ */
 export interface SlotRecord extends SlotText {
   keyed: Memo & { evidence: string };
+  written: string;
+  cleared?: Cleared;
 }
 
 const mapMemo = (memo: Memo, each: (text: string) => string): Memo => ({

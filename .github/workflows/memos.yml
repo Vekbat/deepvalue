@@ -13,7 +13,9 @@ name: Memo lane
 # or paid AI off, nothing is collected. Only the propose job can write, and it
 # never merges. A memo that fails is left out and comes first in the next run;
 # the others go on. The exclude mode, started by hand, proposes the last run's
-# memos again without the companies it names, with no API call. The probe mode,
+# memos again without the companies it names, with no API call. The clear mode does
+# the same with memos a pilot held for a person to read: none is ever proposed
+# until a person has named it here. The probe mode,
 # started by hand, drafts and reviews a saved list of requests to measure the
 # writer and the reviewer: it proposes nothing, and neither does the later run
 # that collects its reviews. See docs/memos.md.
@@ -33,13 +35,13 @@ on:
         type: choice
         required: true
         default: status
-        options: [status, rewrite, exclude, probe]
+        options: [status, rewrite, exclude, clear, probe]
       run:
-        description: "exclude only: the run whose memos to propose again (its pull request must be closed)"
+        description: "exclude or clear: the last run that wrote memos (its pull request, if any, must be closed, or for clear merged)"
         type: string
         required: false
       tickers:
-        description: "exclude only: the companies to leave out, such as COP, CBRE"
+        description: "exclude: the companies to leave out. clear: the held memos you have read and accept. Such as COP, CBRE"
         type: string
         required: false
       reason:
@@ -60,7 +62,7 @@ jobs:
     if: >-
       github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') ||
-       (github.event_name == 'workflow_dispatch' && (inputs.mode == 'rewrite' || inputs.mode == 'exclude' || inputs.mode == 'probe')) ||
+       (github.event_name == 'workflow_dispatch' && (inputs.mode == 'rewrite' || inputs.mode == 'exclude' || inputs.mode == 'clear' || inputs.mode == 'probe')) ||
        (github.event_name == 'schedule' && github.event.schedule == '41 6 * * *' && vars.DEEPVALUE_MEMO_AI == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 350
@@ -125,7 +127,7 @@ jobs:
       # GitHub token and no key; reading it takes the OpenAI key and no token. Neither runs with paid AI off or stopped.
       - name: Find a review batch an earlier run left running
         id: find
-        if: steps.release.outputs.released == 'true' && inputs.mode != 'exclude'
+        if: steps.release.outputs.released == 'true' && inputs.mode != 'exclude' && inputs.mode != 'clear'
         env:
           GH_TOKEN: ${{ github.token }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts collect find
@@ -146,18 +148,18 @@ jobs:
           path: ${{ runner.temp }}/memo-lane/settle.json
           if-no-files-found: error
           retention-days: 62
-      # Dispatched with mode "exclude": the last run's own plan, drafts and reviews, to settle again without some companies.
-      # It holds no key, and no step below that holds one runs.
-      - name: Read the memos to propose again without some of them
-        id: exclude
-        if: steps.release.outputs.released == 'true' && inputs.mode == 'exclude'
+      # Dispatched with mode "exclude" or "clear": the last run's own plan, drafts and reviews, to settle again without some
+      # companies, or with some it held for a person to read. It holds no key, and no step below that holds one runs.
+      - name: Read the memos to propose again, without some or with some a person has read
+        id: again
+        if: steps.release.outputs.released == 'true' && (inputs.mode == 'exclude' || inputs.mode == 'clear')
         env:
           GH_TOKEN: ${{ github.token }}
           STALE_FILE: ${{ runner.temp }}/stale.json
-          EXCLUDE_RUN: ${{ inputs.run }}
-          EXCLUDE_TICKERS: ${{ inputs.tickers }}
-          EXCLUDE_REASON: ${{ inputs.reason }}
-        run: node --conditions=react-server --import tsx scripts/memos/run.ts exclude
+          AGAIN_RUN: ${{ inputs.run }}
+          AGAIN_TICKERS: ${{ inputs.tickers }}
+          AGAIN_REASON: ${{ inputs.reason }}
+        run: node --conditions=react-server --import tsx scripts/memos/run.ts "$MEMO_MODE"
       - name: Plan, and stop unless every switch, key, price and cap allows it
         id: plan
         if: steps.find.outputs.mode == 'plan' && github.event_name != 'schedule'
@@ -214,7 +216,7 @@ jobs:
       # GitHub's own word on whether each paid step ran: one that ran and left no record may have been billed.
       - name: Apply edits, re-check and decide
         id: assemble
-        if: ${{ !cancelled() && (steps.plan.outputs.go == 'true' || steps.collect.outputs.mode == 'assemble' || steps.exclude.outputs.ready == 'true') }}
+        if: ${{ !cancelled() && (steps.plan.outputs.go == 'true' || steps.collect.outputs.mode == 'assemble' || steps.again.outputs.ready == 'true') }}
         env:
           DRAFT_STEP: ${{ steps.draft.outcome }}
           REVIEW_STEP: ${{ steps.review.outcome }}
@@ -275,17 +277,18 @@ jobs:
             ${{ runner.temp }}/memo-lane/result.json
           if-no-files-found: error
           retention-days: 14
-      # What the run was given and what became of it: the status, the next plan and the exclude mode read it. With its review
-      # batch, so that a later run can still collect one whose own record above was not uploaded.
+      # What the run was given and what became of it: the status, the next plan and the exclude and clear modes read it, and a
+      # person reads its held-memos.md. With its review batch, so that a later run can still collect one whose own record above was not uploaded.
       - name: Upload the lane's record for the status report
         id: record
-        if: ${{ always() && (steps.plan.outcome != 'skipped' || steps.collect.outputs.mode == 'assemble' || steps.exclude.outputs.ready == 'true') }}
+        if: ${{ always() && (steps.plan.outcome != 'skipped' || steps.collect.outputs.mode == 'assemble' || steps.again.outputs.ready == 'true') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: memo-result-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/memo-lane/plan.json
             ${{ runner.temp }}/memo-lane/result.json
+            ${{ runner.temp }}/memo-lane/held-memos.md
             ${{ runner.temp }}/memo-lane/drafts.json
             ${{ runner.temp }}/memo-lane/review-batch.json
             ${{ runner.temp }}/memo-lane/reviews.json

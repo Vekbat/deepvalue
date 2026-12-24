@@ -18,6 +18,7 @@
 // =============================================================================
 
 import { z } from "zod";
+import { CLOSE_CALL, closeCall } from "./allowed.mjs";
 import type { LaneConfig } from "./config";
 import { faultReview, sha256, subjectDigest, type ReadFault, type TestFault, type Work } from "./paid";
 import type { SlotSubject } from "./slotPrompt";
@@ -28,7 +29,7 @@ export const FAULTS_FILE = "scripts/memos/faults.json";
 export const RUN_FAULTS = { obvious: 3, subtle: 5 } as const;
 export const ALL_FAULTS = { obvious: 12, subtle: 20 } as const;
 /** An alarm at this many certain misses; a score is only trusted above this many caught (plan section 5). */
-export const ALARM = { missed: 4, caught: 11 } as const;
+export const ALARM = { missed: 4, caught: CLOSE_CALL } as const;
 /** This many alarms in a row pause the lane. */
 export const ALARMS_THAT_PAUSE = 2;
 
@@ -121,7 +122,7 @@ export function scoreLine({ answers, last, alarms }: Score): string {
   const so = Object.values(answers), caught = so.filter((x) => x === true).length, unread = so.filter((x) => x === null).length;
   const now = so.length ? `This round so far: ${caught} caught of ${so.length} asked${unread ? `, ${unread} to be read by hand` : ""}, out of ${ALL_FAULTS.subtle}.` : "";
   const full = last ? `Reviewer score: ${last.caught} of ${last.of} subtle test faults caught, ${last.missed} missed${last.unread ? `, ${last.unread} to be read by hand` : ""}.` : `No full reviewer score yet: it takes four runs.`;
-  const short = last && !last.alarm && last.caught <= ALARM.caught ? `Read those ${last.unread} by hand: unless at least ${ALARM.caught + 1 - last.caught} of them were caught, read every memo proposed this month by hand.` : "";
+  const short = last ? closeCall(last) : "";
   const alarm = !last?.alarm ? "" : `**Reviewer alarm${alarms > 1 ? `, ${alarms} in a row` : ""}:** read every memo proposed this month by hand.${alarms >= ALARMS_THAT_PAUSE ? " The lane no longer starts after a data release: only a run started by hand goes ahead, until a full score without an alarm." : ""}`;
   return [full, short, alarm, now].filter(Boolean).join(" ");
 }

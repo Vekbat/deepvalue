@@ -24,7 +24,7 @@ import { AMAT, host } from "../scripts/fixtures/memoSlots";
 const TICKER = "AMAT";
 const result = checkSlotDraft(host, AMAT, { issuer: { ticker: TICKER, company: "Applied Materials" } });
 const memo = result.memo!;
-const slots = slotRecord(result, AMAT);
+const slots = slotRecord(result, AMAT, result);
 const historical: Record<string, SavedRecord> = JSON.parse(readFileSync(HISTORICAL_MEMOS, "utf8"));
 const source = resolveDataSources({ DATA_MODE: "demo" });
 const visible = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\u00a0/g, " ");

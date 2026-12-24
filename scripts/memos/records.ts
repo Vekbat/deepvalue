@@ -84,7 +84,7 @@ const ProbeRecord = z.object({
   measures: z.array(z.object({ name: z.string(), value: z.string(), band: z.enum(["go", "probe again", "stop", "not measured"]) })),
   held: z.array(z.string()), notes: z.array(z.string()),
   memos: z.array(z.object({ ticker: z.string(), attempts: z.number(), draft: z.enum(["passed", "failed"]), reviewedFailing: z.boolean(),
-    outcome: z.enum(["approved", "edited", "rejected", "unfit", "not reviewed", "pending", "draft failed"]), verdict: z.enum(["approve", "edits", "reject"]).nullable(), detail: z.array(z.string()),
+    outcome: z.enum(["approved", "held", "edited", "rejected", "unfit", "not reviewed", "pending", "draft failed"]), verdict: z.enum(["approve", "edits", "reject"]).nullable(), detail: z.array(z.string()),
     automatic: z.array(z.object({ id: z.string(), where: z.string(), sentence: z.string(), why: z.string() })), narrowed: z.array(z.object({ where: z.string(), words: z.string(), sentence: z.string() })) })),
   faults: z.array(fault), codeFaults: z.array(codeFault),
   skipped: z.array(z.object({ ticker: z.string(), reason: z.string() })),
@@ -93,6 +93,7 @@ const ProbeRecord = z.object({
 }).refine((report) => report.verdict === verdictOf(report.measures, report.held));
 
 const count = z.number().int().nonnegative();
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const ref = z.object({ run: z.string().regex(/^\d+$/), attempt: z.string().regex(/^\d+$/) });
 /** What a run leaves the next (lane.ts, `History`). */
 const HistoryRecord = z.object({
@@ -106,9 +107,9 @@ export const ResultRecord = z.object({
   decision: z.enum(["publish", "none"]),
   reasons: z.array(z.string()),
   held: z.array(z.string()).default([]), notes: z.array(z.string()).default([]),
-  memos: z.array(z.object({ ticker: z.string(), outcome: z.enum(["rewritten", "rejected", "failed", "deferred", "pending", "excluded"]), detail: z.array(z.string()), changes: z.array(z.string()).optional() })),
+  memos: z.array(z.object({ ticker: z.string(), outcome: z.enum(["rewritten", "rejected", "failed", "deferred", "pending", "excluded", "held"]), detail: z.array(z.string()), changes: z.array(z.string()).optional() })),
   faults: z.array(fault).default([]), codeFaults: z.array(codeFault).default([]),
-  counts: z.object({ attempted: z.number(), rewritten: z.number(), rejected: z.number(), failed: z.number(), deferred: z.number(), pending: z.number(), excluded: z.number().optional(), dated: z.number(), withdrawn: z.number() }),
+  counts: z.object({ attempted: z.number(), rewritten: z.number(), rejected: z.number(), failed: z.number(), deferred: z.number(), pending: z.number(), excluded: z.number().optional(), held: z.number().optional(), dated: z.number(), withdrawn: z.number() }),
   spend: z.object({ drafts: money, reviews: money, total: money, allowance: money.nullable(), usage: z.object({ drafts: tokens, reviews: tokens }),
     unknown: z.object({ requests: z.number(), dollars: money }) }),
   reserved: money,
@@ -119,7 +120,8 @@ export const ResultRecord = z.object({
   history: HistoryRecord.optional(),
   // None is accepted by a record that does not say.
   accepted: z.array(z.string()).default([]),
-  reproposed: ref.extend({ planned: ref, excluded: z.record(z.string(), z.string()) }).optional(),
+  reading: z.array(z.object({ ticker: z.string(), memo: digest, report: z.string() })).default([]),
+  reproposed: ref.extend({ planned: ref, excluded: z.record(z.string(), z.string()), cleared: z.record(z.string(), z.object({ by: z.string(), at: z.iso.datetime(), run: z.string(), memo: digest })).optional() }).optional(),
   probe: ProbeRecord.optional(),
 });
 export type ResultRecord = z.infer<typeof ResultRecord>;

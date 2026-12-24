@@ -2,7 +2,8 @@
 // MEMO LANE: THE STEPS OF .github/workflows/memos.yml
 //   run.ts collect find   no keys: a review batch an earlier run on main left running and no run settled
 //   run.ts collect read   OPENAI_API_KEY only, no paid call: that batch's status and results
-//   run.ts exclude        no keys, no paid call: an earlier run's memos, to propose again without some of them
+//   run.ts exclude        no keys, no paid call: the last run's memos, to propose again without some of them
+//   run.ts clear          no keys, no paid call: the same, with some it held for a person to read
 //   run.ts plan           no keys: decide, try code's own test faults, name the reserve
 //   run.ts ledger confirm no keys: the reserve is listed under this run, and the month with it fits its cap, before any call
 //   run.ts guard          no keys: main has not moved and no data refresh is running
@@ -32,7 +33,7 @@ import { join } from "node:path";
 import type { FilingRegister } from "../../src/data/universe/filingHolds";
 import { readMemoSet } from "../../src/workspace/memoSet";
 import { paidAI } from "../refresh/policy";
-import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "./allowed.mjs";
+import { againWords, BRIEFS, clearedIn, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "./allowed.mjs";
 import { upCents } from "./budget";
 import { laneConfig, type LaneConfig } from "./config";
 import { FAULTS_FILE, TICKER } from "./faults";
@@ -40,6 +41,7 @@ import { assemble, type AssembleInput, holdResult, NO_HISTORY, plan, writeRewrit
 import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, recordsOf, settleName, settlements, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
 import { draftsProblem, draftWork, lostReviews, recounted, requestsProblem, reviewRequests, type DraftState, type PaidPlan } from "./paid";
 import { costLines, isProbe, planProbe, PROBE_FILE, probeResult, type ProbePlan, type ProbeRelease } from "./probe";
+import { readingText } from "./reading";
 import { batchDrafter, batchFailure, sdkBatches } from "./providers/anthropic";
 import { fetchBatches } from "./providers/openai";
 import { PendingBatchRecord, lapses, pendingBatches, type PendingRef, PlanKeys, resultArtifact, ResultRecord, resultsOf, SettleRecord, type ListedRun, type ResultRef } from "./records";
@@ -362,7 +364,10 @@ async function collectFindStep() {
   const cents = own.actual ?? own.unknown ?? own.pending ?? own.reserve;
   if (cents === undefined) return wait(`Run ${run} left a review batch with no ledger record; the ledger cannot settle it`, true);
   summary(`**Memo lane: a paid review batch is settled unread.** Run ${run} left it running, and its reviews cannot be recovered: ${left.never}. It stays counted at ${money(cents / 100)}, the most it could have cost, and its memos stay withdrawn for the next run.`);
-  settle(month, { run, attempt, batch: own.batch ?? null }, cents, `settled unread at what the run counted: ${left.never}`, "plan", true);
+  // Another batch still waits: the next run collects it before anything new is paid for.
+  const more = pending.slice(1).map((x) => `run ${x.run}'s`);
+  if (more.length) summary(`Nothing new starts here: ${more.join(" and ")} review batch still has to be collected.`);
+  settle(month, { run, attempt, batch: own.batch ?? null }, cents, `settled unread at what the run counted: ${left.never}`, more.length ? "wait" : "plan", true);
 }
 
 /**
@@ -372,7 +377,7 @@ async function collectFindStep() {
  * pull request with its memos exists, or, when those memos publish nothing, once this run's record of why is uploaded.
  * A run that fails between the two leaves the batch unsettled, and the next run collects it again.
  */
-function settle(month: string, target: { run: number; attempt: number; batch: string | null }, cents: number, note: string, mode: "plan" | "assemble", unread = false) {
+function settle(month: string, target: { run: number; attempt: number; batch: string | null }, cents: number, note: string, mode: "plan" | "wait" | "assemble", unread = false) {
   const name = settleName(month, env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1", target, cents);
   write("settle.json", { name, settled: { run: target.run, attempt: target.attempt, batch: target.batch }, cents, note, ...(unread ? { unread } : {}) });
   output("settle", name);
@@ -511,16 +516,19 @@ function reserve(p: PaidPlan) {
 }
 
 /**
- * The memos of the last run of the lane, to propose again without some of them: `EXCLUDE_RUN`, `EXCLUDE_TICKERS` and
- * `EXCLUDE_REASON`, given by the person who dispatched it. That run's own plan, drafts and reviews are read from its record,
- * each with its seal, and assemble settles them again, on today's data and with those companies left out. Nothing is called,
- * reserved or added to the ledger. Refused, in red, when they cannot be: another run has answered since, its reviews
- * are still running, its proposal is still open, or main has moved.
+ * The memos of the last run of the lane, to propose again without some of them (`exclude`), or with some it held for a
+ * person to read (`clear`): `AGAIN_RUN`, `AGAIN_TICKERS` and, to leave one out, `AGAIN_REASON`, given by the person who
+ * dispatched it. That run's own plan, drafts and reviews are read from its record, each with its seal, and assemble settles
+ * them again on today's data. What earlier runs left out or cleared carries over, so the set proposed is always the one
+ * people have named. Nothing is called, reserved or added to the ledger. Refused, in red, when they cannot be: another run
+ * has answered since, its reviews are still running, its proposal is still open, or main has moved.
  */
-async function excludeStep() {
+async function againStep(clear: boolean) {
   const refuse = (why: string) => { summary(`**Memo lane: nothing is proposed again.** ${why}. No calls were made.`); output("ready", "false"); process.exitCode = 1; };
-  const run = (env.EXCLUDE_RUN ?? "").trim(), tickers = [...new Set((env.EXCLUDE_TICKERS ?? "").toUpperCase().split(/[\s,]+/).filter(Boolean))], reason = plain(env.EXCLUDE_REASON ?? "").slice(0, 300);
-  if (!/^\d{1,20}$/.test(run) || !tickers.length || tickers.some((t) => !TICKER.safeParse(t).success) || !reason) return refuse("Give the run's number, the companies to leave out and why");
+  const run = (env.AGAIN_RUN ?? "").trim(), tickers = [...new Set((env.AGAIN_TICKERS ?? "").toUpperCase().split(/[\s,]+/).filter(Boolean))], reason = plain(env.AGAIN_REASON ?? "").slice(0, 300), by = env.GITHUB_ACTOR ?? "";
+  if (!/^\d{1,20}$/.test(run) || !tickers.length || tickers.some((t) => !TICKER.safeParse(t).success) || (!clear && !reason)) return refuse(clear ? "Give the run's number and the companies whose held memos you have read" : "Give the run's number, the companies to leave out and why");
+  // A person's login: a bot's holds brackets.
+  if (clear && (env.GITHUB_EVENT_NAME !== "workflow_dispatch" || !/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(by))) return refuse("Only a person clears a held memo, by starting this run");
   const off = halted();
   if (off) return refuse(off);
   const month = monthOf(clock());
@@ -532,29 +540,32 @@ async function excludeStep() {
   const { found, note } = newestResult(runs, true);
   if (note) return refuse(note.replace(/\.$/, ""));
   if (!found || String(found.ref.run) !== run) return refuse(`Run ${run} is not the last run that wrote memos${found ? `: that is run ${found.ref.run}` : ""}`);
-  if (open) return refuse(`Its proposal is still open (${open}). Close it first`);
+  if (open) return refuse(`Its proposal is still open (${open}). ${clear ? "Merge or close" : "Close"} it first`);
   const moved = unsettled();
   if (moved) return refuse(moved);
   const { result, folder, ref } = found, from = { run: String(ref.run), attempt: String(ref.attempt) }, planned = result.reproposed?.planned ?? result.review.collected ?? from;
   if (!found.sealed || result.counts.pending) return refuse(result.counts.pending ? `Run ${run}'s reviews are still running: a later run collects them` : `Run ${run}'s record has no seal`);
   // It would be collected again, and with it the memos left out here.
-  if (left) return refuse(`Run ${left.run}'s review batch is not settled yet: the next run collects it and proposes its memos. Leave the company out of that proposal instead`);
+  if (left) return refuse(`Run ${left.run}'s review batch is not settled yet: the next run collects it and proposes its memos. ${clear ? "Clear the memo from that run" : "Leave the company out of that proposal"} instead`);
   const saved = (name: SealedName) => { try { return JSON.parse(readFileSync(join(folder, name), "utf8")) as object & { seal?: Seal }; } catch { return {}; } };
   const [p, drafts, reviews] = [saved("plan.json") as unknown as SavedPlan & Plan, saved("drafts.json"), saved("reviews.json")];
   const broken = sealProblem(p, planRoot(planned)) ?? sealProblem(drafts, p.seal?.digest) ?? sealProblem(reviews, drafts.seal?.digest);
   if (broken) return refuse(`What run ${run} saved ${broken}`);
-  // Only what that run accepted: one it failed, rejected or left out was never proposed to the person who is asking.
-  const accepted = result.accepted.filter((t) => p.jobs.some((j) => j.ticker === t)), foreign = tickers.filter((t) => !accepted.includes(t));
-  if (foreign.length) return refuse(`${foreign.join(", ")} ${foreign.length > 1 ? "are" : "is"} not among the memos run ${run} accepted (${accepted.join(", ") || "none"})`);
-  if (accepted.every((t) => tickers.includes(t))) return refuse(`That leaves none of the memos run ${run} accepted (${accepted.join(", ")})`);
-  const excluded = { ...result.reproposed?.excluded, ...Object.fromEntries(tickers.map((t) => [t, reason])) };
+  // Only what that run accepted, or held: one it failed, rejected or left out was never put before the person who is asking.
+  const ofPlan = (t: string) => p.jobs.some((j) => j.ticker === t), accepted = result.accepted.filter(ofPlan), held = new Map(result.reading.filter((r) => ofPlan(r.ticker)).map((r) => [r.ticker, r.memo]));
+  const may = clear ? [...held.keys()] : accepted, foreign = tickers.filter((t) => !may.includes(t));
+  if (foreign.length) return refuse(`${foreign.join(", ")} ${foreign.length > 1 ? "are" : "is"} not among the memos run ${run} ${clear ? "held for reading" : "accepted"} (${may.join(", ") || "none"})`);
+  if (!clear && accepted.every((t) => tickers.includes(t))) return refuse(`That leaves none of the memos run ${run} accepted (${accepted.join(", ")})`);
+  const excluded = { ...result.reproposed?.excluded, ...(clear ? {} : Object.fromEntries(tickers.map((t) => [t, reason]))) };
+  // Each is cleared as the very text its reader was given: assemble refuses it if today's code makes another of it.
+  const cleared = { ...result.reproposed?.cleared, ...(clear ? Object.fromEntries(tickers.map((t) => [t, { by, at: clock().toISOString(), run: env.GITHUB_RUN_ID ?? "0", memo: held.get(t)! }])) : {}) };
   // First: the plan is sealed for the run that made it, and only the run that fetched it may propose it.
-  write("again.json", { ...planned, by: self(), reproposed: { ...from, planned, excluded }, memos: result.memos, accepted } satisfies Again);
+  write("again.json", { ...planned, by: self(), reproposed: { ...from, planned, excluded, cleared }, memos: result.memos, accepted } satisfies Again);
   record("plan.json", p);
   record("drafts.json", drafts);
   record("reviews.json", reviews);
   write("stale.json", JSON.parse(readFileSync(env.STALE_FILE || file("stale.json"), "utf8")));
-  summary(`**Memo lane: proposing run ${run}'s memos again without ${Object.keys(excluded).join(", ")}.** No calls are made: what was paid for is checked again on today's data.`);
+  summary(`**Memo lane: proposing run ${run}'s memos again ${againWords(Object.keys(excluded), clearedIn({ excluded, cleared }).map(([t]) => t))}.** No calls are made: what was paid for is checked again on today's data.`);
   output("ready", "true");
 }
 
@@ -708,6 +719,8 @@ function settleProblem(p: SavedPlan, { drafts, reviews }: Answers, collected: Co
   } catch (error) { return (error as Error).message; }
 }
 
+/** What a person reads to judge the held memos, in the run's record (reading.ts). */
+const HELD_MEMOS = "held-memos.md";
 /** Saves what a run decided, sealed for this run, and says it. A collected batch whose memos publish nothing is to be settled here, once this record is uploaded, and only from the very records it was found and read by. */
 function conclude(result: LaneResult, collected: Collected | null, sound: boolean) {
   const publish = result.decision === "publish";
@@ -742,6 +755,12 @@ async function assembleStep() {
   // Only the rewritten set is written; the historical set never changes.
   if (result.decision === "publish") writeFileSync(REWRITTEN_MEMOS, writeRewritten(set.historical, set.rewritten, result.records));
   conclude(result, collected, !broken.length);
+  if (result.reading) {
+    const text = readingText(result, env.GITHUB_RUN_ID ?? "0");
+    writeFileSync(file(HELD_MEMOS), text);
+    // GitHub shows at most 1 MiB of a step's summary, and none of a longer one.
+    summary(Buffer.byteLength(text) < 900_000 ? text : `**${result.reading.length} memos are held for reading.** They are too long for this page: read ${HELD_MEMOS} in this run's artifact ${resultArtifact(env.GITHUB_RUN_ID ?? "0", env.GITHUB_RUN_ATTEMPT ?? "1")}.`);
+  }
   if (result.held.length || (result.decision !== "publish" && result.counts.attempted > 0 && !found.running)) process.exitCode = 1;
 }
 
@@ -903,16 +922,16 @@ async function replayStep(folder?: string) {
   const saved = <T>(name: string) => JSON.parse(readFileSync(join(folder || dir, name), "utf8")) as T;
   const p = saved<SavedPlan>("plan.json");
   if (!p.file) throw new Error("this run made no calls, so there is nothing to replay");
-  console.log(replaySummary(p, saved<DraftState>("drafts.json"), existsSync(join(folder || dir, "reviews.json")) ? saved<ReviewState>("reviews.json") : null, p.config.drafter));
+  console.log(replaySummary(p, saved<DraftState>("drafts.json"), existsSync(join(folder || dir, "reviews.json")) ? saved<ReviewState>("reviews.json") : null, p.config.drafter, p.config.pilot));
 }
 
 const steps: Record<string, (arg?: string) => Promise<void>> = {
-  collect: (part) => (part === "find" ? collectFindStep() : part === "read" ? collectReadStep() : Promise.reject(new Error("Unknown collect part"))), exclude: excludeStep, plan: planStep, guard: guardStep, draft: draftStep, review: reviewStep, assemble: assembleStep, patch: patchStep, hold: holdStep, ledger: (kind) => ledgerStep(kind ?? ""), status: statusStep,
+  collect: (part) => (part === "find" ? collectFindStep() : part === "read" ? collectReadStep() : Promise.reject(new Error("Unknown collect part"))), exclude: () => againStep(false), clear: () => againStep(true), plan: planStep, guard: guardStep, draft: draftStep, review: reviewStep, assemble: assembleStep, patch: patchStep, hold: holdStep, ledger: (kind) => ledgerStep(kind ?? ""), status: statusStep,
   replay: replayStep,
 };
 const [step, arg] = process.argv.slice(2);
 if (!step || !steps[step]) {
-  console.error("Usage: run.ts collect find|collect read|exclude|plan|ledger confirm|guard|draft|review|assemble|patch|hold|ledger actual|status|replay [folder]");
+  console.error("Usage: run.ts collect find|collect read|exclude|clear|plan|ledger confirm|guard|draft|review|assemble|patch|hold|ledger actual|status|replay [folder]");
   process.exit(2);
 }
 if (step !== "replay") mkdirSync(dir, { recursive: true });

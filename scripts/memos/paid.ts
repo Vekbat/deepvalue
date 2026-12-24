@@ -349,7 +349,7 @@ export function requestsProblem(p: PaidPlan, drafts: DraftState, batch: ReviewBa
 // --- What the answers come to ---------------------------------------------------------------------------------------
 
 /** Whether a reason names this sentence: "s1.p1.3" and not "s1.p1.30" or "s1.p1.3.2". */
-const names = (reason: string, id: string) => new RegExp(`(?<![\\w.])${id.replace(/[.]/g, "\\.")}(?![\\w]|\\.\\w)`).test(reason);
+export const names = (reason: string, id: string) => new RegExp(`(?<![\\w.])${id.replace(/[.]/g, "\\.")}(?![\\w]|\\.\\w)`).test(reason);
 /** A text's slots and words, with no case, punctuation or spacing. */
 const words = (text: string): string[] => text.toLowerCase().replace(/\{(\w+)\}/g, " $1 ").replace(/[’']/g, "").match(/[a-z0-9]+(?:\.\d+)?/g) ?? [];
 /** Whether these are the same words in the same order. */
@@ -421,8 +421,10 @@ export const describe = (attempts: readonly { kind: string; detail: string[] }[]
  * is used only through `settleReview`, with the digest of the request it answered, so one that belongs to another draft
  * never settles this one, and a draft that failed a check never settles at all.
  * `held`: why its records are not this run's own, or do not match its memos. Any of them holds the run.
+ * `hold`: a pilot's edited memos are held for a person to read (`settleReview`). A test fault's
+ * review is only ever scored, never settled, so no memo with a planted fault can be held or published.
  */
-export function readAnswers(p: PaidPlan, drafts: DraftState, reviews: ReviewState | null, writer: Parameters<typeof draftParams>[0]): { held: string[]; memos: ReadMemo[]; faults: ReadFault[] } {
+export function readAnswers(p: PaidPlan, drafts: DraftState, reviews: ReviewState | null, writer: Parameters<typeof draftParams>[0], hold = false): { held: string[]; memos: ReadMemo[]; faults: ReadFault[] } {
   const work = p.file!, held: string[] = [];
   const twice = (ids: string[]) => [...new Set(ids.filter((id, n) => ids.indexOf(id) !== n))];
   if (!!p.probe !== !!drafts.probe || (reviews && !!reviews.probe !== !!p.probe)) held.push("The saved records do not agree on whether this is a probe.");
@@ -457,7 +459,7 @@ export function readAnswers(p: PaidPlan, drafts: DraftState, reviews: ReviewStat
     if (!reviews) return { ...base, result, review: null, settled: null };
     const review = reviewOf(id, subject, result);
     if (review?.status !== "reviewed" || !review.slot) return { ...base, result, review, settled: null };
-    return { ...base, result, review, settled: settleReview(subject, result, { request: review.digest ?? "", model: reviews.model ?? "", effort: review.effort ?? "", answer: review.slot }) };
+    return { ...base, result, review, settled: settleReview(subject, result, { request: review.digest ?? "", model: reviews.model ?? "", effort: review.effort ?? "", answer: review.slot }, hold) };
   });
   const faults = work.faults.map((f, n): ReadFault => {
     const base = { id: f.id, kind: f.kind, ticker: f.ticker, about: f.about };
@@ -490,6 +492,6 @@ export function draftNotes(drafts: DraftState, memos: readonly ReadMemo[]): { no
   const failures = attempts.filter((a) => a.kind === "checks").length, [top] = Object.entries(blocked).sort((a, b) => b[1] - a[1]);
   if (top && failures > 1 && top[1] / failures > 0.5) notes.push(`One rule, ${top[0]}, blocked ${top[1]} of the ${failures} drafts that failed.`);
   const edited = memos.filter((m) => m.result?.ok && m.review?.slot?.verdict === "edits"), out = edited.filter((m) => m.settled?.outcome === "failed").length;
-  if (edited.length && out / edited.length > 0.2) notes.push(`${out} of ${edited.length} edited memos failed the re-check.`);
+  if (edited.length && out / edited.length > 0.2) notes.push(`${out} of ${edited.length} edited memos failed.`);
   return { notes, blocked, editedOut: out };
 }
