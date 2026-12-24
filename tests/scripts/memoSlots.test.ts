@@ -258,6 +258,7 @@ describe("shape, length and what is refused before anything parses it (decision 
     ["a sentinel", "The price is $555 \u2047."], ["an internal mark", "The price is ‹0›."], ["fullwidth digits", "Revenue rose ９１%."], ["Arabic digits", "Revenue rose ٩١%."],
     ["superscripts", "Revenue rose 5²."], ["a zero-width space", "The price is un\u200bavailable."], ["a soft hyphen", "un\u00adavailable"], ["a fullwidth question mark", "Will earnings recover？"],
     ["a right-to-left mark", "The price \u202e is high."], ["Cyrillic letters", "The рrice is high."],
+    ["a less-than sign", "The base DCF < the price."], ["a greater-than sign", "The price > the base DCF."], ["an at sign", "Shares trade @ a premium."], ["a backtick", "The `base` case is low."],
   ])("refuses %s", (_, text) => {
     const r = checkSlotDraft(withParagraph(text), AMAT);
     expect(rules(r)).toEqual(["characters"]);

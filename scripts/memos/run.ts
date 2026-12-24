@@ -33,7 +33,7 @@ import { join } from "node:path";
 import type { FilingRegister } from "../../src/data/universe/filingHolds";
 import { readMemoSet } from "../../src/workspace/memoSet";
 import { paidAI } from "../refresh/policy";
-import { againWords, BRIEFS, clearedIn, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "./allowed.mjs";
+import { againWords, BRIEFS, clearedIn, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, LOGIN, plain } from "./allowed.mjs";
 import { upCents } from "./budget";
 import { laneConfig, type LaneConfig } from "./config";
 import { FAULTS_FILE, TICKER } from "./faults";
@@ -528,7 +528,7 @@ async function againStep(clear: boolean) {
   const run = (env.AGAIN_RUN ?? "").trim(), tickers = [...new Set((env.AGAIN_TICKERS ?? "").toUpperCase().split(/[\s,]+/).filter(Boolean))], reason = plain(env.AGAIN_REASON ?? "").slice(0, 300), by = env.GITHUB_ACTOR ?? "";
   if (!/^\d{1,20}$/.test(run) || !tickers.length || tickers.some((t) => !TICKER.safeParse(t).success) || (!clear && !reason)) return refuse(clear ? "Give the run's number and the companies whose held memos you have read" : "Give the run's number, the companies to leave out and why");
   // A person's login: a bot's holds brackets.
-  if (clear && (env.GITHUB_EVENT_NAME !== "workflow_dispatch" || !/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(by))) return refuse("Only a person clears a held memo, by starting this run");
+  if (clear && (env.GITHUB_EVENT_NAME !== "workflow_dispatch" || !LOGIN.test(by))) return refuse("Only a person clears a held memo, by starting this run");
   const off = halted();
   if (off) return refuse(off);
   const month = monthOf(clock());

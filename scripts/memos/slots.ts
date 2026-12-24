@@ -273,8 +273,8 @@ const assemble = (texts: Map<string, string>, shape: SlotDraft, caveats: string[
   caveats,
 });
 
-/** Letters, plain punctuation and currency signs. No other alphabet's digits, no invisible characters, and none of the marks these checks use inside. */
-const ALLOWED = /^[\x20-\x7E\u00A0-\u00AC\u00AE-\u00B1\u00B4-\u00B8\u00BA\u00BB\u00BF-\u024F\u1E00-\u1EFF\u2009\u2010-\u2015\u2018-\u201E\u2022\u2026\u202F\u20AC\u2122\u2212]*$/;
+/** Letters, plain punctuation and currency signs. No other alphabet's digits, no invisible characters, none of the marks these checks use inside, and none a person reading the memo would not be shown (`plain`, allowed.mjs). */
+const ALLOWED = /^[\x20-;=?A-_a-~\u00A0-\u00AC\u00AE-\u00B1\u00B4-\u00B8\u00BA\u00BB\u00BF-\u024F\u1E00-\u1EFF\u2009\u2010-\u2015\u2018-\u201E\u2022\u2026\u202F\u20AC\u2122\u2212]*$/;
 
 /** The draft's shape, sizes and characters, before any pattern runs over it. */
 function readDraft(candidate: unknown): { draft: SlotDraft } | { problem: SlotProblem } {

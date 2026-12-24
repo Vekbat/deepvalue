@@ -244,7 +244,8 @@ describe("memo lane: the proposal guard", () => {
     const check = (edit: (r: Records) => void) => () => checkRewritten(historical, null, rewritten(edit).memoSet, TICKERS);
     expect(check(cut((memo) => ({ memo })))()).toEqual(TICKERS);
     expect(check(cut())).toThrow(/AAPL: it is not the text its writer wrote, and nobody has read and cleared it/);
-    for (const other of [{ memo: "0".repeat(64) }, { by: "" }, { at: undefined }, { run: "" }]) expect(check(cut((memo) => ({ memo, ...other }))), JSON.stringify(other)).toThrow(/AAPL: it is not the text that was read and cleared/);
+    for (const other of [{ memo: "0".repeat(64) }, { by: "" }, { by: "github-actions[bot]" }, { at: undefined }, { at: "yesterday" }, { run: "" }, { run: "x1" }, { note: "more" }]) expect(check(cut((memo) => ({ memo, ...other }))), JSON.stringify(other)).toThrow(/AAPL: it is not the text that was read and cleared/);
+    expect(check((r) => { cut((memo) => ({ memo }))(r); (r.AAPL as unknown as { slots: { cleared: unknown } }).slots.cleared = null; })).toThrow(/not the text that was read and cleared/);
     // Nor one changed again after it was cleared, nor one that no longer says what it was written as.
     expect(check((r) => { cut((memo) => ({ memo }))(r); const { memo, slots } = r.AAPL as unknown as Slotted; memo.headline += " Buy."; slots.text.headline += " Buy."; })).toThrow(/not the text that was read and cleared/);
     expect(check((r) => { delete (r.AAPL as unknown as { slots: { written?: string } }).slots.written; })).toThrow(/figures and sources/);

@@ -17,8 +17,9 @@ import { pendingArtifact, resultArtifact } from "../../scripts/memos/records";
 import type { ReviewState } from "../../scripts/memos/reviewBatch";
 import { planRoot, withSeal } from "../../scripts/memos/seal";
 import type { SlotVerdict } from "../../scripts/memos/slotPrompt";
+import { slotIds } from "../../scripts/memos/slots";
 import { resultSummary } from "../../scripts/memos/status";
-import { approved, config, draftOptions, editing, goodReviewer, KEYS, laneplan, mockWriter, refused, reviewWork, SAVED, staleList } from "../helpers/memoLane";
+import { approved, config, draftOptions, editing, goodReviewer, KEYS, laneplan, mockWriter, refused, reviewWork, SAVED, staleList, written } from "../helpers/memoLane";
 import { host } from "./fixtures/memoSlots";
 import { CLOCK_NOW, fakeGitHub, MONTH, REPO, runStep } from "../helpers/memoRun";
 
@@ -43,10 +44,10 @@ const why = (r: LaneResult, ticker: string) => r.memos.find((m) => m.ticker === 
 type Files = { [file: string]: object };
 const sealedResult = (r: LaneResult, run: number) => withSeal({ ...r, base: MAIN, run: String(run) }, planRoot({ run, attempt: 1 }));
 
-/** A run of the lane on those answers. `faults`: what the reviewer says of the test faults instead. */
-async function laneRun(cfg = PILOT, faults?: (id: string) => SlotVerdict) {
+/** A run of the lane on those answers. `faults`: what the reviewer says of the test faults instead. `writer`: other drafts. */
+async function laneRun(cfg = PILOT, faults?: (id: string) => SlotVerdict, writer?: Parameters<typeof mockWriter>[0]) {
   const p: Plan = { ...laneplan(TICKERS, { config: cfg, stale }), seal: { from: "r300-a1" } }, good = goodReviewer(p.file!);
-  const drafts = await draftWork(p, cfg, mockWriter().provider, draftOptions());
+  const drafts = await draftWork(p, cfg, mockWriter(writer).provider, draftOptions());
   const { reviews } = await reviewWork(p, drafts, cfg, { ref: { run: "300", attempt: "1" }, answer: (id) => (id.startsWith("p") ? faults?.(id) ?? good(id) : SAID[p.jobs[Number(id.slice(1)) - 1]!.ticker]!) });
   const settle = (more: { again?: Parameters<typeof assemble>[0]["again"]; stale?: StaleList; reviews?: ReviewState } = {}) => assemble({ plan: p, drafts, reviews, stale, saved: SAVED, config: cfg, savedOn: "2026-12-18", ...more });
   const result = await settle(), plan = withSeal({ ...p, config: cfg, keys: KEYS }, planRoot({ run: 300, attempt: 1 })), made = withSeal(drafts, plan.seal.digest);
@@ -153,6 +154,20 @@ describe("what a person is given to judge a held memo", () => {
     expect(of("ADBE")).toContain("DELETED BY CODE, NOT BY ASTRA");
     expect(of("ADBE")).toContain('- Astra asked for "Is the terminal value most of the total?": s2.p2.2: it should be a question.');
     expect(of("ADBE")).toContain("Code did not do that: Its replacement is not the sentence's own words less a clause at the end. So it took the whole sentence out instead.");
+  });
+
+  it("says what code took out of the draft before the reviewer read it", async () => {
+    // ABT's draft with "well below" where its relation says "below" (or the other way round): code takes "well" out.
+    const { evidence } = first.p.file!.subjects[first.p.file!.requests.find((r) => r.ticker === "ABT")!.subject]!, ids = slotIds(evidence);
+    const { atoms: [a, b], direction } = evidence.relations.find((r) => r.kind === "compare" && r.size === "clear" && r.atoms.length === 2)!, named = (key: string) => `${evidence.atoms.find((x) => x.key === key)!.phrase.replace(/^the /, "")} {${ids.name(key)}}`;
+    const draft = structuredClone(written("ABT"));
+    draft.sections[2]!.paragraphs[1] += ` The ${named(a!)} is well ${direction} the ${named(b!)}.`;
+    const { result } = await laneRun(PILOT, undefined, (ticker) => (ticker === "ABT" ? draft : null)), of = (t: string) => result.reading!.find((r) => r.ticker === t)!.report;
+    expect(outcomes(result)).toMatchObject({ ABT: "held", ACN: "held" });
+    expect(of("ABT")).toMatch(new RegExp(`\\*\\*TAKEN OUT BY CODE BEFORE ASTRA READ IT\\*\\*[^\\n]*\\n\\n- section 3 paragraph 2: "well" out of "The .* is well ${direction} `));
+    expect(of("ACN")).not.toContain("TAKEN OUT BY CODE");
+    // It survives the proposal's own cleaning of each line.
+    for (const line of of("ABT").split("\n")) expect(plain(line)).toBe(line.trim());
   });
 
   it("writes out the very memo that would be published, every sentence of it", async () => {

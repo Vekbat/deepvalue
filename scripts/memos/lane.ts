@@ -294,17 +294,19 @@ export async function assemble(input: AssembleInput): Promise<LaneResult> {
     if (headlines.has(memo.headline) || summaries.has(memo.summary)) return { outcome: "failed", detail: [...history, "it repeats another memo's headline or summary"] };
     // Only a person clears a held memo. One that run held is not published because today's code would have accepted it.
     const hold = !cleared && (m.settled.outcome === "held" || (!!again && !accepted));
-    let record: SavedRecord | null = null;
+    let record: SavedRecord | null = null, shown: Reading | null = null;
     try {
-      if (hold) slotTemplate(result, subject.evidence);
-      else record = await sealed(job.ticker, source, subject, result, m.result, cleared, config, savedOn);
+      if (hold) {
+        slotTemplate(result, subject.evidence);
+        shown = readingOf(subject, { verdict, changes: made, result }, m.result.narrowed);
+      } else record = await sealed(job.ticker, source, subject, result, m.result, cleared, config, savedOn);
     } catch (error) { return { outcome: "failed", detail: [...history, error instanceof Error ? error.message : "it could not be saved"] }; }
     const before = input.saved[job.ticker];
     if (before && before.digest === source.digest && before.slots?.keyed.evidence === result.keyed!.evidence) return { outcome: "failed", detail: [...history, "its evidence is that of the memo it would replace"] };
     headlines.add(memo.headline);
     summaries.add(memo.summary);
     if (!record) {
-      reading.push(readingOf(subject, { verdict, changes: made, result }));
+      reading.push(shown!);
       return { outcome: "held", detail: [...history, `held for a person to read: ${made.length} edit(s) (${made.map((x) => x.id).join(", ")}), and code cannot prove what they leave unchanged`] };
     }
     records[job.ticker] = record;

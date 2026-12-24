@@ -3,9 +3,10 @@
 // No edited memo is ever accepted by code. In a pilot, one that passes every
 // check is held for a person. This writes what they need to judge it, in one
 // place: each sentence before and after, what the reviewer asked for and why,
-// what code did itself, what to look at, and the whole memo as it would be
-// published. A held memo is published only when a person names it (run.ts
-// `clear`), and only as the very text written out here (`memoDigest`).
+// what code did itself, before the review or after it, what to look at, and
+// the whole memo as it would be published. A held memo is published only when a
+// person names it (run.ts `clear`), and only as the very text written out here
+// (`memoDigest`).
 // Pure. See docs/memos.md, "Reading a held memo".
 // =============================================================================
 
@@ -13,19 +14,23 @@ import { memoDigest, plain } from "./allowed.mjs";
 import type { LaneResult } from "./lane";
 import { names } from "./paid";
 import type { Settled, SlotSubject } from "./slotPrompt";
+import type { Narrowed } from "./slots";
 
 /** One held memo: the digest of its finished text, and what a person reads to judge it. */
 export interface Reading { ticker: string; memo: string; report: string }
 
-/** Someone's words as text. Each line of a report is one `plain` leaves as it is, so the proposal can clean it again. */
-const text = (words: string) => plain(words).replace(/[\\*_~|#]/g, "\\$&");
+/** Someone's words as text: a "<" is shown and starts no tag. Each line of a report is one `plain` leaves as it is, so the proposal can clean it again. */
+const text = (words: string) => plain(words.replace(/</g, "&lt;").replace(/>/g, "&gt;")).replace(/[\\*_~|#]/g, "\\$&");
 const sentence = (words: string) => text(words).replace(/([^.!?])$/, "$1.");
 
-export function readingOf(subject: Pick<SlotSubject, "company" | "ticker">, { verdict, changes, result }: Pick<Extract<Settled, { outcome: "held" }>, "verdict" | "changes" | "result">): Reading {
+/** The report on one held memo. `narrowed`: what code took out of the draft before the reviewer read it. Throws where the memo's own words cannot be shown exactly as they would be published. */
+export function readingOf(subject: Pick<SlotSubject, "company" | "ticker">, { verdict, changes, result }: Pick<Extract<Settled, { outcome: "held" }>, "verdict" | "changes" | "result">, narrowed: readonly Narrowed[] = []): Reading {
   const memo = result.memo!, about = (id: string) => verdict.reasons.filter((r) => names(r, id)), other = verdict.reasons.filter((r) => !changes.some((c) => names(r, c.id)));
+  const words = [memo.headline, memo.summary, ...memo.sections.flatMap((s) => [s.heading, ...s.paragraphs]), ...memo.caveats];
+  if (words.some((w) => plain(w) !== w.replace(/\s+/g, " ").trim())) throw new Error("it holds a character that a person reading it would not be shown");
   const edits = changes.map((c, n) => {
     const said = about(c.id).map(sentence).join(" ") || "It gave no reason that names this sentence.";
-    const did = !c.code ? (c.after === null ? "deleted by Astra" : "shortened by Astra") : c.after === null ? "DELETED BY CODE, NOT BY ASTRA" : "HEADING WRITTEN BY CODE, NOT BY ASTRA";
+    const did = c.after === c.before ? "its words are unchanged" : !c.code ? (c.after === null ? "deleted by Astra" : "shortened by Astra") : c.after === null ? "DELETED BY CODE, NOT BY ASTRA" : "HEADING WRITTEN BY CODE, NOT BY ASTRA";
     return [
       `**Edit ${n + 1} of ${changes.length}, ${text(c.where)} (${c.id}): ${did}**`,
       "",
@@ -39,6 +44,7 @@ export function readingOf(subject: Pick<SlotSubject, "company" | "ticker">, { ve
   });
   const report = [
     `### ${subject.ticker}: ${text(subject.company)}`, "",
+    ...(narrowed.length ? ["**TAKEN OUT BY CODE BEFORE ASTRA READ IT**, as stronger than the figures bear out:", "", ...narrowed.map((x) => `- ${text(x.where)}: "${text(x.words)}" out of "${text(x.sentence)}"`), ""] : []),
     ...(other.length ? ["Astra also said:", "", ...other.map((r) => `- ${text(r)}`), ""] : []),
     ...edits,
     `**${subject.ticker}'s memo as it would be published**`, "",

@@ -27,6 +27,8 @@ export const plain = (text) => String(text).replace(/\s+/g, " ").replace(/@/g, "
 
 /** The held memos a person cleared, less any left out since: leaving one out wins. */
 export const clearedIn = ({ excluded, cleared = {} }) => Object.entries(cleared).filter(([ticker]) => !own(excluded, ticker));
+/** A person's GitHub login. */
+export const LOGIN = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 /** Who cleared a held memo, and when. */
 export const clearedBy = ({ by, at, run }) => plain(`read and cleared by ${by} on ${at.slice(0, 16).replace("T", " ")} UTC, run ${run}`);
 /** How an earlier run's memos are proposed again: "without A, and with B, which a person has read". */
@@ -40,13 +42,15 @@ export const closeCall = ({ alarm, caught, unread }) => (alarm || caught > CLOSE
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 /** One digest over a finished memo: its words, and the figures and citations behind them. */
 export const memoDigest = (memo, keyed) => sha(JSON.stringify([memo, keyed]));
+/** A clearing is a person's login (a bot's holds brackets), a time, a run and the digest of what they read, and nothing else. */
+const isClearing = (c) => Object.keys(c).sort().join() === "at,by,memo,run" && LOGIN.test(c.by) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(c.at) && /^\d+$/.test(c.run);
 /**
  * Why a memo may not be published, or null. It is word for word what its writer's checked draft said, or a person has
  * read and cleared exactly the text it is now. No rule about its edits stands in for either.
  */
 export function unread({ memo, slots }) {
   const now = memoDigest(memo, slots.keyed), { written, cleared } = slots;
-  if (cleared === undefined ? now === written : /^[a-f0-9]{64}$/.test(written) && cleared.memo === now && [cleared.by, cleared.at, cleared.run].every((x) => typeof x === "string" && x)) return null;
+  if (cleared === undefined ? now === written : /^[a-f0-9]{64}$/.test(written) && cleared?.memo === now && isClearing(cleared)) return null;
   return cleared === undefined ? "it is not the text its writer wrote, and nobody has read and cleared it" : "it is not the text that was read and cleared";
 }
 const fail = (message) => { throw new Error("Memo proposal refused: " + message); };

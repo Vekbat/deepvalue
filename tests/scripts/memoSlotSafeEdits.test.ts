@@ -10,6 +10,7 @@ vi.mock("server-only", () => ({}));
 
 import { memoDigest, unread } from "../../scripts/memos/allowed.mjs";
 import { DECIDING_EFFORT, REVIEWER_MODEL } from "../../scripts/memos/config";
+import { readingOf } from "../../scripts/memos/reading";
 import { checkAnswer, settleReview, slotReview, type Settled, type SlotSubject, type SlotVerdict } from "../../scripts/memos/slotPrompt";
 import { slotIds, slotRecord, type SlotDraft } from "../../scripts/memos/slots";
 import { AMAT, host, withParagraph as withText } from "./fixtures/memoSlots";
@@ -66,6 +67,20 @@ const ACCEPTED_ONCE: [name: string, draft: SlotDraft, edit: Edit][] = [
 ];
 
 describe("no edited memo is accepted by code", () => {
+  it("shows every character of the memo, and never holds one it could not show", () => {
+    const settled = settle(host, ["s2.p2.2", null]);
+    if (settled.outcome !== "held") throw new Error(settled.outcome);
+    const report = (over: Partial<typeof settled> = {}) => readingOf(amat, { ...settled, ...over }).report;
+    // The reviewer's own "<" is shown as one, and starts no tag.
+    expect(report({ verdict: { ...settled.verdict, reasons: ["the DCF < the price"] } })).toContain("- the DCF &lt; the price");
+    expect(report()).toContain("deleted by Astra");
+    const memo = settled.result.memo!;
+    for (const mark of ["<", ">", "@", "`", "["]) expect(() => report({ result: { ...settled.result, memo: { ...memo, summary: `${memo.summary} The DCF ${mark} the price.` } } }), mark).toThrow(/would not be shown/);
+    // Words left as they were are not called shorter.
+    const same = settled.changes[0]!;
+    expect(report({ changes: [{ ...same, after: same.before }] })).toContain("its words are unchanged");
+  });
+
   it.each(ACCEPTED_ONCE)("%s: a pilot holds it, a weekly run fails it, and it is saved only once a person has cleared that very text", (name, draft, edit) => {
     const weekly = answer(draft, edits([edit]), false), reviewed = checked(draft);
     expect(weekly).toMatchObject({ outcome: "failed", reasons: [expect.stringContaining("no edited memo is published unless a person has read it")] });
