@@ -11,6 +11,7 @@ import { longDate, percent, perShare } from "./format";
 import { caseValuationNotice } from "./valuationNotice";
 import { carriedFrom, contained, day, heldFor, heldValuation, holdParts, holdReason, holdTitle, type FilingHold } from "@/data/universe/filingHolds";
 import type { DatedPin, MemoBasis } from "./datedMemo";
+import type { SlotRecord, SlotText } from "./slotMemo";
 
 export interface SavedBrief {
   digest: string;
@@ -19,14 +20,18 @@ export interface SavedBrief {
   reviewedBy?: string;
   reviewDigest?: string;
   memo: Memo;
+  /** A memo written in slots: its template and the source of each figure (slotMemo.ts). `memo` is the same in plain words. */
+  slots?: SlotRecord;
 }
 
 // Changing the copy, evidence or attribution requires a fresh review. A memo the memo lane rewrote also binds its whole
 // basis (what its stale rules read once it is dated: CIK, name, method, multiple, latest report, transaction note), so
 // no field of it can change without a fresh review. The Dec 11 set's records carry no basis of their own (theirs is
-// fixed by the basis file's checksum, memoBasis.ts) and keep the original key.
+// fixed by the basis file's checksum, memoBasis.ts) and keep the original key. A slot memo binds its template and its
+// figures' sources as well.
 export function reviewKey(ticker: string, brief: SavedBrief & { basis?: MemoBasis }) {
   const key: unknown[] = [ticker, brief.digest, brief.savedOn, brief.model, brief.reviewedBy, brief.memo];
+  if (brief.slots !== undefined) return JSON.stringify([...key, brief.basis ?? null, brief.slots]);
   return JSON.stringify(brief.basis === undefined ? key : [...key, brief.basis]);
 }
 
@@ -43,12 +48,15 @@ export async function resolveBrief(ticker: string, entry?: PublishedBrief, draft
   return await digestOf(reviewKey(ticker, draft)) === entry.reviewDigest ? draft : undefined;
 }
 
+/** A brief as a page receives it: of a slot memo's record, only what the page reads. */
+export type PublicBrief = Omit<SavedBrief, "slots"> & { slots?: SlotText };
+
 /** Project only public fields after checking the original, signed attribution. */
-export function publicBrief(brief?: SavedBrief): SavedBrief | undefined {
+export function publicBrief(brief?: SavedBrief): PublicBrief | undefined {
   if (!brief) return undefined;
-  const { digest, savedOn, memo } = brief;
+  const { digest, savedOn, memo, slots } = brief;
   return {
-    digest, savedOn, memo,
+    digest, savedOn, memo, ...(slots ? { slots: { text: slots.text, figures: slots.figures } } : {}),
     model: brief.model ? AI_LABEL : null,
     ...(brief.model && brief.reviewedBy ? { reviewedBy: AI_LABEL } : {}),
   };
@@ -60,14 +68,14 @@ export function publicBrief(brief?: SavedBrief): SavedBrief | undefined {
  * open model produces that same key, compared directly, so the first render
  * never shows a memo the model has moved away from.
  */
-export type SavedMemo = SavedBrief & { evidence: string };
+export type SavedMemo = PublicBrief & { evidence: string };
 
 /** The saved memo, if the model on screen still produces the evidence it was written from. */
 export function matchingMemo(saved: SavedMemo | undefined, key: string, facts: Fact[]): SavedMemo | undefined {
   return saved && saved.evidence === evidenceKey(key, facts) ? saved : undefined;
 }
 
-export function memoByline(brief?: SavedBrief) {
+export function memoByline(brief?: PublicBrief) {
   if (!brief) return "Model brief";
   if (!brief.model) return "Saved model brief";
   return brief.reviewedBy ? "Saved AI memo · Reviewed by AI" : "Saved AI memo";

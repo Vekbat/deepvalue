@@ -8,13 +8,14 @@ export const REPO = "Vekbat/deepvalue";
 export const CLOCK_NOW = Date.parse("2026-12-18T15:00:00Z");
 export const MONTH = "2026-12";
 
-/** A `gh` that answers `gh api <path>` from files and `gh run download` from folders, and nothing else. */
+/** A `gh` that answers `gh api <path>` from files and `gh run download` from folders, and nothing else. It applies no --jq: a fixture for such a call is what jq would give. */
 export function fakeGitHub(root: string) {
   const bin = join(root, "bin");
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, "gh"), `#!/bin/sh
 D="${root}/gh"
 if [ "$1" = api ]; then
+  [ "$2" = --paginate ] && shift
   key=$(printf '%s' "$2" | tr '/?&=%' '_____')
   [ -f "$D/api/$key" ] || { echo "no fixture for $2" >&2; exit 1; }
   cat "$D/api/$key"; exit 0
@@ -27,10 +28,13 @@ if [ "$1" = run ] && [ "$2" = download ]; then
 fi
 exit 1
 `, { mode: 0o700 });
-  const api = (path: string, body: unknown) => {
+  const raw = (path: string, text: string) => {
     mkdirSync(join(root, "gh", "api"), { recursive: true });
-    writeFileSync(join(root, "gh", "api", path.replace(/[/?&=%]/g, "_")), JSON.stringify(body));
+    writeFileSync(join(root, "gh", "api", path.replace(/[/?&=%]/g, "_")), text);
   };
+  const api = (path: string, body: unknown) => raw(path, JSON.stringify(body));
+  /** Main at this commit, no data refresh running, and `open`, if any, the memo proposal still open. */
+  const settled = (sha: string, open = "") => { raw(`repos/${REPO}/commits/main`, sha); raw(`repos/${REPO}/actions/workflows/refresh.yml/runs?per_page=30`, "0"); raw(`repos/${REPO}/pulls?state=open&per_page=100`, open); };
   const artifact = (runId: number, name: string, files: Record<string, unknown>) => {
     const into = join(root, "gh", "artifacts", String(runId), name);
     mkdirSync(into, { recursive: true });
@@ -51,7 +55,7 @@ exit 1
         artifacts: r.artifacts.map((name, n) => ({ id: r.id * 100 + n, name, expired: false, workflow_run: { id: r.id } })) });
     }
   };
-  return { bin, api, artifact, runs };
+  return { bin, api, settled, artifact, runs };
 }
 
 /** Thirty-five days before the month: GitHub re-runs a run up to 30 days after it was created, under that date. */
@@ -62,11 +66,12 @@ function windowStartOf(month: string): string {
 
 const CLOCK = join(process.cwd(), "tests/helpers/fixedClock.mjs");
 
-export function runStep(root: string, bin: string, step: string[], env: Record<string, string> = {}) {
+/** `cwd`: the checkout the step runs in, this one unless given. The code is always this one's. */
+export function runStep(root: string, bin: string, step: string[], env: Record<string, string> = {}, cwd = process.cwd()) {
   const out = spawnSync(process.execPath, ["--conditions=react-server", "--import", "tsx", "--import", CLOCK, ...(env.FETCH_MOCK ? ["--import", env.FETCH_MOCK] : []),
-    "scripts/memos/run.ts", ...step], {
-    encoding: "utf8", timeout: 120_000,
-    env: { NODE_ENV: "test", FAKE_NOW: new Date(CLOCK_NOW).toISOString(), PATH: `${bin}:${process.env.PATH}`, HOME: root, MEMO_LANE_DIR: join(root, "lane"), GITHUB_OUTPUT: join(root, "output"),
+    join(process.cwd(), "scripts/memos/run.ts"), ...step], {
+    cwd, encoding: "utf8", timeout: 120_000,
+    env: { NODE_ENV: "test", TSX_TSCONFIG_PATH: join(process.cwd(), "tsconfig.json"), FAKE_NOW: new Date(CLOCK_NOW).toISOString(), PATH: `${bin}:${process.env.PATH}`, HOME: root, MEMO_LANE_DIR: join(root, "lane"), GITHUB_OUTPUT: join(root, "output"),
       GITHUB_STEP_SUMMARY: join(root, "summary"), GITHUB_REPOSITORY: REPO, GITHUB_RUN_ID: "400", GITHUB_RUN_ATTEMPT: "1", ...env },
   });
   const read = (name: string) => { try { return readFileSync(join(root, name), "utf8"); } catch { return ""; } };

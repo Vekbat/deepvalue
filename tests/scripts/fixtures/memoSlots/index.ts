@@ -39,10 +39,11 @@ export function says(text: string, e: MemoEvidence = AMAT, issuer?: { ticker: st
 
 /**
  * What became of an edit that says something wrong: "refused", the memo fails; "deleted", code took the sentence out
- * instead and recorded it, and every sentence left is one the reviewed draft had; "kept", the edit stands.
+ * instead and says so, and every sentence left is one the reviewed draft had; "kept", the edit stands. A memo that is not
+ * refused is still only ever held for a person to read (memoHeld.test.ts).
  */
-export function wrongEdit(reviewed: Pick<SlotResult, "sentences">, after: Pick<EditedResult, "ok" | "sentences" | "automatic">): "refused" | "deleted" | "kept" {
+export function wrongEdit(reviewed: Pick<SlotResult, "sentences">, after: Pick<EditedResult, "ok" | "sentences" | "changes">): "refused" | "deleted" | "kept" {
   if (!after.ok) return "refused";
   const had = new Set(reviewed.sentences.map((s) => s.rendered));
-  return after.automatic.length > 0 && after.sentences.every((s) => had.has(s.rendered)) ? "deleted" : "kept";
+  return after.changes.some((c) => c.code) && after.sentences.every((s) => had.has(s.rendered)) ? "deleted" : "kept";
 }

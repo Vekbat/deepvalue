@@ -9,20 +9,20 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { ALLOWED_PATHS, BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "../../scripts/memos/allowed.mjs";
+import { ALLOWED_PATHS, BRIEFS, HISTORICAL_MEMOS, memoDigest, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "../../scripts/memos/allowed.mjs";
 import * as SET from "../../src/workspace/memoSet";
 import { actualCost, affordable, allowance, draftCeiling, reviewCeiling, upCents } from "../../scripts/memos/budget";
 import { LedgerError, ledgerName, mayHaveSpent, PAID_STEPS, readLedger, settleName, windowStart, type LaneJob, type LedgerRun } from "../../scripts/memos/ledger";
 import { dollars, DRAFTER_MODEL, reviewerPrice, VERIFIED_PRICES } from "../../scripts/memos/config";
-import { plan } from "../../scripts/memos/lane";
 import { resultSummary, statusReport } from "../../scripts/memos/status";
 import type { LaneResult } from "../../scripts/memos/lane";
+import type { Memo } from "../../src/ai/memo";
+import type { Cleared } from "../../src/workspace/slotMemo";
 import { controls, MEMO_AI_SWITCH, paidAI } from "../../scripts/refresh/policy";
 import { listPrice } from "../../src/ai/spend";
-import { MemoSchema } from "../../src/ai/memo";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { VERDICT_JSON_SCHEMA } from "../../scripts/memos/review";
-import { config, KEYS, NAMES, SAVED, staleList, usage } from "../helpers/memoLane";
+import { SLOT_MEMO_FORM, SLOT_VERDICT_FORM } from "../../scripts/memos/slotPrompt";
+import { config, laneplan, SAVED, staleList, usage } from "../helpers/memoLane";
+import { proposer } from "../helpers/memoPropose";
 import { expectKeysScoped } from "../helpers/workflowSecrets";
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -37,13 +37,17 @@ const historical = JSON.stringify(SAVED, null, 1) + "\n";
 const briefsBefore = readFileSync(BRIEFS, "utf8");
 type Records = Record<string, Record<string, unknown>>;
 const format = (records: unknown) => JSON.stringify(records, null, 1) + "\n";
-/** A complete rewritten record for `ticker`, on its historical evidence moved to another close. */
+/** A complete rewritten record for `ticker`, on its historical evidence moved to another close, with one figure in a slot. */
 function record(ticker: string, close = "Dec 18, 2026", savedOn = "2026-12-19"): Record<string, unknown> {
   const evidence = SAVED[ticker]!.evidence.replace("Dec 11, 2026", close);
   const digest = sha(evidence);
-  return { digest, savedOn, model: "Claude Sonnet 5.5", reviewedBy: "Astra 6.3", reviewDigest: sha("review " + ticker + close),
-    evidence, memo: SAVED[ticker]!.memo, basis: { digest, company: ticker } };
+  const headline = (figure: string) => `${ticker} trades at ${figure} a share.`;
+  const memo = { ...SAVED[ticker]!.memo, headline: headline("$190.20") }, keyed = { evidence: sha("slots " + digest).slice(0, 16) };
+  return { digest, savedOn, model: "Claude Sonnet 5.6", reviewedBy: "Astra 6.3", reviewDigest: sha("review " + ticker + close),
+    evidence, memo, basis: { digest, company: ticker },
+    slots: { keyed, text: { ...SAVED[ticker]!.memo, headline: headline("{price}") }, figures: { price: { text: "$190.20", label: "Share price", source: { kind: "quote", date: close } } }, written: memoDigest(memo as Memo, keyed) } };
 }
+type Slotted = { memo: { headline: string }; slots: { written: string; cleared?: Cleared; keyed: { evidence: string }; text: { headline: string }; figures: Record<string, { text: string; label: string; source?: object }> } };
 /** The rewritten set after this run rewrote TICKERS, on top of `earlier`, and the index re-pinned. */
 function rewritten(edit: (records: Records) => void = () => undefined, earlier: Records = {}) {
   const next: Records = {};
@@ -57,6 +61,15 @@ function rewritten(edit: (records: Records) => void = () => undefined, earlier: 
   for (const ticker of TICKERS) briefs[ticker] = { digest: next[ticker]!.digest, reviewDigest: next[ticker]!.reviewDigest };
   return { memoSet, briefs: JSON.stringify(briefs, null, 2) + "\n" };
 }
+
+/** What a run that may publish says of its test faults: code caught its three, and the reviewer the obvious ones. */
+const caught = (faults: (f: { kind: string; caught: boolean | null; reviewed: boolean }[]) => void = () => undefined) => {
+  const of = (kind: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${kind}-${i + 1}`, kind, ticker: "KO", about: "a wrong claim", caught: true as boolean | null, reviewed: true, how: "deleted s1.p1.1" }));
+  const all = [...of("obvious", 3), ...of("subtle", 5)];
+  all[4]!.caught = null;
+  faults(all);
+  return { decision: "publish", held: [], codeFaults: ["figure", "comparison", "advice"].map((fault) => ({ fault, ticker: "KO", caught: true })), faults: all };
+};
 
 describe("memo lane: the proposal guard", () => {
   it("names the files the memo system serves, and never the historical set", () => {
@@ -78,8 +91,10 @@ describe("memo lane: the proposal guard", () => {
     expect(checkRewritten(historical, format(earlier), memoSet, TICKERS)).toEqual(TICKERS);
     expect(Object.keys(JSON.parse(memoSet))).toEqual(["AAPL", "ABBV", "ABT"]);
     // On the evidence of the earlier rewrite it replaces, not the historical memo's.
-    const same = rewritten((r) => { r.AAPL = { ...earlier.AAPL!, savedOn: "2026-12-19", reviewDigest: sha("again") }; }, earlier).memoSet;
-    expect(() => checkRewritten(historical, format(earlier), same, TICKERS)).toThrow(/AAPL's new memo is on the evidence of the memo it replaces/);
+    const again = (slots: (s: Slotted["slots"]) => void) => rewritten((r) => { r.AAPL = { ...structuredClone(earlier.AAPL!), savedOn: "2026-12-19", reviewDigest: sha("again") }; slots((r.AAPL as unknown as Slotted).slots); }, earlier).memoSet;
+    expect(() => checkRewritten(historical, format(earlier), again(() => {}), TICKERS)).toThrow(/AAPL's new memo is on the evidence of the memo it replaces/);
+    // The same facts with other figures or sources behind the slots are other evidence.
+    expect(checkRewritten(historical, format(earlier), again((x) => { x.keyed.evidence = sha("other slots").slice(0, 16); x.written = memoDigest(earlier.AAPL!.memo as Memo, x.keyed); }), TICKERS)).toEqual(TICKERS);
     // An earlier rewrite this run did not redo stays exactly as it was, and stays in the set.
     expect(() => checkRewritten(historical, format(earlier), rewritten((r) => { r.ABT!.savedOn = "2026-12-19"; }, earlier).memoSet, TICKERS))
       .toThrow(/ABT was not rewritten/);
@@ -94,14 +109,20 @@ describe("memo lane: the proposal guard", () => {
     ["a basis bound to other evidence", (r: Records) => { r.AAPL!.basis = { digest: "0".repeat(64) }; }, /basis is not bound/],
     ["no reviewer", (r: Records) => { r.AAPL!.reviewedBy = ""; }, /attribution/],
     ["an issuer with no historical memo", (r: Records) => { r.ZZZZ = r.AAPL!; }, /gains, loses or reorders/],
+    ["a plain-text memo, with no figure's source", (r: Records) => { delete r.AAPL!.slots; }, /does not have exactly/],
+    ["a figure its slot does not give", (r: Records) => { (r.AAPL as unknown as Slotted).memo.headline = "AAPL trades at $90.20 a share."; }, /AAPL's figures and sources are not those of its text/],
+    ["a figure with no source", (r: Records) => { delete (r.AAPL as unknown as Slotted).slots.figures.price!.source; }, /figures and sources/],
+    ["a slot that names no figure", (r: Records) => { (r.AAPL as unknown as Slotted).slots.text.headline = "AAPL trades at {spot} a share."; }, /figures and sources/],
+    ["a figure no slot names", (r: Records) => { (r.AAPL as unknown as Slotted).slots.figures.spare = { text: "$1", label: "Spare", source: { kind: "quote" } }; }, /figures and sources/],
     ["issuers out of the historical order", (r: Records) => { const a = r.AAPL!; delete r.AAPL; r.AAPL = a; }, /gains, loses or reorders/],
   ])("refuses %s", (_, edit, reason) => {
     expect(() => checkRewritten(historical, null, rewritten(edit).memoSet, TICKERS)).toThrow(reason);
   });
 
   it("refuses a memo on the evidence it replaces, a reformatted file, an unrewritten issuer and a base it cannot read", () => {
-    const same = { AAPL: { ...SAVED.AAPL!, savedOn: "2026-12-19", reviewedBy: "Astra 6.3", basis: { digest: SAVED.AAPL!.digest } } };
-    expect(() => checkRewritten(historical, null, format(same), ["AAPL"])).toThrow(/evidence of the memo it replaces/);
+    // A slot memo may stand on the same facts as the plain-text memo it replaces: that one named no figure's source.
+    const facts = { AAPL: { ...record("AAPL"), digest: SAVED.AAPL!.digest, evidence: SAVED.AAPL!.evidence, basis: { digest: SAVED.AAPL!.digest } } };
+    expect(checkRewritten(historical, null, format(facts), ["AAPL"])).toEqual(["AAPL"]);
     expect(() => checkRewritten(historical, null, JSON.stringify(JSON.parse(rewritten().memoSet), null, 2) + "\n", TICKERS)).toThrow(/own format/);
     expect(() => checkRewritten(historical, null, rewritten().memoSet, ["AAPL"])).toThrow(/gains, loses or reorders/);
     expect(() => checkRewritten(historical, null, format({}), TICKERS)).toThrow(/gains, loses or reorders/);
@@ -135,7 +156,7 @@ describe("memo lane: the proposal guard", () => {
     expect(() => checkPaths("", "")).toThrow(/changes nothing/);
   });
 
-  function scratchProposal() {
+  function scratchProposal(edit?: (records: Records) => void) {
     const repo = mkdtempSync(join(tmpdir(), "memo-guard-"));
     onTestFinished(() => rmSync(repo, { recursive: true, force: true }));
     const git = (...args: string[]) => {
@@ -151,7 +172,7 @@ describe("memo lane: the proposal guard", () => {
     }
     git("add", "-A");
     git("commit", "-qm", "base");
-    const { memoSet, briefs } = rewritten();
+    const { memoSet, briefs } = rewritten(edit);
     writeFileSync(join(repo, REWRITTEN_MEMOS), memoSet);
     writeFileSync(join(repo, BRIEFS), briefs);
     return { repo, git, memoSet };
@@ -165,61 +186,17 @@ describe("memo lane: the proposal guard", () => {
     git("remote", "add", "origin", at("remote.git"));
     git("add", "src");
     const base = git("rev-parse", "HEAD").trim(), tree = git("write-tree").trim(), patch = git("diff", "--cached", "--binary");
-    const result = JSON.stringify({ decision: "publish", records: JSON.parse(memoSet), spend: { total: 1, reviews: 0.8, drafts: 0.2 },
-      planted: ["advice", "comparison", "figure"].map(fault => ({ fault, code: "caught", reviewer: "reject", reviewerCaught: true })),
-      memos: TICKERS.map(ticker => ({ ticker, outcome: "rewritten" })), review: { batch: "batch_77", collected: { run: "200", attempt: "1" } } });
-    mkdirSync(at("proposal"));
-    writeFileSync(at("proposal/result.json"), result);
-    writeFileSync(at("proposal/memo.patch"), patch);
-    writeFileSync(at("gh"), `#!/usr/bin/env node
-const fs = require("node:fs");
-const path = process.argv[3].replace("repos/Vekbat/deepvalue/", "");
-if (path === "commits/main") console.log(JSON.stringify({ sha: process.env.BASE }));
-else if (path.startsWith("pulls?") && path.endsWith("&page=1")) console.log(JSON.stringify(Array(100).fill({ head: { ref: "other" } })));
-else if (path.startsWith("pulls?") && path.endsWith("&page=2")) console.log(JSON.stringify(process.env.OPEN ? [{ head: { ref: "memos/open" }, user: { login: "github-actions[bot]" } }] : []));
-else if (path.startsWith("git/ref/heads/")) process.exit(1);
-else if (path === "pulls" && !fs.existsSync("settle/settle.json")) {
-  fs.writeFileSync("pull.json", fs.readFileSync(0));
-  console.log(JSON.stringify({ number: 42, html_url: "https://example.invalid/pr" }));
-} else if (path === "actions/workflows/ci.yml/dispatches" && fs.existsSync("settle/settle.json")) {
-  fs.writeFileSync("dispatch.json", fs.readFileSync(0));
-  if (process.env.SCENARIO === "dispatch failure") process.exit(1);
-} else if (path === "actions/workflows/memos.yml") console.log(JSON.stringify({ state: "active" }));
-else if (path === "actions/variables/DEEPVALUE_MEMO_AI") console.log(JSON.stringify({ name: "DEEPVALUE_MEMO_AI", value: "true" }));
-else if (path === "actions/variables/DEEPVALUE_STOP") {
-  const stopped = process.env.SCENARIO === "stopped" && fs.existsSync("run.json");
-  console.log(JSON.stringify({ name: "DEEPVALUE_STOP", value: String(stopped) }));
-} else if (path.startsWith("actions/workflows/ci.yml/runs?event=pull_request&head_sha=") && fs.existsSync("dispatch.json")) {
-  // The pull request's own CI run, held for approval, beside a fork's held run at the same commit, which is newer.
-  const head_sha = path.split("head_sha=")[1].split("&")[0], head_branch = JSON.parse(fs.readFileSync("pull.json")).head;
-  const repo = { full_name: "Vekbat/deepvalue" };
-  const run = { id: 77, event: "pull_request", path: ".github/workflows/ci.yml", head_sha, head_branch, repository: repo, head_repository: repo,
-    pull_requests: [{ number: 42, head: { ref: head_branch, sha: head_sha }, base: { ref: "main", sha: process.env.BASE } }],
-    triggering_actor: { login: "github-actions[bot]" }, actor: { login: "github-actions[bot]" }, status: "completed", conclusion: "action_required", run_attempt: 1, html_url: "https://example.invalid/runs/77" };
-  fs.writeFileSync("run.json", JSON.stringify(run));
-  console.log(JSON.stringify({ workflow_runs: [{ ...run, id: 78, head_repository: { full_name: "fork/deepvalue" }, actor: { login: "fork" } }, run] }));
-} else if (path === "actions/runs/77") console.log(fs.readFileSync("run.json", "utf8"));
-else if (path === "pulls/42") {
-  const run = JSON.parse(fs.readFileSync("run.json"));
-  console.log(JSON.stringify({ ...run.pull_requests[0], user: run.actor, state: "open", draft: false,
-    head: { ...run.pull_requests[0].head, repo: run.repository } }));
-} else if (path === "actions/runs/77/approve" && !fs.existsSync("approved.json")) {
-  if (process.env.SCENARIO === "refused") { console.error("gh: Forbidden (HTTP 403)"); process.exit(1); }
-  fs.writeFileSync("approved.json", fs.readFileSync(0));
-}
-else process.exit(2);
-`, { mode: 0o700 });
+    const long = Array.from({ length: 60 }, (_, n) => ({ ticker: "T" + n, outcome: "failed", detail: ["draft: checks: @someone said [go](https://example.invalid) " + "x".repeat(900)] }));
+    // Every fault the run asked, subtle ones first, each rewritten at length in words code cannot read.
+    const unread = caught((all) => { all.reverse(); for (const f of all) Object.assign(f, { caught: null, how: "rewrote s1.p1.1 as " + "word ".repeat(300) }); });
+    const result = JSON.stringify({ ...unread, records: JSON.parse(memoSet), spend: { total: 1, reviews: 0.8, drafts: 0.2 }, notes: ["8 of 12 drafts failed."],
+      memos: [...TICKERS.map(ticker => ({ ticker, outcome: "rewritten", detail: [], changes: ["section 1: deleted \"It leads.\" (why)"] })), ...long, { ticker: "COP", outcome: "excluded", detail: ["left out by hand: a wrong claim"] }], review: { batch: "batch_77", collected: { run: "200", attempt: "1" } } });
     const settled = { run: 200, attempt: 1, batch: "batch_77" };
     const settle = settleName("2026-12", "400", "1", settled, 100), snapshot = "c".repeat(64);
-    const propose = (open: string) => spawnSync(process.execPath, [join(process.cwd(), "scripts/memos/propose.mjs")], {
-      cwd: repo, encoding: "utf8", env: { NODE_ENV: "test", PATH: repo + ":" + process.env.PATH, TMPDIR: repo, HOME: repo, GIT_CONFIG_NOSYSTEM: "1",
-        GIT_ALLOW_PROTOCOL: "file", OPEN: open, GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "Vekbat/deepvalue",
-        GITHUB_REF: "refs/heads/main", GITHUB_EVENT_NAME: "schedule", GITHUB_RUN_ID: "400", GITHUB_RUN_ATTEMPT: "1", GITHUB_SHA: base,
-        DEEPVALUE_MEMO_AI: "true", DEEPVALUE_STOP: "false", SCENARIO: scenario, GITHUB_STEP_SUMMARY: at("summary"), RUNNER_TEMP: repo, BASE: base, TREE: tree, SNAPSHOT: snapshot, PATCH: sha(patch), RESULT: sha(result),
-        SETTLE: settle, GITHUB_OUTPUT: at("out") } });
-    expect(propose("yes").stderr).toContain("A memo proposal is already open");
+    const propose = proposer(repo, { base, tree, snapshot, patch, result, event: "schedule", settle });
+    expect(propose({ open: "yes" }).stderr).toContain("A memo proposal is already open");
     expect(existsSync(at("settle/settle.json"))).toBe(false);
-    const done = propose("");
+    const done = propose({ scenario });
     expect(done.status, done.stderr).toBe(scenario === "success" ? 0 : 1);
     const json = (path: string) => JSON.parse(readFileSync(at(path), "utf8"));
     const branch = "memos/2026-12-19-" + tree.slice(0, 16);
@@ -227,6 +204,17 @@ else process.exit(2);
     expect(git("rev-parse", head + "^{tree}").trim()).toBe(tree);
     expect(git("rev-parse", head + "^").trim()).toBe(base);
     expect(json("pull.json")).toMatchObject({ head: branch, base: "main" });
+    // What it says of the memos it leaves out names nobody, links nowhere and is cut short, whatever a model wrote.
+    const { body } = json("pull.json") as { body: string };
+    expect(body).toContain("- AAPL: section 1: deleted \"It leads.\" (why)");
+    expect(body).toContain("- T0 (failed): draft: checks: (at)someone said (go)(https://example.invalid) x");
+    expect(body).toMatch(/- and \d+ more, in the run's summary\n\nLeft out by hand:\n\n- COP: left out by hand: a wrong claim/);
+    // The faults nobody has judged come first: whoever merges has to read them.
+    expect(body.split("\n\n")[1]).toMatch(/^\*\*Before merging, read these 8 reviewer test fault\(s\) by hand\.\*\*/);
+    expect(body.split("\n\n")[2]!.split("\n").map((line) => /^- (\S+) on /.exec(line)![1])).toEqual(["obvious-3", "obvious-2", "obvious-1", "subtle-5", "subtle-4", "subtle-3", "subtle-2", "subtle-1"]);
+    expect(body).toContain('run the memo lane with mode "exclude" and run 400');
+    expect(body).not.toMatch(/@|\[/);
+    expect(body.length).toBeLessThan(25_000);
     expect(json("dispatch.json")).toEqual({ ref: branch, inputs: { snapshot, tree } });
     expect(json("settle/settle.json")).toEqual({ name: settle, settled, cents: 100, note: "collected and proposed in https://example.invalid/pr" });
     expect(readFileSync(at("out"), "utf8")).toBe(`pr=https://example.invalid/pr\nhead=${head}\nsettle=${settle}\n`);
@@ -244,6 +232,71 @@ else process.exit(2);
     expect(json("run.json")).toMatchObject({ head_sha: head, head_branch: branch });
     expect(done.stdout).toContain("Approved CI run https://example.invalid/runs/77 for " + head + " in https://example.invalid/pr.");
   }, 30_000);
+
+  /** AAPL's memo with its headline cut after it was written, and, if given, a person's clearing of that text. */
+  const cut = (cleared?: (digest: string) => Partial<Cleared>) => (records: Records) => {
+    const { memo, slots } = records.AAPL as unknown as Slotted, headline = "Even so, " + memo.headline;
+    memo.headline = headline;
+    slots.text.headline = "Even so, " + slots.text.headline;
+    if (cleared) slots.cleared = { by: "a-person", at: "2026-12-19T09:30:00.000Z", run: "400", ...cleared(memoDigest(memo as unknown as Memo, slots.keyed as never)) } as Cleared;
+  };
+  it("refuses a memo that is not as it was written, unless a person cleared exactly that text", () => {
+    const check = (edit: (r: Records) => void) => () => checkRewritten(historical, null, rewritten(edit).memoSet, TICKERS);
+    expect(check(cut((memo) => ({ memo })))()).toEqual(TICKERS);
+    expect(check(cut())).toThrow(/AAPL: it is not the text its writer wrote, and nobody has read and cleared it/);
+    for (const other of [{ memo: "0".repeat(64) }, { by: "" }, { by: "github-actions[bot]" }, { by: null as never }, { run: 400 as never }, { at: ["2026-12-19T09:30:00.000Z"] as never }, { at: undefined }, { at: "yesterday" }, { run: "" }, { run: "x1" }, { note: "more" }]) expect(check(cut((memo) => ({ memo, ...other }))), JSON.stringify(other)).toThrow(/AAPL: it is not the text that was read and cleared/);
+    expect(check((r) => { cut((memo) => ({ memo }))(r); (r.AAPL as unknown as { slots: { cleared: unknown } }).slots.cleared = null; })).toThrow(/not the text that was read and cleared/);
+    // Nor one changed again after it was cleared, nor one that no longer says what it was written as.
+    expect(check((r) => { cut((memo) => ({ memo }))(r); const { memo, slots } = r.AAPL as unknown as Slotted; memo.headline += " Buy."; slots.text.headline += " Buy."; })).toThrow(/not the text that was read and cleared/);
+    expect(check((r) => { delete (r.AAPL as unknown as { slots: { written?: string } }).slots.written; })).toThrow(/figures and sources/);
+  });
+
+  it("proposes a cleared memo by name and says in full what is still held, in the pull request or, if it is too long, where to read it", () => {
+    const run = (edit: (r: Records) => void, over: object) => {
+      const { repo, git, memoSet } = scratchProposal(edit), at = (path: string) => join(repo, path);
+      git("init", "-q", "--bare", "remote.git");
+      git("remote", "add", "origin", at("remote.git"));
+      git("add", "src");
+      const base = git("rev-parse", "HEAD").trim(), tree = git("write-tree").trim(), patch = git("diff", "--cached", "--binary");
+      const result = { ...caught((all) => { for (const f of all) f.caught = true; }), records: JSON.parse(memoSet), spend: { total: 1, reviews: 0.8, drafts: 0.2 }, review: { batch: "batch_1", collected: null },
+        memos: [...TICKERS.map((ticker) => ({ ticker, outcome: "rewritten", detail: [] })), { ticker: "ABT", outcome: "held", detail: ["held for a person to read"] }, { ticker: "KO", outcome: "failed", detail: ["draft: checks"] }], ...over };
+      const done = proposer(repo, { base, tree, snapshot: "c".repeat(64), patch, result: JSON.stringify(result) })();
+      return { done, body: existsSync(at("pull.json")) ? (JSON.parse(readFileSync(at("pull.json"), "utf8")) as { body: string }).body : null };
+    };
+    const right = cut((memo) => ({ memo })), clearing = ((rewritten(right).memoSet && JSON.parse(rewritten(right).memoSet)) as Record<string, Slotted>).AAPL!.slots.cleared!;
+    const reproposed = { run: "300", attempt: "1", planned: { run: "300", attempt: "1" }, excluded: {}, cleared: { AAPL: clearing } };
+    const reading = (words: string) => [{ ticker: "ABT", memo: "d".repeat(64), report: `### ABT: Abbott\n\n- Before: ${words}\n- After: nothing, the sentence is gone.` }];
+    const score = { answers: {}, last: { caught: 9, missed: 2, unread: 9, of: 20, alarm: false }, alarms: 0 };
+    const good = run(right, { reproposed, reading: reading("The @price holds."), history: { waiting: {}, score } });
+    expect(good.done.status, good.done.stderr).toBe(0);
+    expect(good.body).toMatch(/^\*\*Accepted 2, held for reading 1, failed 1, rejected 0\.\*\* Memo lane run /);
+    expect(good.body).toContain("These are the memos of run 300, proposed again with AAPL, which a person has read. This run made no API call.");
+    expect(good.body).toContain("Held before, and in this pull request because a person read them:\n\n- AAPL: read and cleared by a-person on 2026-12-19 09:30 UTC, run 400");
+    expect(good.body).toContain("**Held for a person to read, and not in this pull request: ABT.**");
+    expect(good.body).toContain('merge or close this, then run the memo lane with mode "clear", run 400 and their tickers');
+    expect(good.body!.endsWith("### ABT: Abbott\n\n- Before: The (at)price holds.\n- After: nothing, the sentence is gone.")).toBe(true);
+    // No alarm, and too few caught to do without reading the unread ones: the owner is asked to, as in the run's summary.
+    expect(good.body).toContain("Read those 9 by hand: unless at least 3 of them were caught, read every memo proposed this month by hand.");
+    // Too long for a pull request: said, counted, and never cut short.
+    const long = run(right, { reproposed, reading: reading("Word ".repeat(13_000)) });
+    expect(long.body).toMatch(/^\*\*Accepted 2, held for reading 1/);
+    expect(long.body).toContain("Each one's edits and whole text are too long for this page: read them at https://github.com/Vekbat/deepvalue/actions/runs/400, or in held-memos.md in that run's artifact memo-result-400-1.");
+    expect(long.body).not.toContain("Word Word");
+    // The patch, its records and the run's result must tell one story, or nothing is pushed.
+    const cases: [string, (r: Records) => void, object, RegExp][] = [
+      ["a held memo in the patch", right, { reproposed, reading: [{ ...reading("x")[0]!, ticker: "ABBV" }] }, /ABBV is held for a person to read, and is in the patch/],
+      ["a clearing the run does not know of", right, {}, /AAPL's record and the run's result do not agree on who cleared it/],
+      ["a clearing by someone else", right, { reproposed: { ...reproposed, cleared: { AAPL: { ...clearing, by: "someone" } } } }, /do not agree on who cleared it/],
+      ["a memo that needed none", () => undefined, { reproposed }, /do not agree on who cleared it/],
+      ["an edited memo nobody cleared", cut(), {}, /AAPL: it is not the text its writer wrote, and nobody has read and cleared it/],
+    ];
+    for (const [name, edit, over, reason] of cases) {
+      const { done, body } = run(edit, over);
+      expect(done.status, name).toBe(1);
+      expect(done.stderr, name).toMatch(reason);
+      expect(body, name).toBeNull();
+    }
+  }, 60_000);
 
   it("refuses, through git, a real patch that also touches the historical set or a workflow", () => {
     const { repo, git } = scratchProposal();
@@ -268,16 +321,16 @@ describe("memo lane: the spending guard", () => {
     expect(listPrice("claude-sonnet-5-6")).toMatchObject({ input: 2, output: 10 });
     expect(listPrice("gpt-6.3-astra")).toBeNull();
     expect(listPrice("constructor")).toBeNull();
-    // 1,000 bytes in, plus the schema and framing, at $2 and 16,000 tokens out at $10 per million, halved.
+    // 1,000 bytes in, plus the schema and framing, at $2 and 6,980 tokens out at $10 per million, halved.
     const schema = (value: unknown) => Buffer.byteLength(JSON.stringify(value)) + 1000;
-    expect(cfg.drafter.overheadTokens).toBe(schema(zodOutputFormat(MemoSchema).schema));
-    expect(cfg.reviewer.overheadTokens).toBe(schema(VERDICT_JSON_SCHEMA));
+    expect(cfg.drafter.overheadTokens).toBe(schema(SLOT_MEMO_FORM.schema));
+    expect(cfg.reviewer.overheadTokens).toBe(schema(SLOT_VERDICT_FORM.schema));
     expect(cfg.drafter.overheadTokens).toBeGreaterThan(1500);
-    expect(draftCeiling(cfg.drafter, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.drafter.overheadTokens) * 2 + 16000 * 10) / 1e6 / 2, 12);
+    expect(draftCeiling(cfg.drafter, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.drafter.overheadTokens) * 2 + 6980 * 10) / 1e6 / 2, 12);
     expect(draftCeiling({ ...cfg.drafter, price: null }, "", "")).toBe(Infinity);
-    // The reviewer's reservation uses its whole 25,000-token output limit, reasoning included.
-    expect(cfg.reviewer.maxOutputTokens).toBe(25_000);
-    expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.reviewer.overheadTokens) * 4 + 25000 * 20) / 1e6, 12);
+    // The reviewer's reservation uses its whole 4,000-token output limit, reasoning included.
+    expect(cfg.reviewer.maxOutputTokens).toBe(4_000);
+    expect(reviewCeiling(cfg.reviewer, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.reviewer.overheadTokens) * 4 + 4000 * 20) / 1e6, 12);
     // Sonnet 5.6 bills a cache read at $0.10 a million, 5% of its input price, not a tenth (re-review): as configured
     // and as the fallback for a price without cache multiples.
     expect(cfg.drafter.price!.cache).toEqual({ read: 0.05, write: 1.25 });
@@ -295,7 +348,7 @@ describe("memo lane: the spending guard", () => {
     expect(dollars(undefined, 60)).toBe(60);
     expect(dollars(" 75.50 ", 60)).toBe(75.5);
     for (const bad of ["1e9", "60 USD", "$60", "-1", "Infinity"]) expect(() => dollars(bad, 60)).toThrow();
-    expect(config()).toMatchObject({ runCap: 100, monthCap: 120, maxFailureShare: 0.2, pilot: false, maxMemos: 300 });
+    expect(config()).toMatchObject({ runCap: 100, monthCap: 100, pilot: false, maxMemos: 300 });
     expect(config({ DEEPVALUE_MEMO_RUN_CAP_USD: "25", DEEPVALUE_MEMO_MONTH_CAP_USD: "80" })).toMatchObject({ runCap: 25, monthCap: 80 });
   });
 
@@ -312,11 +365,11 @@ describe("memo lane: the spending guard", () => {
     expect(config().overrides).toEqual([]);
     expect(config({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:8/40" }).overrides).toEqual([]);
     expect(listPrice(DRAFTER_MODEL)).toMatchObject(VERIFIED_PRICES.drafterList);
-    // The verified price admits far fewer memos than the underpriced one would have.
-    const stale = staleList(Object.keys(SAVED).slice(0, 300));
-    const at = (cfg: ReturnType<typeof config>) => plan({ config: cfg, stale, historical: SAVED, names: NAMES, keys: KEYS, monthToDate: 0, openProposal: null, seed: "floor", month: "2026-12" });
-    expect(at(overridden).jobs.length).toBeGreaterThan(250);
-    expect(at(config()).jobs.length).toBeLessThan(160);
+    // Under the same cap, the verified price admits fewer memos than the underpriced one would have.
+    const at = (env: Record<string, string>) => laneplan(Object.keys(SAVED).slice(0, 60), { config: config({ DEEPVALUE_MEMO_RUN_CAP_USD: "20", ...env }) }).jobs.length;
+    const under = at({ DEEPVALUE_MEMO_REVIEWER_PRICE: "gpt-6.3-astra:4/2", DEEPVALUE_MEMO_PRICE_OVERRIDE: "true" }), verified = at({});
+    expect(verified).toBeGreaterThan(20);
+    expect(under).toBeGreaterThan(verified + 3);
   });
 
   it("allows the smaller of the run cap and what is left of the month, and fits items in order", () => {
@@ -489,16 +542,21 @@ describe("memo lane: the paid-AI switch", () => {
 // --- Status ---------------------------------------------------------------------------------------------------------
 
 const last: LaneResult = {
-  schema: 1, decision: "none", reasons: ["The reviewer approved the planted advice fault."],
+  schema: 1, decision: "none", reasons: ["No memo passed review and the checks."], held: [], notes: ["The reviewer missed, or did not review, one obvious test fault: obvious-2 (a flipped comparison)."],
   memos: [{ ticker: "ABBV", outcome: "rejected", detail: ["reviewer rejected: wrong | direction"] }, { ticker: "ACN", outcome: "deferred", detail: ["withheld"] }],
-  planted: [{ fault: "advice", ticker: "KO", code: "caught", reviewer: "approve", reviewerCaught: false }],
+  faults: [
+    { id: "obvious-1", kind: "obvious", ticker: "KO", about: "a wrong price", caught: true, reviewed: true, how: "rejected the memo, naming s1.p1.1" },
+    { id: "obvious-2", kind: "obvious", ticker: "KO", about: "a flipped comparison", caught: false, reviewed: true, how: "approved it" },
+    { id: "subtle-7", kind: "subtle", ticker: "MO", about: "a cause the evidence does not give", caught: null, reviewed: true, how: "rewrote s2.p1.1 as \"The price rests on growth.\"" },
+  ],
+  codeFaults: (["figure", "comparison", "advice"] as const).map((fault) => ({ fault, ticker: "KO", slotted: "", caught: true })),
   counts: { attempted: 2, rewritten: 0, rejected: 1, failed: 1, deferred: 1, pending: 0, dated: 4, withdrawn: 3 },
   spend: { drafts: 0.1, reviews: 0.25, total: 0.35, allowance: 60, usage: { drafts: usage(1, 1), reviews: usage(1, 1) }, unknown: { requests: 0, dollars: 0 } },
   reserved: 1.6,
   review: { mode: "batch", model: "gpt-6.3-astra", effort: "low", batch: "batch_abc", collected: null },
   rates: { reviewed: 1, reject: 1, redraft: 0.5 },
   reasoning: { reviews: 4, total: 9000, max: 4000 },
-  records: {},
+  records: {}, accepted: [],
 };
 
 describe("memo lane: status", () => {
@@ -509,24 +567,41 @@ describe("memo lane: status", () => {
       register: { schema: 1, asOf: "2026-12-18", issuers: [{ ticker: "ACN", held: { asOf: "2026-12-11", price: 1, value: 1, method: "dcf", gap: 0 }, events: [{ symbol: "ACN", event: citation }] }],
         releases: [{ ticker: "KO", symbol: "KO", event: { ...citation, items: ["2.02"] } }] },
       ledger: { dollars: 0.35, attempts: 1, entries: [] },
-      last, config: config({ DEEPVALUE_MEMO_AI: "false" }), keys: { anthropic: false, openai: true }, current: 497, month: "2026-12",
+      last, history: { score: { answers: { "subtle-7": null, "subtle-1": true }, last: null, alarms: 0 }, waiting: { AAPL: { runs: 3, outcome: "failed", reasons: ["draft: checks: a | b"] }, ACN: { runs: 1, outcome: "deferred", reasons: ["over the run's limit"] }, MSFT: { runs: 9, outcome: "failed", reasons: ["rewritten since"] } } },
+      config: config({ DEEPVALUE_MEMO_AI: "false" }), keys: { anthropic: false, openai: true }, current: 497, month: "2026-12",
     });
     expect(text).toContain("Paid AI: **off** (DEEPVALUE_MEMO_AI is not set to true)");
     expect(text).toContain("Anthropic missing, OpenAI present");
     expect(text).toContain("price $4.00 in / $20.00 out per million tokens");
-    expect(text).toContain("Caps: $100.00 a run, $120.00 a month.");
-    expect(text).toContain("Reviews: Astra 6.3 (gpt-6.3-astra), low effort, through OpenAI's Batch API, up to 25,000 output tokens");
+    expect(text).toContain("Caps: $100.00 a run, $100.00 a month.");
+    expect(text).toContain("Reviews: Astra 6.3 (gpt-6.3-astra), low effort, through OpenAI's Batch API, up to 4,000 output tokens");
     // What the pilot measures, from the last run's record.
     expect(text).toContain("Reviews: OpenAI Batch (batch_abc), gpt-6.3-astra at low effort.");
     expect(text).toContain("Reasoning tokens: 9,000 over 4 review(s), 2,250 on average, at most 4,000.");
     expect(text).toContain("Reject rate 100% of 1 reviewed draft(s); redraft rate 50%.");
-    expect(text).toContain("Actual $0.35 against $1.60 reserved for the first attempts (allowance $60.00).");
+    expect(text).toContain("Actual $0.35 against $1.60 reserved.");
     expect(text).toContain("$0.35 this month across 1 run attempt(s)");
     expect(text).toContain("Current: 497. Dated and still shown: 2. Withdrawn: 2. Not attached because the ticker now names another issuer: 1.");
     expect(text).toContain("attempted 2, rewritten 0, rejected 1, failed 1, deferred 1");
-    expect(text).toContain("advice on KO: code checks caught, reviewer approve (not caught)");
+    expect(text).toContain("Test faults: 1 of 2 obvious caught, 1 missed or not reviewed, 0 to be read by hand; 0 of 1 subtle caught, 0 missed or not reviewed, 1 to be read by hand.");
+    expect(text).toContain("**Missed:** obvious-2 on KO (a flipped comparison). The reviewer's answer: approved it.");
+    expect(text).toContain('**Read by hand:** subtle-7 on MO (a cause the evidence does not give). The reviewer rewrote s2.p1.1 as "The price rests on growth."');
+    expect(text).toContain("Code's own test faults: figure caught, comparison caught, advice caught.");
+    // Who waits, and the reviewer's score: only companies whose memo is still withdrawn.
+    expect(text).toContain("No full reviewer score yet: it takes four runs. This round so far: 1 caught of 2 asked, 1 to be read by hand, out of 20.");
+    expect(text).toContain("**Waiting more than 2 runs:** AAPL (3).");
+    expect(text).toContain("| AAPL | 3 | failed | draft: checks: a / b |");
+    expect(text).not.toContain("| MSFT |");
     expect(text).toContain("| ACN | 2026-12-11 | 8-K items 4.02 filed 2026-12-16 (SEC 0000000001-26-000001) |");
     expect(text).toContain("| KO | 8-K items 2.02 filed 2026-12-16 (SEC 0000000001-26-000001) |");
+  });
+
+  it("never bills a run for another's work: an exclusion and a collection spend nothing of their own", () => {
+    const at = (own: Partial<LaneResult>) => statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] }, ledger: { dollars: 0.35, attempts: 1, entries: [] }, last: { ...last, ...own }, config: config(), keys: null, month: "2026-12" });
+    const planned = { run: "300", attempt: "1" };
+    expect(at({})).toContain("Last run: $0.35 (drafts $0.10, reviews $0.25).");
+    expect(at({ reproposed: { run: "310", attempt: "1", planned, excluded: { ABBV: "thin" } } })).toContain("Last run: nothing of its own. It proposed run 310's memos again; what they cost, $0.35 (drafts $0.10, reviews $0.25), is run 300's bill.");
+    expect(at({ review: { ...last.review, collected: planned } })).toContain("Last run: nothing of its own. It collected run 300's reviews; what they cost, $0.35 (drafts $0.10, reviews $0.25), is run 300's bill.");
   });
 
   it("says plainly when the ledger cannot be read, the price is missing, or no run is on record", () => {
@@ -540,7 +615,7 @@ describe("memo lane: status", () => {
     expect(text).toContain("No memo lane run is on record.");
     const pilot = statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] },
       last: null, config: config({ DEEPVALUE_MEMO_PILOT: "true" }), keys: null, month: "2026-12" });
-    expect(pilot).toContain("Caps: $25.00 a run, $120.00 a month. **Pilot**: at most 25 memos a run.");
+    expect(pilot).toContain("Caps: $25.00 a run, $100.00 a month. **Pilot**: at most 25 memos a run.");
     expect(statusReport({ stale: staleList([]), register: { schema: 1, asOf: "x", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] }, last: null, config: null, keys: null, month: "2026-12" }))
       .toContain("A memo lane repository variable is malformed");
   });
@@ -550,6 +625,20 @@ describe("memo lane: status", () => {
     expect(text).toContain("**Memo lane: nothing published.**");
     expect(text).toContain("| ABBV | rejected | reviewer rejected: wrong / direction |");
     expect(text).not.toContain("| ACN |");
+  });
+
+  it("fits in an issue, however many companies wait and whatever their reasons say", () => {
+    const waiting = Object.fromEntries(Object.keys(SAVED).slice(0, 300).map((t) => [t, { runs: 1, outcome: "failed", reasons: ["draft: checks: " + "long ".repeat(200)] }]));
+    const text = statusReport({ stale: staleList([], Object.keys(waiting)), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] },
+      last, history: { waiting, score: { answers: {}, last: null, alarms: 0 } }, config: config(), keys: null, month: "2026-12" });
+    expect(text).toContain("(the first 40 of 300)");
+    expect(text.length).toBeLessThan(65_000);
+  });
+
+  it("repeats a model's words with nothing in them that GitHub acts on", () => {
+    // The marker is put together here, so that no file or diff of ours holds one.
+    const marker = "[" + "skip ci" + "]";
+    expect(plain("Ask @someone\n[here](https://example.invalid) <img src=x> `run` " + marker)).toBe("Ask (at)someone (here)(https://example.invalid) img src=x 'run' (skip ci)");
   });
 });
 
@@ -640,16 +729,47 @@ describe("memo lane: the workflow", () => {
     expect(workflow).toMatch(/workflow_run:\n {4}workflows: \["Refresh S&P 500 data"\]\n {4}types: \[completed\]\n {4}branches: \[main\]/);
     expect(readFileSync(".github/workflows/refresh.yml", "utf8")).toMatch(/^name: Refresh S&P 500 data$/m);
     expect(workflow).toMatch(/\npermissions: \{\}\n/);
-    expect(workflow).toContain("options: [status, rewrite, probe]");
+    expect(workflow).toContain("options: [status, rewrite, exclude, clear, probe]");
   });
 
   it("starts a probe by hand only, and never proposes from one", () => {
     // The lane job runs on a schedule without a mode; `inputs.mode` is set by a dispatch alone, and run.ts checks the event too.
-    expect(job("lane")).toContain("(github.event_name == 'workflow_dispatch' && (inputs.mode == 'rewrite' || inputs.mode == 'probe'))");
+    expect(job("lane")).toContain("(github.event_name == 'workflow_dispatch' && (inputs.mode == 'rewrite' || inputs.mode == 'exclude' || inputs.mode == 'clear' || inputs.mode == 'probe'))");
     expect(job("lane")).toContain("MEMO_MODE: ${{ inputs.mode }}");
     expect(job("propose")).toContain("inputs.mode != 'probe' && needs.lane.outputs.publish == 'true'");
     expect(readFileSync("scripts/memos/run.ts", "utf8")).toContain('byHand: env.GITHUB_EVENT_NAME === "workflow_dispatch"');
     expect(workflow.match(/== 'probe'/g)).toHaveLength(1);
+  });
+
+  it("proposes a run's memos again, without some or with some a person has read, by hand only and with no key, reserve or paid step", () => {
+    const lane = job("lane"), read = step(lane, "Read the memos to propose again, without some or with some a person has read");
+    // `inputs.mode` is set by a dispatch alone, and run.ts checks for a clearing that a person made it.
+    expect(read).toContain("if: steps.release.outputs.released == 'true' && (inputs.mode == 'exclude' || inputs.mode == 'clear')");
+    expect(read).toContain('run.ts "$MEMO_MODE"');
+    expect(read).not.toContain("secrets.");
+    // What a person typed reaches the step as text in its environment, never as part of a command.
+    expect(workflow.match(/\$\{\{ inputs\.(run|tickers|reason) \}\}/g)).toHaveLength(3);
+    for (const [name, input] of [["AGAIN_RUN", "run"], ["AGAIN_TICKERS", "tickers"], ["AGAIN_REASON", "reason"]]) expect(read).toContain(`${name}: \${{ inputs.${input} }}`);
+    // Every paid step follows the plan, and the plan follows the search for a batch, which these modes skip.
+    expect(step(lane, "Find a review batch an earlier run left running")).toContain("inputs.mode != 'exclude' && inputs.mode != 'clear'");
+    expect(step(lane, "Plan, and stop unless every switch, key, price and cap allows it")).toContain("if: steps.find.outputs.mode == 'plan'");
+    expect(step(lane, "Apply edits, re-check and decide")).toContain("steps.again.outputs.ready == 'true'");
+    // What a person reads to judge a held memo is kept with the run's record.
+    expect(step(lane, "Upload the lane's record for the status report")).toContain("memo-lane/held-memos.md");
+  });
+
+  it("holds the whole run when the finished set does not check or build, and tells assemble and the ledger which paid steps ran", () => {
+    const lane = job("lane"), check = step(lane, "Pin the new memos and check every memo"), hold = step(lane, "Hold the run, whose finished set failed");
+    expect(check).toMatch(/npm run memos:refresh\n\s+npm run memos:check\n\s+npm run build/);
+    expect(hold).toContain("steps.assemble.outputs.publish == 'true' && steps.patch.outcome != 'success'");
+    expect(hold).toContain("CHECK_STEP: ${{ steps.check.outcome }}");
+    // Its proposal is uploaded only from a patch that was checked, and its record after the hold.
+    expect(step(lane, "Upload the proposal")).toContain("if: steps.patch.outputs.tree != ''");
+    expect(lane.indexOf("- name: Hold the run")).toBeLessThan(lane.indexOf("- name: Upload the lane's record"));
+    for (const name of ["Apply edits, re-check and decide", "Record actual spend"]) {
+      expect(step(lane, name)).toContain("DRAFT_STEP: ${{ steps.draft.outcome }}");
+      expect(step(lane, name)).toContain("REVIEW_STEP: ${{ steps.review.outcome }}");
+    }
   });
 
   it("gives each job only what it needs", () => {
@@ -699,7 +819,7 @@ describe("memo lane: the workflow", () => {
       'import assert from "node:assert/strict";', 'import { execFileSync } from "node:child_process";', 'import { createHash } from "node:crypto";',
       'import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";', 'import { tmpdir } from "node:os";', 'import { join } from "node:path";',
       'import { setTimeout as sleep } from "node:timers/promises";', 'import { memoGuard, pullRequestCi } from "../refresh/publishControls.mjs";',
-      'import { BRIEFS, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten } from "./allowed.mjs";',
+      'import { againWords, BRIEFS, clearedBy, clearedIn, closeCall, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, plain } from "./allowed.mjs";',
     ]);
     // The shared approval of the pull request's own CI is plain Node too.
     expect(readFileSync("scripts/refresh/publishControls.mjs", "utf8").match(/^import .*$/gm)).toEqual(['import assert from "node:assert/strict";']);
@@ -707,18 +827,13 @@ describe("memo lane: the workflow", () => {
     expect(readFileSync("scripts/memos/allowed.mjs", "utf8").match(/^import .*$/gm)).toEqual(['import { createHash } from "node:crypto";']);
   });
 
-  it("refuses, before any git or network call, a result whose planted faults were not each rejected outright", () => {
+  it("refuses, before any git or network call, a result that a run must be held for", () => {
     const base = "a".repeat(40);
-    const planted = (over: Record<string, unknown> = {}) => [
-      { fault: "figure", ticker: "KO", code: "caught", reviewer: "reject", reviewerCaught: true },
-      { fault: "comparison", ticker: "PEP", code: "caught", reviewer: "reject", reviewerCaught: true },
-      { fault: "advice", ticker: "MO", code: "caught", reviewer: "reject", reviewerCaught: true, ...over },
-    ];
-    const attempt = (plants: unknown[], extra: { event?: string; review?: unknown; settle?: string; spend?: unknown } = {}) => {
+    const attempt = (over: object = {}, extra: { event?: string; review?: unknown; settle?: string } = {}) => {
       const temp = mkdtempSync(join(tmpdir(), "memo-propose-test-"));
       mkdirSync(join(temp, "proposal"));
-      const result = JSON.stringify({ decision: "publish", planted: plants, memos: [{ ticker: "AAPL", outcome: "rewritten", detail: [] }], ...(extra.spend ? { spend: extra.spend } : {}),
-        review: extra.review ?? { mode: "batch", model: "gpt-6.3-astra", effort: "low", batch: "batch_1", collected: null } });
+      const result = JSON.stringify({ ...caught(), memos: [{ ticker: "AAPL", outcome: "rewritten", detail: [] }],
+        review: extra.review ?? { mode: "batch", model: "gpt-6.3-astra", effort: "low", batch: "batch_1", collected: null }, ...over });
       writeFileSync(join(temp, "proposal", "result.json"), result);
       writeFileSync(join(temp, "proposal", "memo.patch"), "not a patch\n");
       // An empty PATH apart from node: git and gh cannot run, so the refusal must come before either.
@@ -727,32 +842,36 @@ describe("memo lane: the workflow", () => {
         GITHUB_RUN_ID: "400", GITHUB_RUN_ATTEMPT: "1", DEEPVALUE_MEMO_AI: "true", RUNNER_TEMP: temp, BASE: base, GITHUB_SHA: base, TREE: "b".repeat(40), SNAPSHOT: "c".repeat(64),
         PATCH: sha("not a patch\n"), RESULT: sha(result), ...(extra.settle === undefined ? {} : { SETTLE: extra.settle }) } });
     };
-    // The reviewer "fixed" the advice plant into other advice: edits never count.
-    const edited = attempt(planted({ reviewer: "edits", reviewerCaught: true }));
-    expect(edited.status).not.toBe(0);
-    expect(edited.stderr).toMatch(/A planted fault was not caught by the code checks and rejected outright by the reviewer/);
-    const twice = attempt([...planted().slice(0, 2), { ...planted()[0], ticker: "MO" }]);
-    expect(twice.stderr).toMatch(/did not plant exactly one fault of each type/);
-    expect(attempt(planted().slice(0, 2)).stderr).toMatch(/did not plant exactly one fault of each type/);
-    // With all three rejected outright it gets past the planted check, to the patch, and stops there (git is not on PATH).
-    const valid = attempt(planted());
-    expect(valid.status).not.toBe(0);
-    expect(valid.stderr).not.toMatch(/planted/);
-    expect(valid.stderr).toMatch(/ENOENT|spawnSync git/);
+    // It goes on past these checks, to the patch, and stops there: git is not on its PATH.
+    const goes = (out: ReturnType<typeof attempt>) => { expect(out.stderr).not.toMatch(/AssertionError/); expect(out.stderr).toMatch(/ENOENT|spawnSync git/); };
+    goes(attempt());
+    // One obvious fault missed, any number to be read by hand and any number of subtle ones missed are reported in the proposal.
+    goes(attempt(caught((f) => { f[0]!.caught = false; f[1]!.caught = null; for (const x of f.slice(3)) x.caught = false; })));
+    for (const [over, why] of [
+      [caught((f) => { f[0]!.caught = false; f[1]!.caught = false; }), /The reviewer missed, or did not review, two or more obvious test faults/],
+      [caught((f) => { f[0]!.caught = false; f[1]!.reviewed = false; }), /missed, or did not review, two or more/],
+      [caught((f) => { for (const x of f.slice(0, 2)) delete (x as { caught?: unknown }).caught; }), /missed, or did not review, two or more/],
+      [caught((f) => { f.splice(0, 1); }), /did not ask the reviewer about exactly three obvious test faults/],
+      [{ faults: undefined }, /exactly three obvious test faults/],
+      [{ held: ["The finished set failed memos:check."] }, /The run is held/], [{ held: undefined }, /The run is held/],
+      [{ codeFaults: caught().codeFaults.slice(1) }, /did not try exactly code's own three test faults/],
+      [{ codeFaults: caught().codeFaults.map((f, n) => ({ ...f, caught: n > 0 })) }, /The code checks let through one of their own test faults/],
+      [{ probe: null }, /A probe's memos are never proposed/], [{ decision: "none" }, /did not decide to publish/],
+      [{ memos: [{ ticker: "AAPL", outcome: "excluded", detail: [] }] }, /No rewritten memo/],
+    ] as const) expect(attempt(over).stderr).toMatch(why);
 
     // The daily collection proposes the memos of a batch it collected, with a settle naming this run and that batch.
     const collected = { mode: "batch", model: "gpt-6.3-astra", effort: "low", batch: "batch_77", collected: { run: "200", attempt: "1" } };
     const good = settleName("2026-12", "400", "1", { run: 200, attempt: 1, batch: "batch_77" }, 1234);
-    const daily = attempt(planted(), { event: "schedule", review: collected, settle: good });
-    expect(daily.stderr).not.toMatch(/AssertionError/);
-    expect(daily.stderr).toMatch(/ENOENT|spawnSync git/);
+    const daily = attempt({}, { event: "schedule", review: collected, settle: good });
+    goes(daily);
     // Nothing else on that schedule, and never a settle that names another run, attempt or batch, or none at all.
-    expect(attempt(planted(), { event: "schedule" }).stderr).toMatch(/The daily run proposes only the memos of a review batch it collected/);
+    expect(attempt({}, { event: "schedule" }).stderr).toMatch(/The daily run proposes only the memos of a review batch it collected/);
     for (const wrong of [settleName("2026-12", "401", "1", { run: 200, attempt: 1, batch: "batch_77" }, 1234), settleName("2026-12", "400", "1", { run: 199, attempt: 1, batch: "batch_77" }, 1234),
       settleName("2026-12", "400", "1", { run: 200, attempt: 1, batch: "batch_78" }, 1234), settleName("2026-12", "400", "1", { run: 200, attempt: 1, batch: null }, 1234), ""]) {
-      expect(attempt(planted(), { event: "schedule", review: collected, settle: wrong }).stderr, wrong).toMatch(/The settle record does not name this run and the review batch it collected/);
+      expect(attempt({}, { event: "schedule", review: collected, settle: wrong }).stderr, wrong).toMatch(/The settle record does not name this run and the review batch it collected/);
     }
-    expect(attempt(planted(), { settle: good }).stderr).toMatch(/A settle record for a run that collected no review batch/);
+    expect(attempt({}, { settle: good }).stderr).toMatch(/A settle record for a run that collected no review batch/);
   });
 
   it("settles a collected batch only once its memos are in a pull request, or found to publish nothing", () => {
@@ -766,7 +885,7 @@ describe("memo lane: the workflow", () => {
     for (const n of uses) expect(n).toBeGreaterThan(assembleAt);
     expect(step(lane, "Settle an unreadable batch at what its run counted")).toContain("name: ${{ steps.find.outputs.settle }}");
     const discard = step(lane, "Settle the collected batch, whose memos publish nothing");
-    expect(discard).toContain("if: ${{ always() && steps.assemble.outputs.discard == 'true' && steps.collect.outputs.settle != '' }}");
+    expect(discard).toContain("if: ${{ always() && (steps.assemble.outputs.discard == 'true' || steps.hold.outputs.discard == 'true') && steps.record.outcome == 'success' && steps.collect.outputs.settle != '' }}");
     expect(step(lane, "Apply edits, re-check and decide")).toContain("steps.collect.outputs.mode == 'assemble'");
     expect(lane).toContain("settle: ${{ steps.collect.outputs.settle }}");
     // In the propose job: after the pull request exists, from the file propose.mjs writes then.

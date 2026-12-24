@@ -8,12 +8,17 @@ name: Memo lane
 # running when a run stops waiting is collected by a later run (daily, or the
 # next release or dispatch), which proposes those memos instead of new ones.
 # The collected batch is settled in the ledger only once its memos are in a
-# pull request, or found to publish nothing; a run that fails in between leaves
-# it to be collected again. With DEEPVALUE_STOP on or paid AI off, nothing is
-# collected. Only the propose job can write, and it never merges. The probe
-# mode, started by hand, drafts and reviews a saved list of requests to measure
-# the writer and the reviewer: it proposes nothing, and neither does the later
-# run that collects its reviews. See docs/memos.md.
+# pull request, or found to publish nothing with this run's record saved; a run
+# that fails in between leaves it to be collected again. With DEEPVALUE_STOP on
+# or paid AI off, nothing is collected. Only the propose job can write, and it
+# never merges. A memo that fails is left out and comes first in the next run;
+# the others go on. The exclude mode, started by hand, proposes the last run's
+# memos again without the companies it names, with no API call. The clear mode does
+# the same with memos a pilot held for a person to read: none is ever proposed
+# until a person has named it here. The probe mode,
+# started by hand, drafts and reviews a saved list of requests to measure the
+# writer and the reviewer: it proposes nothing, and neither does the later run
+# that collects its reviews. See docs/memos.md.
 on:
   workflow_run:
     workflows: ["Refresh S&P 500 data"]
@@ -30,7 +35,19 @@ on:
         type: choice
         required: true
         default: status
-        options: [status, rewrite, probe]
+        options: [status, rewrite, exclude, clear, probe]
+      run:
+        description: "exclude or clear: the last run that wrote memos (its pull request, if any, must be closed, or for clear merged)"
+        type: string
+        required: false
+      tickers:
+        description: "exclude: the companies to leave out. clear: the held memos you have read and accept. Such as COP, CBRE"
+        type: string
+        required: false
+      reason:
+        description: "exclude only: why, for the pull request"
+        type: string
+        required: false
 
 permissions: {}
 
@@ -45,7 +62,7 @@ jobs:
     if: >-
       github.repository == 'Vekbat/deepvalue' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') ||
-       (github.event_name == 'workflow_dispatch' && (inputs.mode == 'rewrite' || inputs.mode == 'probe')) ||
+       (github.event_name == 'workflow_dispatch' && (inputs.mode == 'rewrite' || inputs.mode == 'exclude' || inputs.mode == 'clear' || inputs.mode == 'probe')) ||
        (github.event_name == 'schedule' && github.event.schedule == '41 6 * * *' && vars.DEEPVALUE_MEMO_AI == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 350
@@ -110,7 +127,7 @@ jobs:
       # GitHub token and no key; reading it takes the OpenAI key and no token. Neither runs with paid AI off or stopped.
       - name: Find a review batch an earlier run left running
         id: find
-        if: steps.release.outputs.released == 'true'
+        if: steps.release.outputs.released == 'true' && inputs.mode != 'exclude' && inputs.mode != 'clear'
         env:
           GH_TOKEN: ${{ github.token }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts collect find
@@ -121,7 +138,8 @@ jobs:
           STALE_FILE: ${{ runner.temp }}/stale.json
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts collect read
-      # A batch whose record cannot be read a day after it was sent is settled at once, at what its run counted.
+      # Only a batch whose reviews cannot be had any more: OpenAI has deleted them (32 days), or what its run saved with it
+      # is not what it wrote. A failed download or listing is tried again by the next run, in red from the second day.
       - name: Settle an unreadable batch at what its run counted
         if: steps.find.outputs.settle != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -130,6 +148,18 @@ jobs:
           path: ${{ runner.temp }}/memo-lane/settle.json
           if-no-files-found: error
           retention-days: 62
+      # Dispatched with mode "exclude" or "clear": the last run's own plan, drafts and reviews, to settle again without some
+      # companies, or with some it held for a person to read. It holds no key, and no step below that holds one runs.
+      - name: Read the memos to propose again, without some or with some a person has read
+        id: again
+        if: steps.release.outputs.released == 'true' && (inputs.mode == 'exclude' || inputs.mode == 'clear')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STALE_FILE: ${{ runner.temp }}/stale.json
+          AGAIN_RUN: ${{ inputs.run }}
+          AGAIN_TICKERS: ${{ inputs.tickers }}
+          AGAIN_REASON: ${{ inputs.reason }}
+        run: node --conditions=react-server --import tsx scripts/memos/run.ts "$MEMO_MODE"
       - name: Plan, and stop unless every switch, key, price and cap allows it
         id: plan
         if: steps.find.outputs.mode == 'plan' && github.event_name != 'schedule'
@@ -163,6 +193,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts guard
       - name: Draft (Anthropic Batches)
+        id: draft
         if: steps.settled-draft.outputs.ok == 'true'
         timeout-minutes: 170
         env:
@@ -175,42 +206,48 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts guard
       - name: Review (OpenAI)
+        id: review
         if: steps.settled-review.outputs.ok == 'true'
-        # Batch: the step waits 120 minutes for the batch and leaves it running after that. Synchronous: no review
-        # starts after 120 minutes and one takes at most 10. Either way it records its spend in time.
+        # The step waits 120 minutes for the batch and leaves it running after that, with its record saved.
         timeout-minutes: 150
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts review
+      # GitHub's own word on whether each paid step ran: one that ran and left no record may have been billed.
       - name: Apply edits, re-check and decide
         id: assemble
-        if: ${{ !cancelled() && (steps.plan.outputs.go == 'true' || steps.collect.outputs.mode == 'assemble') }}
+        if: ${{ !cancelled() && (steps.plan.outputs.go == 'true' || steps.collect.outputs.mode == 'assemble' || steps.again.outputs.ready == 'true') }}
+        env:
+          DRAFT_STEP: ${{ steps.draft.outcome }}
+          REVIEW_STEP: ${{ steps.review.outcome }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts assemble
-      # A collected batch whose memos publish nothing is settled now, with the reasons. One whose memos publish is
-      # settled by the propose job once its pull request exists.
-      - name: Settle the collected batch, whose memos publish nothing
-        if: ${{ always() && steps.assemble.outputs.discard == 'true' && steps.collect.outputs.settle != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: ${{ steps.collect.outputs.settle }}
-          path: ${{ runner.temp }}/memo-lane/settle.json
-          if-no-files-found: error
-          retention-days: 62
       - name: Pin the new memos and check every memo
+        id: check
         if: steps.assemble.outputs.publish == 'true'
         run: |
           npm run memos:refresh
           npm run memos:check
-          npm run prebuild
+          npm run build
       - name: Check and bind the proposal patch
         id: patch
         if: steps.assemble.outputs.publish == 'true'
         run: node --conditions=react-server --import tsx scripts/memos/run.ts patch
+      # The finished set does not check or build, or its patch was refused: nothing is proposed, and the record says so.
+      - name: Hold the run, whose finished set failed
+        id: hold
+        if: ${{ !cancelled() && steps.assemble.outputs.publish == 'true' && steps.patch.outcome != 'success' }}
+        env:
+          CHECK_STEP: ${{ steps.check.outcome }}
+        run: node --conditions=react-server --import tsx scripts/memos/run.ts hold
       - name: Record actual spend
         id: ledger
         if: ${{ always() && steps.plan.outputs.go == 'true' }}
+        env:
+          DRAFT_STEP: ${{ steps.draft.outcome }}
+          REVIEW_STEP: ${{ steps.review.outcome }}
         run: node --conditions=react-server --import tsx scripts/memos/run.ts ledger actual
-      # Before the ledger says a batch is pending: a run stopped between the two leaves the batch where the next run finds it.
+      # Before the ledger says a batch is pending: a run stopped between the two leaves the batch where the next run finds
+      # it, and its reserve is then what stays counted. Kept longer than OpenAI keeps the results.
       - name: Keep what a later run needs to collect the review batch
         if: ${{ always() && steps.ledger.outputs.pending == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -221,7 +258,7 @@ jobs:
             ${{ runner.temp }}/memo-lane/drafts.json
             ${{ runner.temp }}/memo-lane/review-batch.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 62
       - name: Record actual spend in the ledger
         if: ${{ always() && steps.ledger.outputs.actual != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -240,18 +277,34 @@ jobs:
             ${{ runner.temp }}/memo-lane/result.json
           if-no-files-found: error
           retention-days: 14
+      # What the run was given and what became of it: the status, the next plan and the exclude and clear modes read it, and a
+      # person reads its held-memos.md. With its review batch, so that a later run can still collect one whose own record above was not uploaded.
       - name: Upload the lane's record for the status report
-        if: ${{ always() && (steps.plan.outcome != 'skipped' || steps.collect.outputs.mode == 'assemble') }}
+        id: record
+        if: ${{ always() && (steps.plan.outcome != 'skipped' || steps.collect.outputs.mode == 'assemble' || steps.again.outputs.ready == 'true') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: memo-result-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/memo-lane/plan.json
             ${{ runner.temp }}/memo-lane/result.json
+            ${{ runner.temp }}/memo-lane/held-memos.md
             ${{ runner.temp }}/memo-lane/drafts.json
+            ${{ runner.temp }}/memo-lane/review-batch.json
             ${{ runner.temp }}/memo-lane/reviews.json
             ${{ runner.temp }}/memo-lane/actual.json
           if-no-files-found: ignore
+          retention-days: 62
+      # A collected batch whose memos publish nothing is settled only now that the record of why is uploaded: until then
+      # the next run can still collect it again. One whose memos publish is settled by the propose job once its pull
+      # request exists.
+      - name: Settle the collected batch, whose memos publish nothing
+        if: ${{ always() && (steps.assemble.outputs.discard == 'true' || steps.hold.outputs.discard == 'true') && steps.record.outcome == 'success' && steps.collect.outputs.settle != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.collect.outputs.settle }}
+          path: ${{ runner.temp }}/memo-lane/settle.json
+          if-no-files-found: error
           retention-days: 62
 
   propose:

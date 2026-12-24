@@ -8,6 +8,7 @@
 // evidence digests and every page read memoFacts alone. memoRelations.ts builds the comparisons on these atoms.
 // =============================================================================
 
+import { SLOT } from "./slotMemo";
 import type { CompanyFinancials } from "@/data/model";
 import { toHistoricalFinancials } from "@/data/model";
 import type { MarketQuote } from "@/data/providers/types";
@@ -198,7 +199,7 @@ export function fillSlots(template: string, atoms: ReadonlyMap<string, Atom> | r
 }
 
 /** A slot: `{dcf.value.base}`. */
-export const SLOT = /\{([a-z][A-Za-z0-9.-]*)\}/g;
+export { SLOT };
 
 export const slotsIn = (template: string): string[] => [...template.matchAll(SLOT)].map((match) => match[1]!);
 

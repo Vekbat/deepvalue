@@ -162,18 +162,15 @@ describe("a saved verdict replayed through today's settle step", () => {
   const text = withParagraph("The base-case final-year EBITDA margin of {F17} is below the LTM EBITDA margin of {F3}. The forecast describes one scenario for the business.");
   const result = checkAnswer(amat, text);
   const old = `Instructions of an earlier version.\n${slotReviewMessage(amat, result)}`;
-  const verdict = { verdict: "edits", rules: [6], reasons: ["Not needed."], edits: [{ id: "s3.p2.2", action: "delete", text: null }] };
+  const verdict = { verdict: "edits", rules: [6], reasons: ["Not needed."], edits: [{ id: "s3.p2.1", action: "delete", text: null }] };
   it("reads the sentences back, and settles as a fresh answer would", () => {
     expect(result.problems).toEqual([]);
     expect(askedAbout(old).map((s) => s.id)).toEqual(result.sentences.map((s) => s.id));
-    const fresh = settleReview(amat, result, { request: slotReview("", amat, result).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer: verdict });
-    expect(fresh.outcome).toBe("edited");
-    expect(replayReview(amat, text, old, verdict).settled).toEqual(fresh);
-  });
-  it("records a deletion code made for a refused replacement", () => {
-    const wrong = { ...verdict, edits: [{ id: "s3.p2.2", action: "replace", text: "Is the forecast one scenario?" }] };
-    const { settled } = replayReview(amat, text, old, wrong);
-    expect(settled).toMatchObject({ outcome: "edited", automatic: [{ id: "s3.p2.2", sentence: "The forecast describes one scenario for the business.", why: expect.stringContaining("Its replacement was refused") }] });
+    for (const [pilot, outcome] of [[false, "failed"], [true, "held"]] as const) {
+      const fresh = settleReview(amat, result, { request: slotReview("", amat, result).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer: verdict }, pilot);
+      expect(fresh.outcome).toBe(outcome);
+      expect(replayReview(amat, text, old, verdict, pilot).settled).toEqual(fresh);
+    }
   });
   it("refuses a request about any other sentences, and settleReview still refuses another request's answer", () => {
     expect(() => replayReview(amat, host, old, verdict)).toThrow("other sentences");

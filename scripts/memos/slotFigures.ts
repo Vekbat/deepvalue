@@ -375,6 +375,20 @@ const SPLIT = /[;:—]|,?\s\b(?:while|whereas|but(?! one\b)|although|though|beca
 const DENIES = /\b(?:not (?:true|right|correct|accurate|fair|the case|so|clear|convinced|enough|call|say|describe|think|believe|agree|accept|see|expect)|untrue|false(?:ly)?|wrong(?:ly)?|incorrect(?:ly)?|inaccurate|misleading|mistaken?|myth|doubt\w*|den(?:y|ies|ied|ying)|disputes?d?|reject\w*|rebuts?|refutes?|disagrees?|unlikely|hardly|scarcely|rarely|seldom)\b/i;
 /** Words anywhere in a sentence under which a narrower claim is not a weaker one, so code changes nothing in it. */
 const NOT_PLAIN = /\b(?:not|never|no|nor|neither|none|nothing|nobody|cannot|without|instead|rather|unlike|only|unless|until|if|whether|except|before|barely|hardly|scarcely|rarely|seldom|few|little|less|every|all|any|each|both|most|how|too|so|as|very|more|than|say|says|said|call|calls|called|claims?|claimed|argu\w+|suppos\w+|think|believe\w*|expect\w*|imagin\w+|pretend\w*|suggest\w*|would|could|should|might|may|must|question\w*|reject\w*|disagree\w*|untrue|false\w*|wrong\w*|incorrect\w*|inaccurate|misleading|mistak\w+|error|myth|doubt\w*|den(?:y|ies|ied|ying)|disput\w+|rebut\w*|refut\w+|unlikely|exaggerat\w+|overstat\w+)\b|n['’]t\b|\?/i;
+/** What joins the names of figures in a plain statement, beside the words the evidence itself uses for them. */
+const JOINS = new Set(("a an the its their our and at of on in for to by with per is are was were be sits sit stands stand trades trade lies comes gives give yields implies implied imply impliedBy still also now currently today " +
+  "above below higher lower greater smaller faster slower ahead short beneath under over well far just slightly marginally fractionally narrowly comfortably substantially significantly considerably sharply vastly greatly massively dramatically way touch hair " +
+  "share stock market price value range year yearly annual rate level figure company base upside downside case forecast first final last latest trailing LTM recent twelve months").toLowerCase().split(" "));
+/**
+ * Whether a sentence only sets figures beside each other. Listing the words that deny or doubt a claim never ends ("it is
+ * a misconception that", "we are skeptical that", "the evidence contradicts the view that"), and a narrower claim under
+ * one of them is a different claim. So a sentence is changed only where every word of it is a figure's name or joins two.
+ */
+function plainlySets(text: string, book: Book): boolean {
+  const words = (x: string) => x.toLowerCase().replace(/['’]s?\b/g, "").split(/[^\p{L}]+/u).filter(Boolean);
+  const names = new Set([...[...book.atoms.values()].flatMap((a) => words(plain(a.phrase))), ...words(`${book.issuer?.company ?? ""} ${book.issuer?.ticker ?? ""}`)]);
+  return words(text.replace(SLOT_MARK, " ")).every((w) => w !== "that" && (JOINS.has(w) || names.has(w)));
+}
 /** A clause that supposes or asks claims nothing. */
 const SUPPOSES = /\b(?:whether|if|unless|until|would|could|should|must|might|may|needs?|has to|have to|for the price to|to (?:get|move|rise|fall|come|stay|remain|reach|hold|push|run|beat|clear|exceed|top))\b/i;
 const PRONOUN = /\b(?:it|this|that|these|those|they|them|both|which|either|neither)\s*$/i;
@@ -718,7 +732,7 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     const verdict = open ? "loose" : !negated ? worst(each) : size && worst(each) === "yes" ? "loose" : flip(worst(each));
     if (verdict === "loose") {
       // Only the size word goes too far: without it the figures bear the sentence out.
-      const word = size && !negated && !open && left.slotted && right.slotted && !NOT_PLAIN.test(s.text) && (CLOSE_BEFORE.exec(near) ?? WIDE_BEFORE.exec(near));
+      const word = size && !negated && !open && left.slotted && right.slotted && !NOT_PLAIN.test(s.text) && plainlySets(s.text, book) && (CLOSE_BEFORE.exec(near) ?? WIDE_BEFORE.exec(near));
       const plainly = word && left.atoms.every((x) => members(right!).every(([y, z]) => place(x, y, z, p.dir, null) === "yes"));
       return loose(plainly ? { words: word[0].trim(), at: at - lead.length + word.index } : undefined);
     }

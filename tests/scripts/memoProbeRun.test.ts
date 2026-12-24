@@ -32,7 +32,7 @@ describe("memo probe: a run of the workflow", () => {
     for (const name of ["plan.json", "drafts.json", "review-batch.json", "reviews.json", "reserve.json", "actual.json"]) expect(actual.lane(name).probe, name).toBe(true);
     const result = done.lane("result.json");
     expect(ResultRecord.safeParse(result).success, JSON.stringify(ResultRecord.safeParse(result).error?.issues)).toBe(true);
-    expect(result).toMatchObject({ decision: "none", records: {}, memos: [], planted: [], probe: { state: "reviewed", verdict: "go", held: [] } });
+    expect(result).toMatchObject({ decision: "none", records: {}, memos: [], probe: { state: "reviewed", verdict: "go", held: [] } });
     // One draft of fourteen needed its retry: 15 drafts and 22 reviews, at the usage the fake APIs report.
     expect(run.calls().match(/^drafts .*$/gm)!.map((l) => l.split(" ").length - 1)).toEqual([14, 1]);
     const drafts = 15 * (6000 * 1 + 1750 * 5) / 1e6, reviews = 22 * (9000 * 4 + 1500 * 20) / 1e6;
@@ -50,7 +50,8 @@ describe("memo probe: a run of the workflow", () => {
     const status = run.step(["status"], { MEMO_MODE: "" });
     expect(status.out.status, status.out.stderr).toBe(0);
     expect(status.summary).toContain("The last run was a probe, so it changed no memo.");
-    expect(run.step(["replay", join(run.root, "lane")]).out.stderr).toContain("this run was a probe");
+    // Its saved answers come to the same offline.
+    expect(run.step(["replay", join(run.root, "lane")]).out.stdout).toContain("14 memo(s): 14 pass, 0 are held for reading.");
   }, 240_000);
 
   it("proposes nothing when a later daily job collects its reviews, and settles what it cost", () => {
@@ -121,7 +122,7 @@ describe("memo probe: what stops it before any spend", () => {
     ["the switch off", { DEEPVALUE_MEMO_AI: "false" }, probeFile, "Paid AI is off", 0],
     ["the stop switch", { DEEPVALUE_STOP: "true" }, probeFile, "Paid AI is off", 0],
     ["a missing key", { HAS_OPENAI_KEY: "false" }, probeFile, "No OPENAI_API_KEY", 0],
-    ["a run cap below its reserve", { DEEPVALUE_MEMO_RUN_CAP_USD: "10" }, probeFile, "this run may spend $10.00", 0],
+    ["a run cap below its reserve", { DEEPVALUE_MEMO_RUN_CAP_USD: "8" }, probeFile, "this run may spend $8.00", 0],
     ["a month cap already used", { DEEPVALUE_MEMO_MONTH_CAP_USD: "5" }, probeFile, "this run may spend $5.00", 0],
     ["a file that is not JSON", {}, () => "{", "is not JSON", 0],
     ["a request changed after it was saved", {}, () => changed((f) => { f.requests[0]!.ticker = "XXQ"; }), "do not match their digest", 1],

@@ -1,6 +1,6 @@
 // Run against the local demo. Block generation even if a provider is configured.
 // MEMO_SHOTS=<dir> also saves a screenshot of each Memo tab as checked.
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { journeySubjects } from "./journeySubjects.cjs";
@@ -55,6 +55,14 @@ const refreshed = [
     [webkit, 390, 844, pick(staleTickers, t => !operating(t))],
   ] : []),
 ].filter(([, , , t]) => t);
+// A memo the lane wrote marks its own figures (src/workspace/slotMemo.ts). Once some are published, two current ones are
+// read, at desktop and phone width, and two dated ones.
+const REWRITTEN = "src/ai/saved/memos-rewritten.json";
+const rewritten = existsSync(REWRITTEN) ? JSON.parse(readFileSync(REWRITTEN, "utf8")) : {};
+const inSlots = (t, digest) => Boolean(rewritten[t]?.slots) && rewritten[t].digest === digest;
+const slotCurrent = Object.keys(briefs).filter(t => "reviewDigest" in briefs[t] && !held.has(t) && inSlots(t, briefs[t].digest));
+const slotDated = datedTickers.filter(t => inSlots(t, pinOf(t).digest));
+const slotted = [slotCurrent, slotDated].flatMap(list => [[chromium, 1366, 900, list[0]], [webkit, 390, 844, list.at(-1)]]).filter(([, , , t]) => t);
 const shots = process.env.MEMO_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const seen = { dated: 0, stale: 0, scaled: 0 };
@@ -72,6 +80,7 @@ for (const [driver, width, height, ticker] of [
   [chromium, 1280, 820, "AIG"],
   [chromium, 1920, 1080, "BRK-B"],
   ...refreshed,
+  ...slotted,
 ].filter(([, , , ticker]) => !carries.has(ticker))) {
   const touch = driver === webkit;
   const browser = await driver.launch(!touch && !process.env.CI ? { channel: "chrome" } : {});

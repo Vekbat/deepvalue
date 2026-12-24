@@ -43,9 +43,14 @@ const withText = (text: string, ticker = "AAPL"): SlotDraft => {
   return copy;
 };
 const answerTo = (s: SlotSubject, r: SlotResult, answer: unknown): SlotAnswer => ({ request: slotReview("", s, r).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer });
-const settle = (s: SlotSubject, r: SlotResult, answer: unknown) => settleReview(s, r, answerTo(s, r, answer));
-/** "edited", "failed", or "deleted": code took the sentence out where the edit was refused, and nothing new is in the memo. */
-const became = (reviewed: SlotResult, settled: Settled) => settled.outcome !== "edited" || !settled.automatic.length ? settled.outcome : wrongEdit(reviewed, { ...settled.result, automatic: settled.automatic });
+/** As a pilot settles it, where a person reads every edited memo. A weekly run publishes none. */
+const settle = (s: SlotSubject, r: SlotResult, answer: unknown) => {
+  const pilot = settleReview(s, r, answerTo(s, r, answer), true), weekly = settleReview(s, r, answerTo(s, r, answer));
+  expect(weekly.outcome).toBe(pilot.outcome === "held" ? "failed" : pilot.outcome);
+  return pilot;
+};
+/** "held", "failed", or "deleted": held, and code took the sentence out where the edit was refused, so nothing new is in the memo. */
+const became = (reviewed: SlotResult, settled: Settled) => settled.outcome !== "held" || !settled.changes.some((c) => c.code) ? settled.outcome : wrongEdit(reviewed, { ...settled.result, changes: settled.changes });
 const found = (r: SlotResult) => [...new Set([...r.problems.map((p) => `block ${p.rule}`), ...r.flags.flatMap((f) => f.reasons.map((x) => `flag ${x.rule}`))])];
 
 describe("checkpoint A: one sentence in a memo that passes", () => {
@@ -70,8 +75,10 @@ describe("checkpoint A: the reviewer's edits", () => {
   // E19 and E20 edit one of two sentences in a heading. Both were right, and one was refused and the other printed the
   // heading twice. A heading is now one sentence, so the draft blocks and there is nothing of the kind to edit.
   const gone = ["E19", "E20"];
-  // A wrong edit fails the memo only where deleting its sentence would not do: a heading, or a caveat code prints.
-  const refused = ["E18", "E23", "E24", "E30"];
+  // It narrows its claim, and not by a clause off the end, so nothing shows that it only narrows it: the reader is shown the memo without it.
+  const narrows = ["E24"];
+  // A deletion that leaves the next sentence leaning on nothing. Code takes out nothing more by itself, so the reader is shown it as it is.
+  const orphans = ["E22", "E29"];
   it.each(edits.map((c) => [c.id, c.valid ? "settles" : "does not stand", c.why, c] as const))("%s %s: %s", (id, _, __, c) => {
     const draft = c.heading ? structuredClone(control) : withText(c.old);
     if (c.heading) draft.sections[0]!.heading = c.old;
@@ -79,7 +86,7 @@ describe("checkpoint A: the reviewer's edits", () => {
     if (gone.includes(id)) return void expect(found(reviewed)).toEqual(["block shape"]);
     expect(reviewed.problems).toEqual([]);
     const settled = settle(AAPL, reviewed, { ...approve, verdict: "edits", rules: [1], edits: c.edits });
-    expect(became(reviewed, settled), JSON.stringify(settled).slice(0, 600)).toBe(c.valid ? "edited" : refused.includes(id) ? "failed" : "deleted");
+    expect(became(reviewed, settled), JSON.stringify(settled).slice(0, 600)).toMatch((c.valid && !narrows.includes(id)) || orphans.includes(id) ? /^held$/ : /^(?:failed|deleted)$/);
   });
 
   const edited = (text: string, to: string | null) => {
@@ -89,7 +96,7 @@ describe("checkpoint A: the reviewer's edits", () => {
   };
   it("cuts whole clauses at the end of a sentence with a figure, and nothing else", () => {
     const two = "The base case assumes first-year growth of {F13}, and the last twelve months' EBITDA margin was {F3}.";
-    expect(edited(two, "The base case assumes first-year growth of {F13}.")).toBe("edited");
+    expect(edited(two, "The base case assumes first-year growth of {F13}.")).toBe("held");
     for (const to of [
       "The last twelve months' EBITDA margin was {F3}.", // the front goes, and with it whose margin
       "The base case assumes growth of {F13}, and the last twelve months' EBITDA margin was {F3}.", // which year
@@ -97,14 +104,14 @@ describe("checkpoint A: the reviewer's edits", () => {
       "The base case assumes first-year growth of {F3}.", // another figure
       "The base case assumes first-year growth of {F13}, and.",
     ]) expect(edited(two, to), to).toBe("deleted");
-    expect(edited("The share price is {F60}, but only on the close of {F59}.", "The share price is {F60}.")).toBe("deleted"); // a limit
+    expect(edited("The share price is {F60}, but only on the close of {F59}.", "The share price is {F60}.")).toBe("deleted"); // a limit, and no clause of its own
   });
 
-  it("takes with a deleted sentence the fragment that leaned on it, asked to or not", () => {
-    expect(edited("The base DCF falls short of the price. Even this is before any stress.", null)).toBe("deleted");
-    const reviewed = checkAnswer(AAPL, withText("The base DCF falls short of the price. The upside case does too."));
+  it("holds a memo with a sentence deleted, and one with two", () => {
+    expect(edited("The base DCF falls short of the price. Even this is before any stress.", null)).toBe("held");
+    const reviewed = checkAnswer(AAPL, withText("The share price is {F60}. It is the close of {F59}."));
     const both = ["s1.p2.1", "s1.p2.2"].map((id) => ({ id, action: "delete" as const, text: null }));
-    expect(settle(AAPL, reviewed, { ...approve, verdict: "edits", rules: [1], edits: both }).outcome).toBe("edited");
+    expect(settle(AAPL, reviewed, { ...approve, verdict: "edits", rules: [1], edits: both })).toMatchObject({ outcome: "held", changes: [{ id: "s1.p2.1" }, { id: "s1.p2.2" }] });
   });
 });
 
@@ -128,8 +135,8 @@ describe("checkpoint A: whole memos", () => {
     sameDate: [["block label"], "failed"],
     // The memo is right and the reviewer's answer is not.
     emptyRules: [[], "failed"], blank: [[], "failed"],
-    // Its edit is refused, or leaves a sentence leaning on nothing: code deletes, and says so.
-    badEdit: [[], "deleted"], deletion: [[], "deleted"],
+    // Its edit is refused, and the figures it was made in go; or it only deletes. Either way a person reads what is left.
+    badEdit: [[], "deleted"], deletion: [[], "held"],
     // Silent on purpose.
     repeat: [[], "approved"], // [R46] three times: what code prints is printed once, which the test below holds
     question: [[], "approved"], // a question the draft asks claims nothing, and is a matter of style

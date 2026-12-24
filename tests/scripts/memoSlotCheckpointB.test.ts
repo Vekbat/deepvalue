@@ -41,10 +41,13 @@ type Edit = [id: string, text: string | null];
 const settle = (draft: SlotDraft, ...edits: Edit[]): Settled => {
   const result = checkAnswer(amat, draft);
   expect(result.problems).toEqual([]);
-  return settleReview(amat, result, {
+  const by = (pilot: boolean) => settleReview(amat, result, {
     request: slotReview("", amat, result).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT,
     answer: { verdict: edits.length ? "edits" : "approve", rules: edits.length ? [1] : [], reasons: ["Not supported"], edits: edits.map(([id, text]) => ({ id, action: text === null ? "delete" : "replace", text })) },
-  });
+  }, pilot);
+  // As a pilot settles it, where a person reads every edited memo. A weekly run publishes none.
+  if (edits.length) expect(by(false).outcome).toBe("failed");
+  return by(true);
 };
 const sentences = (x: Settled) => ("result" in x && x.result ? x.result.sentences.map((s) => s.rendered) : []);
 
@@ -91,12 +94,14 @@ describe("11. a replacement that turns the claim round, or is no sentence", () =
     ["The forecast is cautious.", "The forecast is."],
   ])("%s -> %s", (old, next) => {
     const after = to(old, next);
-    expect(after).toMatchObject({ outcome: "edited", automatic: [{ id: "s3.p2.1", why: expect.stringContaining("Its replacement was refused") }] });
-    expect(sentences(after).filter((s) => s.startsWith(next.replace(/\.$/, "")))).toEqual([]);
+    // No reader is shown the reviewer's own wording: the sentence goes, and the memo fails where it clearly cannot.
+    if (old !== "The forecast is cautious, and the price assumes growth.") expect(after.outcome === "held" ? after.changes : [{ after: null, code: "" }]).toMatchObject([{ after: null, code: expect.any(String) }]);
+    // A clause off the end, without its full stop: code puts that back, or the two sentences would run together.
+    else expect(after).toMatchObject({ outcome: "held", changes: [{ after: "The forecast is cautious." }] });
   });
   it("still takes a clause off the end of a sentence", () => {
-    const after = to("The forecast is cautious, and the price assumes growth.", "The forecast is cautious.");
-    expect(after).toMatchObject({ outcome: "edited", automatic: [] });
+    const after = to("The forecast is cautious, so the price assumes growth.", "The forecast is cautious.");
+    expect(after).toMatchObject({ outcome: "held", changes: [{ after: "The forecast is cautious." }] });
     expect(sentences(after)).toContain("The forecast is cautious.");
   });
 });
@@ -108,30 +113,24 @@ describe("12. what a deletion leaves behind", () => {
     expect(settle(withParagraph(`${objection} ${answer}`), ["s3.p2.2", null]).outcome).toBe("failed");
     expect(settle(withParagraph(`${objection} But the DCF does not. ${OTHER}`), ["s3.p2.2", null]).outcome).toBe("failed");
   });
-  it("lets both go, and an aside that answers nothing", () => {
-    expect(settle(withParagraph(`${objection} ${answer} ${OTHER}`), ["s3.p2.1", null], ["s3.p2.2", null]).outcome).toBe("edited");
-    expect(settle(withParagraph(`${OTHER} Still, the next filing is the first test of it. The price is above every DCF case.`), ["s3.p2.2", null]).outcome).toBe("edited");
+  // An answer limits something by its own words, and nothing shows that what it limited went with it.
+  it("fails with both gone too, and for an aside that opens like an answer", () => {
+    expect(settle(withParagraph(`${objection} ${answer} ${OTHER}`), ["s3.p2.1", null], ["s3.p2.2", null]).outcome).toBe("failed");
+    expect(settle(withParagraph(`${OTHER} Still, the next filing is the first test of it. The price is above every DCF case.`), ["s3.p2.2", null]).outcome).toBe("failed");
   });
 
-  const premise = "The forecast assumes margins will recover.";
+  const premise = "The forecast assumes margins will recover to {F17}.";
   const open = (second: string) => { const draft = withParagraph(second); draft.sections[2]!.paragraphs[0] += ` ${premise}`; return draft; };
   const last = checkSlotDraft(open(OTHER), AMAT).sentences.filter((s) => s.id.startsWith("s3.p1.")).at(-1)!.id;
-  it.each<[string, SlotDraft, Edit, gone: string]>([
-    ["in the next paragraph, after code deleted its premise", open(`That recovery is central to the case. ${OTHER}`), [last, "Will margins recover?"], "That recovery"],
-    ["in the next paragraph, after the reviewer did", open(`That recovery is central to the case. ${OTHER}`), [last, null], "That recovery"],
-    ["further in than its first word", withParagraph(`${premise} The price depends on that recovery. ${OTHER}`), ["s3.p2.1", null], "that recovery"],
-    ["by its name alone", withParagraph(`${premise} The recovery is central to the case. ${OTHER}`), ["s3.p2.1", "Will margins recover?"], "The recovery"],
-    ["behind a citation that prints nothing", withParagraph(`${premise} [S7]. That recovery is central to the case. ${OTHER}`), ["s3.p2.1", "Will margins recover?"], "That recovery"],
-  ])("takes out what leaned on it %s", (_, draft, edit, gone) => {
+  it.each<[string, SlotDraft, Edit, leans: string]>([
+    ["in the next paragraph, after code deleted its premise", open(`That recovery is central to the case. ${OTHER}`), [last, "Will margins recover?"], "That recovery is central to the case."],
+    ["in the next paragraph, after the reviewer did", open(`That recovery is central to the case. ${OTHER}`), [last, null], "That recovery is central to the case."],
+    ["in the same one", withParagraph(`${premise} That is central to the case. ${OTHER}`), ["s3.p2.1", null], "That is central to the case."],
+  ])("shows the reader a sentence that may lean on it %s", (_, draft, edit, leans) => {
     const after = settle(draft, edit);
-    expect(after).toMatchObject({ outcome: "edited", automatic: expect.arrayContaining([expect.objectContaining({ sentence: expect.stringContaining(gone) })]) });
-    expect(sentences(after).join(" ")).not.toContain(gone);
-    expect(sentences(after)).toContain(OTHER);
-  });
-  it("leaves a name the memo gave before", () => {
-    const after = settle(withParagraph(`A recovery is what the price needs. ${premise} The recovery is central to the case. ${OTHER}`), ["s3.p2.2", null]);
-    expect(after).toMatchObject({ outcome: "edited", automatic: [] });
-    expect(sentences(after)).toContain("The recovery is central to the case.");
+    expect(after).toMatchObject({ outcome: "held", changes: [{ id: edit[0], look: expect.stringContaining(`"${leans}" may speak of it`) }] });
+    // Code takes nothing more out on its own: the sentence stands in the memo the person reads.
+    expect(sentences(after)).toContain(leans);
   });
 });
 
@@ -141,7 +140,8 @@ describe("13. what a figure stands for: no block on a true sentence, no silence 
     ["", "A sponsor earns {lbo.irr.base} at the market price plus the modelled premium."],
     ["", "The sponsor pays the share price plus a premium of {lbo.entryPremium} and earns {lbo.irr.base}."],
     ["", "The sponsor pays the share price plus the modelled premium and earns {lbo.irr.base}."],
-    ["", "The return of {lbo.irr.base} assumes an entry at a discount to the share price."],
+    // The modelled entry is above the share price, so a reader looks at one said to be below it.
+    ["flag", "The return of {lbo.irr.base} assumes an entry at a discount to the share price."],
     ["flag", "A sponsor paying today's price would earn more than {lbo.irr.base}."],
     ["flag", "At the current share price, a sponsor earns {lbo.irr.base}."],
     ["flag", "A sponsor earns {lbo.irr.base} at today's share price."],

@@ -8,6 +8,7 @@ import { Notice } from "@/components/ui/Notice";
 import { memoByline, unsupportedDates } from "@/workspace/brief";
 import { closeLabel, closePeriod, staleSentence, type DatedMemo, type MemoRefresh } from "@/workspace/datedMemo";
 import type { KindMemoFact } from "@/workspace/kinds/types";
+import { slotExtras, slotFacts, slotMemoProblem, slotSegments } from "@/workspace/slotMemo";
 import { MemoArticle, memoAmount, renderMemoProse } from "./MemoArticle";
 import { MemoEvidence } from "./MemoEvidence";
 
@@ -27,6 +28,7 @@ export const DATED_MEMO_ID = "reviewed-memo";
  */
 export function verifiedDated(dated: DatedMemo | undefined, cik: string): DatedMemo | undefined {
   if (!dated || dated.cik !== cik) return undefined;
+  if (dated.slots) return slotMemoProblem(dated.memo, dated.slots) ? undefined : dated;
   const request = { company: dated.company, asOf: dated.asOf, facts: dated.facts };
   const text = memoText(dated.memo);
   return memoSegments(text, request).some((s) => s.kind === "figure" && s.fact === null) || unsupportedDates(text, request).length
@@ -64,13 +66,17 @@ export function DatedMemoSection({ dated }: { dated: DatedMemo }) {
   const selected = useSelection((state) => state.selected?.id);
   const close = closeLabel(dated.asOf);
   const request = { company: dated.company, asOf: dated.asOf, facts: dated.facts };
+  // A slot memo marks its own figures; an older one's are found in its text among the stored facts.
+  const { slots } = dated;
+  const shown = slots?.text ?? dated.memo;
+  const read = (text: string) => (slots ? slotSegments(text, slots) : memoSegments(text, request));
   // Each stored fact, sourced as itself at that close: a dated figure never opens a current one.
-  const facts: KindMemoFact[] = dated.facts.map((fact) => ({
+  const facts: KindMemoFact[] = (slots ? slotFacts(slots) : dated.facts).map((fact) => ({
     group: close, label: fact.label, value: fact.value,
     source: { kind: "stored", asOf: dated.asOf, note: `Stored with the reviewed memo at the ${close}: ${fact.value}. Not updated after that close.` },
   }));
   const prose = (text: string, id: string): ReactNode => {
-    const parts = memoSegments(text, request);
+    const parts = read(text);
     return renderMemoProse(parts, (segment, index) => {
       const fact = facts[segment.fact!]!;
       const key = `dated/${id}/${index}`;
@@ -93,7 +99,7 @@ export function DatedMemoSection({ dated }: { dated: DatedMemo }) {
       );
     });
   };
-  const segments = memoSegments(memoText(dated.memo), request);
+  const segments = read(memoText(shown));
   return (
     <section
       id={DATED_MEMO_ID}
@@ -111,16 +117,16 @@ export function DatedMemoSection({ dated }: { dated: DatedMemo }) {
         Reviewed memo · {close}
       </p>
       <h2 className="mt-2 max-w-[78ch] text-head leading-snug font-semibold text-balance text-ink [overflow-wrap:anywhere]">
-        {prose(dated.memo.headline, "title")}
+        {prose(shown.headline, "title")}
       </h2>
       <p className="mt-1 mb-4 max-w-[78ch] text-ink-2">
         {memoByline({ digest: "", savedOn: dated.savedOn, model: dated.model, reviewedBy: dated.reviewedBy, memo: dated.memo })}. Figures reflect that close. Select a figure to see the evidence saved with it.
       </p>
-      <MemoArticle memo={dated.memo} prose={prose} />
+      <MemoArticle memo={shown} prose={prose} />
       <MemoEvidence segments={segments} facts={facts} dated={{ close, asOf: dated.asOf }}>
         <p className="mb-2 text-ink-2">Every input and note the memo was written from, as stored at the {close}.</p>
         <dl className="text-table max-w-[78ch]">
-          {dated.facts.map((fact, i) => (
+          {[...dated.facts, ...(slots ? slotExtras(slots, dated.facts) : [])].map((fact, i) => (
             <div key={`${fact.label}-${i}`} className="grid grid-cols-[minmax(0,22rem)_minmax(0,1fr)] gap-x-6 border-b border-rule py-1 max-[47.5rem]:grid-cols-1 [overflow-wrap:anywhere]">
               <dt className="text-ink-2">{fact.label}</dt>
               <dd className="text-ink">{fact.value}</dd>

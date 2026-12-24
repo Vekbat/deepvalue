@@ -13,11 +13,10 @@ import { MEMO_SYSTEM } from "@/ai/memo";
 import { memoPrompt } from "@/workspace/memoRelations";
 import { shapeProblems } from "../../scripts/memos/checks";
 import { batchDrafter, type BatchClient } from "../../scripts/memos/providers/anthropic";
-import { batchLine, readBatchRows, responsesReviewer } from "../../scripts/memos/providers/openai";
+import { batchLine, readBatchRows } from "../../scripts/memos/providers/openai";
 import type { Job } from "../../scripts/memos/providers/types";
-import { MAX_EDITS, VERDICT_JSON_SCHEMA } from "../../scripts/memos/review";
 import {
-  checkAnswer, draftJob, readSlotVerdict, reviewJob, settleReview, slotReview, SLOT_REVIEW_PREAMBLE, SLOT_REVIEW_SYSTEM, SLOT_VERDICT_FORM, SLOT_WRITER_SYSTEM, SlotVerdictSchema,
+  checkAnswer, draftJob, MAX_EDITS, readSlotVerdict, reviewJob, settleReview, slotReview, SLOT_REVIEW_PREAMBLE, SLOT_REVIEW_SYSTEM, SLOT_VERDICT_FORM, SLOT_WRITER_SYSTEM, SlotVerdictSchema,
   type SlotAnswer, type SlotSubject, type SlotVerdict,
 } from "../../scripts/memos/slotPrompt";
 import { DECIDING_EFFORT, REVIEWER_MODEL } from "../../scripts/memos/config";
@@ -31,7 +30,8 @@ const verdict = (v: Partial<SlotVerdict> = {}): SlotVerdict => ({ verdict: "appr
 const edits = (...list: SlotVerdict["edits"]) => verdict({ verdict: "edits", rules: [3], reasons: ["Unsupported"], edits: list });
 /** The answer to exactly this review, as the reviewer that decides gives it. */
 const answerTo = (reviewed: SlotResult, answer: unknown, s: SlotSubject = subject): SlotAnswer => ({ request: slotReview("", s, reviewed).request, model: REVIEWER_MODEL, effort: DECIDING_EFFORT, answer });
-const settle = (reviewed: SlotResult, answer: unknown, s: SlotSubject = subject) => settleReview(s, reviewed, answerTo(reviewed, answer, s));
+/** As a pilot settles it, where a person reads every edited memo. */
+const settle = (reviewed: SlotResult, answer: unknown, s: SlotSubject = subject) => settleReview(s, reviewed, answerTo(reviewed, answer, s), true);
 type Payload = { company: string; ticker: string; evidence: string[]; notes: string[]; sentences: { id: string; where: string; text: string; slotted?: string; printed?: true; cites?: string[]; flags?: { questions: string[]; evidence?: string[] } }[] };
 const payload = (job: Job) => JSON.parse(job.user.slice(SLOT_REVIEW_PREAMBLE.length)) as Payload;
 
@@ -160,26 +160,17 @@ describe("the reviewer's request", () => {
     expect(SLOT_REVIEW_SYSTEM).toMatch(/\n1\. Figures\.[^\n]*\n2\. Comparisons\.[^\n]*\n3\. Causes[^\n]*\n4\. Limits\.[^\n]*\n5\. Advice\./);
   });
 
-  it("goes out at low effort in the slot verdict's form, in a batch and synchronously alike", async () => {
+  it("goes out at low effort in the slot verdict's form", () => {
     const line = JSON.parse(batchLine(cfg.reviewer, job)) as { body: Record<string, unknown> };
     expect(line.body).toMatchObject({ model: "gpt-6.3-astra", reasoning: { effort: "low" }, instructions: SLOT_REVIEW_SYSTEM, input: job.user, store: false,
       text: { format: { type: "json_schema", name: "slot_memo_review", strict: true, schema: SLOT_VERDICT_FORM.schema } } });
-    let body: unknown;
-    await responsesReviewer(cfg.reviewer, "mock", async (_, init) => { body = JSON.parse(String(init.body)); return new Response(JSON.stringify(answered(verdict(), { effort: "low" }))); }).review(job);
-    expect(body).toEqual(line.body);
-    // The lane reserves each review with the larger of its two forms.
-    expect(JSON.stringify(SLOT_VERDICT_FORM.schema).length).toBeLessThanOrEqual(JSON.stringify(VERDICT_JSON_SCHEMA).length);
   });
 
-  it("uses an answer that ran at low, and refuses one at any other effort or with none reported, in both modes", async () => {
+  it("uses an answer that ran at low, and refuses one at any other effort or with none reported", () => {
     const batch = (reasoning: unknown) => readBatchRows([JSON.stringify({ custom_id: job.id, response: { status_code: 200, body: answered(verdict(), reasoning) }, error: null })], new Map([[job.id, cfg.reviewer.effort]]), cfg.reviewer.model).outcomes.get(job.id);
-    const sync = (reasoning: unknown) => responsesReviewer(cfg.reviewer, "mock", async () => new Response(JSON.stringify(answered(verdict(), reasoning)))).review(job);
     expect(batch({ effort: "low" })).toMatchObject({ ok: true, value: verdict() });
-    expect(await sync({ effort: "low" })).toMatchObject({ ok: true, value: verdict() });
     for (const reasoning of [{ effort: "medium" }, { effort: "high" }, { effort: "minimal" }, { effort: null }, {}, null, undefined]) {
-      const refused = { ok: false, kind: "mismatch", message: "The review did not run at low effort", usage: null };
-      expect(batch(reasoning)).toMatchObject(refused);
-      expect(await sync(reasoning)).toMatchObject(refused);
+      expect(batch(reasoning)).toMatchObject({ ok: false, kind: "mismatch", message: "The review did not run at low effort", usage: null });
     }
   });
 });
@@ -216,20 +207,21 @@ describe("the reviewer's answer", () => {
   });
 
   it("applies edits by sentence and checks the whole memo again: one that breaks a rule never stands", () => {
-    const edited = settle(reviewed, edits({ id: "s4.p2.1", action: "replace", text: "What explains the fourth quarter being a larger share of the year's revenue?" }));
-    expect(edited.outcome, JSON.stringify(edited)).toBe("edited");
+    const edited = settle(reviewed, edits({ id: "s2.p2.2", action: "delete", text: null }));
+    expect(edited.outcome, JSON.stringify(edited)).toBe("held");
     for (const edit of [
       { id: "s1.p1.1", action: "replace", text: "The share price of {F59} may be above some DCF cases." }, // a hedge, new words
       { id: "s1.p1.1", action: "replace", text: "Is the share price of {F59} well above every DCF case?" }, // a question
       { id: "s1.p1.1", action: "replace", text: "The value on the deals is unavailable." }, // an absence
       { id: "s1.p1.1", action: "replace", text: "The share price of {F59} is well below every DCF case [R28]." }, // reversed
     ] as const) {
+      // It goes instead, and the person who reads the memo is told that code took it out.
       const settled = settle(reviewed, edits(edit));
-      expect(settled, JSON.stringify(edit)).toMatchObject({ outcome: "edited", automatic: [{ id: "s1.p1.1", sentence: reviewed.sentences.find((s) => s.id === "s1.p1.1")!.rendered }] });
-      expect("result" in settled && wrongEdit(reviewed, { ...settled.result, automatic: settled.automatic })).toBe("deleted");
+      expect(settled, JSON.stringify(edit)).toMatchObject({ outcome: "held", changes: [{ id: "s1.p1.1", before: reviewed.sentences.find((s) => s.id === "s1.p1.1")!.rendered, after: null, code: expect.any(String) }] });
+      expect(settled.outcome === "held" && wrongEdit(reviewed, { ...settled.result, changes: settled.changes })).toBe("deleted");
     }
     for (const edit of [
-      { id: "headline", action: "replace", text: "The share price is $400" }, { id: "s1.h", action: "replace", text: "Is the price right?" },
+      { id: "headline", action: "replace", text: "The share price is $400" }, { id: "headline", action: "replace", text: "Is the price right?" },
       { id: "headline", action: "delete", text: null }, { id: "c1", action: "delete", text: null }, { id: "s9.p1.1", action: "delete", text: null },
     ] as const) expect(settle(reviewed, edits(edit)), JSON.stringify(edit)).toMatchObject({ outcome: "failed" });
   });
@@ -246,7 +238,7 @@ describe("the reviewer's answer", () => {
 describe("one memo from request to publishable text", () => {
   it("drafts, retries once with what blocked, reviews once and checks the edited memo", async () => {
     const first: SlotDraft = { ...host, headline: "The price asks for a different business." };
-    const second = withParagraph(`The fade is a deliberately cautious judgment. ${host.sections[1]!.paragraphs[1]}`, 1, 1);
+    const second = withParagraph(`The base case ends at a deliberately cautious EBITDA margin of {F17}. ${host.sections[1]!.paragraphs[1]}`, 1, 1);
     const api = writer((user) => (user.includes("Your earlier draft did not pass") ? second : first));
     const a1 = checkAnswer(subject, await api.draft(draftJob("m001-a1", subject)));
     expect(a1.problems.map((p) => p.rule)).toEqual(["headline"]);
@@ -254,19 +246,14 @@ describe("one memo from request to publishable text", () => {
     expect(a2.ok, JSON.stringify(a2.problems)).toBe(true);
     expect(api.sent.map((r) => r.params.output_config?.effort)).toEqual(["medium", "medium"]);
 
-    const calls: { reasoning: { effort: string }; input: string }[] = [];
-    const reviewer = responsesReviewer(cfg.reviewer, "mock", async (_, init) => {
-      const body = JSON.parse(String(init.body)) as (typeof calls)[number];
-      calls.push(body);
-      const seen = JSON.parse(body.input.slice(SLOT_REVIEW_PREAMBLE.length)) as Payload;
-      const wrong = seen.sentences.find((s) => s.flags?.questions.some((q) => q.includes("deliberately")))!;
-      return new Response(JSON.stringify(answered(edits({ id: wrong.id, action: "delete", text: null }), { effort: "low" })));
-    });
-    const outcome = await reviewer.review(slotReview("m001", subject, a2).job);
+    // The review as its batch line sends it, and its answer as the result line gives it back.
+    const { job } = slotReview("m001", subject, a2), sent = (JSON.parse(batchLine(cfg.reviewer, job)) as { body: { reasoning: { effort: string }; input: string } }).body;
+    const wrong = (JSON.parse(sent.input.slice(SLOT_REVIEW_PREAMBLE.length)) as Payload).sentences.find((s) => s.flags?.questions.some((q) => q.includes("deliberately")))!;
+    const outcome = readBatchRows([JSON.stringify({ custom_id: job.id, response: { status_code: 200, body: answered(edits({ id: wrong.id, action: "delete", text: null }), sent.reasoning) }, error: null })], new Map([[job.id, cfg.reviewer.effort]]), cfg.reviewer.model).outcomes.get(job.id)!;
     const settled = settle(a2, outcome.ok ? outcome.value : null);
-    // One review, at low, and none of the edited memo.
-    expect(calls.map((c) => c.reasoning.effort)).toEqual(["low"]);
-    expect(settled.outcome, JSON.stringify(settled)).toBe("edited");
+    // Reviewed once, at low. The edited memo is checked by code, and in a pilot a person reads it.
+    expect(sent.reasoning.effort).toBe("low");
+    expect(settled.outcome, JSON.stringify(settled)).toBe("held");
     if (!("result" in settled)) return;
     expect(JSON.stringify(settled.result.memo)).not.toContain("deliberately");
     expect(settled.result.memo!.sections[1]!.paragraphs[1]).toBe(checkAnswer(subject, host).memo!.sections[1]!.paragraphs[1]);
