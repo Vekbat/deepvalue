@@ -24,8 +24,8 @@ export interface Reading { ticker: string; memo: string; report: string }
  * a rule or emphasis. Each line of a report is one `plain` leaves as it is, so the proposal can clean it again.
  */
 export const text = (words: string) => plain(words.replace(/[\\*_~|#$&+=]/g, "\\$&").replace(/</g, "&lt;").replace(/>/g, "&gt;")).replace(/^(\d+)(?=[.)])/, "$1\\").replace(/^-/, "\\-");
-/** GitHub sets "$5 (in US$)" as a formula, and no escape stops it: a "$" that ends a word, with another before it. */
-const FORMULA = /\$.*\S\$(?!\d)/;
+/** GitHub sets "$5 (in $)" as a formula, and no escape stops it. It never closes one at a "$" with a digit after it, so any other "$" is refused. */
+const FORMULA = /\$(?!\d)/;
 const sentence = (words: string) => text(words).replace(/([^.!?])$/, "$1.");
 
 /** The report on one held memo. `narrowed`: what code took out of the draft before the reviewer read it. Throws where the memo's own words cannot be shown exactly as they would be published. */

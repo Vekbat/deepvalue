@@ -136,7 +136,7 @@ Everything needed to judge the held memos is in one place, one memo after anothe
 - where code did something else than Astra asked, which it says in capitals: **DELETED BY CODE** or **HEADING WRITTEN BY CODE**;
 - what code took out of the draft before Astra read it ("well" out of "well below"), also in capitals: **TAKEN OUT BY CODE BEFORE ASTRA READ IT**;
 - why code cannot prove the change safe, with the next sentence where that may refer to one that has gone;
-- the whole memo as it would be published, character for character: a draft may not use a character that the page would drop (`<`, `>`, `@`, a backtick), and a memo with a `$` GitHub would take for a formula ("$5 (in US$)") fails.
+- the whole memo as it would be published, character for character: a draft may not use a character that the page would drop (`<`, `>`, `@`, a backtick), and a memo with a `$` that no digit follows fails, since GitHub may take it for a formula ("$5 (in US$)").
 
 **These notes are aids, not findings.** Read the whole memo, not only the edits: a reviewer can also leave an error standing without a word. In the saved reviews, two held memos still had one that Astra had not mentioned.
 
