@@ -3,7 +3,7 @@ import { crc32, inflateRawSync } from "node:zlib";
 import { z } from "zod";
 import { shift, type target } from "../../src/data/reference/exchangeCalendar";
 import { rateCsv } from "./rateCsv";
-import { RateObservation } from "./sources";
+import { NoObservation, RateObservation } from "./sources";
 
 type Week = ReturnType<typeof target>;
 const url = "https://www150.statcan.gc.ca/n1/tbl/csv/10100139-eng.zip";
@@ -55,9 +55,10 @@ function benchmark(csv: Buffer, meta: Buffer, batch: string, week: Week) {
   const product = decoder.decode(meta).split(/\r?\n/)[1] ?? "";
   const period = /,"Daily","\d{4}-\d{2}-\d{2}","([^"]+)","2",?$/.exec(product)?.[1];
   if (!product.startsWith('"Bank of Canada, money market and other interest rates","10100139","176-0048",') ||
-      !period || !z.iso.date().safeParse(period).success || period < shift(week.friday, -4) ||
+      !period || !z.iso.date().safeParse(period).success ||
       period > shift(batch, -2) || decoder.decode(csv.subarray(0, csv.indexOf(10))).trimEnd() !== header)
     throw Error("CAD invalid table, period or schema");
+  if (period < shift(week.friday, -4)) throw new NoObservation("CAD stale table period");
 
   // Scan the vector without converting the entire ~96 MB daily history to strings.
   const vector = Buffer.from('"v39055"');
@@ -90,10 +91,11 @@ export async function canadaTable(week: Week, get: typeof fetch, setBatch: (day:
   // Last-Modified dates the archive only. It cannot establish an individual
   // vector's releaseTime. Reject later vintages, even for an older reference day.
   const stamp = Date.parse(modified);
-  if (!Number.isFinite(stamp) || new Date(stamp).toUTCString() !== modified || stamp > Date.parse(week.cutoff) ||
-      stamp > Date.parse(retrieved)) throw Error("CAD missing or late table release");
+  if (!Number.isFinite(stamp) || new Date(stamp).toUTCString() !== modified || stamp > Date.parse(retrieved))
+    throw Error("CAD missing table release");
+  if (stamp > Date.parse(week.cutoff)) throw new NoObservation("CAD late table release");
   const batch = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(stamp);
-  if (batch < week.session || batch > week.friday) throw Error("CAD stale table release");
+  if (batch < week.session || batch > week.friday) throw new NoObservation("CAD stale table release");
   const { csv, meta } = unpack(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), batch);
   const row = benchmark(csv, meta, batch, week);
   setBatch(batch);

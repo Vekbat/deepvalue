@@ -4,38 +4,14 @@ import { shift, target } from "../../src/data/reference/exchangeCalendar";
 import { YieldTable, yields } from "../../src/data/reference/yields";
 import { canadaTable } from "./canadaTable";
 import { fetchEuropeanRate } from "./europeRates";
+import { type Currency, decimal, dueWindow, LATE_MAX_AGE, type ObservedRate, RATE_SERIES, type Week } from "./lateRates";
 import { fetchPacificRate } from "./pacificRates";
-import { RATE_POLICY } from "./rateCalendar";
 import { rateCsv } from "./rateCsv";
-import { fetchTreasury, RATE_MAX_AGE, RateObservation, SERIES, Transient } from "./sources";
+import { fetchTreasury, NoObservation, RateObservation, Refused, SERIES, Transient } from "./sources";
+import { together } from "./together";
 
-type Currency = keyof typeof SERIES;
-type Week = ReturnType<typeof target>;
 type Row = z.infer<typeof RateObservation>;
 const currencies = Object.keys(SERIES) as Currency[];
-const series = { ...SERIES, CHF: "SNB r10 Swiss Confederation 10Y spot", CAD: "Statistics Canada v39055" };
-
-// Publisher holidays affecting Wednesday-Friday lags, independent of NYSE.
-const closures = {
-  // https://www.gov.uk/bank-holidays (England and Wales)
-  GBP: ["2026-12-25", "2026-12-28", "2027-01-01", "2027-03-26", "2027-03-29",
-    "2027-05-03", "2027-05-31", "2027-08-30", "2027-12-27", "2027-12-28", "2028-04-14"],
-  // https://www.ecb.europa.eu/ecb/contacts/working-hours/html/index.en.html (TARGET)
-  EUR: ["2026-12-25", "2027-01-01", "2027-03-26", "2027-03-29", "2028-04-14", "2028-04-17"],
-  // https://www.boj.or.jp/en/about/outline/holi.htm
-  JPY: ["2026-12-31", "2027-01-01", "2027-02-11", "2027-04-29", "2027-05-03", "2027-05-04",
-    "2027-05-05", "2027-08-11", "2027-09-23", "2027-11-03", "2027-12-31"],
-};
-
-function dueDay(c: keyof typeof closures, week: Week) {
-  let remaining: number = RATE_POLICY[c].lag;
-  for (let date = week.friday; date >= shift(week.session, -RATE_MAX_AGE[c]); date = shift(date, -1)) {
-    if ([0, 6].includes(new Date(date).getUTCDay()) || closures[c].includes(date)) continue;
-    if (remaining > 0) remaining--;
-    else if (date <= week.session) return date;
-  }
-  throw Error(c + " release beyond age limit");
-}
 
 const snb = z.object({ r10: z.array(z.tuple([z.number().int(), z.number().nullable()])).min(1).max(400) });
 const statcan = z.tuple([z.object({
@@ -44,12 +20,12 @@ const statcan = z.tuple([z.object({
     vectorDataPoint: z.array(z.object({
       refPer: z.iso.date(), value: z.number().nullable(), scalarFactorCode: z.literal(0), statusCode: z.number(),
       securityLevelCode: z.literal(0), frequencyCode: z.literal(1), releaseTime: z.iso.datetime({ local: true, precision: -1 }),
-    })).max(8),
+    })).max(LATE_MAX_AGE + 1),
   }),
 })]);
 
 async function governmentRate(c: "CAD" | "CHF", week: Week, get: typeof fetch, setBatch: (day: string) => void) {
-  const start = shift(week.session, -RATE_MAX_AGE[c]);
+  const start = shift(week.session, -LATE_MAX_AGE);
   const url = c === "CHF" ? "https://www.snb.ch/public/rates/interestRates" :
     "https://www150.statcan.gc.ca/t1/wds/rest/getDataFromVectorByReferencePeriodRange?vectorIds=39055&startRefPeriod=" +
       start + "&endReferencePeriod=" + week.session;
@@ -68,7 +44,7 @@ async function governmentRate(c: "CAD" | "CHF", week: Week, get: typeof fetch, s
   const payload: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   const rows: Row[] = [];
   function append(date: string, value: number, published: string | null = null) {
-    rows.push(RateObservation.parse({ currency: c, series: series[c], date, value, unit: "percent",
+    rows.push(RateObservation.parse({ currency: c, series: RATE_SERIES[c], date, value, unit: "percent",
       retrieved, published, digest }));
   }
   if (c === "CHF") {
@@ -90,59 +66,101 @@ async function governmentRate(c: "CAD" | "CHF", week: Week, get: typeof fetch, s
       if (point.statusCode !== 0 || point.value === null || point.refPer < start || point.refPer > week.session ||
           !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(point.releaseTime) || point.releaseTime.slice(0, 10) < point.refPer)
         throw Error("CAD invalid publication");
-      // Statistics Canada releaseTime is Eastern local. Only accept this week's
-      // weekday releases, which share the Friday cutoff's DST offset.
-      if (point.releaseTime.slice(0, 10) < shift(week.friday, -4)) continue;
+      // Statistics Canada releaseTime is Eastern local. Only this week's weekday releases share the Friday cutoff's
+      // DST offset. An earlier one is used only when nothing on time exists, dated by its release day.
+      if (point.releaseTime.slice(0, 10) < shift(week.friday, -4)) {
+        append(point.refPer, point.value);
+        continue;
+      }
       const published = new Date(Date.parse(point.releaseTime + "Z") +
         Date.parse(week.cutoff) - Date.parse(week.friday + "T18:00:00Z")).toISOString();
       if (published <= week.cutoff) append(point.refPer, point.value, published);
     }
-    if (!rows.length) return canadaTable(week, get, setBatch);
+    if (!rows.some(row => row.published)) {
+      try {
+        return await canadaTable(week, get, setBatch);
+      } catch (error) {
+        if (!rows.length || !(error instanceof NoObservation || unreachable(error))) throw error;
+      }
+    }
   }
   return rows;
 }
 
-async function collect(c: Currency, week: Week, get: typeof fetch) {
+/** Nothing was read from the publisher, after the retries each request already makes (sources.ts bounded). */
+const unreachable = (error: unknown) => error instanceof Transient || error instanceof Refused;
+
+/**
+ * Every valid observation the publisher lists for the weeks a late rate may come from. `feed` says whether it was read.
+ * Only a non-USD publisher may be unreachable. A changed series, unit or format, a repeated date or an impossible value
+ * always stops.
+ */
+async function observations(c: Currency, week: Week, get: typeof fetch) {
   const source: { url: string; batch: string | null } = { url: "", batch: null };
   const read: typeof fetch = (input, options) => {
     source.url = String(input);
     return get(input, options);
   };
-  const scheduled = c === "GBP" || c === "EUR" || c === "JPY" ? dueDay(c, week) : week.session;
-  const rows = c === "USD" ? await fetchTreasury(Number(week.session.slice(0, 4)), read) :
-    c === "EUR" || c === "GBP" ? await fetchEuropeanRate(c, week.session, read) :
-    c === "JPY" || c === "AUD" ? await fetchPacificRate(c, week.session, read, date => { source.batch = date; }, scheduled) :
-    await governmentRate(c, week, read, date => { source.batch = date; });
-  const { url, batch } = source;
-  const latest = rows.filter(r => r.date <= week.session).sort((a, b) => b.date.localeCompare(a.date))[0];
-  const holidayBatch = ["2026-12-25", "2027-01-01", "2027-03-26", "2028-04-14"].includes(week.friday);
-  if (c === "AUD" && batch !== week.friday && !(holidayBatch && batch === shift(week.friday, -1)))
-    throw Error("AUD missing current F2 batch");
-  // SIX closes on Christmas Eve and New Year's Eve. SNB reports no r10 then.
-  const due = c === "CHF" && /-12-(24|31)$/.test(week.session) ? shift(week.session, -1) :
-    c === "CAD" || c === "AUD" ? latest?.date : scheduled;
-  const selected = rows.filter(r => r.date === due);
-  const row = selected[0];
-  if (selected.length !== 1 || row.currency !== c || row.series !== series[c] || row.unit !== "percent" ||
-      row.date < shift(week.session, -RATE_MAX_AGE[c]) || [0, 6].includes(new Date(row.date).getUTCDay()) ||
-      (row.published && (row.published > week.cutoff || row.published > row.retrieved)) ||
-      (c === "CAD" && row.date < shift(week.friday, -4)) ||
-      (c === "AUD" && (row.date < shift(week.friday, holidayBatch ? -3 : -2) || row.date > shift(week.friday, -2))))
-    throw Error(c + " missing, stale or ambiguous observation for " + due);
-  return { ...row, url, batch };
+  const setBatch = (date: string) => { source.batch = date; };
+  const { to } = dueWindow(c, week);
+  let rows: Row[] = [], feed: "read" | "unavailable" = "read";
+  try {
+    rows = c === "USD" ? await fetchTreasury(Number(week.session.slice(0, 4)), read) :
+      c === "EUR" || c === "GBP" ? await fetchEuropeanRate(c, week.session, read, LATE_MAX_AGE) :
+      c === "JPY" || c === "AUD" ? await fetchPacificRate(c, week.session, read, setBatch, to, LATE_MAX_AGE) :
+      await governmentRate(c, week, read, setBatch);
+  } catch (error) {
+    if (c === "USD" || !(error instanceof NoObservation || unreachable(error))) throw error;
+    if (unreachable(error)) feed = "unavailable";
+  }
+  if (c === "AUD" && feed === "read" && !source.batch) throw Error("AUD missing F2 batch");
+  const dated = rows.filter(r => r.date <= to).sort((a, b) => b.date.localeCompare(a.date));
+  for (const [i, row] of dated.entries())
+    if (row.currency !== c || row.series !== RATE_SERIES[c] || row.unit !== "percent" || dated[i + 1]?.date === row.date ||
+        [0, 6].includes(new Date(row.date).getUTCDay()) ||
+        (row.published && (row.published > week.cutoff || row.published > row.retrieved)))
+      throw Error(c + " invalid or ambiguous observation for " + row.date);
+  return { rows, dated, feed, ...source };
 }
+
+async function collect(c: Currency, week: Week, get: typeof fetch): Promise<ObservedRate> {
+  const { rows, dated, feed, url, batch } = await observations(c, week, get);
+  const { from, to } = dueWindow(c, week);
+  // The F2 file states its batch day. One after this week was issued after the cutoff, so none of its rows is used.
+  const later = c === "AUD" && batch !== null && batch > week.friday;
+  if (c === "AUD" && !later && rows.some(r => r.date > to)) throw Error("AUD unexpected observation after " + to);
+  const row = later ? undefined : dated[0];
+  if (row && row.date >= from) return { ...row, url, batch };
+  if (c === "USD") throw Error("USD missing, stale or ambiguous observation for " + from);
+  const saved = yields[c];
+  const kept = !row || row.date < saved.asOf;
+  const date = kept ? saved.asOf : row.date;
+  if (date >= from) throw Error(c + " saved observation " + date + " is not in the publisher's current release");
+  if (date < shift(week.session, -LATE_MAX_AGE))
+    throw Error(c + " newest observation " + date + " is over " + LATE_MAX_AGE + " days before " + week.session);
+  const late = { due: from, from: kept ? "saved" as const : "publisher" as const, feed };
+  return kept ? { currency: c, series: RATE_SERIES[c], date, value: Number((saved.value * 100).toPrecision(14)), unit: "percent",
+    published: null, retrieved: null, digest: null, url, batch, late } : { ...row, url, batch, late };
+}
+
+const closedWeek = (friday: string) => {
+  const week = target(friday);
+  if (Date.now() < Date.parse(week.cutoff)) throw Error("Incomplete Friday rate collection window");
+  return week;
+};
 
 // A post-cutoff reconstruction by observation date and publication lag, never
 // a claim that all seven vintages were captured or authenticated before 6pm.
 export async function liveRates(friday: string, get: typeof fetch = fetch) {
-  const week = target(friday);
-  if (Date.now() < Date.parse(week.cutoff)) throw Error("Incomplete Friday rate collection window");
-  const observations = await Promise.all(currencies.map(c => collect(c, week, get)));
-  const rates = YieldTable.parse(yields);
-  for (const row of observations) {
-    const rate = rates[row.currency];
-    rate.asOf = row.date;
-    rate.value = Number((row.value / 100).toPrecision(14));
+  const week = closedWeek(friday);
+  const observations = await together(currencies.map(c => () => collect(c, week, get)));
+  const rates = structuredClone(YieldTable.parse(yields));
+  for (const { currency, date, value, late } of observations) {
+    const rate: (typeof rates)["USD"] & { late?: { due: string } } = rates[currency];
+    rate.asOf = date;
+    if (late?.from !== "saved") rate.value = decimal(value);
+    delete rate.late;
+    if (late) rate.late = { due: late.due };
   }
   rates.CHF.source = "Swiss National Bank, Swiss Confederation 10-year spot interest rate";
   rates.CHF.url = "https://www.snb.ch/en/srv/current_interest_exchange_rates";
@@ -151,4 +169,25 @@ export async function liveRates(friday: string, get: typeof fetch = fetch) {
     rates.CAD.asOf + ". This does not constitute an endorsement by Statistics Canada of this product.";
   rates.CAD.url = "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1010013901";
   return { rates: YieldTable.parse(rates), evidence: { ...week, mode: "reconstructed", pointInTime: false, observations } };
+}
+
+/**
+ * Re-reads a week already published. Each saved rate must still be the publisher's figure for its own date. One published
+ * late may since have been overtaken by the observation it waited for: the release keeps the rate it was published with,
+ * and the next week takes the newer one. Returns a line for each currency.
+ */
+export async function recheckRates(friday: string, get: typeof fetch = fetch): Promise<string[]> {
+  const week = closedWeek(friday);
+  return together(currencies.map(c => async () => {
+    const saved: { asOf: string; value: number; late?: { due: string } } = yields[c];
+    const { dated, feed } = await observations(c, week, get);
+    if (feed === "unavailable") return c + " " + saved.asOf + " not re-read: the publisher could not be reached";
+    if (!dated.length) return c + " " + saved.asOf + " not re-read: the publisher's current file has nothing for this week";
+    const same = dated.find(r => r.date === saved.asOf);
+    if (!same) throw Error(c + " observation changed since publication");
+    if (decimal(same.value) !== saved.value) throw Error(c + " yield changed since publication");
+    if (dated[0].date === saved.asOf) return c + " " + saved.asOf + " " + saved.value;
+    if (!saved.late) throw Error(c + " observation changed since publication");
+    return c + " " + saved.asOf + " " + saved.value + ", published late. The publisher has since issued " + dated[0].date;
+  }));
 }

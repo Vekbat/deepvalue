@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import { isIsoDay } from "../../src/data/reference/closedPeriods";
 import { isSession, shift } from "../../src/data/reference/exchangeCalendar";
-import { RATE_MAX_AGE, RateObservation, SERIES } from "./sources";
+import { NoObservation, RATE_MAX_AGE, RateObservation, SERIES } from "./sources";
 import { rateCsv } from "./rateCsv";
 
 type Currency = "CAD" | "JPY" | "AUD";
@@ -89,14 +89,14 @@ function japan(lines: string[], month: string | null) {
 
 /** Diagnostics only. The caller must independently establish the due date and vintage. */
 export async function fetchPacificRate(currency: Currency, session: string, get: typeof fetch = fetch,
-  batch?: (date: string) => void, due = session): Promise<Observation[]> {
+  batch?: (date: string) => void, due = session, maxAge: number = RATE_MAX_AGE[currency]): Promise<Observation[]> {
   // Valet bond_yields_benchmark / BD.CDN.10YR.DQ.YLD metadata source_notes
   // restrict reuse to licensed parties. https://www.bankofcanada.ca/terms/ §2.3.
   if (currency === "CAD") throw Error("CAD benchmark requires CanDeal permissions");
   if ((currency !== "JPY" && currency !== "AUD") || !isIsoDay(session) || !isSession(session) ||
       !isIsoDay(due) || due > session || due < shift(session, -RATE_MAX_AGE[currency]))
     throw Error("Invalid Pacific rate request");
-  const start = shift(session, -RATE_MAX_AGE[currency]);
+  const start = shift(session, -maxAge);
   let file = currency === "JPY" ? await download(jgb + "jgbcme.csv", 32_768, get) : await download(rba, 512_000, get);
   let month = currency === "JPY" ? jgbMonth(file.lines[0], false) : null;
   // After month rollover, MOF moves the prior observation to the historical file.
@@ -117,6 +117,6 @@ export async function fetchPacificRate(currency: Currency, session: string, get:
       currency, series: SERIES[currency], date, value: Number(raw), unit: "percent", published: null, retrieved, digest,
     }));
   }
-  if (!observations.length) throw Error(currency + " missing observations");
+  if (!observations.length) throw new NoObservation(currency + " missing observations");
   return observations;
 }

@@ -59,6 +59,11 @@ export class Transient extends Error {
   constructor(message: string, readonly retryAfter = 0) { super(message); }
 }
 
+/** The publisher answered with a valid, current series, but nothing usable for the dates asked. */
+export class NoObservation extends Error {}
+/** The publisher refused the request (HTTP 401 or 403), so nothing was read. */
+export class Refused extends Error {}
+
 export async function bounded<T>(fetchOnce: (signal: AbortSignal) => Promise<T>, budget = 90000,
   pause = (ms: number) => new Promise(resolve => setTimeout(resolve,ms))) {
   const deadline = Date.now() + budget;

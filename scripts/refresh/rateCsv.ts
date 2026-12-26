@@ -1,4 +1,4 @@
-import { bounded, Transient } from "./sources";
+import { bounded, Refused, Transient } from "./sources";
 
 const budget = 90_000;
 const hosts = new Set(["www.bankofengland.co.uk", "data-api.ecb.europa.eu", "www.mof.go.jp", "www.rba.gov.au",
@@ -37,6 +37,7 @@ async function readCsv(response: Response, url: string, currency: string, maxByt
       const delay = /^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now();
       throw new Transient(currency + " HTTP " + response.status, Number.isFinite(delay) ? delay : budget);
     }
+    if ([401, 403].includes(response.status)) throw new Refused(currency + " refused request");
     throw Error(currency + " invalid response");
   }
   const reader = response.body.getReader();
