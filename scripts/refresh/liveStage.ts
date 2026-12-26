@@ -8,6 +8,8 @@ import { type CompanySnapshot, type SavedPeers } from "../../src/data/providers/
 import { digest,sha } from "../../src/data/contentDigest";
 import { YieldTable } from "../../src/data/reference/yields";
 import { readManifest } from "../universe/manifest";
+import { indexNote } from "../../src/data/universe/indexChange";
+import type { ListedMinorityFile } from "../../src/data/reference/listedMinorities";
 import { calculateSecurities,read } from "./construct";
 import { heldDue,type Release,reviewHistory,splitIssue,peerBasisIssue,matchesPriorClose } from "./splitReview";
 import type { StockSplit } from "../../src/data/mapping/splits";
@@ -323,7 +325,7 @@ async function main() {
   const evidence={mapping,durationMs:Date.now()-Date.parse(collected.collected),run:collected,snapshot,prior,...tree,counts,details,regression,withheld:events.withheld,events:events.digest,
     eventReviews:events.reviews,inputs:digest(inputs),market:digest(result.hashes),sec:digest(sec),rates:inputs.rates.evidence,fx:inputs.subsidiaries.fx,
     references:inputs.vintages.referencePin,filings:reports.map(r=>r.reports[0].target),fallback:result.fallback,
-    membership:members.source, issuers:baseline.length,quotes:market.size-1, minorityClaims:Object.keys(result.minorities.parents),
+    membership:{asOf:members.asOf,source:members.source,indexChange:members.indexChange ?? null}, issuers:baseline.length,quotes:market.size-1, minorityClaims:Object.keys(result.minorities.parents),
     splits:result.splits.map(s=>({ticker:s.ticker,events:s.events.filter(e=>e.date>prior.date)})).filter(s=>s.events.length),
     providers:weeklyPolicy.required,completed:staged.completed,rows:staged.moves,financialHash:digest(financials),
     financials:financials.counts,limitations:financials.limitations.length,coverageChanges,findings,steps,holds,
@@ -341,7 +343,8 @@ async function main() {
     counts.periodic+" periodic reports, "+details.distinctFilings+" event filings, "+counts.deferred+" deferred. Withheld for transactions "+(events.withheld.join(", ")||"none")+".",
     staged.register.issuers.length+" issuers withheld ("+Object.keys(contained.checks).length+" for a failed model check, "+
       contained.newly.length+" newly); "+staged.register.releases.length+" filings noted on the filed statements (listed below).",
-    Object.entries(rates).map(([k,v])=>k+" "+v.asOf).join(", ")+".",
+    Object.entries(rates).map(([k,v])=>k+" "+v.asOf+("late" in v && v.late ? " (late, due "+v.late.due+")" : "")).join(", ")+".",
+    ...keptInputs(members,result.minorities),
     financials.counts.companies+" reconciled companies, "+financials.limitations.length+" known limitations.",
     snapshot.reviewed+" reviewed briefs, "+snapshot.local+" rule-based updates. "+findings.length+" explained moves.",
     "Staged candidate "+snapshot.id+". The collection outcome below says what happens to it.","",
@@ -349,6 +352,15 @@ async function main() {
     containmentSummary(contained),
     carriedSummary(carried.carries,session),
   ].join("\n"));
+}
+
+/** What the release publishes that is behind its source, besides the late rates: the index list and share counts. */
+export function keptInputs(members:Parameters<typeof indexNote>[0],{parents}:ListedMinorityFile) {
+  const note=indexNote(members), change=members.indexChange;
+  return [...(note ? ["**Index list behind.** "+note] : []),
+    ...(change?.unreviewed.reclassified.length ? ["Classified differently in the public table, unreviewed: "+change.unreviewed.reclassified.join(", ")+"."] : []),
+    ...Object.entries(parents).flatMap(([t,r])=>r.sharesHeld ? [t+": kept "+r.subsidiary+"'s "+r.sharesAsOf+" share count of "+r.shares+
+      ". The source now lists "+r.sharesHeld.count+" as of "+r.sharesHeld.asOf+", with no capture from before the close."] : [])];
 }
 
 /**

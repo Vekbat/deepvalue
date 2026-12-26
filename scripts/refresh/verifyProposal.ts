@@ -14,7 +14,13 @@ import { proposalReview } from "./proposalReview";
 import { pastRule, pinnedPeriods } from "./overrideGuards";
 import { pastReviewText } from "./reviewedFigures";
 import { reviewsFor } from "./riskReviews";
-import { readManifest } from "../universe/manifest";
+import { type Manifest, readManifest } from "../universe/manifest";
+import { target } from "../../src/data/reference/exchangeCalendar";
+import { YieldTable } from "../../src/data/reference/yields";
+import type { ListedMinorityFile } from "../../src/data/reference/listedMinorities";
+import { verifyRates } from "./lateRates";
+import { verifyMembership } from "./membership";
+import { verifyShareCounts } from "./minorities";
 import { ReviewHold,recordHold } from "./holds";
 import { type Carry, carryKey, type CarryReason, Check, Reconciliation, checkKey, nextRegister, PendingFilings, type PublishedHeadline, publishedHeadlines, verifyRegister } from "./pendingFilings";
 import { requiredOutsidePeers } from "../capture-peers";
@@ -555,6 +561,20 @@ export function verifyRejected(activity:Activity,unmapped:Unmapped[],rejected:Up
   assert.deepEqual(replay,{reports:[],unmapped:failed},"Rejected mappings differ from their reconciliation evidence");
 }
 
+type SavedInputs={manifest:Manifest;yields:unknown;minorities:ListedMinorityFile};
+/** The rates, the covered list and the subsidiary share counts: what is late, changed or kept is worked out here from
+ * main's own files, the publishers' calendars and the recorded index changes, and the candidate must say the same. */
+export function verifyInputs({week,rates,membership,main,candidate}:{week:ReturnType<typeof target>;rates:unknown;membership:unknown;
+  main:SavedInputs;candidate:SavedInputs & {index:Pick<Manifest,"asOf"|"description"|"indexChange">}}) {
+  verifyRates(rates,week,YieldTable.parse(main.yields),YieldTable.parse(candidate.yields));
+  verifyMembership(candidate.manifest,main.manifest,week.session);
+  const {asOf,description,source,indexChange=null}=candidate.manifest;
+  assert.deepEqual(membership,{asOf,source,indexChange},"Membership evidence differs from the covered list");
+  assert.deepEqual([candidate.index.asOf,candidate.index.description,candidate.index.indexChange ?? null],[asOf,description,indexChange],
+    "The app's index differs from the covered list");
+  verifyShareCounts(candidate.minorities,main.minorities,week);
+}
+
 // Runs on the unmodified trusted main checkout, without a write token.
 // The upstream job binds the evidence and the complete patch independently.
 async function main() {
@@ -567,7 +587,8 @@ async function main() {
   const {run,snapshot,prior:previous,containment,mapping}=ProposalEvidence.parse(report);
   const {rejected,histories,hashes}=mapping;
   assert.equal(digest(hashes),report.market,"Mapping market differs from the captured market");
-  const members=(await readManifest()).entries.map(e=>e.ticker);
+  const mainMembers=await readManifest();
+  const members=mainMembers.entries.map(e=>e.ticker);
   verifyMarketProof(histories,hashes,members,snapshot.date);
   const splits=Object.entries(histories).map(([ticker,h])=>({ticker,events:h.splits.filter(e=>e.date>previous.date)}))
     .filter(s=>s.events.length);
@@ -587,7 +608,6 @@ async function main() {
   assert.equal(report.financials.companies,members.length);
   assert.equal(report.regression.weekly+report.regression.shortWeekly,snapshot.companies+snapshot.outsidePeers);
   assert.equal(report.regression.monthly+report.regression.shortMonthly,report.regression.weekly);
-  assert.equal(report.rates.observations.length,7);
   assert.equal(report.fx.length,2);
   const ci=JSON.parse(readFileSync(join(home,"checked.json"),"utf8"));
   assert(ci.head_sha===commit.parse(env.HEAD_SHA) && ci.conclusion==="success" && ci.event==="workflow_dispatch" &&
@@ -618,6 +638,11 @@ async function main() {
   // Each issuer's statements as the candidate saves them (a member's workspace, or an outside peer's saved filings), and
   // as main publishes them, from this checkout.
   const show=(path:string)=>JSON.parse(execFileSync("git",["show",tree+":"+path],{encoding:"utf8",maxBuffer:16*1024*1024}));
+  verifyInputs({week:target(run.friday),rates:report.rates,membership:report.membership,main:{manifest:mainMembers,
+    yields:JSON.parse(readFileSync("src/data/reference/yields.json","utf8")),
+    minorities:JSON.parse(readFileSync("src/data/reference/listedMinorities.json","utf8"))},
+    candidate:{manifest:show("src/data/universe/manifest.json"),index:show("src/data/universe/companies.json"),
+      yields:show("src/data/reference/yields.json"),minorities:show("src/data/reference/listedMinorities.json")}});
   let outside:Record<string,SavedStatements>|undefined, published:Record<string,SavedStatements>|undefined;
   const candidates=new Map<string,SavedStatements>();
   const company=(ticker:string):SavedStatements|null=>{

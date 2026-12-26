@@ -14,8 +14,9 @@ import { captureMarket,marketSummary } from "./marketCapture";
 import { liveMembership,liveMinorities } from "./liveInputs";
 import { buildMinorities } from "./minorities";
 import { LISTED_MINORITIES } from "../../src/data/reference/listedMinorities";
-import { liveRates } from "./liveRates";
-import yields from "../../src/data/reference/yields.json";
+import { liveRates,recheckRates } from "./liveRates";
+import { together } from "./together";
+import { indexNote } from "../../src/data/universe/indexChange";
 import { savedVintages } from "./vintages";
 import { digest } from "../../src/data/contentDigest";
 
@@ -34,6 +35,12 @@ export function liveRun() {
   const run=Run.parse({...week,schema:1,runId:env.GITHUB_RUN_ID,attempt:Number(env.GITHUB_RUN_ATTEMPT),
     mode:"weekly",collected:new Date().toISOString(),base,prior:prior.id,policy:"deterministic-v1"});
   return {home:env.RUNNER_TEMP,prior,run};
+}
+
+/** Reads every input before reporting, so one attempt names each failing source and not only the first. */
+export async function collectInputs<R,M,S>(read:{rates:()=>Promise<R>;members:()=>Promise<M>;subsidiaries:()=>Promise<S>}) {
+  const [rates,members,subsidiaries]=await together<unknown>([read.rates,read.members,read.subsidiaries]);
+  return {rates:rates as R,members:members as M,subsidiaries:subsidiaries as S};
 }
 
 async function main() {
@@ -56,18 +63,15 @@ async function main() {
   if(prior.date===session) {
     if(process.env.GITHUB_EVENT_NAME==="workflow_dispatch") {
       const saved=await readManifest();
-      const [{rates,evidence},members,subsidiaries]=await Promise.all([
-        liveRates(friday),liveMembership(friday,saved),liveMinorities(session,prior.date)
-      ]);
+      const {rates,members,subsidiaries}=await collectInputs({rates:()=>recheckRates(friday),members:()=>liveMembership(friday,saved),
+        subsidiaries:()=>liveMinorities(session,prior.date)});
       assert.deepEqual(members.entries,saved.entries,"Membership changed since publication");
       const {parents}=buildMinorities(subsidiaries,session);
-      assert.deepEqual(parents,LISTED_MINORITIES.parents,"Subsidiary or FX data changed since publication");
+      // A count the source lists only since publication was never part of the release. The kept one still is.
+      const published=(rows:typeof parents)=>Object.values(rows).map(row=>({...row,sharesHeld:null}));
+      assert.deepEqual(published(parents),published(LISTED_MINORITIES.parents),"Subsidiary or FX data changed since publication");
       console.log("Verified live constituents",members.entries.length,"subsidiaries",Object.keys(parents).length,"FX pairs",subsidiaries.fx.length);
-      for(const {currency,date} of evidence.observations) {
-        assert.equal(date,yields[currency].asOf,currency+" observation changed since publication");
-        assert.equal(rates[currency].value,yields[currency].value,currency+" yield changed since publication");
-        console.log("Verified live yield",currency,date,rates[currency].value);
-      }
+      console.log("Verified live yields\n"+rates.join("\n"));
     }
     console.log("Verified existing public release",prior.id);
     appendFileSync(process.env.GITHUB_OUTPUT!,"state=current\nsnapshot="+prior.id+"\n");
@@ -78,10 +82,12 @@ async function main() {
   const peers=requiredOutsidePeers(tickers);
   assert(tickers.length===prior.companies && peers.length===prior.outsidePeers);
   // Stop before costly history requests if a publisher is missing or stale.
-  const [rates,members,subsidiaries]=await Promise.all([liveRates(friday),liveMembership(friday,saved),liveMinorities(session,prior.date)]);
+  const {rates,members,subsidiaries}=await collectInputs({rates:()=>liveRates(friday),members:()=>liveMembership(friday,saved),
+    subsidiaries:()=>liveMinorities(session,prior.date)});
   const vintages=savedVintages();
   assert(vintages.builtOn<=session);
-  console.log("Rate observations",rates.evidence.observations.map(x=>[x.currency,x.date]),"Members",members.entries.length);
+  console.log("Rate observations",rates.evidence.observations.map(x=>[x.currency,x.date]),"Late",rates.evidence.observations.filter(x=>x.late).map(x=>x.currency),
+    "Members",members.entries.length,indexNote(members) ?? "");
   const capture=await captureMarket(run,[...tickers,...peers],prior.companies+prior.outsidePeers);
   console.log(marketSummary(capture).join("\n").slice(0,1400));
   assert(capture?.complete && capture.benchmark && capture.fresh===capture.expected && capture.indexDigest);
