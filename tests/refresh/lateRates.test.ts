@@ -167,6 +167,15 @@ describe("what still stops", () => {
     ["another Australian series", { AUD: () => f2("2026-12-18", [["2026-12-16", 4.6]], undefined, "FCMYGBAG15D") }, /AUD F2 series/],
     ["an impossible yield", { AUD: () => f2("2026-12-18", [["2026-12-16", 466.8]]) }, /AUD invalid percent/],
     ["a Swiss date that repeats", { CHF: () => snb([["2026-12-22", 0.4], ["2026-12-22", 0.4]]) }, /CHF invalid or ambiguous/],
+    ["a Swiss date after the due one that repeats", { CHF: () => snb([["2026-12-23", 0.4], ["2026-12-24", 0.5], ["2026-12-24", 0.6]]) }, /CHF invalid or ambiguous/],
+    // Each is older than the saved rate or not yet due, so it would never be used. It still says the feed is wrong.
+    ["an impossible gilt before the saved one", { GBP: () => boe([["2026-12-15", 466.8]]) }, /GBP invalid or ambiguous/],
+    ["an impossible gilt after the due one", { GBP: () => boe([["2026-12-17", 5], ["2026-12-23", 999]]) }, /GBP invalid or ambiguous/],
+    ["an impossible euro yield", { EUR: () => ecb([["2026-12-16", 466.8]]) }, /EUR invalid or ambiguous/],
+    ["an impossible Swiss yield", { CHF: () => snb([["2026-12-17", 466.8]]) }, /CHF invalid or ambiguous/],
+    ["an impossible Canadian yield", { CAD: () => statcan([["2026-12-15", 466.8, "2026-12-16"], ["2026-12-22", 3.5, "2026-12-24"]]) }, /CAD invalid or ambiguous/],
+    ["an impossible Treasury yield beside a good one", { USD: () => treasury([["2026-12-23", 466.8], ["2026-12-24", 4.55]]) }, /USD invalid or ambiguous/],
+    ["a future Treasury date beside a good one", { USD: () => treasury([["2026-12-24", 4.55], ["2026-12-28", 4.6]]) }, /USD/],
     ["another Canadian vector", { CAD: () => Response.json([{ status: "SUCCESS", object: {} }]) }, /CAD invalid/],
     ["a late US Treasury rate", { USD: () => treasury([["2026-12-23", 4.6]]) }, /USD/],
     ["an unreachable US Treasury", { USD: down() }, /./],
@@ -191,6 +200,16 @@ describe("a published week, read again", () => {
     expect(caught).toContain("GBP 2026-12-17 0.05, published late. The publisher has since issued 2026-12-22");
     expect(caught).toContain("AUD 2026-12-16 0.04668, published late. The publisher has since issued 2026-12-22");
     expect((await recheckRates("2026-12-25", feed("2026-12-25", { GBP: down(), AUD: batch18 })))[1]).toMatch(/^GBP 2026-12-17 not re-read/);
+  });
+
+  it("accepts a later Australian batch over one published on time, but never a missing Treasury rate", async () => {
+    publish((await release("2026-12-25")).rates);
+    at("2026-12-29T15:00:00Z");
+    const later = () => f2("2026-12-29", [["2026-12-16", 4.668], ["2026-12-22", 4.7], ["2026-12-23", 4.75]]);
+    expect(await recheckRates("2026-12-25", feed("2026-12-25", { AUD: later }))).toContain("AUD 2026-12-22 0.047. The publisher has since issued 2026-12-23");
+    await expect(recheckRates("2026-12-25", feed("2026-12-25", { AUD: () => f2("2026-12-24", [["2026-12-22", 4.7], ["2026-12-23", 4.75]]) })))
+      .rejects.toThrow("AUD observation changed");
+    await expect(recheckRates("2026-12-25", feed("2026-12-25", { USD: () => treasury([["2026-12-28", 4.6]]) }))).rejects.toThrow("USD observation changed");
   });
 
   it("still fails when a published value changed or an on-time rate was overtaken", async () => {

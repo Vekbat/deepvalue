@@ -114,12 +114,15 @@ async function observations(c: Currency, week: Week, get: typeof fetch) {
     if (unreachable(error)) feed = "unavailable";
   }
   if (c === "AUD" && feed === "read" && !source.batch) throw Error("AUD missing F2 batch");
-  const dated = rows.filter(r => r.date <= to).sort((a, b) => b.date.localeCompare(a.date));
-  for (const [i, row] of dated.entries())
-    if (row.currency !== c || row.series !== RATE_SERIES[c] || row.unit !== "percent" || dated[i + 1]?.date === row.date ||
-        [0, 6].includes(new Date(row.date).getUTCDay()) ||
+  // Every row read is checked, not only those that can be used: a bad one means the feed is wrong, never just late.
+  const today = new Date().toISOString().slice(0, 10);
+  const sorted = rows.toSorted((a, b) => b.date.localeCompare(a.date));
+  for (const [i, row] of sorted.entries())
+    if (row.currency !== c || row.series !== RATE_SERIES[c] || row.unit !== "percent" || sorted[i + 1]?.date === row.date ||
+        !(row.value >= -5 && row.value <= 50) || row.date > today || [0, 6].includes(new Date(row.date).getUTCDay()) ||
         (row.published && (row.published > week.cutoff || row.published > row.retrieved)))
       throw Error(c + " invalid or ambiguous observation for " + row.date);
+  const dated = sorted.filter(r => r.date <= to);
   return { rows, dated, feed, ...source };
 }
 
@@ -180,14 +183,16 @@ export async function recheckRates(friday: string, get: typeof fetch = fetch): P
   const week = closedWeek(friday);
   return together(currencies.map(c => async () => {
     const saved: { asOf: string; value: number; late?: { due: string } } = yields[c];
-    const { dated, feed } = await observations(c, week, get);
+    const { dated, feed, batch } = await observations(c, week, get);
     if (feed === "unavailable") return c + " " + saved.asOf + " not re-read: the publisher could not be reached";
-    if (!dated.length) return c + " " + saved.asOf + " not re-read: the publisher's current file has nothing for this week";
+    if (!dated.length && c !== "USD") return c + " " + saved.asOf + " not re-read: the publisher's current file has nothing for this week";
     const same = dated.find(r => r.date === saved.asOf);
     if (!same) throw Error(c + " observation changed since publication");
     if (decimal(same.value) !== saved.value) throw Error(c + " yield changed since publication");
     if (dated[0].date === saved.asOf) return c + " " + saved.asOf + " " + saved.value;
-    if (!saved.late) throw Error(c + " observation changed since publication");
-    return c + " " + saved.asOf + " " + saved.value + ", published late. The publisher has since issued " + dated[0].date;
+    // A later F2 file adds days to a week whose own batch, out by the Thursday, ended sooner.
+    const later = c === "AUD" && batch !== null && batch > week.friday;
+    if (!saved.late && !later) throw Error(c + " observation changed since publication");
+    return c + " " + saved.asOf + " " + saved.value + (saved.late ? ", published late" : "") + ". The publisher has since issued " + dated[0].date;
   }));
 }

@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { closeInstant, shift } from "../../src/data/reference/exchangeCalendar";
+import { closeInstant, shift, ZONE } from "../../src/data/reference/exchangeCalendar";
 import { foreignClosures, type Closures } from "./foreignCalendar";
 import basis from "./shareBasis.json";
 export type { Closures } from "./foreignCalendar";
@@ -223,7 +223,8 @@ export function verifyShareCounts(candidate: ListedMinorityFile, saved: ListedMi
       assert.deepEqual(basis(row), basis(before), parent + " share evidence changed without a new count");
       continue;
     }
-    assert(!row.sharesHeld && row.sharesAsOf > before.sharesAsOf && row.sharesObservedBy && row.sharesObservedBy >= shift(week.friday, -1)
+    assert(!row.sharesHeld && row.sharesAsOf > before.sharesAsOf && row.sharesObservedBy
+      && new Date(row.sharesObservedBy).toLocaleDateString("en-CA", { timeZone: ZONE }) >= shift(week.friday, -1)
       && Date.parse(row.sharesObservedBy) < Date.parse(week.close), parent + " new share count has no capture from this week");
   }
 }
