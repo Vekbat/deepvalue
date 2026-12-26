@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import { isIsoDay } from "../../src/data/reference/closedPeriods";
 import { isSession, shift } from "../../src/data/reference/exchangeCalendar";
-import { RATE_MAX_AGE, RateObservation, SERIES } from "./sources";
+import { NoObservation, RATE_MAX_AGE, RateObservation, SERIES } from "./sources";
 import { rateCsv } from "./rateCsv";
 
 type Currency = "GBP" | "EUR";
@@ -61,13 +61,14 @@ function ecbRow(line: string) {
   return { date: row.TIME_PERIOD, raw: row.OBS_VALUE };
 }
 
-function observations(bytes: Uint8Array, currency: Currency, start: string, session: string) {
+function observations(bytes: Uint8Array, currency: Currency, start: string, session: string, maxAge: number) {
   const retrieved = new Date().toISOString();
   const digest = createHash("sha256").update(bytes).digest("hex");
   const csv = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   const [header, ...lines] = csv.replace(/\r?\n$/, "").split(/\r?\n/);
-  if (header !== (currency === "GBP" ? "DATE," + SERIES.GBP : ecbHeader) ||
-      !lines.length || lines.length > RATE_MAX_AGE[currency] + 1) throw Error(currency + " invalid CSV");
+  if (header !== (currency === "GBP" ? "DATE," + SERIES.GBP : ecbHeader) || lines.length > maxAge + 1)
+    throw Error(currency + " invalid CSV");
+  if (!lines.length) throw new NoObservation(currency + " CSV has no observations");
   const seen = new Set<string>();
   return lines.map(line => {
     const { date, raw } = currency === "GBP" ? boeRow(line) : ecbRow(line);
@@ -84,12 +85,13 @@ function observations(bytes: Uint8Array, currency: Currency, start: string, sess
 
 /** Read-only diagnostics. ECB yield curves are for public information only.
  * This reader grants no permission to publish or use observations for valuation. */
-export async function fetchEuropeanRate(currency: Currency, session: string, get: typeof fetch = fetch):
+export async function fetchEuropeanRate(currency: Currency, session: string, get: typeof fetch = fetch,
+  maxAge: number = RATE_MAX_AGE[currency]):
 Promise<z.infer<typeof RateObservation>[]> {
   if ((currency !== "GBP" && currency !== "EUR") || !isIsoDay(session) || !isSession(session))
     throw Error("Invalid European rate request");
-  const start = shift(session, -RATE_MAX_AGE[currency]);
+  const start = shift(session, -maxAge);
   const url = endpoint(currency, start, session);
   const bytes = await rateCsv(url, currency, maxBytes, ["text/csv", "application/csv"], get);
-  return observations(bytes, currency, start, session);
+  return observations(bytes, currency, start, session, maxAge);
 }

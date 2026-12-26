@@ -7,6 +7,7 @@
 // =============================================================================
 
 import { companyKind, isBuiltKind, kindFromSic, KIND_LABEL, type CompanyKind } from "@/data/kinds";
+import type { IndexChange } from "./indexChange";
 import indexFile from "./companies.json";
 
 /**
@@ -62,6 +63,8 @@ export interface UniverseIndex {
   description: string;
   /** ISO date the membership was taken. */
   asOf: string;
+  /** Set while the index differs from this list. `asOf` is then the last date it did not. */
+  indexChange?: IndexChange;
   entries: UniverseEntry[];
 }
 

@@ -1,0 +1,16 @@
+[
+  {
+    "announced": "2026-12-04",
+    "effective": "2026-12-21",
+    "source": "https://press.spglobal.com/2026-12-04-Cheniere-Energy-and-Roivant-Sciences-Set-to-Join-S-P-500-Others-to-Join-S-P-MidCap-400-and-S-P-SmallCap-600",
+    "reviewed": "2026-12-26",
+    "added": [
+      { "ticker": "LNG", "cik": "0000003570", "name": "Cheniere Energy" },
+      { "ticker": "ROIV", "cik": "0001635088", "name": "Roivant Sciences" }
+    ],
+    "removed": [
+      { "ticker": "ARE", "cik": "0001035443", "name": "Alexandria Real Estate Equities" },
+      { "ticker": "MOS", "cik": "0001285785", "name": "Mosaic" }
+    ]
+  }
+]

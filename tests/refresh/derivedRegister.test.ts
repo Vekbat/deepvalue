@@ -30,10 +30,12 @@ import { acceptanceWeek, levels, members, published, release, session, week, wee
 
 import { dec11File } from "../fixtures/dec11";
 
-// File the synthetic deals against an open AEP and MMM, preserving all other holds.
+// File the synthetic deals against an open AEP and MMM, preserving every other hold and note. A real note of theirs would
+// retire with the synthetic hold: AEP's 424B3 of Dec 21, 2026 failed the case below in the Dec 25 release's own checks.
 vi.mock("@/data/universe/pending-filings.json", async original => {
   const { default: register } = await original<{ default: PendingFilings }>();
-  return { default: { ...register, issuers: register.issuers.filter(i => !["AEP", "MMM"].includes(i.ticker)) } };
+  const others = (row: { ticker: string }) => !["AEP", "MMM"].includes(row.ticker);
+  return { default: { ...register, issuers: register.issuers.filter(others), releases: register.releases.filter(others) } };
 });
 vi.mock("server-only", () => ({}));
 

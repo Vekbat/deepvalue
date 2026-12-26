@@ -1,6 +1,12 @@
 name: Observe listed subsidiary shares
 on:
   schedule:
+    # GitHub has started this up to five hours late. The first two still finish before a 13:00 early close, and all
+    # three before 16:00 with a normal delay. The release takes the last one that completed.
+    - cron: "15 3 * * 4"
+      timezone: "America/New_York"
+    - cron: "15 7 * * 4"
+      timezone: "America/New_York"
     - cron: "15 11 * * 4"
       timezone: "America/New_York"
 

@@ -158,11 +158,11 @@ jobs:
         shell: bash
         run: |
           thursday=$(date -u -d "$TARGET_FRIDAY -1 day" +%F)
-          runs=$(gh api 'repos/Vekbat/deepvalue/actions/workflows/share-observations.yml/runs?event=schedule&branch=main&status=success&per_page=5')
+          runs=$(gh api 'repos/Vekbat/deepvalue/actions/workflows/share-observations.yml/runs?event=schedule&branch=main&status=success&per_page=20')
           id=$(jq -r --arg day "$thursday" '[.workflow_runs[] | select(
             .event == "schedule" and .head_branch == "main" and .conclusion == "success" and
             .head_repository.full_name == "Vekbat/deepvalue" and .created_at[:10] == $day and
-            .path == ".github/workflows/share-observations.yml")][0].id // empty' <<< "$runs")
+            .path == ".github/workflows/share-observations.yml")] | sort_by(.created_at) | last | .id // empty' <<< "$runs")
           if [[ -n "$id" ]]; then
             [[ "$id" =~ ^[0-9]+$ ]]
             gh run download "$id" -n "subsidiary-shares-$TARGET_FRIDAY" -D "$RUNNER_TEMP/observations"

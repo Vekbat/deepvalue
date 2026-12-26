@@ -7,6 +7,7 @@
 
 import { longDate } from "../../workspace/format";
 import { hasSnapshot, UNIVERSE, type UniverseEntry } from "./index";
+import { indexNote } from "./indexChange";
 
 /**
  * A name as a reader sees it: the SEC's suffixes for a state of incorporation
@@ -23,6 +24,9 @@ export function displayName(name: string): string {
 
 /** The date the membership was taken, as "Dec 9, 2026". */
 export const UNIVERSE_AS_OF = longDate(UNIVERSE.asOf);
+
+/** What to say while the index has changed since that date, or null. */
+export const INDEX_NOTE = indexNote(UNIVERSE);
 
 /** The companies with hand-picked peers and tested values, in the order the index lists them. */
 export const FEATURED: readonly UniverseEntry[] = UNIVERSE.entries.filter((entry) => entry.featured);

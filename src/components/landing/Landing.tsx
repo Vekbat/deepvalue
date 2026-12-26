@@ -58,10 +58,12 @@ interface LandingProps {
   priceDate: string | null;
   /** How many companies open. */
   saved: number;
+  /** What to say while the index has changed since the list was taken, or null. */
+  indexNote: string | null;
 }
 
 /** The first page: a bar with the search, then every company the app values, as a map to filter, zoom and compare. */
-export function Landing({ rows, priceDate, saved }: LandingProps) {
+export function Landing({ rows, priceDate, saved, indexNote }: LandingProps) {
   return (
     <div className="landing min-h-dvh bg-paper text-ink">
       <a href="#main" className="sr-only z-50 rounded-control bg-paper px-3 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
@@ -71,7 +73,10 @@ export function Landing({ rows, priceDate, saved }: LandingProps) {
       <main id="main" tabIndex={-1} className="outline-none">
         <div className="landing-inner pt-6">
           <Screen rows={rows} priceDate={priceDate} />
-          <p className="mb-6 text-note text-ink-2">{saved} S&amp;P 500 companies · SEC EDGAR · Saved base cases</p>
+          <div className="mb-6 text-note text-ink-2">
+            <p>{saved} S&amp;P 500 companies · SEC EDGAR · Saved base cases</p>
+            {indexNote && <p data-index-note className="mt-1 max-w-[44rem]">{indexNote}</p>}
+          </div>
         </div>
       </main>
       <Colophon />

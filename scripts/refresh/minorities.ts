@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { closeInstant, shift } from "../../src/data/reference/exchangeCalendar";
+import { closeInstant, shift, ZONE } from "../../src/data/reference/exchangeCalendar";
 import { foreignClosures, type Closures } from "./foreignCalendar";
 import basis from "./shareBasis.json";
 export type { Closures } from "./foreignCalendar";
@@ -74,7 +74,7 @@ export const REVIEWED_OWNERSHIP = {
 const currency = z.enum(["USD", "HKD", "AUD"]);
 const observation = z.strictObject({
   parent: z.string(), symbol: z.string(), currency, priceDate: date, price: z.number().positive(),
-  shares: z.array(shares).min(1).max(100), ownership, actionsReviewedThrough: date,
+  shares: z.array(shares).min(1).max(100), sharesHeld: z.strictObject(amount).optional(), ownership, actionsReviewedThrough: date,
 });
 const evidence = z.strictObject({
   schema: z.literal(1), provider: z.enum(["fixture", "Yahoo Finance"]), retrieved: instant,
@@ -142,6 +142,7 @@ export function buildMinorities(raw: unknown, session: string, closures: Closure
       shares: count.count, sharesAsOf: count.asOf,
       ...("published" in count ? { sharesPublished: count.published }
         : { sharesObservedBy: count.observedBy, sharesObservationRun: count.observationRun }),
+      ...(row.sharesHeld ? { sharesHeld: row.sharesHeld } : {}),
       parentShare,
       ownershipSource: ownershipSource(own), ownershipAsOf: own.period, ownershipFiled: own.filed,
       minorityValueUsd: Math.round((1-parentShare) * count.count * row.price * usdPerUnit),
@@ -154,6 +155,7 @@ const savedRow = z.strictObject({
   subsidiary:z.string(), symbol:z.string(), currency, price:z.number().positive(), priceDate:date, closure:z.string().nullable(),
   usdPerUnit:z.number().positive(), fxDate:date.nullable(), shares:z.int().positive(), sharesAsOf:date,
   sharesPublished:instant.optional(), sharesObservedBy:instant.optional(), sharesObservationRun:observationRun.optional(),
+  sharesHeld:z.strictObject(amount).optional(),
   parentShare:z.number(), ownershipSource:z.string(), ownershipAsOf:date, ownershipFiled:instant, minorityValueUsd:z.int().positive(),
 });
 const savedFile = z.strictObject({source:z.enum([source("fixture"),source("Yahoo Finance")]), retrieved:instant,
@@ -203,7 +205,26 @@ export function validateMinorities(raw: unknown, session: string, closures: Clos
     assert(knownBy && (row.sharesPublished ? !row.sharesObservedBy && !row.sharesObservationRun : row.sharesObservationRun)
       && row.sharesAsOf <= row.priceDate && row.sharesAsOf >= shift(session,-maxDays) && row.sharesAsOf <= knownBy.slice(0,10)
       && (row.sharesPublished ? Date.parse(knownBy) <= close : Date.parse(knownBy) < close), parent + " ineligible share basis");
+    assert(!row.sharesHeld || row.sharesHeld.asOf !== row.sharesAsOf || row.sharesHeld.count !== row.shares, parent + " share count flagged without a difference");
     assert(row.minorityValueUsd === Math.round((1-row.parentShare)*row.shares*row.price*fx), parent + " minority value mismatch");
   }
   return file;
+}
+
+/**
+ * Each share count the candidate saves, against main's: the same evidenced count (flagged where the feed now lists
+ * another), or a later one captured before this session's close, from the day before the release Friday on.
+ */
+export function verifyShareCounts(candidate: ListedMinorityFile, saved: ListedMinorityFile, week: {friday: string; close: string}) {
+  const basis = (r: ListedMinorityFile["parents"][string]) => [r.sharesAsOf, r.shares, r.sharesPublished ?? null, r.sharesObservedBy ?? null, r.sharesObservationRun ?? null];
+  for (const { parent } of LISTED_SUBSIDIARIES) {
+    const row = candidate.parents[parent], before = saved.parents[parent];
+    if (row.sharesAsOf === before.sharesAsOf && row.shares === before.shares) {
+      assert.deepEqual(basis(row), basis(before), parent + " share evidence changed without a new count");
+      continue;
+    }
+    assert(!row.sharesHeld && row.sharesAsOf > before.sharesAsOf && row.sharesObservedBy
+      && new Date(row.sharesObservedBy).toLocaleDateString("en-CA", { timeZone: ZONE }) >= shift(week.friday, -1)
+      && Date.parse(row.sharesObservedBy) < Date.parse(week.close), parent + " new share count has no capture from this week");
+  }
 }

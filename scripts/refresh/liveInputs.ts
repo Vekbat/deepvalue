@@ -11,6 +11,9 @@ import { priorListings, reconcileMembership } from "./filings";
 import { LISTED_SUBSIDIARIES, REVIEWED_OWNERSHIP, validateMinorities, type MinorityEvidence } from "./minorities";
 import { requirePublicMarketFeed } from "./marketData";
 import { bounded, Transient } from "./sources";
+import { failTogether } from "./together";
+import { compareMembership, RECORDED } from "./membership";
+import { indexMoved } from "../../src/data/universe/indexChange";
 import baseline from "./issuer-baseline.json";
 import { closingAuction, foreignClosures } from "./foreignCalendar";
 import basis from "./shareBasis.json";
@@ -49,15 +52,26 @@ export async function liveMembership(friday:string, prior:Manifest) {
   const rev=z.object({query:z.object({pages:z.array(page).length(1)})}).parse(result).query.pages[0].revisions[0];
   assert(Date.parse(rev.timestamp)<=Date.parse(close));
   const rows=parseConstituents(rev.slots.main.content);
-  const {active}=reconcileMembership(session,priorListings(prior),rows,baseline,[]);
+  return listedMembers(session,prior,rows,"Wikipedia, List of S&P 500 companies (constituents table, revision "+rev.revid+")");
+}
+
+/** The saved companies, dated at `session` while they are still the index, or left at the date they last were. */
+export function listedMembers(session:string,prior:Manifest,rows:ReturnType<typeof parseConstituents>,table:string,changes=RECORDED) {
+  const change=compareMembership(session,prior,rows,table,changes);
   const members=structuredClone(prior);
-  members.asOf=session;
-  members.description="Members of the S&P 500 index as listed on "+session;
-  members.source="Wikipedia, List of S&P 500 companies (constituents table, revision "+rev.revid+"), checked against the SEC ticker list";
+  delete members.indexChange;
+  if(change) members.indexChange=change;
+  if(!indexMoved(change ?? undefined)) {
+    members.asOf=session;
+    members.description="Members of the S&P 500 index as listed on "+session;
+    members.source=table+", checked against the SEC ticker list";
+  }
+  // Every listing still in the table is checked against the SEC's pinned identities, as is each saved one that left it.
+  const listings=priorListings(prior);
+  const {active}=reconcileMembership(session,listings,[...rows.filter(r=>listings.some(l=>l.ticker===r.ticker))
+    .map(r=>r.addedToIndex && r.addedToIndex>session ? {...r,addedToIndex:null} : r),
+    ...listings.filter(l=>!rows.some(r=>r.ticker===l.ticker)).map(l=>({...l,addedToIndex:null}))],baseline,[]);
   for (const e of members.entries) {
-    const row=rows.find(r=>r.ticker===e.ticker);
-    assert(row && e.cik===row.cik && e.gicsSector===row.gicsSector && e.group===row.gicsSubIndustry &&
-      e.addedToIndex===row.addedToIndex,e.ticker+" listing or classification changed");
     Object.assign(e,{securityIds:Object.fromEntries(active.filter(a=>a.cik===e.cik).map(a=>[a.ticker,a.security]))});
   }
   return members;
@@ -118,6 +132,10 @@ const shareSeries=z.object({timeseries:z.object({error:z.null(),result:z.array(z
 
 type Stake = typeof LISTED_SUBSIDIARIES[number];
 type Amount = {asOf:string; count:number};
+/** A share count that differs from the last evidenced one without dated evidence of its own. `seen` is what the feed lists. */
+export class SharesUnproven extends Error {
+  constructor(message:string,readonly seen:Amount) { super(message); }
+}
 export function latestShares(raw:unknown,symbol:string,through:string,prior?:Amount):Amount {
   const series=shareSeries.parse(raw).timeseries.result;
   const values=new Map<string,number>();
@@ -138,8 +156,9 @@ export function latestShares(raw:unknown,symbol:string,through:string,prior?:Amo
   }
   const asOf=[...values.keys()].sort().at(-1);
   assert(asOf,symbol+" missing share count");
-  if (prior) assert(values.get(prior.asOf)===prior.count,symbol+" prior share count changed or missing");
-  return {asOf,count:values.get(asOf)!};
+  const latest={asOf,count:values.get(asOf)!};
+  if (prior && values.get(prior.asOf)!==prior.count) throw new SharesUnproven(symbol+" prior share count changed or missing",latest);
+  return latest;
 }
 
 async function query(path:string) {
@@ -191,12 +210,13 @@ export function reconcileShares(stake:Stake,prior:ReturnType<typeof priorShares>
   const row=file?.rows.find(r=>r.parent===parent);
   if (file) {
     assert(row && row.symbol===symbol,symbol+" missing Thursday share observation");
-    assert(latest.asOf===row.asOf && latest.count===row.count,
-      symbol+" share series changed after capture "+file.runId+" at "+file.observedBy+
-      " ("+row.asOf+" "+row.count+" vs "+latest.asOf+" "+latest.count+"). Require matching pre-close evidence.");
+    if (latest.asOf!==row.asOf || latest.count!==row.count)
+      throw new SharesUnproven(symbol+" share series changed after capture "+file.runId+" at "+file.observedBy+
+        " ("+row.asOf+" "+row.count+" vs "+latest.asOf+" "+latest.count+"). Require matching pre-close evidence.",
+      latest.asOf===prior.asOf && latest.count===prior.count ? {asOf:row.asOf,count:row.count} : latest);
   }
   if (latest.asOf===prior.asOf && latest.count===prior.count) return prior;
-  assert(file && latest.asOf>prior.asOf,symbol+" share count needs dated evidence");
+  if (!file || latest.asOf<=prior.asOf) throw new SharesUnproven(symbol+" share count needs dated evidence",latest);
   return {...latest,observedBy:file.observedBy,observationRun:file.runId};
 }
 export async function liveMinorities(session:string,previous:string):Promise<MinorityEvidence> {
@@ -205,17 +225,29 @@ export async function liveMinorities(session:string,previous:string):Promise<Min
   const saved=validateMinorities(LISTED_MINORITIES,previous);
   const {SHARE_RUN_ID,RUNNER_TEMP}=process.env;
   const file=SHARE_RUN_ID ? verifyCapture(JSON.parse(readFileSync(join(RUNNER_TEMP!,"shares.json"),"utf8")),session,SHARE_RUN_ID) : undefined;
-  for(const stake of LISTED_SUBSIDIARIES) {
+  const errors:unknown[]=[];
+  // One request at a time. Each failure is kept so the run reports all of them.
+  const attempt=async(read:()=>Promise<void>)=>{ try { await read(); } catch(error) { errors.push(error); } };
+  for(const stake of LISTED_SUBSIDIARIES) await attempt(async()=>{
     const {symbol,parent,currency}=stake;
     const {price,priceDate}=observation(await query("v8/finance/chart/"+symbol+"?range=3mo&interval=1d&events=splits"),symbol,currency,session,previous);
     const prior=priorShares(stake,saved.parents[parent]);
-    const shares=reconcileShares(stake,prior,await fetchShares(symbol,session,prior),file);
-    observations.push({parent,symbol,currency,price,priceDate,shares:[shares],ownership:REVIEWED_OWNERSHIP[parent],actionsReviewedThrough:session});
-  }
-  for(const pair of ["HKDUSD=X","AUDUSD=X"] as const) {
+    let shares=prior, sharesHeld:Amount|undefined;
+    try { shares=reconcileShares(stake,prior,await fetchShares(symbol,session,prior),file); }
+    catch(error) {
+      // One subsidiary's count: keep the last evidenced one, flagged, until a capture proves the new one.
+      if(!(error instanceof SharesUnproven)) throw error;
+      sharesHeld=error.seen;
+      console.warn("Kept "+symbol+"'s "+prior.asOf+" share count.",error.message);
+    }
+    observations.push({parent,symbol,currency,price,priceDate,shares:[shares],...(sharesHeld ? {sharesHeld} : {}),
+      ownership:REVIEWED_OWNERSHIP[parent],actionsReviewedThrough:session});
+  });
+  for(const pair of ["HKDUSD=X","AUDUSD=X"] as const) await attempt(async()=>{
     const raw=await query("v8/finance/chart/"+encodeURIComponent(pair)+"?range=5d&interval=5m");
     const {price,at}=observation(raw,pair,"FX",session,previous);
     fx.push({pair,date:session,close:price,published:new Date(at).toISOString()});
-  }
+  });
+  failTogether(errors);
   return {schema:1,provider:"Yahoo Finance",retrieved:new Date().toISOString(),observations,fx};
 }

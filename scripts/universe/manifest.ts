@@ -8,6 +8,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { CoverageState, UniverseEntry, UniverseIndex } from "../../src/data/universe";
+import type { IndexChange } from "../../src/data/universe/indexChange";
 
 export const MANIFEST_PATH = fileURLToPath(new URL("../../src/data/universe/manifest.json", import.meta.url));
 export const INDEX_PATH = fileURLToPath(new URL("../../src/data/universe/companies.json", import.meta.url));
@@ -44,6 +45,8 @@ export interface Manifest {
   asOf: string;
   /** Where the membership list came from. */
   source: string;
+  /** Set while the index differs from this list (scripts/refresh/membership.ts). `asOf` is then the last date it did not. */
+  indexChange?: IndexChange;
   entries: ManifestEntry[];
 }
 
@@ -60,6 +63,7 @@ export async function writeManifest(manifest: Manifest): Promise<void> {
   const index: UniverseIndex = {
     description: manifest.description,
     asOf: manifest.asOf,
+    ...(manifest.indexChange ? { indexChange: manifest.indexChange } : {}),
     entries: manifest.entries.map(({ ticker, name, cik, sic, group, gicsSector, state, reason, note, review, reviewKeepsLead, lens, terminalComps, featured }) => ({
       ticker,
       name,

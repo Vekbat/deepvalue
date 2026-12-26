@@ -9,6 +9,8 @@ const rate = z.strictObject({
   source: z.string().min(1),
   url: z.url({ protocol: /^https$/ }),
 });
-const local = rate.extend({ bond: z.string().min(1) });
+// `late`: the release was published before this observation's successor, due on that date, was available (scripts/refresh/
+// lateRates.ts). `asOf` is always the date of the observation used.
+const local = rate.extend({ bond: z.string().min(1), late: z.strictObject({ due: z.iso.date() }).optional() });
 export const YieldTable = z.strictObject({ USD: rate, GBP: local, EUR: local, JPY: local, CAD: local, AUD: local, CHF: local });
 export const yields = YieldTable.parse(saved);

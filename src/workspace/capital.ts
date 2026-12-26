@@ -184,7 +184,7 @@ export function minorityClaim(financials: HistoricalFinancials, marketCap: numbe
       book,
       priceEarnings: null,
       shareOfProfit: share !== null && share > 0 ? share : 0,
-      basis: `At market value: the ${((1 - listed.parentShare) * 100).toFixed(1)}% of ${listed.subsidiary} the company does not own (${listed.ownershipSource}), at its close of ${listed.price.toFixed(2)} ${listed.currency} on ${day} (Yahoo Finance, ${listed.symbol})${fx}, on ${(listed.shares / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })} million shares (as of ${listed.sharesAsOf}): ${m(listed.minorityValueUsd)} million. The minority holders' stake trades, so its price is the claim. Book value is ${m(book)} million.`,
+      basis: `At market value: the ${((1 - listed.parentShare) * 100).toFixed(1)}% of ${listed.subsidiary} the company does not own (${listed.ownershipSource}), at its close of ${listed.price.toFixed(2)} ${listed.currency} on ${day} (Yahoo Finance, ${listed.symbol})${fx}, on ${(listed.shares / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })} million shares (as of ${listed.sharesAsOf}${listed.sharesHeld ? `, the last count we could confirm: the source now lists ${(listed.sharesHeld.count / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })} million as of ${listed.sharesHeld.asOf}` : ""}): ${m(listed.minorityValueUsd)} million. The minority holders' stake trades, so its price is the claim. Book value is ${m(book)} million.`,
     };
   }
   if (exchangeableUnitsPerShare(financials) !== null) {

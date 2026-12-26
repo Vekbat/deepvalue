@@ -227,7 +227,7 @@ export function CompanySearch({ autoFocus = false, variant = "rail" }: { autoFoc
                 : failed
                   ? "Search is unavailable. Type a ticker and press Enter."
                   : savedOnly
-                    ? "No member of the S&P 500 index matches, and this site opens only those with saved data. Upload a company's accounts to value any other."
+                    ? "No company on this site's saved S&P 500 list matches, and it opens only those. Upload a company's accounts to value any other."
                     : "No company matches. Press Enter to try it as a ticker."}
             </li>
           )}
