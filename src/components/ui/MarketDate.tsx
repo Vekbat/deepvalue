@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import { builtManifest, MarketStatus } from "@/data/marketStatus";
+import { builtIndexNote, builtManifest, MarketStatus } from "@/data/marketStatus";
 import { longDate } from "@/workspace/format";
 
 type Status = z.infer<typeof MarketStatus>;
@@ -127,6 +127,7 @@ export function MarketDate({ date, version, compact = false, unsaved = false, ca
               <dt>Latest beta week starts</dt><dd>{longDate(status.betaWeek)}</dd>
               <dt>Terminal snapshot</dt><dd>{status.key}</dd>
             </dl>
+            {builtIndexNote() && <p data-index-note>{builtIndexNote()}</p>}
             <p>{status.companies} companies and {status.outsidePeers} outside peers. These observations have different dates and do not support a point-in-time backtest.</p>
           </>
         )}

@@ -1,3 +1,4 @@
+import { builtIndexNote } from "@/data/marketStatus";
 import { MarketDate } from "@/components/ui/MarketDate";
 import { useState, type ReactNode } from "react";
 import { longDate } from "@/workspace/format";
@@ -491,6 +492,7 @@ export function Sources({ data }: { data: Snapshot }) {
         <dt>Latest beta week starts</dt>
         <dd>{longDate(data.beta)}</dd>
       </dl>
+      {builtIndexNote() && <p data-index-note>{builtIndexNote()}</p>}
       <p>
         Only closed weeks and months enter the model.{" "}
         {data.lateBetas == null

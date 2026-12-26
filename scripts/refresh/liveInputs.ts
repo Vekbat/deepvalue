@@ -11,6 +11,9 @@ import { priorListings, reconcileMembership } from "./filings";
 import { LISTED_SUBSIDIARIES, REVIEWED_OWNERSHIP, validateMinorities, type MinorityEvidence } from "./minorities";
 import { requirePublicMarketFeed } from "./marketData";
 import { bounded, Transient } from "./sources";
+import { failTogether } from "./together";
+import { compareMembership, RECORDED } from "./membership";
+import { indexMoved } from "../../src/data/universe/indexChange";
 import baseline from "./issuer-baseline.json";
 import { closingAuction, foreignClosures } from "./foreignCalendar";
 import basis from "./shareBasis.json";
@@ -49,15 +52,26 @@ export async function liveMembership(friday:string, prior:Manifest) {
   const rev=z.object({query:z.object({pages:z.array(page).length(1)})}).parse(result).query.pages[0].revisions[0];
   assert(Date.parse(rev.timestamp)<=Date.parse(close));
   const rows=parseConstituents(rev.slots.main.content);
-  const {active}=reconcileMembership(session,priorListings(prior),rows,baseline,[]);
+  return listedMembers(session,prior,rows,"Wikipedia, List of S&P 500 companies (constituents table, revision "+rev.revid+")");
+}
+
+/** The saved companies, dated at `session` while they are still the index, or left at the date they last were. */
+export function listedMembers(session:string,prior:Manifest,rows:ReturnType<typeof parseConstituents>,table:string,changes=RECORDED) {
+  const change=compareMembership(session,prior,rows,table,changes);
   const members=structuredClone(prior);
-  members.asOf=session;
-  members.description="Members of the S&P 500 index as listed on "+session;
-  members.source="Wikipedia, List of S&P 500 companies (constituents table, revision "+rev.revid+"), checked against the SEC ticker list";
+  delete members.indexChange;
+  if(change) members.indexChange=change;
+  if(!indexMoved(change ?? undefined)) {
+    members.asOf=session;
+    members.description="Members of the S&P 500 index as listed on "+session;
+    members.source=table+", checked against the SEC ticker list";
+  }
+  // Every listing still in the table is checked against the SEC's pinned identities, as is each saved one that left it.
+  const listings=priorListings(prior);
+  const {active}=reconcileMembership(session,listings,[...rows.filter(r=>listings.some(l=>l.ticker===r.ticker))
+    .map(r=>r.addedToIndex && r.addedToIndex>session ? {...r,addedToIndex:null} : r),
+    ...listings.filter(l=>!rows.some(r=>r.ticker===l.ticker)).map(l=>({...l,addedToIndex:null}))],baseline,[]);
   for (const e of members.entries) {
-    const row=rows.find(r=>r.ticker===e.ticker);
-    assert(row && e.cik===row.cik && e.gicsSector===row.gicsSector && e.group===row.gicsSubIndustry &&
-      e.addedToIndex===row.addedToIndex,e.ticker+" listing or classification changed");
     Object.assign(e,{securityIds:Object.fromEntries(active.filter(a=>a.cik===e.cik).map(a=>[a.ticker,a.security]))});
   }
   return members;

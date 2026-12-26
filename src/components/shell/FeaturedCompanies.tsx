@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { COMPANIES_ID } from "@/components/landing/screen";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
-import { displayName, FEATURED, UNIVERSE_COUNTS } from "@/data/universe/directory";
+import { displayName, FEATURED, UNIVERSE_AS_OF, UNIVERSE_COUNTS } from "@/data/universe/directory";
 
 /**
  * The featured companies as a wrapping row of tickers, and the way to the full
@@ -25,7 +25,7 @@ export function FeaturedCompanies() {
       </ul>
       <p className="mt-3 text-ink-2">
         <Link href={`/#${COMPANIES_ID}`} className="text-claret underline hover:no-underline">
-          All {UNIVERSE_COUNTS.total} members of the S&amp;P 500 index, to filter and sort
+          All {UNIVERSE_COUNTS.total} companies in the S&amp;P 500 on {UNIVERSE_AS_OF}, to filter and sort
         </Link>
         , {UNIVERSE_COUNTS.saved} of which open from saved data.
       </p>

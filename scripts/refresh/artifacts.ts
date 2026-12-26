@@ -2,6 +2,7 @@
 // schemas here come from the trusted base. Cross-file/economic checks run too.
 import { PendingFilings } from "./pendingFilings";
 import { CarriedStore } from "./carried";
+import { IndexChangeRecord } from "./membership";
 import { requiredOutsidePeers } from "../capture-peers";
 import { z } from "zod";
 import { YieldTable } from "../../src/data/reference/yields";
@@ -45,7 +46,7 @@ const dates = (members:ReadonlySet<string>) => z.strictObject({description:label
     !members.has(t) && q.priceAsOf===q.carriedAsOf && q.carriedAsOf<r.priceDate)) && (r.carried===undefined || Object.keys(r.carried).length>0) &&
   Object.entries(r.carried ?? {}).every(([t,q])=>t===q.ticker && t in r.companies && q.carriedAsOf!==undefined &&
     members.has(t) && q.priceAsOf===q.carriedAsOf && q.carriedAsOf<r.priceDate));
-const membership = z.strictObject({description:label,asOf:day,source:z.string().optional(),
+const membership = z.strictObject({description:label,asOf:day,source:z.string().optional(),indexChange:IndexChangeRecord.optional(),
   entries:z.array(z.object({ticker:symbol,cik:filingID,name:label})).min(1).max(700)});
 const brief = z.union([
   z.strictObject({digest:hash,reviewDigest:hash}),

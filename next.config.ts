@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { existsSync, readFileSync } from "node:fs";
 import { MarketManifest } from "./src/data/marketStatus";
+import { indexNote } from "./src/data/universe/indexChange";
 
 // Only the strict public subset may enter a browser bundle. The generated
 // manifest is optional during development before the first production build.
@@ -8,6 +9,9 @@ const marketPath = ".generated/market.json";
 const market = existsSync(marketPath)
   ? JSON.stringify(MarketManifest.parse(JSON.parse(readFileSync(marketPath, "utf8"))))
   : "";
+
+/** The index changed since the saved list was last it (src/data/universe/indexChange.ts), in words, or "". */
+const indexChanged = indexNote(JSON.parse(readFileSync("src/data/universe/companies.json", "utf8"))) ?? "";
 
 /** Sent with every page: no sniffing, no framing by other sites, and no referrer beyond the origin. */
 const SECURITY_HEADERS = [
@@ -29,7 +33,7 @@ const READS_SNAPSHOTS = ["/api/terminal", "/api/terminal/attribution", "/company
  */
 
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_MARKET_MANIFEST: market },
+  env: { NEXT_PUBLIC_MARKET_MANIFEST: market, NEXT_PUBLIC_INDEX_NOTE: indexChanged },
   // The saved company snapshots are read from disk at request time (src/data/providers/demo.ts), so the functions
   // that read them carry the folder; they are not imported, which would compile them into the bundle as well.
   // The AI, upload and text routes do not read them and do not carry its 60 MB.

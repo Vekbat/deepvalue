@@ -52,6 +52,9 @@ export function builtManifest() {
   return json ? MarketManifest.parse(JSON.parse(json)) : null;
 }
 
+/** What this build says about an index change its saved list does not reflect, or null (next.config.ts). */
+export const builtIndexNote = () => process.env.NEXT_PUBLIC_INDEX_NOTE || null;
+
 const mismatch = "The market snapshot has changed. Save your work and reload the page.";
 export function guardSnapshot(request: Request) {
   const requested = new URL(request.url).searchParams.get("snapshot");
