@@ -1,35 +1,38 @@
 {
   "USD": {
-    "value": 0.0498,
-    "asOf": "2026-12-18",
+    "value": 0.0504,
+    "asOf": "2026-12-24",
     "source": "US Department of the Treasury, daily par yield curve, 10-year",
     "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates"
   },
   "GBP": {
-    "value": 0.049287,
-    "asOf": "2026-12-16",
+    "value": 0.05,
+    "asOf": "2026-12-17",
     "source": "Bank of England, nominal par yield, 10-year gilt (IUDMNPY)",
     "url": "https://www.bankofengland.co.uk/statistics/yield-curves",
-    "bond": "ten-year UK gilt yield"
+    "bond": "ten-year UK gilt yield",
+    "late": {
+      "due": "2026-12-22"
+    }
   },
   "EUR": {
-    "value": 0.032139250102,
-    "asOf": "2026-12-17",
+    "value": 0.032953301081,
+    "asOf": "2026-12-23",
     "source": "European Central Bank, euro area AAA government yield curve, 10-year spot rate",
     "url": "https://www.ecb.europa.eu/stats/financial_markets_and_interest_rates/euro_area_yield_curves/html/index.en.html",
     "bond": "ten-year euro area AAA government yield"
   },
   "JPY": {
-    "value": 0.02701,
-    "asOf": "2026-12-17",
+    "value": 0.02774,
+    "asOf": "2026-12-24",
     "source": "Ministry of Finance Japan, JGB interest rates, 10-year",
     "url": "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/index.htm",
     "bond": "ten-year Japanese government bond yield"
   },
   "CAD": {
-    "value": 0.0358,
-    "asOf": "2026-12-16",
-    "source": "Adapted from Statistics Canada, table 10-10-0139-01, Government of Canada 10-year benchmark, 2026-12-16. This does not constitute an endorsement by Statistics Canada of this product.",
+    "value": 0.0373,
+    "asOf": "2026-12-22",
+    "source": "Adapted from Statistics Canada, table 10-10-0139-01, Government of Canada 10-year benchmark, 2026-12-22. This does not constitute an endorsement by Statistics Canada of this product.",
     "url": "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1010013901",
     "bond": "ten-year Government of Canada bond yield"
   },
@@ -38,11 +41,14 @@
     "asOf": "2026-12-16",
     "source": "Reserve Bank of Australia, table F2, 10-year government bond",
     "url": "https://www.rba.gov.au/statistics/tables/",
-    "bond": "ten-year Australian government bond yield"
+    "bond": "ten-year Australian government bond yield",
+    "late": {
+      "due": "2026-12-22"
+    }
   },
   "CHF": {
-    "value": 0.00525,
-    "asOf": "2026-12-18",
+    "value": 0.00592,
+    "asOf": "2026-12-23",
     "source": "Swiss National Bank, Swiss Confederation 10-year spot interest rate",
     "url": "https://www.snb.ch/en/srv/current_interest_exchange_rates",
     "bond": "ten-year Swiss Confederation spot yield"
