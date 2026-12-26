@@ -61,6 +61,9 @@ async function governmentRate(c: "CAD" | "CHF", week: Week, get: typeof fetch, s
     const parsed = statcan.safeParse(payload);
     if (!parsed.success) throw Error("CAD invalid Statistics Canada series, unit or frequency");
     const points = parsed.data[0].object.vectorDataPoint;
+    // Before any is set aside as released after the cutoff: a bad one means the feed is wrong, not late.
+    if (new Set(points.map(p => p.refPer)).size !== points.length || points.some(p => p.value !== null && !(p.value >= -5 && p.value <= 50)))
+      throw Error("CAD invalid or ambiguous observation");
     for (const point of points) {
       if (point.value === null && point.statusCode === 1) continue;
       if (point.statusCode !== 0 || point.value === null || point.refPer < start || point.refPer > week.session ||
