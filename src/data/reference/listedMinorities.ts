@@ -33,6 +33,8 @@ export interface ListedMinority {
   /** Shares (or units) outstanding, and the date they are stated at. */
   shares: number;
   sharesAsOf: string;
+  /** What the source now lists instead, where nothing dates it before the close: `shares` is then the last count that was. */
+  sharesHeld?: { asOf: string; count: number };
   /** The parent's share of the subsidiary, from the filing quoted. */
   parentShare: number;
   ownershipSource: string;
