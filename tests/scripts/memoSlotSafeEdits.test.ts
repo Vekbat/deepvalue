@@ -210,15 +210,18 @@ describe("a headline and the headings", () => {
     expect(settle(headline("The shares are far from cheap"), ["headline", "The shares are cheap"]).outcome).toBe("failed");
     expect(settle(headline("The shares are far from cheap"), ["headline", null]).outcome).toBe("failed");
   });
+  // Code once wrote a topic here from the figures below it, and named the wrong one for Caterpillar and Coherent (Dec 26 pilot).
   it.each<[string, string | null]>([
     ["The cash flow check is harsh but provisional", "The cash flow check is harsh"],
     ["The cash flow check is harsh but provisional", null],
     ["Only the upside case reaches the price", "The cash flow valuation"],
-  ])("a heading becomes its section's topic, which claims nothing, and never the reviewer's words: %s to %s", (old, to) => {
+  ])("a heading has no stand-in either: a memo that needs another one fails: %s to %s", (old, to) => {
     const after = settle(heading(old), ["s1.h", to]);
+    expect(after).toMatchObject({ outcome: "failed", reasons: [expect.stringMatching(/section 1 heading: (?:A heading is never deleted|Its replacement is not the sentence's own words)/)] });
+  });
+  it("a heading may still lose a clause at its end, for a person to read", () => {
+    const old = "The DCF is harsh, and it is provisional", after = settle(heading(old), ["s1.h", "The DCF is harsh"]);
     if (after.outcome !== "held") throw new Error(JSON.stringify(after));
-    expect(after.changes).toMatchObject([{ id: "s1.h", before: old, asked: to, code: expect.stringMatching(/\w/), look: expect.stringContaining("only limit") }]);
-    expect(["The cash flow valuation", "The base-case forecast", "The growth the price implies", "The margin the price implies", "The recent record", "The peer comparison"]).toContain(after.changes[0]!.after);
-    expect(after.result.memo!.sections[0]!.heading).toBe(after.changes[0]!.after);
+    expect(after.changes).toMatchObject([{ id: "s1.h", before: old, after: "The DCF is harsh", look: expect.stringContaining("only limit") }]);
   });
 });

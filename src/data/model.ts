@@ -117,6 +117,8 @@ export interface DataWarning {
   line?: string;
   /** The period the warning is about, e.g. "FY2025". */
   period?: string;
+  /** The day of the event it reports, where its source gives one: the day an acquisition closed. */
+  event?: string;
 }
 
 /** The report a company's statements were read from, when they came from an upload rather than the SEC. */

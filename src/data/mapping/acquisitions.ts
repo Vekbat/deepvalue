@@ -54,8 +54,8 @@ const GENERIC = /^\s*(current report|form\s*8-k|8-k(\/a)?|8k|report|press releas
 const ITEM_TITLE = /completion of acquisition or disposition of assets/gi;
 const DISPOSAL = /dispos|divest|\bsale\b|\bsales (?:of|completed|closed)\b|\basset sales\b|\bsold\b|spin[- ]?off|split[- ]?off|separation|carve[- ]?out|transfer of/i;
 /** Calendar days an Item 2.01 8-K may follow its event: four business days, with weekends and holidays. */
-const FILING_LAG_DAYS = 10;
-const plusDays = (date: string, days: number): string => new Date(Date.parse(date + "T00:00:00Z") + days * 86_400_000).toISOString().slice(0, 10);
+export const FILING_LAG_DAYS = 10;
+export const plusDays = (date: string, days: number): string => new Date(Date.parse(date + "T00:00:00Z") + days * 86_400_000).toISOString().slice(0, 10);
 
 const millions = (value: number): string => `${Math.round(value / 1e6).toLocaleString("en-US")}m`;
 const sharesText = (value: number): string => `${(value / 1e6).toFixed(1)}m`;
@@ -120,6 +120,8 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
     severity: "warning",
     message: `Between the ${yearEnd.date} and ${latest.date} balance sheets ${moves.join(" and ")}, after ${what} (8-K filed ${deal.filed}, ${deal.accession}, Item 2.01 completion of acquisition). The last twelve months' earnings include the acquired business only from the closing date, so EBITDA is not pro forma for ${paidWith}.`,
     period: "LTM",
+    // Whatever the filing is titled: the memo says which figures the deal is in from this day (memoAtoms.ts).
+    ...(deal.dated ? { event: deal.event } : {}),
   };
 }
 

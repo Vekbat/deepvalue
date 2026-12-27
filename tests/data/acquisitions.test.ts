@@ -36,7 +36,14 @@ describe("an acquisition since the year end", () => {
 
   it("names the deal when the 8-K's description does", () => {
     const named = { ...recent, primaryDocDescription: ["10-Q", "Completion of the acquisition of Quikrete's aggregates business", "CURRENT REPORT", "x"] };
-    expect(acquisitionSinceYearEnd(martin(12_823e6), named)!.message).toContain("after Completion of the acquisition of Quikrete's aggregates business");
+    expect(acquisitionSinceYearEnd(martin(12_823e6), named)!.message).toContain("after Completion of the acquisition of Quikrete's aggregates business (8-K filed 2026-08-24,");
+  });
+
+  it("carries the day the deal closed beside its message, whatever the 8-K is titled, and none where only the filing is dated", () => {
+    const event = (change: Partial<typeof recent>) => acquisitionSinceYearEnd(martin(12_823e6), { ...recent, ...change })!.event;
+    expect(event({})).toBe("2026-08-21");
+    expect(event({ primaryDocDescription: ["10-Q", "Completion of the acquisition of Quikrete's aggregates business", "CURRENT REPORT", "x"] })).toBe("2026-08-21");
+    expect(event({ reportDate: ["2026-09-30", "", "", ""] })).toBeUndefined();
   });
 
   it("stays quiet without a jump, without an Item 2.01 8-K since the year end, or when shares only split", () => {

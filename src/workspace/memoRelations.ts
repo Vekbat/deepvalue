@@ -327,8 +327,11 @@ function withEntryPrice(given: MemoAtoms, { inputs: { deal } }: MemoFactsInput):
   };
 }
 
-/** What memoRelations adds to the atoms: dropped from its input, so running it on its own output changes nothing. */
-const DERIVED_ATOMS = new Set(["dcf.waccGap.closed"]);
+/**
+ * What memoRelations adds to the atoms, each with the figures it is worked out from: what they mislead without, it does.
+ * Dropped from its input, so running it on its own output changes nothing.
+ */
+const DERIVED_ATOMS = new Map([["dcf.waccGap.closed", ["market.price", "dcf.value.base", "dcf.value.waccLower", "dcf.value.waccHigher"]]]);
 const DERIVED_RANGES = new Set(["dcf.cases", "dcf.waccRange"]);
 
 /**
@@ -450,9 +453,15 @@ export function memoRelations(all: MemoAtoms): MemoEvidence {
     ).map((s) => s.key);
   }
   const watchItems = watches(given, atoms);
+  const statements = given.statements.map((s) => {
+    if (!s.statedWith) return s;
+    const own = s.statedWith.filter((key) => !DERIVED_ATOMS.has(key));
+    return { ...s, statedWith: [...own, ...[...DERIVED_ATOMS].filter(([key, from]) => atoms.has(key) && from.some((x) => own.includes(x))).map(([key]) => key)].sort() };
+  });
   const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   return {
     ...given,
+    statements,
     atoms: [...atoms.values()].sort(byKey),
     ranges: ranges.sort(byKey),
     relations: [...relations.values()].sort(byKey),

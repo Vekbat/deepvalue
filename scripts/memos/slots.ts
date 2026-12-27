@@ -14,7 +14,8 @@
 //   words, characters, unknown slots and citations, typed digits and amounts in words, a unit written twice, a name
 //   beside a slot that contradicts the fact in it, a comparison or a count the figures contradict, a named cause for
 //   the gap to the price, a WACC result the figures contradict, the wrong lead method, "unavailable" sentences, orders
-//   to trade, a pasted context note, a headline that would fit any company, and a missing required caveat. The memo as
+//   to trade, a pasted context note, a headline that would fit any company, a missing required caveat, and a figure used
+//   without the statement it misleads without. The memo as
 //   it renders must also have the shape of a published one (checks.ts, shapeProblems).
 // - FLAG (`flags`): everything that needs reading. It never costs a retry. Each flag carries the sentence, the reasons
 //   and the facts, relations and statements a reader needs beside it, for the reviewer.
@@ -28,6 +29,7 @@
 
 import { createHash } from "node:crypto";
 import type { Memo } from "../../src/ai/memo";
+import { MULTIPLE_LABEL } from "../../src/engines/comps/engine";
 import { SLOT, type Atom, type Statement } from "../../src/workspace/memoAtoms";
 import type { MemoEvidence, Relation } from "../../src/workspace/memoRelations";
 import { slotFigures, slotMemoProblem, type Cleared, type SlotRecord } from "../../src/workspace/slotMemo";
@@ -44,10 +46,11 @@ export const SLOT_SHAPE = {
 
 /**
  * The least a memo may have left after its review: a reviewer's deletion is not the writer's shortfall. A draft has
- * `SHAPE.minWords` in its paragraphs and two paragraphs a section (checks.ts). At one floor for both, a draft of 330
- * words could lose two sentences and no more, so seven of 14 were rejected that edits could have mended.
+ * `SHAPE.minWords` in its paragraphs (checks.ts). At one floor for both, a draft of 330 words could lose two sentences
+ * and no more, so seven of 14 were rejected that edits could have mended. Its sections keep both their paragraphs
+ * (`applyEdits`).
  */
-export const EDITED_SHAPE = { paragraphs: 1, words: 240 } as const;
+export const EDITED_SHAPE = { paragraphs: SLOT_SHAPE.paragraphs, words: 240 } as const;
 
 /** The most a draft may hold before anything parses it, far above any real memo. */
 const LIMITS = { text: 2_500, total: 14_000, sections: 8, paragraphs: 8, caveats: 12, edits: 80 } as const;
@@ -55,7 +58,7 @@ const LIMITS = { text: 2_500, total: 14_000, sections: 8, paragraphs: 8, caveats
 // ── Results ─────────────────────────────────────────────────────────────────
 
 export type SlotRule =
-  | "invalid" | "evidence" | "characters" | "shape" | "length" | "caveats" | "missing-caveat" | "typed-figure" | "unknown-slot" | "unit" | "edit" | "question"
+  | "invalid" | "evidence" | "characters" | "shape" | "length" | "caveats" | "missing-caveat" | "missing-statement" | "typed-figure" | "unknown-slot" | "unit" | "edit" | "question"
   | FigureRule | FactRule | BasisRule | ClaimRule;
 
 /** What blocks a draft. */
@@ -213,8 +216,11 @@ interface Context extends ClaimBook {
 
 const SLOTS = new RegExp(SLOT.source, "g");
 const CITES = /\[\[([^[\]]+)\]\]/g;
-/** Statements that are not limitations: who the peers are, how the terminal value is made, which method leads, what the sponsor pays. */
-const NOT_CAVEATS = new Set(["peers", "terminal-method", "lead", "entry-price"]);
+const figuresIn = (marked: string) => new Set([...marked.matchAll(SLOTS)].map((m) => m[1]!));
+/** A multiple's name, one word of a title and not three. Any other " / " counts as it is written. */
+const MULTIPLE = new RegExp(`\\b(?:${Object.values(MULTIPLE_LABEL).join("|")})\\b`, "g");
+/** Statements that are not limitations: who the peers are, how the terminal value is made, which method leads, what the sponsor pays; and an acquisition in the trailing figures, which belongs beside them (`statedWith`), not at the foot of the memo. */
+const NOT_CAVEATS = new Set(["peers", "terminal-method", "lead", "entry-price", "trailing-acquisition"]);
 const isCaveat = (s: Statement | undefined): s is Statement => !!s && !NOT_CAVEATS.has(s.kind);
 
 /** The statements a memo may give as caveats, by the names memoPrompt gives them: the writer has to be told which they are. */
@@ -424,7 +430,7 @@ function check(s: Sentence, earlier: Sentence | null, c: Context, used: Set<stri
     ...(s.kind === "headline" ? stockHeadline(s.rendered, c.issuer) : []));
   // One reason per rule is enough for a reader, and a block says it already.
   const blocked = new Set(found.filter((f) => f.level === "block").map((f) => f.rule));
-  return found.filter((f, i) => (f.level === "block" ? found.findIndex((g) => g.rule === f.rule && g.reason === f.reason) === i : !blocked.has(f.rule)));
+  return found.filter((f, i) => (f.level === "block" ? found.findIndex((g) => g.level === "block" && g.rule === f.rule && g.reason === f.reason) === i : !blocked.has(f.rule)));
 }
 
 /** "‹0› points the same way", "‹0› clearly points to": the verb. */
@@ -481,7 +487,7 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   const add = (rule: SlotRule, where: string, detail: string, sentence?: string) => { problems.push({ rule, where, detail, ...(sentence ? { sentence: sentence.slice(0, 400) } : {}) }); };
 
   if (draft.sections.length !== SLOT_SHAPE.sections) add("shape", "memo", `${draft.sections.length} sections: write exactly ${SLOT_SHAPE.sections}.`);
-  draft.sections.forEach((s, i) => { if (s.paragraphs.length > SLOT_SHAPE.paragraphs || s.paragraphs.length < (saved ? EDITED_SHAPE.paragraphs : SLOT_SHAPE.paragraphs)) add("shape", `section ${i + 1}`, `${s.paragraphs.length} paragraphs: each section has exactly ${SLOT_SHAPE.paragraphs}.`); });
+  draft.sections.forEach((s, i) => { if (s.paragraphs.length !== SLOT_SHAPE.paragraphs) add("shape", `section ${i + 1}`, `${s.paragraphs.length} paragraphs: each section has exactly ${SLOT_SHAPE.paragraphs}.`); });
   if (new Set(draft.sections.map((s) => s.heading.trim().toLowerCase())).size !== draft.sections.length) add("shape", "memo", "Two sections share a heading: each asks a different question.");
 
   c.caveats = caveatsIn(draft, saved, c);
@@ -492,6 +498,7 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   const printed = new Set<string>();
   let own = 0;
   let dcfLead: string | null = null;
+  const shown: Shown[] = [];
 
   for (const part of partsOf(draft)) {
     const keyed = toKeyed(part.keyed, saved, c, (detail) => add("unknown-slot", part.where, detail));
@@ -502,10 +509,15 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     if (part.kind === "caveat") { caveats.push(caveatOf(part, keyed, c, caveats.flat(), add)); continue; }
     const list = sentencesOf({ ...part, keyed }, c);
     // What code prints, it prints once: "[R46]. [R46]." says nothing twice.
-    for (const s of list.filter((x) => x.locked)) {
-      const prints = s.alone.filter((key) => !c.caveats.has(key) && !printed.has(key));
-      for (const key of prints) printed.add(key);
-      [s.rendered, s.marked] = [prints.map((key) => c.printed.get(key)).join(" "), prints.map((key) => c.marked.get(key)).join(" ")];
+    let ending: string[] = [];
+    const prints: string[] = [];
+    for (const s of list) {
+      if (!s.locked) { ending = []; continue; }
+      const now = s.alone.filter((key) => !c.caveats.has(key) && !printed.has(key));
+      ending.push(...now);
+      prints.push(...now);
+      for (const key of now) printed.add(key);
+      [s.rendered, s.marked] = [now.map((key) => c.printed.get(key)).join(" "), now.map((key) => c.marked.get(key)).join(" ")];
     }
     const text = list.map((s) => s.rendered).filter(Boolean).join(" ");
     if (!text) add("shape", part.where, "Empty: every part needs text.");
@@ -513,10 +525,11 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     if (/\*\*|^#+\s|^\s*[-•]\s/.test(keyed)) add("shape", part.where, "Plain prose only: no markdown or bullets.");
     if ((part.kind === "headline" || part.kind === "heading") && list.length > 1) add("shape", part.where, `The ${part.kind} is one sentence.`);
     const most = part.kind === "headline" ? SLOT_SHAPE.headlineWords : part.kind === "heading" ? SLOT_SHAPE.headingWords : Infinity;
-    if (countWords(text) > most) add("shape", part.where, `More than ${most} words.`);
+    if (countWords(text.replace(MULTIPLE, (name) => name.replace(/ /g, ""))) > most) add("shape", part.where, `More than ${most} words.`);
     texts.rendered.set(part.id, text);
     texts.marked.set(part.id, list.map((s) => s.marked).filter(Boolean).join(" "));
     texts.keyed.set(part.id, list.map((s) => s.keyed).join(" "));
+    shown.push({ where: part.where, kind: part.kind, figures: figuresIn(list.map((s) => s.marked).join(" ")), prints, ending });
     for (const [i, s] of list.entries()) {
       for (const key of s.reading.cites) cited.add(key);
       // Every figure of a relation in one sentence states that relation, cited or not.
@@ -541,6 +554,8 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   const reliability = dcfLead ? c.e.statements.find((s) => s.kind === "reliability") : undefined;
   if (reliability) need(reliability.key, `calling the DCF the lead method (${dcfLead})`);
   for (const [key, by] of required) if (!kept.flat().includes(key)) add("missing-caveat", "caveats", `Add [${c.ids.name(key)}] to the caveats: ${by.slice(0, 3).join(", ")}${by.length > 3 ? " and others" : ""} require it.`);
+  for (const keys of kept) shown.push({ where: "caveats", kind: "caveat", figures: figuresIn(keys.map((k) => c.marked.get(k)).join(" ")), prints: [], ending: [] });
+  for (const p of endings(shown, c)) add(p.rule, p.where, p.detail);
   const limits = limitations(c.e);
   const most = Math.max(SLOT_SHAPE.maxCaveats, required.size);
   if (limits.length && !kept.length) add("caveats", "caveats", `No caveats: give at least one of the limitations, ${limits.map((x) => `[${x}]`).join(", ")}, as its citation alone.`);
@@ -564,6 +579,36 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     words: own, evidence: c.digest,
     cites: { relations: all.filter((k) => c.relations.has(k)), statements: all.filter((k) => c.statements.has(k)), watch: all.filter((k) => !c.relations.has(k) && !c.statements.has(k)) },
   };
+}
+
+/** What a reader is shown in one part: its figures, the evidence code prints there, and what of it ends the part, in order. */
+interface Shown { where: string; kind: Kind; figures: Set<string>; prints: string[]; ending: string[] }
+
+/**
+ * Where a statement a figure misleads without (`statedWith`) is not printed for the reader: it stands at the end of the
+ * first paragraph that shows one of its figures, or of the memo's first paragraph where only a title, the summary or a
+ * caveat does. A paragraph ends with the statements it needs, in the evidence's order, then the watch item, if it has
+ * it, which ends the memo. The writer is given
+ * this same rule (`endingRule`, slotPrompt.ts). What counts is what is printed: a citation beside a sentence is not.
+ */
+function endings(shown: readonly Shown[], c: Context): { rule: SlotRule; where: string; detail: string }[] {
+  const body = shown.filter((p) => p.kind === "paragraph"), watch = c.e.watchItems.map((w) => w.key).reverse(), name = (key: string) => `[${c.ids.name(key)}]`;
+  const needs = new Map<Shown, Statement[]>();
+  for (const s of c.e.statements) {
+    const uses = (p: Shown) => !!s.statedWith?.some((key) => p.figures.has(key));
+    const place = body.find(uses) ?? (shown.some(uses) ? body[0] : undefined);
+    if (place) needs.set(place, [...(needs.get(place) ?? []), s]);
+  }
+  return shown.flatMap((p): { rule: SlotRule; where: string; detail: string }[] => {
+    const statements = needs.get(p) ?? [], order = [...statements.map((s) => s.key), ...watch.filter((key) => p.prints.includes(key))];
+    const last = watch.at(-1);
+    if (last && p !== body.at(-1) && p.prints.includes(last)) return [{ rule: "shape", where: p.where, detail: `${name(last)} ends the memo's last paragraph, and code prints it once: take it out here.` }];
+    if (p.kind !== "paragraph" || order.every((key, i) => p.ending.at(i - order.length) === key)) return [];
+    if (!statements.length) return [{ rule: "shape", where: p.where, detail: `End this paragraph with ${order.map((key) => `${name(key)}.`).join(" ")} Nothing follows.` }];
+    const figures = [...new Set(statements.flatMap((s) => s.statedWith!))].filter((key) => shown.some((x) => x.figures.has(key))).slice(0, 4).map((key) => `{${c.ids.name(key)}}`);
+    const early = statements.flatMap((s) => shown.filter((x) => x !== p && x.prints.includes(s.key)).map((x) => ` ${name(s.key)} stands in ${x.where} now, and code prints it once: take it out there.`));
+    return [{ rule: "missing-statement", where: p.where, detail: `${figures.join(", ")} mislead${figures.length > 1 ? "" : "s"} without ${statements.map((s) => name(s.key)).join(" and ")}. After its own sentences, end this paragraph with ${order.map((key) => `${name(key)}.`).join(" ")} Each stands alone and code prints it; a citation beside a sentence prints nothing.${early.join("")}` }];
+  });
 }
 
 /** A size word code took out of a draft: which, and where. */
@@ -763,29 +808,17 @@ function cutShort(asked: string, old: Sentence, c: Context): { keyed: string; go
   return { keyed: text.replace(/[.!]$/, "") + (/[.!?]["'”’)]*$/.exec(old.keyed)?.[0] ?? ""), gone: at ? plain(old.keyed.slice(at.index + at[0].length)) : "" };
 }
 
-/** Headings code can write: a topic, no claim. A section that gives what the price implies is about that; any other is about what most of its figures are. */
-const TOPICS: [figures: RegExp, heading: string][] = [
-  [/^dcf\.implied\.margin/, "The margin the price implies"], [/^dcf\.implied\.growth/, "The growth the price implies"], [/^peers\./, "The peer comparison"], [/^(?:deals|announcements)\./, "The deal comparison"], [/^lbo\./, "The buyout test"],
-  [/^dcf\.(?:value|enterpriseValue|exitMultiple|terminal|wacc)/, "The cash flow valuation"], [/^dcf\./, "The base-case forecast"], [/^(?:company|history)\./, "The recent record"],
-];
-const PLAIN_HEADINGS = ["Further evidence", "What remains", "Other points"];
-
-/** The heading code gives a section whose own cannot stand: its topic, and one no other section has. */
-function plainHeading(left: string[], taken: string[]): string {
-  const slots = left.flatMap((text) => [...text.matchAll(SLOTS)].map((m) => m[1]!)), free = (heading: string) => !taken.some((x) => x.trim().toLowerCase() === heading.toLowerCase());
-  const topics = TOPICS.map(([figures, heading]) => ({ heading, n: slots.filter((key) => figures.test(key)).length * (/implied/.test(figures.source) ? 100 : 1) })).filter((t) => t.n && free(t.heading)).sort((a, b) => b.n - a.n);
-  return topics[0]?.heading ?? PLAIN_HEADINGS.find(free) ?? "Another point";
-}
-
 /**
  * Applies the reviewer's edits to a saved memo, by sentence and on the slotted text, and checks the result as a draft. It
  * decides only what a person is not asked to read: `ok` says no clear rule is broken, never that the memo says what it
  * said. What code printed is not editable.
  *
  * A replacement is its sentence less a clause at the end (`cutShort`). Of any other the reader is not shown the wording:
- * the reviewer found the sentence wrong, so code takes it out, and says so. A heading holds a place, so code writes the
- * section's topic there, which claims nothing. A headline has no such stand-in. A paragraph left empty is dropped while
- * its section keeps another.
+ * the reviewer found the sentence wrong, so code takes it out, and says so. A headline or a heading holds a place and says
+ * what stands under it, which code cannot read: with no such replacement the memo fails.
+ *
+ * No paragraph may be left empty. A section is two paragraphs, the second backing or answering the first, and code cannot
+ * tell which: with one gone, an objection may stand as the memo's last word (Freeport's did, in the December pilot).
  */
 export function applyEdits(keyed: KeyedMemo, edits: readonly SlotEdit[], e: MemoEvidence, options: SlotOptions = {}): EditedResult {
   const changes: EditChange[] = [];
@@ -812,10 +845,10 @@ export function applyEdits(keyed: KeyedMemo, edits: readonly SlotEdit[], e: Memo
       const cut = next === null ? null : cutShort(next, s, c);
       if (cut) { texts.set(s.id, cut.keyed); gone.set(s.id, cut.gone); continue; }
       const why = edit.action === "delete" ? `A ${s.kind} is never deleted` : "Its replacement is not the sentence's own words less a clause at the end";
-      if (s.kind === "headline") { no(s, `${why}.`); continue; }
-      if (s.kind === "heading" || edit.action === "replace") code.set(s.id, why);
+      if (s.kind === "headline" || s.kind === "heading") { no(s, `${why}.`); continue; }
+      if (edit.action === "replace") code.set(s.id, why);
       texts.set(s.id, "");
-      if (s.kind !== "heading") gone.set(s.id, s.reading.text);
+      gone.set(s.id, s.reading.text);
     }
 
     const left = (s: Sentence) => texts.get(s.id) ?? s.keyed, stays = (s: Sentence | undefined) => !!s && !!left(s);
@@ -824,26 +857,23 @@ export function applyEdits(keyed: KeyedMemo, edits: readonly SlotEdit[], e: Memo
       if (why) no(s, `${stays(s) ? "What the edit cuts from it" : "It"} cannot go: ${why}.`);
     }
     for (const [i] of draft.sections.entries()) {
-      const section = parts.filter((p) => p.id.startsWith(`s${i + 1}.p`)).flatMap((p) => p.list), heading = parts.find((p) => p.id === `s${i + 1}.h`)!.list[0];
+      const section = parts.filter((p) => p.id.startsWith(`s${i + 1}.p`)).flatMap((p) => p.list);
       const open = unanswered(section, (s) => !s.locked && stays(s));
       if (open) no(open.answer, `Without it nothing answers "${open.objection.rendered.slice(0, 160)}", which would read as the memo's view.`);
-      if (heading && texts.get(heading.id) === "") texts.set(heading.id, plainHeading(section.filter((s) => !s.locked && stays(s)).map(left), all.filter((s) => s.kind === "heading" && s !== heading).map(left)));
     }
     for (const [n, s] of all.entries()) {
       if (!texts.has(s.id)) continue;
       const text = texts.get(s.id)!, went = gone.get(s.id), next = all[n + 1];
-      const look = s.kind === "heading" && !went ? "a heading can hold the only limit on what stands under it" : !went ? "its words are the same, and what it cites is not"
+      const look = s.kind === "heading" ? "a heading can hold the only limit on what stands under it" : !went ? "its words are the same, and what it cites is not"
         : LIMITING.test(went) ? "the words that went limit or deny something, and that may be a claim that stays" : /[‹{]/.test(went) ? "what stays may need the figure that went" : "what went is a judgement with no figure, and what stays may rest on it";
       const leans = went && next && !next.locked && stays(next) && LEANS_BACK.test(next.reading.text) ? `, and "${readAs(left(next), next, c)}" may speak of it` : "";
       changes.push({ id: s.id, where: s.where, before: s.rendered, after: text ? readAs(text, s, c) : null, asked: asked.get(s.id) ?? null, ...(code.has(s.id) ? { code: code.get(s.id)! } : {}), look: look + leans });
     }
     const next = assemble(new Map(parts.map((p) => [p.id, p.list.map(left).filter(Boolean).join(" ")])), draft, draft.caveats);
     // What is left of a paragraph may be a citation that prints nothing there: it is as empty as one with no text.
-    const prints = (id: string) => parts.find((p) => p.id === id)!.list.some((s) => stays(s) && (!s.locked || s.rendered));
-    next.sections = next.sections.map((s, i) => {
-      const full = s.paragraphs.filter((_, j) => prints(`s${i + 1}.p${j + 1}`));
-      return { ...s, paragraphs: full.length ? full : s.paragraphs };
-    });
+    for (const p of parts.filter((x) => x.kind === "paragraph" && !x.list.some((s) => stays(s) && (!s.locked || s.rendered)))) {
+      problems.push({ rule: "edit", where: p.where, detail: "The edits leave nothing of this paragraph: what it backed or answered would stand without it." });
+    }
     const after = checkDraft(next, true, c);
     problems.push(...after.problems.filter((p) => !problems.some((q) => q.rule === p.rule && q.where === p.where)));
     return { ...after, problems, ok: problems.length === 0, changes };

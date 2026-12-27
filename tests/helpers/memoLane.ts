@@ -98,10 +98,13 @@ export function plainDraft({ company, ticker, evidence }: SlotSubject): SlotDraf
   const said = [...new Set(evidence.atoms.filter((a) => !/\d/.test(a.label)).map((a) => `The ${a.label.charAt(0).toLowerCase() + a.label.slice(1)} is {${ids.name(a.key)}}.`))].filter(passes);
   const filler = ["The note adds no figure of its own and makes no call on the shares.", "The forecast describes one scenario for the business, and the next filing is the first chance to test it.", "Each section takes one of the questions that scenario raises."].filter(passes);
   let next = 0;
+  const stated = new Set<string>();
   /** Sentences up to the length the form asks of a paragraph: the company's own figures while they last. */
   const paragraph = () => {
     const text: string[] = [];
     while (text.join(" ").split(" ").filter((w) => !w.startsWith("{")).length < 38) { text.push(said[next] ?? filler[next % filler.length]!); next++; }
+    // A figure that misleads without a statement has it in the first paragraph that uses one.
+    for (const s of evidence.statements) if (!stated.has(s.key) && s.statedWith?.some((key) => text.join(" ").includes(`{${ids.name(key)}}`))) { stated.add(s.key); text.push(`[${ids.name(s.key)}].`); }
     return text.join(" ");
   };
   return { headline: `What the model computes for ${ticker}.`, summary: `This note restates the model's figures for ${company}. The question worth testing is which assumption carries the result.`,

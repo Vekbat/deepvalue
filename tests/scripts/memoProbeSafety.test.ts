@@ -277,6 +277,25 @@ describe("8. a price below the verified one", () => {
   });
 });
 
+describe("8b. a price above the one the file was approved at", () => {
+  const priced = (rate: string) => planned({ config: probeSettings({ DEEPVALUE_MEMO_REVIEWER_PRICE: `gpt-6.3-astra:${rate}` }) });
+  it("stops the probe before any call: the file holds the most it may reserve", () => {
+    const file = probeFile(), go = priced("4/20");
+    expect(go).toMatchObject({ decision: "go" });
+    expect(Math.round(go.allowance!.dollars * 100)).toBe(file.most);
+    for (const rate of ["5/25", "4/120", "4.01/20"]) {
+      const p = priced(rate);
+      expect(p, rate).toMatchObject({ decision: "stop", held: true, allowance: null, ceiling: 0 });
+      expect(p.reasons[0], rate).toMatch(/^At this run's prices the probe would reserve \$\d+\.\d\d, and its saved requests were approved for at most \$\d+\.\d\d\. No calls were made\.$/);
+    }
+  });
+  it("cannot be raised in the file without the digest saying so", () => {
+    const file = probeFile();
+    file.most += 1_000;
+    expect(planned({ file: { value: file } }).reasons[0]).toContain("do not match their digest");
+  });
+});
+
 describe("9. a go needs the real memos reviewed", () => {
   it("all but two at most of the drafts that passed", () => {
     const p = own();

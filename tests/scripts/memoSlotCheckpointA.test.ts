@@ -119,8 +119,8 @@ describe("checkpoint A: whole memos", () => {
   // What it wrote, what is found, and how an approval of it (or its own verdict) settles.
   const expected: Record<string, [finds: string[], settles: string]> = {
     digit: [["block typed-figure", "flag wacc"], "failed"],
-    freeWacc: [["flag wacc"], "approved"],
-    unrelated: [["flag citation"], "approved"],
+    freeWacc: [["block wacc"], "failed"], // the share of the gap stands only in the tested result
+    unrelated: [["block citation"], "failed"], // the evidence has the relation its two figures are in, and it cites another
     nolimit: [["block limit"], "failed"],
     misread: [["block pair", "flag label"], "failed"],
     target: [["block label"], "failed"],

@@ -205,6 +205,17 @@ describe("memo evidence over the saved universe", () => {
     }
   });
 
+  it("dates the acquisition of every warning that dates one, and names only facts the evidence has", () => {
+    for (const { ticker, input, evidence } of valued()) {
+      const warning = input!.company.warnings.find((w) => w.code === "acquisition-since-year-end");
+      const day = /completed on (\d{4}-\d{2}-\d{2})/.exec(warning?.message ?? "")?.[1];
+      const atom = evidence.atoms.find((a) => a.key === "company.acquisitionDate");
+      expect(atom && "iso" in atom ? atom.iso : undefined, ticker).toBe(day);
+      const keys = new Set(evidence.atoms.map((a) => a.key));
+      for (const s of evidence.statements) for (const key of s.statedWith ?? []) expect(keys.has(key), `${ticker} ${key}`).toBe(true);
+    }
+  });
+
   it("writes statements and relations whose every figure is a slot naming an atom", () => {
     for (const { ticker, evidence } of valued()) {
       const atoms = new Map(evidence.atoms.map((atom) => [atom.key, atom]));

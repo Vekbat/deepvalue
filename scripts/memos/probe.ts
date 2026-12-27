@@ -54,6 +54,8 @@ export interface ProbeFile extends Work {
   /** Companies asked for that could not be drafted. */
   skipped: { ticker: string; reason: string }[];
   faults: ProbeFault[];
+  /** The most this probe may reserve, in cents: its reserve at the prices it was saved and approved at. At a higher price it does not run. */
+  most: number;
   /** Over everything above. */
   digest: string;
 }
@@ -65,6 +67,7 @@ const FileShape = z.object({
   requests: z.array(z.object({ ticker: TICKER, subject: HEX, digest: HEX, params: z.looseObject({}) }).strict()).min(1).max(PROBE_MEMOS),
   skipped: z.array(z.object({ ticker: z.string(), reason: z.string() }).strict()),
   faults: z.array(z.object({ ...FaultFields, subject: HEX, sentence: z.string(), digest: HEX, body: z.looseObject({}) }).strict()),
+  most: z.number().int().positive(),
   digest: HEX,
 }).strict();
 
@@ -94,7 +97,8 @@ export function buildProbeFile(input: { subjects: readonly SlotSubject[]; skippe
     const review = faultReview(subject, f, config);
     return { id: f.id, kind: f.kind, about: f.about, rules: f.rules, ticker: f.ticker, draft: f.draft, wrong: f.wrong, subject: digest, sentence: review.sentence, digest: review.digest, body: review.body };
   });
-  const file = stored<ProbeFile>({ schema: 1, probe: true, saved: input.saved, release: input.release, writer: writerOf(config), reviewer: reviewerOf(config), subjects, requests, skipped: [...input.skipped], faults, digest: "" });
+  const file = stored<ProbeFile>({ schema: 1, probe: true, saved: input.saved, release: input.release, writer: writerOf(config), reviewer: reviewerOf(config), subjects, requests, skipped: [...input.skipped], faults, most: 0, digest: "" });
+  file.most = upCents(reservesOf(file, config).total);
   file.digest = fileDigest(file);
   const problem = probeFileProblem(file, config);
   if (problem) throw new Error(problem);
@@ -137,6 +141,9 @@ export function probeFileProblem(value: unknown, config: LaneConfig): string | n
   } catch (error) {
     return error instanceof Error ? error.message : "The saved requests could not be built again";
   }
+  // Last, and only of requests that are the saved ones: the prices are the run's own, and may have been set since.
+  const reserve = upCents(reservesOf(file, config).total);
+  if (!(reserve <= file.most)) return `At this run's prices the probe would reserve ${money(reserve / 100)}, and its saved requests were approved for at most ${money(file.most / 100)}`;
   return null;
 }
 
@@ -144,15 +151,15 @@ export function probeFileProblem(value: unknown, config: LaneConfig): string | n
 
 const bytes = (text: string) => Buffer.byteLength(text, "utf8");
 /**
- * What the estimate rests on. Not caps: the reserve is the cap. Writer tokens are measured on the lane's own pilots of
- * Dec 18, 2026 (28 requests to Claude Sonnet 5.5: 2.32 bytes a token of input, answer form included; 1,747 and 2,008
- * tokens of output on average). Sonnet 5.6 and the reviewer at low effort are not measured yet: that is the probe's job.
+ * What the estimate rests on. Not caps: the reserve is the cap. Measured on the pilot of Dec 26, 2026 (run 51936635859:
+ * 26 requests to Claude Sonnet 5.6 and 33 reviews by Astra at low effort), whose requests were built again and their
+ * bytes counted. The most is the largest answer seen in it or in the probe of Dec 22.
  */
 export const ESTIMATE = {
-  writer: { bytesPerToken: 2.32, output: { expected: 1_750, most: 2_500 }, attempts: { expected: 1.3, most: 2 } },
-  reviewer: { bytesPerToken: 3, output: { expected: 1_500, most: 4_000 } },
-  /** Bytes a real retry and a real review add to what is known now: the averages and the most of those 13 drafts. */
-  added: { retry: { expected: 3_300, most: 4_100 }, review: { expected: 12_600, most: 15_649 } },
+  writer: { bytesPerToken: 2.37, output: { expected: 2_850, most: 3_500 }, attempts: { expected: 1.15, most: 2 } },
+  reviewer: { bytesPerToken: 3.4, output: { expected: 360, most: 650 } },
+  /** Bytes a real retry and a real review add to what is known before the drafts exist. */
+  added: { retry: { expected: 3_300, most: 4_100 }, review: { expected: 12_000, most: 15_700 } },
 } as const;
 
 export interface ProbeEstimate { dollars: { expected: number; most: number }; tokens: Record<"expected" | "most", { writer: { input: number; output: number }; reviewer: { input: number; output: number } }> }
@@ -181,7 +188,7 @@ export function costLines(file: ProbeFile, config: LaneConfig): string[] {
     `${file.requests.length} memo(s) and ${file.faults.length} test-fault reviews.`,
     `Expected: ${money(e.dollars.expected)} (${line(e.tokens.expected)}).`,
     `At most, as an estimate: ${money(e.dollars.most)} (${line(e.tokens.most)}).`,
-    `Reserved, and the hard limit: ${money(upCents(r.total) / 100)} (drafts ${money(r.drafts)}, reviews ${money(r.reviews)}).`,
+    `Reserved, and the hard limit: ${money(upCents(r.total) / 100)}, of at most ${money(file.most / 100)} approved in the file (drafts ${money(r.drafts)}, reviews ${money(r.reviews)}).`,
   ];
 }
 
