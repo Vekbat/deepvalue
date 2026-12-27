@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import type { MemoEvidence } from "@/workspace/memoRelations";
-import { draftJob, SLOT_MEMO_FORM, SLOT_REVIEW_SYSTEM, SLOT_WRITER_SYSTEM } from "../../scripts/memos/slotPrompt";
+import { checkAnswer, draftJob, SLOT_MEMO_FORM, SLOT_REVIEW_SYSTEM, SLOT_WRITER_SYSTEM, slotReviewMessage } from "../../scripts/memos/slotPrompt";
 import { checkSlotDraft, limitations, narrowSizes, slotIds, slotView, type SlotDraft } from "../../scripts/memos/slots";
 import { AMAT, BAX, host, says, withParagraph } from "./fixtures/memoSlots";
 
@@ -75,12 +75,23 @@ describe("a figure that misleads without a statement", () => {
     const wants = (fourth: string) => missing({ fourth }, two);
     expect(wants(`${quiet} ${W}`)).toEqual([expect.objectContaining({ where: "section 4 paragraph 2", detail: expect.stringContaining(`end this paragraph with ${A} ${B} ${W} Each`) })]);
     expect(wants(`${quiet} ${A} ${B} ${W}`)).toEqual([]);
-    for (const wrong of [`${quiet} ${W} ${A} ${B}`, `${quiet} ${A} ${W} ${B}`, `${A} ${B} ${quiet} ${W}`]) expect(wants(wrong), wrong).toHaveLength(1);
+    for (const wrong of [`${quiet} ${W} ${A} ${B}`, `${quiet} ${A} ${W} ${B}`, `${A} ${B} ${quiet} ${W}`, `${quiet} ${B} ${A} ${W}`, `${quiet} ${A} ${B} ${W} ${quiet}`]) expect(wants(wrong), wrong).toHaveLength(1);
+    // A figure alone, without the watch item, asks for the same order.
+    const own = `Trailing earnings are {${at.name(shows[0]!)}}.`;
+    expect(missing({ third: `${own} ${A} ${B}` }, two)).toEqual([]);
+    expect(missing({ third: `${own} ${B} ${A}` }, two)).toHaveLength(1);
     const { user } = draftJob("x", { company: "Baxter", ticker: "BAX", evidence: two });
     expect(user).toContain(`Code prints ${A} ${B} ${W} at the end of a paragraph: cite each alone, as its own sentence, in this order where they meet.`);
     expect(user).toMatch(new RegExp(`- ${at.name(watch.key)}, which shows F\\d+ and F\\d+, ends the last paragraph`));
     // No instruction elsewhere gives the end of a paragraph to one of them alone.
     expect(SLOT_WRITER_SYSTEM).not.toMatch(/end the last paragraph|last sentence/i);
+  });
+
+  it("leaves the watch item last in the memo, with or without a statement before it", () => {
+    const W = `[${slotIds(BAX).name(BAX.watchItems[0]!.key)}].`, shapes = (texts: Texts) => read(texts, BAX).problems.filter((p) => p.rule === "shape");
+    expect(shapes({ fourth: `${quiet} ${W}` })).toEqual([]);
+    expect(shapes({ fourth: `${W} ${quiet}` })).toEqual([expect.objectContaining({ where: "section 4 paragraph 2", detail: `End this paragraph with ${W} Nothing follows.` })]);
+    expect(shapes({ third: `${quiet} ${W}` })).toEqual([expect.objectContaining({ where: "section 3 paragraph 2", detail: `${W.slice(0, -1)} ends the memo's last paragraph, and code prints it once: take it out here.` })]);
   });
 
   it("is asked for in the writer's request by the same names, and is not offered as a caveat", () => {
@@ -117,6 +128,38 @@ describe("a citation beside two figures", () => {
   });
   it("is still only a flag where words name one of the figures", () => {
     expect(says(`The share price is above the base-case DCF value per share of ${F("dcf.value.base")} ${relation("dcf.margin.final", "company.ebitdaMargin")}.`)).not.toContain("block citation");
+  });
+});
+
+describe("a return target before the sponsor's price (Astra's recheck of PR #69)", () => {
+  const kinds = ["minimum", "demanding"] as const, other = relation("dcf.margin.final", "company.ebitdaMargin");
+  const forms = (kind: string) => { const [target, price] = [F(`lbo.targetReturn.${kind}`), F(`lbo.sponsorPrice.${kind}`)]; return [
+    `the sponsor's base-case price per share at the ${kind} annual return target (${target}) – ${price}`,
+    `the base-case price per share a sponsor could pay at the ${kind} annual return target (${target}) of ${price}`,
+    `the base-case price per share a sponsor could pay at the ${kind} annual return target (${target}), ${price}`,
+    `the base-case price per share a sponsor could pay for a yearly return (${target}) at ${price}`,
+    `the base-case price per share a sponsor could pay for a ${target} yearly return (${price})`,
+  ]; };
+  it.each(kinds)("hides neither a reversed comparison nor an unrelated citation: %s", (kind) => {
+    const key = `lbo.sponsorPrice.${kind}`, held = AMAT.relations.find((r) => r.kind === "compare" && r.subject === "market.price" && r.reference[0] === key)!, way = held.direction as "above" | "below";
+    const cite = `[${ids.name(held.key)}]`, wrong = way === "above" ? "below" : "above";
+    for (const figure of forms(kind)) for (const price of [`The share price of ${F("market.price")}`, `The share price (${F("market.price")})`]) {
+      const text = (word: string, by: string) => `${price} is ${word} ${figure} ${by}.`;
+      expect(says(text(way, cite)).filter((x) => x.startsWith("block")), text(way, cite)).toEqual([]);
+      expect(says(text(wrong, cite)), text(wrong, cite)).toContain("block reversed");
+      expect(says(text(way, other)), text(way, other)).toContain("block citation");
+      // In the whole memo too, whose other sentences are sound.
+      expect(checkSlotDraft(withParagraph(text(way, cite)), AMAT).ok).toBe(true);
+      expect(checkSlotDraft(withParagraph(text(wrong, cite)), AMAT).ok).toBe(false);
+    }
+  });
+});
+
+describe("the share of the gap a discount rate closes", () => {
+  it("stands only in the tested result: any sentence of the writer's with it blocks, and the citation alone prints it", () => {
+    const gap = F("dcf.waccGap.closed"), tested = AMAT.relations.find((r) => r.explains)!, cite = `[${ids.name(tested.key)}]`;
+    for (const text of [`The discount-rate sensitivity closes ${gap} of the gap to the share price.`, `A WACC one percentage point lower closes ${gap} of the gap to the share price ${cite}.`, `The share the test closes is ${gap}.`]) expect(says(text), text).toContain("block wacc");
+    expect(says(`${cite}.`)).toEqual([]);
   });
 });
 
@@ -157,6 +200,7 @@ describe("the writer's instructions, the answer's form and the reviewer's rules"
   it("give examples no slot or citation of a real company's facts", () => {
     expect(SLOT_WRITER_SYSTEM).not.toMatch(/[{[][FRSW]\d/);
     expect(SLOT_REVIEW_SYSTEM).not.toMatch(/[{[][FRSW]\d/);
+    expect(form).not.toMatch(/[{[][FRSW]\d/);
   });
   it("let the titles and the summary state what the body does, the summary's first sentence with no reason", () => {
     expect(SLOT_WRITER_SYSTEM).toContain("within the paragraphs, state each comparison once");
@@ -166,6 +210,19 @@ describe("the writer's instructions, the answer's form and the reviewer's rules"
   it("give the same limits in the prompt as in the form", () => {
     expect(form).toMatch(/One sentence, under 16 words/);
     expect(form).toMatch(/One phrase, under 8 words/);
+  });
+});
+
+describe("the reviewer's notes", () => {
+  it("leave out the warning a statement replaces, whose own words can put a debt rise after a deal that followed it", () => {
+    const note = "Between the two balance sheets debt rose, after an acquisition completed later.", noted = { ...qualified(), context: [...AMAT.context, { label: "Acquisition", text: note }] } as MemoEvidence;
+    const from = (value: string): MemoEvidence => ({ ...noted, statements: noted.statements.map((s) => (s.kind === "trailing-acquisition" ? { ...s, from: { ...s.from, value } } : s)) });
+    const sent = (evidence: MemoEvidence) => { const subject = { company: "Applied Materials", ticker: "AMAT", evidence }; return slotReviewMessage(subject, checkAnswer(subject, structuredClone(host))); };
+    expect(sent(from(note))).not.toContain(note);
+    expect(sent(from(note))).toContain("Trailing revenue includes an acquisition's.");
+    // Every other note goes, and this one too where the statement comes from something else.
+    expect(sent(from("Goodwill"))).toContain(note);
+    for (const x of slotView(AMAT).context) expect(sent(from(note))).toContain(JSON.stringify(`${x.label}: ${x.text}`));
   });
 });
 

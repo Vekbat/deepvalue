@@ -88,7 +88,7 @@ export const SLOT_MEMO_FORM = {
           },
         },
       },
-      caveats: { type: "array", description: "Each the citation of one listed limitation and nothing else, such as [S2]", items: { type: "string" } },
+      caveats: { type: "array", description: "Each the citation of one listed limitation and nothing else, such as [S#]", items: { type: "string" } },
     },
   },
 } as const;
@@ -208,7 +208,8 @@ export function slotReviewMessage(subject: SlotSubject, result: Pick<SlotResult,
   return SLOT_REVIEW_PREAMBLE + JSON.stringify({
     company: subject.company, ticker: subject.ticker, body: { words: body, least: EDITED_SHAPE.words },
     evidence: memoPrompt(view).split("\n"),
-    notes: view.context.map((note) => `${note.label}: ${note.text}`),
+    // A warning a statement replaces is said there, by the dates: its own words can call a debt rise "after" a deal that followed it.
+    notes: view.context.filter((note) => !view.statements.some((s) => s.kind === "trailing-acquisition" && s.from.value === note.text)).map((note) => `${note.label}: ${note.text}`),
     sentences: result.sentences.map((s) => {
       if (s.locked) return { id: s.id, where: s.where, text: s.rendered, printed: true };
       const flag = flags.get(s.id);

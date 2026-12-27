@@ -6,9 +6,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { acquisitionSinceYearEnd } from "@/data/mapping/acquisitions";
+import { acquisitionSinceYearEnd, plusDays } from "@/data/mapping/acquisitions";
 import type { CompanyFinancials } from "@/data/model";
-import { AFFECTED, fillSlots, memoInputFor, type MemoWorkspace } from "@/workspace/memoAtoms";
+import { fillSlots, memoInputFor, type MemoWorkspace } from "@/workspace/memoAtoms";
 import { memoEvidence, memoPrompt, memoRelations, type MemoEvidence } from "@/workspace/memoRelations";
 
 const { companies }: { companies: Record<string, { workspace: MemoWorkspace }> } = JSON.parse(readFileSync(join(__dirname, "../fixtures/memoRelations/dec18.json"), "utf8"));
@@ -60,6 +60,28 @@ describe("an acquisition in the trailing figures", () => {
     const e = evidence("ANET", warned("2026-02-09", "Acquisition of Example Corp.", false));
     expect(said(e)).toBe(`An acquisition reported on Feb 9, 2026 ${undated}`);
     expect(stands(e)).toContain("company.ebitdaMargin");
+  });
+
+  it("takes the day from the warning's own field, and from its words where it was saved before that field", () => {
+    const from = (change: (w: CompanyFinancials["warnings"][number]) => void) => said(evidence("ANET", (company) => { warned("2026-01-09")(company); change(company.warnings.at(-1)!); }));
+    expect(from((w) => { w.message = w.message.replace("completed on 2026-01-09", "of another business"); })).toBe(`An acquisition completed on Jan 9, 2026 ${partial}`);
+    expect(from((w) => { delete w.event; })).toBe(`An acquisition completed on Jan 9, 2026 ${partial}`);
+  });
+
+  // The latest statements can be of two dates: annual earnings stand in where the quarters do not add up. ANET's trailing period ends Sep 30, 2026.
+  it.each<[string, string, string, string, boolean]>([
+    ["wholly after the earnings end", "2026-10-11", "2026-11-30", "is not in trailing revenue and earnings, which end before it, while the latest balance sheet already carries what was paid for it.", false],
+    ["on either side of the earnings' end", "2026-10-10", "2026-11-30", "is in trailing revenue and earnings only from its completion, if at all, while the latest balance sheet already carries what was paid for it.", true],
+    ["by the earnings' end", "2026-09-30", "2026-11-30", `is in trailing revenue and earnings only from its completion, while the latest balance sheet already carries what was paid for it. Trailing revenue growth includes the acquired revenue.`, true],
+  ])("without a closing day, says only what its bounds prove: %s", (_, filed, sheet, text, trailing) => {
+    const e = evidence("ANET", (company) => { warned(filed, "Acquisition of Example Corp.", false)(company); company.ltm.balanceSheet = { ...company.ltm.balanceSheet!, date: sheet }; });
+    expect(said(e)).toBe(`An acquisition reported on ${new Date(filed).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })} ${text}`);
+    expect(stands(e)).toContain("dcf.value.base");
+    expect(stands(e).includes("company.ebitdaMargin")).toBe(trailing);
+  });
+  it("without a closing day, is not stated where the balance sheet's own date falls inside its bounds", () => {
+    const e = evidence("ANET", (company) => { warned("2026-10-05", "CURRENT REPORT", false)(company); company.ltm.balanceSheet = { ...company.ltm.balanceSheet!, date: plusDays("2026-10-05", -1) }; });
+    expect(said(e)).toBeUndefined();
   });
 
   /** ANET's latest sheet is Sep 30, 2026, as its trailing period. */
@@ -130,17 +152,31 @@ describe("which figures an acquisition moves", () => {
   // Read from a note on the starting assumptions, and restated with them.
   const noted = (key: string) => key.startsWith("history.");
 
-  it.each(cases)("is every figure that moves with trailing revenue and earnings, and no other: %s", (ticker) => {
-    const keys = moved(ticker, ({ company }) => { for (const s of [company.ltm.incomeStatement!, ...company.quarterly.incomeStatements.slice(-4)]) move(s, (x) => x * 1.01); });
-    expect(keys.filter((key) => !AFFECTED.trailing.test(key) && !noted(key))).toEqual([]);
+  /** What the statement stands with in the final evidence, the figures the relations add included, for a deal in both statements or in neither. */
+  const stands = (ticker: string, day: string) => {
+    const e = evidence(ticker, (company) => { warned("2026-01-09")(company); company.warnings.at(-1)!.event = day; });
+    return new Set(statement(e, "trailing-acquisition")!.statedWith);
+  };
+
+  it.each(cases)("is every figure that moves with trailing revenue and earnings: %s", (ticker) => {
+    const keys = moved(ticker, ({ company }) => { for (const s of [company.ltm.incomeStatement!, ...company.quarterly.incomeStatements.slice(-4)]) move(s, (x) => x * 1.01); }), held = stands(ticker, "2026-01-09");
+    expect(keys.filter((key) => !held.has(key) && !noted(key))).toEqual([]);
     for (const key of ["company.revenue", "dcf.value.base", "peers.evEbitda.value.median"]) expect(keys).toContain(key);
   });
-  it.each(cases)("is every figure that moves with the latest net debt, and no other: %s", (ticker) => {
-    const keys = moved(ticker, ({ company, defaults }) => { move(company.ltm.balanceSheet!, (x) => x + 1e9, (key) => key === "totalDebt"); defaults.dcf.netDebt += 1_000; });
-    expect(keys.filter((key) => !AFFECTED.netDebt.test(key))).toEqual([]);
+  it.each(cases)("is every figure that moves with the latest net debt, and nothing on earnings alone: %s", (ticker) => {
+    const keys = moved(ticker, ({ company, defaults }) => { move(company.ltm.balanceSheet!, (x) => x + 1e9, (key) => key === "totalDebt"); defaults.dcf.netDebt += 1_000; }), held = stands(ticker, "2027-06-30");
+    expect(keys.filter((key) => !held.has(key))).toEqual([]);
     for (const key of ["company.claims", "dcf.value.base"]) expect(keys).toContain(key);
-    // Nothing on earnings alone.
-    expect(keys.filter((key) => /priceEarnings/.test(key))).toEqual([]);
+    expect([...keys, ...held].filter((key) => /priceEarnings/.test(key))).toEqual([]);
+  });
+  it("counts the figures the relations add: the share of the gap a discount rate closes moves with both", () => {
+    const e = evidence("ANET", warned("2026-01-09"));
+    expect(e.atoms.some((a) => a.key === "dcf.waccGap.closed")).toBe(true);
+    for (const day of ["2026-01-09", "2027-06-30"]) expect(stands("ANET", day)).toContain("dcf.waccGap.closed");
+    // Read again, it is neither lost nor added twice, and it goes where the inputs it is worked out from are not affected.
+    expect(memoRelations(e).statements).toEqual(e.statements);
+    const only = { ...e, statements: e.statements.map((s) => (s.statedWith ? { ...s, statedWith: ["company.revenueGrowth", "dcf.waccGap.closed"] } : s)) };
+    expect(statement(memoRelations(only), "trailing-acquisition")!.statedWith).toEqual(["company.revenueGrowth"]);
   });
 });
 
@@ -148,7 +184,8 @@ describe("why peers lead", () => {
   it("stands with the first value of either method, only where peers lead", () => {
     const keys = statement(evidence("CAT"), "lead")!.statedWith!;
     expect(keys).toEqual(expect.arrayContaining(["dcf.value.base", "peers.priceEarnings.value.median"]));
-    expect(keys.filter((key) => !/^(?:peers\.\w+|dcf)\.value\./.test(key))).toEqual([]);
+    // And with the share of the gap between them and the price that a discount rate closes.
+    expect(keys.filter((key) => !/^(?:peers\.\w+|dcf)\.value\./.test(key) && key !== "dcf.waccGap.closed")).toEqual([]);
     expect(statement(evidence("ANET"), "lead")?.statedWith).toBeUndefined();
   });
 });

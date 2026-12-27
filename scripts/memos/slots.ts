@@ -555,7 +555,7 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   if (reliability) need(reliability.key, `calling the DCF the lead method (${dcfLead})`);
   for (const [key, by] of required) if (!kept.flat().includes(key)) add("missing-caveat", "caveats", `Add [${c.ids.name(key)}] to the caveats: ${by.slice(0, 3).join(", ")}${by.length > 3 ? " and others" : ""} require it.`);
   for (const keys of kept) shown.push({ where: "caveats", kind: "caveat", figures: figuresIn(keys.map((k) => c.marked.get(k)).join(" ")), prints: [], ending: [] });
-  for (const p of endings(shown, c)) add("missing-statement", p.where, p.detail);
+  for (const p of endings(shown, c)) add(p.rule, p.where, p.detail);
   const limits = limitations(c.e);
   const most = Math.max(SLOT_SHAPE.maxCaveats, required.size);
   if (limits.length && !kept.length) add("caveats", "caveats", `No caveats: give at least one of the limitations, ${limits.map((x) => `[${x}]`).join(", ")}, as its citation alone.`);
@@ -587,23 +587,27 @@ interface Shown { where: string; kind: Kind; figures: Set<string>; prints: strin
 /**
  * Where a statement a figure misleads without (`statedWith`) is not printed for the reader: it stands at the end of the
  * first paragraph that shows one of its figures, or of the memo's first paragraph where only a title, the summary or a
- * caveat does. A paragraph ends with the statements it needs, then the watch item, if it has it. The writer is given
+ * caveat does. A paragraph ends with the statements it needs, in the evidence's order, then the watch item, if it has
+ * it, which ends the memo. The writer is given
  * this same rule (`endingRule`, slotPrompt.ts). What counts is what is printed: a citation beside a sentence is not.
  */
-function endings(shown: readonly Shown[], c: Context): { where: string; detail: string }[] {
-  const body = shown.filter((p) => p.kind === "paragraph"), watch = new Set(c.e.watchItems.map((w) => w.key)), name = (key: string) => `[${c.ids.name(key)}]`;
+function endings(shown: readonly Shown[], c: Context): { rule: SlotRule; where: string; detail: string }[] {
+  const body = shown.filter((p) => p.kind === "paragraph"), watch = c.e.watchItems.map((w) => w.key).reverse(), name = (key: string) => `[${c.ids.name(key)}]`;
   const needs = new Map<Shown, Statement[]>();
   for (const s of c.e.statements) {
     const uses = (p: Shown) => !!s.statedWith?.some((key) => p.figures.has(key));
     const place = body.find(uses) ?? (shown.some(uses) ? body[0] : undefined);
     if (place) needs.set(place, [...(needs.get(place) ?? []), s]);
   }
-  return [...needs].flatMap(([p, statements]) => {
-    const last = p.ending.findIndex((key) => watch.has(key)), before = last < 0 ? p.ending : p.ending.slice(0, last);
-    if (statements.every((s) => before.includes(s.key))) return [];
+  return body.flatMap((p): { rule: SlotRule; where: string; detail: string }[] => {
+    const statements = needs.get(p) ?? [], order = [...statements.map((s) => s.key), ...watch.filter((key) => p.prints.includes(key))];
+    const last = watch.at(-1);
+    if (last && p !== body.at(-1) && p.prints.includes(last)) return [{ rule: "shape", where: p.where, detail: `${name(last)} ends the memo's last paragraph, and code prints it once: take it out here.` }];
+    if (order.every((key, i) => p.ending.at(i - order.length) === key)) return [];
+    if (!statements.length) return [{ rule: "shape", where: p.where, detail: `End this paragraph with ${order.map((key) => `${name(key)}.`).join(" ")} Nothing follows.` }];
     const figures = [...new Set(statements.flatMap((s) => s.statedWith!))].filter((key) => shown.some((x) => x.figures.has(key))).slice(0, 4).map((key) => `{${c.ids.name(key)}}`);
     const early = statements.flatMap((s) => shown.filter((x) => x !== p && x.prints.includes(s.key)).map((x) => ` ${name(s.key)} stands in ${x.where} now, and code prints it once: take it out there.`));
-    return [{ where: p.where, detail: `${figures.join(", ")} mislead${figures.length > 1 ? "" : "s"} without ${statements.map((s) => name(s.key)).join(" and ")}. After its own sentences, end this paragraph with ${[...statements.map((s) => s.key), ...p.ending.filter((key) => watch.has(key))].map((key) => `${name(key)}.`).join(" ")} Each stands alone and code prints it; a citation beside a sentence prints nothing.${early.join("")}` }];
+    return [{ rule: "missing-statement", where: p.where, detail: `${figures.join(", ")} mislead${figures.length > 1 ? "" : "s"} without ${statements.map((s) => name(s.key)).join(" and ")}. After its own sentences, end this paragraph with ${order.map((key) => `${name(key)}.`).join(" ")} Each stands alone and code prints it; a citation beside a sentence prints nothing.${early.join("")}` }];
   });
 }
 

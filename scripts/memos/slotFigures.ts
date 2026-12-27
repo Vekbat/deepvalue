@@ -393,6 +393,8 @@ function plainlySets(text: string, book: Book): boolean {
 const HELD = /^With (?:the|all|every) other assumptions? held, |,? in every forecast year\b/g;
 /** A clause that supposes or asks claims nothing. */
 const SUPPOSES = /\b(?:whether|if|unless|until|would|could|should|must|might|may|needs?|has to|have to|for the price to|to (?:get|move|rise|fall|come|stay|remain|reach|hold|push|run|beat|clear|exceed|top))\b/i;
+/** Words after a compared figure that begin a claim of their own. */
+const ANOTHER_CLAIM = /\b(?:almost|nearly|about|roughly|exactly|just|well|far|under|over|close|near|level|equal|is|are|was|were|has|have|gives?|implies|assumes|leaves?|sits?|stands?|makes?|suggests?|means)\b/i;
 const PRONOUN = /\b(?:it|this|that|these|those|they|them|both|which|either|neither)\s*$/i;
 
 interface Side {
@@ -509,18 +511,24 @@ const worst = (all: Verdict[]): Verdict => (all.includes("no") ? "no" : all.incl
 export function comparisons(s: Reading, earlier: Reading | null, book: Book, used: Set<string>): Finding<FigureRule>[] {
   if (/\?\s*$/.test(s.text)) return [];
   const found: Finding<FigureRule>[] = [];
-  const add = (level: Level, rule: FigureRule, reason: string, keys: string[] = [], narrow?: Finding["narrow"]) => { found.push({ level, rule, reason, keys: [...new Set(keys)].slice(0, 6), ...(narrow ? { narrow } : {}) }); };
+  const add = (level: Level, rule: FigureRule, reason: string, keys: string[] = [], narrow?: Finding["narrow"]) => {
+    if (found.some((f) => f.level === level && f.rule === rule && f.reason === reason)) return;
+    if (narrow && found.some((f) => f.narrow?.at === narrow!.at)) narrow = undefined;
+    found.push({ level, rule, reason, keys: [...new Set(keys)].slice(0, 6), ...(narrow ? { narrow } : {}) });
+  };
   const atomAt = (i: string): NumberAtom | null => { const a = book.atoms.get(s.slots[Number(i)]!); return isFigure(a) ? a : null; };
   const price = numberAtoms(book).find((a) => a.key === "market.price");
-  // "The share price (‹0›) is above": a figure alone in brackets is the one just named, not an aside.
-  const written = s.text.replace(/\(((?:at )?‹\d+›(?: (?:a|per) share)?)\)/g, " $1 ");
   // An aside, in brackets or ", with a range of ‹1› to ‹2›,", is read on its own, and the sentence as if it were not there.
   const ASIDE = /\([^()]*\)|, with [^,;:()]*‹\d+›[^,;:()]*(?=,)/g;
-  const around = written.replace(ASIDE, (inside) => " ".repeat(inside.length));
-  for (const text of [around, ...[...written.matchAll(ASIDE)].map((m) => " ".repeat(m.index + 1) + m[0].slice(1).replace(/\)$/, ""))]) readClauses(text);
+  const parts = (text: string) => [text.replace(ASIDE, (inside) => " ".repeat(inside.length)), ...[...text.matchAll(ASIDE)].map((m) => " ".repeat(m.index + 1) + m[0].slice(1).replace(/\)$/, ""))];
+  for (const text of parts(s.text)) readClauses(text);
+  // "The share price (‹0›) is above": a figure alone in brackets is the one just named, not an aside. So the sentence is
+  // read once more with those brackets open, past a figure of another unit ("at the target (‹20%›) of ‹1›"). The second
+  // reading only adds findings: what the sentence as written settles, it cannot unsettle.
+  for (const text of parts(s.text.replace(/\(((?:at )?‹\d+›(?: (?:a|per) share)?)\)/g, " $1 "))) readClauses(text, true);
   return found;
 
-  function readClauses(text: string) {
+  function readClauses(text: string, opened = false) {
     let subject: Side | null = null;
     let start = 0;
     for (const cut of [...text.matchAll(SPLIT), null]) {
@@ -551,10 +559,11 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
           continue;
         }
         const rest = text.slice(base + p.end);
-        const first = readRight(tail, rest, null);
+        const last = opened ? [...lead.matchAll(SLOT_MARK)].map((m) => atomAt(m[1]!)).filter(isFigure).at(-1) : undefined;
+        const first = (last && readRight(tail, rest, last, opened)) ?? readRight(tail, rest, null);
         const empty = !lead.replace(BETWEEN, "").trim();
         let left: Side | null = empty ? subject : readLeft(lead, first?.atoms[0] ?? null);
-        let right = (left && readRight(tail, rest, left.atoms[0]!)) ?? first;
+        let right = (left && readRight(tail, rest, left.atoms[0]!, opened)) ?? first;
         if (left?.sure || !empty) subject = left?.sure ? left : null;
         // "Caterpillar trades above ‹1›", "every peer median puts it below": the other side is the price.
         if (!left && !empty && right?.atoms[0]!.unit === "per-share" && price && !PRONOUN.test(lead.replace(BETWEEN, "")) && !Object.keys(named(lead)).length) left = { atoms: [price], sure: false };
@@ -625,8 +634,8 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     return { atoms, range: set.members[0]!.length === 2, sure: true, count: { label: set.label, holds, ...(set.readings ? { readings: set.readings } : {}), ...(butOne ? { exception: rest } : {}) } };
   }
 
-  /** The figure or figures just after the phrase. */
-  function readRight(tail: string, rest: string, like: NumberAtom | null): Side | null {
+  /** The figure or figures just after the phrase. `past`: a figure of another unit may stand before the one compared. */
+  function readRight(tail: string, rest: string, like: NumberAtom | null, past = false): Side | null {
     const count = like && like.unit !== "per-share" ? null : readCount(tail, rest);
     if (count) return count;
     const taken: NumberAtom[] = [];
@@ -634,8 +643,9 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     let label = "";
     for (const piece of tail.split(/(,|\band\b|\bor\b|\bto\b)/i)) {
       if (/^(?:,|and|or|to)$/i.test(piece.trim())) { if (/to/i.test(piece) && taken.length === 1) range = true; continue; }
-      const slot = /‹(\d+)›/.exec(piece);
-      if (taken.length && /\b(?:almost|nearly|about|roughly|exactly|just|well|far|under|over|close|near|level|equal|is|are|was|were|has|have|gives?|implies|assumes|leaves?|sits?|stands?|makes?|suggests?|means)\b/i.test(slot ? piece.slice(0, slot.index) : piece)) break;
+      const marks = [...piece.matchAll(SLOT_MARK)];
+      const slot = (past && marks.find((m) => atomAt(m[1]!)?.unit === like?.unit && !ANOTHER_CLAIM.test(piece.slice(marks[0]!.index, m.index)))) || marks[0];
+      if (taken.length && ANOTHER_CLAIM.test(slot ? piece.slice(0, slot.index) : piece)) break;
       if (!slot) { label += piece; continue; }
       // "Below ‹1›, returning toward the average of ‹2›": what follows the comma is not compared.
       if (taken.length && /^\s*(?!(?:opening|trailing)\b)\w+ing\b/i.test(piece)) break;

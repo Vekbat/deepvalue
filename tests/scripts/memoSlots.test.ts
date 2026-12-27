@@ -359,9 +359,11 @@ describe("real first drafts", () => {
 
   it.each(Object.keys(drafts))("%s has no false block and few flags", (ticker) => {
     const r = checkSlotDraft(drafts[ticker], view(ticker));
-    // Arista's runs to 569 words of its own: the one true block of the four.
-    expect(at(r)).toEqual(ticker === "ANET" ? ["length @ memo"] : []);
-    // They date from before slots: two or three sentences of each say the WACC result in words, which is now flagged.
+    // True blocks all. Arista's runs to 569 words of its own, and three of the four, written before code printed the WACC
+    // result, give the share of the gap it closes in their own sentences.
+    const wacc = ["wacc @ section 3 paragraph 1", "wacc @ summary"];
+    expect(at(r)).toEqual(({ ANET: ["length @ memo", ...wacc], CAT: wacc, CIEN: wacc } as Record<string, string[]>)[ticker] ?? []);
+    // Their other sentences on the WACC result are flagged.
     expect(r.flags.filter((f) => f.reasons.some((x) => x.rule !== "wacc")).length).toBeLessThanOrEqual(4);
   });
 

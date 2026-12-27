@@ -30,6 +30,7 @@ import { peerFigures } from "./peers";
 import { filedLineSource, peerSources, UNITS_INCOME_LABEL } from "./peerSources";
 import { compsFor, precedentsFor, type PeerData } from "./relative";
 import type { FigureSource } from "./store";
+import { FILING_LAG_DAYS, plusDays } from "@/data/mapping/acquisitions";
 import { ACQUISITION_WARNING } from "./tables/adjustments";
 import { periodLabel } from "./tables/statements";
 import { caseValuationNotice } from "./valuationNotice";
@@ -1048,19 +1049,26 @@ function recentAcquisition(build: Build): void {
   };
 
   const warning = company.warnings.find((w) => w.code === ACQUISITION_WARNING);
-  const completed = warning && /\bcompleted on (\d{4}-\d{2}-\d{2})\b/.exec(warning.message)?.[1];
-  // Without the day it closed, the day it was reported: the warning is raised only for a deal closed by the latest balance sheet.
+  // Saved warnings from before the field name the day in words.
+  const completed = warning && (warning.event ?? /\bcompleted on (\d{4}-\d{2}-\d{2})\b/.exec(warning.message)?.[1]);
   const reported = warning && /\(8-K filed (\d{4}-\d{2}-\d{2}),/.exec(warning.message)?.[1];
-  if (warning && (completed || reported)) {
+  const sheet = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1);
+  // Without the day it closed, only its bounds are known: a filing follows the closing by up to FILING_LAG_DAYS.
+  const [first, last] = [completed ?? (reported && plusDays(reported, -FILING_LAG_DAYS)), completed ?? reported];
+  const closedBy = (end: string): boolean | null => (last! <= end ? true : first! > end ? false : null);
+  const onSheet = first && sheet ? closedBy(sheet.date) : null;
+  if (warning && first && onSheet !== null) {
     date("company.acquisitionDate", (completed ?? reported)!, completed ? "the acquisition's completion" : "the filing that reported the acquisition", derived(warning.message));
-    const sheet = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1);
     const deal = `An acquisition ${completed ? "completed" : "reported"} on {company.acquisitionDate}`;
-    const [inTrailing, onSheet] = [!completed || completed <= income.date, !completed || (!!sheet && completed <= sheet.date)];
+    const inTrailing = closedBy(income.date);
     const [either, debt] = [(key: string) => AFFECTED.trailing.test(key) || AFFECTED.netDebt.test(key), (key: string) => AFFECTED.netDebt.test(key)];
-    return say("Acquisition and the trailing figures", warning.message, inTrailing
-      ? `${deal} is in trailing revenue and earnings only from ${completed ? "that date" : "its completion"}, while the latest balance sheet already carries what was paid for it.${growth ? " Trailing revenue growth includes the acquired revenue." : ""}`
-      : onSheet ? `${deal} is not in trailing revenue and earnings, which end before it, while the latest balance sheet already carries what was paid for it.`
-      : `${deal} is in neither trailing revenue and earnings nor the latest balance sheet: both predate it.`, inTrailing ? either : debt);
+    const paid = onSheet ? "while the latest balance sheet already carries what was paid for it" : "and is not on the latest balance sheet, which predates it";
+    return say("Acquisition and the trailing figures", warning.message,
+      inTrailing ? `${deal} is in trailing revenue and earnings only from ${completed ? "that date" : "its completion"}, ${paid}.${growth ? " Trailing revenue growth includes the acquired revenue." : ""}`
+      // The bounds fall either side of the period's end: whether any of it is inside is not known.
+      : inTrailing === null ? `${deal} is in trailing revenue and earnings only from its completion, if at all, ${paid}.`
+      : onSheet ? `${deal} is not in trailing revenue and earnings, which end before it, ${paid}.`
+      : `${deal} is in neither trailing revenue and earnings nor the latest balance sheet: both predate it.`, inTrailing === false ? debt : either);
   }
   if (!growth) return;
   type Sheet = CompanyFinancials["annual"]["balanceSheets"][number];
@@ -1092,11 +1100,11 @@ function recentAcquisition(build: Build): void {
  * The figures worked out from each of the two things an acquisition moves at different times: the trailing period's
  * revenue and earnings, which the forecast also starts from, and the latest balance sheet's net debt. A growth rate,
  * margin or discount rate the model assumes is neither. A test moves each input and holds this to every figure that
- * moves with it (memoRelations.statedWith.test.ts).
+ * moves with it (memoRelations.statedWith.test.ts). A figure the relations work out from these is added there (DERIVED_ATOMS).
  */
 export const AFFECTED = {
-  trailing: /^(?:company\.(?:revenue|revenueGrowth|ebitda|ebitdaMargin|netIncome)|(?:peers\.\w+|deals\.ev\w+)\.value\.\w+|dcf\.(?:enterpriseValue|(?:value|ufcf|implied|waccGap)\.\w+)|lbo\.(?:entryMultiple|enterpriseValue|moic|(?:irr|sponsorPrice)\.\w+))$/,
-  netDebt: /^(?:company\.claims|(?:peers|deals)\.ev\w+\.value\.\w+|dcf\.(?:netDebt|(?:value|implied|waccGap)\.\w+)|lbo\.(?:entryMultiple|enterpriseValue|moic|(?:irr|sponsorPrice)\.\w+))$/,
+  trailing: /^(?:company\.(?:revenue|revenueGrowth|ebitda|ebitdaMargin|netIncome)|(?:peers\.\w+|deals\.ev\w+)\.value\.\w+|dcf\.(?:enterpriseValue|(?:value|ufcf|implied)\.\w+)|lbo\.(?:entryMultiple|enterpriseValue|moic|(?:irr|sponsorPrice)\.\w+))$/,
+  netDebt: /^(?:company\.claims|(?:peers|deals)\.ev\w+\.value\.\w+|dcf\.(?:netDebt|(?:value|implied)\.\w+)|lbo\.(?:entryMultiple|enterpriseValue|moic|(?:irr|sponsorPrice)\.\w+))$/,
 };
 
 /** Names the figures that mislead without the statement of this kind (`Statement.statedWith`). */

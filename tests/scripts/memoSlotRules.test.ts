@@ -257,7 +257,7 @@ describe("what closes the gap to the price (decisions 2 and 3)", () => {
     ["flag wacc", "A lower discount rate closes the gap [R38].", BAX],
     ["block wacc", "A lower discount rate does not close the gap [R38].", BAX],
     ["block wacc", "A WACC one point lower closes {F20} of the gap."], // the terminal share
-    ["flag wacc", "A WACC one point lower closes {F29} of the gap to the price."],
+    ["block wacc", "A WACC one point lower closes {F29} of the gap to the price."], // its own share, which stands only in the tested result
     ["", "A WACC one percentage point lower reaches {F27}, so the price is well above it."],
     ["block wacc", "A higher WACC narrows the gap."],
     ["", "The stress does not close the gap; it narrows it."],

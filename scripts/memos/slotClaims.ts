@@ -589,7 +589,7 @@ export function claims(r: Reading, rendered: string, book: ClaimBook): Found[] {
   const driven = drivers(r, book);
   const little = littleSupport(r, book);
   const found = [
-    ...driven, ...(driven.length ? [] : waccProse(r, book)), ...limits(r, book), ...(little.length ? little : supports(r, book)), ...lead(r, book), ...numberWords(r, book), ...advice(rendered, book.issuer),
+    ...driven, ...(r.slots.includes("dcf.waccGap.closed") ? [block("wacc", "The share of the gap a change in the discount rate closes stands only in the tested result. Write that as its citation alone, and code prints it.")] : driven.length ? [] : waccProse(r, book)), ...limits(r, book), ...(little.length ? little : supports(r, book)), ...lead(r, book), ...numberWords(r, book), ...advice(rendered, book.issuer),
     ...pasted(rendered, r.slots, book), ...certainty(r.text, book), ...settled(r.text, book), ...demoted(r.text, book), ...businessFact(r, book), ...unsourced(r, book),
   ];
   const seen = new Set<string>();
