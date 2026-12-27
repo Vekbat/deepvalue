@@ -43,10 +43,7 @@ describe("default memo publication", () => {
         });
         expect(note.memo.sections, ticker).toHaveLength(4);
         // A reviewer can cut a slot memo to 240 words, still in two paragraphs a section (EDITED_SHAPE), and never has to.
-        for (const section of note.memo.sections) {
-          if (slots) expect([1, 2], ticker).toContain(section.paragraphs.length);
-          else expect(section.paragraphs, ticker).toHaveLength(2);
-        }
+        for (const section of note.memo.sections) expect(section.paragraphs, ticker).toHaveLength(2);
         const body = note.memo.sections.flatMap(s => s.paragraphs).join(" ");
         expect(body.trim().split(/\s+/).length, ticker).toBeGreaterThanOrEqual(slots ? EDITED_SHAPE.words : 300);
         if (slots) expect(slotMemoProblem(note.memo, slots), ticker).toBeNull();
