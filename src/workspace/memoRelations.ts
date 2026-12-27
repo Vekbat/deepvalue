@@ -604,8 +604,8 @@ export function memoPrompt(e: MemoEvidence): string {
   const ids = (keys: string[]) => keys.map((k) => facts.get(k)).join(",");
   const entry = facts.get(ENTRY_PREMIUM);
   return [
-    "Facts in USD. DCF and company EBITDA use model adjustments. Deal EBITDA excludes stock compensation. Peer EBITDA " +
-      (e.beforeStockComp ? "excludes" : "includes") + " stock compensation. Implied rates hold every year, all other assumptions fixed.",
+    "Facts in USD. DCF and company EBITDA use model adjustments. Subject EBITDA adds back available stock compensation for " +
+      (e.beforeStockComp ? "deals and peers" : "deals only") + ". Implied rates hold every year, all other assumptions fixed.",
     ...e.atoms.map((a) => `${facts.get(a.key)} ${slots(a.phrase)} = ${a.text}` +
       (a.basis === "dcf-ex-finance-arm" ? (a.measure === "ebitda-margin" ? " (ex finance arm, consolidated revenue)" : " (ex finance arm)") : "") +
       (a.sample ? " n={" + facts.get(a.sample.countKey) + "}" : "") + (a.key.startsWith("deals.premium.value") ? " (own price plus premium)" : "") +

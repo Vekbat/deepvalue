@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import type { MemoEvidence } from "@/workspace/memoRelations";
+import { memoPrompt, type MemoEvidence } from "@/workspace/memoRelations";
 import { checkAnswer, draftJob, SLOT_MEMO_FORM, SLOT_REVIEW_SYSTEM, SLOT_WRITER_SYSTEM, slotReviewMessage } from "../../scripts/memos/slotPrompt";
 import { checkSlotDraft, limitations, narrowSizes, slotIds, slotView, type SlotDraft } from "../../scripts/memos/slots";
 import { AMAT, BAX, host, says, withParagraph } from "./fixtures/memoSlots";
@@ -197,6 +197,39 @@ describe("the writer's instructions, the answer's form and the reviewer's rules"
   it("let the memo take the side the writer is told to take, for reasons held to the other rules", () => {
     expect(SLOT_WRITER_SYSTEM).toContain("The summary's first sentence names the side");
     expect(SLOT_REVIEW_SYSTEM).toMatch(/A view is expected, and is not advice[^\n]*held to rules 1 to 4/);
+  });
+  it("gives both models the same closed set of method reasons and the same directions for a judgment", () => {
+    const definitions = (prompt: string) => prompt.match(/^Established method reasons[^\n]*(?:\n- [^\n]+)+/m)?.[0];
+    const reasons = definitions(SLOT_WRITER_SYSTEM);
+    expect(reasons).toEqual(definitions(SLOT_REVIEW_SYSTEM));
+    expect(reasons?.split("\n").slice(1)).toEqual([
+      "- EV / Revenue applies to sales without a separate margin input.",
+      "- EV / EBITDA uses earnings before interest, taxes, depreciation and amortization.",
+      "- EV / EBIT uses operating income.",
+      "- P / E values equity from net income.",
+      "- Peer and precedent multiples do not model the forecast year by year.",
+      "- An offer-premium value adds a premium to the share price, so it gives no independent evidence for or against that price.",
+      "- The DCF discounts forecast free cash flows and terminal value.",
+      "- A sponsor's buyout price measures what a sponsor could pay for a target return.",
+    ]);
+    for (const prompt of [SLOT_WRITER_SYSTEM, SLOT_REVIEW_SYSTEM]) {
+      expect(prompt).toContain(reasons + "\n\nNever equate the EBITDA behind a peer or deal multiple with the EBITDA behind the DCF's implied margin.");
+      expect(prompt).not.toContain("Deal EBITDA excludes stock compensation");
+    }
+    expect(SLOT_WRITER_SYSTEM).toContain("Value on peers' median P / E trails price");
+    expect(SLOT_REVIEW_SYSTEM).toContain("a sentence without one can still be wrong");
+    expect(SLOT_WRITER_SYSTEM).toContain("one reason below for the method used, nothing wider");
+    expect(SLOT_REVIEW_SYSTEM).toContain("strike any method rationale outside this list, applied to the wrong method or extended to a claim about this company, a cause or market behavior");
+    const side = "Judging implied growth or margin too low supports a value above the price. Judging it too high supports a value below. Siding with the price permits neither judgment. A value on either side is not itself support for the price. Present contrary evidence as an objection and answer it.";
+    expect(SLOT_WRITER_SYSTEM).toContain(side);
+    expect(SLOT_REVIEW_SYSTEM.split("\n").find((line) => line.startsWith("6. Form."))).toContain(side);
+  });
+  it("qualifies the subject's stock compensation add-back without changing any numbered evidence", () => {
+    const [header, ...lines] = memoPrompt({ ...AMAT, beforeStockComp: false }).split("\n");
+    const [adjusted, ...same] = memoPrompt({ ...AMAT, beforeStockComp: true }).split("\n");
+    expect(header).toContain("Subject EBITDA adds back available stock compensation for deals only.");
+    expect(adjusted).toContain("Subject EBITDA adds back available stock compensation for deals and peers.");
+    expect(same).toEqual(lines);
   });
   it("model no comparison the reviewer should strike: a value stands against the price, never a multiple", () => {
     const quoted = [...SLOT_WRITER_SYSTEM.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
