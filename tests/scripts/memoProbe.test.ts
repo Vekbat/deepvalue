@@ -153,7 +153,7 @@ describe("the reserve", () => {
     const body = p.file!.faults[0]!.body as { instructions: string; input: string };
     expect(r.faults[0]).toBe(reviewCeiling(cfg.reviewer, body.instructions, body.input));
     // The answer forms are the slot memo's and the slot verdict's, not the older lane's.
-    expect(cfg.drafter.overheadTokens).toBe(1907);
+    expect(cfg.drafter.overheadTokens).toBe(2051);
     expect(cfg.reviewer.overheadTokens).toBe(1734);
   });
 
@@ -194,7 +194,7 @@ describe("the reserve", () => {
 
   it("is told apart from the estimate, which gives the token counts it rests on", () => {
     const e = probeEstimate(probeFile(), cfg);
-    expect(e.tokens.expected.writer.output).toBeCloseTo(14 * 1.3 * ESTIMATE.writer.output.expected, 6);
+    expect(e.tokens.expected.writer.output).toBeCloseTo(14 * ESTIMATE.writer.attempts.expected * ESTIMATE.writer.output.expected, 6);
     expect(e.tokens.most.reviewer.output).toBe(22 * ESTIMATE.reviewer.output.most);
     const t = e.tokens.most;
     expect(e.dollars.most).toBeCloseTo((t.writer.input * 1 + t.writer.output * 5 + t.reviewer.input * 4 + t.reviewer.output * 20) / 1e6, 10);

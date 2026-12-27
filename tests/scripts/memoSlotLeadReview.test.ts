@@ -252,9 +252,8 @@ describe("a count over ranges whose owner the sentence does not name", () => {
 });
 
 describe("what the writer is told", () => {
-  it("not to explain which method leads, and to land inside the length", () => {
-    expect(SLOT_WRITER_SYSTEM).toMatch(/Do not explain which method leads the model or which is a cross-check/);
-    expect(SLOT_WRITER_SYSTEM).toMatch(/380 to 480 words of your own[^\n]*each paragraph 40 to 45 words/);
+  it("to land inside the length", () => {
+    expect(SLOT_WRITER_SYSTEM).toMatch(/380 to 480 words of your own[^\n]*40 to 45 words a paragraph/);
     // Eight paragraphs, a summary of 40 words, a headline and four headings at their limits.
     const [low, high] = SLOT_SHAPE.paragraphWords.map((n) => 8 * n + 40);
     expect(low! + 5 * 4).toBeGreaterThanOrEqual(SLOT_SHAPE.targetWords[0]);

@@ -144,15 +144,15 @@ export function probeFileProblem(value: unknown, config: LaneConfig): string | n
 
 const bytes = (text: string) => Buffer.byteLength(text, "utf8");
 /**
- * What the estimate rests on. Not caps: the reserve is the cap. Writer tokens are measured on the lane's own pilots of
- * Dec 18, 2026 (28 requests to Claude Sonnet 5.5: 2.32 bytes a token of input, answer form included; 1,747 and 2,008
- * tokens of output on average). Sonnet 5.6 and the reviewer at low effort are not measured yet: that is the probe's job.
+ * What the estimate rests on. Not caps: the reserve is the cap. Measured on the pilot of Dec 26, 2026 (run 51936635859:
+ * 26 requests to Claude Sonnet 5.6 and 33 reviews by Astra at low effort), whose requests were built again and their
+ * bytes counted. The most is the largest answer seen in it or in the probe of Dec 22.
  */
 export const ESTIMATE = {
-  writer: { bytesPerToken: 2.32, output: { expected: 1_750, most: 2_500 }, attempts: { expected: 1.3, most: 2 } },
-  reviewer: { bytesPerToken: 3, output: { expected: 1_500, most: 4_000 } },
-  /** Bytes a real retry and a real review add to what is known now: the averages and the most of those 13 drafts. */
-  added: { retry: { expected: 3_300, most: 4_100 }, review: { expected: 12_600, most: 15_649 } },
+  writer: { bytesPerToken: 2.37, output: { expected: 2_850, most: 3_500 }, attempts: { expected: 1.15, most: 2 } },
+  reviewer: { bytesPerToken: 3.4, output: { expected: 360, most: 650 } },
+  /** Bytes a real retry and a real review add to what is known before the drafts exist. */
+  added: { retry: { expected: 3_300, most: 4_100 }, review: { expected: 12_000, most: 15_700 } },
 } as const;
 
 export interface ProbeEstimate { dollars: { expected: number; most: number }; tokens: Record<"expected" | "most", { writer: { input: number; output: number }; reviewer: { input: number; output: number } }> }

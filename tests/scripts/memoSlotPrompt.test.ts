@@ -96,7 +96,7 @@ describe("the writer's request", () => {
   });
 
   it("asks for what the checks hold a draft to", () => {
-    for (const asked of [/at least 300 words/, /at most 6,000 characters/, /each heading are one sentence/, /380 to 480 words of your own/, /Exactly four sections of two short paragraphs/, /put another company's name in it/, /printed once/, /"we", never "I"/, /"does not rescue"/, /"just as steep"/, /never why/, /Describe the peers only as the statement/]) {
+    for (const asked of [/at least 300 words/, /at most 6,000 characters/, /each heading are one sentence/, /380 to 480 words of your own/, /Exactly four sections of two short paragraphs/, /Put another company's name in it/, /as "we"/, /"does not rescue"/, /never why/, /Describe the peers and the deals only as the statements/]) {
       expect(SLOT_WRITER_SYSTEM).toMatch(asked);
     }
     expect(SLOT_WRITER_SYSTEM).not.toContain("—");
@@ -152,7 +152,7 @@ describe("the reviewer's request", () => {
   });
 
   it("tells the reviewer to delete or narrow, never to question, hedge or note an absence, and to prefer deleting", () => {
-    for (const rule of [/Delete an unsupported sentence\. Prefer deleting/, /can only be deleted, or cut at its end by whole clauses/, /reject: .*no edit allowed below can put it right/, /one paragraph in every section and 240 words/, /code deletes the sentence instead/, /compare the side the summary takes with the one the body argues/, /at most 6,000 characters/, /what the discount rate does to the gap is deleted/, /Prefer deleting to rewriting/, /Never turn a claim into a question or hedge it/, /Never write that something is unclear, missing or unavailable/, /A dull headline, a stock phrase or a repeated word is not a reason to edit or reject/]) {
+    for (const rule of [/Delete an unsupported sentence\. Prefer deleting/, /can only be deleted, or cut at its end by whole clauses/, /reject: .*no edit allowed below can put it right/, /at least one sentence in the summary and in every paragraph, and 240 words/, /code deletes the sentence instead/, /compare the side the summary takes with the one the body argues/, /at most 6,000 characters/, /what the discount rate does to the gap is deleted/, /Prefer deleting to rewriting/, /Never turn a claim into a question or hedge it/, /Never write that something is unclear, missing or unavailable/, /A dull headline, a stock phrase or a repeated word is not a reason to edit or reject/]) {
       expect(SLOT_REVIEW_SYSTEM).toMatch(rule);
     }
     expect(SLOT_REVIEW_SYSTEM).toContain(`At most ${MAX_EDITS} edits`);

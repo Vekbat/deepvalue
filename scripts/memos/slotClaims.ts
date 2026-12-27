@@ -562,7 +562,7 @@ const ANYONE = new Set(("the a an and or but of to in on at by for with from as 
  * measure ("demands that peak margins last") says something, and is only a flag: one is fine, eight in a row are not.
  */
 export function stockHeadline(text: string, issuer?: ClaimBook["issuer"]): Found[] {
-  const fix = "Name what is at stake at this company: the measure, the record or the cross-check the view turns on, and which way it points.";
+  const fix = "State one comparison the memo argues from: name the measure and both things compared, and say which way it points.";
   const own = new Set(`${issuer?.company ?? ""} ${issuer?.ticker ?? ""}`.toLowerCase().split(/[^\p{L}\d]+/u));
   const left = text.toLowerCase().replace(/['’]s?(?![\p{L}\d])/gu, " ").split(/[^\p{L}\d]+/u).filter((w) => w && !ANYONE.has(w) && !own.has(w));
   if (!left.length) return [block("headline", `Nothing in it is about this company: with another name it would fit any other. ${fix}`)];

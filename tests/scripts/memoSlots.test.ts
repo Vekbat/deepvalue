@@ -486,22 +486,21 @@ describe("the reviewer's edits, by sentence, on the slotted text (decision 8)", 
     const r = applyEdits(memo.keyed!, [{ id: "s3.p2.1", action: "delete" }], AMAT);
     expect(r.changes).toMatchObject([{ id: "s3.p2.1", look: expect.stringContaining('"It is well below the price of $328.26." may speak of it') }]);
     expect(r.sentences.map((s) => s.rendered)).toContain("It is well below the price of $328.26.");
-    // With both gone the paragraph is empty, and its section keeps the other: code drops it.
+    // With both gone the paragraph is empty, and what it backed or answered would stand alone.
     const both = applyEdits(memo.keyed!, [{ id: "s3.p2.1", action: "delete" }, { id: "s3.p2.2", action: "delete" }], AMAT);
-    expect(both.problems).toEqual([]);
-    expect(both.memo!.sections.map((x) => x.paragraphs.length)).toEqual([2, 2, 1, 2]);
+    expect(both.problems[0]).toMatchObject({ rule: "edit", where: expect.stringContaining("section 3"), detail: expect.stringContaining("leave nothing of this paragraph") });
   });
 
-  it("drops an emptied paragraph while its section keeps another, and never a section's last or the summary", () => {
+  it("fails a memo whose edits empty a paragraph, first or second, or the summary", () => {
     const all = (part: string) => original.sentences.filter((x) => x.id.startsWith(`${part}.`)).map((x): SlotEdit => ({ id: x.id, action: "delete" }));
-    const open = original.sentences.filter((x) => x.locked).map((x) => x.id);
-    const first = ["s2.p1", "s3.p1", "s4.p1"].find((part) => !open.some((id) => id.startsWith(part)))!;
-    const r = edit(...all(first));
-    expect(r.problems).toEqual([]);
-    expect(r.keyed!.sections[Number(first[1]) - 1]!.paragraphs).toEqual([keyed.sections[Number(first[1]) - 1]!.paragraphs[1]]);
-    // The shorter memo reads back as a saved one, and never as a writer's draft.
-    expect(checkSlotDraft(r.keyed, AMAT)).toMatchObject({ ok: true, memo: r.memo });
-    expect(rules(edit(...all(first), ...all(first.replace("p1", "p2"))))).toContain("shape");
+    const locked = original.sentences.filter((x) => x.locked).map((x) => x.id);
+    const parts = ["s2.p1", "s2.p2", "s3.p1", "s3.p2", "s4.p1"].filter((part) => !locked.some((id) => id.startsWith(part)));
+    expect(new Set(parts.map((part) => part.slice(-2)))).toEqual(new Set(["p1", "p2"]));
+    for (const part of parts) expect(rules(edit(...all(part))), part).toContain("edit");
+    // Nor does a saved memo with a paragraph missing read back as one.
+    const short = structuredClone(keyed);
+    short.sections[2]!.paragraphs.pop();
+    expect(rules(checkSlotDraft(short, AMAT))).toContain("shape");
     expect(rules(edit(...all("summary")))).toContain("shape");
   });
 

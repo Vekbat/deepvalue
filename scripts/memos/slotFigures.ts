@@ -389,6 +389,8 @@ function plainlySets(text: string, book: Book): boolean {
   const names = new Set([...[...book.atoms.values()].flatMap((a) => words(plain(a.phrase))), ...words(`${book.issuer?.company ?? ""} ${book.issuer?.ticker ?? ""}`)]);
   return words(text.replace(SLOT_MARK, " ")).every((w) => w !== "that" && (JOINS.has(w) || names.has(w)));
 }
+/** The condition every implied rate carries (SLOT_WRITER_SYSTEM): it doubts nothing, so a size word after it can still be taken out. */
+const HELD = /^With (?:the|all|every) other assumptions? held, |,? in every forecast year\b/g;
 /** A clause that supposes or asks claims nothing. */
 const SUPPOSES = /\b(?:whether|if|unless|until|would|could|should|must|might|may|needs?|has to|have to|for the price to|to (?:get|move|rise|fall|come|stay|remain|reach|hold|push|run|beat|clear|exceed|top))\b/i;
 const PRONOUN = /\b(?:it|this|that|these|those|they|them|both|which|either|neither)\s*$/i;
@@ -731,8 +733,9 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     const open = [left, right].some((side) => !side.slotted && !side.range && !side.sure && side.atoms.length > 1) && new Set(each).size > 1;
     const verdict = open ? "loose" : !negated ? worst(each) : size && worst(each) === "yes" ? "loose" : flip(worst(each));
     if (verdict === "loose") {
+      const bare = s.text.replace(HELD, "");
       // Only the size word goes too far: without it the figures bear the sentence out.
-      const word = size && !negated && !open && left.slotted && right.slotted && !NOT_PLAIN.test(s.text) && plainlySets(s.text, book) && (CLOSE_BEFORE.exec(near) ?? WIDE_BEFORE.exec(near));
+      const word = size && !negated && !open && left.slotted && right.slotted && !NOT_PLAIN.test(bare) && plainlySets(bare, book) && (CLOSE_BEFORE.exec(near) ?? WIDE_BEFORE.exec(near));
       const plainly = word && left.atoms.every((x) => members(right!).every(([y, z]) => place(x, y, z, p.dir, null) === "yes"));
       return loose(plainly ? { words: word[0].trim(), at: at - lead.length + word.index } : undefined);
     }
@@ -762,7 +765,10 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     function beside(one: NumberAtom, others: NumberAtom[]) {
       const cited = sure ? s.cites.map((k) => book.relations.get(k)).filter((r): r is Relation => !!r) : [];
       const about = (r: Relation) => { const own = concerns(r, book); return own.has(one.key) && others.some((x) => own.has(x.key)); };
-      if (cited.length && !cited.some(about)) add("flag", "citation", `The relation cited here is not about ${phrase(one)} against ${others.slice(0, 2).map(phrase).join(" or ")}.`, [...cited.map((r) => r.key), one.key, ...others.map((x) => x.key)]);
+      if (!cited.length || cited.some(about)) return;
+      // Two figures written out, and the evidence has the relation that is about them: the citation names another one.
+      const own = left!.slotted && right!.slotted && others.length === 1 ? book.e.relations.find((r) => r.kind === "compare" && about(r)) : undefined;
+      add(own ? "block" : "flag", "citation", `The relation cited here is not about ${phrase(one)} against ${others.slice(0, 2).map(phrase).join(" or ")}.${own ? " Cite the relation whose two figures these are." : ""}`, [...cited.map((r) => r.key), one.key, ...others.map((x) => x.key)]);
     }
     /** The relations this comparison states, whose caveats the memo must then carry. */
     function remember() {
