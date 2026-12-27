@@ -430,7 +430,7 @@ function check(s: Sentence, earlier: Sentence | null, c: Context, used: Set<stri
     ...(s.kind === "headline" ? stockHeadline(s.rendered, c.issuer) : []));
   // One reason per rule is enough for a reader, and a block says it already.
   const blocked = new Set(found.filter((f) => f.level === "block").map((f) => f.rule));
-  return found.filter((f, i) => (f.level === "block" ? found.findIndex((g) => g.rule === f.rule && g.reason === f.reason) === i : !blocked.has(f.rule)));
+  return found.filter((f, i) => (f.level === "block" ? found.findIndex((g) => g.level === "block" && g.rule === f.rule && g.reason === f.reason) === i : !blocked.has(f.rule)));
 }
 
 /** "‹0› points the same way", "‹0› clearly points to": the verb. */
@@ -599,11 +599,11 @@ function endings(shown: readonly Shown[], c: Context): { rule: SlotRule; where: 
     const place = body.find(uses) ?? (shown.some(uses) ? body[0] : undefined);
     if (place) needs.set(place, [...(needs.get(place) ?? []), s]);
   }
-  return body.flatMap((p): { rule: SlotRule; where: string; detail: string }[] => {
+  return shown.flatMap((p): { rule: SlotRule; where: string; detail: string }[] => {
     const statements = needs.get(p) ?? [], order = [...statements.map((s) => s.key), ...watch.filter((key) => p.prints.includes(key))];
     const last = watch.at(-1);
     if (last && p !== body.at(-1) && p.prints.includes(last)) return [{ rule: "shape", where: p.where, detail: `${name(last)} ends the memo's last paragraph, and code prints it once: take it out here.` }];
-    if (order.every((key, i) => p.ending.at(i - order.length) === key)) return [];
+    if (p.kind !== "paragraph" || order.every((key, i) => p.ending.at(i - order.length) === key)) return [];
     if (!statements.length) return [{ rule: "shape", where: p.where, detail: `End this paragraph with ${order.map((key) => `${name(key)}.`).join(" ")} Nothing follows.` }];
     const figures = [...new Set(statements.flatMap((s) => s.statedWith!))].filter((key) => shown.some((x) => x.figures.has(key))).slice(0, 4).map((key) => `{${c.ids.name(key)}}`);
     const early = statements.flatMap((s) => shown.filter((x) => x !== p && x.prints.includes(s.key)).map((x) => ` ${name(s.key)} stands in ${x.where} now, and code prints it once: take it out there.`));

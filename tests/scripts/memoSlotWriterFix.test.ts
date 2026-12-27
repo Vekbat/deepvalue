@@ -91,6 +91,8 @@ describe("a figure that misleads without a statement", () => {
     const W = `[${slotIds(BAX).name(BAX.watchItems[0]!.key)}].`, shapes = (texts: Texts) => read(texts, BAX).problems.filter((p) => p.rule === "shape");
     expect(shapes({ fourth: `${quiet} ${W}` })).toEqual([]);
     expect(shapes({ fourth: `${W} ${quiet}` })).toEqual([expect.objectContaining({ where: "section 4 paragraph 2", detail: `End this paragraph with ${W} Nothing follows.` })]);
+    // Printed in the summary, code would print nothing at the end.
+    expect(shapes({ summary: `${quiet} ${W}`, fourth: `${quiet} ${W}` })).toEqual([expect.objectContaining({ where: "summary", detail: expect.stringContaining("take it out here") })]);
     expect(shapes({ third: `${quiet} ${W}` })).toEqual([expect.objectContaining({ where: "section 3 paragraph 2", detail: `${W.slice(0, -1)} ends the memo's last paragraph, and code prints it once: take it out here.` })]);
   });
 
@@ -125,6 +127,10 @@ describe("a citation beside two figures", () => {
     expect(says(text(relation("market.price", "dcf.value.base")))).toEqual([]);
     expect(says(text(relation("dcf.margin.final", "company.ebitdaMargin")))).toContain("block citation");
     expect(says(text(relation("market.price", "dcf.value.base")).replace("above", "below"))).toContain("block reversed");
+    // "The DCF value" may be another case's to the first reading, which only asks; the second knows, and its block stands.
+    const loose = (side: string) => says(`The DCF value per share (${F("dcf.value.base")}) is ${side} the share price (${F("market.price")}) ${relation("market.price", "dcf.value.base")}.`);
+    expect(loose("above").filter((x) => x === "block reversed")).toHaveLength(1);
+    expect(loose("below")).not.toContain("block reversed");
   });
   it("is still only a flag where words name one of the figures", () => {
     expect(says(`The share price is above the base-case DCF value per share of ${F("dcf.value.base")} ${relation("dcf.margin.final", "company.ebitdaMargin")}.`)).not.toContain("block citation");
