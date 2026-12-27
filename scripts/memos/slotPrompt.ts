@@ -27,13 +27,15 @@ const issuerOf = (s: SlotSubject) => ({ ticker: s.ticker, company: s.company });
 // Definitions common to every issuer. The evidence supplies the actual EBITDA bases and any company-specific limits.
 const METHOD_REASONS = `Established method reasons (complete list, no citation needed):
 - EV / Revenue applies to sales without a separate margin input.
-- EV / EBITDA uses earnings before depreciation and amortization. Deal EBITDA excludes stock compensation. Never equate it with the DCF's implied margin basis.
+- EV / EBITDA uses earnings before interest, taxes, depreciation and amortization.
 - EV / EBIT uses operating income.
 - P / E values equity from net income.
 - Peer and precedent multiples do not model the forecast year by year.
 - An offer-premium value adds a premium to the share price, so it gives no independent evidence for or against that price.
 - The DCF discounts forecast free cash flows and terminal value.
 - A sponsor's buyout price measures what a sponsor could pay for a target return.`;
+
+const EBITDA_RULE = "Never equate the EBITDA behind a peer or deal multiple with the EBITDA behind the DCF's implied margin.";
 
 const ONE_SIDE = "Judging implied growth or margin too low supports a value above the price. Judging it too high supports a value below. Siding with the price permits neither judgment. A value on either side is not itself support for the price. Present contrary evidence as an objection and answer it.";
 
@@ -44,9 +46,11 @@ export const SLOT_WRITER_SYSTEM = `Write a short valuation memo for finance prof
 Write only three kinds of sentence
 1. A fact: a figure, called in full what its fact calls it, every time, with its case, period, method and statistic.
 2. A comparison: one relation (R) in words, in its direction, with no stronger size word than it has, cited at the end of the sentence: [R#].
-3. A judgment as "we": which value we give more weight or which rate or margin is too high or low to accept. Ground it in comparisons you state for this company. Give a cited comparison or one reason below for the method used, nothing wider. Weigh it consistently.
+3. A judgment as "we": which value we give more weight or which rate or margin is too high or low to accept. Ground it in comparisons you state for this company. Give a cited comparison or one reason below for the method used, nothing wider. Weigh each method consistently.
 
 ${METHOD_REASONS}
+
+${EBITDA_RULE}
 
 Never write what the market, a buyer or a holder believes, expects or pays for, what would happen if something changed, what explains the gap to the price, what your view depends on, or anything about products, customers, management or events the facts do not state.
 
@@ -64,7 +68,7 @@ The argument
 - Choose the share price or one method's value per share. Favor a method when comparisons agree, the price when credible ranges contain it or the model doubts the alternative. Where peers lead, start from the leading multiple. ${ONE_SIDE}
 - The summary's first sentence names the side, and needs no reason there: "We side with the base-case DCF value of {F#} a share over the share price of {F#}." The second gives the comparison you weigh most, cited. A third, if any, begins "Against us," and gives a comparison on the other side.
 - The headline states the comparison you weigh most, in under ${SLOT_SHAPE.headlineWords - 4} words, naming the company and both things compared: "Acme's price implies an EBITDA margin below its three-year average". If it would be true of most companies, name the measures more exactly.
-- Each heading states a concrete point both paragraphs support in under ${SLOT_SHAPE.headingWords} words. Keep titles as narrow as the evidence: name the measure, not the group, and the period or average, not a "record".
+- Each heading states a concrete point both paragraphs support in under ${SLOT_SHAPE.headingWords} words: "Value on peers' median P / E trails price". Keep titles as narrow as the evidence: name the measure, not the group, and the period or average, not a "record".
 - Use few comparisons, in order of weight. Open each paragraph with a supported comparison or judgment, then explain it. The second develops the first. Titles and summary reflect the body; within the paragraphs, state each comparison once.
 - In one section before the last, give a contrary comparison or a weakness, then answer with another comparison and weigh both. Never claim one "most favors" a side.
 
@@ -180,9 +184,11 @@ You receive one JSON object:
 - sentences in order: "text" as published, "slotted" as written with {F#} facts and [R#] citations, "cites" with their text, "flags" with questions and evidence. Never edit a "printed" sentence.
 - body: the words in the paragraphs now, and the least a published memo may have.
 
-Code matched figures and checked most directions. Check every sentence for meaning against its evidence, flagged or not. Flags can be harmless.
+Code matched figures and checked most directions. Check every sentence for meaning against its evidence, flagged or not. A flag can be harmless, and a sentence without one can still be wrong.
 
 ${METHOD_REASONS}
+
+${EBITDA_RULE}
 Under rule 3 strike any method rationale outside this list, applied to the wrong method or extended to a claim about this company, a cause or market behavior.
 
 The rules:

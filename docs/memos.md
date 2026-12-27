@@ -349,7 +349,9 @@ The probe is a paid test of the writer and the reviewer: up to 14 saved requests
 
 On Dec 22, 2026 (run 51165923895), 14 of 14 drafts passed, one on its second attempt, for $1.14 of a $19.90 reserve. On Dec 27 (run 52099691450), only 3 of 12 were approved unchanged, short of the 5 required. The reviewer struck all eight planted errors. The run cost $1.14.
 
-**The next probe** uses the Dec 24 release and twelve unused companies drawn in sector rounds by hash (RSG, VEEV, SJM, TPR, WDC, GPN, EQT, CTAS, SOLV, ULTA, JBL, HSY). It reuses the eight Dec 27 faults. The lane's own 32 (`faults.json`) are still the older kind. `check` expects $1.09 and reserves $8.38. The file holds that reserve as the most the run may set aside (`most`): if the lane's prices have risen since, the run stops before its first call. A change to the prompts, the checks' forms or the limits makes `check` refuse them: save them again.
+**The next probe** uses the Dec 24 release and twelve unused companies drawn in sector rounds by hash (RSG, VEEV, SJM, TPR, WDC, GPN, EQT, CTAS, SOLV, ULTA, JBL, HSY). It reuses the eight Dec 27 faults. The lane's own 32 (`faults.json`) are still the older kind. `check` expects $1.09 and reserves $8.39. The file holds that reserve as the most the run may set aside (`most`): if the lane's prices have risen since, the run stops before its first call. A change to the prompts, the checks' forms or the limits makes `check` refuse them: save them again.
+
+**The automatic go line is not the pass mark.** If the reviewer removes a planted error and also rewrites older wording in its host memo, the probe can report “not measured”. Read those verdicts by hand. This probe needs at least five unchanged approvals, including four of the first ten, no material errors on inspection, at most one hollow approval, all required qualifications, all three obvious faults caught and at least four of the five subtle ones.
 
 **Save the requests, free.** On saved data after `npm run prebuild`:
 
