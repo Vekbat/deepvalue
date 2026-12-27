@@ -29,6 +29,7 @@
 
 import { createHash } from "node:crypto";
 import type { Memo } from "../../src/ai/memo";
+import { MULTIPLE_LABEL } from "../../src/engines/comps/engine";
 import { SLOT, type Atom, type Statement } from "../../src/workspace/memoAtoms";
 import type { MemoEvidence, Relation } from "../../src/workspace/memoRelations";
 import { slotFigures, slotMemoProblem, type Cleared, type SlotRecord } from "../../src/workspace/slotMemo";
@@ -215,6 +216,9 @@ interface Context extends ClaimBook {
 
 const SLOTS = new RegExp(SLOT.source, "g");
 const CITES = /\[\[([^[\]]+)\]\]/g;
+const figuresIn = (marked: string) => new Set([...marked.matchAll(SLOTS)].map((m) => m[1]!));
+/** A multiple's name, one word of a title and not three. Any other " / " counts as it is written. */
+const MULTIPLE = new RegExp(`\\b(?:${Object.values(MULTIPLE_LABEL).join("|")})\\b`, "g");
 /** Statements that are not limitations: who the peers are, how the terminal value is made, which method leads, what the sponsor pays; and an acquisition in the trailing figures, which belongs beside them (`statedWith`), not at the foot of the memo. */
 const NOT_CAVEATS = new Set(["peers", "terminal-method", "lead", "entry-price", "trailing-acquisition"]);
 const isCaveat = (s: Statement | undefined): s is Statement => !!s && !NOT_CAVEATS.has(s.kind);
@@ -494,8 +498,7 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   const printed = new Set<string>();
   let own = 0;
   let dcfLead: string | null = null;
-  /** Each paragraph's figures, what code prints included, and what it cites. */
-  const body: { where: string; figures: Set<string>; cites: Set<string> }[] = [];
+  const shown: Shown[] = [];
 
   for (const part of partsOf(draft)) {
     const keyed = toKeyed(part.keyed, saved, c, (detail) => add("unknown-slot", part.where, detail));
@@ -506,10 +509,15 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     if (part.kind === "caveat") { caveats.push(caveatOf(part, keyed, c, caveats.flat(), add)); continue; }
     const list = sentencesOf({ ...part, keyed }, c);
     // What code prints, it prints once: "[R46]. [R46]." says nothing twice.
-    for (const s of list.filter((x) => x.locked)) {
-      const prints = s.alone.filter((key) => !c.caveats.has(key) && !printed.has(key));
-      for (const key of prints) printed.add(key);
-      [s.rendered, s.marked] = [prints.map((key) => c.printed.get(key)).join(" "), prints.map((key) => c.marked.get(key)).join(" ")];
+    let ending: string[] = [];
+    const prints: string[] = [];
+    for (const s of list) {
+      if (!s.locked) { ending = []; continue; }
+      const now = s.alone.filter((key) => !c.caveats.has(key) && !printed.has(key));
+      ending.push(...now);
+      prints.push(...now);
+      for (const key of now) printed.add(key);
+      [s.rendered, s.marked] = [now.map((key) => c.printed.get(key)).join(" "), now.map((key) => c.marked.get(key)).join(" ")];
     }
     const text = list.map((s) => s.rendered).filter(Boolean).join(" ");
     if (!text) add("shape", part.where, "Empty: every part needs text.");
@@ -517,12 +525,11 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     if (/\*\*|^#+\s|^\s*[-•]\s/.test(keyed)) add("shape", part.where, "Plain prose only: no markdown or bullets.");
     if ((part.kind === "headline" || part.kind === "heading") && list.length > 1) add("shape", part.where, `The ${part.kind} is one sentence.`);
     const most = part.kind === "headline" ? SLOT_SHAPE.headlineWords : part.kind === "heading" ? SLOT_SHAPE.headingWords : Infinity;
-    // "P / E" is one word of a title, not three.
-    if (countWords(text.replace(/ \/ /g, "/")) > most) add("shape", part.where, `More than ${most} words.`);
+    if (countWords(text.replace(MULTIPLE, (name) => name.replace(/ /g, ""))) > most) add("shape", part.where, `More than ${most} words.`);
     texts.rendered.set(part.id, text);
     texts.marked.set(part.id, list.map((s) => s.marked).filter(Boolean).join(" "));
     texts.keyed.set(part.id, list.map((s) => s.keyed).join(" "));
-    if (part.kind === "paragraph") body.push({ where: part.where, figures: new Set(list.flatMap((s) => [...s.marked.matchAll(SLOTS)].map((m) => m[1]!))), cites: new Set(list.flatMap((s) => s.reading.cites)) });
+    shown.push({ where: part.where, kind: part.kind, figures: figuresIn(list.map((s) => s.marked).join(" ")), prints, ending });
     for (const [i, s] of list.entries()) {
       for (const key of s.reading.cites) cited.add(key);
       // Every figure of a relation in one sentence states that relation, cited or not.
@@ -547,13 +554,8 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   const reliability = dcfLead ? c.e.statements.find((s) => s.kind === "reliability") : undefined;
   if (reliability) need(reliability.key, `calling the DCF the lead method (${dcfLead})`);
   for (const [key, by] of required) if (!kept.flat().includes(key)) add("missing-caveat", "caveats", `Add [${c.ids.name(key)}] to the caveats: ${by.slice(0, 3).join(", ")}${by.length > 3 ? " and others" : ""} require it.`);
-  // A figure that misleads without a statement (`statedWith`): the first paragraph to use one states it.
-  for (const s of c.e.statements.filter((x) => x.statedWith?.length)) {
-    const first = body.find((p) => s.statedWith!.some((key) => p.figures.has(key)));
-    if (!first || first.cites.has(s.key)) continue;
-    const name = c.ids.name(s.key);
-    add("missing-statement", first.where, `It is the first paragraph to use ${s.statedWith!.filter((key) => first.figures.has(key)).slice(0, 3).map((key) => `{${c.ids.name(key)}}`).join(", ")}, which misleads without [${name}]. Make [${name}]. the last sentence of that paragraph, alone: code prints it.`);
-  }
+  for (const keys of kept) shown.push({ where: "caveats", kind: "caveat", figures: figuresIn(keys.map((k) => c.marked.get(k)).join(" ")), prints: [], ending: [] });
+  for (const p of endings(shown, c)) add("missing-statement", p.where, p.detail);
   const limits = limitations(c.e);
   const most = Math.max(SLOT_SHAPE.maxCaveats, required.size);
   if (limits.length && !kept.length) add("caveats", "caveats", `No caveats: give at least one of the limitations, ${limits.map((x) => `[${x}]`).join(", ")}, as its citation alone.`);
@@ -577,6 +579,32 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     words: own, evidence: c.digest,
     cites: { relations: all.filter((k) => c.relations.has(k)), statements: all.filter((k) => c.statements.has(k)), watch: all.filter((k) => !c.relations.has(k) && !c.statements.has(k)) },
   };
+}
+
+/** What a reader is shown in one part: its figures, the evidence code prints there, and what of it ends the part, in order. */
+interface Shown { where: string; kind: Kind; figures: Set<string>; prints: string[]; ending: string[] }
+
+/**
+ * Where a statement a figure misleads without (`statedWith`) is not printed for the reader: it stands at the end of the
+ * first paragraph that shows one of its figures, or of the memo's first paragraph where only a title, the summary or a
+ * caveat does. A paragraph ends with the statements it needs, then the watch item, if it has it. The writer is given
+ * this same rule (`endingRule`, slotPrompt.ts). What counts is what is printed: a citation beside a sentence is not.
+ */
+function endings(shown: readonly Shown[], c: Context): { where: string; detail: string }[] {
+  const body = shown.filter((p) => p.kind === "paragraph"), watch = new Set(c.e.watchItems.map((w) => w.key)), name = (key: string) => `[${c.ids.name(key)}]`;
+  const needs = new Map<Shown, Statement[]>();
+  for (const s of c.e.statements) {
+    const uses = (p: Shown) => !!s.statedWith?.some((key) => p.figures.has(key));
+    const place = body.find(uses) ?? (shown.some(uses) ? body[0] : undefined);
+    if (place) needs.set(place, [...(needs.get(place) ?? []), s]);
+  }
+  return [...needs].flatMap(([p, statements]) => {
+    const last = p.ending.findIndex((key) => watch.has(key)), before = last < 0 ? p.ending : p.ending.slice(0, last);
+    if (statements.every((s) => before.includes(s.key))) return [];
+    const figures = [...new Set(statements.flatMap((s) => s.statedWith!))].filter((key) => shown.some((x) => x.figures.has(key))).slice(0, 4).map((key) => `{${c.ids.name(key)}}`);
+    const early = statements.flatMap((s) => shown.filter((x) => x !== p && x.prints.includes(s.key)).map((x) => ` ${name(s.key)} stands in ${x.where} now, and code prints it once: take it out there.`));
+    return [{ where: p.where, detail: `${figures.join(", ")} mislead${figures.length > 1 ? "" : "s"} without ${statements.map((s) => name(s.key)).join(" and ")}. After its own sentences, end this paragraph with ${[...statements.map((s) => s.key), ...p.ending.filter((key) => watch.has(key))].map((key) => `${name(key)}.`).join(" ")} Each stands alone and code prints it; a citation beside a sentence prints nothing.${early.join("")}` }];
+  });
 }
 
 /** A size word code took out of a draft: which, and where. */

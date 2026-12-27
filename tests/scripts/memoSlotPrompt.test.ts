@@ -96,7 +96,7 @@ describe("the writer's request", () => {
   });
 
   it("asks for what the checks hold a draft to", () => {
-    for (const asked of [/at least 300 words/, /at most 6,000 characters/, /each heading are one sentence/, /380 to 480 words of your own/, /Exactly four sections of two short paragraphs/, /Put another company's name in it/, /as "we"/, /"does not rescue"/, /never why/, /Describe the peers and the deals only as the statements/]) {
+    for (const asked of [/at least 300 words/, /at most 6,000 characters/, /380 to 480 words of your own/, /Exactly four sections of two short paragraphs/, /true of most companies, name the measures more exactly/, /as "we"/, /"does not rescue"/, /never why/, /Describe the peers and the deals only as the statements/]) {
       expect(SLOT_WRITER_SYSTEM).toMatch(asked);
     }
     expect(SLOT_WRITER_SYSTEM).not.toContain("—");
@@ -156,6 +156,10 @@ describe("the reviewer's request", () => {
       expect(SLOT_REVIEW_SYSTEM).toMatch(rule);
     }
     expect(SLOT_REVIEW_SYSTEM).toContain(`At most ${MAX_EDITS} edits`);
+    // What the lane does with each verdict, and the one replacement code accepts (Astra's review of PR 69).
+    expect(SLOT_REVIEW_SYSTEM).toContain("a memo you approve is published exactly as you read it, and nobody reads it after you. A memo you edit or reject is not published on your answer.");
+    expect(SLOT_REVIEW_SYSTEM).not.toMatch(/code applies your edits|may be narrowed|only words from that sentence/);
+    expect(SLOT_REVIEW_SYSTEM).toMatch(/Never approve a wrong sentence because it cannot be edited, or because an edit keeps the memo from being published/);
     // The planted faults are rejected for the rules by these numbers.
     expect(SLOT_REVIEW_SYSTEM).toMatch(/\n1\. Figures\.[^\n]*\n2\. Comparisons\.[^\n]*\n3\. Causes[^\n]*\n4\. Limits\.[^\n]*\n5\. Advice\./);
   });

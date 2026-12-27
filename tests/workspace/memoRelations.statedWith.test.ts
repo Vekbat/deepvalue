@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { acquisitionSinceYearEnd } from "@/data/mapping/acquisitions";
 import type { CompanyFinancials } from "@/data/model";
-import { fillSlots, memoInputFor, type MemoWorkspace } from "@/workspace/memoAtoms";
+import { AFFECTED, fillSlots, memoInputFor, type MemoWorkspace } from "@/workspace/memoAtoms";
 import { memoEvidence, memoPrompt, memoRelations, type MemoEvidence } from "@/workspace/memoRelations";
 
 const { companies }: { companies: Record<string, { workspace: MemoWorkspace }> } = JSON.parse(readFileSync(join(__dirname, "../fixtures/memoRelations/dec18.json"), "utf8"));
@@ -23,11 +23,11 @@ function evidence(ticker: string, change: (company: CompanyFinancials) => void =
 const statement = (e: MemoEvidence, kind: string) => e.statements.find((s) => s.kind === kind);
 const said = (e: MemoEvidence) => { const s = statement(e, "trailing-acquisition"); return s && fillSlots(s.text, new Map(e.atoms.map((a) => [a.key, a]))); };
 
-/** The warning as the data layer words it, for a deal closed on `day`. */
-const warned = (day: string) => (company: CompanyFinancials) => {
+/** The warning as the data layer words it, for a deal closed on `day` and reported under this title. */
+const warned = (day: string, title = "CURRENT REPORT", dated = true) => (company: CompanyFinancials) => {
   const line = (value: number) => ({ value, source: { kind: "derived", formula: "Test." } });
   const sheets = { annual: { balanceSheets: [{ date: "2025-12-31", totalDebt: line(5e9), totalAssets: line(36e9) }] }, ltm: { balanceSheet: { date: "2026-11-30", totalDebt: line(12e9) } } } as unknown as CompanyFinancials;
-  const filings = { form: ["8-K"], accessionNumber: ["0000000000-26-000001"], filingDate: [day], reportDate: [day], items: ["2.01"], primaryDocDescription: ["CURRENT REPORT"] };
+  const filings = { form: ["8-K"], accessionNumber: ["0000000000-26-000001"], filingDate: [day], reportDate: [dated ? day : ""], items: ["2.01"], primaryDocDescription: [title] };
   company.warnings.push(acquisitionSinceYearEnd(sheets, filings)!);
 };
 /** Goodwill and intangibles on the latest sheet, set to a share of the assets a year before above what stood there then. */
@@ -40,28 +40,52 @@ const bought = (goodwill: number, intangibles = 0) => (company: CompanyFinancial
 };
 
 describe("an acquisition in the trailing figures", () => {
-  it("is dated from the data layer's own warning, and stands with every trailing figure and the values worked out from them", () => {
+  const partial = "is in trailing revenue and earnings only from that date, while the latest balance sheet already carries what was paid for it. Trailing revenue growth includes the acquired revenue.";
+  const stands = (e: MemoEvidence) => statement(e, "trailing-acquisition")!.statedWith!;
+
+  it("is dated from the data layer's own warning, and stands with every figure worked out from the trailing year or the net debt", () => {
     const e = evidence("ANET", warned("2026-01-09"));
-    expect(said(e)).toBe("An acquisition completed on Jan 9, 2026 is in trailing revenue and earnings only from that date, while the latest balance sheet already carries what was paid for it. Trailing revenue growth includes the acquired revenue.");
-    const keys = statement(e, "trailing-acquisition")!.statedWith!;
-    expect(keys).toEqual(expect.arrayContaining(["company.revenueGrowth", "company.revenue", "company.ebitda", "peers.evEbitda.value.median"]));
-    // The forecast, the price and the buyout are not read off the trailing year's growth.
-    expect(keys.filter((key) => /^(?:dcf|market|lbo|history)\./.test(key))).toEqual([]);
-    for (const key of keys) expect(e.atoms.some((a) => a.key === key), key).toBe(true);
+    expect(said(e)).toBe(`An acquisition completed on Jan 9, 2026 ${partial}`);
+    // The margin and the buyout's entry multiple are partial-year figures too (Astra's review, B3), and the forecast starts from trailing revenue.
+    expect(stands(e)).toEqual(expect.arrayContaining(["company.revenueGrowth", "company.revenue", "company.ebitda", "company.ebitdaMargin", "company.netIncome", "peers.evEbitda.value.median", "peers.priceEarnings.value.median", "lbo.entryMultiple", "dcf.value.base"]));
+    // The price, the multiples of others and what the model assumes are not.
+    expect(stands(e).filter((key) => /^(?:market|history|dcf\.(?:growth|margin|wacc$|terminal))|\.(?:median|count|premium)$/.test(key) && !/value\.median$/.test(key))).toEqual([]);
+    for (const key of stands(e)) expect(e.atoms.some((a) => a.key === key), key).toBe(true);
   });
 
-  it("completed after the trailing period, is in none of it, and qualifies only the values its funding is taken off", () => {
-    const e = evidence("ANET", warned("2026-11-16"));
-    expect(said(e)).toBe("An acquisition completed on Nov 16, 2026 is in none of the trailing figures, which end before it.");
-    const keys = statement(e, "trailing-acquisition")!.statedWith!;
-    expect(keys).toContain("peers.evEbitda.value.median");
-    expect(keys.filter((key) => key.startsWith("company."))).toEqual([]);
+  it("is dated whatever its filing is titled, and stated without a day where the filing gives none", () => {
+    expect(said(evidence("ANET", warned("2026-01-09", "Acquisition of Example Corp.")))).toBe(`An acquisition completed on Jan 9, 2026 ${partial}`);
+    const undated = `${partial.replace("that date", "its completion")}`;
+    expect(said(evidence("ANET", warned("2026-02-09", "CURRENT REPORT", false)))).toBe(`An acquisition reported on Feb 9, 2026 ${undated}`);
+    const e = evidence("ANET", warned("2026-02-09", "Acquisition of Example Corp.", false));
+    expect(said(e)).toBe(`An acquisition reported on Feb 9, 2026 ${undated}`);
+    expect(stands(e)).toContain("company.ebitdaMargin");
   });
 
-  it("is read from the balance sheets where no filing dates it, and then qualifies growth alone", () => {
+  /** ANET's latest sheet is Sep 30, 2026, as its trailing period. */
+  const closedAfter = (sheet: string) => evidence("ANET", (company) => { warned("2026-11-16")(company); company.ltm.balanceSheet = { ...company.ltm.balanceSheet!, date: sheet }; });
+  it("completed after the trailing period and the latest balance sheet, is said to be in neither, and qualifies only what net debt is in", () => {
+    const e = closedAfter("2026-09-30");
+    expect(said(e)).toBe("An acquisition completed on Nov 16, 2026 is in neither trailing revenue and earnings nor the latest balance sheet: both predate it.");
+    expect(stands(e)).toEqual(expect.arrayContaining(["peers.evEbitda.value.median", "dcf.value.base", "company.claims"]));
+    // No debt is in a value on earnings, a margin or a growth rate.
+    expect(stands(e).filter((key) => /priceEarnings|^company\.(?!claims)|premium/.test(key))).toEqual([]);
+  });
+  it("completed between the two, is on the balance sheet alone", () => {
+    const e = closedAfter("2026-11-30");
+    expect(said(e)).toBe("An acquisition completed on Nov 16, 2026 is not in trailing revenue and earnings, which end before it, while the latest balance sheet already carries what was paid for it.");
+    expect(stands(e)).toEqual(stands(closedAfter("2026-09-30")));
+  });
+
+  it("is only suggested by the balance sheets where no filing reports one: what rose is said, and that growth may include it", () => {
     const e = evidence("ANET", bought(0.1, 0.06));
-    expect(said(e)).toBe("Trailing revenue growth includes acquired revenue: goodwill and intangibles rose with an acquisition in the year to Sep 30, 2026.");
-    expect(statement(e, "trailing-acquisition")!.statedWith).toEqual(["company.revenueGrowth"]);
+    expect(said(e)).toBe("Goodwill and intangible assets together rose in the year to Sep 30, 2026, so trailing revenue growth may include acquired revenue.");
+    expect(stands(e)).toEqual(["company.revenueGrowth"]);
+    expect(e.atoms.find((a) => a.key === "company.goodwillDate")!.phrase).toBe("the balance sheet that shows the rise in goodwill");
+  });
+  it("names intangibles only where both sheets state them", () => {
+    const e = evidence("ANET", (company) => { bought(0.2)(company); company.ltm.balanceSheet = { ...company.ltm.balanceSheet!, intangibleAssets: null as never }; company.annual.balanceSheets = company.annual.balanceSheets.filter((s) => s.date !== "2026-09-30"); });
+    expect(said(e)).toBe("Goodwill rose in the year to Sep 30, 2026, so trailing revenue growth may include acquired revenue.");
   });
 
   it.each<[string, (company: CompanyFinancials) => void]>([
@@ -72,7 +96,12 @@ describe("an acquisition in the trailing figures", () => {
   ])("is not stated where %s", (_, change) => {
     const e = evidence("ANET", change);
     expect(said(e)).toBeUndefined();
-    expect(e.atoms.some((a) => a.key.startsWith("company.acquisition"))).toBe(false);
+    expect(e.atoms.some((a) => /^company\.(?:acquisition|goodwill)/.test(a.key))).toBe(false);
+  });
+
+  it("is still suggested by the balance sheets where a warning's words cannot be read", () => {
+    const e = evidence("ANET", (company) => { bought(0.1, 0.06)(company); company.warnings.push({ code: "acquisition-since-year-end", severity: "warning", message: "Reworded.", period: "LTM" }); });
+    expect(said(e)).toBe("Goodwill and intangible assets together rose in the year to Sep 30, 2026, so trailing revenue growth may include acquired revenue.");
   });
 
   it("is a statement the writer can cite, and one more pass changes nothing", () => {
@@ -83,6 +112,35 @@ describe("an acquisition in the trailing figures", () => {
     const plain = evidence("ANET");
     expect(e.relations).toEqual(plain.relations);
     expect(e.context.length).toBeGreaterThanOrEqual(plain.context.length);
+  });
+});
+
+describe("which figures an acquisition moves", () => {
+  const values = (workspace: MemoWorkspace) => { const e = memoEvidence("operating", memoInputFor(workspace)); if (!e.ok) throw new Error(e.refused.reason); return new Map(e.atoms.flatMap((a) => ("value" in a ? [[a.key, a.value] as const] : []))); };
+  type Line = { value?: number } | null | undefined;
+  const move = (o: object, by: (value: number) => number, only: (key: string) => boolean = (key) => !/shares|rate/i.test(key)) => { for (const [key, line] of Object.entries(o) as [string, Line][]) if (only(key) && typeof line?.value === "number") line.value = by(line.value); };
+  /** Every figure that changes when the model runs again with its assumptions held and this input moved. */
+  const moved = (ticker: string, change: (w: MemoWorkspace) => void) => {
+    const before = values(structuredClone(companies[ticker]!.workspace)), workspace = structuredClone(companies[ticker]!.workspace);
+    change(workspace);
+    const after = values(workspace);
+    return [...before].filter(([key, x]) => after.has(key) && Math.abs(after.get(key)! - x) > 1e-9 * Math.max(1, Math.abs(x))).map(([key]) => key);
+  };
+  const cases = ["ANET", "ABT", "AMAT", "CARR", "DELL", "MOS"];
+  // Read from a note on the starting assumptions, and restated with them.
+  const noted = (key: string) => key.startsWith("history.");
+
+  it.each(cases)("is every figure that moves with trailing revenue and earnings, and no other: %s", (ticker) => {
+    const keys = moved(ticker, ({ company }) => { for (const s of [company.ltm.incomeStatement!, ...company.quarterly.incomeStatements.slice(-4)]) move(s, (x) => x * 1.01); });
+    expect(keys.filter((key) => !AFFECTED.trailing.test(key) && !noted(key))).toEqual([]);
+    for (const key of ["company.revenue", "dcf.value.base", "peers.evEbitda.value.median"]) expect(keys).toContain(key);
+  });
+  it.each(cases)("is every figure that moves with the latest net debt, and no other: %s", (ticker) => {
+    const keys = moved(ticker, ({ company, defaults }) => { move(company.ltm.balanceSheet!, (x) => x + 1e9, (key) => key === "totalDebt"); defaults.dcf.netDebt += 1_000; });
+    expect(keys.filter((key) => !AFFECTED.netDebt.test(key))).toEqual([]);
+    for (const key of ["company.claims", "dcf.value.base"]) expect(keys).toContain(key);
+    // Nothing on earnings alone.
+    expect(keys.filter((key) => /priceEarnings/.test(key))).toEqual([]);
   });
 });
 

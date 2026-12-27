@@ -417,6 +417,9 @@ interface Count {
 export const isFigure = (a: Atom | null | undefined): a is NumberAtom => !!a && !["date", "years", "count"].includes(a.unit) && !a.key.endsWith("meaningfulCap");
 /** Every figure a relation concerns; for a group claim, those of each comparison it counts. */
 export const concerns = (r: Relation, book: Book) => new Set([...r.atoms, r.subject, ...r.reference, ...(r.group?.members ?? []).flatMap((key) => book.relations.get(key)?.atoms ?? [])]);
+/** Whether a relation sets these two figures against each other. A group does only where one of the comparisons it counts does: "the price is above all five" says nothing of one of the five against another. */
+const sets = (r: Relation, a: string, b: string, book: Book): boolean => r.group ? r.group.members.some((key) => { const m = book.relations.get(key); return !!m && sets(m, a, b, book); })
+  : r.kind === "compare" || r.kind === "range" ? (r.subject === a && r.reference.includes(b)) || (r.subject === b && r.reference.includes(a)) : r.atoms.includes(a) && r.atoms.includes(b);
 const numberAtoms = (book: Book) => book.e.atoms.filter(isFigure);
 const alike = (a: NumberAtom, b: NumberAtom) => a.unit === b.unit && a.measure === b.measure;
 const unsafe = (a: NumberAtom) => a.unit === "per-share" && a.shown <= 0;
@@ -509,10 +512,12 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
   const add = (level: Level, rule: FigureRule, reason: string, keys: string[] = [], narrow?: Finding["narrow"]) => { found.push({ level, rule, reason, keys: [...new Set(keys)].slice(0, 6), ...(narrow ? { narrow } : {}) }); };
   const atomAt = (i: string): NumberAtom | null => { const a = book.atoms.get(s.slots[Number(i)]!); return isFigure(a) ? a : null; };
   const price = numberAtoms(book).find((a) => a.key === "market.price");
+  // "The share price (‹0›) is above": a figure alone in brackets is the one just named, not an aside.
+  const written = s.text.replace(/\(((?:at )?‹\d+›(?: (?:a|per) share)?)\)/g, " $1 ");
   // An aside, in brackets or ", with a range of ‹1› to ‹2›,", is read on its own, and the sentence as if it were not there.
   const ASIDE = /\([^()]*\)|, with [^,;:()]*‹\d+›[^,;:()]*(?=,)/g;
-  const around = s.text.replace(ASIDE, (inside) => " ".repeat(inside.length));
-  for (const text of [around, ...[...s.text.matchAll(ASIDE)].map((m) => " ".repeat(m.index + 1) + m[0].slice(1).replace(/\)$/, ""))]) readClauses(text);
+  const around = written.replace(ASIDE, (inside) => " ".repeat(inside.length));
+  for (const text of [around, ...[...written.matchAll(ASIDE)].map((m) => " ".repeat(m.index + 1) + m[0].slice(1).replace(/\)$/, ""))]) readClauses(text);
   return found;
 
   function readClauses(text: string) {
@@ -764,7 +769,7 @@ export function comparisons(s: Reading, earlier: Reading | null, book: Book, use
     /** Whether a relation cited with the comparison is about its two sides. */
     function beside(one: NumberAtom, others: NumberAtom[]) {
       const cited = sure ? s.cites.map((k) => book.relations.get(k)).filter((r): r is Relation => !!r) : [];
-      const about = (r: Relation) => { const own = concerns(r, book); return own.has(one.key) && others.some((x) => own.has(x.key)); };
+      const about = (r: Relation) => others.some((x) => sets(r, one.key, x.key, book));
       if (!cited.length || cited.some(about)) return;
       // Two figures written out, and the evidence has the relation that is about them: the citation names another one.
       const own = left!.slotted && right!.slotted && others.length === 1 ? book.e.relations.find((r) => r.kind === "compare" && about(r)) : undefined;

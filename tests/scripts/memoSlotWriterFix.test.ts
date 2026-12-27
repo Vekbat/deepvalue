@@ -21,38 +21,72 @@ const qualified = (statedWith = ["company.revenue"], e: MemoEvidence = AMAT): Me
   { key: "statement.trailingAcquisition", kind: "trailing-acquisition", text: "Trailing revenue includes an acquisition's.", atoms: [], from: { label: "Acquisition", value: "Test" }, statedWith }] });
 
 describe("a figure that misleads without a statement", () => {
-  const e = qualified(), name = slotIds(e).name("statement.trailingAcquisition");
-  const growth = `Trailing revenue is {${slotIds(e).name("company.revenue")}}.`, stated = `[${name}].`;
-  /** The host with these paragraphs in section 3 and 4, and no trailing revenue anywhere else. */
-  const check = (evidence: MemoEvidence, third: string, fourth?: string) => checkSlotDraft(withParagraph(third, 2, 1, fourth ? withParagraph(fourth, 3, 1) : host), evidence).problems.filter((p) => p.rule === "missing-statement");
+  const e = qualified(), names = slotIds(e), name = names.name("statement.trailingAcquisition"), slot = `{${names.name("company.revenue")}}`;
+  const quiet = "The forecast describes one scenario for the business.", figure = `Trailing revenue is ${slot}.`, stated = `[${name}].`, printed = "Trailing revenue includes an acquisition's.";
+  type Texts = Partial<Record<"headline" | "summary" | "heading" | "first" | "third" | "fourth", string>>;
+  /** A memo that shows trailing revenue only in the parts given. */
+  const draft = (texts: Texts): SlotDraft => ({ headline: texts.headline ?? "The forecast and the price", summary: texts.summary ?? quiet, caveats: host.caveats,
+    sections: ["One", "Two", "Three", "Four"].map((heading, i) => ({ heading: (i === 2 && texts.heading) || heading, paragraphs: [(i === 0 && texts.first) || quiet, (i === 2 && texts.third) || (i === 3 && texts.fourth) || quiet] })) });
+  const read = (texts: Texts, evidence: MemoEvidence = e) => checkSlotDraft(draft(texts), evidence);
+  const missing = (texts: Texts, evidence?: MemoEvidence) => read(texts, evidence).problems.filter((p) => p.rule === "missing-statement");
 
-  it("has it in the first paragraph that uses one, and the writer is told which statement, which figure and where", () => {
-    expect(check(e, `${growth} The forecast describes one scenario.`)).toEqual([expect.objectContaining({ where: "section 3 paragraph 2", detail: expect.stringContaining(`{${slotIds(e).name("company.revenue")}}, which misleads without [${name}]`) })]);
-    expect(check(e, `${growth} The forecast describes one scenario. ${stated}`)).toEqual([]);
+  it("has it printed at the end of the first paragraph that shows one, and the retry says what to write there", () => {
+    expect(missing({ third: `${figure} ${quiet}` })).toEqual([expect.objectContaining({ where: "section 3 paragraph 2", detail: `${slot} misleads without [${name}]. After its own sentences, end this paragraph with [${name}]. Each stands alone and code prints it; a citation beside a sentence prints nothing.` })]);
+    expect(missing({ third: `${figure} ${quiet} ${stated}` })).toEqual([]);
     // Said once is enough; said only later is not.
-    expect(check(e, `${growth} ${stated}`, growth)).toEqual([]);
-    expect(check(e, growth, `${growth} ${stated}`)).toHaveLength(1);
+    expect(missing({ third: `${figure} ${stated}`, fourth: figure })).toEqual([]);
+    expect(missing({ third: figure, fourth: `${figure} ${stated}` })).toEqual([expect.objectContaining({ where: "section 3 paragraph 2", detail: expect.stringContaining(`[${name}] stands in section 4 paragraph 2 now, and code prints it once: take it out there.`) })]);
   });
 
-  it("is not asked of a memo that uses no such figure, or of evidence with no such statement", () => {
-    expect(check(e, "The forecast describes one scenario for the business.")).toEqual([]);
-    expect(check(AMAT, growth)).toEqual([]);
+  it("counts only what a reader is shown: a citation beside a sentence, or one printed elsewhere already, is not", () => {
+    for (const inline of [`Trailing revenue is ${slot} [${name}].`, `${figure} [${name}]`, `Trailing revenue is ${slot} [${name}]. ${quiet}`]) {
+      expect(read({ third: inline }).memo!.sections[2]!.paragraphs[1], inline).not.toContain(printed);
+      expect(missing({ third: inline }), inline).toHaveLength(1);
+    }
+    // Cited twice, once beside the sentence and once alone, it is printed.
+    expect(missing({ third: `Trailing revenue is ${slot} [${name}]. ${stated}` })).toEqual([]);
+    // Printed in the first paragraph, code would print nothing where the figure stands.
+    const early = { first: `${quiet} ${stated}`, third: `${figure} ${stated}` };
+    expect(read(early).memo!.sections[2]!.paragraphs[1]).not.toContain(printed);
+    expect(missing(early)).toEqual([expect.objectContaining({ detail: expect.stringContaining("stands in section 1 paragraph 1 now") })]);
   });
 
-  it("counts the figures code prints: a watch item sets trailing growth beside the forecast", () => {
-    const watch = BAX.watchItems[0]!, quiet = "The forecast describes one scenario for the business.";
-    const evidence = qualified([...watch.text.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]!), BAX), names = slotIds(evidence);
-    const draft = (last: string): SlotDraft => ({ ...host, sections: host.sections.map((section, i) => ({ ...section, paragraphs: [quiet, i === 3 ? last : quiet] })) });
-    const missing = (last: string) => checkSlotDraft(draft(last), evidence).problems.filter((p) => p.rule === "missing-statement");
-    expect(missing(`${quiet} [${names.name(watch.key)}].`)).toHaveLength(1);
-    expect(missing(`${quiet} [${names.name("statement.trailingAcquisition")}]. [${names.name(watch.key)}].`)).toEqual([]);
-    expect(missing(quiet)).toEqual([]);
+  it("is asked for in the memo's first paragraph where only a title, the summary or a caveat shows the figure", () => {
+    for (const texts of [{ headline: `Trailing revenue of ${slot}` }, { summary: figure }, { heading: `Trailing revenue of ${slot}` }]) {
+      expect(missing(texts), JSON.stringify(texts)).toEqual([expect.objectContaining({ where: "section 1 paragraph 1" })]);
+      expect(missing({ ...texts, first: `${quiet} ${stated}` })).toEqual([]);
+      // Where a paragraph shows it too, that is where the statement stands.
+      expect(missing({ ...texts, third: `${figure} ${stated}` })).toEqual([]);
+    }
+    const caveat = AMAT.statements.find((s) => limitations(AMAT).includes(ids.name(s.key)) && s.atoms.length)!, shown = qualified([caveat.atoms[0]!]);
+    expect(checkSlotDraft({ ...draft({}), caveats: [`[${slotIds(shown).name(caveat.key)}]`] }, shown).problems.filter((p) => p.rule === "missing-statement")).toEqual([expect.objectContaining({ where: "section 1 paragraph 1" })]);
+  });
+
+  it("is not asked of a memo that shows no such figure, or of evidence with no such statement", () => {
+    expect(missing({})).toEqual([]);
+    expect(missing({ third: figure }, AMAT)).toEqual([]);
+  });
+
+  it("ends the paragraph with every statement it needs, in one order, then the watch item, in the prompt, the check and the retry", () => {
+    const watch = BAX.watchItems[0]!, shows = [...watch.text.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]!).filter((key) => key !== "company.period");
+    const two = slotView({ ...qualified(shows, BAX), statements: [...qualified(shows, BAX).statements, { key: "statement.zz", kind: "trailing-acquisition", text: "A second statement.", atoms: [], from: { label: "Second", value: "Test" }, statedWith: shows }] });
+    const at = slotIds(two), [A, B, W] = ["statement.trailingAcquisition", "statement.zz", watch.key].map((key) => `[${at.name(key)}].`);
+    // The watch item prints the figure itself.
+    const wants = (fourth: string) => missing({ fourth }, two);
+    expect(wants(`${quiet} ${W}`)).toEqual([expect.objectContaining({ where: "section 4 paragraph 2", detail: expect.stringContaining(`end this paragraph with ${A} ${B} ${W} Each`) })]);
+    expect(wants(`${quiet} ${A} ${B} ${W}`)).toEqual([]);
+    for (const wrong of [`${quiet} ${W} ${A} ${B}`, `${quiet} ${A} ${W} ${B}`, `${A} ${B} ${quiet} ${W}`]) expect(wants(wrong), wrong).toHaveLength(1);
+    const { user } = draftJob("x", { company: "Baxter", ticker: "BAX", evidence: two });
+    expect(user).toContain(`Code prints ${A} ${B} ${W} at the end of a paragraph: cite each alone, as its own sentence, in this order where they meet.`);
+    expect(user).toMatch(new RegExp(`- ${at.name(watch.key)}, which shows F\\d+ and F\\d+, ends the last paragraph`));
+    // No instruction elsewhere gives the end of a paragraph to one of them alone.
+    expect(SLOT_WRITER_SYSTEM).not.toMatch(/end the last paragraph|last sentence/i);
   });
 
   it("is asked for in the writer's request by the same names, and is not offered as a caveat", () => {
     const said = (evidence: MemoEvidence) => draftJob("x", { company: "Applied Materials", ticker: "AMAT", evidence }).user;
-    expect(said(e)).toContain(`${name} changes what some figures mean. In the first paragraph that uses any of ${slotIds(e).name("company.revenue")}, make [${name}]. the last sentence`);
-    expect(said(AMAT)).not.toContain("changes what some figures mean");
+    expect(said(e)).toContain(`- ${name} qualifies ${names.name("company.revenue")}. It ends the first paragraph to show one, or the memo's first if only a title, the summary or a caveat does.`);
+    expect(said(AMAT)).not.toMatch(/qualifies F|Code prints \[S/);
     expect(limitations(e)).not.toContain(name);
   });
 });
@@ -62,6 +96,24 @@ describe("a citation beside two figures", () => {
     const text = (cite: string) => `The share price of ${F("market.price")} is above the base-case DCF value per share of ${F("dcf.value.base")} ${cite}.`;
     expect(says(text(relation("market.price", "dcf.value.base")))).toEqual([]);
     expect(says(text(relation("dcf.margin.final", "company.ebitdaMargin")))).toContain("block citation");
+  });
+  it("supports two figures only where the evidence sets the two against each other: a group needs a member that does", () => {
+    const [price, base] = ["market.price", "dcf.value.base"], median = "peers.priceEarnings.value.median", pair = AMAT.relations.find((r) => r.kind === "compare" && r.subject === base && r.reference[0] === median) ?? AMAT.relations.find((r) => r.kind === "compare" && r.subject === median && r.reference[0] === base)!;
+    const way = pair.subject === base ? pair.direction : pair.direction === "above" ? "below" : "above";
+    const group = AMAT.relations.find((r) => r.group && r.subject === price && [base, median].every((key) => r.group!.members.some((m) => AMAT.relations.find((x) => x.key === m)!.atoms.includes(key))))!;
+    const text = (cite: string) => `The base-case DCF value per share of ${F(base)} is ${way} the value per share on the peers' median P / E of ${F(median)} ${cite}.`;
+    expect(says(text(`[${ids.name(pair.key)}]`))).toEqual([]);
+    // "The price is above every central value" says nothing of one central value against another.
+    expect(says(text(`[${ids.name(group.key)}]`))).toContain("block citation");
+    // The price against one of its members is in it.
+    const member = AMAT.relations.find((r) => r.key === group.group!.members.find((m) => AMAT.relations.find((x) => x.key === m)!.atoms.includes(base)))!;
+    expect(says(`The share price of ${F(price)} is ${member.direction} the base-case DCF value per share of ${F(base)} [${ids.name(group.key)}].`)).toEqual([]);
+  });
+  it("is read the same with the figures in brackets", () => {
+    const text = (cite: string) => `The share price (${F("market.price")}) is above the base-case DCF value per share (${F("dcf.value.base")}) ${cite}.`;
+    expect(says(text(relation("market.price", "dcf.value.base")))).toEqual([]);
+    expect(says(text(relation("dcf.margin.final", "company.ebitdaMargin")))).toContain("block citation");
+    expect(says(text(relation("market.price", "dcf.value.base")).replace("above", "below"))).toContain("block reversed");
   });
   it("is still only a flag where words name one of the figures", () => {
     expect(says(`The share price is above the base-case DCF value per share of ${F("dcf.value.base")} ${relation("dcf.margin.final", "company.ebitdaMargin")}.`)).not.toContain("block citation");
@@ -97,6 +149,20 @@ describe("the writer's instructions, the answer's form and the reviewer's rules"
     expect(SLOT_WRITER_SYSTEM).toContain("The summary's first sentence names the side");
     expect(SLOT_REVIEW_SYSTEM).toMatch(/A view is expected, and is not advice[^\n]*held to rules 1 to 4/);
   });
+  it("model no comparison the reviewer should strike: a value stands against the price, never a multiple", () => {
+    const quoted = [...SLOT_WRITER_SYSTEM.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+    for (const text of quoted.filter((x) => /multiples|P \/ E|EV \/ EBITDA/.test(x) && !/^(?:the peers' P|peer multiples)/.test(x))) expect(text, text).toMatch(/\bvalues?\b/i);
+    expect(SLOT_WRITER_SYSTEM).toContain('never "the peers\' P / E" or "peer multiples"');
+  });
+  it("give examples no slot or citation of a real company's facts", () => {
+    expect(SLOT_WRITER_SYSTEM).not.toMatch(/[{[][FRSW]\d/);
+    expect(SLOT_REVIEW_SYSTEM).not.toMatch(/[{[][FRSW]\d/);
+  });
+  it("let the titles and the summary state what the body does, the summary's first sentence with no reason", () => {
+    expect(SLOT_WRITER_SYSTEM).toContain("within the paragraphs, state each comparison once");
+    expect(SLOT_WRITER_SYSTEM).not.toContain("Never repeat a comparison");
+    expect(SLOT_WRITER_SYSTEM).toContain("names the side, and needs no reason there");
+  });
   it("give the same limits in the prompt as in the form", () => {
     expect(form).toMatch(/One sentence, under 16 words/);
     expect(form).toMatch(/One phrase, under 8 words/);
@@ -108,5 +174,8 @@ describe("a title's length", () => {
     const titled = (heading: string) => { const d: SlotDraft = structuredClone(host); d.sections[0]!.heading = heading; return checkSlotDraft(d, AMAT).problems.filter((p) => p.rule === "shape").length; };
     expect(titled("Peer EV / EBITDA values all exceed the price")).toBe(0);
     expect(titled("Peer EV / EBITDA values all exceed the current share price")).toBe(1);
+    // Only a multiple's name: a slash between other words joins nothing.
+    expect(titled("Growth / margins point to a lower share price")).toBe(1);
+    expect(titled("Growth / margin / valuation / outlook / comparison / forecast / price / year")).toBe(1);
   });
 });

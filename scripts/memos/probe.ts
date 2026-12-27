@@ -54,6 +54,8 @@ export interface ProbeFile extends Work {
   /** Companies asked for that could not be drafted. */
   skipped: { ticker: string; reason: string }[];
   faults: ProbeFault[];
+  /** The most this probe may reserve, in cents: its reserve at the prices it was saved and approved at. At a higher price it does not run. */
+  most: number;
   /** Over everything above. */
   digest: string;
 }
@@ -65,6 +67,7 @@ const FileShape = z.object({
   requests: z.array(z.object({ ticker: TICKER, subject: HEX, digest: HEX, params: z.looseObject({}) }).strict()).min(1).max(PROBE_MEMOS),
   skipped: z.array(z.object({ ticker: z.string(), reason: z.string() }).strict()),
   faults: z.array(z.object({ ...FaultFields, subject: HEX, sentence: z.string(), digest: HEX, body: z.looseObject({}) }).strict()),
+  most: z.number().int().positive(),
   digest: HEX,
 }).strict();
 
@@ -94,7 +97,8 @@ export function buildProbeFile(input: { subjects: readonly SlotSubject[]; skippe
     const review = faultReview(subject, f, config);
     return { id: f.id, kind: f.kind, about: f.about, rules: f.rules, ticker: f.ticker, draft: f.draft, wrong: f.wrong, subject: digest, sentence: review.sentence, digest: review.digest, body: review.body };
   });
-  const file = stored<ProbeFile>({ schema: 1, probe: true, saved: input.saved, release: input.release, writer: writerOf(config), reviewer: reviewerOf(config), subjects, requests, skipped: [...input.skipped], faults, digest: "" });
+  const file = stored<ProbeFile>({ schema: 1, probe: true, saved: input.saved, release: input.release, writer: writerOf(config), reviewer: reviewerOf(config), subjects, requests, skipped: [...input.skipped], faults, most: 0, digest: "" });
+  file.most = upCents(reservesOf(file, config).total);
   file.digest = fileDigest(file);
   const problem = probeFileProblem(file, config);
   if (problem) throw new Error(problem);
@@ -137,6 +141,9 @@ export function probeFileProblem(value: unknown, config: LaneConfig): string | n
   } catch (error) {
     return error instanceof Error ? error.message : "The saved requests could not be built again";
   }
+  // Last, and only of requests that are the saved ones: the prices are the run's own, and may have been set since.
+  const reserve = upCents(reservesOf(file, config).total);
+  if (!(reserve <= file.most)) return `At this run's prices the probe would reserve ${money(reserve / 100)}, and its saved requests were approved for at most ${money(file.most / 100)}`;
   return null;
 }
 
@@ -181,7 +188,7 @@ export function costLines(file: ProbeFile, config: LaneConfig): string[] {
     `${file.requests.length} memo(s) and ${file.faults.length} test-fault reviews.`,
     `Expected: ${money(e.dollars.expected)} (${line(e.tokens.expected)}).`,
     `At most, as an estimate: ${money(e.dollars.most)} (${line(e.tokens.most)}).`,
-    `Reserved, and the hard limit: ${money(upCents(r.total) / 100)} (drafts ${money(r.drafts)}, reviews ${money(r.reviews)}).`,
+    `Reserved, and the hard limit: ${money(upCents(r.total) / 100)}, of at most ${money(file.most / 100)} approved in the file (drafts ${money(r.drafts)}, reviews ${money(r.reviews)}).`,
   ];
 }
 

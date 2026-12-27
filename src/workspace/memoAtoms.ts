@@ -908,7 +908,8 @@ function buildAtoms(kind: string, input: MemoFactsInput | null): MemoAtomsResult
   checkGrowth(build);
   watchInputs(build, lead);
   recentAcquisition(build);
-  statedWith(build, lead);
+  // Where peers lead for a reason of the company's own, the two methods' values mislead without it.
+  if (lead === "comps") statedWith(build, "lead", (key) => /^(?:peers\.\w+|dcf)\.value\./.test(key));
   if (results.sponsorPrice.base.tooLarge && !build.statements.some((s) => s.kind === "buyout-too-large")) {
     state(build, { group: "lbo", label: "Buyout size", value: results.sponsorPrice.base.tooLarge },
       "buyout-too-large", "statement.buyoutTooLarge", "The buyout size makes sponsor results illustrative only.");
@@ -920,6 +921,7 @@ function buildAtoms(kind: string, input: MemoFactsInput | null): MemoAtomsResult
   for (const atom of [...build.atoms.values()]) {
     if (atom.note && !used.has(atom.key)) build.atoms.delete(atom.key);
   }
+  for (const s of build.statements) if (s.statedWith) s.statedWith = s.statedWith.filter((key) => build.atoms.has(key));
   const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   return {
     ok: true, lead, flatPaths, beforeStockComp: Boolean(input.inputs.ebitdaBeforeStockComp),
@@ -1027,11 +1029,11 @@ function headline(build: Build) {
 const PURCHASE = 0.05;
 
 /**
- * An acquisition inside the trailing figures, which do not say so themselves (FIS: trailing growth of 23.6%, with a
- * business bought in January inside it). Read from the acquisition warning, which names the date, or from the balance
- * sheets: goodwill and intangibles up by more than the growth estimate's own threshold (STEP_GOODWILL) over the last
- * twelve months or the last fiscal year. Both spans lie inside the two trailing years that growth compares, so the
- * business bought is in more of the later year than of the earlier one.
+ * An acquisition the trailing figures do not mention (FIS: trailing growth of 23.6%, with a business bought in January
+ * inside it). The acquisition warning proves one: what is said then follows from its date and the ends of the trailing
+ * period and of the latest balance sheet. Without a warning, goodwill and intangibles up by more than the growth
+ * estimate's own threshold (STEP_GOODWILL) over a year only suggest one, so what was measured is said, and that growth
+ * may include acquired revenue. Sets which figures mislead without it (`AFFECTED`).
  */
 function recentAcquisition(build: Build): void {
   const { company } = build.input;
@@ -1040,54 +1042,67 @@ function recentAcquisition(build: Build): void {
   if (!income) return;
   const date = (key: string, iso: string, phrase: string, source: FigureSource) => build.atoms.set(key, { key, unit: "date", iso, text: longDate(iso),
     label: phrase.charAt(0).toUpperCase() + phrase.slice(1), phrase, period: iso, measure: "date", basis: "consolidated", source });
-  const say = (value: string, text: string) => state(build, { group: "company", label: "Acquisition in the trailing figures", value }, "trailing-acquisition", "statement.trailingAcquisition", text);
+  const say = (label: string, value: string, text: string, affected: (key: string) => boolean) => {
+    state(build, { group: "company", label, value }, "trailing-acquisition", "statement.trailingAcquisition", text);
+    statedWith(build, "trailing-acquisition", affected);
+  };
 
   const warning = company.warnings.find((w) => w.code === ACQUISITION_WARNING);
-  const completed = warning && / an acquisition completed on (\d{4}-\d{2}-\d{2}) /.exec(warning.message)?.[1];
-  if (warning && completed) {
-    date("company.acquisitionDate", completed, "the acquisition's completion", derived(warning.message));
-    return completed > income.date
-      ? say(warning.message, "An acquisition completed on {company.acquisitionDate} is in none of the trailing figures, which end before it.")
-      : say(warning.message, "An acquisition completed on {company.acquisitionDate} is in trailing revenue and earnings only from that date, while the latest balance sheet already carries what was paid for it." +
-        (growth ? " Trailing revenue growth includes the acquired revenue." : ""));
+  const completed = warning && /\bcompleted on (\d{4}-\d{2}-\d{2})\b/.exec(warning.message)?.[1];
+  // Without the day it closed, the day it was reported: the warning is raised only for a deal closed by the latest balance sheet.
+  const reported = warning && /\(8-K filed (\d{4}-\d{2}-\d{2}),/.exec(warning.message)?.[1];
+  if (warning && (completed || reported)) {
+    date("company.acquisitionDate", (completed ?? reported)!, completed ? "the acquisition's completion" : "the filing that reported the acquisition", derived(warning.message));
+    const sheet = company.ltm.balanceSheet ?? company.annual.balanceSheets.at(-1);
+    const deal = `An acquisition ${completed ? "completed" : "reported"} on {company.acquisitionDate}`;
+    const [inTrailing, onSheet] = [!completed || completed <= income.date, !completed || (!!sheet && completed <= sheet.date)];
+    const [either, debt] = [(key: string) => AFFECTED.trailing.test(key) || AFFECTED.netDebt.test(key), (key: string) => AFFECTED.netDebt.test(key)];
+    return say("Acquisition and the trailing figures", warning.message, inTrailing
+      ? `${deal} is in trailing revenue and earnings only from ${completed ? "that date" : "its completion"}, while the latest balance sheet already carries what was paid for it.${growth ? " Trailing revenue growth includes the acquired revenue." : ""}`
+      : onSheet ? `${deal} is not in trailing revenue and earnings, which end before it, while the latest balance sheet already carries what was paid for it.`
+      : `${deal} is in neither trailing revenue and earnings nor the latest balance sheet: both predate it.`, inTrailing ? either : debt);
   }
   if (!growth) return;
   type Sheet = CompanyFinancials["annual"]["balanceSheets"][number];
   const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
   const yearBefore = (sheet: Sheet) => [...company.quarterly.balanceSheets, ...company.annual.balanceSheets].find((s) => Math.abs(days(s.date, sheet.date) - 365) <= 20);
-  const bought = (before: Sheet | undefined, after: Sheet): boolean => {
+  /** The lines that rose together, by enough, or null. */
+  const risen = (before: Sheet | undefined, after: Sheet): string | null => {
     const assets = before?.totalAssets?.value;
     const [from, to] = [before?.goodwill?.value, after.goodwill?.value];
-    if (!assets || !(assets > 0) || from == null || to == null) return false;
-    // Intangibles count only where both sheets state them: a line on one sheet alone is no movement.
+    if (!assets || !(assets > 0) || from == null || to == null || !(to - from > PURCHASE * assets)) return null;
+    // Intangibles count, and are named, only where both sheets state them: a line on one sheet alone is no movement.
     const [had, has] = [before?.intangibleAssets?.value, after.intangibleAssets?.value];
-    return to - from > PURCHASE * assets && to - from + (had != null && has != null ? has - had : 0) > STEP_GOODWILL * assets;
+    const both = had != null && has != null;
+    return to - from + (both ? has - had : 0) > STEP_GOODWILL * assets ? (both ? "Goodwill and intangible assets together" : "Goodwill") : null;
   };
-  const after = [company.ltm.balanceSheet, company.annual.balanceSheets.at(-1)].find((sheet) => sheet && sheet.date <= income.date && days(sheet.date, income.date) < 366 && bought(yearBefore(sheet), sheet));
-  if (!after) return;
-  date("company.acquisitionYearEnd", after.date, "the end of the year with the acquisition",
-    derived(`Goodwill and intangibles at ${after.date} less a year earlier, against total assets then: a rise above ${STEP_GOODWILL * 100}% is an acquisition's.`));
-  say(`Goodwill and intangibles rose with an acquisition in the year to ${after.date}.`,
-    "Trailing revenue growth includes acquired revenue: goodwill and intangibles rose with an acquisition in the year to {company.acquisitionYearEnd}.");
+  // Both spans lie inside the two trailing years that growth compares, so a business bought is in more of the later one.
+  for (const sheet of [company.ltm.balanceSheet, company.annual.balanceSheets.at(-1)]) {
+    const lines = sheet && sheet.date <= income.date && days(sheet.date, income.date) < 366 ? risen(yearBefore(sheet), sheet) : null;
+    if (!sheet || !lines) continue;
+    date("company.goodwillDate", sheet.date, "the balance sheet that shows the rise in goodwill",
+      derived(`${lines} at ${sheet.date} less a year earlier, against total assets then: above ${STEP_GOODWILL * 100}%.`));
+    // Undated, it qualifies growth alone: nothing says whether the trailing year holds all of the business or part of it.
+    return say("Rise in goodwill", `${lines} rose by more than ${STEP_GOODWILL * 100}% of total assets in the year to ${sheet.date}.`,
+      `${lines} rose in the year to {company.goodwillDate}, so trailing revenue growth may include acquired revenue.`, (key) => key === "company.revenueGrowth");
+  }
 }
 
-/** Values per share worked out from the trailing revenue and earnings. */
-const ON_TRAILING = /^(?:peers\.\w+|deals\.ev\w+)\.value\./;
+/**
+ * The figures worked out from each of the two things an acquisition moves at different times: the trailing period's
+ * revenue and earnings, which the forecast also starts from, and the latest balance sheet's net debt. A growth rate,
+ * margin or discount rate the model assumes is neither. A test moves each input and holds this to every figure that
+ * moves with it (memoRelations.statedWith.test.ts).
+ */
+export const AFFECTED = {
+  trailing: /^(?:company\.(?:revenue|revenueGrowth|ebitda|ebitdaMargin|netIncome)|(?:peers\.\w+|deals\.ev\w+)\.value\.\w+|dcf\.(?:enterpriseValue|(?:value|ufcf|implied|waccGap)\.\w+)|lbo\.(?:entryMultiple|enterpriseValue|moic|(?:irr|sponsorPrice)\.\w+))$/,
+  netDebt: /^(?:company\.claims|(?:peers|deals)\.ev\w+\.value\.\w+|dcf\.(?:netDebt|(?:value|implied|waccGap)\.\w+)|lbo\.(?:entryMultiple|enterpriseValue|moic|(?:irr|sponsorPrice)\.\w+))$/,
+};
 
-/** Which figures mislead without a statement: trailing ones after an acquisition, and the two methods' values where peers lead for a reason of the company's own. */
-function statedWith(build: Build, lead: MemoAtoms["lead"]): void {
-  const keys = [...build.atoms.keys()];
-  const only = (statement: Statement | undefined, affected: (key: string) => boolean) => {
-    const found = statement && keys.filter(affected).sort();
-    if (statement && found?.length) statement.statedWith = found;
-  };
-  const acquired = build.statements.find((s) => s.kind === "trailing-acquisition");
-  // Completed after the trailing period, it changes only the values its funding is already taken off; with no date, only growth.
-  const completed = build.atoms.get("company.acquisitionDate");
-  const income = build.input.company.ltm.incomeStatement ?? build.input.company.annual.incomeStatements.at(-1);
-  const inside = !completed || (completed.unit === "date" && !!income && completed.iso <= income.date);
-  only(acquired, (key) => (inside && key === "company.revenueGrowth") || (inside && !!completed && ["company.revenue", "company.ebitda", "company.netIncome"].includes(key)) || (!!completed && ON_TRAILING.test(key)));
-  if (lead === "comps") only(build.statements.find((s) => s.kind === "lead"), (key) => /^(?:peers\.\w+|dcf)\.value\./.test(key));
+/** Names the figures that mislead without the statement of this kind (`Statement.statedWith`). */
+function statedWith(build: Build, kind: string, affected: (key: string) => boolean): void {
+  const statement = build.statements.find((s) => s.kind === kind), keys = [...build.atoms.keys()].filter(affected).sort();
+  if (statement && keys.length) statement.statedWith = keys;
 }
 
 function samples(build: Build) {

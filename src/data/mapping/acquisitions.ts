@@ -107,7 +107,8 @@ export function acquisitionSinceYearEnd(financials: CompanyFinancials, recent: R
   // The deal the latest balance sheet reflects: the last completed before it. A filing date only bounds an undated
   // deal's completion, so a dated deal is cited whenever there is one.
   const deal = deals.filter((d) => d.dated).at(-1) ?? deals.at(-1)!;
-  const what = deal.description && !GENERIC.test(deal.description) ? deal.description.trim()
+  // The day it closed is said whatever the filing is titled: the memo reads it from here (memoAtoms.ts).
+  const what = deal.description && !GENERIC.test(deal.description) ? deal.description.trim() + (deal.dated ? `, completed on ${deal.event}` : "")
     : deal.dated ? `an acquisition completed on ${deal.event}` : `an acquisition reported on ${deal.filed}`;
   const moves = [
     debtJump ? `debt rose from ${millions(debtBefore!)} to ${millions(debtAfter!)}` : null,
