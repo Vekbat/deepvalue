@@ -5721,50 +5721,7 @@
   },
   "FLEX": {
     "digest": "d60270b1af41ad36cd132d8104c3b23d43f19e62406ee7940bd57f4c46ad436c",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "What would justify the premium at Flex?",
-      "summary": "The share price is $85.31. The base case DCF gives $37.82 per share. Applying the peer median EV / EBITDA gives $73.38. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 23.4%. Base case compound annual revenue growth is 3.1%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $44.15. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": [
-        "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
-      ]
-    },
-    "reviewReasons": [
-      "price move over 10%",
-      "thesis"
-    ],
-    "dated": {
-      "digest": "05d5e0178b72046450e4fb7320e9803c13890e14430ae18e0b53be34c8eea852",
-      "reviewDigest": "3422204329c6d5fd0e7d9b27308c93530f8b7f8432558197f3f63ddc4c3f66b2",
-      "asOf": "2026-12-11",
-      "cik": "0000866374",
-      "company": "Flex",
-      "stale": [
-        "price-move"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "209cd87f1f7396a82e02d36553ab0ed9a68bb9a0f35fe4aa346ae24fe5fe96c0"
   },
   "FOXA": {
     "digest": "ce81ed64579af2e7a0c9181cbca3c59f3a25f518e4be3f523073f048b62d1d0c",
@@ -6881,52 +6838,7 @@
   },
   "HPE": {
     "digest": "c8f5c40cea9890b612e79191976ddf9fe6d39cbeca33c83ce223c0b170be0d66",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "HPE looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $50.92. The base case DCF gives $36.53 per share. Applying the peer median EV / EBITDA gives $99.72. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 13.5%. Base case compound annual revenue growth is 6.9%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $43.10. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "headline move over 10%",
-      "filings",
-      "thesis"
-    ],
-    "dated": {
-      "digest": "52fd5da6431e16808b6c9f7af71ec856d66b266e824171e734cba0f16db1c03a",
-      "reviewDigest": "f200bdebb0424bc9ca61e4d290a1313c3c56a1b4eaf11a31eb251d326269cd74",
-      "asOf": "2026-12-11",
-      "cik": "0001645590",
-      "company": "Hewlett Packard Enterprise",
-      "stale": [
-        "filing-hold",
-        "new-report",
-        "price-move",
-        "headline-move"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "f30e44e1c6b8f05a567f8de25e9037c33b7afb7cb44663fe9c177e9f60cadd32"
   },
   "HPQ": {
     "digest": "c8866100b7f0dab92000515797d2765b4af691086ee5e73a41ab2f556def96f9",
@@ -8096,52 +8008,7 @@
   },
   "KEYS": {
     "digest": "a25a7ecdc1fc097a0225fbef2aea1d0e7308749adac3359bb23345c80fb52943",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "What would justify the premium at Keysight Technologies?",
-      "summary": "The share price is $307.63. The base case DCF gives $150.67 per share. Applying the peer median EV / EBITDA gives $234.44.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 23.7%. Base case compound annual revenue growth is 5.1%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $179.09. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": [
-        "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
-      ]
-    },
-    "reviewReasons": [
-      "headline move over 10%",
-      "filings"
-    ],
-    "dated": {
-      "digest": "c37d6832b7c06372fbdcaa9732c41ffe4da01b95ab3d520a26c772d6936e366b",
-      "reviewDigest": "5b10b71001bfb75db65e790d2f1f287af34ad2a3d1507240008b1a28fee044c3",
-      "asOf": "2026-12-11",
-      "cik": "0001601046",
-      "company": "Keysight Technologies",
-      "stale": [
-        "new-report",
-        "price-move",
-        "headline-move"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "15c688030473f10e0f33b5e124d4572e53e28c6c35609c5eaf0e14b97491ddd3"
   },
   "KHC": {
     "digest": "241573f8807a53a7ec2c62f96081322b66ffb69c21384f0b012ff23cdf7da623",
@@ -8375,48 +8242,7 @@
   },
   "KR": {
     "digest": "4bc5d7ce4d3b30ecadb68adb25ffee704059dc91b502e9362d28ae4e392c9bcc",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "A shift in the cost of capital changes the case for KR",
-      "summary": "The share price is $69.17. The base case DCF gives $70.48 per share. Applying the peer median EV / EBITDA gives $163.41.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 2.0%. Base case compound annual revenue growth is 2.4%. Growth alone offers little separation. Test the margin and the timing of investment next."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $55.30. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "First-year capital spending absorbs 2.6% of revenue and more than half of projected EBITDA. Split maintenance spending from expansion. Only the latter offers a plausible source of cash relief once projects finish."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "filings",
-      "thesis"
-    ],
-    "dated": {
-      "digest": "a60795c061d3b98f4b955ba18b1d796c5705a57082d7380b3ecd89f8e5d908de",
-      "reviewDigest": "35b7006a086a0d051c06d691be41545cef7ed9cd7e9604923c2007345c902691",
-      "asOf": "2026-12-11",
-      "cik": "0000056873",
-      "company": "Kroger",
-      "stale": [
-        "new-report"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "b98ba91845662947757c9112506f37434830443ea29d81d72171ef3457fdcb42"
   },
   "L": {
     "digest": "584501a6e54071cdae6e1333bb4f152331e86166b98fb677cde67f2ca48df192",
@@ -8678,50 +8504,7 @@
   },
   "LITE": {
     "digest": "7547b34258535abd91119c37cc66710c12d291d1b65ec808a29949496f7ead30",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "What would justify the premium at Lumentum?",
-      "summary": "The share price is $632.33. The base case DCF gives $9.91 per share. Applying the peer median EV / EBITDA gives $444.99.",
-      "sections": [
-        {
-          "heading": "Which earnings deserve a multiple?",
-          "paragraphs": [
-            "Start with the peer range and check the cash conversion of its constituents. A median EBITDA multiple will overstate relative value if this business has to spend more than peers to maintain the same earnings."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $9.38. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": [
-        "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
-      ]
-    },
-    "reviewReasons": [
-      "price move over 10%"
-    ],
-    "dated": {
-      "digest": "99a9d68c406a6bb0f943661bf9bcc923766485937c97bddf0e0b76a21f9532c2",
-      "reviewDigest": "304bf800070fd73b9050e1d5564936a5b5eceef7d04188be4406ee05a794af79",
-      "asOf": "2026-12-11",
-      "cik": "0001633978",
-      "company": "Lumentum",
-      "stale": [
-        "price-move",
-        "headline-move"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "6a06842f1d0cb3bbbd1b49234efb35016fe2813c2181f44a605905e7566ffbad"
   },
   "LLY": {
     "digest": "8209e3181e5356abb5fcf407fbfedc3fc15bd77900d5954a8258d1876ac5d627",
@@ -8872,49 +8655,7 @@
   },
   "LRCX": {
     "digest": "ed01ae9ee902d7a886ba918e4267fbf58036d573e93159553893d5d0a505ff55",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "What would justify the premium at Lam Research?",
-      "summary": "The share price is $179.05. The base case DCF gives $83.22 per share. Applying the peer median EV / EBITDA gives $158.04.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 26.4%. Base case compound annual revenue growth is 5.4%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $93.48. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": [
-        "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
-      ]
-    },
-    "reviewReasons": [
-      "thesis"
-    ],
-    "dated": {
-      "digest": "9287097c7ec37e383f9ddecc74dc5c762d46893e8437c955b65d206f11a44684",
-      "reviewDigest": "932aa3ce8bf3467147a38a5c0da1f9943c7fd687bdced035d493ae82065ba842",
-      "asOf": "2026-12-11",
-      "cik": "0000707549",
-      "company": "Lam Research",
-      "stale": [
-        "price-crossed-range"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "9ca74576923cf4050f2f3e3b7e26b919830a61e86ac6e1b84765aaf5849e9708"
   },
   "LULU": {
     "digest": "e37cd3b0284924f139c10dac48d50ef34dc346702ba13d2d68729e6c48d47263",
@@ -9192,47 +8933,7 @@
   },
   "MAS": {
     "digest": "d61c9296d1c186a4a279d8758fd5ce8502ad2f2d05fa8cd317ee983e3742aecf",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "MAS looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $77.62. The base case DCF gives $58.86 per share. Applying the peer median EV / EBITDA gives $101.78. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 5.2%. Base case compound annual revenue growth is 0.2%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $72.58. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "thesis"
-    ],
-    "dated": {
-      "digest": "a62d38d4184e36e534020adc18a0ffb2fdb720ae88bfd9239ca95c07b152ff7e",
-      "reviewDigest": "25dc74a504a7616958ef4254dd4a9673544ec7ebccaa5c983b230389f5523f75",
-      "asOf": "2026-12-11",
-      "cik": "0000062996",
-      "company": "Masco",
-      "stale": [
-        "price-crossed-range"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "18a7d6c90e64e5968039498e76790f06517e73b8c97fa206ca7a67e41ae164e1"
   },
   "MCD": {
     "digest": "1ceb9878311898b02d512dec94cd6dc96750a4e0df10e8b22d062c40a3d7eb4a",
@@ -9424,41 +9125,7 @@
   },
   "MDT": {
     "digest": "5c5e306993a2763ede9013dade6292ab2e3482fbadcbe6a282d58ac380923f4f",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "A shift in the cost of capital changes the case for MDT",
-      "summary": "The share price is $94.26. The base case DCF gives $115.55 per share. Applying the peer median EV / EBITDA gives $104.80.",
-      "sections": [
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $92.44. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "thesis"
-    ],
-    "dated": {
-      "digest": "58aabac75389d6b1b107494abdbc87ce9beaa8e04c05d2c3cd98557f41f0c66f",
-      "reviewDigest": "b68e5ad8e03552ec4cf6180b3b71d9feacc363a908f565e595a2808625e905ff",
-      "asOf": "2026-12-11",
-      "cik": "0001613103",
-      "company": "Medtronic",
-      "stale": [
-        "price-crossed-range"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "dd19e794e278cb4cee08f75d953ab83336dbf7f48dd95325dca2058209d57859"
   },
   "MET": {
     "digest": "65e7234d75f16962a1cef399ba80e636c995d444c2152618170e3300e01602b8",
@@ -9815,49 +9482,7 @@
   },
   "MPWR": {
     "digest": "293b4db2d1ce64664913f33f0c629c9782325e78c90c79bf633d487e9364c1f7",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "What would justify the premium at Monolithic Power Systems?",
-      "summary": "The share price is $1,435.27. The base case DCF gives $342.82 per share. Applying the peer median EV / EBITDA gives $557.04.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 57.2%. Base case compound annual revenue growth is 12.9%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $390.76. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare shipments with inventory and purchase commitments. If inventories build faster than sales, test a slower utilization ramp before accepting the projected margin."
-          ]
-        }
-      ],
-      "caveats": [
-        "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
-      ]
-    },
-    "reviewReasons": [
-      "price move over 10%"
-    ],
-    "dated": {
-      "digest": "4430c63d11481abab598842bd78452af76dd6bb839c079163d6e6518a5a2b50f",
-      "reviewDigest": "aa143e2080d0ce61207a4ce3d247bf4c0a28d02d4109c7c77eee2920e2af7f7e",
-      "asOf": "2026-12-11",
-      "cik": "0001280452",
-      "company": "Monolithic Power Systems",
-      "stale": [
-        "price-move"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "41f5c2b3cdf8c61d6997c9866f6f8ffea9a2c4be5a0d2590fe86a0cdd721ccde"
   },
   "MRK": {
     "digest": "cb7e527ac70f4df82ab55ba38e6c36eaea3dbe826a46ba94f98fef857ff9100c",
@@ -10206,51 +9831,7 @@
   },
   "MU": {
     "digest": "c555ef8828cb7efd4dd3f9aaa0a70a9db89b8577e57d271239ea3c64b0fa947e",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "MU looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $760.19. The base case DCF gives $404.66 per share. Applying the peer median EV / EBITDA gives $2,468.53. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 30.0%. Base case compound annual revenue growth is 6.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $436.75. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare shipments with inventory and purchase commitments. If inventories build faster than sales, test a slower utilization ramp before accepting the projected margin."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "headline move over 10%",
-      "price move over 10%",
-      "filings",
-      "thesis"
-    ],
-    "dated": {
-      "digest": "27c6ca3155b2c4ee47ef7e2cf7d4709e24dcc789f123b480e79b2589fc8ab815",
-      "reviewDigest": "1e491417c356cf7a1e41601861ae3b3d6bb343286999598b411e7ba62dffc530",
-      "asOf": "2026-12-11",
-      "cik": "0000723125",
-      "company": "Micron Technology",
-      "stale": [
-        "new-report",
-        "headline-move"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "d1d93a1c4740fdcdea7b970863bab9afcef4afea85a90aeaff61a575638b453d"
   },
   "NCLH": {
     "digest": "b5e16a493f31edc207079827e45183b7d2d2c03471da0ae85aefc541b0e46efe",
@@ -10329,47 +9910,7 @@
   },
   "NDSN": {
     "digest": "44b133f893f610686a4b820bfef59f361c084bca826a23fafb6dda3f1d066836",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "What would justify the premium at Nordson?",
-      "summary": "The share price is $326.45. The base case DCF gives $198.02 per share. Applying the peer median EV / EBITDA gives $289.53.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 14.9%. Base case compound annual revenue growth is 3.7%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $240.55. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "filings"
-    ],
-    "dated": {
-      "digest": "00fcbce2dca173a6cb62666440cb7be7ceb10d02f33423197d8fdcc70edb758c",
-      "reviewDigest": "b8cd832e0c67a8402e93afbd14ca4dfca8ec157799679f8f7fe6eb52d21b8152",
-      "asOf": "2026-12-11",
-      "cik": "0000072331",
-      "company": "Nordson",
-      "stale": [
-        "new-report"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "d0bef04898b7740cbe3d6956a2e810bfe1d066d3ae011433a789a39633f0a487"
   },
   "NEE": {
     "digest": "49fda7671c0b9f0ecfe519e450abdd61018b5e1dd9888a47b8c2808c1f5a709c",
@@ -10636,49 +10177,7 @@
   },
   "NRG": {
     "digest": "6e73767923e28a4cc981d750fb20660fa61ef38efd383472e34e12ad36916ec5",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "How quickly can NRG recover new investment in rates?",
-      "summary": "The share price is $109.45. The base case DCF gives $198.24 per share. Applying the peer median P / E gives $124.43.",
-      "sections": [
-        {
-          "heading": "Which earnings deserve a multiple?",
-          "paragraphs": [
-            "Cash leaves the business when construction starts. Recovery through customer rates can come much later. Compare allowed returns and the timing of rate approvals before assigning the peer earnings multiple."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $142.10. The model stays above the price under that stress. The next risk to test is weaker cash generation."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "price move over 10%"
-    ],
-    "dated": {
-      "digest": "a7976a847cda170d0d637482ee15ae30042d89189fe7f7a4f4b85c7f56cef674",
-      "reviewDigest": "122607f2da7ef8732bf4c193d2dd822285020635e07e0feb605c646d2a5bf43d",
-      "asOf": "2026-12-11",
-      "cik": "0001013871",
-      "company": "NRG Energy",
-      "stale": [
-        "price-move",
-        "headline-move",
-        "price-crossed-range"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "3950431aeaaf1807ae8c0fef126838284f86db99474a36dcc5f71cee73e35973"
   },
   "NSC": {
     "digest": "d7bb87387a15982f60dea0600b495cf75b91bc4724dc28751422084ad705569c",
@@ -11089,53 +10588,7 @@
   },
   "OKTA": {
     "digest": "20883caa53ca3d06303cb64fa58d46f256aab63ded8a50e5f4214bd5eed2893c",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "What would justify the premium at Okta?",
-      "summary": "The share price is $230.47. The base case DCF gives $61.19 per share. Applying the peer median EV / EBITDA gives $129.12. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
-      "sections": [
-        {
-          "heading": "Which earnings deserve a multiple?",
-          "paragraphs": [
-            "Start with the peer range and check the cash conversion of its constituents. A median EBITDA multiple will overstate relative value if this business has to spend more than peers to maintain the same earnings."
-          ]
-        },
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 52.4%. Base case compound annual revenue growth is 12.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $68.44. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare the growth in contracted revenue with cash collections and capitalized costs. A longer billing cycle could consume cash even if reported margins hold."
-          ]
-        }
-      ],
-      "caveats": [
-        "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
-      ]
-    },
-    "dated": {
-      "digest": "f6c225c092fdc2e3d51e65927af339fbc3d5bfd456703e4aa761467c8ecbf76d",
-      "reviewDigest": "3f4845c97b9f8d9868976ace1a474816ec89aa078ac0c17ab61a6507ef2fb6df",
-      "asOf": "2026-12-11",
-      "cik": "0001660134",
-      "company": "Okta",
-      "stale": [
-        "price-move",
-        "headline-move"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "f19f5f24d8bff8cef18fec5e1696e70d7ca8930c92bb24afec31eaffd1f86b32"
   },
   "OMC": {
     "digest": "0b25b41da0752d7dca9ef205831246058a86efeba21c7381c5b9c88f52bb1030",
@@ -11170,47 +10623,7 @@
   },
   "ON": {
     "digest": "c1f9866e3f068e7c24ade1ea6abb03d1d9b62f0d92a0a94f7d72ef9aeb094007",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "ON looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $68.99. The base case DCF gives $35.54 per share. Applying the peer median EV / EBITDA gives $102.81. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 17.8%. Base case compound annual revenue growth is 0.0%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $40.30. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare shipments with inventory and purchase commitments. If inventories build faster than sales, test a slower utilization ramp before accepting the projected margin."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "price move over 10%"
-    ],
-    "dated": {
-      "digest": "09505282e83283c0ec2e9e92263b391f2109e674c4aa051ce2e1baec9818f654",
-      "reviewDigest": "6cce6e8eccce706e0f5862f7a2a5e15e610d0efb900700eb60270cf723f5db3f",
-      "asOf": "2026-12-11",
-      "cik": "0001097864",
-      "company": "ON Semiconductor",
-      "stale": [
-        "price-move"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "0c4d7e57213bcff455ee80c7d582434d8b5eef8c3e53e459afaecec2b6571172"
   },
   "ORCL": {
     "digest": "cde87589eb6e7cb97bc17b8cba330bf14b092e0472f0333fb90d5b7934ca7f44",
@@ -11383,53 +10796,7 @@
   },
   "PANW": {
     "digest": "5ee8731ee44d2c818c17128bbd7d3e3c0badf198d008833e01f6a155786dc59a",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "What would justify the premium at Palo Alto Networks?",
-      "summary": "The share price is $500.95. The base case DCF gives $47.83 per share. Applying the peer median EV / EBITDA gives $109.95.",
-      "sections": [
-        {
-          "heading": "Which earnings deserve a multiple?",
-          "paragraphs": [
-            "Start with the peer range and check the cash conversion of its constituents. A median EBITDA multiple will overstate relative value if this business has to spend more than peers to maintain the same earnings."
-          ]
-        },
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 84.4%. Base case compound annual revenue growth is 10.8%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $54.68. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": [
-        "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
-      ]
-    },
-    "dated": {
-      "digest": "f549a1708c7e4f8316227c2318124f06146f245a01250a698b6492aa34ee863b",
-      "reviewDigest": "4edcbea4d3c632c82e91a7944fa644a4d0a59ba69cbae0039f76eee7d78458b3",
-      "asOf": "2026-12-11",
-      "cik": "0001327567",
-      "company": "Palo Alto Networks",
-      "stale": [
-        "price-move",
-        "headline-move"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "3c0d388f10068ac9ab5e26dbb1831f6768a46dfca985c3020be52c714df39c3d"
   },
   "PAYX": {
     "digest": "95420803bd871730c3b8957d46630bc462357c0a0bf6372e09e001250f4d034d",
@@ -11614,38 +10981,7 @@
   },
   "PFE": {
     "digest": "63f15e193f24b1aa524238259a2ff445df70cd5c48c820440f9b210623c3d1db",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "PFE looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $26.71. The base case DCF gives $26.24 per share. Applying the peer median EV / EBITDA gives $68.62. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers.",
-      "sections": [
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $34.23. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Separate recurring product revenue from milestone payments, then compare the remaining cash generation with research commitments. A single licensing receipt can disguise a funding gap."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "dated": {
-      "digest": "c7693eb9b9c0d608916aa1ff396ef96cd02226722b934e4e8c89f5878034f869",
-      "reviewDigest": "edb0dfd9a09654a97cd3ee4a180db2608ced917793176f984894f0f07fb14b1a",
-      "asOf": "2026-12-11",
-      "cik": "0000078003",
-      "company": "Pfizer",
-      "stale": [
-        "price-crossed-headline"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "5382d83b834901ab17d11b430d694e6f59982c2f0cd093066c15b8adcd565bb8"
   },
   "PFG": {
     "digest": "d274bd3c568b4ca6b27f06cec4a4519c6299c0aadb39c0fc4af683b4b6787a4d",
@@ -11741,44 +11077,7 @@
   },
   "PH": {
     "digest": "ae632c48441f3c71a14c889d50d05ef9cd1f7b270cb1bb60b5466c900801f9df",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "What would justify the premium at Parker Hannifin?",
-      "summary": "The share price is $955.70. The base case DCF gives $510.47 per share. Applying the peer median EV / EBITDA gives $842.70. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 17.4%. Base case compound annual revenue growth is 3.5%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $609.63. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "dated": {
-      "digest": "bec4c74a42d11f2434d80001cb28d13547f8a68508fa675709164562c2490afd",
-      "reviewDigest": "35ed35d192a02ecba641502620e0a73be436bcea09d4a97efe3782e1d086e37d",
-      "asOf": "2026-12-11",
-      "cik": "0000076334",
-      "company": "Parker Hannifin",
-      "stale": [
-        "price-crossed-range"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "426a423076422b72962cff6d49181f8835d3bd1c6ad2e50ef9f80bc86cc0d4e7"
   },
   "PHM": {
     "digest": "6c9c0d3d06e0c5b7cba9b25927021000a51b57ad17264d068298bb6e4a51a5e4",
@@ -11877,49 +11176,7 @@
   },
   "PLTR": {
     "digest": "5d7e0e06b310e517a64ee8f4f807713daba34618b6ae9091526e9abac20a48bc",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "What would justify the premium at Palantir Technologies?",
-      "summary": "The share price is $208.16. The base case DCF gives $16.68 per share. Applying the peer median EV / EBITDA gives $44.08. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 115.3%. Base case compound annual revenue growth is 16.1%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $18.26. That still leaves the model below the price. A lower hurdle rate of this size cannot explain the premium on its own."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare the growth in contracted revenue with cash collections and capitalized costs. A longer billing cycle could consume cash even if reported margins hold."
-          ]
-        }
-      ],
-      "caveats": [
-        "The valuation is under review. Read the specific reliability warning in the evidence below before using the result."
-      ]
-    },
-    "reviewReasons": [
-      "price move over 10%"
-    ],
-    "dated": {
-      "digest": "911ac70feb5f14056fb0ed8b39e62678075de2a42c00dbf16612db81275c9c71",
-      "reviewDigest": "3b2c78d56c401d8c7277d32a6298eaa5a6922072c78eb4232f1de3ed9fbbee9b",
-      "asOf": "2026-12-11",
-      "cik": "0001321655",
-      "company": "Palantir Technologies",
-      "stale": [
-        "price-move"
-      ],
-      "withdrawn": "2026-12-18"
-    }
+    "reviewDigest": "29f992d94b0a61cb69a3323cc75b01f765527d8139885e0a5dde6cc46dd38038"
   },
   "PM": {
     "digest": "72e4fd101ee7678b5a04ed506e3b95aa42c906e49479834f90fc801bbb7004c9",
