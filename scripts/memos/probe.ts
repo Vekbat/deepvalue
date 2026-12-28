@@ -153,10 +153,12 @@ const bytes = (text: string) => Buffer.byteLength(text, "utf8");
 /**
  * What the estimate rests on. Not caps: the reserve is the cap. Measured on the pilot of Dec 26, 2026 (run 51936635859:
  * 26 requests to Claude Sonnet 5.6 and 33 reviews by Astra at low effort), whose requests were built again and their
- * bytes counted. The most is the largest answer seen in it or in the probe of Dec 22.
+ * bytes counted. The most is the largest answer seen in it or in the probe of Dec 22. A draft's output is newer: the
+ * average of the 28 of the Dec 28 pilot (run 52242801711), under the prompts of Dec 27, and the largest of the free test
+ * that day, which the limit now lets finish.
  */
 export const ESTIMATE = {
-  writer: { bytesPerToken: 2.37, output: { expected: 2_850, most: 3_500 }, attempts: { expected: 1.15, most: 2 } },
+  writer: { bytesPerToken: 2.37, output: { expected: 4_960, most: 9_890 }, attempts: { expected: 1.15, most: 2 } },
   reviewer: { bytesPerToken: 3.4, output: { expected: 360, most: 650 } },
   /** Bytes a real retry and a real review add to what is known before the drafts exist. */
   added: { retry: { expected: 3_300, most: 4_100 }, review: { expected: 12_000, most: 15_700 } },
@@ -244,7 +246,8 @@ export function planProbe(input: ProbePlanInput): ProbePlan {
   const dollars = upCents(reserves.total) / 100;
   const left = Math.max(0, Math.min(config.runCap, config.monthCap - input.monthToDate));
   const allowance = { dollars, runCap: config.runCap, monthCap: config.monthCap, monthToDate: input.monthToDate };
-  if (!(dollars <= left)) return stop(`The probe reserves ${money(dollars)}, and this run may spend ${money(left)} (run cap ${money(config.runCap)}, month cap ${money(config.monthCap)}, spent this month ${money(input.monthToDate)})`, { codeFaults });
+  // In whole cents: $100 less $90.76 is a hair under $9.24 as a fraction.
+  if (!(upCents(reserves.total) <= Math.floor(left * 100 + 1e-7))) return stop(`The probe reserves ${money(dollars)}, and this run may spend ${money(left)} (run cap ${money(config.runCap)}, month cap ${money(config.monthCap)}, spent this month ${money(input.monthToDate)})`, { codeFaults });
   return { ...base, decision: "go", file, codeFaults, allowance, ceiling: reserves.total, deferred: file.skipped, reserves: { drafts: reserves.drafts, reviews: reserves.reviews } };
 }
 

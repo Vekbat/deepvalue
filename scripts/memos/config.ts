@@ -97,11 +97,13 @@ export function collectionPrice(recorded: Price | null | undefined): Price {
 }
 
 /**
- * The largest answers of the paid probe of Dec 22, 2026 (run 51165923895), in output tokens with any reasoning: 15
- * drafts, 1,645 to 3,490, and 22 reviews, 82 to 649. The limits are the plan's: 6,000 for a draft and 4,000 for a
- * review, or twice the largest seen where that is more. An answer cut off at its limit fails its own memo only.
+ * The largest finished answers of the paid runs, in output tokens with any thinking: a draft of the Dec 28, 2026 pilot
+ * (run 52242801711) and a review of the Dec 22 probe. The limits are the plan's: 6,000 for a draft and 4,000 for a review,
+ * or twice the largest seen where that is more. Drafts think longer under the prompts of Dec 27, about 5,000 tokens on
+ * average against 2,900 before, for the same length of memo: at the old limit of 6,980 three of the pilot's 28 were cut
+ * off, two of them one company's only tries. An answer cut off at its limit fails its own memo only.
  */
-export const LARGEST_SEEN = { draft: 3_490, review: 649 } as const;
+export const LARGEST_SEEN = { draft: 6_728, review: 649 } as const;
 export const DRAFTER_MAX_OUTPUT = Math.max(6_000, 2 * LARGEST_SEEN.draft);
 export const REVIEWER_MAX_OUTPUT = Math.max(4_000, 2 * LARGEST_SEEN.review);
 

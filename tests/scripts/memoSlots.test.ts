@@ -382,6 +382,30 @@ interface Astra {
   edits: { ticker: string; source: string; id: string; action: SlotEdit["action"]; text?: string; reason: string }[];
 }
 
+describe("a memo that sides with the price", () => {
+  const implied = ["dcf.implied.margin", "dcf.implied.growth"].map((key) => `{F${AMAT.atoms.findIndex((a) => a.key === key) + 1}}`);
+  const sides = (first: string, last?: string): SlotDraft => {
+    const x = structuredClone(host);
+    x.summary = `${first} ${x.summary}`;
+    for (const s of x.sections) s.paragraphs = s.paragraphs.map((p) => p.split(/(?<=[.!?])\s+/).filter((line) => !implied.some((slot) => line.includes(slot))).join(" ")).filter(Boolean);
+    if (last) x.sections[0]!.paragraphs[0] += ` ${last}`;
+    return x;
+  };
+  const asked = (x: SlotDraft) => rules(checkSlotDraft(x, AMAT)).includes("price-side");
+  const PRICE = "We side with the share price over the base-case DCF value.";
+
+  it("states the margin or the growth that price implies in a paragraph, or goes back to the writer", () => {
+    expect(implied).not.toContain("{F0}");
+    expect(asked(sides(PRICE))).toBe(true);
+    expect(asked(sides(PRICE.replace("We side", "We tentatively side")))).toBe(true);
+    for (const other of ["We side tentatively with the share price.", "We side with the price over the base-case DCF value.", "We prefer the share price to the base-case DCF value."]) expect(asked(sides(other)), other).toBe(true);
+    for (const slot of implied) expect(asked(sides(PRICE, `The implied figure is ${slot}.`)), slot).toBe(false);
+    const DCF = "We side with the base-case DCF value over the share price.";
+    for (const other of [DCF, "We cannot side with the share price over the base-case DCF value.", "We do not side with the share price.", `${DCF} Against us, we believe the share price sits above it.`, `${DCF} Others could say we prefer the share price.`])
+      expect(asked(sides(other)), other).toBe(false);
+  });
+});
+
 describe("the adversarial review's faulty drafts", () => {
   const { hosts, cases } = read<Astra>("astra-cases.json");
   const base = Object.fromEntries(Object.entries(hosts).map(([t, d]) => [t, checkSlotDraft(d, view(t))]));

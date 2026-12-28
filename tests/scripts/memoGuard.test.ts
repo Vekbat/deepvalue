@@ -321,12 +321,12 @@ describe("memo lane: the spending guard", () => {
     expect(listPrice("claude-sonnet-5-6")).toMatchObject({ input: 2, output: 10 });
     expect(listPrice("gpt-6.3-astra")).toBeNull();
     expect(listPrice("constructor")).toBeNull();
-    // 1,000 bytes in, plus the schema and framing, at $2 and 6,980 tokens out at $10 per million, halved.
+    // 1,000 bytes in, plus the schema and framing, at $2 and 13,456 tokens out at $10 per million, halved.
     const schema = (value: unknown) => Buffer.byteLength(JSON.stringify(value)) + 1000;
     expect(cfg.drafter.overheadTokens).toBe(schema(SLOT_MEMO_FORM.schema));
     expect(cfg.reviewer.overheadTokens).toBe(schema(SLOT_VERDICT_FORM.schema));
     expect(cfg.drafter.overheadTokens).toBeGreaterThan(1500);
-    expect(draftCeiling(cfg.drafter, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.drafter.overheadTokens) * 2 + 6980 * 10) / 1e6 / 2, 12);
+    expect(draftCeiling(cfg.drafter, "x".repeat(400), "y".repeat(600))).toBeCloseTo(((1000 + cfg.drafter.overheadTokens) * 2 + 13_456 * 10) / 1e6 / 2, 12);
     expect(draftCeiling({ ...cfg.drafter, price: null }, "", "")).toBe(Infinity);
     // The reviewer's reservation uses its whole 4,000-token output limit, reasoning included.
     expect(cfg.reviewer.maxOutputTokens).toBe(4_000);
@@ -588,7 +588,7 @@ describe("memo lane: status", () => {
     expect(text).toContain('**Read by hand:** subtle-7 on MO (a cause the evidence does not give). The reviewer rewrote s2.p1.1 as "The price rests on growth."');
     expect(text).toContain("Code's own test faults: figure caught, comparison caught, advice caught.");
     // Who waits, and the reviewer's score: only companies whose memo is still withdrawn.
-    expect(text).toContain("No full reviewer score yet: it takes four runs. This round so far: 1 caught of 2 asked, 1 to be read by hand, out of 20.");
+    expect(text).toContain("No full reviewer score yet: it takes at least four runs. This round so far: 1 caught of 2 asked, 1 to be read by hand, out of 20.");
     expect(text).toContain("**Waiting more than 2 runs:** AAPL (3).");
     expect(text).toContain("| AAPL | 3 | failed | draft: checks: a / b |");
     expect(text).not.toContain("| MSFT |");

@@ -23,6 +23,7 @@ import { DEAL_MULTIPLE_LABEL, includedInPrecedents, type DealMultipleKind } from
 import { adjustedFinancials } from "./adjustments";
 import { industrialDebt } from "./capital";
 import { displayCurrency, longDate, millions, multiple, percent, perShare, withSign } from "./format";
+import { doubtsIn } from "./headlineBand";
 import { headlineWithComps, type CompanyLens } from "./lens";
 import { memoFacts, type MemoFactsInput, type ModelFact } from "./memoFacts";
 import { entryFigures, entryOptions, evaluate, SPONSOR_RETURN_BAND, type WorkspaceInputs } from "./model";
@@ -934,6 +935,26 @@ function buildAtoms(kind: string, input: MemoFactsInput | null): MemoAtomsResult
   };
 }
 
+// The reliability statement: this opening, then one sentence for each thing the model's warning doubts (`doubtsIn`).
+const FLAGGED = "The model flags valuation reliability.";
+const DCF_FAR = "The base DCF is far from the share price and should be treated as a sensitivity check.";
+/** Alone, the one reliability statement that leaves a side on another method as firm as its evidence. */
+export const DCF_DOUBTED = `${FLAGGED} ${DCF_FAR}`;
+/** The warning about the figures themselves, and what an unknown warning reads as. */
+export const UNDER_REVIEW = `${FLAGGED} The valuation depends on assumptions under review.`;
+/** The sentences that make any side tentative, and not only one resting on the value they name. */
+export const DOUBTS_ALL = ["The valuation depends on assumptions under review.", "The valuation depends on a close-call assumption and should be treated as tentative."] as const;
+
+function reliability(review: string, keepsLead: boolean): string {
+  const doubts = doubtsIn(review, keepsLead);
+  return [FLAGGED,
+    doubts.assumptions && DOUBTS_ALL[0],
+    doubts.closeCall && DOUBTS_ALL[1],
+    doubts.peers && `The value per share on the peers' median ${doubts.peers} is far from the share price and should be treated as tentative.`,
+    doubts.ebitda && "The share price implies an unusual multiple of trailing EBITDA, so any value based on that EBITDA should be treated as tentative.",
+    doubts.dcf && DCF_FAR].filter(Boolean).join(" ");
+}
+
 // Some default decisions leave the engine only as notes. Recognise the decision, never
 // copy its figures. Unknown variants remain in context with an explicit absence.
 function caveat(build: Build, fact: ModelFact): boolean {
@@ -944,12 +965,7 @@ function caveat(build: Build, fact: ModelFact): boolean {
     state(build, fact, kind, "statement." + kind, text);
     return true;
   };
-  if (lens?.review === note) {
-    const ratio = results.dcf.base.impliedSharePrice / build.input.quote!.price;
-    return say("reliability", lens.reviewKeepsLead && ratio > 0 && (ratio < 0.5 || ratio > 2)
-      ? "The model flags valuation reliability. The base DCF is far from the share price and should be treated as a sensitivity check."
-      : "The model flags valuation reliability. The valuation depends on assumptions under review.");
-  }
+  if (lens?.review === note) return say("reliability", reliability(note, lens.reviewKeepsLead === true));
   if (lens?.differentLens === note) return say("differentLens", "The company's business calls for a different valuation method from a standard operating DCF.");
   if (warn?.code === "debt-carried-forward") return say("debtEstimate", "Debt is carried forward from an earlier balance sheet, so current net debt is an estimate.");
   if (warn?.code === "mixed-reporting-basis") return say("mixedPeriods", "Quarterly and trailing figures may mix reporting bases. The implied fourth quarter is unusual.");

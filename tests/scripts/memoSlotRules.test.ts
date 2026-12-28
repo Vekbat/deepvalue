@@ -323,6 +323,15 @@ describe("words for amounts, the lead method, advice and the rest", () => {
     expect(says(`The price is well above both sponsor prices, and ${statement}`)).toContain("flag pasted-note");
   });
 
+  it("a context note told in other words is for the reader, and a sentence on the memo's own evidence is not", () => {
+    const noted = (text: string) => ({ ...CAT, context: [{ key: "context.x", label: "Industry", text }] }) as typeof CAT;
+    for (const [text, note] of [
+      ["The company makes aircraft engines and engine parts.", "Aircraft engines & engine parts"],
+      ["Its latest quarter includes a large one-off tax benefit.", "The latest quarter includes a one-off tax benefit of {price.current}, which the model leaves in."],
+    ] as const) expect(says(text, noted(note)), text).toContain("flag pasted-note");
+    for (const text of ["The base case holds margins steady over the forecast.", "We give the peer value more weight."]) expect(says(text, noted("Aircraft engines & engine parts")), text).not.toContain("flag pasted-note");
+  });
+
   it("the issuer's own name is not an invented one, and advice names its ticker", () => {
     expect(says("Zephyr sits in a cyclical business.")).toEqual([]); // the first word of a sentence says nothing
     expect(says("The chip business at Zephyr is cyclical.")).toEqual(["flag business-fact"]);

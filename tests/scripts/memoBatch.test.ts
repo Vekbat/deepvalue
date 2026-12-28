@@ -480,9 +480,9 @@ describe("memo lane: a review counts only for the request it answers", () => {
 });
 
 describe("memo lane: what the caps admit at the default prices", () => {
-  it("limits a draft and a review to the plan's sizes, or twice the probe's largest where that is more", () => {
-    expect(LARGEST_SEEN).toEqual({ draft: 3_490, review: 649 });
-    expect([DRAFTER_MAX_OUTPUT, REVIEWER_MAX_OUTPUT]).toEqual([6_980, 4_000]);
+  it("limits a draft and a review to the plan's sizes, or twice the largest paid answer where that is more", () => {
+    expect(LARGEST_SEEN).toEqual({ draft: 6_728, review: 649 });
+    expect([DRAFTER_MAX_OUTPUT, REVIEWER_MAX_OUTPUT]).toEqual([13_456, 4_000]);
   });
 
   it("prices a review at 4/20 through Batch and reserves its whole 4,000 output tokens", () => {

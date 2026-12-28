@@ -216,13 +216,20 @@ describe("the writer's instructions, the answer's form and the reviewer's rules"
       expect(prompt).toContain(reasons + "\n\nNever equate the EBITDA behind a peer or deal multiple with the EBITDA behind the DCF's implied margin.");
       expect(prompt).not.toContain("Deal EBITDA excludes stock compensation");
     }
-    expect(SLOT_WRITER_SYSTEM).toContain("Value on peers' median P / E trails price");
+    expect(SLOT_WRITER_SYSTEM).toContain("nothing wider: add no words of your own to that reason");
     expect(SLOT_REVIEW_SYSTEM).toContain("a sentence without one can still be wrong");
     expect(SLOT_WRITER_SYSTEM).toContain("one reason below for the method used, nothing wider");
     expect(SLOT_REVIEW_SYSTEM).toContain("strike any method rationale outside this list, applied to the wrong method or extended to a claim about this company, a cause or market behavior");
-    const side = "Judging implied growth or margin too low supports a value above the price. Judging it too high supports a value below. Siding with the price permits neither judgment. A value on either side is not itself support for the price. Present contrary evidence as an objection and answer it.";
+    const side = "Judging implied growth or margin too low supports a value above the price. Judging it too high supports a value below. Siding with the price permits neither judgment. A value on either side is not itself support for the price. Present contrary evidence as an objection and answer it. The side needs a stated reason from this company's evidence, and a method's definition alone is not one. An objection may be answered with a method reason, but not only by saying that we give it less weight.";
     expect(SLOT_WRITER_SYSTEM).toContain(side);
     expect(SLOT_REVIEW_SYSTEM.split("\n").find((line) => line.startsWith("6. Form."))).toContain(side);
+  });
+  it("asks both models for headings that name their subject and claim nothing, and for a headline that claims", () => {
+    expect(SLOT_WRITER_SYSTEM).toMatch(/Each heading names what its section weighs and claims nothing[^\n]*The first sentence under it makes the claim/);
+    expect(SLOT_WRITER_SYSTEM).toContain("The headline states the comparison you weigh most");
+    expect(form).toContain("the subject both paragraphs under it weigh, with no claim about it");
+    // A reviewer told only that titles make a point would strike a heading that names one.
+    expect(SLOT_REVIEW_SYSTEM).toContain("The headline makes a concrete point no wider than the evidence. A heading need only name what its section weighs; one that claims something is held to the evidence like a sentence.");
   });
   it("qualifies the subject's stock compensation add-back without changing any numbered evidence", () => {
     const [header, ...lines] = memoPrompt({ ...AMAT, beforeStockComp: false }).split("\n");
@@ -248,7 +255,7 @@ describe("the writer's instructions, the answer's form and the reviewer's rules"
   });
   it("give the same limits in the prompt as in the form", () => {
     expect(form).toMatch(/One sentence, under 16 words/);
-    expect(form).toMatch(/One phrase, under 8 words/);
+    expect(form).toMatch(/A noun phrase, under 8 words/);
   });
 });
 

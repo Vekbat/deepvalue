@@ -116,3 +116,28 @@ export function headlineOn(
   const own = ownMultiple(chosen.multiple, price, subject, claims);
   return { headline: { lead: "comps", multiple: chosen.multiple, value: range?.mid.perShare ?? null, dcf: dcfValue, comps: { multiple: range?.mid.multiple ?? null, ...own } }, evToEbitda };
 }
+
+/**
+ * What a review line doubts, read from its own sentences, each written by one of the rules above, by the report's checks
+ * (src/data/universe/checks.ts) or by the stability check. `dcf`: a DCF far from the price. `peers`: the value on the
+ * peers' leading multiple, far from it. `ebitda`: a market value outside the multiples of EBITDA a correct figure gives.
+ * `closeCall`: a knife-edge. `assumptions`: anything else, a failed check left unnamed and a sentence not known here
+ * included, so a new kind of warning is never read as a milder one.
+ */
+export interface Doubts { dcf: boolean; peers: "EV / EBITDA" | "P / E" | null; ebitda: boolean; closeCall: boolean; assumptions: boolean }
+
+export function doubtsIn(review: string, keepsLead: boolean): Doubts {
+  const doubts: Doubts = { dcf: false, peers: null, ebitda: false, closeCall: false, assumptions: false };
+  // An edited model's line joins its checks with "; " (review.ts); a reason's own semicolon is followed by a small letter. "2 more checks failed too." opens with a figure.
+  for (const sentence of review.split(/(?<=\.)\s+(?=[A-Z\d])|;\s+(?=[A-Z\d])/)) {
+    const peers = /^The headline \(.*\) (?:is .* the share price|gives no positive value for the shares) on the comparables: the peers' median (EV \/ EBITDA|P\/E) of /.exec(sentence);
+    if (peers) doubts.peers = peers[1] === "P/E" ? "P / E" : "EV / EBITDA";
+    else if (/^The (?:default DCF|DCF on the assumptions in use) (?:is .*x the share price|gives no positive value for the shares)\b/.test(sentence)) doubts.dcf = true;
+    else if (/^The headline \(.*\) (?:is .*x the share price, outside |gives no positive value for the shares, outside )/.test(sentence)) doubts.dcf = true;
+    else if (/^Market value is .* EBITDA over the last twelve months, outside /.test(sentence)) doubts.ebitda = true;
+    else if (/^(?:At the default assumptions, not rerun on the ones in use: )?Knife-edge: /.test(sentence)) doubts.closeCall = true;
+    // The report keeps the lead method only where every failed check is one of the price's distance (`advisoryOnly`).
+    else if (!(keepsLead && /^(?:One more check|\d+ more checks) failed too\.$/.test(sentence))) doubts.assumptions = true;
+  }
+  return doubts;
+}

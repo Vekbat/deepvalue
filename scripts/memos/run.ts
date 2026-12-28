@@ -36,7 +36,7 @@ import { paidAI } from "../refresh/policy";
 import { againWords, BRIEFS, clearedIn, HISTORICAL_MEMOS, REWRITTEN_MEMOS, checkBriefs, checkPaths, checkRewritten, LOGIN, plain } from "./allowed.mjs";
 import { upCents } from "./budget";
 import { laneConfig, type LaneConfig } from "./config";
-import { FAULTS_FILE, TICKER } from "./faults";
+import { carried, faultFileProblem, FAULTS_FILE, TICKER, type FaultFile } from "./faults";
 import { assemble, type AssembleInput, holdResult, NO_HISTORY, plan, writeRewritten, type History, type LaneResult, type Plan, type StaleList } from "./lane";
 import { LANE_JOB, ledgerName, LedgerError, monthOf, readLedger, recordsOf, settleName, settlements, windowStart, type LaneJob, type Ledger, type LedgerRun } from "./ledger";
 import { draftsProblem, draftWork, lostReviews, recounted, requestsProblem, reviewRequests, type DraftState, type PaidPlan } from "./paid";
@@ -908,7 +908,10 @@ async function statusStep() {
   const register = JSON.parse(readFileSync("src/data/universe/pending-filings.json", "utf8")) as FilingRegister;
   const briefs = JSON.parse(readFileSync(BRIEFS, "utf8")) as Record<string, { reviewDigest?: string; dated?: unknown }>;
   const current = Object.values(briefs).filter((b) => b.reviewDigest && !b.dated).length;
-  const text = statusReport({ stale, register, ledger: spend, last: last as LaneResult | null, history: (lane?.sealed && lane.result.history) || null, config, current, month, keys,
+  // The round as the next plan will count it: without answers to test faults that were since replaced.
+  const saved = savedFile(env.MEMO_FAULTS_FILE || FAULTS_FILE, "test faults"), told = (lane?.sealed && lane.result.history) || null;
+  const history = told && config && "value" in saved && !faultFileProblem(saved.value, config) ? { ...told, score: carried(saved.value as FaultFile, told.score) } : told;
+  const text = statusReport({ stale, register, ledger: spend, last: last as LaneResult | null, history, config, current, month, keys,
     lastNote: note ?? (found && !found.sealed ? `Run ${found.ref.run}'s record was saved before records carried a seal.` : null), pending, unread });
   writeFileSync(file("status.md"), text);
   summary(text);

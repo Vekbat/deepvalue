@@ -52,7 +52,7 @@ describe("the saved requests", () => {
     const file = probeFile();
     expect(probeFileProblem(file, cfg)).toBeNull();
     expect(file.requests).toHaveLength(14);
-    expect(file.requests[0]!.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 6_980, output_config: { effort: "medium" } });
+    expect(file.requests[0]!.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 13_456, output_config: { effort: "medium" } });
     expect(file.faults[0]!.body).toMatchObject({ model: "gpt-6.3-astra", reasoning: { effort: "low" }, max_output_tokens: 4_000 });
     expect(file.faults.map((f) => f.kind)).toEqual([...Array(3).fill("obvious"), ...Array(5).fill("subtle")]);
   });
@@ -153,7 +153,7 @@ describe("the reserve", () => {
     const body = p.file!.faults[0]!.body as { instructions: string; input: string };
     expect(r.faults[0]).toBe(reviewCeiling(cfg.reviewer, body.instructions, body.input));
     // The answer forms are the slot memo's and the slot verdict's, not the older lane's.
-    expect(cfg.drafter.overheadTokens).toBe(2051);
+    expect(cfg.drafter.overheadTokens).toBe(2064);
     expect(cfg.reviewer.overheadTokens).toBe(1734);
   });
 
@@ -190,6 +190,17 @@ describe("the reserve", () => {
     for (const over of [{ monthToDate: 115 }, { config: probeSettings({ DEEPVALUE_MEMO_RUN_CAP_USD: "8" }) }, { monthToDate: null }, { attempt: 2 }, { byHand: false }, { keys: { anthropic: true, openai: false } }]) {
       expect(planned(over)).toMatchObject({ decision: "stop", allowance: null, file: null });
     }
+  });
+
+  it("is compared in whole cents: what is left to the cent is enough, and a cent less is not", () => {
+    const { dollars } = planned().allowance!;
+    // A month cap whose rest, as a fraction, falls just short of the dollars it stands for.
+    const cap = Array.from({ length: 1_000 }, (_, i) => 100 + i / 100).find((c) => c - +(c - dollars).toFixed(2) < dollars)!;
+    const spent = +(cap - dollars).toFixed(2);
+    expect(cap - spent).toBeLessThan(dollars);
+    const config = { ...cfg, monthCap: cap };
+    expect(planned({ config, monthToDate: spent })).toMatchObject({ decision: "go", allowance: { dollars } });
+    expect(planned({ config, monthToDate: +(spent + 0.01).toFixed(2) })).toMatchObject({ decision: "stop", allowance: null });
   });
 
   it("is told apart from the estimate, which gives the token counts it rests on", () => {
