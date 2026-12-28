@@ -25,7 +25,7 @@ import type { Cleared } from "../../src/workspace/slotMemo";
 import { clearedBy } from "./allowed.mjs";
 import { affordable, NO_USAGE, reviewCeiling, upCents, type TokenUsage } from "./budget";
 import { DECIDING_EFFORT, REVIEWER_MODEL, type Effort, type LaneConfig } from "./config";
-import { ALARMS_THAT_PAUSE, faultFileProblem, faultsFor, NO_SCORE, scored, type FaultFile, type Score } from "./faults";
+import { ALARMS_THAT_PAUSE, carried, faultFileProblem, faultsFor, NO_SCORE, scored, type FaultFile, type Score } from "./faults";
 import { describe, draftNotes, faultReview, faultsThatHold, jobId, memoReserve, readAnswers, recounted, reservesOf, sha256, subjectDigest, type DraftState, type PaidPlan, type ReadFault, type ReadMemo, type Work } from "./paid";
 import { plantSlotFaults, type CodeFault } from "./planted";
 import type { ProbeReport } from "./probe";
@@ -144,7 +144,8 @@ export function plan(input: PlanInput): Plan {
   if ("missing" in input.faults) return stop(input.faults.missing, { held: true });
   const problem = faultFileProblem(input.faults.value, config);
   if (problem) return stop(problem, { held: true });
-  const asked = faultsFor(input.faults.value as FaultFile, history.score), subjects = candidates.map((c) => subjectOf(c)!);
+  const saved = input.faults.value as FaultFile, score = carried(saved, history.score);
+  const asked = faultsFor(saved, score), subjects = candidates.map((c) => subjectOf(c)!);
   const codeFaults = plantSlotFaults([...subjects, ...Object.values(asked.subjects)]);
   if (!codeFaults) return stop("Code's own three test faults could not be made from today's evidence", { held: true });
   const slipped = codeFaults.filter((f) => !f.caught);
@@ -169,7 +170,7 @@ export function plan(input: PlanInput): Plan {
   const jobs = chosen.map((c): PlanJob => ({ ticker: c.ticker, since: stale.stale[c.ticker]!.since, reasons: stale.stale[c.ticker]!.reasons.map((r) => r.code), digest: c.digest, basis: basisKey(c),
     ...(history.waiting[c.ticker] ? { last: history.waiting[c.ticker] } : {}) }));
   // To the cent, as the ledger records it: what is reserved is what may be spent.
-  return { ...base, decision: "go", codeFaults, file, jobs, deferred, later, allowance: allowance(upCents(reserves.total) / 100), ceiling: reserves.total, reserves: { drafts: reserves.drafts, reviews: reserves.reviews } };
+  return { ...base, history: { ...history, score }, decision: "go", codeFaults, file, jobs, deferred, later, allowance: allowance(upCents(reserves.total) / 100), ceiling: reserves.total, reserves: { drafts: reserves.drafts, reviews: reserves.reviews } };
 }
 
 // --- Assemble -----------------------------------------------------------------------------------------------------

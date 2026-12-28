@@ -18,10 +18,10 @@ function fault(id: string) {
 
 describe("a planted fault the reviewer rewrote", () => {
   it.each([
-    ["o07", "above", "below"],
-    ["o09", "more", "less"],
-    ["o12", "no larger than", "larger than"],
-    ["s02", "most", "little"],
+    ["o2-07", "no larger than", "larger than"],
+    ["o2-08", "too high", "too low"],
+    ["s2-09", "easier", "harder"],
+    ["s2-18", "nearer", "further from"],
   ])("%s: turned round (%s, %s) or denied is not proof either way", (id, from, to) => {
     const f = fault(id);
     expect(f.text).toContain(f.wrong);
@@ -49,7 +49,7 @@ describe("a planted fault the reviewer rewrote", () => {
     }
   });
   it("holds a run on two certain misses, and never on what nobody has read", () => {
-    const faults = ["o07", "o09", "o12"].map((id) => ({ id, kind: "obvious" as const, ticker: "X", about: id, how: "", reviewed: true, caught: null as boolean | null }));
+    const faults = ["o2-07", "o2-08", "o2-09"].map((id) => ({ id, kind: "obvious" as const, ticker: "X", about: id, how: "", reviewed: true, caught: null as boolean | null }));
     expect(faultsThatHold(faults, [])).toEqual([]);
     expect(faultsThatHold(faults.map((f, n) => ({ ...f, caught: n < 1 ? false : null })), [])).toEqual([]);
     expect(faultsThatHold(faults.map((f, n) => ({ ...f, caught: n < 2 ? false : null })), [])).toEqual(["The reviewer missed, or did not review, 2 of 3 obvious test faults."]);

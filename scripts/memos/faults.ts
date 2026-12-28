@@ -2,8 +2,8 @@
 // MEMO LANE: THE REVIEWER'S TEST FAULTS, AND ITS SCORE
 // Every run has the reviewer read eight saved memos with one known fault each, mixed in with its own: three obvious ones,
 // which can hold the run (paid.ts, `faultsThatHold`), and five subtle ones, which make up its score. There are 12
-// obvious and 20 subtle, from the free test of Dec 22, 2026 (docs/memos.md, "Reviewer effort"), so four runs ask every
-// subtle one once and give one score out of 20. At low effort it caught all 20 there.
+// obvious and 20 subtle, remade on Dec 28, 2026 on memos written to the prompts of Dec 27 (docs/memos.md, "The
+// reviewer's test faults and its score"), so four runs ask every subtle one once and give one score out of 20.
 //
 //   the file    scripts/memos/faults.json: each company's evidence and each whole memo with its fault, with a digest.
 //               `npm run memos:probe -- faults <list.json>` writes it, free.
@@ -105,6 +105,10 @@ export function faultsFor(file: FaultFile, score: Score): Pick<Work, "subjects" 
   const faults = [...obvious.slice(turn * RUN_FAULTS.obvious, (turn + 1) * RUN_FAULTS.obvious), ...subtle.filter((f) => !Object.hasOwn(score.answers, f.id)).slice(0, RUN_FAULTS.subtle)];
   return { faults, subjects: Object.fromEntries(faults.map((f) => [f.subject, file.subjects[f.subject]!])) };
 }
+
+/** The score as a run on this file may add to it: an answer to a fault the file no longer holds counts for nothing. */
+export const carried = (file: FaultFile, score: Score): Score =>
+  ({ ...score, answers: Object.fromEntries(Object.entries(score.answers).filter(([id]) => file.faults.some((f) => f.kind === "subtle" && f.id === id))) });
 
 /** The score with a run's answers added. A review that never came back says nothing of the reviewer, so its fault is asked again. */
 export function scored(score: Score, faults: readonly ReadFault[]): Score {
