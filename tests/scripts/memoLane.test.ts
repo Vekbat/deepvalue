@@ -109,6 +109,17 @@ describe("memo lane: what a plan attempts", () => {
     expect(score).toEqual({ answers: {}, last: { caught: 20, missed: 0, unread: 0, of: 20, alarm: false }, alarms: 0 });
     expect(faultsFor(file, score).faults[0]!.id).toBe("obvious-1");
   });
+
+  it("starts the round again when the test faults were remade: answers to the old ones neither fill it nor alarm", () => {
+    let score: Score = { answers: { s01: false, s02: false, s03: false, s04: false, s05: null }, last: null, alarms: 0 };
+    for (let run = 1; run <= 4; run++) {
+      const planned = laneplan(["AAPL"], { history: { waiting: {}, score } }), asked = planned.file!.faults;
+      expect(asked.filter((f) => f.kind === "subtle"), `run ${run}`).toHaveLength(5);
+      score = scored(planned.history.score, asked.map((f) => ({ ...f, caught: true, how: "", reviewed: true })));
+      if (run < 4) expect(score, `run ${run}`).toMatchObject({ last: null, alarms: 0 });
+    }
+    expect(score).toEqual({ answers: {}, last: { caught: 20, missed: 0, unread: 0, of: 20, alarm: false }, alarms: 0 });
+  });
 });
 
 describe("memo lane: one company's problem never holds up the others", () => {
@@ -362,7 +373,7 @@ describe("memo lane: the reviewer's score", () => {
   it("asks the committed faults: 12 obvious and 20 subtle, each still standing in its own sentence of a memo that passes the checks", () => {
     const committed = JSON.parse(readFileSync(FAULTS_FILE, "utf8")) as FaultFile;
     expect(faultFileProblem(committed, config())).toBeNull();
-    expect(new Set(committed.faults.map((f) => f.ticker)).size).toBe(13);
+    expect(new Set(committed.faults.map((f) => f.ticker)).size).toBe(19);
     // At the limits the lane runs with, not only the test's.
     expect(laneplan(["AAPL"], { faults: { value: committed } }).decision).toBe("go");
     const moved = structuredClone(committed);
