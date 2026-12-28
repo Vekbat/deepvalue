@@ -934,6 +934,9 @@ function buildAtoms(kind: string, input: MemoFactsInput | null): MemoAtomsResult
   };
 }
 
+/** The warning about the figures themselves, where the other one doubts only a base DCF far from the price. */
+export const UNDER_REVIEW = "The model flags valuation reliability. The valuation depends on assumptions under review.";
+
 // Some default decisions leave the engine only as notes. Recognise the decision, never
 // copy its figures. Unknown variants remain in context with an explicit absence.
 function caveat(build: Build, fact: ModelFact): boolean {
@@ -948,7 +951,7 @@ function caveat(build: Build, fact: ModelFact): boolean {
     const ratio = results.dcf.base.impliedSharePrice / build.input.quote!.price;
     return say("reliability", lens.reviewKeepsLead && ratio > 0 && (ratio < 0.5 || ratio > 2)
       ? "The model flags valuation reliability. The base DCF is far from the share price and should be treated as a sensitivity check."
-      : "The model flags valuation reliability. The valuation depends on assumptions under review.");
+      : UNDER_REVIEW);
   }
   if (lens?.differentLens === note) return say("differentLens", "The company's business calls for a different valuation method from a standard operating DCF.");
   if (warn?.code === "debt-carried-forward") return say("debtEstimate", "Debt is carried forward from an earlier balance sheet, so current net debt is an estimate.");

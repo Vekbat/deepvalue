@@ -1,9 +1,10 @@
 // =============================================================================
 // MEMO LANE: THE REVIEWER'S TEST FAULTS, AND ITS SCORE
-// Every run has the reviewer read eight saved memos with one known fault each, mixed in with its own: three obvious ones,
-// which can hold the run (paid.ts, `faultsThatHold`), and five subtle ones, which make up its score. There are 12
-// obvious and 20 subtle, remade on Dec 28, 2026 on memos written to the prompts of Dec 27 (docs/memos.md, "The
-// reviewer's test faults and its score"), so four runs ask every subtle one once and give one score out of 20.
+// Every run has the reviewer read up to eight saved memos with one known fault each, mixed in with its own: three obvious
+// ones, which can hold the run (paid.ts, `faultsThatHold`), and up to five subtle ones, which make up its score. There
+// are 12 obvious and 20 subtle, remade on Dec 28, 2026 on memos written to the prompts of Dec 27 (docs/memos.md, "The
+// reviewer's test faults and its score"), so four runs whose answers all come back ask every subtle one once and give
+// one score out of 20.
 //
 //   the file    scripts/memos/faults.json: each company's evidence and each whole memo with its fault, with a digest.
 //               `npm run memos:probe -- faults <list.json>` writes it, free.
@@ -125,7 +126,7 @@ export function scored(score: Score, faults: readonly ReadFault[]): Score {
 export function scoreLine({ answers, last, alarms }: Score): string {
   const so = Object.values(answers), caught = so.filter((x) => x === true).length, unread = so.filter((x) => x === null).length;
   const now = so.length ? `This round so far: ${caught} caught of ${so.length} asked${unread ? `, ${unread} to be read by hand` : ""}, out of ${ALL_FAULTS.subtle}.` : "";
-  const full = last ? `Reviewer score: ${last.caught} of ${last.of} subtle test faults caught, ${last.missed} missed${last.unread ? `, ${last.unread} to be read by hand` : ""}.` : `No full reviewer score yet: it takes four runs.`;
+  const full = last ? `Reviewer score: ${last.caught} of ${last.of} subtle test faults caught, ${last.missed} missed${last.unread ? `, ${last.unread} to be read by hand` : ""}.` : `No full reviewer score yet: it takes at least four runs.`;
   const short = last ? closeCall(last) : "";
   const alarm = !last?.alarm ? "" : `**Reviewer alarm${alarms > 1 ? `, ${alarms} in a row` : ""}:** read every memo proposed this month by hand.${alarms >= ALARMS_THAT_PAUSE ? " The lane no longer starts after a data release: only a run started by hand goes ahead, until a full score without an alarm." : ""}`;
   return [full, short, alarm, now].filter(Boolean).join(" ");

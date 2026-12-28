@@ -192,6 +192,22 @@ describe("memo lane: the weekly status reads only a verified record of a run on 
     expect(forged.summary).toContain("The record of run 3000 could not be read or verified, so it is not used.");
     expect(forged.summary).not.toContain("THE MAIN RECORD.");
   }, 120_000);
+
+  it("counts the round as the next plan will: answers to test faults since replaced are not shown", () => {
+    const root = mkdtempSync(join(tmpdir(), "memo-status-")), gh = fakeGitHub(root);
+    const score = (answers: Record<string, boolean | null>) => ({ history: { waiting: {}, score: { answers, last: null, alarms: 0 } } });
+    writeFileSync(join(root, "stale.json"), JSON.stringify(staleList([])));
+    writeFileSync(join(root, "faults.json"), JSON.stringify(faultFile()));
+    const shown = (answers: Record<string, boolean | null>) => {
+      gh.runs([{ id: 3000, created: `${MONTH}-02T06:41:00Z`, artifacts: [resultArtifact(3000, 1)] }]);
+      gh.artifact(3000, "memo-result-3000-1", { "result.json": resultFor(3000, 1, [], score(answers)), "plan.json": { keys: { anthropic: true, openai: true } } });
+      const { out, summary } = runStep(mkdtempSync(join(tmpdir(), "memo-status-")), gh.bin, ["status"], { STALE_FILE: join(root, "stale.json"), MEMO_FAULTS_FILE: join(root, "faults.json") });
+      expect(out.status, out.stderr).toBe(0);
+      return summary;
+    };
+    expect(shown({ s01: null, s02: null })).not.toContain("This round so far");
+    expect(shown({ s01: null, "subtle-1": true })).toContain("This round so far: 1 caught of 1 asked, out of 20.");
+  }, 120_000);
 });
 
 describe("memo lane: the collect step", () => {

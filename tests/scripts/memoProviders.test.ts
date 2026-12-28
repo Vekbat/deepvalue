@@ -62,7 +62,7 @@ describe("memo lane: Anthropic batch drafter", () => {
     await batchDrafter(client, cfg.drafter, noWait).draft(jobs.slice(0, 2), new Date(Date.now() + 60_000));
     const request = calls.create[0]!.requests[0]!;
     expect(request.custom_id).toBe("m001-a1");
-    expect(request.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 6_980, system: "S",
+    expect(request.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 13_456, system: "S",
       output_config: { effort: "medium", format: { type: "json_schema", schema: SLOT_MEMO_FORM.schema } }, messages: [{ role: "user", content: "U m001-a1" }] });
     expect(request.params).not.toHaveProperty("fallbacks");
     expect(request.params).not.toHaveProperty("stream");

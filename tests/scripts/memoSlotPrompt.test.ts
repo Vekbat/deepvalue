@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { MEMO_SYSTEM } from "@/ai/memo";
+import { UNDER_REVIEW } from "@/workspace/memoAtoms";
 import { memoPrompt } from "@/workspace/memoRelations";
 import { shapeProblems } from "../../scripts/memos/checks";
 import { batchDrafter, type BatchClient } from "../../scripts/memos/providers/anthropic";
@@ -88,6 +89,26 @@ describe("the writer's request", () => {
     expect(told).toEqual(Object.keys(frozen).filter((ticker) => frozen[ticker]!.statements.some((s) => s.kind === "reliability")));
     expect(told.length).toBeGreaterThan(0);
     expect(told.length).toBeLessThan(Object.keys(frozen).length);
+  });
+
+  it("asks for a tentative side only where the assumptions themselves are under review, not where only the DCF is doubted", () => {
+    const told = (text: string) => draftJob("x", { ...subject, evidence: { ...AMAT, statements: AMAT.statements.map((s) => (s.kind === "reliability" ? { ...s, text } : s)) } }).user;
+    const doubted = AMAT.statements.find((s) => s.kind === "reliability")!.text;
+    expect(doubted).toContain("The base DCF is far from the share price");
+    expect(told(doubted)).not.toContain("calls your side tentative");
+    expect(told(UNDER_REVIEW)).toContain("The assumptions behind these figures are under review. The summary's second sentence says so in plain words and calls your side tentative.");
+    // The reviewer holds a memo to the same rule, in the statement's own words.
+    expect(UNDER_REVIEW).toContain("valuation depends on assumptions under review");
+    expect(SLOT_REVIEW_SYSTEM).toContain("If it says the valuation depends on assumptions under review, the summary says so and takes its side as tentative");
+  });
+
+  it("shows the writer the notes the reviewer judges by, and says nothing of notes where there are none", () => {
+    const user = draftJob("x", subject).user, { notes } = payload(reviewJob("x", subject, checkAnswer(subject, structuredClone(host))));
+    expect(AMAT.context.length).toBeGreaterThan(0);
+    expect(notes).toEqual(AMAT.context.map((note) => `${note.label}: ${note.text}`));
+    for (const note of notes) expect(user).toContain(note);
+    expect(user).toContain("Never cite, repeat or mention them.");
+    expect(draftJob("x", { ...subject, evidence: { ...AMAT, context: [] } }).user).not.toContain("The model's other notes");
   });
 
   it("is the lane's own: the site's prompt is not it, and carries no slots", () => {

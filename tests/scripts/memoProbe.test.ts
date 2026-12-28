@@ -52,7 +52,7 @@ describe("the saved requests", () => {
     const file = probeFile();
     expect(probeFileProblem(file, cfg)).toBeNull();
     expect(file.requests).toHaveLength(14);
-    expect(file.requests[0]!.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 6_980, output_config: { effort: "medium" } });
+    expect(file.requests[0]!.params).toMatchObject({ model: "claude-sonnet-5-6", max_tokens: 13_456, output_config: { effort: "medium" } });
     expect(file.faults[0]!.body).toMatchObject({ model: "gpt-6.3-astra", reasoning: { effort: "low" }, max_output_tokens: 4_000 });
     expect(file.faults.map((f) => f.kind)).toEqual([...Array(3).fill("obvious"), ...Array(5).fill("subtle")]);
   });
@@ -153,7 +153,7 @@ describe("the reserve", () => {
     const body = p.file!.faults[0]!.body as { instructions: string; input: string };
     expect(r.faults[0]).toBe(reviewCeiling(cfg.reviewer, body.instructions, body.input));
     // The answer forms are the slot memo's and the slot verdict's, not the older lane's.
-    expect(cfg.drafter.overheadTokens).toBe(2051);
+    expect(cfg.drafter.overheadTokens).toBe(2064);
     expect(cfg.reviewer.overheadTokens).toBe(1734);
   });
 
