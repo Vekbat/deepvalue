@@ -861,7 +861,12 @@ async function leavingReads(browser, mobile) {
       window.fetch = (input, init) => {
         const promise = native(input, init);
         const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-        const entry = { detail: /\/api\/terminal\?.*detail=1/.test(href), signal: init?.signal ?? null, settled: false };
+        const entry = {
+          detail: /\/api\/terminal\?.*detail=1/.test(href),
+          stamp: /\/api\/market-status$/.test(href),
+          signal: init?.signal ?? null,
+          settled: false,
+        };
         reads.push(entry);
         const done = () => (entry.settled = true);
         promise.then(done, done);
@@ -876,9 +881,13 @@ async function leavingReads(browser, mobile) {
         sessionStorage.setItem("dv-check:leaving", JSON.stringify(log));
       });
       let quietSince = null;
-      // True once the page has loaded and, for 300 ms, no read but a detail read has been in flight.
+      // True once the page has loaded and, for 300 ms, no read but a detail read has been in flight. A page that shows the
+      // market date (the home page) checks it once React takes over, which can come more than 300 ms after the load on a
+      // slow machine. Wait for that read too: one that starts as the page is left cannot be cancelled in time.
       const quiet = () => {
-        if (document.readyState !== "complete" || reads.some((r) => !r.detail && !r.settled)) quietSince = null;
+        const inFlight = reads.some((r) => !r.detail && !r.settled);
+        const starting = document.querySelector(".market-stamp") !== null && !reads.some((r) => r.stamp && r.settled);
+        if (document.readyState !== "complete" || inFlight || starting) quietSince = null;
         else quietSince ??= performance.now();
         return quietSince !== null && performance.now() - quietSince > 300;
       };
