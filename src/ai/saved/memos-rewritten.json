@@ -1,4 +1,318 @@
 {
+ "A": {
+  "digest": "90ee7c4e2a00adf1d509e6872173a5f95806c650cdce3e9655b40c63b489d042",
+  "savedOn": "2026-12-28",
+  "model": "Claude Sonnet 5.6",
+  "reviewedBy": "Astra 6.3",
+  "reviewDigest": "0afdeb8739533cce9a8aeea6068516829daaa98d6fb0a3225efb1cda515134c8",
+  "evidence": "[\"A\",[[\"Industry\",\"Laboratory analytical instruments\"],[\"Revenue, LTM Oct 2026\",\"$7,551 million\"],[\"EBITDA, LTM Oct 2026\",\"$1,978 million\"],[\"EBITDA margin, LTM Oct 2026\",\"26.2%\"],[\"Net income, LTM Oct 2026\",\"$1,457 million\"],[\"Net debt plus noncontrolling interests and preferred stock, latest balance sheet\",\"$1,674 million\"],[\"Share price, Dec 24, 2026\",\"$185.35\"],[\"Caveat on valuation reliability\",\"The headline ($80.38 a share) is 0.43x the share price, outside 0.5x to 2x: market value is 27x EBITDA against the DCF's 12x: the price holds growth beyond a five-year forecast fading to 2.5%.\"],[\"DCF value per share, downside case\",\"$66.18\"],[\"DCF value per share, base case\",\"$80.38\"],[\"DCF value per share, upside case\",\"$96.49\"],[\"DCF enterprise value, base case\",\"$24,491 million\"],[\"DCF discount rate (WACC)\",\"8.82%\"],[\"DCF terminal growth rate\",\"2.50%\"],[\"DCF exit multiple of EBITDA\",\"17.0x\"],[\"DCF terminal value method\",\"perpetuity growth\"],[\"Share of DCF enterprise value that is terminal value, base case\",\"77%\"],[\"DCF projection horizon\",\"5 years\"],[\"Projected revenue growth, first year, base case\",\"2.5%\"],[\"Projected revenue growth, final year, base case\",\"3.0%\"],[\"Projected EBITDA margin, first year, base case\",\"26.5%\"],[\"Compound annual revenue growth over the forecast, base case\",\"2.7%\"],[\"Capital spending as a share of revenue, first year, base case\",\"5.5%\"],[\"Projected EBITDA margin, final year, base case\",\"26.5%\"],[\"Unlevered free cash flow, first year, base case\",\"$1,343 million\"],[\"Unlevered free cash flow, final year, base case\",\"$1,495 million\"],[\"DCF value per share with WACC one percentage point lower\",\"$96.56\"],[\"DCF value per share with WACC one percentage point higher\",\"$68.64\"],[\"Yearly revenue growth the share price implies, on the DCF's other assumptions\",\"22.5%\"],[\"Buyout return to the sponsor (IRR), downside case\",\"(17.9%)\"],[\"Buyout return to the sponsor (IRR), base case\",\"(12.2%)\"],[\"Buyout return to the sponsor (IRR), upside case\",\"(7.0%)\"],[\"Buyout multiple of money, base case\",\"0.52x\"],[\"Buyout entry multiple of EBITDA\",\"35.4x\"],[\"Buyout exit multiple of EBITDA, base case\",\"17.0x\"],[\"Buyout holding period\",\"5 years\"],[\"Price per share a sponsor could pay for a 20% yearly return, base case\",\"$70.68\"],[\"Price per share a sponsor could pay for a 25% yearly return, base case\",\"$62.33\"],[\"Trading comparables: peers\",\"Waters, Mettler Toledo, Thermo Fisher Scientific, Danaher, Revvity\"],[\"Peers' median EV / Revenue\",\"7.4x\"],[\"Value per share on peers' EV / Revenue, lower to upper quartile\",\"$173.06 to $219.88\"],[\"Value per share on peers' median EV / Revenue\",\"$191.63\"],[\"Peers' median EV / EBITDA\",\"25.8x\"],[\"Value per share on peers' EV / EBITDA, lower to upper quartile\",\"$161.53 to $176.56\"],[\"Value per share on peers' median EV / EBITDA\",\"$174.04\"],[\"Peers' median EV / EBIT\",\"36.0x\"],[\"Value per share on peers' EV / EBIT, lower to upper quartile\",\"$208.15 to $242.84\"],[\"Value per share on peers' median EV / EBIT\",\"$210.25\"],[\"Peers' median P / E\",\"39.1x\"],[\"Value per share on peers' P / E, lower to upper quartile\",\"$196.96 to $359.81\"],[\"Value per share on peers' median P / E\",\"$200.69\"],[\"Precedent transactions: eligible deals\",\"23\"],[\"Precedent methodology\",\"Library outcomes · 23 completed, 0 excluded. Only completed library acquisitions enter the valuation, using terms at announcement.\"],[\"Precedent methodology\",\"EV / EBITDA: 2 of 23 deals are above 35x and are left out as not meaningful.\"],[\"Deals' median EV / Revenue\",\"2.6x\"],[\"Value per share on deals' EV / Revenue, lower to upper quartile\",\"$40.56 to $115.48\"],[\"Deals' median EV / EBITDA\",\"14.8x\"],[\"Value per share on deals' EV / EBITDA, lower to upper quartile\",\"$82.62 to $133.30\"],[\"Deals' median Offer premium\",\"45%\"],[\"Value per share on deals' Offer premium, lower to upper quartile\",\"$237.25 to $287.29\"],[\"Caveat\",\"The present value of cash flows beyond the explicit forecast accounts for most of enterprise value. Test the discount rate and the selected terminal assumptions.\"]]]",
+  "memo": {
+   "headline": "Agilent's share price sits within its value range on peers' quartile EV / Revenue",
+   "summary": "We side with the share price of $185.35 over the base-case DCF value of $80.38 a share. The share price is inside the range from the value per share on the peers' lower quartile EV / Revenue, $173.06, to the value per share on the peers' upper quartile EV / Revenue, $219.88. Against us, the share price is above both ranges of value per share on the deals' quartile multiples.",
+   "sections": [
+    {
+     "heading": "Value on peers' EV / Revenue",
+     "paragraphs": [
+      "We anchor on the share price because the peers' quartile range on EV / Revenue contains it. EV / Revenue applies to sales without a separate margin input. The peers are Waters, Mettler Toledo, Thermo Fisher Scientific, Danaher and Revvity.",
+      "The share price, $185.35, is below the value per share on the peers' median EV / Revenue, $191.63. We do not treat that median value as enough to move us higher, since the quartiles of the same peer multiple still take in the current price."
+     ]
+    },
+    {
+     "heading": "Peer values on earnings multiples",
+     "paragraphs": [
+      "The share price is below the range from the value per share on the peers' lower quartile P / E, $196.96, to the value per share on the peers' upper quartile P / E, $359.81. It is also below the range of values per share on the peers' quartile EV / EBIT.",
+      "On EV / EBITDA, the share price is above the range from the value per share on the peers' lower quartile EV / EBITDA, $161.53, to the value per share on the peers' upper quartile EV / EBITDA, $176.56. We therefore see no single direction in the peers' earnings multiples."
+     ]
+    },
+    {
+     "heading": "The DCF and the implied margin",
+     "paragraphs": [
+      "The objection is that the share price is above all three DCF values per share, in the downside, base and upside cases. With the other assumptions held, the EBITDA margin the share price implies is 53.5% in every forecast year, well above the last twelve months' EBITDA margin of 26.2%.",
+      "The DCF discounts forecast free cash flows and terminal value, and terminal value is more than three quarters of the base-case DCF enterprise value. We weigh the objection against the peer revenue range and do not move to a DCF value. A WACC one percentage point lower takes the base DCF from $80.38 to $96.56, closing 15% of the gap to the share price of $185.35."
+     ]
+    },
+    {
+     "heading": "Precedent deals and sponsor prices",
+     "paragraphs": [
+      "The share price is also above both base-case prices per share a sponsor could pay, at the minimum and demanding annual return targets. A sponsor's buyout price measures what a sponsor could pay for a target return, so we do not adopt it as our value.",
+      "The deal ranges sit on the other side of our view from the peers' P / E range. We keep to the peers, whose multiples the standard operating model uses as a cross-check on its DCF. Watch year-over-year revenue growth. It was 8.7% for LTM Oct 2026. The base DCF assumes 2.5% for its first forecast year, a different period from the next filing's trailing twelve months."
+     ]
+    }
+   ],
+   "caveats": [
+    "The model flags valuation reliability. The base DCF is far from the share price and should be treated as a sensitivity check.",
+    "2 of the 23 deals have an EV / EBITDA above 35.0x and are left out of that multiple as not meaningful."
+   ]
+  },
+  "basis": {
+   "digest": "90ee7c4e2a00adf1d509e6872173a5f95806c650cdce3e9655b40c63b489d042",
+   "cik": "0001090872",
+   "company": "Agilent Technologies",
+   "kind": "operating",
+   "method": "dcf",
+   "multiple": "evEbitda",
+   "report": {
+    "form": "10-K",
+    "accession": "0001090872-26-000108",
+    "filed": "2026-12-21"
+   },
+   "transaction": null
+  },
+  "slots": {
+   "keyed": {
+    "evidence": "1c7b74be1a53ce4e",
+    "headline": "Agilent's share price sits within its value range on peers' quartile EV / Revenue",
+    "summary": "We side with the share price of {market.price} over the base-case DCF value of {dcf.value.base} a share. The share price is inside the range from the value per share on the peers' lower quartile EV / Revenue, {peers.evRevenue.value.low}, to the value per share on the peers' upper quartile EV / Revenue, {peers.evRevenue.value.high} [[range:market.price:peers.evRevenue.value]]. Against us, the share price is above both ranges of value per share on the deals' quartile multiples [[group:deal-ranges:above]].",
+    "sections": [
+     {
+      "heading": "Value on peers' EV / Revenue",
+      "paragraphs": [
+       "We anchor on the share price because the peers' quartile range on EV / Revenue contains it. EV / Revenue applies to sales without a separate margin input. The peers are Waters, Mettler Toledo, Thermo Fisher Scientific, Danaher and Revvity [[statement.peers]].",
+       "The share price, {market.price}, is below the value per share on the peers' median EV / Revenue, {peers.evRevenue.value.median} [[compare:market.price:peers.evRevenue.value.median]]. We do not treat that median value as enough to move us higher, since the quartiles of the same peer multiple still take in the current price."
+      ]
+     },
+     {
+      "heading": "Peer values on earnings multiples",
+      "paragraphs": [
+       "The share price is below the range from the value per share on the peers' lower quartile P / E, {peers.priceEarnings.value.low}, to the value per share on the peers' upper quartile P / E, {peers.priceEarnings.value.high} [[range:market.price:peers.priceEarnings.value]]. It is also below the range of values per share on the peers' quartile EV / EBIT [[range:market.price:peers.evEbit.value]].",
+       "On EV / EBITDA, the share price is above the range from the value per share on the peers' lower quartile EV / EBITDA, {peers.evEbitda.value.low}, to the value per share on the peers' upper quartile EV / EBITDA, {peers.evEbitda.value.high} [[range:market.price:peers.evEbitda.value]]. We therefore see no single direction in the peers' earnings multiples."
+      ]
+     },
+     {
+      "heading": "The DCF and the implied margin",
+      "paragraphs": [
+       "The objection is that the share price is above all three DCF values per share, in the downside, base and upside cases [[group:dcf-cases:above]]. With the other assumptions held, the EBITDA margin the share price implies is {dcf.implied.margin} in every forecast year, well above the last twelve months' EBITDA margin of {company.ebitdaMargin} [[compare:dcf.implied.margin:company.ebitdaMargin]].",
+       "The DCF discounts forecast free cash flows and terminal value, and terminal value is more than three quarters of the base-case DCF enterprise value [[terminal-share:dcf.terminalShare]]. We weigh the objection against the peer revenue range and do not move to a DCF value. [[wacc-gap:market.price:dcf.value.base]]."
+      ]
+     },
+     {
+      "heading": "Precedent deals and sponsor prices",
+      "paragraphs": [
+       "The share price is also above both base-case prices per share a sponsor could pay, at the minimum and demanding annual return targets [[group:sponsor-prices:above]]. A sponsor's buyout price measures what a sponsor could pay for a target return, so we do not adopt it as our value.",
+       "The deal ranges sit on the other side of our view from the peers' P / E range. We keep to the peers, whose multiples the standard operating model uses as a cross-check on its DCF [[statement.lead]]. [[watch.growth]]."
+      ]
+     }
+    ],
+    "caveats": [
+     "[[statement.reliability]]",
+     "[[statement.dealsNotMeaningful]]"
+    ]
+   },
+   "text": {
+    "headline": "Agilent's share price sits within its value range on peers' quartile EV / Revenue",
+    "summary": "We side with the share price of {market.price} over the base-case DCF value of {dcf.value.base} a share. The share price is inside the range from the value per share on the peers' lower quartile EV / Revenue, {peers.evRevenue.value.low}, to the value per share on the peers' upper quartile EV / Revenue, {peers.evRevenue.value.high}. Against us, the share price is above both ranges of value per share on the deals' quartile multiples.",
+    "sections": [
+     {
+      "heading": "Value on peers' EV / Revenue",
+      "paragraphs": [
+       "We anchor on the share price because the peers' quartile range on EV / Revenue contains it. EV / Revenue applies to sales without a separate margin input. The peers are Waters, Mettler Toledo, Thermo Fisher Scientific, Danaher and Revvity.",
+       "The share price, {market.price}, is below the value per share on the peers' median EV / Revenue, {peers.evRevenue.value.median}. We do not treat that median value as enough to move us higher, since the quartiles of the same peer multiple still take in the current price."
+      ]
+     },
+     {
+      "heading": "Peer values on earnings multiples",
+      "paragraphs": [
+       "The share price is below the range from the value per share on the peers' lower quartile P / E, {peers.priceEarnings.value.low}, to the value per share on the peers' upper quartile P / E, {peers.priceEarnings.value.high}. It is also below the range of values per share on the peers' quartile EV / EBIT.",
+       "On EV / EBITDA, the share price is above the range from the value per share on the peers' lower quartile EV / EBITDA, {peers.evEbitda.value.low}, to the value per share on the peers' upper quartile EV / EBITDA, {peers.evEbitda.value.high}. We therefore see no single direction in the peers' earnings multiples."
+      ]
+     },
+     {
+      "heading": "The DCF and the implied margin",
+      "paragraphs": [
+       "The objection is that the share price is above all three DCF values per share, in the downside, base and upside cases. With the other assumptions held, the EBITDA margin the share price implies is {dcf.implied.margin} in every forecast year, well above the last twelve months' EBITDA margin of {company.ebitdaMargin}.",
+       "The DCF discounts forecast free cash flows and terminal value, and terminal value is more than three quarters of the base-case DCF enterprise value. We weigh the objection against the peer revenue range and do not move to a DCF value. A WACC one percentage point lower takes the base DCF from {dcf.value.base} to {dcf.value.waccLower}, closing {dcf.waccGap.closed} of the gap to the share price of {market.price}."
+      ]
+     },
+     {
+      "heading": "Precedent deals and sponsor prices",
+      "paragraphs": [
+       "The share price is also above both base-case prices per share a sponsor could pay, at the minimum and demanding annual return targets. A sponsor's buyout price measures what a sponsor could pay for a target return, so we do not adopt it as our value.",
+       "The deal ranges sit on the other side of our view from the peers' P / E range. We keep to the peers, whose multiples the standard operating model uses as a cross-check on its DCF. Watch year-over-year revenue growth. It was {company.revenueGrowth} for {company.period}. The base DCF assumes {dcf.growth.first} for its first forecast year, a different period from the next filing's trailing twelve months."
+      ]
+     }
+    ],
+    "caveats": [
+     "The model flags valuation reliability. The base DCF is far from the share price and should be treated as a sensitivity check.",
+     "{deals.evEbitda.notMeaningful} of the {deals.eligible} deals have an EV / EBITDA above {deals.evEbitda.meaningfulCap} and are left out of that multiple as not meaningful."
+    ]
+   },
+   "figures": {
+    "market.price": {
+     "label": "Share price, Dec 24, 2026",
+     "text": "$185.35",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "market",
+      "source": "Yahoo Finance",
+      "asOf": "2026-12-24"
+     }
+    },
+    "dcf.value.base": {
+     "label": "DCF value per share, base case",
+     "text": "$80.38",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the base case. See the DCF tab."
+     }
+    },
+    "peers.evRevenue.value.low": {
+     "label": "Value per share on peers' EV / Revenue, lower to upper quartile, lower end",
+     "text": "$173.06",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' lower and upper quartile EV / Revenue, applied to this company's figures. See the Comps tab."
+     }
+    },
+    "peers.evRevenue.value.high": {
+     "label": "Value per share on peers' EV / Revenue, lower to upper quartile, upper end",
+     "text": "$219.88",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' lower and upper quartile EV / Revenue, applied to this company's figures. See the Comps tab."
+     }
+    },
+    "peers.evRevenue.value.median": {
+     "label": "Value per share on peers' median EV / Revenue",
+     "text": "$191.63",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' median EV / Revenue, applied to this company's figures."
+     }
+    },
+    "peers.priceEarnings.value.low": {
+     "label": "Value per share on peers' P / E, lower to upper quartile, lower end",
+     "text": "$196.96",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' lower and upper quartile P / E, applied to this company's figures. See the Comps tab."
+     }
+    },
+    "peers.priceEarnings.value.high": {
+     "label": "Value per share on peers' P / E, lower to upper quartile, upper end",
+     "text": "$359.81",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' lower and upper quartile P / E, applied to this company's figures. See the Comps tab."
+     }
+    },
+    "peers.evEbitda.value.low": {
+     "label": "Value per share on peers' EV / EBITDA, lower to upper quartile, lower end",
+     "text": "$161.53",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' lower and upper quartile EV / EBITDA, applied to this company's figures. See the Comps tab."
+     }
+    },
+    "peers.evEbitda.value.high": {
+     "label": "Value per share on peers' EV / EBITDA, lower to upper quartile, upper end",
+     "text": "$176.56",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' lower and upper quartile EV / EBITDA, applied to this company's figures. See the Comps tab."
+     }
+    },
+    "dcf.implied.margin": {
+     "label": "EBITDA margin the share price implies, held in every projected year, on the DCF's other assumptions",
+     "text": "53.5%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The single EBITDA margin, the same in every projected year, at which the base-case DCF value equals the share price, found by search from −50% to 95%. See the DCF tab."
+     }
+    },
+    "company.ebitdaMargin": {
+     "label": "EBITDA margin, LTM Oct 2026",
+     "text": "26.2%",
+     "period": "LTM Oct 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "EBITDA ÷ revenue."
+     }
+    },
+    "dcf.value.waccLower": {
+     "label": "DCF value per share with WACC one percentage point lower",
+     "text": "$96.56",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Reprice the base cash flows and terminal value at 7.82% WACC. Hold operations, terminal assumptions and net claims fixed."
+     }
+    },
+    "dcf.waccGap.closed": {
+     "label": "Share of the gap closed by a one-point WACC change",
+     "text": "15%",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "derived",
+      "formula": "DCF price movement in cents divided by original gap in cents."
+     }
+    },
+    "company.revenueGrowth": {
+     "label": "Trailing revenue growth year over year",
+     "text": "8.7%",
+     "period": "LTM Oct 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "Four quarters through 2026-10-31 divided by four quarters through 2025-10-31, less one."
+     }
+    },
+    "company.period": {
+     "label": "Period the reported figures cover",
+     "text": "LTM Oct 2026",
+     "period": "LTM Oct 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "The latest income statement's period, ending 2026-10-31, as the Financials tab labels it."
+     }
+    },
+    "dcf.growth.first": {
+     "label": "Projected revenue growth, first year, base case",
+     "text": "2.5%",
+     "period": "forecast year one",
+     "source": {
+      "kind": "input",
+      "basis": "An operating assumption, shared by the DCF and the buyout."
+     }
+    },
+    "deals.evEbitda.notMeaningful": {
+     "label": "Deals left out of EV / EBITDA as not meaningful",
+     "text": "2",
+     "period": "deal library",
+     "source": {
+      "kind": "derived",
+      "formula": "As the precedent methodology note states it: \"EV / EBITDA: 2 of 23 deals are above 35x and are left out as not meaningful.\"."
+     }
+    },
+    "deals.eligible": {
+     "label": "Precedent transactions: eligible deals",
+     "text": "23",
+     "period": "deal library",
+     "source": {
+      "kind": "entry",
+      "note": "Completed library acquisitions and separately entered analyst terms on the Precedents tab."
+     }
+    },
+    "deals.evEbitda.meaningfulCap": {
+     "label": "EV / EBITDA above which a deal's multiple is not meaningful",
+     "text": "35.0x",
+     "period": "deal library",
+     "source": {
+      "kind": "derived",
+      "formula": "As the precedent methodology note states it: \"EV / EBITDA: 2 of 23 deals are above 35x and are left out as not meaningful.\"."
+     }
+    }
+   },
+   "written": "799d49ac0f94e7083b9a372dd431f713a2e9a37a32c49b0a76e85fe56548710c"
+  }
+ },
  "ABBV": {
   "digest": "545dcf107b403715b8a10527b952ef302c0494f269d187ad21456b4af0a63b0f",
   "savedOn": "2026-12-28",
@@ -24542,6 +24856,356 @@
    "written": "cef0ab36ac6192f03b792074c22e36d6e55fb4b764bdb7233f14e4a9a4dd8ed8"
   }
  },
+ "PNR": {
+  "digest": "2bfa736752f97df91d267ac991e6376aaac36b4a5c8281bc102875e50fd2881f",
+  "savedOn": "2026-12-28",
+  "model": "Claude Sonnet 5.6",
+  "reviewedBy": "Astra 6.3",
+  "reviewDigest": "52973d011f62eb16f8f9731b190b7ccc64dc5c62e938b4d4f0aa0f1a870faab4",
+  "evidence": "[\"PNR\",[[\"Industry\",\"Special industry machinery (no metalworking machinery)\"],[\"Revenue, LTM Sep 2026\",\"$3,966 million\"],[\"EBITDA, LTM Sep 2026\",\"$969 million\"],[\"EBITDA margin, LTM Sep 2026\",\"24.4%\"],[\"Net income, LTM Sep 2026\",\"$612 million\"],[\"Net debt plus noncontrolling interests and preferred stock, latest balance sheet\",\"$1,410 million\"],[\"Share price, Dec 24, 2026\",\"$66.57\"],[\"DCF value per share, downside case\",\"$58.01\"],[\"DCF value per share, base case\",\"$71.28\"],[\"DCF value per share, upside case\",\"$86.34\"],[\"DCF enterprise value, base case\",\"$12,803 million\"],[\"DCF discount rate (WACC)\",\"8.76%\"],[\"DCF terminal growth rate\",\"2.50%\"],[\"DCF exit multiple of EBITDA\",\"16.2x\"],[\"DCF terminal value method\",\"perpetuity growth\"],[\"Share of DCF enterprise value that is terminal value, base case\",\"75%\"],[\"DCF projection horizon\",\"5 years\"],[\"Projected revenue growth, first year, base case\",\"2.6%\"],[\"Projected revenue growth, final year, base case\",\"3.0%\"],[\"Projected EBITDA margin, first year, base case\",\"24.4%\"],[\"Compound annual revenue growth over the forecast, base case\",\"2.8%\"],[\"Capital spending as a share of revenue, first year, base case\",\"1.8%\"],[\"Projected EBITDA margin, final year, base case\",\"23.5%\"],[\"Unlevered free cash flow, first year, base case\",\"$778 million\"],[\"Unlevered free cash flow, final year, base case\",\"$835 million\"],[\"DCF value per share with WACC one percentage point lower\",\"$86.06\"],[\"DCF value per share with WACC one percentage point higher\",\"$60.57\"],[\"Yearly revenue growth the share price implies, on the DCF's other assumptions\",\"1.4%\"],[\"Buyout return to the sponsor (IRR), downside case\",\"(2.6%)\"],[\"Buyout return to the sponsor (IRR), base case\",\"5.4%\"],[\"Buyout return to the sponsor (IRR), upside case\",\"12.6%\"],[\"Buyout multiple of money, base case\",\"1.30x\"],[\"Buyout entry multiple of EBITDA\",\"15.8x\"],[\"Buyout exit multiple of EBITDA, base case\",\"15.8x\"],[\"Buyout holding period\",\"5 years\"],[\"Price per share a sponsor could pay for a 20% yearly return, base case\",\"$56.80\"],[\"Price per share a sponsor could pay for a 25% yearly return, base case\",\"$50.75\"],[\"Trading comparables: peers\",\"Xylem, A. O. Smith, IDEX, Ingersoll Rand, Dover\"],[\"Peers' median EV / Revenue\",\"3.2x\"],[\"Value per share on peers' EV / Revenue, lower to upper quartile\",\"$60.47 to $103.24\"],[\"Value per share on peers' median EV / Revenue\",\"$71.22\"],[\"Peers' median EV / EBITDA\",\"14.1x\"],[\"Value per share on peers' EV / EBITDA, lower to upper quartile\",\"$67.22 to $99.33\"],[\"Value per share on peers' median EV / EBITDA\",\"$76.67\"],[\"Peers' median EV / EBIT\",\"17.6x\"],[\"Value per share on peers' EV / EBIT, lower to upper quartile\",\"$83.23 to $114.46\"],[\"Value per share on peers' median EV / EBIT\",\"$84.56\"],[\"Peers' median P / E\",\"22.4x\"],[\"Value per share on peers' P / E, lower to upper quartile\",\"$79.97 to $90.71\"],[\"Value per share on peers' median P / E\",\"$85.71\"],[\"Precedent transactions: eligible deals\",\"19\"],[\"Precedent methodology\",\"Library outcomes · 19 completed, 1 excluded. Only completed library acquisitions enter the valuation, using terms at announcement.\"],[\"Precedent methodology\",\"For comparison only · All 20 library announcements, including excluded offers, have median EV / EBITDA 11.19× (n=18) and offer premium 39.30% (n=11).\"],[\"Deals' median EV / Revenue\",\"1.7x\"],[\"Value per share on deals' EV / Revenue, lower to upper quartile\",\"$22.36 to $52.99\"],[\"Deals' median EV / EBITDA\",\"11.7x\"],[\"Value per share on deals' EV / EBITDA, lower to upper quartile\",\"$50.01 to $93.38\"],[\"Deals' median Offer premium\",\"39%\"],[\"Value per share on deals' Offer premium, lower to upper quartile\",\"$86.61 to $104.85\"],[\"Data note\",\"Interest expense is reported net of interest income, so the figure shown understates gross interest expense.\"],[\"Note on the starting assumptions\",\"Margins start at the last twelve months' (EBITDA 24.4% of revenue) and move in equal steps to the 3-year average (23.5%) by the final year: the business as it stands now, reverting to its record.\"],[\"Caveat\",\"The present value of cash flows beyond the explicit forecast accounts for most of enterprise value. Test the discount rate and the selected terminal assumptions.\"]]]",
+  "memo": {
+   "headline": "Pentair's price implies an EBITDA margin below its three-year average",
+   "summary": "We side with the base-case DCF value per share of $71.28 over the share price of $66.57. With the other assumptions held, the price implies an EBITDA margin of 22.3% in every forecast year, below the three-year average EBITDA margin of 23.5%. Against us, the share price is well above the base-case price per share a sponsor could pay for a 25.0% yearly return, $50.75.",
+   "sections": [
+    {
+     "heading": "The implied EBITDA margin",
+     "paragraphs": [
+      "We judge the implied margin of 22.3% too low to accept. It is below the three-year average EBITDA margin of 23.5%. It is also below the last twelve months' EBITDA margin of 24.4%. We take this as support for a value above the price.",
+      "The base case's final-year EBITDA margin, 23.5%, is below the last twelve months' EBITDA margin of 24.4%. The implied margin is lower still than that final-year forecast. It is also below the base case's average EBITDA margin over the forecast, 24.0%."
+     ]
+    },
+    {
+     "heading": "Value on the peers' median multiples",
+     "paragraphs": [
+      "The share price of $66.57 is below all four values per share on the peers' median multiples. The peers are Xylem, A. O. Smith, IDEX, Ingersoll Rand and Dover. It is below the value per share on the peers' median EV / EBITDA, $76.67.",
+      "The base-case DCF value per share of $71.28 is also below the value per share on the peers' median EV / EBITDA. We still side with the DCF value, because the DCF discounts forecast free cash flows and terminal value. Peer and precedent multiples do not model the forecast year by year."
+     ]
+    },
+    {
+     "heading": "Sponsor prices and precedent deal values",
+     "paragraphs": [
+      "The share price is well above the base-case price per share a sponsor could pay for a 25.0% yearly return, $50.75. It is also above the base-case price for a 20.0% yearly return, $56.80. A sponsor's buyout price measures what a sponsor could pay for a target return.",
+      "The share price is also well above the range of values per share on the deals' lower to upper quartile EV / Revenue, $22.36 to $52.99. We give that range little weight, because EV / Revenue applies to sales without a separate margin input."
+     ]
+    },
+    {
+     "heading": "DCF cases and revenue growth",
+     "paragraphs": [
+      "The yearly revenue growth the share price implies, 1.4%, is below the base case's compound annual revenue growth over the forecast, 2.8%. It is also below the base case's first-year revenue growth of 2.6%. The share price is below the base-case DCF value per share.",
+      "The downside-case DCF value per share of $58.01 is below the share price, while the upside-case DCF value per share of $86.34 is above it. A WACC one percentage point higher takes the base DCF from $71.28 to $60.57, crossing the share price of $66.57. We still side with the base case because we judge the implied margin too low. Watch year-over-year revenue growth. It was (3.9%) for LTM Sep 2026. The base DCF assumes 2.6% for its first forecast year, a different period from the next filing's trailing twelve months."
+     ]
+    }
+   ],
+   "caveats": [
+    "The base case starts the EBITDA margin at the trailing level of 24.4% and moves it in equal steps to the three-year average of 23.5% by the final year.",
+    "Terminal value is 75% of the base-case DCF enterprise value."
+   ]
+  },
+  "basis": {
+   "digest": "2bfa736752f97df91d267ac991e6376aaac36b4a5c8281bc102875e50fd2881f",
+   "cik": "0000077360",
+   "company": "Pentair",
+   "kind": "operating",
+   "method": "dcf",
+   "multiple": "evEbitda",
+   "report": {
+    "form": "10-Q",
+    "accession": "0000077360-26-000058",
+    "filed": "2026-10-27"
+   },
+   "transaction": null
+  },
+  "slots": {
+   "keyed": {
+    "evidence": "ee62c4f52227aec9",
+    "headline": "Pentair's price implies an EBITDA margin below its three-year average",
+    "summary": "We side with the base-case DCF value per share of {dcf.value.base} over the share price of {market.price}. With the other assumptions held, the price implies an EBITDA margin of {dcf.implied.margin} in every forecast year, below the three-year average EBITDA margin of {history.margin.average} [[compare:dcf.implied.margin:history.margin.average]]. Against us, the share price is well above the base-case price per share a sponsor could pay for a {lbo.targetReturn.demanding} yearly return, {lbo.sponsorPrice.demanding} [[compare:market.price:lbo.sponsorPrice.demanding]].",
+    "sections": [
+     {
+      "heading": "The implied EBITDA margin",
+      "paragraphs": [
+       "We judge the implied margin of {dcf.implied.margin} too low to accept. It is below the three-year average EBITDA margin of {history.margin.average} [[compare:dcf.implied.margin:history.margin.average]]. It is also below the last twelve months' EBITDA margin of {company.ebitdaMargin} [[compare:dcf.implied.margin:company.ebitdaMargin]]. We take this as support for a value above the price.",
+       "The base case's final-year EBITDA margin, {dcf.margin.final}, is below the last twelve months' EBITDA margin of {company.ebitdaMargin} [[compare:dcf.margin.final:company.ebitdaMargin]]. The implied margin is lower still than that final-year forecast [[compare:dcf.implied.margin:dcf.margin.final]]. It is also below the base case's average EBITDA margin over the forecast, {dcf.margin.average} [[compare:dcf.implied.margin:dcf.margin.average]]."
+      ]
+     },
+     {
+      "heading": "Value on the peers' median multiples",
+      "paragraphs": [
+       "The share price of {market.price} is below all four values per share on the peers' median multiples [[group:peer-medians:below]]. The peers are Xylem, A. O. Smith, IDEX, Ingersoll Rand and Dover [[statement.peers]]. It is below the value per share on the peers' median EV / EBITDA, {peers.evEbitda.value.median} [[compare:market.price:peers.evEbitda.value.median]].",
+       "The base-case DCF value per share of {dcf.value.base} is also below the value per share on the peers' median EV / EBITDA [[compare:dcf.value.base:peers.evEbitda.value.median]]. We still side with the DCF value, because the DCF discounts forecast free cash flows and terminal value. Peer and precedent multiples do not model the forecast year by year."
+      ]
+     },
+     {
+      "heading": "Sponsor prices and precedent deal values",
+      "paragraphs": [
+       "The share price is well above the base-case price per share a sponsor could pay for a {lbo.targetReturn.demanding} yearly return, {lbo.sponsorPrice.demanding} [[compare:market.price:lbo.sponsorPrice.demanding]]. It is also above the base-case price for a {lbo.targetReturn.minimum} yearly return, {lbo.sponsorPrice.minimum} [[compare:market.price:lbo.sponsorPrice.minimum]]. A sponsor's buyout price measures what a sponsor could pay for a target return.",
+       "The share price is also well above the range of values per share on the deals' lower to upper quartile EV / Revenue, {deals.evRevenue.value.low} to {deals.evRevenue.value.high} [[range:market.price:deals.evRevenue.value]]. We give that range little weight, because EV / Revenue applies to sales without a separate margin input."
+      ]
+     },
+     {
+      "heading": "DCF cases and revenue growth",
+      "paragraphs": [
+       "The yearly revenue growth the share price implies, {dcf.implied.growth}, is below the base case's compound annual revenue growth over the forecast, {dcf.growth.compound} [[compare:dcf.implied.growth:dcf.growth.compound]]. It is also below the base case's first-year revenue growth of {dcf.growth.first} [[compare:dcf.implied.growth:dcf.growth.first]]. The share price is below the base-case DCF value per share [[compare:market.price:dcf.value.base]].",
+       "The downside-case DCF value per share of {dcf.value.downside} is below the share price [[compare:market.price:dcf.value.downside]], while the upside-case DCF value per share of {dcf.value.upside} is above it [[compare:market.price:dcf.value.upside]]. [[wacc-gap:market.price:dcf.value.base]]. We still side with the base case because we judge the implied margin too low. [[watch.growth]]."
+      ]
+     }
+    ],
+    "caveats": [
+     "[[statement.marginPath]]",
+     "[[statement.terminalShare]]"
+    ]
+   },
+   "text": {
+    "headline": "Pentair's price implies an EBITDA margin below its three-year average",
+    "summary": "We side with the base-case DCF value per share of {dcf.value.base} over the share price of {market.price}. With the other assumptions held, the price implies an EBITDA margin of {dcf.implied.margin} in every forecast year, below the three-year average EBITDA margin of {history.margin.average}. Against us, the share price is well above the base-case price per share a sponsor could pay for a {lbo.targetReturn.demanding} yearly return, {lbo.sponsorPrice.demanding}.",
+    "sections": [
+     {
+      "heading": "The implied EBITDA margin",
+      "paragraphs": [
+       "We judge the implied margin of {dcf.implied.margin} too low to accept. It is below the three-year average EBITDA margin of {history.margin.average}. It is also below the last twelve months' EBITDA margin of {company.ebitdaMargin}. We take this as support for a value above the price.",
+       "The base case's final-year EBITDA margin, {dcf.margin.final}, is below the last twelve months' EBITDA margin of {company.ebitdaMargin}. The implied margin is lower still than that final-year forecast. It is also below the base case's average EBITDA margin over the forecast, {dcf.margin.average}."
+      ]
+     },
+     {
+      "heading": "Value on the peers' median multiples",
+      "paragraphs": [
+       "The share price of {market.price} is below all four values per share on the peers' median multiples. The peers are Xylem, A. O. Smith, IDEX, Ingersoll Rand and Dover. It is below the value per share on the peers' median EV / EBITDA, {peers.evEbitda.value.median}.",
+       "The base-case DCF value per share of {dcf.value.base} is also below the value per share on the peers' median EV / EBITDA. We still side with the DCF value, because the DCF discounts forecast free cash flows and terminal value. Peer and precedent multiples do not model the forecast year by year."
+      ]
+     },
+     {
+      "heading": "Sponsor prices and precedent deal values",
+      "paragraphs": [
+       "The share price is well above the base-case price per share a sponsor could pay for a {lbo.targetReturn.demanding} yearly return, {lbo.sponsorPrice.demanding}. It is also above the base-case price for a {lbo.targetReturn.minimum} yearly return, {lbo.sponsorPrice.minimum}. A sponsor's buyout price measures what a sponsor could pay for a target return.",
+       "The share price is also well above the range of values per share on the deals' lower to upper quartile EV / Revenue, {deals.evRevenue.value.low} to {deals.evRevenue.value.high}. We give that range little weight, because EV / Revenue applies to sales without a separate margin input."
+      ]
+     },
+     {
+      "heading": "DCF cases and revenue growth",
+      "paragraphs": [
+       "The yearly revenue growth the share price implies, {dcf.implied.growth}, is below the base case's compound annual revenue growth over the forecast, {dcf.growth.compound}. It is also below the base case's first-year revenue growth of {dcf.growth.first}. The share price is below the base-case DCF value per share.",
+       "The downside-case DCF value per share of {dcf.value.downside} is below the share price, while the upside-case DCF value per share of {dcf.value.upside} is above it. A WACC one percentage point higher takes the base DCF from {dcf.value.base} to {dcf.value.waccHigher}, crossing the share price of {market.price}. We still side with the base case because we judge the implied margin too low. Watch year-over-year revenue growth. It was {company.revenueGrowth} for {company.period}. The base DCF assumes {dcf.growth.first} for its first forecast year, a different period from the next filing's trailing twelve months."
+      ]
+     }
+    ],
+    "caveats": [
+     "The base case starts the EBITDA margin at the trailing level of {company.ebitdaMargin} and moves it in equal steps to the three-year average of {history.margin.average} by the final year.",
+     "Terminal value is {dcf.terminalShare} of the base-case DCF enterprise value."
+    ]
+   },
+   "figures": {
+    "dcf.value.base": {
+     "label": "DCF value per share, base case",
+     "text": "$71.28",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the base case. See the DCF tab."
+     }
+    },
+    "market.price": {
+     "label": "Share price, Dec 24, 2026",
+     "text": "$66.57",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "market",
+      "source": "Yahoo Finance",
+      "asOf": "2026-12-24"
+     }
+    },
+    "dcf.implied.margin": {
+     "label": "EBITDA margin the share price implies, held in every projected year, on the DCF's other assumptions",
+     "text": "22.3%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The single EBITDA margin, the same in every projected year, at which the base-case DCF value equals the share price, found by search from −50% to 95%. See the DCF tab."
+     }
+    },
+    "history.margin.average": {
+     "label": "EBITDA margin, 3-year average, as the starting assumptions measure it",
+     "text": "23.5%",
+     "period": "three-year average",
+     "source": {
+      "kind": "derived",
+      "formula": "As the note on the starting assumptions states it: \"Margins start at the last twelve months' (EBITDA 24.4% of revenue) and move in equal steps to the 3-year average (23.5%) by the final year: the business as it stands now, reverting to its record.\"."
+     }
+    },
+    "lbo.targetReturn.demanding": {
+     "label": "Sponsor's target yearly return, demanding",
+     "text": "25.0%",
+     "period": "holding period",
+     "source": {
+      "kind": "input",
+      "basis": "SPONSOR_RETURN_BAND"
+     }
+    },
+    "lbo.sponsorPrice.demanding": {
+     "label": "Price per share a sponsor could pay for a 25% yearly return, base case",
+     "text": "$50.75",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "The entry price at which the buyout returns 25% a year, solved by search. See the LBO tab."
+     }
+    },
+    "company.ebitdaMargin": {
+     "label": "EBITDA margin, LTM Sep 2026",
+     "text": "24.4%",
+     "period": "LTM Sep 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "EBITDA ÷ revenue."
+     }
+    },
+    "dcf.margin.final": {
+     "label": "Projected EBITDA margin, final year, base case",
+     "text": "23.5%",
+     "period": "forecast year five",
+     "source": {
+      "kind": "model",
+      "formula": "Projected EBITDA ÷ projected revenue in the final forecast year."
+     }
+    },
+    "dcf.margin.average": {
+     "label": "Projected EBITDA margin, average of the forecast years, base case",
+     "text": "24.0%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The average of the projected years' EBITDA margin, as the DCF tab sets it beside the margin the price implies."
+     }
+    },
+    "peers.evEbitda.value.median": {
+     "label": "Value per share on peers' median EV / EBITDA",
+     "text": "$76.67",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' median EV / EBITDA, applied to this company's figures."
+     }
+    },
+    "lbo.targetReturn.minimum": {
+     "label": "Sponsor's target yearly return, minimum",
+     "text": "20.0%",
+     "period": "holding period",
+     "source": {
+      "kind": "input",
+      "basis": "SPONSOR_RETURN_BAND"
+     }
+    },
+    "lbo.sponsorPrice.minimum": {
+     "label": "Price per share a sponsor could pay for a 20% yearly return, base case",
+     "text": "$56.80",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "The entry price at which the buyout returns 20% a year, solved by search. See the LBO tab."
+     }
+    },
+    "deals.evRevenue.value.low": {
+     "label": "Value per share on deals' EV / Revenue, lower to upper quartile, lower end",
+     "text": "$22.36",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "The deals' lower and upper quartile EV / Revenue, applied to this company's figures. See the Precedents tab."
+     }
+    },
+    "deals.evRevenue.value.high": {
+     "label": "Value per share on deals' EV / Revenue, lower to upper quartile, upper end",
+     "text": "$52.99",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "The deals' lower and upper quartile EV / Revenue, applied to this company's figures. See the Precedents tab."
+     }
+    },
+    "dcf.implied.growth": {
+     "label": "Yearly revenue growth the share price implies, on the DCF's other assumptions",
+     "text": "1.4%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The growth rate at which the DCF returns the share price, solved by search. See the DCF tab."
+     }
+    },
+    "dcf.growth.compound": {
+     "label": "Compound annual revenue growth over the forecast, base case",
+     "text": "2.8%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "Geometric mean of the projected yearly revenue growth factors, less one."
+     }
+    },
+    "dcf.growth.first": {
+     "label": "Projected revenue growth, first year, base case",
+     "text": "2.6%",
+     "period": "forecast year one",
+     "source": {
+      "kind": "input",
+      "basis": "An operating assumption, shared by the DCF and the buyout."
+     }
+    },
+    "dcf.value.downside": {
+     "label": "DCF value per share, downside case",
+     "text": "$58.01",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the downside case. See the DCF tab."
+     }
+    },
+    "dcf.value.upside": {
+     "label": "DCF value per share, upside case",
+     "text": "$86.34",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the upside case. See the DCF tab."
+     }
+    },
+    "dcf.value.waccHigher": {
+     "label": "DCF value per share with WACC one percentage point higher",
+     "text": "$60.57",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Reprice the base cash flows and terminal value at 9.76% WACC. Hold operations, terminal assumptions and net claims fixed."
+     }
+    },
+    "company.revenueGrowth": {
+     "label": "Trailing revenue growth year over year",
+     "text": "(3.9%)",
+     "period": "LTM Sep 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "Four quarters through 2026-09-30 divided by four quarters through 2025-09-30, less one."
+     }
+    },
+    "company.period": {
+     "label": "Period the reported figures cover",
+     "text": "LTM Sep 2026",
+     "period": "LTM Sep 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "The latest income statement's period, ending 2026-09-30, as the Financials tab labels it."
+     }
+    },
+    "dcf.terminalShare": {
+     "label": "Share of DCF enterprise value that is terminal value, base case",
+     "text": "75%",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Present value of the terminal value ÷ enterprise value."
+     }
+    }
+   },
+   "written": "985d835a2fa33aa78613c097481cdc53e6a79011857a16558cd32b0b3896a12f"
+  }
+ },
  "PWR": {
   "digest": "793b0668b034ac822c5c4b4d899dc0863f429ebddd678fe192b1fe95c27d2fa3",
   "savedOn": "2026-12-28",
@@ -27097,6 +27761,329 @@
    "written": "379fef6f3c1f3432c35211373e94a3615085694d1c2227ab06c727a9a9564703"
   }
  },
+ "TPL": {
+  "digest": "b856552e42baae7b8a98982d88dedb1e4443f841d9979fa86aaaeba3070cb329",
+  "savedOn": "2026-12-28",
+  "model": "Claude Sonnet 5.6",
+  "reviewedBy": "Astra 6.3",
+  "reviewDigest": "041d3a6196afb384e5ce9b04fb912a10f4d9bafe01275858c59599b8e293d519",
+  "evidence": "[\"TPL\",[[\"Industry\",\"Oil royalty traders\"],[\"Revenue, LTM Sep 2026\",\"$968 million\"],[\"EBITDA, LTM Sep 2026\",\"$807 million\"],[\"EBITDA margin, LTM Sep 2026\",\"83.3%\"],[\"Net income, LTM Sep 2026\",\"$588 million\"],[\"Net debt plus noncontrolling interests and preferred stock, latest balance sheet\",\"$(380) million\"],[\"Share price, Dec 24, 2026\",\"$279.17\"],[\"DCF value per share, downside case\",\"$243.80\"],[\"DCF value per share, base case\",\"$272.12\"],[\"DCF value per share, upside case\",\"$303.25\"],[\"DCF enterprise value, base case\",\"$18,389 million\"],[\"DCF discount rate (WACC)\",\"6.97%\"],[\"DCF terminal growth rate\",\"2.50%\"],[\"DCF exit multiple of EBITDA\",\"17.0x\"],[\"DCF terminal value method\",\"perpetuity growth\"],[\"Share of DCF enterprise value that is terminal value, base case\",\"82%\"],[\"DCF projection horizon\",\"5 years\"],[\"Projected revenue growth, first year, base case\",\"15.3%\"],[\"Projected revenue growth, final year, base case\",\"3.0%\"],[\"Projected EBITDA margin, first year, base case\",\"83.3%\"],[\"Compound annual revenue growth over the forecast, base case\",\"9.1%\"],[\"Capital spending as a share of revenue, first year, base case\",\"4.7%\"],[\"Projected EBITDA margin, final year, base case\",\"80.4%\"],[\"Unlevered free cash flow, first year, base case\",\"$670 million\"],[\"Unlevered free cash flow, final year, base case\",\"$883 million\"],[\"DCF value per share with WACC one percentage point lower\",\"$348.01\"],[\"DCF value per share with WACC one percentage point higher\",\"$223.97\"],[\"Yearly revenue growth the share price implies, on the DCF's other assumptions\",\"9.9%\"],[\"Buyout return to the sponsor (IRR), downside case\",\"(6.6%)\"],[\"Buyout return to the sponsor (IRR), base case\",\"(2.5%)\"],[\"Buyout return to the sponsor (IRR), upside case\",\"1.5%\"],[\"Buyout multiple of money, base case\",\"0.88x\"],[\"Buyout entry multiple of EBITDA\",\"30.6x\"],[\"Buyout exit multiple of EBITDA, base case\",\"17.0x\"],[\"Buyout holding period\",\"5 years\"],[\"Price per share a sponsor could pay for a 20% yearly return, base case\",\"$170.13\"],[\"Price per share a sponsor could pay for a 25% yearly return, base case\",\"$150.58\"],[\"Trading comparables: peers\",\"Diamondback Energy, EOG Resources, Devon Energy, ConocoPhillips, Occidental Petroleum\"],[\"Peers' median EV / Revenue\",\"2.7x\"],[\"Value per share on peers' EV / Revenue, lower to upper quartile\",\"$42.69 to $43.40\"],[\"Value per share on peers' median EV / Revenue\",\"$42.83\"],[\"Peers' median EV / EBITDA\",\"5.6x\"],[\"Value per share on peers' EV / EBITDA, lower to upper quartile\",\"$65.68 to $72.06\"],[\"Value per share on peers' median EV / EBITDA\",\"$71.01\"],[\"Peers' median EV / EBIT\",\"9.4x\"],[\"Value per share on peers' EV / EBIT, lower to upper quartile\",\"$94.00 to $118.16\"],[\"Value per share on peers' median EV / EBIT\",\"$104.82\"],[\"Peers' median P / E\",\"13.8x\"],[\"Value per share on peers' P / E, lower to upper quartile\",\"$79.70 to $118.79\"],[\"Value per share on peers' median P / E\",\"$117.52\"],[\"Precedent transactions: eligible deals\",\"5\"],[\"Precedent methodology\",\"Library outcomes · 5 completed, 0 excluded. Only completed library acquisitions enter the valuation, using terms at announcement.\"],[\"Deals' median EV / Revenue\",\"5.1x\"],[\"Value per share on deals' EV / Revenue, lower to upper quartile\",\"$49.81 to $96.27\"],[\"Deals' median EV / EBITDA\",\"7.5x\"],[\"Value per share on deals' EV / EBITDA, lower to upper quartile\",\"$81.05 to $108.29\"],[\"Deals' median Offer premium\",\"5%\"],[\"Value per share on deals' Offer premium, lower to upper quartile\",\"$288.80 to $365.57\"],[\"Data note\",\"Cost of revenue is not available from the company's filings for FY2025.\"],[\"Data note\",\"The filings show no borrowings, so total debt is 0. Operating lease liabilities are shown separately and are not counted as debt.\"],[\"Data note\",\"Purchase of fixed assets, read from the filings' own XBRL for 13 periods: 10-K filed 2026-02-18 (0001811074-26-000018): purchase of fixed assets 59.531m, under Texas Pacific Land's own tag (royalty interest and real estate acquisitions are separate lines, not capital expenditure).\"],[\"Note on the starting assumptions\",\"Margins start at the last twelve months' (EBITDA 83.3% of revenue) and move in equal steps to the 3-year average (80.4%) by the final year: the business as it stands now, reverting to its record.\"],[\"Caveat\",\"The present value of cash flows beyond the explicit forecast accounts for most of enterprise value. Test the discount rate and the selected terminal assumptions.\"]]]",
+  "memo": {
+   "headline": "Texas Pacific Land's share price sits inside its range of DCF case values",
+   "summary": "We side with the share price of $279.17 over the base-case DCF value per share of $272.12. The share price is inside the range of DCF values per share from the downside case, $243.80, to the upside case, $303.25. Against us, the share price is well above the value per share on the peers' median P / E, $117.52.",
+   "sections": [
+    {
+     "heading": "Share price and DCF case values",
+     "paragraphs": [
+      "We rest our support for the share price of $279.17 on the company's DCF cases, which place it within their span. The share price is also just above the base-case DCF value per share of $272.12.",
+      "We give the DCF, which leads under the standard operating model, more weight than peer multiples because the DCF discounts forecast free cash flows and terminal value. The base case's final-year unlevered free cash flow, $883 million, is well above its first-year unlevered free cash flow, $670 million. A WACC one percentage point lower takes the base DCF from $272.12 to $348.01, crossing the share price of $279.17."
+     ]
+    },
+    {
+     "heading": "Implied revenue growth and EBITDA margin",
+     "paragraphs": [
+      "With the other assumptions held, the yearly revenue growth the share price implies, 9.9%, is above the base case's compound annual revenue growth over the forecast, 9.1%. Solved separately, the EBITDA margin the share price implies, 82.7%, is above the base case's average EBITDA margin over the forecast, 81.9%.",
+      "The implied growth is also well below the base case's first-year revenue growth, 15.3%. The implied margin is below the last twelve months' EBITDA margin of 83.3%. Weighing these against the forecast averages, we do not reject the share price on either implied rate."
+     ]
+    },
+    {
+     "heading": "Value on peers' median multiples",
+     "paragraphs": [
+      "The value per share on the peers' median P / E, $117.52, is well below the share price and counts against our side. P / E values equity from net income. The peers are Diamondback Energy, EOG Resources, Devon Energy, ConocoPhillips and Occidental Petroleum.",
+      "We give this contrary value less weight than the DCF because peer and precedent multiples do not model the forecast year by year. For this company, the base case's final-year revenue growth, 3.0%, is well below the base case's first-year revenue growth, 15.3%."
+     ]
+    },
+    {
+     "heading": "Precedent deals and sponsor buyout prices",
+     "paragraphs": [
+      "The share price is above both ranges of value per share on the deals' quartile EV / EBITDA and EV / Revenue multiples. These precedent values use 5 completed library deals on their announcement terms. We give them less weight than the DCF for the same reason as the peer value.",
+      "The share price is also above both prices per share a sponsor could pay in the base case. We prefer the DCF to these prices as a gauge of value, since a sponsor's buyout price measures what a sponsor could pay for a target return. Watch year-over-year revenue growth. It was 25.3% for LTM Sep 2026. The base DCF assumes 15.3% for its first forecast year, a different period from the next filing's trailing twelve months."
+     ]
+    }
+   ],
+   "caveats": [
+    "Terminal value is 82% of the base-case DCF enterprise value.",
+    "The base case starts the EBITDA margin at the trailing level of 83.3% and moves it in equal steps to the three-year average of 80.4% by the final year."
+   ]
+  },
+  "basis": {
+   "digest": "b856552e42baae7b8a98982d88dedb1e4443f841d9979fa86aaaeba3070cb329",
+   "cik": "0001811074",
+   "company": "Texas Pacific Land",
+   "kind": "operating",
+   "method": "dcf",
+   "multiple": "evEbitda",
+   "report": {
+    "form": "10-Q",
+    "accession": "0001811074-26-000077",
+    "filed": "2026-11-04"
+   },
+   "transaction": null
+  },
+  "slots": {
+   "keyed": {
+    "evidence": "d54554bb89db1557",
+    "headline": "Texas Pacific Land's share price sits inside its range of DCF case values",
+    "summary": "We side with the share price of {market.price} over the base-case DCF value per share of {dcf.value.base}. The share price is inside the range of DCF values per share from the downside case, {dcf.value.downside}, to the upside case, {dcf.value.upside} [[range:market.price:dcf.cases]]. Against us, the share price is well above the value per share on the peers' median P / E, {peers.priceEarnings.value.median} [[compare:market.price:peers.priceEarnings.value.median]].",
+    "sections": [
+     {
+      "heading": "Share price and DCF case values",
+      "paragraphs": [
+       "We rest our support for the share price of {market.price} on the company's DCF cases, which place it within their span [[range:market.price:dcf.cases]]. The share price is also just above the base-case DCF value per share of {dcf.value.base} [[compare:market.price:dcf.value.base]].",
+       "We give the DCF, which leads under the standard operating model [[statement.lead]], more weight than peer multiples because the DCF discounts forecast free cash flows and terminal value. The base case's final-year unlevered free cash flow, {dcf.ufcf.final}, is well above its first-year unlevered free cash flow, {dcf.ufcf.first} [[compare:dcf.ufcf.final:dcf.ufcf.first]]. [[wacc-gap:market.price:dcf.value.base]]."
+      ]
+     },
+     {
+      "heading": "Implied revenue growth and EBITDA margin",
+      "paragraphs": [
+       "With the other assumptions held, the yearly revenue growth the share price implies, {dcf.implied.growth}, is above the base case's compound annual revenue growth over the forecast, {dcf.growth.compound} [[compare:dcf.implied.growth:dcf.growth.compound]]. Solved separately, the EBITDA margin the share price implies, {dcf.implied.margin}, is above the base case's average EBITDA margin over the forecast, {dcf.margin.average} [[compare:dcf.implied.margin:dcf.margin.average]].",
+       "The implied growth is also well below the base case's first-year revenue growth, {dcf.growth.first} [[compare:dcf.implied.growth:dcf.growth.first]]. The implied margin is below the last twelve months' EBITDA margin of {company.ebitdaMargin} [[compare:dcf.implied.margin:company.ebitdaMargin]]. Weighing these against the forecast averages, we do not reject the share price on either implied rate."
+      ]
+     },
+     {
+      "heading": "Value on peers' median multiples",
+      "paragraphs": [
+       "The value per share on the peers' median P / E, {peers.priceEarnings.value.median}, is well below the share price and counts against our side [[compare:market.price:peers.priceEarnings.value.median]]. P / E values equity from net income. The peers are Diamondback Energy, EOG Resources, Devon Energy, ConocoPhillips and Occidental Petroleum [[statement.peers]].",
+       "We give this contrary value less weight than the DCF because peer and precedent multiples do not model the forecast year by year. For this company, the base case's final-year revenue growth, {dcf.growth.final}, is well below the base case's first-year revenue growth, {dcf.growth.first} [[compare:dcf.growth.final:dcf.growth.first]]."
+      ]
+     },
+     {
+      "heading": "Precedent deals and sponsor buyout prices",
+      "paragraphs": [
+       "The share price is above both ranges of value per share on the deals' quartile EV / EBITDA and EV / Revenue multiples [[group:deal-ranges:above]]. These precedent values use {deals.eligible} completed library deals on their announcement terms [[statement.dealOutcomes]]. We give them less weight than the DCF for the same reason as the peer value.",
+       "The share price is also above both prices per share a sponsor could pay in the base case [[group:sponsor-prices:above]]. We prefer the DCF to these prices as a gauge of value, since a sponsor's buyout price measures what a sponsor could pay for a target return. [[watch.growth]]."
+      ]
+     }
+    ],
+    "caveats": [
+     "[[statement.terminalShare]]",
+     "[[statement.marginPath]]"
+    ]
+   },
+   "text": {
+    "headline": "Texas Pacific Land's share price sits inside its range of DCF case values",
+    "summary": "We side with the share price of {market.price} over the base-case DCF value per share of {dcf.value.base}. The share price is inside the range of DCF values per share from the downside case, {dcf.value.downside}, to the upside case, {dcf.value.upside}. Against us, the share price is well above the value per share on the peers' median P / E, {peers.priceEarnings.value.median}.",
+    "sections": [
+     {
+      "heading": "Share price and DCF case values",
+      "paragraphs": [
+       "We rest our support for the share price of {market.price} on the company's DCF cases, which place it within their span. The share price is also just above the base-case DCF value per share of {dcf.value.base}.",
+       "We give the DCF, which leads under the standard operating model, more weight than peer multiples because the DCF discounts forecast free cash flows and terminal value. The base case's final-year unlevered free cash flow, {dcf.ufcf.final}, is well above its first-year unlevered free cash flow, {dcf.ufcf.first}. A WACC one percentage point lower takes the base DCF from {dcf.value.base} to {dcf.value.waccLower}, crossing the share price of {market.price}."
+      ]
+     },
+     {
+      "heading": "Implied revenue growth and EBITDA margin",
+      "paragraphs": [
+       "With the other assumptions held, the yearly revenue growth the share price implies, {dcf.implied.growth}, is above the base case's compound annual revenue growth over the forecast, {dcf.growth.compound}. Solved separately, the EBITDA margin the share price implies, {dcf.implied.margin}, is above the base case's average EBITDA margin over the forecast, {dcf.margin.average}.",
+       "The implied growth is also well below the base case's first-year revenue growth, {dcf.growth.first}. The implied margin is below the last twelve months' EBITDA margin of {company.ebitdaMargin}. Weighing these against the forecast averages, we do not reject the share price on either implied rate."
+      ]
+     },
+     {
+      "heading": "Value on peers' median multiples",
+      "paragraphs": [
+       "The value per share on the peers' median P / E, {peers.priceEarnings.value.median}, is well below the share price and counts against our side. P / E values equity from net income. The peers are Diamondback Energy, EOG Resources, Devon Energy, ConocoPhillips and Occidental Petroleum.",
+       "We give this contrary value less weight than the DCF because peer and precedent multiples do not model the forecast year by year. For this company, the base case's final-year revenue growth, {dcf.growth.final}, is well below the base case's first-year revenue growth, {dcf.growth.first}."
+      ]
+     },
+     {
+      "heading": "Precedent deals and sponsor buyout prices",
+      "paragraphs": [
+       "The share price is above both ranges of value per share on the deals' quartile EV / EBITDA and EV / Revenue multiples. These precedent values use {deals.eligible} completed library deals on their announcement terms. We give them less weight than the DCF for the same reason as the peer value.",
+       "The share price is also above both prices per share a sponsor could pay in the base case. We prefer the DCF to these prices as a gauge of value, since a sponsor's buyout price measures what a sponsor could pay for a target return. Watch year-over-year revenue growth. It was {company.revenueGrowth} for {company.period}. The base DCF assumes {dcf.growth.first} for its first forecast year, a different period from the next filing's trailing twelve months."
+      ]
+     }
+    ],
+    "caveats": [
+     "Terminal value is {dcf.terminalShare} of the base-case DCF enterprise value.",
+     "The base case starts the EBITDA margin at the trailing level of {company.ebitdaMargin} and moves it in equal steps to the three-year average of {history.margin.average} by the final year."
+    ]
+   },
+   "figures": {
+    "market.price": {
+     "label": "Share price, Dec 24, 2026",
+     "text": "$279.17",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "market",
+      "source": "Yahoo Finance",
+      "asOf": "2026-12-24"
+     }
+    },
+    "dcf.value.base": {
+     "label": "DCF value per share, base case",
+     "text": "$272.12",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the base case. See the DCF tab."
+     }
+    },
+    "dcf.value.downside": {
+     "label": "DCF value per share, downside case",
+     "text": "$243.80",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the downside case. See the DCF tab."
+     }
+    },
+    "dcf.value.upside": {
+     "label": "DCF value per share, upside case",
+     "text": "$303.25",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the upside case. See the DCF tab."
+     }
+    },
+    "peers.priceEarnings.value.median": {
+     "label": "Value per share on peers' median P / E",
+     "text": "$117.52",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' median P / E, applied to this company's figures."
+     }
+    },
+    "dcf.ufcf.final": {
+     "label": "Unlevered free cash flow, final year, base case",
+     "text": "$883 million",
+     "period": "forecast year five",
+     "source": {
+      "kind": "model",
+      "formula": "After-tax operating profit plus non-cash addbacks less capex and the increase in operating working capital."
+     }
+    },
+    "dcf.ufcf.first": {
+     "label": "Unlevered free cash flow, first year, base case",
+     "text": "$670 million",
+     "period": "forecast year one",
+     "source": {
+      "kind": "model",
+      "formula": "After-tax operating profit plus non-cash addbacks less capex and the increase in operating working capital."
+     }
+    },
+    "dcf.value.waccLower": {
+     "label": "DCF value per share with WACC one percentage point lower",
+     "text": "$348.01",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Reprice the base cash flows and terminal value at 5.97% WACC. Hold operations, terminal assumptions and net claims fixed."
+     }
+    },
+    "dcf.implied.growth": {
+     "label": "Yearly revenue growth the share price implies, on the DCF's other assumptions",
+     "text": "9.9%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The growth rate at which the DCF returns the share price, solved by search. See the DCF tab."
+     }
+    },
+    "dcf.growth.compound": {
+     "label": "Compound annual revenue growth over the forecast, base case",
+     "text": "9.1%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "Geometric mean of the projected yearly revenue growth factors, less one."
+     }
+    },
+    "dcf.implied.margin": {
+     "label": "EBITDA margin the share price implies, held in every projected year, on the DCF's other assumptions",
+     "text": "82.7%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The single EBITDA margin, the same in every projected year, at which the base-case DCF value equals the share price, found by search from −50% to 95%. See the DCF tab."
+     }
+    },
+    "dcf.margin.average": {
+     "label": "Projected EBITDA margin, average of the forecast years, base case",
+     "text": "81.9%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The average of the projected years' EBITDA margin, as the DCF tab sets it beside the margin the price implies."
+     }
+    },
+    "dcf.growth.first": {
+     "label": "Projected revenue growth, first year, base case",
+     "text": "15.3%",
+     "period": "forecast year one",
+     "source": {
+      "kind": "input",
+      "basis": "An operating assumption, shared by the DCF and the buyout."
+     }
+    },
+    "company.ebitdaMargin": {
+     "label": "EBITDA margin, LTM Sep 2026",
+     "text": "83.3%",
+     "period": "LTM Sep 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "EBITDA ÷ revenue."
+     }
+    },
+    "dcf.growth.final": {
+     "label": "Projected revenue growth, final year, base case",
+     "text": "3.0%",
+     "period": "forecast year five",
+     "source": {
+      "kind": "input",
+      "basis": "An operating assumption, shared by the DCF and the buyout."
+     }
+    },
+    "deals.eligible": {
+     "label": "Precedent transactions: eligible deals",
+     "text": "5",
+     "period": "deal library",
+     "source": {
+      "kind": "entry",
+      "note": "Completed library acquisitions and separately entered analyst terms on the Precedents tab."
+     }
+    },
+    "company.revenueGrowth": {
+     "label": "Trailing revenue growth year over year",
+     "text": "25.3%",
+     "period": "LTM Sep 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "Four quarters through 2026-09-30 divided by four quarters through 2025-09-30, less one."
+     }
+    },
+    "company.period": {
+     "label": "Period the reported figures cover",
+     "text": "LTM Sep 2026",
+     "period": "LTM Sep 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "The latest income statement's period, ending 2026-09-30, as the Financials tab labels it."
+     }
+    },
+    "dcf.terminalShare": {
+     "label": "Share of DCF enterprise value that is terminal value, base case",
+     "text": "82%",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Present value of the terminal value ÷ enterprise value."
+     }
+    },
+    "history.margin.average": {
+     "label": "EBITDA margin, 3-year average, as the starting assumptions measure it",
+     "text": "80.4%",
+     "period": "three-year average",
+     "source": {
+      "kind": "derived",
+      "formula": "As the note on the starting assumptions states it: \"Margins start at the last twelve months' (EBITDA 83.3% of revenue) and move in equal steps to the 3-year average (80.4%) by the final year: the business as it stands now, reverting to its record.\"."
+     }
+    }
+   },
+   "written": "92a78f6b2c6ea4ccad717c3c9ad90d26bc72098b42457e632a3b75628cf32967"
+  }
+ },
  "TPR": {
   "digest": "63c2bca8096300e1a9ef57e3ce77b938a686cdc04090f799d5f6861ccb096df0",
   "savedOn": "2026-12-28",
@@ -27400,6 +28387,311 @@
     }
    },
    "written": "999a9400ff07d38ee1af3ba94d190019f51e79c57283591507b8140a4adf9da8"
+  }
+ },
+ "TRMB": {
+  "digest": "c5d919e5413d201e06403a3515f9f7a5415ab097844ddb85b08f2954ded698bd",
+  "savedOn": "2026-12-28",
+  "model": "Claude Sonnet 5.6",
+  "reviewedBy": "Astra 6.3",
+  "reviewDigest": "6adf80bc774959546296ba69fc1ef42fe936cc57461d3ad1ef25a6302c03477c",
+  "evidence": "[\"TRMB\",[[\"Industry\",\"Measuring and controlling devices\"],[\"Revenue, LTM Oct 2026\",\"$3,849 million\"],[\"EBITDA, LTM Oct 2026\",\"$874 million\"],[\"EBITDA margin, LTM Oct 2026\",\"22.7%\"],[\"Net income, LTM Oct 2026\",\"$(157) million\"],[\"Net debt plus noncontrolling interests and preferred stock, latest balance sheet\",\"$982 million\"],[\"Share price, Dec 24, 2026\",\"$58.29\"],[\"DCF value per share, downside case\",\"$40.29\"],[\"DCF value per share, base case\",\"$48.89\"],[\"DCF value per share, upside case\",\"$58.62\"],[\"DCF enterprise value, base case\",\"$12,190 million\"],[\"DCF discount rate (WACC)\",\"8.94%\"],[\"DCF terminal growth rate\",\"2.50%\"],[\"DCF exit multiple of EBITDA\",\"17.0x\"],[\"DCF terminal value method\",\"perpetuity growth\"],[\"Share of DCF enterprise value that is terminal value, base case\",\"75%\"],[\"DCF projection horizon\",\"5 years\"],[\"Projected revenue growth, first year, base case\",\"(0.5%)\"],[\"Projected revenue growth, final year, base case\",\"3.0%\"],[\"Projected EBITDA margin, first year, base case\",\"22.7%\"],[\"Compound annual revenue growth over the forecast, base case\",\"1.2%\"],[\"Capital spending as a share of revenue, first year, base case\",\"0.9%\"],[\"Projected EBITDA margin, final year, base case\",\"24.5%\"],[\"Unlevered free cash flow, first year, base case\",\"$718 million\"],[\"Unlevered free cash flow, final year, base case\",\"$836 million\"],[\"DCF value per share with WACC one percentage point lower\",\"$58.45\"],[\"DCF value per share with WACC one percentage point higher\",\"$41.90\"],[\"Yearly revenue growth the share price implies, on the DCF's other assumptions\",\"4.8%\"],[\"Buyout return to the sponsor (IRR), downside case\",\"(6.6%)\"],[\"Buyout return to the sponsor (IRR), base case\",\"0.2%\"],[\"Buyout return to the sponsor (IRR), upside case\",\"6.4%\"],[\"Buyout multiple of money, base case\",\"1.01x\"],[\"Buyout entry multiple of EBITDA\",\"21.0x\"],[\"Buyout exit multiple of EBITDA, base case\",\"17.0x\"],[\"Buyout holding period\",\"5 years\"],[\"Price per share a sponsor could pay for a 20% yearly return, base case\",\"$39.25\"],[\"Price per share a sponsor could pay for a 25% yearly return, base case\",\"$34.64\"],[\"Trading comparables: peers\",\"PTC, Autodesk, Roper Technologies, Zebra Technologies, Keysight Technologies\"],[\"Peers' median EV / Revenue\",\"6.4x\"],[\"Value per share on peers' EV / Revenue, lower to upper quartile\",\"$94.31 to $119.09\"],[\"Value per share on peers' median EV / Revenue\",\"$102.66\"],[\"Peers' median EV / EBITDA\",\"19.1x\"],[\"Value per share on peers' EV / EBITDA, lower to upper quartile\",\"$57.89 to $82.31\"],[\"Value per share on peers' median EV / EBITDA\",\"$68.42\"],[\"Peers' median EV / EBIT\",\"22.7x\"],[\"Value per share on peers' EV / EBIT, lower to upper quartile\",\"$57.54 to $69.53\"],[\"Value per share on peers' median EV / EBIT\",\"$62.21\"],[\"Precedent transactions: eligible deals\",\"23\"],[\"Precedent methodology\",\"Library outcomes · 23 completed, 0 excluded. Only completed library acquisitions enter the valuation, using terms at announcement.\"],[\"Precedent methodology\",\"EV / EBITDA: 2 of 23 deals are above 35x and are left out as not meaningful.\"],[\"Deals' median EV / Revenue\",\"2.6x\"],[\"Value per share on deals' EV / Revenue, lower to upper quartile\",\"$25.03 to $72.31\"],[\"Deals' median EV / EBITDA\",\"14.8x\"],[\"Value per share on deals' EV / EBITDA, lower to upper quartile\",\"$49.00 to $79.50\"],[\"Deals' median Offer premium\",\"45%\"],[\"Value per share on deals' Offer premium, lower to upper quartile\",\"$74.61 to $90.35\"],[\"Note on the starting assumptions\",\"Margins start at the last twelve months' (EBITDA 22.7% of revenue) and move in equal steps to the 3-year average (24.5%) by the final year: the business as it stands now, reverting to its record.\"],[\"Caveat\",\"The present value of cash flows beyond the explicit forecast accounts for most of enterprise value. Test the discount rate and the selected terminal assumptions.\"]]]",
+  "memo": {
+   "headline": "Trimble's price implies an EBITDA margin well above its last-twelve-months margin",
+   "summary": "We side with the base-case DCF value of $48.89 a share over the share price of $58.29. With the other assumptions held, the price implies an EBITDA margin of 28.6% in every forecast year, well above the last twelve months' EBITDA margin of 22.7%.",
+   "sections": [
+    {
+     "heading": "The implied EBITDA margin",
+     "paragraphs": [
+      "We judge the implied margin too high to accept. The EBITDA margin the share price implies, 28.6%, is above the three-year average EBITDA margin of 24.5%. We will not underwrite a margin above that average in each year of the forecast.",
+      "The implied margin is also well above the base case's average EBITDA margin over the forecast of 23.6%. The base case's final-year EBITDA margin of 24.5% is already above the last twelve months' figure. We accept that improvement but not the implied level."
+     ]
+    },
+    {
+     "heading": "The implied revenue growth",
+     "paragraphs": [
+      "The yearly revenue growth the share price implies, 4.8%, is well above the base case's first-year revenue growth of (0.5%). It is also above the base case's final-year revenue growth of 3.0%. We regard that rate, held in every year, as too high.",
+      "The implied revenue growth also exceeds the base case's compound annual revenue growth over the forecast of 1.2%. The base case does allow for faster growth, with its final-year revenue growth above its first-year rate. We prefer that path to the implied one."
+     ]
+    },
+    {
+     "heading": "Values on the peers' median multiples",
+     "paragraphs": [
+      "The share price, $58.29, is below all three values per share on the peers' median multiples. The base-case DCF value per share is also well below the value per share on the peers' median EV / EBITDA of $68.42. Both comparisons count against our position.",
+      "Peer multiples do not model the forecast year by year. Our objection to the price concerns the revenue growth and margin it implies across those years, so we prefer a method that sets them out. We treat the peer values as a cross-check on the DCF."
+     ]
+    },
+    {
+     "heading": "The DCF cases against the share price",
+     "paragraphs": [
+      "The share price is well above the downside-case DCF value per share of $40.29 and just below the upside-case DCF value per share of $58.62. Given our objections to the implied margin and revenue growth, we do not adopt the upside case as our central value.",
+      "We keep the base-case DCF value per share as our valuation, with the share price above it. The DCF discounts forecast free cash flows and terminal value, and we accept the base-case forecast over what the price implies. A WACC one percentage point lower takes the base DCF from $48.89 to $58.45, crossing the share price of $58.29. Watch year-over-year revenue growth. It was 6.9% for LTM Oct 2026. The base DCF assumes (0.5%) for its first forecast year, a different period from the next filing's trailing twelve months."
+     ]
+    }
+   ],
+   "caveats": [
+    "The base case starts the EBITDA margin at the trailing level of 22.7% and moves it in equal steps to the three-year average of 24.5% by the final year.",
+    "Terminal value is 75% of the base-case DCF enterprise value."
+   ]
+  },
+  "basis": {
+   "digest": "c5d919e5413d201e06403a3515f9f7a5415ab097844ddb85b08f2954ded698bd",
+   "cik": "0000864749",
+   "company": "Trimble",
+   "kind": "operating",
+   "method": "dcf",
+   "multiple": "evEbitda",
+   "report": {
+    "form": "10-Q",
+    "accession": "0000864749-26-000121",
+    "filed": "2026-11-04"
+   },
+   "transaction": null
+  },
+  "slots": {
+   "keyed": {
+    "evidence": "02a9cdb0bd245d52",
+    "headline": "Trimble's price implies an EBITDA margin well above its last-twelve-months margin",
+    "summary": "We side with the base-case DCF value of {dcf.value.base} a share over the share price of {market.price}. With the other assumptions held, the price implies an EBITDA margin of {dcf.implied.margin} in every forecast year, well above the last twelve months' EBITDA margin of {company.ebitdaMargin} [[compare:dcf.implied.margin:company.ebitdaMargin]].",
+    "sections": [
+     {
+      "heading": "The implied EBITDA margin",
+      "paragraphs": [
+       "We judge the implied margin too high to accept. The EBITDA margin the share price implies, {dcf.implied.margin}, is above the three-year average EBITDA margin of {history.margin.average} [[compare:dcf.implied.margin:history.margin.average]]. We will not underwrite a margin above that average in each year of the forecast.",
+       "The implied margin is also well above the base case's average EBITDA margin over the forecast of {dcf.margin.average} [[compare:dcf.implied.margin:dcf.margin.average]]. The base case's final-year EBITDA margin of {dcf.margin.final} is already above the last twelve months' figure [[compare:dcf.margin.final:company.ebitdaMargin]]. We accept that improvement but not the implied level."
+      ]
+     },
+     {
+      "heading": "The implied revenue growth",
+      "paragraphs": [
+       "The yearly revenue growth the share price implies, {dcf.implied.growth}, is well above the base case's first-year revenue growth of {dcf.growth.first} [[compare:dcf.implied.growth:dcf.growth.first]]. It is also above the base case's final-year revenue growth of {dcf.growth.final} [[compare:dcf.implied.growth:dcf.growth.final]]. We regard that rate, held in every year, as too high.",
+       "The implied revenue growth also exceeds the base case's compound annual revenue growth over the forecast of {dcf.growth.compound} [[compare:dcf.implied.growth:dcf.growth.compound]]. The base case does allow for faster growth, with its final-year revenue growth above its first-year rate [[compare:dcf.growth.final:dcf.growth.first]]. We prefer that path to the implied one."
+      ]
+     },
+     {
+      "heading": "Values on the peers' median multiples",
+      "paragraphs": [
+       "The share price, {market.price}, is below all three values per share on the peers' median multiples [[group:peer-medians:below]]. The base-case DCF value per share is also well below the value per share on the peers' median EV / EBITDA of {peers.evEbitda.value.median} [[compare:dcf.value.base:peers.evEbitda.value.median]]. Both comparisons count against our position.",
+       "Peer multiples do not model the forecast year by year. Our objection to the price concerns the revenue growth and margin it implies across those years, so we prefer a method that sets them out. We treat the peer values as a cross-check on the DCF [[statement.lead]]."
+      ]
+     },
+     {
+      "heading": "The DCF cases against the share price",
+      "paragraphs": [
+       "The share price is well above the downside-case DCF value per share of {dcf.value.downside} [[compare:market.price:dcf.value.downside]] and just below the upside-case DCF value per share of {dcf.value.upside} [[compare:market.price:dcf.value.upside]]. Given our objections to the implied margin and revenue growth, we do not adopt the upside case as our central value.",
+       "We keep the base-case DCF value per share as our valuation, with the share price above it [[compare:market.price:dcf.value.base]]. The DCF discounts forecast free cash flows and terminal value, and we accept the base-case forecast over what the price implies. [[wacc-gap:market.price:dcf.value.base]]. [[watch.growth]]."
+      ]
+     }
+    ],
+    "caveats": [
+     "[[statement.marginPath]]",
+     "[[statement.terminalShare]]"
+    ]
+   },
+   "text": {
+    "headline": "Trimble's price implies an EBITDA margin well above its last-twelve-months margin",
+    "summary": "We side with the base-case DCF value of {dcf.value.base} a share over the share price of {market.price}. With the other assumptions held, the price implies an EBITDA margin of {dcf.implied.margin} in every forecast year, well above the last twelve months' EBITDA margin of {company.ebitdaMargin}.",
+    "sections": [
+     {
+      "heading": "The implied EBITDA margin",
+      "paragraphs": [
+       "We judge the implied margin too high to accept. The EBITDA margin the share price implies, {dcf.implied.margin}, is above the three-year average EBITDA margin of {history.margin.average}. We will not underwrite a margin above that average in each year of the forecast.",
+       "The implied margin is also well above the base case's average EBITDA margin over the forecast of {dcf.margin.average}. The base case's final-year EBITDA margin of {dcf.margin.final} is already above the last twelve months' figure. We accept that improvement but not the implied level."
+      ]
+     },
+     {
+      "heading": "The implied revenue growth",
+      "paragraphs": [
+       "The yearly revenue growth the share price implies, {dcf.implied.growth}, is well above the base case's first-year revenue growth of {dcf.growth.first}. It is also above the base case's final-year revenue growth of {dcf.growth.final}. We regard that rate, held in every year, as too high.",
+       "The implied revenue growth also exceeds the base case's compound annual revenue growth over the forecast of {dcf.growth.compound}. The base case does allow for faster growth, with its final-year revenue growth above its first-year rate. We prefer that path to the implied one."
+      ]
+     },
+     {
+      "heading": "Values on the peers' median multiples",
+      "paragraphs": [
+       "The share price, {market.price}, is below all three values per share on the peers' median multiples. The base-case DCF value per share is also well below the value per share on the peers' median EV / EBITDA of {peers.evEbitda.value.median}. Both comparisons count against our position.",
+       "Peer multiples do not model the forecast year by year. Our objection to the price concerns the revenue growth and margin it implies across those years, so we prefer a method that sets them out. We treat the peer values as a cross-check on the DCF."
+      ]
+     },
+     {
+      "heading": "The DCF cases against the share price",
+      "paragraphs": [
+       "The share price is well above the downside-case DCF value per share of {dcf.value.downside} and just below the upside-case DCF value per share of {dcf.value.upside}. Given our objections to the implied margin and revenue growth, we do not adopt the upside case as our central value.",
+       "We keep the base-case DCF value per share as our valuation, with the share price above it. The DCF discounts forecast free cash flows and terminal value, and we accept the base-case forecast over what the price implies. A WACC one percentage point lower takes the base DCF from {dcf.value.base} to {dcf.value.waccLower}, crossing the share price of {market.price}. Watch year-over-year revenue growth. It was {company.revenueGrowth} for {company.period}. The base DCF assumes {dcf.growth.first} for its first forecast year, a different period from the next filing's trailing twelve months."
+      ]
+     }
+    ],
+    "caveats": [
+     "The base case starts the EBITDA margin at the trailing level of {company.ebitdaMargin} and moves it in equal steps to the three-year average of {history.margin.average} by the final year.",
+     "Terminal value is {dcf.terminalShare} of the base-case DCF enterprise value."
+    ]
+   },
+   "figures": {
+    "dcf.value.base": {
+     "label": "DCF value per share, base case",
+     "text": "$48.89",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the base case. See the DCF tab."
+     }
+    },
+    "market.price": {
+     "label": "Share price, Dec 24, 2026",
+     "text": "$58.29",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "market",
+      "source": "Yahoo Finance",
+      "asOf": "2026-12-24"
+     }
+    },
+    "dcf.implied.margin": {
+     "label": "EBITDA margin the share price implies, held in every projected year, on the DCF's other assumptions",
+     "text": "28.6%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The single EBITDA margin, the same in every projected year, at which the base-case DCF value equals the share price, found by search from −50% to 95%. See the DCF tab."
+     }
+    },
+    "company.ebitdaMargin": {
+     "label": "EBITDA margin, LTM Oct 2026",
+     "text": "22.7%",
+     "period": "LTM Oct 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "EBITDA ÷ revenue."
+     }
+    },
+    "history.margin.average": {
+     "label": "EBITDA margin, 3-year average, as the starting assumptions measure it",
+     "text": "24.5%",
+     "period": "three-year average",
+     "source": {
+      "kind": "derived",
+      "formula": "As the note on the starting assumptions states it: \"Margins start at the last twelve months' (EBITDA 22.7% of revenue) and move in equal steps to the 3-year average (24.5%) by the final year: the business as it stands now, reverting to its record.\"."
+     }
+    },
+    "dcf.margin.average": {
+     "label": "Projected EBITDA margin, average of the forecast years, base case",
+     "text": "23.6%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The average of the projected years' EBITDA margin, as the DCF tab sets it beside the margin the price implies."
+     }
+    },
+    "dcf.margin.final": {
+     "label": "Projected EBITDA margin, final year, base case",
+     "text": "24.5%",
+     "period": "forecast year five",
+     "source": {
+      "kind": "model",
+      "formula": "Projected EBITDA ÷ projected revenue in the final forecast year."
+     }
+    },
+    "dcf.implied.growth": {
+     "label": "Yearly revenue growth the share price implies, on the DCF's other assumptions",
+     "text": "4.8%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The growth rate at which the DCF returns the share price, solved by search. See the DCF tab."
+     }
+    },
+    "dcf.growth.first": {
+     "label": "Projected revenue growth, first year, base case",
+     "text": "(0.5%)",
+     "period": "forecast year one",
+     "source": {
+      "kind": "input",
+      "basis": "An operating assumption, shared by the DCF and the buyout."
+     }
+    },
+    "dcf.growth.final": {
+     "label": "Projected revenue growth, final year, base case",
+     "text": "3.0%",
+     "period": "forecast year five",
+     "source": {
+      "kind": "input",
+      "basis": "An operating assumption, shared by the DCF and the buyout."
+     }
+    },
+    "dcf.growth.compound": {
+     "label": "Compound annual revenue growth over the forecast, base case",
+     "text": "1.2%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "Geometric mean of the projected yearly revenue growth factors, less one."
+     }
+    },
+    "peers.evEbitda.value.median": {
+     "label": "Value per share on peers' median EV / EBITDA",
+     "text": "$68.42",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' median EV / EBITDA, applied to this company's figures."
+     }
+    },
+    "dcf.value.downside": {
+     "label": "DCF value per share, downside case",
+     "text": "$40.29",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the downside case. See the DCF tab."
+     }
+    },
+    "dcf.value.upside": {
+     "label": "DCF value per share, upside case",
+     "text": "$58.62",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the upside case. See the DCF tab."
+     }
+    },
+    "dcf.value.waccLower": {
+     "label": "DCF value per share with WACC one percentage point lower",
+     "text": "$58.45",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Reprice the base cash flows and terminal value at 7.94% WACC. Hold operations, terminal assumptions and net claims fixed."
+     }
+    },
+    "company.revenueGrowth": {
+     "label": "Trailing revenue growth year over year",
+     "text": "6.9%",
+     "period": "LTM Oct 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "Four quarters through 2026-10-02 divided by four quarters through 2025-10-03, less one."
+     }
+    },
+    "company.period": {
+     "label": "Period the reported figures cover",
+     "text": "LTM Oct 2026",
+     "period": "LTM Oct 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "The latest income statement's period, ending 2026-10-02, as the Financials tab labels it."
+     }
+    },
+    "dcf.terminalShare": {
+     "label": "Share of DCF enterprise value that is terminal value, base case",
+     "text": "75%",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Present value of the terminal value ÷ enterprise value."
+     }
+    }
+   },
+   "written": "20f3f72f224c06619ecb24ab53abcfec2ad59fa9565386afed4955c4baffee5e"
   }
  },
  "TSN": {
@@ -29153,6 +30445,365 @@
     }
    },
    "written": "7ca1fb8407ab67a5ada22530c86a885c0a4208080a07be133d2010a23b60a590"
+  }
+ },
+ "WSM": {
+  "digest": "ae16dc4764c5c605997f3c342f1e4aa9125a510b7bd686ca2dc7a2cb3f34ff4d",
+  "savedOn": "2026-12-28",
+  "model": "Claude Sonnet 5.6",
+  "reviewedBy": "Astra 6.3",
+  "reviewDigest": "31fa24d279eed24e2c40c14382b7982bcf6eb4e36035eef6bf25a7925241148b",
+  "evidence": "[\"WSM\",[[\"Industry\",\"Home furniture, furnishings and equipment stores\"],[\"Revenue, LTM Nov 2026\",\"$8,114 million\"],[\"EBITDA, LTM Nov 2026\",\"$1,825 million\"],[\"EBITDA margin, LTM Nov 2026\",\"22.5%\"],[\"Net income, LTM Nov 2026\",\"$1,221 million\"],[\"Net debt plus noncontrolling interests and preferred stock, latest balance sheet\",\"$(992) million\"],[\"Share price, Dec 24, 2026\",\"$177.08\"],[\"DCF value per share, downside case\",\"$146.05\"],[\"DCF value per share, base case\",\"$178.64\"],[\"DCF value per share, upside case\",\"$215.89\"],[\"DCF enterprise value, base case\",\"$19,921 million\"],[\"DCF discount rate (WACC)\",\"7.80%\"],[\"DCF terminal growth rate\",\"2.50%\"],[\"DCF exit multiple of EBITDA\",\"17.0x\"],[\"DCF terminal value method\",\"perpetuity growth\"],[\"Share of DCF enterprise value that is terminal value, base case\",\"77%\"],[\"DCF projection horizon\",\"5 years\"],[\"Projected revenue growth, first year, base case\",\"(1.4%)\"],[\"Projected revenue growth, final year, base case\",\"3.0%\"],[\"Projected EBITDA margin, first year, base case\",\"22.5%\"],[\"Compound annual revenue growth over the forecast, base case\",\"0.8%\"],[\"Capital spending as a share of revenue, first year, base case\",\"2.9%\"],[\"Projected EBITDA margin, final year, base case\",\"20.6%\"],[\"Unlevered free cash flow, first year, base case\",\"$1,176 million\"],[\"Unlevered free cash flow, final year, base case\",\"$1,135 million\"],[\"DCF value per share with WACC one percentage point lower\",\"$216.47\"],[\"DCF value per share with WACC one percentage point higher\",\"$152.80\"],[\"Yearly revenue growth the share price implies, on the DCF's other assumptions\",\"0.5%\"],[\"Buyout return to the sponsor (IRR), downside case\",\"(9.8%)\"],[\"Buyout return to the sponsor (IRR), base case\",\"0.1%\"],[\"Buyout return to the sponsor (IRR), upside case\",\"8.4%\"],[\"Buyout multiple of money, base case\",\"1.01x\"],[\"Buyout entry multiple of EBITDA\",\"14.2x\"],[\"Buyout exit multiple of EBITDA, base case\",\"14.2x\"],[\"Buyout holding period\",\"5 years\"],[\"Price per share a sponsor could pay for a 20% yearly return, base case\",\"$144.16\"],[\"Price per share a sponsor could pay for a 25% yearly return, base case\",\"$133.39\"],[\"Trading comparables: peers\",\"Home Depot, Lowe's, TJX Companies, Tractor Supply, Best Buy\"],[\"Peers' median EV / Revenue\",\"1.7x\"],[\"Value per share on peers' EV / Revenue, lower to upper quartile\",\"$99.66 to $163.18\"],[\"Value per share on peers' median EV / Revenue\",\"$126.16\"],[\"Peers' median EV / EBITDA\",\"12.1x\"],[\"Value per share on peers' EV / EBITDA, lower to upper quartile\",\"$191.44 to $248.63\"],[\"Value per share on peers' median EV / EBITDA\",\"$196.77\"],[\"Peers' median EV / EBIT\",\"16.5x\"],[\"Value per share on peers' EV / EBIT, lower to upper quartile\",\"$214.27 to $254.74\"],[\"Value per share on peers' median EV / EBIT\",\"$233.73\"],[\"Peers' median P / E\",\"19.4x\"],[\"Value per share on peers' P / E, lower to upper quartile\",\"$191.73 to $241.19\"],[\"Value per share on peers' median P / E\",\"$202.10\"],[\"Precedent transactions: eligible deals\",\"11\"],[\"Precedent methodology\",\"Library outcomes · 11 completed, 1 excluded. Only completed library acquisitions enter the valuation, using terms at announcement.\"],[\"Precedent methodology\",\"For comparison only · All 12 library announcements, including excluded offers, have median EV / EBITDA 7.52× (n=10) and offer premium 42.00% (n=7).\"],[\"Deals' median EV / Revenue\",\"0.6x\"],[\"Value per share on deals' EV / Revenue, lower to upper quartile\",\"$22.85 to $72.77\"],[\"Deals' median EV / EBITDA\",\"7.9x\"],[\"Value per share on deals' EV / EBITDA, lower to upper quartile\",\"$96.35 to $185.57\"],[\"Deals' median Offer premium\",\"43%\"],[\"Value per share on deals' Offer premium, lower to upper quartile\",\"$244.81 to $253.22\"],[\"Data note\",\"The filings show no borrowings, so total debt is 0. Operating lease liabilities are shown separately and are not counted as debt.\"],[\"Note on the starting assumptions\",\"Margins start at the last twelve months' (EBITDA 22.5% of revenue) and move in equal steps to the 3-year average (20.6%) by the final year: the business as it stands now, reverting to its record.\"],[\"Caveat\",\"The present value of cash flows beyond the explicit forecast accounts for most of enterprise value. Test the discount rate and the selected terminal assumptions.\"]]]",
+  "memo": {
+   "headline": "Williams-Sonoma's price implies an EBITDA margin level with its three-year average",
+   "summary": "We side with the share price of $177.08 over the value per share of $233.73 on the peers' median EV / EBIT. The implied EBITDA margin of 20.6% is level with the three-year average EBITDA margin of 20.6%. Against us, the share price is below all but one of the four values per share on the peers' median multiples.",
+   "sections": [
+    {
+     "heading": "The implied EBITDA margin",
+     "paragraphs": [
+      "We accept the margin built into the share price. With the other assumptions held, the price implies an EBITDA margin of 20.6% in every forecast year, level with the three-year average EBITDA margin of 20.6%.",
+      "The objection is that the implied margin is below the last twelve months' EBITDA margin of 22.5%. We accept that shortfall because the base case's final-year EBITDA margin of 20.6% is also below the trailing margin. The implied margin is level with that forecast."
+     ]
+    },
+    {
+     "heading": "The share price and DCF values",
+     "paragraphs": [
+      "The share price of $177.08 is just below the base-case DCF value per share of $178.64. We give this method the most weight in our assessment because the DCF discounts forecast free cash flows and terminal value.",
+      "The share price is also inside the range from the downside-case DCF value per share of $146.05 to the upside-case DCF value per share of $215.89. We see no reason in these operating cases to reject the price. A WACC one percentage point higher takes the base DCF from $178.64 to $152.80, crossing the share price of $177.08."
+     ]
+    },
+    {
+     "heading": "Values on the peers' median multiples",
+     "paragraphs": [
+      "The main objection comes from the peers, since the share price is below the value per share of $233.73 on their median EV / EBIT. It is also below the value per share of $202.10 on the peers' median P / E.",
+      "We keep the DCF ahead of these values because peer and precedent multiples do not model the forecast year by year. Within our DCF, the yearly revenue growth the share price implies, 0.5%, is just below the base case's compound annual revenue growth of 0.8%."
+     ]
+    },
+    {
+     "heading": "Precedent deals and sponsor prices",
+     "paragraphs": [
+      "The share price is inside the range from the value per share of $96.35 on the deals' lower quartile EV / EBITDA to $185.57 on their upper quartile EV / EBITDA. The precedent values use 11 completed library deals on their announcement terms.",
+      "The share price is above both the base-case price per share of $133.39 that a sponsor could pay for a 25.0% yearly return and the $144.16 for a 20.0% yearly return. A sponsor's buyout price measures what a sponsor could pay for a target return. Watch year-over-year revenue growth. It was 2.5% for LTM Nov 2026. The base DCF assumes (1.4%) for its first forecast year, a different period from the next filing's trailing twelve months."
+     ]
+    }
+   ],
+   "caveats": [
+    "The base case starts the EBITDA margin at the trailing level of 22.5% and moves it in equal steps to the three-year average of 20.6% by the final year.",
+    "Terminal value is 77% of the base-case DCF enterprise value."
+   ]
+  },
+  "basis": {
+   "digest": "ae16dc4764c5c605997f3c342f1e4aa9125a510b7bd686ca2dc7a2cb3f34ff4d",
+   "cik": "0000719955",
+   "company": "Williams-Sonoma",
+   "kind": "operating",
+   "method": "dcf",
+   "multiple": "evEbitda",
+   "report": {
+    "form": "10-Q",
+    "accession": "0000719955-26-000248",
+    "filed": "2026-11-24"
+   },
+   "transaction": null
+  },
+  "slots": {
+   "keyed": {
+    "evidence": "c91fd122b9987004",
+    "headline": "Williams-Sonoma's price implies an EBITDA margin level with its three-year average",
+    "summary": "We side with the share price of {market.price} over the value per share of {peers.evEbit.value.median} on the peers' median EV / EBIT. The implied EBITDA margin of {dcf.implied.margin} is level with the three-year average EBITDA margin of {history.margin.average} [[compare:dcf.implied.margin:history.margin.average]]. Against us, the share price is below all but one of the four values per share on the peers' median multiples [[group:peer-medians:below]].",
+    "sections": [
+     {
+      "heading": "The implied EBITDA margin",
+      "paragraphs": [
+       "We accept the margin built into the share price. With the other assumptions held, the price implies an EBITDA margin of {dcf.implied.margin} in every forecast year, level with the three-year average EBITDA margin of {history.margin.average} [[compare:dcf.implied.margin:history.margin.average]].",
+       "The objection is that the implied margin is below the last twelve months' EBITDA margin of {company.ebitdaMargin} [[compare:dcf.implied.margin:company.ebitdaMargin]]. We accept that shortfall because the base case's final-year EBITDA margin of {dcf.margin.final} is also below the trailing margin [[compare:dcf.margin.final:company.ebitdaMargin]]. The implied margin is level with that forecast [[compare:dcf.implied.margin:dcf.margin.final]]."
+      ]
+     },
+     {
+      "heading": "The share price and DCF values",
+      "paragraphs": [
+       "The share price of {market.price} is just below the base-case DCF value per share of {dcf.value.base} [[compare:market.price:dcf.value.base]]. We give this method the most weight in our assessment because the DCF discounts forecast free cash flows and terminal value.",
+       "The share price is also inside the range from the downside-case DCF value per share of {dcf.value.downside} to the upside-case DCF value per share of {dcf.value.upside} [[range:market.price:dcf.cases]]. We see no reason in these operating cases to reject the price. [[wacc-gap:market.price:dcf.value.base]]."
+      ]
+     },
+     {
+      "heading": "Values on the peers' median multiples",
+      "paragraphs": [
+       "The main objection comes from the peers, since the share price is below the value per share of {peers.evEbit.value.median} on their median EV / EBIT [[compare:market.price:peers.evEbit.value.median]]. It is also below the value per share of {peers.priceEarnings.value.median} on the peers' median P / E [[compare:market.price:peers.priceEarnings.value.median]].",
+       "We keep the DCF ahead of these values because peer and precedent multiples do not model the forecast year by year. Within our DCF, the yearly revenue growth the share price implies, {dcf.implied.growth}, is just below the base case's compound annual revenue growth of {dcf.growth.compound} [[compare:dcf.implied.growth:dcf.growth.compound]]."
+      ]
+     },
+     {
+      "heading": "Precedent deals and sponsor prices",
+      "paragraphs": [
+       "The share price is inside the range from the value per share of {deals.evEbitda.value.low} on the deals' lower quartile EV / EBITDA to {deals.evEbitda.value.high} on their upper quartile EV / EBITDA [[range:market.price:deals.evEbitda.value]]. The precedent values use {deals.eligible} completed library deals on their announcement terms [[statement.dealOutcomes]].",
+       "The share price is above both the base-case price per share of {lbo.sponsorPrice.demanding} that a sponsor could pay for a {lbo.targetReturn.demanding} yearly return and the {lbo.sponsorPrice.minimum} for a {lbo.targetReturn.minimum} yearly return [[group:sponsor-prices:above]]. A sponsor's buyout price measures what a sponsor could pay for a target return. [[watch.growth]]."
+      ]
+     }
+    ],
+    "caveats": [
+     "[[statement.marginPath]]",
+     "[[statement.terminalShare]]"
+    ]
+   },
+   "text": {
+    "headline": "Williams-Sonoma's price implies an EBITDA margin level with its three-year average",
+    "summary": "We side with the share price of {market.price} over the value per share of {peers.evEbit.value.median} on the peers' median EV / EBIT. The implied EBITDA margin of {dcf.implied.margin} is level with the three-year average EBITDA margin of {history.margin.average}. Against us, the share price is below all but one of the four values per share on the peers' median multiples.",
+    "sections": [
+     {
+      "heading": "The implied EBITDA margin",
+      "paragraphs": [
+       "We accept the margin built into the share price. With the other assumptions held, the price implies an EBITDA margin of {dcf.implied.margin} in every forecast year, level with the three-year average EBITDA margin of {history.margin.average}.",
+       "The objection is that the implied margin is below the last twelve months' EBITDA margin of {company.ebitdaMargin}. We accept that shortfall because the base case's final-year EBITDA margin of {dcf.margin.final} is also below the trailing margin. The implied margin is level with that forecast."
+      ]
+     },
+     {
+      "heading": "The share price and DCF values",
+      "paragraphs": [
+       "The share price of {market.price} is just below the base-case DCF value per share of {dcf.value.base}. We give this method the most weight in our assessment because the DCF discounts forecast free cash flows and terminal value.",
+       "The share price is also inside the range from the downside-case DCF value per share of {dcf.value.downside} to the upside-case DCF value per share of {dcf.value.upside}. We see no reason in these operating cases to reject the price. A WACC one percentage point higher takes the base DCF from {dcf.value.base} to {dcf.value.waccHigher}, crossing the share price of {market.price}."
+      ]
+     },
+     {
+      "heading": "Values on the peers' median multiples",
+      "paragraphs": [
+       "The main objection comes from the peers, since the share price is below the value per share of {peers.evEbit.value.median} on their median EV / EBIT. It is also below the value per share of {peers.priceEarnings.value.median} on the peers' median P / E.",
+       "We keep the DCF ahead of these values because peer and precedent multiples do not model the forecast year by year. Within our DCF, the yearly revenue growth the share price implies, {dcf.implied.growth}, is just below the base case's compound annual revenue growth of {dcf.growth.compound}."
+      ]
+     },
+     {
+      "heading": "Precedent deals and sponsor prices",
+      "paragraphs": [
+       "The share price is inside the range from the value per share of {deals.evEbitda.value.low} on the deals' lower quartile EV / EBITDA to {deals.evEbitda.value.high} on their upper quartile EV / EBITDA. The precedent values use {deals.eligible} completed library deals on their announcement terms.",
+       "The share price is above both the base-case price per share of {lbo.sponsorPrice.demanding} that a sponsor could pay for a {lbo.targetReturn.demanding} yearly return and the {lbo.sponsorPrice.minimum} for a {lbo.targetReturn.minimum} yearly return. A sponsor's buyout price measures what a sponsor could pay for a target return. Watch year-over-year revenue growth. It was {company.revenueGrowth} for {company.period}. The base DCF assumes {dcf.growth.first} for its first forecast year, a different period from the next filing's trailing twelve months."
+      ]
+     }
+    ],
+    "caveats": [
+     "The base case starts the EBITDA margin at the trailing level of {company.ebitdaMargin} and moves it in equal steps to the three-year average of {history.margin.average} by the final year.",
+     "Terminal value is {dcf.terminalShare} of the base-case DCF enterprise value."
+    ]
+   },
+   "figures": {
+    "market.price": {
+     "label": "Share price, Dec 24, 2026",
+     "text": "$177.08",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "market",
+      "source": "Yahoo Finance",
+      "asOf": "2026-12-24"
+     }
+    },
+    "peers.evEbit.value.median": {
+     "label": "Value per share on peers' median EV / EBIT",
+     "text": "$233.73",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' median EV / EBIT, applied to this company's figures."
+     }
+    },
+    "dcf.implied.margin": {
+     "label": "EBITDA margin the share price implies, held in every projected year, on the DCF's other assumptions",
+     "text": "20.6%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The single EBITDA margin, the same in every projected year, at which the base-case DCF value equals the share price, found by search from −50% to 95%. See the DCF tab."
+     }
+    },
+    "history.margin.average": {
+     "label": "EBITDA margin, 3-year average, as the starting assumptions measure it",
+     "text": "20.6%",
+     "period": "three-year average",
+     "source": {
+      "kind": "derived",
+      "formula": "As the note on the starting assumptions states it: \"Margins start at the last twelve months' (EBITDA 22.5% of revenue) and move in equal steps to the 3-year average (20.6%) by the final year: the business as it stands now, reverting to its record.\"."
+     }
+    },
+    "company.ebitdaMargin": {
+     "label": "EBITDA margin, LTM Nov 2026",
+     "text": "22.5%",
+     "period": "LTM Nov 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "EBITDA ÷ revenue."
+     }
+    },
+    "dcf.margin.final": {
+     "label": "Projected EBITDA margin, final year, base case",
+     "text": "20.6%",
+     "period": "forecast year five",
+     "source": {
+      "kind": "model",
+      "formula": "Projected EBITDA ÷ projected revenue in the final forecast year."
+     }
+    },
+    "dcf.value.base": {
+     "label": "DCF value per share, base case",
+     "text": "$178.64",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the base case. See the DCF tab."
+     }
+    },
+    "dcf.value.downside": {
+     "label": "DCF value per share, downside case",
+     "text": "$146.05",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the downside case. See the DCF tab."
+     }
+    },
+    "dcf.value.upside": {
+     "label": "DCF value per share, upside case",
+     "text": "$215.89",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Equity value ÷ diluted shares, in the upside case. See the DCF tab."
+     }
+    },
+    "dcf.value.waccHigher": {
+     "label": "DCF value per share with WACC one percentage point higher",
+     "text": "$152.80",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Reprice the base cash flows and terminal value at 8.80% WACC. Hold operations, terminal assumptions and net claims fixed."
+     }
+    },
+    "peers.priceEarnings.value.median": {
+     "label": "Value per share on peers' median P / E",
+     "text": "$202.10",
+     "period": "Peer prices: Dec 24, 2026",
+     "source": {
+      "kind": "model",
+      "formula": "The peers' median P / E, applied to this company's figures."
+     }
+    },
+    "dcf.implied.growth": {
+     "label": "Yearly revenue growth the share price implies, on the DCF's other assumptions",
+     "text": "0.5%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "The growth rate at which the DCF returns the share price, solved by search. See the DCF tab."
+     }
+    },
+    "dcf.growth.compound": {
+     "label": "Compound annual revenue growth over the forecast, base case",
+     "text": "0.8%",
+     "period": "forecast years one to five",
+     "source": {
+      "kind": "model",
+      "formula": "Geometric mean of the projected yearly revenue growth factors, less one."
+     }
+    },
+    "deals.evEbitda.value.low": {
+     "label": "Value per share on deals' EV / EBITDA, lower to upper quartile, lower end",
+     "text": "$96.35",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "The deals' lower and upper quartile EV / EBITDA, applied to this company's figures. See the Precedents tab."
+     }
+    },
+    "deals.evEbitda.value.high": {
+     "label": "Value per share on deals' EV / EBITDA, lower to upper quartile, upper end",
+     "text": "$185.57",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "The deals' lower and upper quartile EV / EBITDA, applied to this company's figures. See the Precedents tab."
+     }
+    },
+    "deals.eligible": {
+     "label": "Precedent transactions: eligible deals",
+     "text": "11",
+     "period": "deal library",
+     "source": {
+      "kind": "entry",
+      "note": "Completed library acquisitions and separately entered analyst terms on the Precedents tab."
+     }
+    },
+    "lbo.sponsorPrice.demanding": {
+     "label": "Price per share a sponsor could pay for a 25% yearly return, base case",
+     "text": "$133.39",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "The entry price at which the buyout returns 25% a year, solved by search. See the LBO tab."
+     }
+    },
+    "lbo.targetReturn.demanding": {
+     "label": "Sponsor's target yearly return, demanding",
+     "text": "25.0%",
+     "period": "holding period",
+     "source": {
+      "kind": "input",
+      "basis": "SPONSOR_RETURN_BAND"
+     }
+    },
+    "lbo.sponsorPrice.minimum": {
+     "label": "Price per share a sponsor could pay for a 20% yearly return, base case",
+     "text": "$144.16",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "The entry price at which the buyout returns 20% a year, solved by search. See the LBO tab."
+     }
+    },
+    "lbo.targetReturn.minimum": {
+     "label": "Sponsor's target yearly return, minimum",
+     "text": "20.0%",
+     "period": "holding period",
+     "source": {
+      "kind": "input",
+      "basis": "SPONSOR_RETURN_BAND"
+     }
+    },
+    "company.revenueGrowth": {
+     "label": "Trailing revenue growth year over year",
+     "text": "2.5%",
+     "period": "LTM Nov 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "Four quarters through 2026-11-01 divided by four quarters through 2025-11-02, less one."
+     }
+    },
+    "company.period": {
+     "label": "Period the reported figures cover",
+     "text": "LTM Nov 2026",
+     "period": "LTM Nov 2026",
+     "source": {
+      "kind": "derived",
+      "formula": "The latest income statement's period, ending 2026-11-01, as the Financials tab labels it."
+     }
+    },
+    "dcf.growth.first": {
+     "label": "Projected revenue growth, first year, base case",
+     "text": "(1.4%)",
+     "period": "forecast year one",
+     "source": {
+      "kind": "input",
+      "basis": "An operating assumption, shared by the DCF and the buyout."
+     }
+    },
+    "dcf.terminalShare": {
+     "label": "Share of DCF enterprise value that is terminal value, base case",
+     "text": "77%",
+     "period": "Dec 24, 2026 close",
+     "source": {
+      "kind": "model",
+      "formula": "Present value of the terminal value ÷ enterprise value."
+     }
+    }
+   },
+   "written": "ad5d89aeb6ec34837e879ca9b862fcb46f453315c54cd4eb4a78c9408ada2770"
   }
  },
  "WTW": {
