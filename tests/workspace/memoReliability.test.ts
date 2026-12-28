@@ -46,6 +46,8 @@ describe("the reliability statement", () => {
     ["an unknown warning", "The latest quarter's cash flow disagrees with the balance sheet.", true, UNDER_REVIEW],
     ["an unknown warning beside a known one", `${ECHO} The latest quarter's cash flow disagrees with the balance sheet.`, true, `${UNDER_REVIEW} ${PEERS}`],
     ["a failed check left unnamed, where it is not one of the price's distance", "The default DCF is 0.13x the share price: the discount rate is 14.0%. One more check failed too.", false, `${UNDER_REVIEW} ${DCF}`],
+    ["several failed checks left unnamed, counted in figures", "The default DCF is 0.13x the share price: the discount rate is 14.0%. 2 more checks failed too.", false, `${UNDER_REVIEW} ${DCF}`],
+    ["an unknown sentence that opens with a figure", `${ECHO} 2026 revenue may be wrong.`, true, `${UNDER_REVIEW} ${PEERS}`],
     ["an edited model's checks, joined in one line", "The DCF on the assumptions in use is 0.2x the share price: the discount rate is 14.0%; Capex is above EBITDA in every projected year.", false, `${UNDER_REVIEW} ${DCF}`],
   ])("%s", (_, review, keepsLead, expected) => {
     expect(statement(review, keepsLead)).toEqual([expected]);

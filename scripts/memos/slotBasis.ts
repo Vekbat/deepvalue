@@ -222,9 +222,12 @@ export function brackets(s: Reading, earlier: Reading | null, book: Book): Found
 
 // ── The summary's side ──────────────────────────────────────────────────────
 
-const WITH_PRICE = /\bwe\s+(?:\w+\s+)?(?:side|agree|stand)\s+with\s+(?:the\s+|today['’]s\s+)?(?:(?:share|stock|market|current)\s+)*(?:price|market|quote)\b|\bwe\s+(?:\w+\s+)?(?:prefer|trust|favou?r|believe)\s+(?:the\s+|today['’]s\s+)?(?:(?:share|stock|market|current)\s+)*(?:price|market|quote)\b(?! (?:is|to|was)\b)/i;
+const WITH_PRICE = /\bwe\s+(?:\w+\s+)?(?:side|agree|stand)\s+(?:tentatively\s+)?with\s+(?:the\s+|today['’]s\s+)?(?:(?:share|stock|market|current)\s+)*(?:price|market|quote)\b|\bwe\s+(?:\w+\s+)?(?:prefer|trust|favou?r|believe)\s+(?:the\s+|today['’]s\s+)?(?:(?:share|stock|market|current)\s+)*(?:price|market|quote)\b(?! (?:is|was|to be)\b)/i;
+
+/** Whether a summary takes the share price's side, in any of the usual words. */
+export const sidesWithPrice = (text: string) => WITH_PRICE.test(text);
 
 /** "We side with the price", above a body that defends the DCF against it. */
 export function takesSide(s: Reading): Found[] {
-  return WITH_PRICE.test(s.text) ? [{ level: "flag", rule: "side", keys: ["market.price"], reason: "The summary sides with the share price: check that the body argues for the price and not for the model's value against it." }] : [];
+  return sidesWithPrice(s.text) ? [{ level: "flag", rule: "side", keys: ["market.price"], reason: "The summary sides with the share price: check that the body argues for the price and not for the model's value against it." }] : [];
 }

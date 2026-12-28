@@ -128,8 +128,8 @@ export interface Doubts { dcf: boolean; peers: "EV / EBITDA" | "P / E" | null; e
 
 export function doubtsIn(review: string, keepsLead: boolean): Doubts {
   const doubts: Doubts = { dcf: false, peers: null, ebitda: false, closeCall: false, assumptions: false };
-  // An edited model's line joins its checks with "; " (review.ts); a reason's own semicolon is followed by a small letter.
-  for (const sentence of review.split(/(?<=\.)\s+(?=[A-Z])|;\s+(?=[A-Z])/)) {
+  // An edited model's line joins its checks with "; " (review.ts); a reason's own semicolon is followed by a small letter. "2 more checks failed too." opens with a figure.
+  for (const sentence of review.split(/(?<=\.)\s+(?=[A-Z\d])|;\s+(?=[A-Z\d])/)) {
     const peers = /^The headline \(.*\) (?:is .* the share price|gives no positive value for the shares) on the comparables: the peers' median (EV \/ EBITDA|P\/E) of /.exec(sentence);
     if (peers) doubts.peers = peers[1] === "P/E" ? "P / E" : "EV / EBITDA";
     else if (/^The (?:default DCF|DCF on the assumptions in use) (?:is .*x the share price|gives no positive value for the shares)\b/.test(sentence)) doubts.dcf = true;
