@@ -10415,47 +10415,7 @@
   },
   "PNR": {
     "digest": "2bfa736752f97df91d267ac991e6376aaac36b4a5c8281bc102875e50fd2881f",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "A shift in the cost of capital changes the case for PNR",
-      "summary": "The share price is $66.57. The base case DCF gives $71.28 per share. Applying the peer median EV / EBITDA gives $76.67.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 1.4%. Base case compound annual revenue growth is 2.8%. Slower growth could still support the quote if margins hold. The harder test is whether lower volume would also leave fixed costs underabsorbed."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $60.57. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "thesis"
-    ],
-    "dated": {
-      "digest": "74d656665a78588bdfbb940d8e85f85d976a97e9dcda71c0908eb25b8e5dba27",
-      "reviewDigest": "128328013261b56f48a71de0644a03aa594787530bd37aa6173f600422aca0ec",
-      "asOf": "2026-12-11",
-      "cik": "0000077360",
-      "company": "Pentair",
-      "stale": [
-        "price-crossed-range"
-      ],
-      "withdrawn": "2026-12-24"
-    }
+    "reviewDigest": "52973d011f62eb16f8f9731b190b7ccc64dc5c62e938b4d4f0aa0f1a870faab4"
   },
   "PNW": {
     "digest": "1d5d637a1fe605e437f90da904b715164ff023af97fc6a452ecb94a3278f6bfa",
@@ -12496,47 +12456,7 @@
   },
   "TPL": {
     "digest": "b856552e42baae7b8a98982d88dedb1e4443f841d9979fa86aaaeba3070cb329",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "A shift in the cost of capital changes the case for TPL",
-      "summary": "The share price is $279.17. The base case DCF gives $272.12 per share. Applying the peer median EV / EBITDA gives $71.01.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 9.9%. Base case compound annual revenue growth is 9.1%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $348.01. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Split realized prices from production volumes. Rebuild cash flow after the spending required to maintain output before capitalizing a favorable point in the commodity cycle."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "thesis"
-    ],
-    "dated": {
-      "digest": "6fcec16fe9380ad3061f54b279c1ca64f2595eb12e01a031b4ed6da6f1b69599",
-      "reviewDigest": "bcf716c00f985d8557e4445f2522c6cf7478a9eb3def483f9984cf7e4e1190c9",
-      "asOf": "2026-12-11",
-      "cik": "0001811074",
-      "company": "Texas Pacific Land",
-      "stale": [
-        "price-crossed-headline"
-      ],
-      "withdrawn": "2026-12-24"
-    }
+    "reviewDigest": "041d3a6196afb384e5ce9b04fb912a10f4d9bafe01275858c59599b8e293d519"
   },
   "TPR": {
     "digest": "63c2bca8096300e1a9ef57e3ce77b938a686cdc04090f799d5f6861ccb096df0",
@@ -12587,48 +12507,7 @@
   },
   "TRMB": {
     "digest": "c5d919e5413d201e06403a3515f9f7a5415ab097844ddb85b08f2954ded698bd",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "TRMB looks cheaper on peer multiples. Which comparison holds up?",
-      "summary": "The share price is $58.29. The base case DCF gives $48.89 per share. Applying the peer median EV / EBITDA gives $68.42. Averaging the two would hide the question of whether the business converts earnings to cash as effectively as its peers. The price falls inside the peer interquartile range, so the median alone makes a weak case for mispricing.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 4.8%. Base case compound annual revenue growth is 1.2%. That puts the burden on sustained demand or a better margin. Sales bought through heavier capital spending would weaken the case."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point lower and hold operations fixed. The DCF moves to $58.45. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Compare operating cash flow with operating profit in the next filing. If receivables or inventory absorb the improvement, increase the working capital requirement and rerun the valuation."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "thesis"
-    ],
-    "dated": {
-      "digest": "ff6ae3df6be739a30bd386b7ba89402b7d99dd7f1b2a73c98024f25d2ca99a3b",
-      "reviewDigest": "d9ce0c43dff7e86dd24c94dc1e3708e55647c64c496ee84c61f4c16c22fe88d4",
-      "asOf": "2026-12-11",
-      "cik": "0000864749",
-      "company": "Trimble",
-      "stale": [
-        "price-move",
-        "price-crossed-range"
-      ],
-      "withdrawn": "2026-12-24"
-    }
+    "reviewDigest": "6adf80bc774959546296ba69fc1ef42fe936cc57461d3ad1ef25a6302c03477c"
   },
   "TROW": {
     "digest": "6b0546569598ef1398639e2e9c13362288a077bfb3a3683921d465d377d621d2",
@@ -14140,47 +14019,7 @@
   },
   "WSM": {
     "digest": "ae16dc4764c5c605997f3c342f1e4aa9125a510b7bd686ca2dc7a2cb3f34ff4d",
-    "savedOn": "2026-12-24",
-    "model": null,
-    "memo": {
-      "headline": "A shift in the cost of capital changes the case for WSM",
-      "summary": "The share price is $177.08. The base case DCF gives $178.64 per share. Applying the peer median EV / EBITDA gives $196.77.",
-      "sections": [
-        {
-          "heading": "What the price requires",
-          "paragraphs": [
-            "With the other DCF assumptions fixed, the price implies annual revenue growth of 0.5%. Base case compound annual revenue growth is 0.8%. Growth alone offers little separation. Test the margin and the timing of investment next."
-          ]
-        },
-        {
-          "heading": "Cost of capital",
-          "paragraphs": [
-            "Move WACC one percentage point higher and hold operations fixed. The DCF moves to $152.80. That reaches or crosses the quote. Verify the beta and target leverage before taking a view on operating performance."
-          ]
-        },
-        {
-          "heading": "What to check in the next filing",
-          "paragraphs": [
-            "Separate sales at existing locations from expansion. Check whether inventory and lease commitments are rising faster than gross profit before crediting new sales with mature margins."
-          ]
-        }
-      ],
-      "caveats": []
-    },
-    "reviewReasons": [
-      "thesis"
-    ],
-    "dated": {
-      "digest": "60c17989478aa44a3047ababe915a444c85f0e446abac815bebeb44a789aed1c",
-      "reviewDigest": "ac9f3710b07067f3e18c5265caa1601a4ea34bb4bd1570db9ca7277aa14ab25e",
-      "asOf": "2026-12-11",
-      "cik": "0000719955",
-      "company": "Williams-Sonoma",
-      "stale": [
-        "price-crossed-headline"
-      ],
-      "withdrawn": "2026-12-24"
-    }
+    "reviewDigest": "31fa24d279eed24e2c40c14382b7982bcf6eb4e36035eef6bf25a7925241148b"
   },
   "WST": {
     "digest": "f391adbf73dccb2401c42ed6971f69c2a8bbbed8097bd5fd4f495c7ea0ba969e",
