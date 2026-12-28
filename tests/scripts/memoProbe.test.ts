@@ -192,6 +192,17 @@ describe("the reserve", () => {
     }
   });
 
+  it("is compared in whole cents: what is left to the cent is enough, and a cent less is not", () => {
+    const { dollars } = planned().allowance!;
+    // A month cap whose rest, as a fraction, falls just short of the dollars it stands for.
+    const cap = Array.from({ length: 1_000 }, (_, i) => 100 + i / 100).find((c) => c - +(c - dollars).toFixed(2) < dollars)!;
+    const spent = +(cap - dollars).toFixed(2);
+    expect(cap - spent).toBeLessThan(dollars);
+    const config = { ...cfg, monthCap: cap };
+    expect(planned({ config, monthToDate: spent })).toMatchObject({ decision: "go", allowance: { dollars } });
+    expect(planned({ config, monthToDate: +(spent + 0.01).toFixed(2) })).toMatchObject({ decision: "stop", allowance: null });
+  });
+
   it("is told apart from the estimate, which gives the token counts it rests on", () => {
     const e = probeEstimate(probeFile(), cfg);
     expect(e.tokens.expected.writer.output).toBeCloseTo(14 * ESTIMATE.writer.attempts.expected * ESTIMATE.writer.output.expected, 6);

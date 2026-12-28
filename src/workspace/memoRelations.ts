@@ -11,7 +11,7 @@
 // =============================================================================
 
 import {
-  decimalsOf, inWords, memoAtoms, memoInputFor, type MemoWorkspace, scaleOf, shownValue, slotsIn,
+  DCF_DOUBTED, decimalsOf, inWords, memoAtoms, memoInputFor, type MemoWorkspace, scaleOf, shownValue, slotsIn,
   type Absent, type Atom, type AtomRange, type Basis, type MemoAtoms, type NumberAtom, type Refusal,
 } from "./memoAtoms";
 import type { MemoFactsInput } from "./memoFacts";
@@ -446,7 +446,9 @@ export function memoRelations(all: MemoAtoms): MemoEvidence {
   for (const relation of relations.values()) {
     const keys = [relation.subject, ...relation.reference];
     relation.adjustment = keys.map((key) => adjustment(atoms.get(key)!, given));
-    relation.requiredCaveats = given.statements.filter(({ kind }) =>
+    relation.requiredCaveats = given.statements.filter(({ kind, text }) =>
+      // A warning that doubts more than the DCF goes with every value on a multiple too: it may be the one it doubts.
+      (keys.some((k) => /^(?:peers|deals)\./.test(k)) && kind === "reliability" && text !== DCF_DOUBTED) ||
       (keys.some((k) => k.startsWith("lbo.")) && ["buyout-too-large", "returnConstraint"].includes(kind)) ||
       (keys.some((k) => k.startsWith("peers.")) && kind === "olderPeer") ||
       (keys.some((k) => k.startsWith("dcf.")) && ["reliability", "finance-arm", "mixedPeriods", "oneOff", "commodity", "chipCycle", "release", "debtEstimate"].includes(kind))

@@ -58,7 +58,7 @@ const LIMITS = { text: 2_500, total: 14_000, sections: 8, paragraphs: 8, caveats
 // ── Results ─────────────────────────────────────────────────────────────────
 
 export type SlotRule =
-  | "invalid" | "evidence" | "characters" | "shape" | "length" | "caveats" | "missing-caveat" | "missing-statement" | "typed-figure" | "unknown-slot" | "unit" | "edit" | "question"
+  | "invalid" | "evidence" | "characters" | "shape" | "length" | "caveats" | "missing-caveat" | "missing-statement" | "price-side" | "typed-figure" | "unknown-slot" | "unit" | "edit" | "question"
   | FigureRule | FactRule | BasisRule | ClaimRule;
 
 /** What blocks a draft. */
@@ -551,6 +551,9 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   const required = new Map<string, string[]>();
   const need = (key: string, by: string) => required.set(key, [...(required.get(key) ?? []), by]);
   for (const key of new Set([...used, ...cited])) for (const caveat of c.relations.get(key)?.requiredCaveats ?? []) need(caveat, c.ids.name(key));
+  // Asked of a new draft only: a memo already saved stands as it was read.
+  const implied = !saved && SIDES_WITH_PRICE.test(texts.rendered.get("summary") ?? "") ? IMPLIED.filter((key) => c.atoms.has(key)) : [];
+  if (implied.length && !implied.some((key) => shown.some((p) => p.kind === "paragraph" && p.figures.has(key)))) add("price-side", "memo", `The memo sides with the share price and does not state what that price implies: give ${implied.map((key) => `{${c.ids.name(key)}}`).join(" or ")} in a paragraph, as an objection, and answer it.`);
   const reliability = dcfLead ? c.e.statements.find((s) => s.kind === "reliability") : undefined;
   if (reliability) need(reliability.key, `calling the DCF the lead method (${dcfLead})`);
   for (const [key, by] of required) if (!kept.flat().includes(key)) add("missing-caveat", "caveats", `Add [${c.ids.name(key)}] to the caveats: ${by.slice(0, 3).join(", ")}${by.length > 3 ? " and others" : ""} require it.`);
@@ -580,6 +583,10 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
     cites: { relations: all.filter((k) => c.relations.has(k)), statements: all.filter((k) => c.statements.has(k)), watch: all.filter((k) => !c.relations.has(k) && !c.statements.has(k)) },
   };
 }
+
+/** The side as the writer is told to give it, in the summary's first words (slotPrompt.ts). A summary that names it otherwise is the reviewer's to read. */
+const SIDES_WITH_PRICE = /^We (?:tentatively )?side(?: tentatively)? with the (?:current )?share price\b/i;
+const IMPLIED = ["dcf.implied.margin", "dcf.implied.growth"];
 
 /** What a reader is shown in one part: its figures, the evidence code prints there, and what of it ends the part, in order. */
 interface Shown { where: string; kind: Kind; figures: Set<string>; prints: string[]; ending: string[] }

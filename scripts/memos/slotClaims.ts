@@ -429,18 +429,28 @@ function pasted(rendered: string, slots: string[], book: ClaimBook): Found[] {
       if (note.context) return [block("pasted-note", "Repeats a context note, which is for the reviewer and not the memo.", [note.key])];
       if (at > 0) return [flag("pasted-note", "A whole statement is pasted inside this sentence.", [note.key])];
     }
+    if (note.context && note.text.split(/(?<=[.!?])\s+(?=[A-Z])/).some((piece) => paraphrases(body, norm(piece)))) return [flag("pasted-note", "Seems to repeat a context note, which the writer was told not to mention: delete it if the memo's own evidence does not say it.", [note.key])];
   }
   return [];
 }
 
 const PLAIN_WORDS = new Set("the a an and or of to in on at by for with from as is are was be been it its itself that this these those which so than each per has have".split(" "));
 const contentOf = (text: string) => [...new Set(text.split(" ").filter((w) => w && !PLAIN_WORDS.has(w) && !/[$%\d]/.test(w)).map((w) => w.replace(/(?:ies|ed|es|s|ing|ly)$/, "")))];
-/** Whether one sentence is, in whole or nearly so, one of a statement's own: verbatim, or three quarters of its words of substance (six or more). */
-function restates(body: string, statement: string): boolean {
+/** Whether one sentence is, in whole or nearly so, one of a statement's own: verbatim, or three quarters of its words of substance (`least` or more). */
+function restates(body: string, statement: string, least = 6): boolean {
   if (statement.split(" ").length >= 6 && body.includes(statement.replace(/\.$/, ""))) return true;
   const mine = contentOf(body.replace(/\./g, " "));
   const theirs = new Set(contentOf(statement.replace(/\./g, " ")));
-  return mine.length >= 6 && mine.filter((w) => theirs.has(w)).length / mine.length >= 0.75;
+  return mine.length >= least && mine.filter((w) => theirs.has(w)).length / mine.length >= 0.75;
+}
+
+/**
+ * Whether a sentence says a context note again: mostly in the note's own words (`restates`), or by all the words of substance
+ * of a short one, as "The company makes aircraft engines and engine parts" does of the industry's name.
+ */
+function paraphrases(body: string, note: string): boolean {
+  const theirs = contentOf(note.replace(/\./g, " ")), mine = new Set(contentOf(body.replace(/\./g, " ")));
+  return restates(body, note, 4) || (theirs.length >= 2 && theirs.length <= 6 && theirs.every((w) => mine.has(w)));
 }
 
 /** Leaning on the DCF: naming it the lead, preferring it, or letting it decide. */

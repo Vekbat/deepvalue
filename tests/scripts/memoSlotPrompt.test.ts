@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { MEMO_SYSTEM } from "@/ai/memo";
-import { UNDER_REVIEW } from "@/workspace/memoAtoms";
+import { DCF_DOUBTED, DOUBTS_ALL, UNDER_REVIEW } from "@/workspace/memoAtoms";
 import { memoPrompt } from "@/workspace/memoRelations";
 import { shapeProblems } from "../../scripts/memos/checks";
 import { batchDrafter, type BatchClient } from "../../scripts/memos/providers/anthropic";
@@ -91,15 +91,20 @@ describe("the writer's request", () => {
     expect(told.length).toBeLessThan(Object.keys(frozen).length);
   });
 
-  it("asks for a tentative side only where the assumptions themselves are under review, not where only the DCF is doubted", () => {
+  it("asks for a tentative side where the warning doubts more than the DCF, as far as it doubts it", () => {
     const told = (text: string) => draftJob("x", { ...subject, evidence: { ...AMAT, statements: AMAT.statements.map((s) => (s.kind === "reliability" ? { ...s, text } : s)) } }).user;
     const doubted = AMAT.statements.find((s) => s.kind === "reliability")!.text;
     expect(doubted).toContain("The base DCF is far from the share price");
+    expect(doubted).toBe(DCF_DOUBTED);
     expect(told(doubted)).not.toContain("calls your side tentative");
-    expect(told(UNDER_REVIEW)).toContain("The assumptions behind these figures are under review. The summary's second sentence says so in plain words and calls your side tentative.");
+    const asks = "the summary's second sentence says so in plain words and calls your side tentative.";
+    expect(told(UNDER_REVIEW)).toContain(`The assumptions behind these figures are under review: ${asks}`);
+    expect(told(`The model flags valuation reliability. ${DOUBTS_ALL[1]}`)).toContain(`The valuation depends on a close-call assumption: ${asks}`);
+    // A doubted peer value binds a side that rests on it, and no other.
+    expect(told("The model flags valuation reliability. The value per share on the peers' median EV / EBITDA is far from the share price and should be treated as tentative.")).toContain(`That statement calls a value tentative. If your side rests on that value, ${asks}`);
     // The reviewer holds a memo to the same rule, in the statement's own words.
     expect(UNDER_REVIEW).toContain("valuation depends on assumptions under review");
-    expect(SLOT_REVIEW_SYSTEM).toContain("If it says the valuation depends on assumptions under review, the summary says so and takes its side as tentative");
+    expect(SLOT_REVIEW_SYSTEM).toContain("If it says the valuation depends on assumptions under review or a close-call assumption, or calls tentative a value the memo's side rests on, the summary says so and takes its side as tentative");
   });
 
   it("shows the writer the notes the reviewer judges by, and says nothing of notes where there are none", () => {
