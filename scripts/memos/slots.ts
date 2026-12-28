@@ -551,8 +551,8 @@ function checkDraft(draft: SlotDraft, saved: boolean, c: Context): SlotResult {
   const required = new Map<string, string[]>();
   const need = (key: string, by: string) => required.set(key, [...(required.get(key) ?? []), by]);
   for (const key of new Set([...used, ...cited])) for (const caveat of c.relations.get(key)?.requiredCaveats ?? []) need(caveat, c.ids.name(key));
-  // Asked of a new draft only: a memo already saved stands as it was read.
-  const implied = !saved && sidesWithPrice(texts.rendered.get("summary") ?? "") ? IMPLIED.filter((key) => c.atoms.has(key)) : [];
+  // The summary's first sentence names the side. Asked of a new draft only: a memo already saved stands as it was read.
+  const implied = !saved && sidesWithPrice(sentences.find((s) => s.where === "summary")?.rendered ?? "") ? IMPLIED.filter((key) => c.atoms.has(key)) : [];
   if (implied.length && !implied.some((key) => shown.some((p) => p.kind === "paragraph" && p.figures.has(key)))) add("price-side", "memo", `The memo sides with the share price and does not state what that price implies: give ${implied.map((key) => `{${c.ids.name(key)}}`).join(" or ")} in a paragraph, as an objection, and answer it.`);
   const reliability = dcfLead ? c.e.statements.find((s) => s.kind === "reliability") : undefined;
   if (reliability) need(reliability.key, `calling the DCF the lead method (${dcfLead})`);

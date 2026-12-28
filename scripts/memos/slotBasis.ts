@@ -222,9 +222,15 @@ export function brackets(s: Reading, earlier: Reading | null, book: Book): Found
 
 // ── The summary's side ──────────────────────────────────────────────────────
 
-const WITH_PRICE = /\bwe\s+(?:\w+\s+)?(?:side|agree|stand)\s+(?:tentatively\s+)?with\s+(?:the\s+|today['’]s\s+)?(?:(?:share|stock|market|current)\s+)*(?:price|market|quote)\b|\bwe\s+(?:\w+\s+)?(?:prefer|trust|favou?r|believe)\s+(?:the\s+|today['’]s\s+)?(?:(?:share|stock|market|current)\s+)*(?:price|market|quote)\b(?! (?:is|was|to be)\b)/i;
+const SHARE_PRICE = String.raw`(?:the\s+|today['’]s\s+)?(?:(?:share|stock|market|current)\s+)*(?:price|market|quote)\b`;
+/** One word before the verb ("we tentatively side with"), but not one that denies it. */
+const ADVERB = String.raw`(?:(?!(?:cannot|never|hardly|barely|scarcely|rarely|not)\b)\w+\s+)?`;
+/** "We believe the share price sits above it" says nothing of a side: that verb takes one only where the price ends the thought. */
+const WITH_PRICE = new RegExp(String.raw`\bwe\s+${ADVERB}(?:side|agree|stand)\s+(?:tentatively\s+)?with\s+${SHARE_PRICE}`
+  + String.raw`|\bwe\s+${ADVERB}(?:prefer|trust|favou?r)\s+${SHARE_PRICE}(?! (?:is|was|to be)\b)`
+  + String.raw`|\bwe\s+${ADVERB}believe\s+(?:in\s+)?${SHARE_PRICE}(?=\s*(?:[.,;:]|$|(?:over|rather than|instead of|and not|more than)\b))`, "i");
 
-/** Whether a summary takes the share price's side, in any of the usual words. */
+/** Whether a sentence takes the share price's side, in any of the usual words. */
 export const sidesWithPrice = (text: string) => WITH_PRICE.test(text);
 
 /** "We side with the price", above a body that defends the DCF against it. */

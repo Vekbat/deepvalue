@@ -400,7 +400,9 @@ describe("a memo that sides with the price", () => {
     expect(asked(sides(PRICE.replace("We side", "We tentatively side")))).toBe(true);
     for (const other of ["We side tentatively with the share price.", "We side with the price over the base-case DCF value.", "We prefer the share price to the base-case DCF value."]) expect(asked(sides(other)), other).toBe(true);
     for (const slot of implied) expect(asked(sides(PRICE, `The implied figure is ${slot}.`)), slot).toBe(false);
-    expect(asked(sides("We side with the base-case DCF value over the share price."))).toBe(false);
+    const DCF = "We side with the base-case DCF value over the share price.";
+    for (const other of [DCF, "We cannot side with the share price over the base-case DCF value.", "We do not side with the share price.", `${DCF} Against us, we believe the share price sits above it.`, `${DCF} Others could say we prefer the share price.`])
+      expect(asked(sides(other)), other).toBe(false);
   });
 });
 
