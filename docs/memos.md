@@ -192,7 +192,7 @@ The date check accepts the close and dates in the facts in either supported form
 | `DEEPVALUE_STOP` | Repository variable | unset | `true` stops the lane and its proposals. Set `false` explicitly for automatic CI approval. |
 | `DEEPVALUE_MEMO_RUN_CAP_USD` | Repository variable | `100` | Most one run may spend, in dollars |
 | `DEEPVALUE_MEMO_MONTH_CAP_USD` | Repository variable | `100` | Most the lane may spend in a calendar month (UTC) |
-| `DEEPVALUE_MEMO_PILOT` | Repository variable | unset | `true` limits each run to $25 (or the run cap, if lower) and 25 memos, and holds edited memos for a person to read instead of failing them. Only `true` or `false` |
+| `DEEPVALUE_MEMO_PILOT` | Repository variable | unset | `true` limits each run to $40 (or the run cap, if lower) and 50 memos, and holds edited memos for a person to read instead of failing them. Only `true` or `false` |
 | `DEEPVALUE_MEMO_REVIEW_MODE` | Repository variable | `batch` | Accepts only `batch`: one OpenAI Batch, collected by this run or a later one. Any other value stops the lane. Leave it unset |
 | `DEEPVALUE_MEMO_REVIEWER_EFFORT` | Repository variable | `low` | Accepts only `low`, the effort that decides. Any other value stops the lane. Leave it unset |
 | `DEEPVALUE_MEMO_REVIEWER_PRICE` | Repository variable | `gpt-6.3-astra:4/20` | The reviewer's Batch price, `<model>:<input>/<output>` in dollars per million tokens. A malformed price, or one for another model id, is no price, and the lane does not call the reviewer |
@@ -241,16 +241,20 @@ At the Dec 18 release 95 memos were withdrawn and 72 could be rewritten. A run a
 | Run cap | Memos | Reserved |
 |---|---|---|
 | $10 | 15 | $9.97 |
-| $25 | 41 (25 in the pilot) | $24.48 ($15.53) |
+| $25 | 41 (25 in the pilot, its limit then) | $24.48 ($15.53) |
 | $60 or more | All 72 | $41.81 |
 
 A second run in the same month may spend the month cap less everything the ledger counts: the first run's actual spend if it recorded one, else its unknown, pending or reserved amount at full ceiling until a settle replaces it.
 
 ### Pilot
 
+**Pilot runs are how memos are published today.** The limit was $25 and 25 memos until Dec 29, 2026. It is $40 and 50 memos because up to 185 companies file in one week of late April, July and October, and a run of 25 at a time could not finish those in a weekend. The five runs of Dec 28 (111 tries, $9.28) came to about $0.08 a try, so 50 memos are expected to cost about $4. Their reserve is about $34: $0.64 to $0.65 a memo and $1.61 for the eight test faults. The month cap still bounds it: with less than that left of the month, a run takes fewer.
+
+No run has yet sent more than 25 memos, about 275,000 input tokens of reviews; 50 would queue about 490,000. OpenAI limits the input tokens an account may have queued in batches of one model, by its usage tier. If it refuses a review batch for that, the reviews cost nothing, the drafts are lost (about $2) and the memos come first in the next run. Set `DEEPVALUE_MEMO_RUN_CAP_USD` to 18 to go back to about 25 memos a run.
+
 Run a pilot before the first full run:
 
-1. Set `DEEPVALUE_MEMO_PILOT=true`. Each run then spends at most $25 (or the run cap, if lower) and rewrites at most 25 memos. The month cap still applies. An edited memo is held for you to read, where a weekly run would fail it.
+1. Set `DEEPVALUE_MEMO_PILOT=true`. Each run then spends at most $40 (or the run cap, if lower) and rewrites at most 50 memos. The month cap still applies. An edited memo is held for you to read, where a weekly run would fail it.
 2. Leave the review mode and the effort unset.
 3. Turn the lane on (below). The next release runs it, or dispatch `rewrite`. If the batch has not ended within 120 minutes, the daily collection, the next release or a dispatch reads it, and that run publishes.
 4. Read every memo in the pull request, and the test faults listed for reading by hand. Leave out any memo with a material error (above) and merge the rest. Then read the held memos and clear those you accept (see Reading a held memo). In the 14 of the paid probe, 8 were held, 4 failed, 2 were rejected and none was accepted, so expect most of a pilot's memos to come this way.

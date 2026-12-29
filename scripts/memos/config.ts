@@ -54,7 +54,7 @@ export interface LaneConfig {
   reason: string;
   /** Each price below its verified rate that DEEPVALUE_MEMO_PRICE_OVERRIDE let through, said in the plan's summary. */
   overrides: string[];
-  /** A small first run that measures the reviewer: the run cap at most PILOT_RUN_CAP and at most PILOT_MEMOS memos. */
+  /** A run whose edited memos are held for a person to read: the run cap at most PILOT_RUN_CAP and at most PILOT_MEMOS memos. */
   pilot: boolean;
   drafter: Drafter;
   reviewer: Reviewer;
@@ -113,8 +113,13 @@ export const overhead = (schema: unknown) => Buffer.byteLength(JSON.stringify(sc
 export const DEFAULT_RUN_CAP = 100;
 /** The plan's, and the owner's limit at each provider. */
 export const DEFAULT_MONTH_CAP = 100;
-export const PILOT_RUN_CAP = 25;
-export const PILOT_MEMOS = 25;
+/**
+ * How much one run gives a person to read. 25 until Dec 29, 2026; 50 so that the weeks when most companies report fit in
+ * a weekend. The cap is a reserve, not a bill: 50 memos and their eight test faults reserve about $34 and are expected to
+ * cost about $4. A lower DEEPVALUE_MEMO_RUN_CAP_USD makes a run smaller.
+ */
+export const PILOT_RUN_CAP = 40;
+export const PILOT_MEMOS = 50;
 export const MAX_MEMOS = 300;
 
 /** A dollar amount from a repository variable: a plain non-negative decimal, else the default. A malformed cap is never read as no cap. */

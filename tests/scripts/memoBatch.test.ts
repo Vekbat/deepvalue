@@ -502,7 +502,7 @@ describe("memo lane: what the caps admit at the default prices", () => {
     for (const value of ["sync", "stream"]) expect(() => at({ DEEPVALUE_MEMO_REVIEW_MODE: value })).toThrow(/^DEEPVALUE_MEMO_REVIEW_MODE must be one of batch$/);
   });
 
-  it("admits as many memos as the run cap covers at those ceilings, each reserved whole, and the pilot at most 25 within $25", () => {
+  it("admits as many memos as the run cap covers at those ceilings, each reserved whole, and the pilot at most 50 within $40", () => {
     const all = Object.keys(SAVED).slice(0, 60);
     const admit = (env: Record<string, string>) => {
       const cfg = laneConfig({ DEEPVALUE_MEMO_AI: "true", ...env } as unknown as NodeJS.ProcessEnv), p = laneplan(all, { config: cfg });
@@ -519,10 +519,18 @@ describe("memo lane: what the caps admit at the default prices", () => {
     expect(() => laneConfig({ DEEPVALUE_MEMO_PILOT: "yes" } as unknown as NodeJS.ProcessEnv)).toThrow(/^DEEPVALUE_MEMO_PILOT must be one of true, false/);
     expect(laneConfig({ DEEPVALUE_MEMO_PILOT: "false" } as unknown as NodeJS.ProcessEnv).pilot).toBe(false);
     const pilot = admit({ DEEPVALUE_MEMO_PILOT: "true" });
-    expect(pilot.cfg).toMatchObject({ pilot: true, runCap: 25, maxMemos: 25 });
-    expect(pilot.p.jobs).toHaveLength(25);
-    expect(pilot.p.ceiling).toBeLessThanOrEqual(25);
-    // A run cap above $25 still gives the pilot $25; a lower one stands.
+    expect(pilot.cfg).toMatchObject({ pilot: true, runCap: 40, maxMemos: 50 });
+    // The cap covers the whole fifty, so it is the count that stops them, and the rest wait for the next run.
+    expect(pilot.p.jobs).toHaveLength(50);
+    expect(pilot.p.ceiling).toBeLessThanOrEqual(40);
+    expect(pilot.p.deferred.filter((d) => d.reason === "over the run's limit of 50 memos").map((d) => d.ticker)).toHaveLength(10);
+    // With less than that left of the month, a pilot takes only what fits.
+    const late = laneplan(all, { config: pilot.cfg, monthToDate: 80 });
+    expect(late.jobs.length).toBe(affordable(pilot.costs, pilot.fixed, 20));
+    expect(late.jobs.length).toBeLessThan(50);
+    expect(late.ceiling).toBeLessThanOrEqual(20);
+    // A run cap above $40 still gives the pilot $40; a lower one stands.
+    expect(admit({ DEEPVALUE_MEMO_PILOT: "true", DEEPVALUE_MEMO_RUN_CAP_USD: "100" }).cfg.runCap).toBe(40);
     expect(admit({ DEEPVALUE_MEMO_PILOT: "true", DEEPVALUE_MEMO_RUN_CAP_USD: "10" }).cfg.runCap).toBe(10);
   });
 });
