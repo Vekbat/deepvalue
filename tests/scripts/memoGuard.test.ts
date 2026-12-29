@@ -615,7 +615,7 @@ describe("memo lane: status", () => {
     expect(text).toContain("No memo lane run is on record.");
     const pilot = statusReport({ stale: staleList([]), register: { schema: 1, asOf: "2026-12-18", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] },
       last: null, config: config({ DEEPVALUE_MEMO_PILOT: "true" }), keys: null, month: "2026-12" });
-    expect(pilot).toContain("Caps: $25.00 a run, $100.00 a month. **Pilot**: at most 25 memos a run.");
+    expect(pilot).toContain("Caps: $40.00 a run, $100.00 a month. **Pilot**: at most 50 memos a run.");
     expect(statusReport({ stale: staleList([]), register: { schema: 1, asOf: "x", issuers: [], releases: [] }, ledger: { dollars: 0, attempts: 0, entries: [] }, last: null, config: null, keys: null, month: "2026-12" }))
       .toContain("A memo lane repository variable is malformed");
   });
