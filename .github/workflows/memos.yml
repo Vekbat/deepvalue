@@ -142,7 +142,7 @@ jobs:
       # is not what it wrote. A failed download or listing is tried again by the next run, in red from the second day.
       - name: Settle an unreadable batch at what its run counted
         if: steps.find.outputs.settle != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.find.outputs.settle }}
           path: ${{ runner.temp }}/memo-lane/settle.json
@@ -172,7 +172,7 @@ jobs:
       # The reserve is in the ledger, and listed under this run, before the first call; otherwise nothing is called.
       - name: Reserve this run's allowance in the ledger
         if: steps.plan.outputs.go == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.plan.outputs.reserve }}
           path: ${{ runner.temp }}/memo-lane/reserve.json
@@ -250,7 +250,7 @@ jobs:
       # it, and its reserve is then what stays counted. Kept longer than OpenAI keeps the results.
       - name: Keep what a later run needs to collect the review batch
         if: ${{ always() && steps.ledger.outputs.pending == 'true' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: memo-pending-r${{ github.run_id }}-a${{ github.run_attempt }}
           path: |
@@ -261,7 +261,7 @@ jobs:
           retention-days: 62
       - name: Record actual spend in the ledger
         if: ${{ always() && steps.ledger.outputs.actual != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.ledger.outputs.actual }}
           path: ${{ runner.temp }}/memo-lane/actual.json
@@ -269,7 +269,7 @@ jobs:
           retention-days: 62
       - name: Upload the proposal
         if: steps.patch.outputs.tree != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: memo-proposal-${{ github.run_attempt }}
           path: |
@@ -282,7 +282,7 @@ jobs:
       - name: Upload the lane's record for the status report
         id: record
         if: ${{ always() && (steps.plan.outcome != 'skipped' || steps.collect.outputs.mode == 'assemble' || steps.again.outputs.ready == 'true') }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: memo-result-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -300,7 +300,7 @@ jobs:
       # request exists.
       - name: Settle the collected batch, whose memos publish nothing
         if: ${{ always() && (steps.assemble.outputs.discard == 'true' || steps.hold.outputs.discard == 'true') && steps.record.outcome == 'success' && steps.collect.outputs.settle != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.collect.outputs.settle }}
           path: ${{ runner.temp }}/memo-lane/settle.json
@@ -348,7 +348,7 @@ jobs:
       # Only now that the pull request exists: the collected batch's settle, which replaces its run's count.
       - name: Settle the collected batch, whose memos are proposed
         if: ${{ always() && steps.propose.outputs.pr != '' && steps.propose.outputs.settle != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.propose.outputs.settle }}
           path: ${{ runner.temp }}/settle/settle.json
@@ -396,7 +396,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STALE_FILE: ${{ runner.temp }}/stale.json
         run: node --conditions=react-server --import tsx scripts/memos/run.ts status
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: memo-status-${{ github.run_attempt }}
           path: ${{ runner.temp }}/memo-lane/status.md
