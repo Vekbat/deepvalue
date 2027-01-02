@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-24",
+  "asOf": "2026-12-31",
   "bars": [
     {
       "label": "52-week range",
@@ -9,21 +9,21 @@
     },
     {
       "label": "Comparables, EV / EBITDA",
-      "low": 218,
-      "high": 1164
+      "low": 213,
+      "high": 1125
     },
     {
       "label": "Discounted cash flow",
-      "low": 568,
-      "high": 942
+      "low": 548,
+      "high": 899
     },
     {
       "label": "Leveraged buyout",
-      "low": 281,
-      "high": 313
+      "low": 280,
+      "high": 312
     }
   ],
-  "computed": 716.16,
+  "computed": 688.09,
   "revenueMillions": 75600,
   "margin": 0.2063888888888889,
   "growth": 0.025
