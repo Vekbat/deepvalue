@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "asOf": "2026-12-24",
+  "asOf": "2026-12-31",
   "issuers": [
     {
       "ticker": "APD",
@@ -24,6 +24,34 @@
             "classification": "other",
             "items": [
               "5.02"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "ticker": "AXON",
+      "held": {
+        "asOf": "2026-12-24",
+        "price": 440.53,
+        "value": 52.121860818555554,
+        "method": "Peer EV / EBITDA",
+        "gap": -0.8816837427222765
+      },
+      "events": [
+        {
+          "symbol": "AXON",
+          "event": {
+            "cik": "0001069183",
+            "accession": "0001628280-26-081411",
+            "filed": "2026-12-29",
+            "accepted": "2026-12-29T21:17:46.000Z",
+            "form": "8-K",
+            "period": "2026-12-22",
+            "classification": "transaction",
+            "items": [
+              "2.01",
+              "9.01"
             ]
           }
         }
@@ -90,20 +118,28 @@
       }
     },
     {
-      "ticker": "BE",
+      "ticker": "BEN",
       "held": {
-        "asOf": "2026-12-11",
-        "price": 175.94,
-        "value": 24.0550619052,
+        "asOf": "2026-12-24",
+        "price": 31.39,
+        "value": 25.5624079137,
         "method": "DCF",
-        "gap": -0.8632769017551438
+        "gap": -0.1856512292545397
       },
-      "events": [],
-      "checks": [
+      "events": [
         {
-          "kind": "check",
-          "since": "2026-12-18",
-          "subject": "output:evToEbitda"
+          "symbol": "BEN",
+          "event": {
+            "cik": "0000038777",
+            "accession": "0000038777-26-000321",
+            "filed": "2026-12-28",
+            "accepted": "2026-12-28T17:56:30.000Z",
+            "form": "SCHEDULE 13D/A",
+            "period": "",
+            "classification": "other",
+            "items": [],
+            "holder": "filer"
+          }
         }
       ]
     },
@@ -550,6 +586,24 @@
       ]
     },
     {
+      "ticker": "OKTA",
+      "held": {
+        "asOf": "2026-12-24",
+        "price": 230.47,
+        "value": 129.12075795937324,
+        "method": "Peer EV / EBITDA",
+        "gap": -0.4397502583443692
+      },
+      "events": [],
+      "checks": [
+        {
+          "kind": "check",
+          "since": "2026-12-31",
+          "subject": "output:evToEbitda"
+        }
+      ]
+    },
+    {
       "ticker": "ORCL",
       "held": {
         "asOf": "2026-12-11",
@@ -751,6 +805,26 @@
       }
     },
     {
+      "ticker": "UAA",
+      "held": null,
+      "events": [
+        {
+          "symbol": "UAA",
+          "event": {
+            "cik": "0001336917",
+            "accession": "0000947871-26-001135",
+            "filed": "2026-12-28",
+            "accepted": "2026-12-29T00:49:07.000Z",
+            "form": "SCHEDULE 13D/A",
+            "period": "",
+            "classification": "other",
+            "items": [],
+            "holder": "subject"
+          }
+        }
+      ]
+    },
+    {
       "ticker": "WM",
       "held": {
         "asOf": "2026-12-11",
@@ -874,6 +948,23 @@
         "classification": "other",
         "items": [
           "7.01",
+          "9.01"
+        ]
+      }
+    },
+    {
+      "ticker": "APO",
+      "symbol": "APO",
+      "event": {
+        "cik": "0001858681",
+        "accession": "0000950142-26-003393",
+        "filed": "2026-12-30",
+        "accepted": "2026-12-30T21:39:10.000Z",
+        "form": "8-K",
+        "period": "2026-12-30",
+        "classification": "other",
+        "items": [
+          "1.01",
           "9.01"
         ]
       }
@@ -1635,6 +1726,24 @@
       "symbol": "FLEX",
       "event": {
         "cik": "0000866374",
+        "accession": "0001104659-26-141180",
+        "filed": "2026-12-29",
+        "accepted": "2026-12-29T14:00:46.000Z",
+        "form": "8-K",
+        "period": "2026-12-21",
+        "classification": "financing",
+        "items": [
+          "1.01",
+          "2.03",
+          "9.01"
+        ]
+      }
+    },
+    {
+      "ticker": "FLEX",
+      "symbol": "FLEX",
+      "event": {
+        "cik": "0000866374",
         "accession": "0001193125-26-495915",
         "filed": "2026-12-14",
         "accepted": "2026-12-14T21:05:31.000Z",
@@ -1696,6 +1805,39 @@
         "items": [
           "5.02",
           "7.01",
+          "9.01"
+        ]
+      }
+    },
+    {
+      "ticker": "GOOGL",
+      "symbol": "GOOG",
+      "event": {
+        "cik": "0001652044",
+        "accession": "0001652044-26-000091",
+        "filed": "2026-12-29",
+        "accepted": "2026-12-29T14:24:27.000Z",
+        "form": "8-K",
+        "period": "2026-12-24",
+        "classification": "other",
+        "items": [
+          "1.05"
+        ]
+      }
+    },
+    {
+      "ticker": "GPC",
+      "symbol": "GPC",
+      "event": {
+        "cik": "0000040987",
+        "accession": "0001193125-26-515311",
+        "filed": "2026-12-30",
+        "accepted": "2026-12-30T21:10:17.000Z",
+        "form": "8-K",
+        "period": "2026-12-28",
+        "classification": "other",
+        "items": [
+          "1.01",
           "9.01"
         ]
       }
@@ -2057,6 +2199,20 @@
       }
     },
     {
+      "ticker": "JPM",
+      "symbol": "JPM",
+      "event": {
+        "cik": "0000019617",
+        "accession": "0001213900-26-133859",
+        "filed": "2026-12-30",
+        "accepted": "2026-12-30T13:39:03.000Z",
+        "form": "424B3",
+        "period": "",
+        "classification": "other",
+        "items": []
+      }
+    },
+    {
       "ticker": "KHC",
       "symbol": "KHC",
       "event": {
@@ -2327,6 +2483,24 @@
       }
     },
     {
+      "ticker": "NRG",
+      "symbol": "NRG",
+      "event": {
+        "cik": "0001013871",
+        "accession": "0001104659-26-141492",
+        "filed": "2026-12-30",
+        "accepted": "2026-12-30T12:31:30.000Z",
+        "form": "8-K",
+        "period": "2026-12-29",
+        "classification": "other",
+        "items": [
+          "7.01",
+          "8.01",
+          "9.01"
+        ]
+      }
+    },
+    {
       "ticker": "NWSA",
       "symbol": "NWS",
       "event": {
@@ -2455,6 +2629,74 @@
         "accepted": "2026-12-23T01:50:38.000Z",
         "form": "8-K",
         "period": "2026-12-22",
+        "classification": "other",
+        "items": [
+          "8.01",
+          "9.01"
+        ]
+      }
+    },
+    {
+      "ticker": "NWSA",
+      "symbol": "NWS",
+      "event": {
+        "cik": "0001564708",
+        "accession": "0001564708-26-000289",
+        "filed": "2026-12-28",
+        "accepted": "2026-12-24T00:25:28.000Z",
+        "form": "8-K",
+        "period": "2026-12-23",
+        "classification": "other",
+        "items": [
+          "8.01",
+          "9.01"
+        ]
+      }
+    },
+    {
+      "ticker": "NWSA",
+      "symbol": "NWS",
+      "event": {
+        "cik": "0001564708",
+        "accession": "0001564708-26-000290",
+        "filed": "2026-12-29",
+        "accepted": "2026-12-29T01:42:21.000Z",
+        "form": "8-K",
+        "period": "2026-12-24",
+        "classification": "other",
+        "items": [
+          "8.01",
+          "9.01"
+        ]
+      }
+    },
+    {
+      "ticker": "NWSA",
+      "symbol": "NWS",
+      "event": {
+        "cik": "0001564708",
+        "accession": "0001564708-26-000291",
+        "filed": "2026-12-30",
+        "accepted": "2026-12-30T01:46:49.000Z",
+        "form": "8-K",
+        "period": "2026-12-29",
+        "classification": "other",
+        "items": [
+          "8.01",
+          "9.01"
+        ]
+      }
+    },
+    {
+      "ticker": "NWSA",
+      "symbol": "NWS",
+      "event": {
+        "cik": "0001564708",
+        "accession": "0001564708-26-000292",
+        "filed": "2026-12-31",
+        "accepted": "2026-12-31T01:34:22.000Z",
+        "form": "8-K",
+        "period": "2026-12-30",
         "classification": "other",
         "items": [
           "8.01",
@@ -2650,6 +2892,23 @@
       }
     },
     {
+      "ticker": "PODD",
+      "symbol": "PODD",
+      "event": {
+        "cik": "0001145197",
+        "accession": "0001145197-26-000231",
+        "filed": "2026-12-29",
+        "accepted": "2026-12-29T21:05:32.000Z",
+        "form": "8-K",
+        "period": "2026-12-22",
+        "classification": "other",
+        "items": [
+          "1.01",
+          "9.01"
+        ]
+      }
+    },
+    {
       "ticker": "PPL",
       "symbol": "PPL",
       "event": {
@@ -2663,6 +2922,22 @@
         "items": [
           "2.03",
           "9.01"
+        ]
+      }
+    },
+    {
+      "ticker": "PPL",
+      "symbol": "PPL",
+      "event": {
+        "cik": "0000922224",
+        "accession": "0000922224-26-000056",
+        "filed": "2026-12-30",
+        "accepted": "2026-12-30T21:38:49.000Z",
+        "form": "8-K",
+        "period": "2026-12-30",
+        "classification": "other",
+        "items": [
+          "8.01"
         ]
       }
     },
@@ -2888,6 +3163,20 @@
       }
     },
     {
+      "ticker": "TRGP",
+      "symbol": "TRGP",
+      "event": {
+        "cik": "0001389170",
+        "accession": "0001193125-26-515557",
+        "filed": "2026-12-31",
+        "accepted": "2026-12-30T23:31:48.000Z",
+        "form": "S-4",
+        "period": "",
+        "classification": "transaction",
+        "items": []
+      }
+    },
+    {
       "ticker": "TRMB",
       "symbol": "TRMB",
       "event": {
@@ -3089,6 +3378,22 @@
       }
     },
     {
+      "ticker": "XEL",
+      "symbol": "XEL",
+      "event": {
+        "cik": "0000072903",
+        "accession": "0000072903-26-000195",
+        "filed": "2026-12-31",
+        "accepted": "2026-12-31T01:49:18.000Z",
+        "form": "8-K",
+        "period": "2026-12-30",
+        "classification": "other",
+        "items": [
+          "7.01"
+        ]
+      }
+    },
+    {
       "ticker": "XYZ",
       "symbol": "XYZ",
       "event": {
@@ -3101,6 +3406,41 @@
         "classification": "other",
         "items": [
           "8.01"
+        ]
+      }
+    },
+    {
+      "ticker": "XYZ",
+      "symbol": "XYZ",
+      "event": {
+        "cik": "0001512673",
+        "accession": "0001628280-26-081268",
+        "filed": "2026-12-28",
+        "accepted": "2026-12-28T21:07:12.000Z",
+        "form": "8-K",
+        "period": "2026-12-28",
+        "classification": "other",
+        "items": [
+          "8.01",
+          "9.01"
+        ]
+      }
+    },
+    {
+      "ticker": "YUM",
+      "symbol": "YUM",
+      "event": {
+        "cik": "0001041061",
+        "accession": "0001104659-26-140715",
+        "filed": "2026-12-28",
+        "accepted": "2026-12-28T11:01:42.000Z",
+        "form": "8-K",
+        "period": "2026-12-28",
+        "classification": "financing",
+        "items": [
+          "1.01",
+          "2.03",
+          "9.01"
         ]
       }
     }

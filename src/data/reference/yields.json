@@ -1,7 +1,7 @@
 {
   "USD": {
-    "value": 0.0504,
-    "asOf": "2026-12-24",
+    "value": 0.0521,
+    "asOf": "2026-12-31",
     "source": "US Department of the Treasury, daily par yield curve, 10-year",
     "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates"
   },
@@ -12,43 +12,52 @@
     "url": "https://www.bankofengland.co.uk/statistics/yield-curves",
     "bond": "ten-year UK gilt yield",
     "late": {
-      "due": "2026-12-22"
+      "due": "2026-12-29"
     }
   },
   "EUR": {
-    "value": 0.032953301081,
-    "asOf": "2026-12-23",
+    "value": 0.033380485512,
+    "asOf": "2026-12-29",
     "source": "European Central Bank, euro area AAA government yield curve, 10-year spot rate",
     "url": "https://www.ecb.europa.eu/stats/financial_markets_and_interest_rates/euro_area_yield_curves/html/index.en.html",
-    "bond": "ten-year euro area AAA government yield"
+    "bond": "ten-year euro area AAA government yield",
+    "late": {
+      "due": "2026-12-30"
+    }
   },
   "JPY": {
-    "value": 0.02774,
-    "asOf": "2026-12-24",
+    "value": 0.02765,
+    "asOf": "2026-12-25",
     "source": "Ministry of Finance Japan, JGB interest rates, 10-year",
     "url": "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/index.htm",
-    "bond": "ten-year Japanese government bond yield"
+    "bond": "ten-year Japanese government bond yield",
+    "late": {
+      "due": "2026-12-29"
+    }
   },
   "CAD": {
     "value": 0.0373,
     "asOf": "2026-12-22",
     "source": "Adapted from Statistics Canada, table 10-10-0139-01, Government of Canada 10-year benchmark, 2026-12-22. This does not constitute an endorsement by Statistics Canada of this product.",
     "url": "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1010013901",
-    "bond": "ten-year Government of Canada bond yield"
+    "bond": "ten-year Government of Canada bond yield",
+    "late": {
+      "due": "2026-12-28"
+    }
   },
   "AUD": {
-    "value": 0.04668,
-    "asOf": "2026-12-16",
+    "value": 0.04823,
+    "asOf": "2026-12-23",
     "source": "Reserve Bank of Australia, table F2, 10-year government bond",
     "url": "https://www.rba.gov.au/statistics/tables/",
     "bond": "ten-year Australian government bond yield",
     "late": {
-      "due": "2026-12-22"
+      "due": "2026-12-29"
     }
   },
   "CHF": {
-    "value": 0.00592,
-    "asOf": "2026-12-23",
+    "value": 0.00622,
+    "asOf": "2026-12-30",
     "source": "Swiss National Bank, Swiss Confederation 10-year spot interest rate",
     "url": "https://www.snb.ch/en/srv/current_interest_exchange_rates",
     "bond": "ten-year Swiss Confederation spot yield"
